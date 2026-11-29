@@ -24,14 +24,15 @@ final class ShelfEntryDraftTests: XCTestCase {
             purchaseDate: try StoreFixtures.day("2026-11-20"),
             roastDate: try StoreFixtures.day("2026-11-12"),
             bagSize: try StoreFixtures.last(Vocabulary.BagSize.self),
-            priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self)
+            priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self),
+            finished: false
         ))
         // On the wire: exactly the contract's properties, ids as the vocabulary has them.
-        // `finished` is optional and is sent from M2-T67 on; until then the draft leaves it nil
-        // and the encoder omits it, so it is the one contract property that must be absent.
+        // `finished` is always sent from M2-T67 on, `false` too: a PUT is a full replace.
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["finished"]))
-        XCTAssertNil(input.finished)
+        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames)
+        XCTAssertEqual(input.finished, false)
+        XCTAssertEqual(object["finished"] as? Bool, false)
         XCTAssertEqual(object["purchase_date"] as? String, "2026-11-20")
         XCTAssertEqual(object["roast_date"] as? String, "2026-11-12")
         XCTAssertEqual(object["bag_size"] as? String, try StoreFixtures.last(Vocabulary.BagSize.self).rawValue)
@@ -50,9 +51,40 @@ final class ShelfEntryDraftTests: XCTestCase {
         XCTAssertNil(draft.roastDate)
         XCTAssertNil(draft.bagSize)
         XCTAssertNil(draft.priceBand)
+        XCTAssertFalse(draft.finished)
         let input = try XCTUnwrap(draft.input(beanID: beanID))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), ["vocabulary_version", "bean_id", "purchase_date"])
+        // `finished` is the one optional property that is always sent (M2-T67).
+        XCTAssertEqual(Set(object.keys), ["vocabulary_version", "bean_id", "purchase_date", "finished"])
+        XCTAssertEqual(object["finished"] as? Bool, false)
+    }
+
+    /// M2-T67: a finished draft sends `true`; a draft read from a finished entry keeps it, and
+    /// applying a draft writes it back, so the editor never clears the flag it did not show.
+    func testFinishedIsSentAsABooleanAndKeptThroughTheStoredEntry() throws {
+        var draft = ShelfEntryDraft(purchaseDate: try StoreFixtures.day("2026-11-20"), finished: true)
+        let input = try XCTUnwrap(draft.input(beanID: beanID))
+        XCTAssertEqual(input.finished, true)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
+        XCTAssertEqual(object["finished"] as? Bool, true)
+
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        XCTAssertFalse(entry.finished)
+        try store.setFinished(true, for: entry)
+        let read = ShelfEntryDraft(entry)
+        XCTAssertTrue(read.finished)
+        XCTAssertEqual(read.input(beanID: beanID), try entry.apiInput())
+
+        draft = read
+        draft.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
+        draft.apply(to: entry)
+        XCTAssertTrue(entry.finished)
+        XCTAssertEqual(try entry.apiInput().finished, true)
+        draft.finished = false
+        draft.apply(to: entry)
+        XCTAssertFalse(entry.finished)
+        XCTAssertEqual(try entry.apiInput().finished, false)
     }
 
     func testADraftWithoutAPurchaseDateIsIncompleteAndMapsToNothing() {

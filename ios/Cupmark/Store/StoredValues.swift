@@ -212,13 +212,15 @@ extension StoredShelfEntry {
         apply(input)
     }
 
-    /// Takes every value of `input` but `bean_id`: the caller links the matching bean.
+    /// Takes every value of `input` but `bean_id`: the caller links the matching bean. An absent
+    /// `finished` is false (ADR 0038).
     func apply(_ input: API.ShelfEntryInput) {
         vocabularyVersion = input.vocabularyVersion
         purchaseDateRaw = input.purchaseDate.description
         roastDateRaw = input.roastDate?.description
         bagSizeID = input.bagSize?.rawValue
         priceBandID = input.priceBand?.rawValue
+        finished = input.isFinished
     }
 
     var purchaseDate: API.CalendarDate? { API.CalendarDate(purchaseDateRaw) }
@@ -246,6 +248,8 @@ extension StoredShelfEntry {
     }
 
     /// The `POST /shelf` or `PUT /shelf/{id}` body. Throws while the bean has no server id.
+    /// `finished` is always in it, `true` or `false` (M2-T67): a PUT replaces the whole entry,
+    /// so an omitted value would clear the flag on the server.
     func apiInput() throws -> API.ShelfEntryInput {
         guard let beanID = bean?.serverID else {
             throw LocalStoreError.missingServerID
@@ -266,8 +270,29 @@ extension StoredShelfEntry {
             purchaseDate: purchaseDate,
             roastDate: roast,
             bagSize: try StoredVocabulary.require(bagSizeID),
-            priceBand: try StoredVocabulary.require(priceBandID)
+            priceBand: try StoredVocabulary.require(priceBandID),
+            finished: finished
         )
+    }
+}
+
+extension API.ShelfEntryInput {
+    /// `finished` as the contract means it: absent is false (ADR 0038). The server returns the
+    /// value as stored, so an entry written by an older build, or never marked, has none.
+    var isFinished: Bool { finished ?? false }
+
+    /// Whether `self` and `other` describe the same shelf entry values, with an absent
+    /// `finished` counted as false (M2-T67). The one comparison of shelf entry values: the
+    /// pull uses it to leave an entry that already has the server's values alone, and the
+    /// engine to find the entry an unanswered create made (ADR 0025). A plain `==` would see
+    /// the app's explicit `false` and the server's absent value as a change, rewrite the entry
+    /// on every pull, and miss the entry the app already created.
+    func hasSameValues(as other: API.ShelfEntryInput) -> Bool {
+        var lhs = self
+        var rhs = other
+        lhs.finished = lhs.isFinished
+        rhs.finished = rhs.isFinished
+        return lhs == rhs
     }
 }
 

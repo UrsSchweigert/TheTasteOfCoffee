@@ -153,6 +153,10 @@ final class FakeSyncBackend: @unchecked Sendable {
                 }
                 return try openFoodFacts[parts[1]].map { product in try reply(200, product) } ?? StubResponse(status: 404)
 
+            // Shelf entries as the backend keeps them (ADR 0038): the decoded body is stored as
+            // sent and returned as stored, so an absent `finished` stays absent and `false`
+            // stays `false`; a PUT replaces the whole entry, so a body without `finished`
+            // clears a stored `true`.
             case ("POST", "shelf", 1):
                 let values = try decode(API.ShelfEntryInput.self, request)
                 guard beans[values.beanId] != nil else {

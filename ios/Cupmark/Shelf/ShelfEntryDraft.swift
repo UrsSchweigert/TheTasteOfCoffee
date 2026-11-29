@@ -45,6 +45,9 @@ struct ShelfEntryDraft: Equatable, Sendable {
     var bagSize: Vocabulary.BagSize?
     /// `price_band`, optional.
     var priceBand: Vocabulary.PriceBand?
+    /// `finished` (M2-T67, ADR 0038): false for a new bag; a stored entry's own value. Always
+    /// sent as a boolean.
+    var finished: Bool
 
     /// A stored id the bundled vocabulary does not know (picked with a newer version on
     /// another device). It reads as "not set" and is kept unless the user picks a value.
@@ -57,12 +60,14 @@ struct ShelfEntryDraft: Equatable, Sendable {
         purchaseDate: API.CalendarDate?,
         roastDate: API.CalendarDate? = nil,
         bagSize: Vocabulary.BagSize? = nil,
-        priceBand: Vocabulary.PriceBand? = nil
+        priceBand: Vocabulary.PriceBand? = nil,
+        finished: Bool = false
     ) {
         self.purchaseDate = purchaseDate
         self.roastDate = roastDate
         self.bagSize = bagSize
         self.priceBand = priceBand
+        self.finished = finished
         self.unknownBagSizeID = nil
         self.unknownPriceBandID = nil
         self.storedVocabularyVersion = nil
@@ -75,7 +80,13 @@ struct ShelfEntryDraft: Equatable, Sendable {
 
     /// The values of a stored entry.
     init(_ entry: StoredShelfEntry) {
-        self.init(purchaseDate: entry.purchaseDate, roastDate: entry.roastDate, bagSize: entry.bagSize, priceBand: entry.priceBand)
+        self.init(
+            purchaseDate: entry.purchaseDate,
+            roastDate: entry.roastDate,
+            bagSize: entry.bagSize,
+            priceBand: entry.priceBand,
+            finished: entry.finished
+        )
         if entry.bagSize == nil {
             unknownBagSizeID = entry.bagSizeID
         }
@@ -96,7 +107,8 @@ struct ShelfEntryDraft: Equatable, Sendable {
     }
 
     /// The `POST /shelf` or `PUT /shelf/{id}` body for the bean with server id `beanID`: the
-    /// bundled vocabulary version and the draft's values. Nil without a purchase date.
+    /// bundled vocabulary version and the draft's values, `finished` always as a boolean (a PUT
+    /// is a full replace, M2-T67). Nil without a purchase date.
     func input(beanID: API.Id) -> API.ShelfEntryInput? {
         guard let purchaseDate else {
             return nil
@@ -107,7 +119,8 @@ struct ShelfEntryDraft: Equatable, Sendable {
             purchaseDate: purchaseDate,
             roastDate: roastDate,
             bagSize: bagSize,
-            priceBand: priceBand
+            priceBand: priceBand,
+            finished: finished
         )
     }
 
@@ -122,6 +135,7 @@ struct ShelfEntryDraft: Equatable, Sendable {
         entry.roastDate = roastDate
         entry.bagSizeID = bagSize?.rawValue ?? unknownBagSizeID
         entry.priceBandID = priceBand?.rawValue ?? unknownPriceBandID
+        entry.finished = finished
         if keepsUnknownIDs, let storedVocabularyVersion {
             entry.vocabularyVersion = max(storedVocabularyVersion, Vocabulary.version)
         } else {

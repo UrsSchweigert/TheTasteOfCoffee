@@ -207,7 +207,7 @@ final class FailedWriteTests: XCTestCase {
         ]
         let entities = AccountStore.schema.entities
         XCTAssertEqual(Set(entities.map(\.name)), Set(expected.keys))
-        XCTAssertTrue(CupmarkSchemaV4.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
+        XCTAssertTrue(CupmarkSchemaV5.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
         for entity in entities {
             guard let names = expected[entity.name] else {
                 XCTFail("no restore for \(entity.name)")

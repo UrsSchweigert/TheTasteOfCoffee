@@ -286,7 +286,7 @@ final class Puller {
                     report.unresolvedItems += 1
                     continue
                 }
-                if (try? local.apiInput()) != server.values {
+                if !Puller.sameValues(try? local.apiInput(), server.values) {
                     local.apply(server.values)
                     local.bean = bean
                     report.updated += 1
@@ -450,6 +450,17 @@ final class Puller {
             return false
         }
         return unordered(local) == unordered(server)
+    }
+
+    /// Whether a local shelf entry already has the server's values, with an absent `finished`
+    /// counted as false (`API.ShelfEntryInput.hasSameValues(as:)`, M2-T67). The app always
+    /// sends `finished`; an entry an older build wrote, or one never marked, comes back without
+    /// it, and must not be rewritten on every pull.
+    static func sameValues(_ local: API.ShelfEntryInput?, _ server: API.ShelfEntryInput) -> Bool {
+        guard let local else {
+            return false
+        }
+        return local.hasSameValues(as: server)
     }
 
     /// `input` with its flavour notes in a fixed order.

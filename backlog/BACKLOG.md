@@ -1348,7 +1348,7 @@ Planning notes (planned 2026-11-25):
   - No AWS resource changes; no secrets. Docs: docs/05 (data model) and docs/04 (F2 shelf) mention the flag.
 
 ### M2-T67 A bag can be finished: the app's store, sync and API types
-- status: todo
+- status: needs-mac-verification (written on Linux: schema version 5, `setFinished`, `finished` always sent as a boolean, absent read as false in the pull and the adoption match through one helper; `ShelfFinishedTests` and a version 4 to 5 migration test are first compiled and run by the `ios` job)
 - owner: ios-engineer (start it on the stronger model, as it changes the store and sync)
 - depends: M2-T66
 - implements: ADR 0038
@@ -1364,6 +1364,7 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T67
 - implements: ADR 0038; owner request of 2026-11-29
 - acceptance:
+  - Editor note (M2-T67 review): `ShelfEntryEditorModel` reads `finished` once when it opens; if a pull or the swipe action changes it while the editor is open, saving another edit writes the old value back (last write wins, like every other field). The switch on the bag screen should write through `AccountStore.setFinished` at once, not through the draft, or the draft must be refreshed when the flag changes.
   - The shelf scene of the title screen shows only the bags that are not finished (after the scan tile); with no current bag it shows the scan tile only (no arrows or dots). The "Dein Regal" list shows all bags: the current ones first, then a group "Finished" / "Aufgebraucht" (dimmed, with the score, the chevron and the same navigation). The brews, averages and personal statistics of a finished bag are unchanged.
   - The bag screen has a switch "Finished" (identifier, VoiceOver label, 44 pt target); the cards have a swipe action "Mark as finished" / "Put back on the shelf" (a plain tinted button, no row-removal animation); both write through the store function of M2-T67; the carousel selection moves to a valid bag when the selected one is finished.
   - Strings in en and de; nothing typed; contrast of the dimmed group pinned in `scripts/check-ios-colours.mjs`; unit tests for the split (current, finished, none) and the carousel selection; UI tests (mark finished: the bag leaves the scene and appears under Finished; put it back).

@@ -35,6 +35,33 @@ extension AccountStore {
         }
     }
 
+    /// Marks `entry` finished (`true`) or puts it back on the shelf (`false`), M2-T67, ADR 0038.
+    /// The user does this by hand only; nothing else calls it.
+    ///
+    /// The change is an edit like any other of the entry (`markUpdated`): one write that sets the
+    /// flag, makes the entry `pendingUpdate` (a `pendingCreate` stays one) and queues it in the
+    /// same save. An update or create that is not sent yet already carries it, so setting it
+    /// again before the next sync, or back and forth, still leaves one operation; a parked
+    /// operation of the entry stops the queueing until the user resolves the flag (ADR 0025).
+    /// The body is built from the entry when it is sent, so it has the bean, dates and lists as
+    /// they are then, and `finished` as a boolean. The bean does not change, so the bean rule for
+    /// entries with brews (D14) does not apply, and brews are not touched: a finished bag keeps
+    /// them, and a 409 on the `PUT` reverts only the bean as before.
+    ///
+    /// Returns false and writes nothing when the entry already has the value or is removed on the
+    /// device (`pendingDelete`). On failure nothing is changed (`write`).
+    @discardableResult
+    func setFinished(_ finished: Bool, for entry: StoredShelfEntry) throws -> Bool {
+        guard entry.syncState != .pendingDelete, entry.finished != finished else {
+            return false
+        }
+        try write {
+            entry.finished = finished
+            try markUpdated(entry)
+        }
+        return true
+    }
+
     /// The local copy of a catalogue bean the API returned (lookup, confirmation or pick-list
     /// entry), inserted as `synced` if the device has none. A synced copy takes the server's
     /// values; a copy with local changes keeps them. Does not save: the caller saves it with
