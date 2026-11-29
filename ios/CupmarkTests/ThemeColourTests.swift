@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "ErrorText", "AverageMarker"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "ErrorText", "AverageMarker", "MarbleTint", "MarbleScrim"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -175,7 +175,10 @@ final class ThemeColourTests: XCTestCase {
             "SwipeAction": ("6B4428", "8A5A36"),
             "SwipeActionSecondary": ("5E4B3C", "6B5645"),
             "ErrorText": ("A3261A", "FF9B8F"),
-            "AverageMarker": ("005C66", "5FD0C8")
+            "AverageMarker": ("005C66", "5FD0C8"),
+            // The marble look (M2-T55).
+            "MarbleTint": ("FFFFFF", "6E3F25"),
+            "MarbleScrim": ("F4EBDD", "1B120D")
         ]
         for (name, values) in expected {
             XCTAssertEqual(sets[name]?[.light]?.hex, values.light, "\(name) light")
@@ -203,5 +206,43 @@ final class ThemeColourTests: XCTestCase {
     func testBlackOnWhiteIsTwentyOneToOne() {
         let ratio = Self.contrast(RGB(red: 0, green: 0, blue: 0), RGB(red: 1, green: 1, blue: 1))
         XCTAssertEqual(ratio, 21, accuracy: 0.001)
+    }
+
+    /// The marble look (M2-T55): text sits on the marble and on the crema pills, so it is checked
+    /// on the most extreme pixel of each image (measured over the committed JPEGs, the same
+    /// numbers as `scripts/check-ios-colours.mjs`), with the opacities `Theme` really uses.
+    func testTextOnTheMarbleAndTheCremaPillsPassesOnTheExtremePixels() throws {
+        let sets = try Self.loadAll()
+        func pixel(_ red: Double, _ green: Double, _ blue: Double) -> RGB {
+            RGB(red: red / 255, green: green / 255, blue: blue / 255)
+        }
+        func mix(_ top: RGB, _ bottom: RGB, _ opacity: Double) -> RGB {
+            RGB(
+                red: top.red * opacity + bottom.red * (1 - opacity),
+                green: top.green * opacity + bottom.green * (1 - opacity),
+                blue: top.blue * opacity + bottom.blue * (1 - opacity)
+            )
+        }
+        func multiply(_ pixel: RGB, _ tint: RGB) -> RGB {
+            RGB(red: pixel.red * tint.red, green: pixel.green * tint.green, blue: pixel.blue * tint.blue)
+        }
+        let marble = [pixel(139, 112, 82), pixel(255, 251, 234)]
+        let crema = [pixel(6, 0, 0), pixel(255, 254, 255)]
+        for appearance in Appearance.allCases {
+            guard let tint = sets["MarbleTint"]?[appearance], let scrim = sets["MarbleScrim"]?[appearance],
+                  let text = sets["TextPrimary"]?[appearance], let surface = sets["Surface"]?[appearance],
+                  let accent = sets["AccentColor"]?[appearance], let onAccent = sets["OnAccent"]?[appearance] else {
+                return XCTFail("a colour set has no \(appearance) value")
+            }
+            let scrimOpacity = appearance == .dark ? Theme.marbleScrimOpacityDark : Theme.marbleScrimOpacityLight
+            for image in marble {
+                let background = mix(scrim, multiply(image, tint), scrimOpacity)
+                XCTAssertGreaterThanOrEqual(Self.contrast(text, background), Self.minimumContrast, "TextPrimary on the marble (\(appearance))")
+            }
+            for image in crema {
+                XCTAssertGreaterThanOrEqual(Self.contrast(text, mix(surface, image, Theme.neutralPlateOpacity)), Self.minimumContrast, "TextPrimary on a neutral pill (\(appearance))")
+                XCTAssertGreaterThanOrEqual(Self.contrast(onAccent, mix(accent, image, Theme.accentPlateOpacity)), Self.minimumContrast, "OnAccent on an accent pill (\(appearance))")
+            }
+        }
     }
 }

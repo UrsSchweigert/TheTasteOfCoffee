@@ -234,7 +234,7 @@ struct BrewPhotoGalleryScreen: View {
 
 /// One square thumbnail of the grid. Its pixel size follows the cell's width and the display's
 /// scale; a plain frame shows while it loads or when the file is missing.
-private struct BrewPhotoGalleryCell: View {
+struct BrewPhotoGalleryCell: View {
     let url: URL?
 
     var body: some View {

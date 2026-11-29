@@ -1624,7 +1624,9 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   // The gate sits before the shelf, and Settings is one tap from it.
   const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
-  assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
+  // Since M2-T55 the link is in the title screen's bottom bar, registered here at the stack root.
+  assert.match(masked('ios/Cupmark/Home/HomeViews.swift'), /NavigationLink\(value: SettingsRoute\(\)\)/);
+  assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
   assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store\)/);
   // A profile made before the server answered is checked first and merged: consent only if
   // both say yes (ADR 0025, Addendum M2-T29).
@@ -2059,4 +2061,36 @@ test('the app and both test targets set the development team with automatic sign
   assert.equal((project.match(/DEVELOPMENT_TEAM = 2F695PTZC6;/g) ?? []).length, 6, 'Debug and Release of three targets');
   assert.equal((project.match(/DEVELOPMENT_TEAM = /g) ?? []).length, 6);
   assert.equal((project.match(/CODE_SIGN_STYLE = Automatic;/g) ?? []).length, 6);
+});
+
+// ---- The title screen (M2-T55) ----
+
+test('the title screen: no typed text, no network, device photos only, the old identifiers stay (M2-T55)', () => {
+  const dir = 'ios/Cupmark/Home';
+  const files = m2t14Files(dir).filter((file) => file.endsWith('.swift'));
+  assert.ok(files.length >= 6, 'the Home sources are scanned');
+  for (const file of files) {
+    const code = lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
+    assert.doesNotMatch(code, /\.searchable\b|\bTextField\b|\bTextEditor\b|\bSecureField\b|UISearchBar/, `${file}: no typed text (invariant 1)`);
+    assert.doesNotMatch(code, /URLSession|APIClient|\.upload\(/, `${file}: the title screen reads the device only`);
+  }
+  const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
+  // A bag's name is untrusted Open Food Facts text: verbatim only.
+  assert.match(masked(`${dir}/HomeCarouselView.swift`), /Text\(verbatim: title\)/);
+  // Cup Shot goes through the brew photos flow, the photos row reads the store.
+  assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
+  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
+  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 4/);
+  // The identifiers the other tests find stay.
+  const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
+  for (const id of ['shelf-scan', 'shelf-statistics', 'shelf-settings']) assert.ok(all.includes(`"${id}"`), id);
+  const shelf = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
+  for (const id of ['shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-photo-gallery', 'shelf-sync-issues', 'shelf-pending-beans']) {
+    assert.ok(shelf.includes(`"${id}"`), id);
+  }
+  // The carousel pages without arrows: the dots are one adjustable element, Reduce Motion is honoured.
+  const carousel = masked(`${dir}/HomeCarouselView.swift`);
+  assert.match(carousel, /accessibilityAdjustableAction/);
+  assert.match(carousel, /accessibilityReduceMotion/);
+  assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
 });

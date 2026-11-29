@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'ErrorText', 'AverageMarker'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'ErrorText', 'AverageMarker', 'MarbleTint', 'MarbleScrim'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -141,6 +141,61 @@ export const PAIRINGS = [
   ['AverageMarker', 'ListBackground', { light: 6.82, dark: 9.7 }],
   ['AverageMarker', 'Surface', { light: 7.48, dark: 8.75 }],
 ];
+
+/**
+ * The marble look (M2-T55, docs/design/title-screen-look.md). Text sits directly on two images, so
+ * the check uses the most extreme pixels of each image (measured over the committed JPEGs in
+ * Assets.xcassets, 0 to 255) and the plate opacities Theme.swift uses. Compositing is monotonic
+ * per channel, so the extreme pixels are the worst cases. Change an image or an opacity and this
+ * must be measured again.
+ */
+export const IMAGES = {
+  marble: { darkest: [139, 112, 82], lightest: [255, 251, 234] },
+  crema: { darkest: [6, 0, 0], lightest: [255, 254, 255] },
+};
+/** The opacities `Theme.swift` declares, by constant name. */
+export const OPACITY_NAMES = ['marbleScrimOpacityLight', 'marbleScrimOpacityDark', 'neutralPlateOpacity', 'accentPlateOpacity'];
+
+/** The numbers of the opacity constants in Theme.swift, `{ name: value }`. */
+export function readOpacities(source = readFileSync(join(THEME_DIR, 'Theme.swift'), 'utf8')) {
+  const out = {};
+  for (const name of OPACITY_NAMES) {
+    const match = new RegExp(`static let ${name} = ([0-9.]+)`).exec(source);
+    if (!match) throw new Error(`Theme.swift has no ${name}`);
+    out[name] = Number(match[1]);
+  }
+  return out;
+}
+
+const mix = (top, bottom, opacity) => top.map((v, i) => v * opacity + bottom[i] * (1 - opacity));
+const unit = (pixel) => pixel.map((v) => v / 255);
+
+/** The text pairings over the two images, in both appearances, as `{ label, ratio }`. */
+export function imagePairings(sets, opacities = readOpacities()) {
+  const out = [];
+  const marbleScrim = { light: opacities.marbleScrimOpacityLight, dark: opacities.marbleScrimOpacityDark };
+  for (const mode of APPEARANCES) {
+    // The darkest pixel is the worst for dark text, the lightest for light text; test both.
+    for (const pixel of ['darkest', 'lightest']) {
+      const tinted = unit(IMAGES.marble[pixel]).map((v, i) => v * sets.MarbleTint[mode][i]);
+      const background = mix(sets.MarbleScrim[mode], tinted, marbleScrim[mode]);
+      out.push({ label: `TextPrimary on the marble, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.TextPrimary[mode], background) });
+    }
+    for (const pixel of ['darkest', 'lightest']) {
+      const crema = unit(IMAGES.crema[pixel]);
+      out.push({ label: `TextPrimary on a neutral pill, ${pixel} crema pixel (${mode})`, ratio: contrastRatio(sets.TextPrimary[mode], mix(sets.Surface[mode], crema, opacities.neutralPlateOpacity)) });
+      out.push({ label: `OnAccent on an accent pill, ${pixel} crema pixel (${mode})`, ratio: contrastRatio(sets.OnAccent[mode], mix(sets.AccentColor[mode], crema, opacities.accentPlateOpacity)) });
+    }
+  }
+  return out;
+}
+
+/** Image pairings below 4.5:1, as printable lines. */
+export function imageProblems(sets, opacities) {
+  return imagePairings(sets, opacities)
+    .filter(({ ratio }) => ratio < MIN_CONTRAST)
+    .map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${MIN_CONTRAST}:1`);
+}
 
 /** `{ light: [r, g, b], dark: [r, g, b] }` (0 to 1) of a colour set's Contents.json, or throws. */
 export function parseColourSet(json, name = 'colour set') {
@@ -172,7 +227,7 @@ export function contrastRatio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** The seven colour sets read from the asset catalogue: `{ Name: { light, dark } }`. */
+/** The colour sets read from the asset catalogue: `{ Name: { light, dark } }`. */
 export function readColourSets(assetsDir = ASSETS_DIR) {
   const sets = {};
   for (const name of COLOUR_NAMES) {
@@ -200,7 +255,9 @@ export function contrastProblems(sets) {
 export function checkRepository() {
   const problems = [];
   try {
-    problems.push(...contrastProblems(readColourSets()));
+    const sets = readColourSets();
+    problems.push(...contrastProblems(sets));
+    problems.push(...imageProblems(sets));
   } catch (error) {
     problems.push(`Assets.xcassets: ${error.message}`);
   }
