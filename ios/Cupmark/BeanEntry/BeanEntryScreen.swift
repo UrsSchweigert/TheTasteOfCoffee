@@ -73,14 +73,7 @@ struct BeanEntryScreen: View {
             }
         } else if case .savedOffline(let beanID) = model.state {
             // Saved on the device while offline (M2-T25): the outbox creates it later.
-            ContentUnavailableView {
-                Label {
-                    Text(L10n.beanEntrySavedOfflineTitle)
-                } icon: {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .accessibilityHidden(true)
-                }
-            } description: {
+            ThemeMessageCard(systemImage: "clock.arrow.circlepath", title: L10n.beanEntrySavedOfflineTitle) {
                 VStack(spacing: 8) {
                     Text(L10n.beanEntrySavedOfflineMessage)
                     if model.picksNotKept {
@@ -88,7 +81,6 @@ struct BeanEntryScreen: View {
                     }
                 }
             }
-            .screenBackground()
             .accessibilityIdentifier("bean-entry-saved-offline")
             .safeAreaInset(edge: .bottom) {
                 if let shelf {
@@ -160,8 +152,7 @@ struct BeanEntryScreen: View {
                 .accessibilityIdentifier("bean-entry-variety")
                 RoastLevelPicker(selection: $model.picks.roastLevel, vocabulary: vocabulary, language: language)
             } header: {
-                Text(L10n.beanEntryPicksHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.beanEntryPicksHeader)
             } footer: {
                 Text(L10n.beanEntryPicksFooter)
                     .secondaryText()
@@ -203,17 +194,9 @@ struct BeanEntryScreen: View {
                 await model.save()
             }
         } label: {
-            HStack {
-                if model.state == .saving {
-                    ProgressView()
-                        .accessibilityHidden(true)
-                }
-                Text(saveTitle)
-            }
-            .frame(maxWidth: .infinity)
+            ThemePillLabel(kind: .amber, title: saveTitle, showsProgress: model.state == .saving)
         }
-        .buttonStyle(.prominent)
-        .controlSize(.large)
+        .buttonStyle(.titlePill(.amber))
         .disabled(!model.canSave)
         .accessibilityIdentifier("bean-entry-save")
         .padding()

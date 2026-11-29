@@ -114,8 +114,22 @@ final class HomeCarouselModelTests: XCTestCase {
     }
 }
 
-/// The Cup Shot of the title screen (M2-T55): which brew the photo belongs to, the way to choose
-/// another, availability, and the photo going through the brew photos flow of M2-T42b.
+/// A clock the tests move.
+private final class HomeTestClock: @unchecked Sendable {
+    var date: Date
+
+    init(_ iso: String) throws {
+        date = try XCTUnwrap(ISO8601DateFormatter().date(from: iso))
+    }
+
+    func iso(minutesAgo: Double, seconds: Double = 0) -> String {
+        ISO8601DateFormatter().string(from: date.addingTimeInterval(-(minutesAgo * 60 + seconds)))
+    }
+}
+
+/// The Cup Shot of the title screen (M2-T55, M2-T60): the camera first, candidates only from the
+/// last 20 minutes, the choice of the brew after the picture, availability, and the photo going
+/// through the brew photos flow of M2-T42b.
 @MainActor
 final class CupShotModelTests: XCTestCase {
     private let root = BrewPhotoFixtures.temporaryDirectory()
@@ -136,12 +150,15 @@ final class CupShotModelTests: XCTestCase {
         try StoreFixtures.calendar("Europe/Berlin")
     }
 
+    private func makeClock() throws -> HomeTestClock {
+        try HomeTestClock("2026-11-25T18:00:00Z")
+    }
+
     private func makeModel(
         _ store: AccountStore,
-        camera: LabelPhotoCameraAvailability = .available,
-        now: String = "2026-11-25T18:00:00Z"
+        clock: HomeTestClock,
+        camera: LabelPhotoCameraAvailability = .available
     ) throws -> CupShotModel {
-        let moment = try XCTUnwrap(ISO8601DateFormatter().date(from: now))
         let photo = try BrewPhotoFixtures.photo()
         return CupShotModel(
             store: store,
@@ -151,7 +168,7 @@ final class CupShotModelTests: XCTestCase {
             locale: Locale(identifier: "en_US"),
             calendar: try calendar(),
             bundle: appBundle,
-            now: { moment },
+            now: { clock.date },
             encodeCapture: { _ in photo }
         )
     }
@@ -168,129 +185,272 @@ final class CupShotModelTests: XCTestCase {
         LabelPhotoCapture(image: try LabelPhotoEncoderTests.quadrantImage(width: 64, height: 48), orientation: .up)
     }
 
+    // MARK: The 20-minute rule
+
+    func testTheWindowIsTwentyMinutes() {
+        XCTAssertEqual(CupShotModel.recentWindow, 1200)
+    }
+
+    func testABrewJustInsideTheWindowCounts() throws {
+        let now = try makeClock().date
+        XCTAssertTrue(CupShotModel.isRecent(now.addingTimeInterval(-(20 * 60 - 1)), now: now))
+        XCTAssertTrue(CupShotModel.isRecent(now, now: now), "a brew made this second")
+    }
+
+    func testABrewExactlyTwentyMinutesAgoCounts() throws {
+        let now = try makeClock().date
+        XCTAssertTrue(CupShotModel.isRecent(now.addingTimeInterval(-20 * 60), now: now))
+    }
+
+    func testABrewJustOutsideTheWindowDoesNotCount() throws {
+        let now = try makeClock().date
+        XCTAssertFalse(CupShotModel.isRecent(now.addingTimeInterval(-(20 * 60 + 1)), now: now))
+        XCTAssertFalse(CupShotModel.isRecent(now.addingTimeInterval(-3 * 3600), now: now))
+        XCTAssertFalse(CupShotModel.isRecent(now.addingTimeInterval(1), now: now), "a brew in the future is not from the last 20 minutes")
+    }
+
+    func testNoBrewsGiveNoCandidates() throws {
+        let now = try makeClock().date
+        XCTAssertEqual(CupShotModel.recentIDs([], now: now), [])
+        let old = (id: UUID(), brewedAt: now.addingTimeInterval(-3600))
+        XCTAssertEqual(CupShotModel.recentIDs([old], now: now), [])
+    }
+
+    func testSeveralRecentBrewsAreListedNewestFirstAndOldOnesLeftOut() throws {
+        let now = try makeClock().date
+        let tenAgo = (id: UUID(), brewedAt: now.addingTimeInterval(-10 * 60))
+        let oneAgo = (id: UUID(), brewedAt: now.addingTimeInterval(-60))
+        let edge = (id: UUID(), brewedAt: now.addingTimeInterval(-20 * 60))
+        let old = (id: UUID(), brewedAt: now.addingTimeInterval(-20 * 60 - 5))
+        XCTAssertEqual(
+            CupShotModel.recentIDs([tenAgo, old, edge, oneAgo], now: now),
+            [oneAgo.id, tenAgo.id, edge.id]
+        )
+    }
+
+    func testBrewsWithTheSameTimeKeepTheirOrder() throws {
+        let now = try makeClock().date
+        let moment = now.addingTimeInterval(-5 * 60)
+        let first = (id: UUID(), brewedAt: moment)
+        let second = (id: UUID(), brewedAt: moment)
+        XCTAssertEqual(CupShotModel.recentIDs([first, second], now: now), [first.id, second.id])
+    }
+
+    // MARK: States
+
     func testWithoutABrewTheCupShotIsNotOffered() throws {
         let store = try makeStore()
-        let model = try makeModel(store)
+        let model = try makeModel(store, clock: try makeClock())
         model.reload()
-        XCTAssertNil(model.target)
+        XCTAssertFalse(model.hasRecentBrew)
         XCTAssertTrue(model.candidates.isEmpty)
         XCTAssertFalse(model.canTakePhoto)
         model.start()
         XCTAssertFalse(model.isCapturing, "no camera without a brew to attach the photo to")
     }
 
-    func testTheDefaultIsTheBrewJustAddedToday() throws {
+    func testOnlyABrewOlderThanTwentyMinutesOffersNothing() throws {
         let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try addBrew(store, at: "2026-11-20T08:00:00Z", entry: entry)
-        let today = try addBrew(store, at: "2026-11-25T08:00:00Z", entry: entry)
-        let model = try makeModel(store)
+        let clock = try makeClock()
+        try addBrew(store, at: clock.iso(minutesAgo: 20, seconds: 1))
+        let model = try makeModel(store, clock: clock)
         model.reload()
-        XCTAssertEqual(model.candidates.map(\.id), [today.localID, older.localID], "newest first")
-        XCTAssertEqual(model.targetID, today.localID)
-        XCTAssertFalse(model.hasChosen)
-        XCTAssertTrue(model.canChoose)
+        XCTAssertTrue(model.candidates.isEmpty)
+        XCTAssertFalse(model.canTakePhoto)
+        model.start()
+        XCTAssertFalse(model.isCapturing)
+    }
+
+    func testABrewAtExactlyTwentyMinutesIsOffered() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brew = try addBrew(store, at: clock.iso(minutesAgo: 20))
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        XCTAssertEqual(model.candidates.map(\.id), [brew.localID])
         XCTAssertTrue(model.canTakePhoto)
     }
 
-    func testWithNoBrewTodayTheDefaultIsTheNewestBrew() throws {
+    func testCandidatesAreTheRecentBrewsNewestFirstAndLabelledLikeTheGallery() throws {
         let store = try makeStore()
+        let clock = try makeClock()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        try addBrew(store, at: "2026-11-01T08:00:00Z", entry: entry)
-        let newest = try addBrew(store, at: "2026-11-10T08:00:00Z", entry: entry)
-        let model = try makeModel(store, now: "2026-11-25T18:00:00Z")
+        let older = try addBrew(store, at: clock.iso(minutesAgo: 15), entry: entry)
+        let newer = try addBrew(store, at: clock.iso(minutesAgo: 3), entry: entry)
+        try addBrew(store, at: clock.iso(minutesAgo: 40), entry: entry)
+        let model = try makeModel(store, clock: clock)
         model.reload()
-        XCTAssertEqual(model.targetID, newest.localID)
-    }
-
-    func testTheUserCanChooseAnotherBrewAndTheChoiceHoldsAcrossReloads() throws {
-        let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try addBrew(store, at: "2026-11-20T08:00:00Z", entry: entry)
-        let newest = try addBrew(store, at: "2026-11-25T08:00:00Z", entry: entry)
-        let model = try makeModel(store)
-        model.reload()
-        model.choose(older.localID)
-        XCTAssertEqual(model.targetID, older.localID)
-        XCTAssertTrue(model.hasChosen)
-        model.reload()
-        XCTAssertEqual(model.targetID, older.localID)
-        // Choosing the default again is no choice.
-        model.choose(newest.localID)
-        XCTAssertFalse(model.hasChosen)
-        XCTAssertEqual(model.targetID, newest.localID)
-        // A brew that is not offered changes nothing.
-        model.choose(UUID())
-        XCTAssertEqual(model.targetID, newest.localID)
-    }
-
-    func testAChosenBrewThatIsGoneFallsBackToTheDefault() throws {
-        let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try addBrew(store, at: "2026-11-20T08:00:00Z", entry: entry)
-        let newest = try addBrew(store, at: "2026-11-25T08:00:00Z", entry: entry)
-        let model = try makeModel(store)
-        model.reload()
-        model.choose(older.localID)
-        try store.markDeleted(older)
-        model.reload()
-        XCTAssertEqual(model.targetID, newest.localID)
-        XCTAssertFalse(model.hasChosen)
-    }
-
-    func testTheMenuOffersAtMostEightBrews() throws {
-        let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        for day in 1...10 {
-            try addBrew(store, at: String(format: "2026-11-%02dT08:00:00Z", day), entry: entry)
-        }
-        let model = try makeModel(store)
-        model.reload()
-        XCTAssertEqual(model.candidates.count, CupShotModel.candidateLimit)
+        XCTAssertEqual(model.candidates.map(\.id), [newer.localID, older.localID])
+        let first = try XCTUnwrap(model.candidates.first)
+        XCTAssertTrue(first.title.contains(" bag, "), first.title)
+        XCTAssertTrue(first.choiceLabel.hasSuffix(first.title))
+        XCTAssertFalse(first.time.isEmpty)
     }
 
     func testTheCameraIsNotOpenedWithoutACameraOrWithAccessDenied() throws {
         let store = try makeStore()
-        try addBrew(store, at: "2026-11-25T08:00:00Z")
+        let clock = try makeClock()
+        try addBrew(store, at: clock.iso(minutesAgo: 2))
         for availability in [LabelPhotoCameraAvailability.unavailable, .permissionDenied] {
-            let model = try makeModel(store, camera: availability)
+            let model = try makeModel(store, clock: clock, camera: availability)
             model.reload()
-            XCTAssertNotNil(model.target)
+            XCTAssertTrue(model.hasRecentBrew)
             XCTAssertFalse(model.canTakePhoto, "\(availability)")
             model.start()
             XCTAssertFalse(model.isCapturing, "\(availability)")
         }
     }
 
-    func testAPhotoIsStoredOnTheTargetBrewThroughTheBrewPhotosFlow() async throws {
+    func testTheCandidatesAreReadAgainWhenTheCameraOpens() throws {
         let store = try makeStore()
+        let clock = try makeClock()
+        try addBrew(store, at: clock.iso(minutesAgo: 19))
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        XCTAssertTrue(model.canTakePhoto)
+        // Two minutes pass with the screen open: the brew is now too old.
+        clock.date = clock.date.addingTimeInterval(2 * 60)
+        model.start()
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertFalse(model.hasRecentBrew)
+    }
+
+    // MARK: The photo and the choice
+
+    func testWithOneCandidateThePhotoIsSavedAtOnceOnThatBrew() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try addBrew(store, at: "2026-11-20T08:00:00Z", entry: entry)
-        let newest = try addBrew(store, at: "2026-11-25T08:00:00Z", entry: entry)
-        let model = try makeModel(store)
+        let old = try addBrew(store, at: clock.iso(minutesAgo: 90), entry: entry)
+        let recent = try addBrew(store, at: clock.iso(minutesAgo: 4), entry: entry)
+        let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        XCTAssertTrue(model.isCapturing)
+        XCTAssertTrue(model.isCapturing, "the camera opens first, with no question before it")
         let queued = try store.outboxOperations().count
 
         await model.add(try capture())
 
         XCTAssertFalse(model.isCapturing)
+        XCTAssertFalse(model.isChoosing, "one candidate: no choice")
         XCTAssertEqual(model.outcome, .saved)
-        XCTAssertEqual(try store.brewPhotos(of: newest).count, 1)
-        XCTAssertEqual(try store.brewPhotos(of: older).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: recent).count, 1)
+        XCTAssertEqual(try store.brewPhotos(of: old).count, 0)
         XCTAssertEqual(try store.outboxOperations().count, queued, "nothing about a photo is queued")
+    }
 
-        // A chosen brew gets the next one.
-        model.choose(older.localID)
+    func testWithSeveralCandidatesThePhotoWaitsForAChoiceAndGoesToTheChosenBrew() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let older = try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
+        let newer = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        XCTAssertTrue(model.isCapturing)
+
         await model.add(try capture())
+
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertTrue(model.isChoosing, "several candidates: the photo is held until one is chosen")
+        XCTAssertNil(model.outcome)
+        XCTAssertEqual(try store.brewPhotos(of: older).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
+        XCTAssertFalse(model.canTakePhoto, "no second photo while the choice is open")
+
+        await model.choose(older.localID)?.value
+
+        XCTAssertFalse(model.isChoosing)
+        XCTAssertEqual(model.outcome, .saved)
         XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
+        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
+    }
+
+    func testCancellingTheChoiceSavesNothing() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let first = try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
+        let second = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        await model.add(try capture())
+        XCTAssertTrue(model.isChoosing)
+
+        model.cancelChoice()
+
+        XCTAssertFalse(model.isChoosing)
+        XCTAssertNil(model.outcome)
+        XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: second).count, 0)
+        // A choice after the cancel has no photo to save.
+        await model.choose(first.localID)?.value
+        XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
+        XCTAssertTrue(model.canTakePhoto, "the Cup Shot is available again")
+    }
+
+    func testAChoiceOutsideTheCandidatesChangesNothing() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let stale = try addBrew(store, at: clock.iso(minutesAgo: 60), entry: entry)
+        try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
+        try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        await model.add(try capture())
+        await model.choose(stale.localID)?.value
+        await model.choose(UUID())?.value
+        XCTAssertTrue(model.isChoosing, "still waiting")
+        XCTAssertEqual(try store.brewPhotos(of: stale).count, 0)
+    }
+
+    func testABrewThatAgesOutWhileTheChoiceIsOpenCanStillBeChosen() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let older = try addBrew(store, at: clock.iso(minutesAgo: 19), entry: entry)
+        let newer = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        await model.add(try capture())
+        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID])
+
+        // The periodic reload runs while the dialog is open and the older brew ages out.
+        clock.date = clock.date.addingTimeInterval(5 * 60)
+        model.reload()
+        XCTAssertEqual(model.candidates.map(\.id), [newer.localID])
+        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID], "the dialog keeps its list")
+
+        await model.choose(older.localID)?.value
+
+        XCTAssertEqual(model.outcome, .saved)
+        XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
+    }
+
+    func testIfTheWindowRanOutWhileTheCameraWasUpNothingIsSaved() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brew = try addBrew(store, at: clock.iso(minutesAgo: 19))
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        XCTAssertTrue(model.isCapturing)
+        clock.date = clock.date.addingTimeInterval(5 * 60)
+        await model.add(try capture())
+        XCTAssertEqual(model.outcome, .failed(.brewNotFound))
+        XCTAssertEqual(try store.brewPhotos(of: brew).count, 0)
     }
 
     func testAFailureIsReportedAndNothingIsStored() async throws {
         let store = try makeStore()
-        let brew = try addBrew(store, at: "2026-11-25T08:00:00Z")
-        let model = try makeModel(store)
+        let clock = try makeClock()
+        let brew = try addBrew(store, at: clock.iso(minutesAgo: 3))
+        let model = try makeModel(store, clock: clock)
         model.reload()
         // The brew has the most photos it can hold.
         let photo = try BrewPhotoFixtures.photo()
@@ -430,6 +590,41 @@ final class RecentPhotosModelTests: XCTestCase {
 /// never more than a fifth of it, on the small phones too, and it keeps the art's standing line.
 final class HomeSceneLayoutTests: XCTestCase {
     typealias Scene = Theme.Art.Scene
+
+    /// M2-T60: both arrows, outline included, lie inside the row's visible bounds, so the list row's clip
+    /// cannot cut them, at the common phone widths (the row is narrower than the screen by the list's
+    /// margins) and on a wide screen; they do not overlap each other and the page dots have room.
+    func testTheArrowsAndTheirOutlineLieInsideTheRowAtCommonPhoneWidths() {
+        let outline = HomeSceneLayout.arrowOutline
+        for rowWidth in [CGFloat(320), 343, 353, 361, 375, 393, 430, 834] {
+            let bounds = CGRect(x: 0, y: 0, width: rowWidth, height: HomeSceneLayout.controlsHeight)
+            let frames = HomeSceneLayout.arrowFrames(rowWidth: rowWidth)
+            for frame in [frames.previous, frames.next] {
+                XCTAssertTrue(bounds.contains(frame), "the arrow \(frame) is inside the row \(bounds)")
+                // The outline is drawn inside the frame (`strokeBorder`), so it adds nothing outside it: the
+                // frame inside the row is the whole proof. A frame grown by half the line width would be
+                // taller than the 44 pt row and fail for a reason that is not in the app.
+                XCTAssertLessThan(outline, frame.width / 2, "the outline fits inside the circle")
+                XCTAssertGreaterThanOrEqual(frame.width, 44)
+                XCTAssertGreaterThanOrEqual(frame.height, 44)
+            }
+            XCTAssertEqual(frames.previous.minX, HomeSceneLayout.controlsInset)
+            XCTAssertEqual(rowWidth - frames.next.maxX, HomeSceneLayout.controlsInset, accuracy: 0.001)
+            XCTAssertGreaterThan(frames.next.minX - frames.previous.maxX, 60, "room for the page dots between them")
+        }
+    }
+
+    /// M2-T60: the row's height is the scene's, plus the controls when the carousel is paged.
+    func testTheRowHeightIsTheSceneAndTheControls() {
+        let layout = HomeSceneLayout(width: 361, screenHeight: 852)
+        XCTAssertEqual(layout.rowHeight(hasControls: false), layout.height, accuracy: 0.001)
+        XCTAssertEqual(
+            layout.rowHeight(hasControls: true),
+            layout.height + HomeSceneLayout.controlsSpacing + HomeSceneLayout.controlsHeight,
+            accuracy: 0.001
+        )
+        XCTAssertGreaterThanOrEqual(HomeSceneLayout.controlsHeight, HomeSceneLayout.arrowSide)
+    }
 
     /// A phone: the width decides. The iPhone SE is 375 by 667 points, the larger phones 393 by 852.
     func testASmallAndALargePhoneKeepTheSceneUnderAFifthOfTheScreen() {

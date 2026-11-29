@@ -15,46 +15,48 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Image(systemName: "cup.and.saucer.fill")
-                    .font(.largeTitle)
-                    .imageScale(.large)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(L10n.signInTitle)
-                    .themeTitle()
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                Text(L10n.signInMessage)
-                    .font(.body)
-                    .secondaryText()
-                    .multilineTextAlignment(.center)
-                if finishesDeletion {
-                    Text(L10n.accountDeletionSignInNote)
-                        .font(.callout)
-                        .foregroundStyle(Theme.errorText)
+                // The marble header with the bean glyph, then the card with the words and the
+                // button (M2-T56a). Apple's own button is drawn as before.
+                ThemeBeanBadge()
+                VStack(spacing: 20) {
+                    Text(L10n.signInTitle)
+                        .themeTitle()
                         .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("sign-in-deletion-note")
-                }
-                // Also while a deletion waits: why the last sign-in failed, or that it expired.
-                if let failure {
-                    Text(failure.message)
-                        .font(.callout)
-                        .foregroundStyle(failure.isProblem ? Theme.errorText : Theme.textSecondary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(L10n.signInMessage)
+                        .font(.body)
+                        .secondaryText()
                         .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("sign-in-failure")
+                    if finishesDeletion {
+                        Text(L10n.accountDeletionSignInNote)
+                            .font(.callout)
+                            .foregroundStyle(Theme.errorText)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("sign-in-deletion-note")
+                    }
+                    // Also while a deletion waits: why the last sign-in failed, or that it expired.
+                    if let failure {
+                        Text(failure.message)
+                            .font(.callout)
+                            .foregroundStyle(failure.isProblem ? Theme.errorText : Theme.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("sign-in-failure")
+                    }
+                    AppleSignInButton(action: onSignIn)
+                        .disabled(isSigningIn)
+                    if isSigningIn {
+                        ProgressView()
+                            .accessibilityLabel(Text(L10n.signInInProgress))
+                    }
                 }
-                AppleSignInButton(action: onSignIn)
-                    .disabled(isSigningIn)
-                if isSigningIn {
-                    ProgressView()
-                        .accessibilityLabel(Text(L10n.signInInProgress))
-                }
+                .frame(maxWidth: .infinity)
+                .themeCardPanel()
             }
             .padding(24)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
-        .screenBackground()
+        .marbleScreen()
         .accessibilityIdentifier("sign-in")
     }
 }

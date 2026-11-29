@@ -2098,17 +2098,40 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
-  assert.doesNotMatch(shelfCode, /\.safeAreaInset\(|HomeBottomBar|ThemeBottomBar|topBarLeading/);
+  // The only inset is the top row with the gear (M2-T60); none at the bottom.
+  assert.doesNotMatch(shelfCode, /\.safeAreaInset\(edge: \.bottom|HomeBottomBar|ThemeBottomBar|topBarLeading/);
   // The identifiers the other tests find stay.
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
-  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-target']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-note']) assert.ok(all.includes(`"${id}"`), id);
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
     assert.ok(shelfFile.includes(`"${id}"`), id);
   }
   assert.ok(settingsFile.includes('"shelf-statistics"'), 'the Statistics row of Settings keeps the old identifier');
+  // M2-T60: no brew menu before the picture; the brew is asked for after it, among the brews of the last 20 minutes.
+  assert.ok(!all.includes('home-cup-shot-target'), 'the brew menu under the pills is gone');
+  const cupShot = masked(`${dir}/CupShotModel.swift`);
+  assert.match(cupShot, /static let recentWindow: TimeInterval = 20 \* 60/);
+  assert.match(cupShot, /age >= 0 && age <= recentWindow/);
+  assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
+  assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
+  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
+  // M2-T60: no navigation bar on the title screen: the gear and the invisible VoiceOver heading are a row in the
+  // top safe-area inset; the navigation title stays only as the back button label of pushed screens.
+  assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
+  assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
+  assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
+  assert.doesNotMatch(shelfCode, /Text\(L10n\.appTitle\)\s*\n\s*\.font/);
+  assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
+  assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
+  assert.ok(shelfFile.includes('"shelf-title"'), 'the invisible title heading keeps its identifier');
+  // M2-T60: the carousel row takes its width from the list (a GeometryReader), never from its own content: the
+  // flexible frame that measured itself grew to the screen's width and the row clipped the arrows' outline.
+  const carouselCode = masked(`${dir}/HomeCarouselView.swift`);
+  assert.match(carouselCode, /GeometryReader \{ proxy in/);
+  assert.doesNotMatch(carouselCode, /\.frame\(maxWidth: \.infinity\)\s*\n\s*\.background \{/);
   // The routes stay.
   assert.match(shelfCode, /navigationDestination\(for: StatisticsRoute\.self\)/);
   assert.match(shelfCode, /navigationDestination\(for: SettingsRoute\.self\)/);
@@ -2151,6 +2174,31 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(themeSource, /\.clipShape\(Capsule\(\)\)/);
   assert.match(themeSource, /\.minimumScaleFactor\(TitlePillMetrics\.minimumScaleFactor\)/);
   assert.match(themeSource, /\.lineLimit\(TitlePillMetrics\.lineLimit\)/);
+});
+
+// ---- The mockup look on the other screens (M2-T56a) ----
+
+test('the restyled screens use the shared blocks: no second copy of a style, no bare ContentUnavailableView', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  for (const file of ['Configuration/NotConfiguredView.swift', 'Auth/SignInAgainView.swift', 'Scanner/ScannerScreen.swift', 'Lookup/LookupScreen.swift', 'BeanEntry/BeanEntryScreen.swift']) {
+    assert.doesNotMatch(read(file), /ContentUnavailableView/, `${file}: a state is a ThemeMessageCard`);
+  }
+  assert.doesNotMatch(read('RootView.swift'), /ContentUnavailableView/);
+  for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'BeanEntry/BeanEntryScreen.swift', 'LabelPhoto/LabelPhotoSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
+    assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: section headers use the header style`);
+  }
+  for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
+    assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
+    assert.match(read(file), /ThemeBeanBadge\(\)/, `${file} has the bean glyph header`);
+  }
+  // The bean glyph and the pill icons are pictures: decorative, no touches.
+  const blocks = read('Theme/ThemeBlocks.swift').split('\n');
+  blocks.forEach((line, index) => {
+    if (!/Image\(decorative:/.test(line)) return;
+    assert.match(blocks.slice(index, index + 14).join('\n'), /\.allowsHitTesting\(false\)/, `ThemeBlocks.swift:${index + 1}`);
+  });
+  // Nothing typed in the new blocks.
+  assert.doesNotMatch(blocks.join('\n'), /TextField|TextEditor|SecureField|searchable/);
 });
 
 // ---- Title screen art (M2-T58) ----
