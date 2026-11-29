@@ -96,7 +96,24 @@ final class HomeScreenUITests: XCTestCase {
         // Whatever element type SwiftUI picks for a button in a list row (as the gallery tests do).
         let tiles = app.descendants(matching: .any).matching(identifier: "home-recent-photo")
         let first = tiles.firstMatch
-        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app), "the photo tiles did not come into view; tree: \(String(app.debugDescription.prefix(6000)))")
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "the shelf list did not appear")
+
+        // 1. Does the photo row exist at all? Scroll the list itself (not the app) until it does
+        // or the list stops moving; this tells a missing row from a scrolling problem.
+        var stalls = 0
+        for _ in 0..<12 where !first.exists && stalls < 2 {
+            let before = UITestKit.fingerprint(app)
+            list.swipeUp()
+            stalls = UITestKit.fingerprint(app) == before ? stalls + 1 : 0
+        }
+        XCTAssertTrue(first.exists, "the photo row does not exist (the list ended or stalled); the shelf tree:\n\(Self.treeSummary(app))")
+
+        // 2. It exists: bring it fully into view, above the bottom bar.
+        XCTAssertTrue(
+            UITestKit.scrollUntilHittable(first, in: app),
+            "the photo tile exists but is not hittable (frame \(first.frame), bottom bar \(app.buttons["shelf-settings"].frame)); the shelf tree:\n\(Self.treeSummary(app))"
+        )
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
         XCTAssertTrue(label.contains(" bag, "), "the tile is labelled with method, bag and date: \(label)")
@@ -121,5 +138,16 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(statistics.waitForExistence(timeout: 10))
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
+    }
+
+    /// The lines of the accessibility tree that name a cell or an identifier, at most 200, so a
+    /// failure shows what the list holds without a truncated dump.
+    @MainActor
+    private static func treeSummary(_ app: XCUIApplication) -> String {
+        app.debugDescription
+            .split(separator: "\n")
+            .filter { $0.contains("identifier:") || $0.contains("Cell") }
+            .prefix(200)
+            .joined(separator: "\n")
     }
 }
