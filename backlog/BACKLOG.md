@@ -1400,7 +1400,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`. Neither the script on macOS bash 3.2 nor the pinned simulator could be tried on Linux.
 
 ### M2-T72 Lock the app to dark mode
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T69
 - implements: owner device feedback of 2026-11-29 ("i just turned light mode on... the boxes are very light. can you lock the app to permanently be in dark mode?"). A product decision without cloud cost, taken by the lead (ADR 0014): the app is dark in both system appearances.

@@ -6,6 +6,10 @@ sets, system fonts) and is the list M2-T56 works from. M2-T59 reworked the title
 owner's device test (the art of M2-T58, the layout below). Everything is in
 `ios/Cupmark/Theme/Theme.swift` and the asset catalogue; screens use the names, never a literal.
 
+## Appearance rule (M2-T72, ADR 0040)
+
+The app is always dark. The light values of the named colour sets are fallback only: they are not shown, but they stay in the catalogue and in the contrast checks, so a later light mode needs no art or contrast work. Do not design a light variant of a screen.
+
 ## Art
 
 Generated from the owner's mockup and finished by script (`scripts/art/README.md`); rights and the open licence check in `art/title-screen/README.md`; preview `title-screen-art-preview.png` (it still shows the amber pill before M2-T59 flattened it). Nineteen image sets, about 706 KB, no text in any picture; names in `Theme.Art` (`ThemeArt.swift`). M2-T59 put them on the title screen and removed the first-round `Marble` (a cream marble multiplied to brown at run time) and `Crema` (a texture under pills and the bottom bar) sets.

@@ -79,6 +79,7 @@ struct CupmarkApp: App {
     @MainActor
     private var root: some View {
         RootView(state: vocabulary, stage: stage)
+            .preferredColorScheme(.dark)
             .environment(auth)
             .environment(\.apiClient, apiClient)
             .environment(sync)
