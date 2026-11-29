@@ -1237,6 +1237,31 @@ Planning notes (planned 2026-11-25):
   - The standing rules of M2-T55 hold (identifiers and routes, 44-point targets, Dynamic Type, VoiceOver, strings in en and de, nothing typed), and the lessons recorded in ios/README.md ("Lesson (macOS runs 1 to 7)": decorative images take no touches). The UI tests that used the bottom bar follow the new place of Statistics and Settings and keep their assertions. Because nothing floats over the list any more, `UITestKit.scrollShelfRowIntoReach` may go back to the plain hittable check; keep the helper if a pinned control remains.
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. If the first macOS run fails in a way the log does not explain, start the Fable investigation at once (next-task skill).
 
+### M2-T60 Trial: run the UI tests on two simulators in parallel
+- status: in-progress
+- owner: infra-engineer
+- depends: none
+- implements: owner request of 2026-11-29 ("the iOS tests really take forever ... I want both"; the owner lifted "leave CI alone" for this change only). Data: the last green `ios` job took 28 min; the UI step 20 min 42 s, of which the 46 UI tests are 985 s, the simulator and runner start-up 244 s, and every test relaunches the app (5 to 6 s each); the unit tests are 47 s.
+- acceptance:
+  - The `UI tests` step of the `ios` job runs with xcodebuild's parallel testing on two simulator clones (`-parallel-testing-enabled YES -parallel-testing-worker-count 2`, and `-maximum-parallel-testing-worker-count 2` if the flag name needs it: check against Xcode 16.4), the unit tests stay serial, the AccessibilityAuditTests skip and every other flag stay. The scheme is not changed (the command line overrides `parallelizable = NO`), unless the flags need it.
+  - Time limits: the step timeouts and the job timeout are re-derived (each step still has its own `timeout-minutes`; the sum is at most the job timeout; the test in scripts/check-workflows.test.mjs follows). A parallel run that stalls still fails fast and the diagnostics step still prints the state of both clones.
+  - Measured, not guessed: the lead records in the PR (and in this task) the UI step time before (20 min 42 s) and after, the per-class sums, any test that failed or flaked, the runner's CPU count if the log shows it, and whether the two clones start correctly. The trial counts as good when the UI step is at least 25 percent faster and there is no new failure in two consecutive runs (the PR run and the next run on main or a re-run); a flake or a slowdown means it is reverted in a follow-up commit, with the numbers kept in ios/README.md.
+  - ios/README.md describes the parallel run, the worker count and the measured numbers.
+  - Mac: the `ios` job.
+
+### M2-T61 Faster UI tests without losing assertions
+- status: todo
+- owner: ios-engineer
+- depends: M2-T60
+- implements: owner request of 2026-11-29; the per-test timings of the last green run (job 141371031882)
+- acceptance:
+  - No test loses an assertion; fewer launches and less scanning. Measured by the per-class sums of the next macOS run against these (seconds): AccessibilityVoiceOverTests 17 tests 186, BrewPhotoViewerUITests 5 tests 171, HomeScreenUITests 9 tests 139, AveragesInContextUITests 5 tests 130, BrewPhotoUITests 2 tests 100, StatisticsMethodPickerUITests 1 test 74.
+  - The five `BrewPhotoViewerUITests` share one launch: a launch screen that opens the gallery or the viewer directly (the follow-up named in M2-T54), each test keeping its assertions.
+  - `StatisticsMethodPickerUITests` (74 s for one test) finds its target without a long swipe scan (scroll straight to the element, or a smaller fixture list).
+  - The one-screen `AccessibilityVoiceOverTests` smoke checks (about 6 to 10 s each, mostly the 5 s launch) are merged into fewer launches where a launch screen can show several screens in turn (or one in-app tour screen in `UITestSupport`), keeping every label and value assertion.
+  - A new test or an existing assertion count check shows nothing was dropped (the number of `XCTAssert` calls per class does not go down; the task states the before and after counts).
+  - Mac: the `ios` job; the per-class sums are compared in the PR.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
