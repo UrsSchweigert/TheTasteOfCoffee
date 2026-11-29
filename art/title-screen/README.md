@@ -18,13 +18,14 @@ Models, all on fal.ai:
 - `fal-ai/flux/dev` (flat textures)
 - `fal-ai/imageutils/rembg` (background removal)
 
-## Licence status: not verified
+## Licence status: owner's statement, not verified by the project
 
-**The commercial-use terms of the fal.ai service and of the FLUX models used here have NOT been
-verified by the project yet.** Nothing in this repository claims a licence for these images. The
-owner confirms the terms (outputs of FLUX.1 Kontext `[pro]`, FLUX.1 `[dev]` and rembg through the
-fal.ai API, for an app on the App Store) before a release, and records the result here and in
-`docs/07-open-questions.md` (D17). If the terms do not allow it, the art is replaced before release.
+**The owner stated on 2026-11-29 that the art allows commercial use.** The project has NOT
+verified the commercial-use terms of the fal.ai service and of the FLUX models used here (outputs
+of FLUX.1 Kontext `[pro]`, FLUX.1 `[dev]` and rembg through the fal.ai API, for an app on the App
+Store); this is the owner's statement, recorded in `docs/07-open-questions.md` (D17). Nothing in
+this repository quotes a licence text for these images. If the terms turn out not to allow it, the
+art is replaced.
 The promo art in `site/assets/promo/` has its own README.
 
 ## Files

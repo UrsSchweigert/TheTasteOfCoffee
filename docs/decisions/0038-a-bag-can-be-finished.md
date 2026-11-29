@@ -15,6 +15,10 @@ The owner asked (2026-11-29) to tell apart the bags that are on the shelf now fr
 - **Where it shows:** the shelf scene (the carousel of bags) shows only bags that are not finished, after the scan tile. The "Dein Regal" list shows every bag: the current ones first, then a second group "Finished" (dimmed, with the same score, chevron and navigation). A finished bag keeps its brews, its averages and its place in the personal statistics; community aggregates are by bean and do not change.
 - **Sync:** the field travels in the existing `PUT /shelf/{shelf_entry_id}`; the local store gets a schema version for it (a new optional attribute, default false) and the outbox and conflict rules of ADR 0025 apply unchanged.
 
+## Owner confirmation (2026-11-29)
+
+The finished flag stays a plain boolean. The owner wants no additional markings (no "gifted", no "thrown away").
+
 ## Alternatives
 
 - **Automatic (finished after N days since the roast or after no brew for N days):** rejected: a guess that is often wrong (a bag that lasts two months, a bag put aside), and the user could not correct it.
