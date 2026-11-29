@@ -109,17 +109,26 @@ final class HomeScreenUITests: XCTestCase {
         }
         XCTAssertTrue(first.exists, "the photo row does not exist (the list ended or stalled); the shelf tree:\n\(Self.treeSummary(app))")
 
-        // 2. It exists: bring it fully into view, above the bottom bar.
+        // 2. It exists: bring it into view above the bottom bar. `isHittable` is not asked: XCUITest
+        // reports it false for buttons that sit several to a list row, whether or not a tap lands,
+        // so what is proved is where the tile is (inside the window, above the bar) and that a tap
+        // at its centre opens the viewer (step 3).
+        let window = app.windows.firstMatch.frame
+        let bar = app.buttons["shelf-settings"]
+        for _ in 0..<6 where !(first.frame.minY >= 0 && first.frame.maxY <= bar.frame.minY) {
+            list.swipeUp()
+        }
         XCTAssertTrue(
-            UITestKit.scrollUntilHittable(first, in: app),
-            "the photo tile exists but is not hittable (frame \(first.frame), bottom bar \(app.buttons["shelf-settings"].frame)); the shelf tree:\n\(Self.treeSummary(app))"
+            window.contains(first.frame) && first.frame.maxY <= bar.frame.minY,
+            "the photo tile is not above the bottom bar (tile \(first.frame), bar \(bar.frame), window \(window)); the shelf tree:\n\(Self.treeSummary(app))"
         )
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
         XCTAssertTrue(label.contains(" bag, "), "the tile is labelled with method, bag and date: \(label)")
-        first.tap()
+        // 3. A tap at the tile's centre (a coordinate tap does not need `isHittable`).
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let viewer = UITestKit.element("gallery-viewer-photo", in: app)
-        XCTAssertTrue(viewer.waitForExistence(timeout: 10), "the viewer did not open")
+        XCTAssertTrue(viewer.waitForExistence(timeout: 10), "tapping the photo tile did not open the viewer; the shelf tree:\n\(Self.treeSummary(app))")
         XCTAssertEqual(viewer.label, label)
     }
 
