@@ -74,7 +74,7 @@ class AccessibilityUITestCase: XCTestCase {
     /// audit class only calls it from the timer's `prepare` and has no assertion of its own.
     @MainActor
     fileprivate func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 15) throws {
-        XCTAssertTrue(UITestKit.scrollUntilHittable(element, in: app, attempts: attempts), "\(element) is not on screen after scrolling")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(element, in: app, attempts: attempts), element.exists ? "\(element) exists but is not hittable after scrolling" : "\(element) is not on screen after scrolling")
     }
 }
 
@@ -416,17 +416,17 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         let app = launch(.brewForm, size: .standard)
         XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15))
         let stepper = app.steppers.firstMatch
-        try scrollUntilHittable(stepper, in: app)
+        XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the stepper is not on the screen")
+        // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
+        // stepper, so the element itself is never hittable; the button that is tapped is. Scroll
+        // until that button is hittable. UIKit lists the stepper's buttons as decrement, then increment.
+        let byIdentifier = app.buttons["brew-dose-Increment"]
+        let increment = byIdentifier.exists ? byIdentifier : stepper.buttons.element(boundBy: max(stepper.buttons.count - 1, 0))
+        try scrollUntilHittable(increment, in: app)
         // SwiftUI composes the stepper's label from its title and its value, so it starts with the title.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), "the stepper's label is \(stepper.label)")
         XCTAssertEqual(stepper.value as? String, "Not set")
-        let increment = stepper.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "increment")).firstMatch
-        if increment.exists {
-            increment.tap()
-        } else {
-            // UIKit lists the stepper's buttons as decrement, then increment.
-            stepper.buttons.element(boundBy: stepper.buttons.count - 1).tap()
-        }
+        increment.tap()
         let value = try XCTUnwrap(stepper.value as? String)
         XCTAssertTrue(value.hasSuffix(" g"), "the dose is not read with its unit: \(value)")
     }
