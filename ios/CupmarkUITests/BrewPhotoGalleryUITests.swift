@@ -59,14 +59,16 @@ final class BrewPhotoGalleryUITests: XCTestCase {
                 return
             }
         }
-        // Diagnostic: if the tap pushed a screen under the gallery (values on the path below it), Back shows it.
+        // The tree where the tap failed, before anything else is tapped.
+        attachDiagnostics(app, "tap did not land: \(element)")
+        // Diagnostic: if the tap pushed a screen under the gallery (values on the path below it), Back
+        // shows it. The first navigation bar button is the Back button only when a screen was pushed.
         let back = app.navigationBars.buttons.firstMatch
         if back.exists && back.isHittable {
             back.tap()
             let viewerAfterBack = app.descendants(matching: .any).matching(identifier: "gallery-viewer-photo").firstMatch.waitForExistence(timeout: 3)
             XCTContext.runActivity(named: "after Back: viewer exists = \(viewerAfterBack)") { _ in }
         }
-        attachDiagnostics(app, "tap did not land: \(element)")
         XCTFail("tapping \(element) had no effect")
     }
 
