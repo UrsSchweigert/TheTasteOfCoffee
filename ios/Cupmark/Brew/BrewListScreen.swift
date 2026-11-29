@@ -20,77 +20,92 @@ struct BrewListScreen: View {
     var body: some View {
         List {
             if model.loadFailed {
-                Text(L10n.shelfStoreErrorTitle)
-                    .secondaryText()
-                    .surfaceRow()
+                Section {
+                    Text(L10n.shelfStoreErrorTitle)
+                        .secondaryText()
+                }
+                .cardRow()
             } else if model.entryMissing {
-                Text(L10n.brewNotFound)
-                    .secondaryText()
-                    .surfaceRow()
-                    .accessibilityIdentifier("brew-list-not-found")
+                Section {
+                    Text(L10n.brewNotFound)
+                        .secondaryText()
+                        .accessibilityIdentifier("brew-list-not-found")
+                }
+                .cardRow()
             } else if model.rows.isEmpty {
-                Text(L10n.brewListEmpty)
-                    .secondaryText()
-                    .surfaceRow()
-                    .accessibilityIdentifier("brew-list-empty")
+                Section {
+                    Text(L10n.brewListEmpty)
+                        .secondaryText()
+                        .accessibilityIdentifier("brew-list-empty")
+                }
+                .cardRow()
             } else {
                 ForEach(model.rows) { row in
-                    // A value link: the rating screen and its model are made only when it opens.
-                    NavigationLink(value: BrewRatingRoute(brewLocalID: row.id)) {
-                        BrewListRowView(row: row, vocabulary: vocabulary, language: language)
-                    }
-                    .accessibilityIdentifier("brew-list-row")
-                    .surfaceRow()
-                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                        // Keeps the brew's parameters as a recipe (M2-T27); VoiceOver lists it
-                        // as an action.
-                        if !row.isRecipe {
+                    // One card per brew (M2-T56b): a section of its own, so the system rounds it and
+                    // keeps a gap between the cards. The swipe actions are the row's, as before.
+                    Section {
+                        // A value link: the rating screen and its model are made only when it opens.
+                        NavigationLink(value: BrewRatingRoute(brewLocalID: row.id)) {
+                            BrewListRowView(row: row, vocabulary: vocabulary, language: language)
+                        }
+                        .accessibilityIdentifier("brew-list-row")
+                        .cardRow()
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            // Keeps the brew's parameters as a recipe (M2-T27); VoiceOver lists it
+                            // as an action.
+                            if !row.isRecipe {
+                                Button {
+                                    model.saveAsRecipe(row.id)
+                                } label: {
+                                    Label {
+                                        Text(L10n.brewListSaveAsRecipe)
+                                    } icon: {
+                                        Image(systemName: "bookmark")
+                                    }
+                                }
+                                .tint(Theme.swipeAction)
+                                .accessibilityIdentifier("brew-list-save-recipe")
+                            }
+                        }
+                        // Delete asks first, so no full swipe (M2-T57); VoiceOver lists it as an
+                        // action of the row. Deliberately no `.destructive` role: that role makes
+                        // the List play the row-removal animation on tap, while the brew only goes
+                        // after the confirmation. The destructive role sits on the dialog's button.
+                        // The tint is a swipe-action token (white label contrast is pinned for
+                        // those; `ErrorText` is a text colour and fails with a white label in dark).
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button {
-                                model.saveAsRecipe(row.id)
+                                brewToDelete = row.id
                             } label: {
                                 Label {
-                                    Text(L10n.brewListSaveAsRecipe)
+                                    Text(L10n.brewListDelete)
                                 } icon: {
-                                    Image(systemName: "bookmark")
+                                    Image(systemName: "trash")
                                 }
                             }
-                            .tint(Theme.swipeAction)
-                            .accessibilityIdentifier("brew-list-save-recipe")
+                            .tint(Theme.swipeActionDestructive)
+                            .accessibilityIdentifier("brew-list-delete")
                         }
-                    }
-                    // Delete asks first, so no full swipe (M2-T57); VoiceOver lists it as an
-                    // action of the row. Deliberately no `.destructive` role: that role makes
-                    // the List play the row-removal animation on tap, while the brew only goes
-                    // after the confirmation. The destructive role sits on the dialog's button.
-                    // The tint is a swipe-action token (white label contrast is pinned for
-                    // those; `ErrorText` is a text colour and fails with a white label in dark).
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button {
-                            brewToDelete = row.id
-                        } label: {
-                            Label {
-                                Text(L10n.brewListDelete)
-                            } icon: {
-                                Image(systemName: "trash")
-                            }
-                        }
-                        .tint(Theme.swipeActionDestructive)
-                        .accessibilityIdentifier("brew-list-delete")
                     }
                 }
                 if model.deleteFailed {
-                    Text(L10n.brewListDeleteFailed)
-                        .secondaryText()
-                        .surfaceRow()
-                        .accessibilityIdentifier("brew-list-delete-failed")
+                    Section {
+                        Text(L10n.brewListDeleteFailed)
+                            .secondaryText()
+                            .accessibilityIdentifier("brew-list-delete-failed")
+                    }
+                    .cardRow()
                 }
                 if model.recipeSaveFailed {
-                    Text(L10n.brewListRecipeSaveFailed)
-                        .secondaryText()
-                        .surfaceRow()
+                    Section {
+                        Text(L10n.brewListRecipeSaveFailed)
+                            .secondaryText()
+                    }
+                    .cardRow()
                 }
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .confirmationDialog(
             L10n.brewListDeleteConfirmTitle,

@@ -44,11 +44,14 @@ struct HomeCarouselView: View {
     @State private var rowWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
 
     /// The bag's name grows with Dynamic Type up to this size; it scales down to fit as well.
     private static let largestNameSize: CGFloat = 14
+    /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
+    private static let scoreSize: CGFloat = 11
 
     /// The scene's sizes: the measured width of the row and the height of the screen.
     private var layout: HomeSceneLayout {
@@ -156,15 +159,17 @@ struct HomeCarouselView: View {
                 shadow
             }
         case .bag(let id):
-            let title = rows.first { $0.id == id }?.bean.title(vocabulary: vocabulary, language: language) ?? ""
+            let row = rows.first { $0.id == id }
+            let title = row?.bean.title(vocabulary: vocabulary, language: language) ?? ""
+            let score = HomeBagScore.text(row?.averages.bag, locale: locale)
             // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
             // plain so it takes no tint and no chevron.
             NavigationLink(value: ShelfEntryRoute(localID: id)) {
-                bagFace(title: title, art: HomeBagArt.name(for: id))
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
             .background(alignment: .topLeading) {
@@ -213,21 +218,36 @@ struct HomeCarouselView: View {
 
     /// The bag's picture with its name on the label area, in dark espresso. The name wraps, scales
     /// down and is limited to a few lines, so a long name never leaves the label.
-    private func bagFace(title: String, art: String) -> some View {
+    private func bagFace(title: String, score: String?, art: String) -> some View {
         Image(decorative: art)
             .resizable()
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .allowsHitTesting(false)
             .overlay(alignment: .topLeading) {
-                Text(verbatim: title)
-                    .font(.system(size: min(scaledNameSize, Self.largestNameSize), weight: .semibold))
-                    .foregroundStyle(Theme.espresso)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: layout.labelSize.width, height: layout.labelSize.height)
-                    .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
-                    .allowsHitTesting(false)
+                // The name takes the room the score leaves (it wraps, then scales down); the score is
+                // on a line of its own at the bottom of the label with a fixed size, so it is never the
+                // part that shrinks or is cut. Both are in the label's frame and clip nothing.
+                VStack(spacing: 1) {
+                    Text(verbatim: title)
+                        .font(.system(size: min(scaledNameSize, Self.largestNameSize), weight: .semibold))
+                        .foregroundStyle(Theme.espresso)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(score == nil ? 4 : 2)
+                        .minimumScaleFactor(score == nil ? 0.7 : 0.6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if let score {
+                        Text(verbatim: score)
+                            .font(.system(size: Self.scoreSize, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.espresso)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.9)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(width: layout.labelSize.width, height: layout.labelSize.height)
+                .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
+                .allowsHitTesting(false)
             }
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .contentShape(Rectangle())

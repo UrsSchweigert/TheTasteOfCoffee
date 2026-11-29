@@ -261,7 +261,13 @@ jobs:
           xcodebuild -version
       - name: Available simulators
         timeout-minutes: 2
-        run: xcrun simctl list devices available
+        # Also logs the runner's cores and memory and the Xcode version, so the log says how
+        # many cores the simulators share (M2-T62). Tolerant: informational.
+        run: |
+          xcrun simctl list devices available
+          echo "runner: hw.ncpu / hw.memsize (bytes):"
+          sysctl -n hw.ncpu hw.memsize || true
+          xcodebuild -version || true
       - name: Build for testing
         timeout-minutes: 15
         run: |
@@ -294,6 +300,9 @@ jobs:
             -default-test-execution-time-allowance 60 \
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
+      # Serial on purpose: a parallel trial (M2-T62, two clones) stalled and was reverted,
+      # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit stays 26, so a
+      # stall still fails before the diagnostics step and the job timeout (sum above).
       - name: UI tests
         timeout-minutes: 26
         run: |
@@ -311,16 +320,23 @@ jobs:
             -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO
       # What the simulator and the test processes were doing when a test step failed
-      # or timed out. Every command tolerates failure; nothing here is a secret.
+      # or timed out. Every command tolerates failure; nothing here is a secret. Parallel
+      # testing (M2-T62, not used now) makes clones ("Clone 1 of iPhone 16") in a separate device set,
+      # ~/Library/Developer/XCTestDevices (`simctl --set testing`), not in the default set,
+      # so both sets are listed and the log is read from each booted clone. The loop is one
+      # line and an empty list does nothing.
       - name: Diagnostics after a failed test step
         if: failure()
         timeout-minutes: 3
         run: |
           xcrun simctl list devices booted || true
+          xcrun simctl --set testing list devices || true
+          ls -l ~/Library/Developer/XCTestDevices || true
           ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|CupmarkUITests-Runner|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
           ls -lt "$DERIVED_DATA/Logs/Test" || true
           ls -lt ~/Library/Logs/DiagnosticReports || true
           xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
+          for udid in $(xcrun simctl --set testing list devices booted | grep -oE '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' || true); do xcrun simctl --set testing spawn "$udid" log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -100 || true; done || true
 
   backend:
     name: backend

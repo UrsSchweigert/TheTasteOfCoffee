@@ -28,6 +28,20 @@ enum ThemeBlockMetrics {
     static let chipEdgeOpacity = 0.35
     static let chipEdgeWidth: CGFloat = 1
     static let chipSelectedEdgeWidth: CGFloat = 2
+    /// The space between chips, across and down.
+    static let chipSpacing: CGFloat = 8
+    /// A chip's text wraps to two lines and then shrinks (the pill rule, `TitlePillMetrics`), so it
+    /// never clips at the accessibility text sizes; a chip is never wider than its row.
+    static let chipLineLimit = 2
+    static let chipMinimumScaleFactor = 0.7
+    /// The bean glyph in the header of a form section: grows with the text up to a cap.
+    static let headerGlyphBaseSide: CGFloat = 28
+    static let maximumHeaderGlyphSide: CGFloat = 44
+    static let headerGlyphPadding: CGFloat = 4
+
+    static func headerGlyphSide(scaled: CGFloat) -> CGFloat {
+        min(scaled, maximumHeaderGlyphSide)
+    }
 
     /// The glyph grows with the text up to `maximumGlyphSide`.
     static func glyphSide(scaled: CGFloat) -> CGFloat {
@@ -49,6 +63,13 @@ extension View {
     func themeCardPanel() -> some View {
         padding(ThemeBlockMetrics.cardPadding)
             .themeCard()
+    }
+
+    /// A row of a form that holds only a pill button: no row background and no separator, so the
+    /// pill sits on the plain form background.
+    func themePillRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 
     /// A chip: a capsule on `Surface` with an accent hairline, at least 44 points high; the
@@ -212,5 +233,145 @@ struct ThemeFormHeader: View {
         ThemeSectionHeader(title: title)
             .textCase(nil)
             .padding(.vertical, 4)
+    }
+}
+
+/// The pure part of `ThemeChipFlow`: which chips share a row. A chip wider than the row is cut to
+/// the row's width (its text wraps), so every chip fits in some row and none sticks out.
+enum ThemeChipFlowRows {
+    /// The width a chip is given: its own, at most the row's.
+    static func cappedWidth(_ width: CGFloat, available: CGFloat) -> CGFloat {
+        min(width, available)
+    }
+
+    /// The indices of the chips in each row, in order. A chip starts a new row when it does not fit
+    /// next to the one before it; a row holds at least one chip.
+    static func rows(widths: [CGFloat], available: CGFloat, spacing: CGFloat) -> [[Int]] {
+        var rows: [[Int]] = []
+        var current: [Int] = []
+        var used: CGFloat = 0
+        for (index, width) in widths.enumerated() {
+            let capped = cappedWidth(width, available: available)
+            let needed = current.isEmpty ? capped : used + spacing + capped
+            if !current.isEmpty && needed > available {
+                rows.append(current)
+                current = [index]
+                used = capped
+            } else {
+                current.append(index)
+                used = needed
+            }
+        }
+        if !current.isEmpty {
+            rows.append(current)
+        }
+        return rows
+    }
+}
+
+/// Lays chips out left to right and wraps them to the next row, so at an accessibility text size
+/// they stack instead of running off the screen or hiding in a scroll view.
+struct ThemeChipFlow: Layout {
+    var spacing: CGFloat = ThemeBlockMetrics.chipSpacing
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let result = arrange(subviews, available: proposal.width ?? .infinity)
+        return result.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(subviews, available: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            let frame = result.frames[index]
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: frame.width, height: frame.height)
+            )
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, available: CGFloat) -> (frames: [CGRect], size: CGSize) {
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let rows = ThemeChipFlowRows.rows(widths: widths, available: available, spacing: spacing)
+        var frames = [CGRect](repeating: .zero, count: subviews.count)
+        var top: CGFloat = 0
+        var widest: CGFloat = 0
+        for row in rows {
+            var left: CGFloat = 0
+            var rowHeight: CGFloat = 0
+            for index in row {
+                let width = ThemeChipFlowRows.cappedWidth(widths[index], available: available)
+                let height = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+                frames[index] = CGRect(x: left, y: top, width: width, height: height)
+                left += width + spacing
+                rowHeight = max(rowHeight, height)
+            }
+            widest = max(widest, left - spacing)
+            top += rowHeight + spacing
+        }
+        return (frames, CGSize(width: max(0, widest), height: max(0, top - spacing)))
+    }
+}
+
+/// A chip that is a button: the text on `Surface` in a capsule (`themeChip`), a checkmark and a
+/// thicker edge while it is the chosen one (so the choice is not colour alone), the selected trait
+/// for VoiceOver and at least 44 points high. The text is `TextPrimary`.
+struct ThemeChipButton<Content: View>: View {
+    let isSelected: Bool
+    let action: () -> Void
+    private let label: Content
+
+    init(isSelected: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> Content) {
+        self.isSelected = isSelected
+        self.action = action
+        self.label = label()
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
+                label
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(ThemeBlockMetrics.chipLineLimit)
+                    .minimumScaleFactor(ThemeBlockMetrics.chipMinimumScaleFactor)
+            }
+            .themeChip(isSelected: isSelected)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The header of a form section with the bean glyph picture at its end (the brew form, M2-T56b):
+/// `ThemeFormHeader`'s style plus the amber bean, decorative and without touches.
+struct ThemeBeanFormHeader: View {
+    let title: LocalizedStringKey
+    @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
+
+    var body: some View {
+        ThemeSectionHeader(title: title) {
+            let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
+            Image(decorative: Theme.Art.iconBeanAmber)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .allowsHitTesting(false)
+                // A disc of opaque espresso of its own: amber on the translucent plate over cream is
+                // only 3.2:1, on espresso 7.0:1 (`scripts/check-ios-colours.mjs`).
+                .padding(ThemeBlockMetrics.headerGlyphPadding)
+                .background(Theme.espresso, in: Circle())
+                .accessibilityHidden(true)
+        }
+        .textCase(nil)
+        .padding(.vertical, 4)
     }
 }

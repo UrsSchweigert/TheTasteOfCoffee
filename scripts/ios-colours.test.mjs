@@ -176,9 +176,11 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   assert.deepEqual(opacities, { marblePlateOpacity: 0.75 });
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
-  // Five pairings per extreme pixel and appearance (the gear's plate is the fifth, M2-T60), the opaque
-  // plate per appearance and the header plate over each plain background (M2-T56a: form, list, card).
-  assert.equal(pairings.length, 28);
+  // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque
+  // plate per appearance, the header plate over each plain background (M2-T56a: form, list, card) and the
+  // amber bean glyph on its opaque disc per appearance (M2-T56b).
+  assert.equal(pairings.length, 34);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean glyph')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream gear on its marble plate')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the header plate')).length, 6);
   const worst = Math.min(...pairings.map(({ ratio }) => ratio));

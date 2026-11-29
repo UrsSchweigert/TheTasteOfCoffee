@@ -199,9 +199,29 @@ final class HomeScreenUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
         XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
-        XCTAssertLessThanOrEqual(settings.frame.maxY, app.buttons["shelf-scan"].frame.minY + 0.5, "the gear is above the content")
+        let scan = app.buttons["shelf-scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 10), "the scan tile, to compare against")
+        // M2-T64: the gear's row is reserved, so it is above the content (hard) and the scene starts right
+        // under it: the gap is the list's own first-section gap G, which has not been measured. The message
+        // prints it and both frames, so one run tells us G.
+        XCTAssertGreaterThanOrEqual(scan.frame.minY, settings.frame.maxY - 1, "the scene is never above the gear's bottom; gear \(settings.frame), scan \(scan.frame)")
+        let gap = scan.frame.minY - settings.frame.maxY
+        // The scan tile is 88 % of a bag and stands on the same line, so the scene's top is above it by
+        // 12/88 of its height; what is left between the gear's bottom and the scene's top is the list's own
+        // first-section gap G. It is reported on every run (log, xcresult activity, failure message), so
+        // one macOS run tells us how well `contentMargins(.top, 0)` worked and which iOS runs.
+        // A bag tile starts at the scene's top, so its top is the scene's top directly; the scan tile's
+        // 12/88 relation is the fallback if the fixture shows no bag.
+        let bagTile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
+        let sceneTop = bagTile.exists ? bagTile.frame.minY : scan.frame.minY - scan.frame.height * 0.12 / 0.88
+        let listGap = sceneTop - settings.frame.maxY
+        let report = "M2-T64 first-section gap G = \(listGap) pt (gap to the scan tile \(gap)); gear \(settings.frame), scan \(scan.frame); iOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
+        print(report)
+        XCTContext.runActivity(named: report) { _ in }
+        // The assertion on G itself is the LAST one of this test (continueAfterFailure is false: a failing
+        // gap must not hide the navigation assertions below).
         // M2-T60: no navigation bar on the title screen, so no title can be drawn; the gear and the
-        // invisible heading are a row in the top safe-area inset.
+        // invisible heading are a reserved row in the top safe-area inset.
         let barContents = app.navigationBars.descendants(matching: .any).allElementsBoundByIndex
             .map { "\($0.elementType.rawValue)|\($0.identifier)|\($0.label)|\($0.frame)" }
             .joined(separator: "; ")
@@ -224,6 +244,8 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(statistics.frame.height, Self.minimumTarget)
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
+        // M2-T64: the list's own first-section gap is gone (at most 4 points of rounding and margin).
+        XCTAssertLessThanOrEqual(listGap, 4, report)
     }
 
     /// M2-T60: the outline of both arrows is not cut off: each arrow lies completely inside the window,

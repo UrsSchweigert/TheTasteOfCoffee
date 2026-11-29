@@ -82,6 +82,7 @@ struct BrewFormScreen: View {
             waterSection
             grindAndMilkSection
             recipeSection
+            savePillSection
             if let failure = model.failure {
                 Section {
                     Label {
@@ -148,8 +149,7 @@ struct BrewFormScreen: View {
                 .accessibilityIdentifier("brew-days-since-roast")
             }
         } header: {
-            Text(L10n.brewBeanHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.brewBeanHeader)
         }
         .surfaceRow()
     }
@@ -167,6 +167,10 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
+        } header: {
+            // The picker below already says "Method": hidden from VoiceOver so it is not read twice.
+            ThemeBeanFormHeader(title: L10n.brewMethod)
+                .accessibilityHidden(true)
         } footer: {
             Text(L10n.brewMethodFooter)
                 .secondaryText()
@@ -186,8 +190,7 @@ struct BrewFormScreen: View {
                 ratioRow
             }
         } header: {
-            Text(L10n.brewAmountsHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.brewAmountsHeader)
         }
         .surfaceRow()
     }
@@ -222,13 +225,30 @@ struct BrewFormScreen: View {
                 onReset: { model.resetTimer() }
             )
         } header: {
-            Text(L10n.brewTimerHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.brewTimerHeader)
         } footer: {
             Text(L10n.brewTimerFooter)
                 .secondaryText()
         }
-        .surfaceRow()
+        // The timer is a card (M2-T56b): its own roomy row on `Surface`.
+        .cardRow()
+        .listRowInsets(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+    }
+
+    /// Save as a pill at the end of the form (M2-T56b). The bar's Save stays as the always-visible
+    /// way to save (`brew-save`); this is the same action, `brew-save-pill`, with the same enabling.
+    private var savePillSection: some View {
+        Section {
+            Button {
+                save()
+            } label: {
+                ThemePillLabel(kind: .amber, title: L10n.brewSave)
+            }
+            .buttonStyle(.titlePill(.amber))
+            .disabled(!model.canSave)
+            .accessibilityIdentifier("brew-save-pill")
+        }
+        .themePillRow()
     }
 
     private var waterSection: some View {
@@ -254,8 +274,7 @@ struct BrewFormScreen: View {
                     .accessibilityIdentifier("brew-water-type")
             }
         } header: {
-            Text(L10n.brewWaterHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.brewWaterHeader)
         }
         .surfaceRow()
     }
@@ -276,8 +295,7 @@ struct BrewFormScreen: View {
                     .accessibilityIdentifier("brew-milk")
             }
         } header: {
-            Text(L10n.brewMoreHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.brewMoreHeader)
         } footer: {
             Text(L10n.brewOfflineNote)
                 .secondaryText()
@@ -296,8 +314,7 @@ struct BrewFormScreen: View {
             .disabled(model.savedBrewID != nil)
             .accessibilityIdentifier("brew-keep-recipe")
         } header: {
-            Text(L10n.recipeHeader)
-                .secondaryText()
+            ThemeBeanFormHeader(title: L10n.recipeHeader)
         } footer: {
             if model.valuesAreAnotherRecipe {
                 // Keeping them keeps that recipe; two equal recipes are never made (ADR 0028).

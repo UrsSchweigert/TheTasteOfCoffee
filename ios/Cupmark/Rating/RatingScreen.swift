@@ -36,6 +36,7 @@ struct RatingScreen: View {
     let language: VocabularyLanguage
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `repeatedFrom` is the brew a repeat copied (M2-T27), whose rating is offered when the
     /// bag and the bean have none earlier.
@@ -142,8 +143,51 @@ struct RatingScreen: View {
 
     // MARK: - Sections
 
+    /// The score header card (M2-T56b): the overall score as a large number (it follows the slider
+    /// below, "Not set" until it has one), then the bean, the method and the time. The row reads the
+    /// draft only; the slider, its markers and the saving are the criteria rows' and unchanged.
+    private var scoreHeader: some View {
+        let criterion = Vocabulary.Criterion.overall
+        let label = VocabularyLabels.label(for: criterion, in: vocabulary, language: language)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(verbatim: label)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
+            if let text = model.scoreText(for: criterion, locale: locale) {
+                Text(verbatim: text)
+                    .font(Theme.titleFont(.largeTitle))
+                    .monospacedDigit()
+                    .accentText()
+            } else {
+                Text(L10n.lookupPickNotSet)
+                    .font(.title3)
+                    .secondaryText()
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityValue(scoreHeaderValue(for: criterion))
+        .accessibilityIdentifier("rating-header-score")
+    }
+
+    private func scoreHeaderValue(for criterion: Vocabulary.Criterion) -> Text {
+        if let text = model.spokenScoreText(for: criterion, locale: locale) {
+            return Text(verbatim: text)
+        }
+        return Text(L10n.lookupPickNotSet)
+    }
+
     private var brewSection: some View {
         Section {
+            scoreHeader
             BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("rating-bean")
             if let method = model.method {
@@ -163,8 +207,7 @@ struct RatingScreen: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text(L10n.ratingBrewHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.ratingBrewHeader)
         }
         .surfaceRow()
     }
@@ -226,8 +269,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-scores-missing")
             }
         } header: {
-            Text(L10n.ratingScoresHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.ratingScoresHeader)
         } footer: {
             Text(L10n.ratingScoresFooter)
                 .secondaryText()
@@ -247,8 +289,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-intensity-\(dimension.rawValue)")
             }
         } header: {
-            Text(L10n.ratingIntensityHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.ratingIntensityHeader)
         } footer: {
             Text(L10n.ratingIntensityFooter)
                 .secondaryText()
@@ -286,8 +327,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-picked-note")
             }
         } header: {
-            Text(L10n.ratingNotesHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.ratingNotesHeader)
         } footer: {
             Text(L10n.ratingNotesFooter)
                 .secondaryText()
@@ -454,6 +494,9 @@ struct RatingScoreRow: View {
                 }
             }
             .padding(.bottom, markers == nil ? 0 : 8)
+            // A slider keeps a 44-point target (pinned by a static test, M2-T56b). The frame comes
+            // after the marker overlay and its padding, so the marker stays where it was.
+            .frame(minHeight: 44)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityValue(accessibilityValue)
             .accessibilityHint(Text(verbatim: question ?? title))

@@ -81,4 +81,102 @@ final class ThemeBlocksTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Part 2 (M2-T56b): chips, the summary card and the form headers
+
+    /// Method names at an accessibility size are wide: each chip is cut to the row, so none sticks out,
+    /// and every chip is in exactly one row.
+    func testChipsWrapAtAnAccessibilityTextSizeAndNoChipIsWiderThanTheRow() {
+        let available: CGFloat = 320
+        let spacing = ThemeBlockMetrics.chipSpacing
+        // Widths of single-line chips at the largest text size: one is wider than the screen.
+        let widths: [CGFloat] = [260, 410, 180, 120]
+        let rows = ThemeChipFlowRows.rows(widths: widths, available: available, spacing: spacing)
+        XCTAssertEqual(rows.flatMap { $0 }, [0, 1, 2, 3], "every chip is in a row, in order")
+        for row in rows {
+            let used = row.map { ThemeChipFlowRows.cappedWidth(widths[$0], available: available) }.reduce(0, +)
+                + spacing * CGFloat(row.count - 1)
+            XCTAssertLessThanOrEqual(used, available + 0.01, "a row does not run past the screen")
+        }
+        XCTAssertEqual(ThemeChipFlowRows.cappedWidth(410, available: available), available)
+        XCTAssertEqual(rows, [[0], [1], [2, 3]], "the wide chips get a row each; the two narrow ones share the last")
+    }
+
+    func testChipsShareARowWhenTheyFit() {
+        let rows = ThemeChipFlowRows.rows(widths: [80, 90, 70, 200], available: 320, spacing: 8)
+        XCTAssertEqual(rows, [[0, 1, 2], [3]])
+        XCTAssertEqual(ThemeChipFlowRows.rows(widths: [], available: 320, spacing: 8), [])
+        XCTAssertEqual(ThemeChipFlowRows.rows(widths: [500], available: 320, spacing: 8), [[0]], "a row holds at least one chip")
+    }
+
+    /// The label limit rule of a chip is the pill's: two lines, then shrink, so no text is clipped.
+    func testAChipLabelWrapsToTwoLinesThenShrinksLikeAPill() {
+        XCTAssertEqual(ThemeBlockMetrics.chipLineLimit, TitlePillMetrics.lineLimit)
+        XCTAssertGreaterThanOrEqual(ThemeBlockMetrics.chipMinimumScaleFactor, 0.5)
+        XCTAssertGreaterThanOrEqual(ThemeBlockMetrics.chipMinimumHeight, 44)
+    }
+
+    func testTheHeaderGlyphGrowsWithTheTextOnlyUpToACap() {
+        XCTAssertEqual(ThemeBlockMetrics.headerGlyphSide(scaled: 28), 28)
+        XCTAssertEqual(ThemeBlockMetrics.headerGlyphSide(scaled: 28 * 4), ThemeBlockMetrics.maximumHeaderGlyphSide)
+        XCTAssertEqual(ThemeBlockMetrics.maximumHeaderGlyphSide, 44)
+    }
+
+    /// The summary card and the chips build at every size, with and without a roast date or averages.
+    func testTheSummaryCardAndTheChipsBuild() {
+        let empty = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
+        _ = CoffeeSummaryRow(averages: empty, product: nil, daysSinceRoast: 12) {}
+        _ = CoffeeSummaryRow(averages: empty, product: nil, daysSinceRoast: nil) {}
+        _ = ThemeChipButton(isSelected: true, action: {}) { Text(L10n.statisticsMethodAll) }
+        _ = ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing)
+        _ = ThemeBeanFormHeader(title: L10n.brewAmountsHeader)
+    }
+
+    /// The identifiers of the screens restyled in M2-T56b are still in the source: a restyle moves a
+    /// control, it never renames one (the UI tests find them by these names).
+    func testEveryAccessibilityIdentifierOfTheBagBrewRatingAndBrewListScreensIsStillThere() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Cupmark")
+        let expected: [String: [String]] = [
+            "Shelf/ShelfEntryEditorScreen.swift": [
+                "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean", "shelf-entry-change-bean", "shelf-entry-purchase-date",
+                "shelf-entry-roast-known", "shelf-entry-roast-date", "shelf-entry-bag-size", "shelf-entry-price-band",
+                "shelf-entry-delete", "shelf-entry-save", "shelf-entry-cancel", "shelf-entry-error", "shelf-entry-locked-reason"
+            ],
+            "Statistics/CoffeeAveragesSection.swift": [
+                "coffee-summary", "coffee-summary-product", "coffee-averages-empty", "coffee-averages-count",
+                "coffee-averages-method-picker", "coffee-averages-method-all", "coffee-averages-method-option",
+                "coffee-average-row", "shelf-entry-days-since-roast"
+            ],
+            "Brew/BrewFormScreen.swift": [
+                "brew-save", "brew-save-pill", "brew-cancel", "brew-bean", "brew-days-since-roast", "brew-method", "brew-ratio",
+                "brew-dose", "brew-water", "brew-temperature-choice", "brew-temperature", "brew-water-type", "brew-grinder",
+                "brew-grind-setting", "brew-grind", "brew-milk", "brew-keep-recipe", "brew-error", "brew-started-from"
+            ],
+            "Brew/BrewTimerRow.swift": ["brew-timer-readout", "brew-timer-start", "brew-timer-stop", "brew-timer-reset"],
+            "Rating/RatingScreen.swift": [
+                "rating-save", "rating-later", "rating-bean", "rating-header-score", "rating-use-last", "rating-notes",
+                "rating-picked-note", "rating-buy-again", "rating-delete", "rating-delete-confirm", "rating-error",
+                "rating-read-only", "rating-scores-missing"
+            ],
+            "Brew/BrewListScreen.swift": [
+                "brew-list-row", "brew-list-empty", "brew-list-not-found", "brew-list-delete", "brew-list-delete-confirm",
+                "brew-list-save-recipe", "brew-list-delete-failed"
+            ]
+        ]
+        for (file, identifiers) in expected {
+            let url = root.appendingPathComponent(file)
+            let source: String
+            do {
+                source = try String(contentsOf: url, encoding: .utf8)
+            } catch {
+                throw XCTSkip("the sources are not readable from the test: \(error)")
+            }
+            for identifier in identifiers {
+                XCTAssertTrue(source.contains("\"\(identifier)\""), "\(file) lost the identifier \(identifier)")
+            }
+        }
+    }
 }

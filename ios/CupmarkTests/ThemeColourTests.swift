@@ -276,6 +276,17 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The amber bean glyph in the brew form's section headers (`ThemeBeanFormHeader`, M2-T56b) is drawn on a
+    /// disc of opaque `Espresso`; the glyph is one flat colour (232, 148, 42).
+    func testTheAmberBeanGlyphOnItsEspressoDiscPasses() throws {
+        let sets = try Self.loadAll()
+        let bean = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
+        for appearance in Appearance.allCases {
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(bean, espresso), Self.minimumContrast, "amber bean glyph on its disc (\(appearance))")
+        }
+    }
+
     /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
     /// the check is able to see it.
     func testTheUnflattenedAmberPillWouldHaveFailed() throws {

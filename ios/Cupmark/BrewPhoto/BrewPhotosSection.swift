@@ -35,8 +35,7 @@ struct BrewPhotosSection: View {
             Section {
                 content
             } header: {
-                Text(L10n.brewPhotosHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.brewPhotosHeader)
             } footer: {
                 Text(L10n.brewPhotosFooter)
                     .secondaryText()

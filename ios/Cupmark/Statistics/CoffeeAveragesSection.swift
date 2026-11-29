@@ -2,9 +2,10 @@ import SwiftUI
 
 /// "My brews of this coffee" on the shelf entry screen (M2-T44, ADR 0027 addendum): the
 /// user's own mean of each rating criterion over the rated brews of this bag, with the
-/// number of rated brews. One menu picker (M2-T52) switches between all methods and each
-/// method with enough rated brews; the count, the rows and the footer follow it. The choice is
-/// view state only: it resets when the screen is left.
+/// number of rated brews. A row of chips (M2-T52, chips since M2-T56b) switches between all
+/// methods and each method with enough rated brews; the count, the rows and the footer follow
+/// it. The choice is view state only: it resets when the screen is left. The section is a card
+/// on `Surface` under the header style of the form.
 ///
 /// - Read-only and offline: it shows what `StatisticsRules.coffeeAverages` made from the
 ///   local store. Nothing is typed, nothing is sent.
@@ -36,7 +37,7 @@ struct CoffeeAveragesSection: View {
                     .accessibilityIdentifier("coffee-averages-empty")
             } else {
                 if averages.choices.count > 1 {
-                    methodPicker
+                    methodChips
                 }
                 LabeledContent {
                     Text(shown.ratedBrews, format: .number)
@@ -57,8 +58,7 @@ struct CoffeeAveragesSection: View {
                 }
             }
         } header: {
-            Text(L10n.coffeeAveragesHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.coffeeAveragesHeader)
         } footer: {
             if !averages.isEmpty, shown.ratedBrews == 1 {
                 Text(L10n.coffeeAveragesFooterSingle)
@@ -75,23 +75,32 @@ struct CoffeeAveragesSection: View {
         averages.shown(for: choice)
     }
 
-    /// The method switcher (M2-T52): "All Methods" and each method with enough rated brews.
-    /// It carries the scroll anchor of the summary row at the top of the screen (M2-T48), so
-    /// the tap lands on the picker with the count and rows right below it.
-    private var methodPicker: some View {
-        Picker(selection: Binding(get: { averages.resolved(choice) }, set: { choice = $0 })) {
-            Text(L10n.statisticsMethodAll)
-                .tag(CoffeeAveragesChoice.all)
-            ForEach(averages.methods) { entry in
-                Text(verbatim: label(entry.method))
-                    .tag(CoffeeAveragesChoice.method(entry.method))
-                    .accessibilityIdentifier("coffee-averages-method-option")
+    /// The method switcher (M2-T52, chips in M2-T56b): "All Methods" and each method with enough
+    /// rated brews, one chip each, wrapping to more rows at large text. The chosen one has the
+    /// check mark, the thick edge and the selected trait. The group carries the scroll anchor of
+    /// the summary row at the top of the screen (M2-T48), so the tap lands on the chips with the
+    /// count and rows right below them.
+    private var methodChips: some View {
+        ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing) {
+            ThemeChipButton(isSelected: averages.resolved(choice) == .all) {
+                choice = .all
+            } label: {
+                Text(L10n.statisticsMethodAll)
             }
-        } label: {
-            Text(L10n.statisticsMethodPicker)
+            .accessibilityIdentifier("coffee-averages-method-all")
+            ForEach(averages.methods) { entry in
+                ThemeChipButton(isSelected: averages.resolved(choice) == .method(entry.method)) {
+                    choice = .method(entry.method)
+                } label: {
+                    Text(verbatim: label(entry.method))
+                }
+                .accessibilityIdentifier("coffee-averages-method-option")
+            }
         }
-        .pickerStyle(.menu)
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(L10n.statisticsMethodPicker))
         .accessibilityIdentifier("coffee-averages-method-picker")
         .id(CoffeeAveragesSection.anchor)
     }
@@ -114,8 +123,9 @@ private extension View {
     }
 }
 
-/// The compact summary at the very top of a stored coffee's screen (M2-T48): "Overall 7.4,
-/// rated brews 3". Shown only with a rated brew that scores `overall` (no zeros, no empty
+/// The card summary at the very top of a stored coffee's screen (M2-T48, a card with the days since
+/// roast since M2-T56b): the days since roast as a large number when the bag has a roast date, then
+/// "Overall 7.4, rated brews 3". The overall line is shown only with a rated brew that scores `overall` (no zeros, no empty
 /// state: the section below has that). A tap calls `onSelect`, which scrolls to the
 /// dimension section. At least 44 points; VoiceOver reads the label "Your ratings of this
 /// coffee", the text as the value and the hint says where the tap goes.
@@ -124,12 +134,18 @@ struct CoffeeSummaryRow: View {
     /// The mean over all the user's bags of this bean (M2-T49), nil with one bag of it or no
     /// rated brew: the line is then not shown.
     var product: OverallAverage?
+    /// The days since the bag was roasted, nil without a roast date (M2-T56b).
+    var daysSinceRoast: Int?
     let onSelect: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if averages.summaryOverall != nil || product != nil {
+        if averages.summaryOverall != nil || product != nil || daysSinceRoast != nil {
             Section {
+                if let daysSinceRoast {
+                    daysRow(daysSinceRoast)
+                }
                 if let mean = averages.summaryOverall {
                     bagButton(mean: mean)
                 }
@@ -145,6 +161,27 @@ struct CoffeeSummaryRow: View {
             }
             .surfaceRow()
         }
+    }
+
+    /// The days since roast as a large rounded number with its label, side by side, or stacked at
+    /// the accessibility sizes. One element for VoiceOver: "Days since roast, 12".
+    private func daysRow(_ days: Int) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(days, format: .number)
+                .font(Theme.titleFont(.largeTitle))
+                .monospacedDigit()
+                .accentText()
+            Text(L10n.shelfDaysSinceRoast)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("shelf-entry-days-since-roast")
     }
 
     private func bagButton(mean: Double) -> some View {

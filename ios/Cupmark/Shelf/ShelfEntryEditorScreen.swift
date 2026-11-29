@@ -47,10 +47,10 @@ struct ShelfEntryEditorScreen: View {
 
     private func form(scrollTo proxy: ScrollViewProxy) -> some View {
         Form {
-            // The very top of a stored entry: "Overall 7.4, rated brews 3" (M2-T48); a tap
-            // scrolls to the dimension section below.
+            // The very top of a stored entry, a card (M2-T56b): the days since roast and "Overall
+            // 7.4, rated brews 3" (M2-T48); a tap scrolls to the dimension section below.
             if brewRoute != nil {
-                CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
+                CoffeeSummaryRow(averages: model.averages, product: model.productAverage, daysSinceRoast: model.daysSinceRoast) {
                     withAnimation {
                         proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
                     }
@@ -182,8 +182,7 @@ struct ShelfEntryEditorScreen: View {
                 .accessibilityIdentifier("shelf-entry-change-bean")
             }
         } header: {
-            Text(L10n.shelfEntryBeanHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.shelfEntryBeanHeader)
         } footer: {
             if model.lockReason != nil {
                 Text(L10n.shelfEntryLockedReason)
@@ -210,7 +209,8 @@ struct ShelfEntryEditorScreen: View {
                     Text(L10n.shelfRoastDate)
                 }
                 .accessibilityIdentifier("shelf-entry-roast-date")
-                if let days = model.daysSinceRoast {
+                // A stored entry shows the days in the card at the top (M2-T56b).
+                if brewRoute == nil, let days = model.daysSinceRoast {
                     LabeledContent {
                         Text(days, format: .number)
                     } label: {
@@ -220,8 +220,7 @@ struct ShelfEntryEditorScreen: View {
                 }
             }
         } header: {
-            Text(L10n.shelfEntryDatesHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.shelfEntryDatesHeader)
         }
         .surfaceRow()
     }
@@ -233,8 +232,7 @@ struct ShelfEntryEditorScreen: View {
             OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-price-band")
         } header: {
-            Text(L10n.shelfEntryBagHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.shelfEntryBagHeader)
         } footer: {
             if model.isAdding {
                 Text(L10n.shelfEntryOfflineNote)

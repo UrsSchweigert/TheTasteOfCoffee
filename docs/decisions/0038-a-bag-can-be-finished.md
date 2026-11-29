@@ -1,0 +1,27 @@
+# 0038 A bag can be marked finished; the shelf scene shows only the current bags
+
+- Status: accepted
+- Date: 2026-11-29
+- Decided by: lead (ADR 0014); no cloud cost (one boolean in an item that already exists)
+
+## Context
+
+The owner asked (2026-11-29) to tell apart the bags that are on the shelf now from the bags that are not on it any more, to put only the current bags on the shelf scene of the title screen, and to list all bags, current and finished, in the shelf section ("Dein Regal"). Today a shelf entry has a bean, a purchase date, a roast date, a bag size and a price band; there is no state for a finished bag, and the title screen shows every bag on the shelf scene.
+
+## Decision
+
+- **A shelf entry gets a boolean `finished`** (absent or `false` = on the shelf). The user sets it by hand: a switch "Finished" on the bag screen and a swipe action on the cards ("Mark as finished" / "Put back on the shelf"). The app never sets it by itself (no guess from dates or brews).
+- **A boolean, not a new vocabulary version:** it is not a pick-list, so contracts/vocabulary does not change and no vocabulary version needs the owner's approval. `contracts/openapi.yaml` gets a minor version with the field on `ShelfEntryValues` (request and response), and the export gets a column `finished`.
+- **Where it shows:** the shelf scene (the carousel of bags) shows only bags that are not finished, after the scan tile. The "Dein Regal" list shows every bag: the current ones first, then a second group "Finished" (dimmed, with the same score, chevron and navigation). A finished bag keeps its brews, its averages and its place in the personal statistics; community aggregates are by bean and do not change.
+- **Sync:** the field travels in the existing `PUT /shelf/{shelf_entry_id}`; the local store gets a schema version for it (a new optional attribute, default false) and the outbox and conflict rules of ADR 0025 apply unchanged.
+
+## Alternatives
+
+- **Automatic (finished after N days since the roast or after no brew for N days):** rejected: a guess that is often wrong (a bag that lasts two months, a bag put aside), and the user could not correct it.
+- **A pick-list `shelf_state` (on shelf, finished, gifted, thrown away):** more than the owner asked for; a boolean can grow into a pick-list later with a new vocabulary version.
+- **Deleting the entry when a bag is finished:** a shelf entry with brews cannot be deleted (ADR 0012), and the owner wants the finished bags kept.
+
+## Consequences
+
+- Tasks M2-T66 (contract and backend), M2-T67 (app store, sync and API types) and M2-T68 (the screens) in backlog/BACKLOG.md, in that order; the store change is the kind that produced subtle bugs before, so M2-T67 runs on the stronger model.
+- Existing entries have no `finished` value and count as on the shelf: no data migration on the server.
