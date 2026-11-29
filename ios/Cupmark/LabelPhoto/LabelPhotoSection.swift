@@ -23,8 +23,7 @@ struct LabelPhotoSection: View {
             Section {
                 content
             } header: {
-                Text(L10n.labelPhotoHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.labelPhotoHeader)
             } footer: {
                 Text(L10n.labelPhotoFooter)
                     .secondaryText()
@@ -126,13 +125,9 @@ struct LabelPhotoSection: View {
         Button {
             isCapturing = true
         } label: {
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: "camera")
-                    .accessibilityHidden(true)
-            }
+            ThemePillLabel(kind: .dark, title: title)
         }
+        .buttonStyle(.titlePill(.dark))
         .accessibilityIdentifier(identifier)
     }
 
@@ -144,13 +139,9 @@ struct LabelPhotoSection: View {
                 guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                 openURL(url)
             } label: {
-                Label {
-                    Text(L10n.scannerOpenSettings)
-                } icon: {
-                    Image(systemName: "gear")
-                        .accessibilityHidden(true)
-                }
+                ThemePillLabel(kind: .dark, title: L10n.scannerOpenSettings)
             }
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("label-photo-settings")
         }
     }

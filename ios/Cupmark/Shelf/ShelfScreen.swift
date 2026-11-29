@@ -69,6 +69,8 @@ struct ShelfScreen: View {
     /// the scan flow, the sync issues), whatever that screen presents. With no sheet of its own
     /// up, this is the gate for the questions.
     @State private var isOnScreen = false
+    /// The choice of the brew for a Cup Shot photo is shown (several brews in the last 20 minutes).
+    @State private var isChoosingBrew = false
     /// The title screen's carousel, Cup Shot and last photos (M2-T55).
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
@@ -146,8 +148,9 @@ struct ShelfScreen: View {
             }
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, and the last photos at the bottom of the list.
-            // Settings is the gear in the toolbar (Statistics is a row in Settings); nothing is
-            // pinned over the list.
+            // Settings is the gear at the top right, in a row in the top safe-area inset (there is no
+            // navigation bar on this screen); Statistics is a row in Settings; nothing is pinned over
+            // the list.
             Section {
                 HomeCarouselView(
                     model: carousel,
@@ -231,40 +234,23 @@ struct ShelfScreen: View {
             photoSection
         }
         .listSectionSpacing(.compact)
-        .marbleBackground()
-        .navigationBarTitleDisplayMode(.inline)
-        // A solid dark bar with cream text: the title and the gear sit on it, not on the marble
-        // (the marble's veins reach cream, which would fail 4.5:1), and cards that scroll under it
-        // never make the title unreadable.
-        .toolbarBackground(Theme.espresso, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(L10n.appTitle)
-                    .font(Theme.titleFont(.title2))
-                    .foregroundStyle(Theme.cream)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            // Settings, a gear alone at the top right (M2-T59): a value link, the screen is made
-            // when it opens. Statistics is a row in Settings. The picture takes no touches; the
-            // link has the label and the 44-point target.
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: SettingsRoute()) {
-                    Image(decorative: Theme.Art.iconSettings)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 28, height: 28)
-                        .allowsHitTesting(false)
-                        .minimumTapTarget()
-                }
-                .accessibilityLabel(Text(L10n.settingsTitle))
-                .accessibilityIdentifier("shelf-settings")
-            }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            titleRow
         }
+        .marbleBackground()
+        // No navigation bar on the title screen (M2-T60): a drawn title is impossible by construction.
+        // The navigation title stays only as the back button label of the screens pushed from here.
+        .navigationTitle(Text(L10n.appTitle))
+        .toolbar(.hidden, for: .navigationBar)
         // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
-        // store through `BrewPhotosModel`); the photo belongs to `cupShot.target`.
-        .fullScreenCover(isPresented: $cupShot.isCapturing) {
+        // store through `BrewPhotosModel`); the photo goes to the brew picked in the dialog below.
+        .fullScreenCover(isPresented: $cupShot.isCapturing, onDismiss: {
+            // The choice of the brew comes after the picture, and only once the camera is gone (a
+            // dialog presented while the cover is still leaving is dropped).
+            if cupShot.isChoosing {
+                isChoosingBrew = true
+            }
+        }) {
             LabelPhotoCamera(
                 onCapture: { capture in
                     Task {
@@ -276,6 +262,29 @@ struct ShelfScreen: View {
                 }
             )
             .ignoresSafeArea()
+        }
+        // Several brews in the last 20 minutes: which one is the photo of? Buttons only; cancelling
+        // saves nothing (M2-T60).
+        .confirmationDialog(Text(L10n.homeCupShotChooseTitle), isPresented: $isChoosingBrew, titleVisibility: .visible) {
+            ForEach(cupShot.choices) { brew in
+                Button {
+                    cupShot.choose(brew.id)
+                } label: {
+                    Text(verbatim: brew.choiceLabel)
+                }
+            }
+            Button(role: .cancel) {
+                cupShot.cancelChoice()
+            } label: {
+                Text(L10n.homeCupShotChooseCancel)
+            }
+        }
+        .onChange(of: isChoosingBrew) { _, isShown in
+            if !isShown {
+                // Dismissed by a button or by a tap outside. `choose` takes the held photo at once, so
+                // only a dismissal without a choice finds one to drop.
+                cupShot.cancelChoice()
+            }
         }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
@@ -351,6 +360,41 @@ struct ShelfScreen: View {
         }
     }
 
+    /// The top row (M2-T60): nothing is drawn on the left, but VoiceOver finds the screen's title first,
+    /// as a heading; Settings is a gear alone at the right (M2-T59): a value link, the screen is made
+    /// when it opens. Statistics is a row in Settings. The picture takes no touches; the link has the
+    /// label and the 44-point target. The gear sits on an espresso plate (the marble's veins would make
+    /// the cream gear hard to see), the same plate as the headers: opaque with Reduce Transparency.
+    private var titleRow: some View {
+        HStack(spacing: 0) {
+            Color.clear
+                .frame(width: 44, height: 44)
+                .accessibilityElement()
+                .accessibilityLabel(Text(L10n.appTitle))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("shelf-title")
+            Spacer(minLength: 0)
+            NavigationLink(value: SettingsRoute()) {
+                Image(decorative: Theme.Art.iconSettings)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .allowsHitTesting(false)
+                    .frame(width: 40, height: 40)
+                    .marblePlate(cornerRadius: 20)
+                    .overlay {
+                        Circle().strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
+                    }
+                    .minimumTapTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L10n.settingsTitle))
+            .accessibilityIdentifier("shelf-settings")
+        }
+        .padding(.horizontal, 16)
+        .accessibilitySortPriority(1)
+    }
+
     /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a
     /// strip of tiles with captions, or one row per photo at accessibility text sizes, or a note
     /// while there is no photo. Rows of the list, so nothing floats over the cards.
@@ -408,7 +452,7 @@ struct ShelfScreen: View {
     private func askForConfirmationIfDue() {
         // Only on the bare shelf: not over its own brew sheet, and not while any pushed screen
         // (and whatever sheet that screen shows) covers it.
-        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing else {
+        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing else {
             return
         }
         pendingBeans.reload()

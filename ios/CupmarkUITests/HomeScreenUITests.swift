@@ -95,10 +95,15 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(addBrew.label, "Add Brew")
         XCTAssertGreaterThanOrEqual(cupShot.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(addBrew.frame.height, Self.minimumTarget)
-        // The simulator has no camera: the Cup Shot says so instead of opening nothing.
-        XCTAssertFalse(cupShot.isEnabled, "no camera on the simulator")
+        // The fixture's newest brew is an hour old, so no brew is from the last 20 minutes (and the
+        // simulator has no camera anyway): the Cup Shot is dimmed and says why. The menu that chose the
+        // brew before the picture is gone (M2-T60): the brew is asked for after the picture.
+        XCTAssertFalse(cupShot.isEnabled, "no brew in the last 20 minutes")
         XCTAssertTrue(addBrew.isEnabled, "the fixture shelf has bags")
-        XCTAssertTrue(UITestKit.element("home-cup-shot-target", in: app).exists, "the brew for the photo is shown")
+        XCTAssertFalse(UITestKit.element("home-cup-shot-target", in: app).exists, "no brew menu before the picture")
+        let note = UITestKit.element("home-cup-shot-note", in: app)
+        XCTAssertTrue(note.exists, "the note says why the Cup Shot is dimmed")
+        XCTAssertEqual(note.label, "Add a brew first (within the last 20 minutes)")
 
         // Add Brew is the existing brew sheet.
         addBrew.tap()
@@ -190,12 +195,20 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(settings.label, "Settings", "the gear has the VoiceOver label of the screen")
         XCTAssertGreaterThanOrEqual(settings.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(settings.frame.width, Self.minimumTarget)
-        // At the top right, inside the safe area: in the navigation bar, below the status bar.
+        // At the top right, inside the safe area, above the content.
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
-        let bar = app.navigationBars.firstMatch.frame
-        XCTAssertTrue(bar.minY...bar.maxY ~= settings.frame.midY, "the gear is in the navigation bar, inside the safe area")
         XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
+        XCTAssertLessThanOrEqual(settings.frame.maxY, app.buttons["shelf-scan"].frame.minY + 0.5, "the gear is above the content")
+        // M2-T60: no navigation bar on the title screen, so no title can be drawn; the gear and the
+        // invisible heading are a row in the top safe-area inset.
+        let barContents = app.navigationBars.descendants(matching: .any).allElementsBoundByIndex
+            .map { "\($0.elementType.rawValue)|\($0.identifier)|\($0.label)|\($0.frame)" }
+            .joined(separator: "; ")
+        XCTAssertEqual(app.navigationBars.count, 0, "no navigation bar on the title screen; it holds: \(barContents)")
+        let heading = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
+        XCTAssertTrue(heading.exists, "the invisible title heading")
+        XCTAssertEqual(heading.label, "Cupmark")
         // No bottom bar and no Statistics on the title screen itself.
         XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics is not on the title screen")
         // The gallery icon is gone from the navigation bar (the gallery link is in the photo section).
@@ -203,11 +216,32 @@ final class HomeScreenUITests: XCTestCase {
 
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings did not open")
+        // The navigation title of the title screen is the back button's label.
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertEqual(back.label, "Cupmark", "the back button of Settings; identifier \(back.identifier)")
         let statistics = UITestKit.element("shelf-statistics", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(statistics, in: app), "the Statistics row did not come into view")
         XCTAssertGreaterThanOrEqual(statistics.frame.height, Self.minimumTarget)
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
+    }
+
+    /// M2-T60: the outline of both arrows is not cut off: each arrow lies completely inside the window,
+    /// with the margin the row keeps, at the ends of the row.
+    @MainActor
+    func testTheArrowsAreNotCutOffAtTheEdges() throws {
+        let app = requireShelf()
+        let window = app.windows.firstMatch.frame
+        let previous = app.buttons["home-carousel-previous"]
+        let next = app.buttons["home-carousel-next"]
+        XCTAssertTrue(previous.waitForExistence(timeout: 10))
+        XCTAssertTrue(next.exists)
+        // The button's frame is its 44-point target, which is the circle: all of it is on screen, and
+        // at least the 16-point inset away from the window's edge (the list's margin is more).
+        XCTAssertGreaterThanOrEqual(previous.frame.minX, window.minX + 16 - 0.5, "previous arrow: left edge")
+        XCTAssertLessThanOrEqual(next.frame.maxX, window.maxX - 16 + 0.5, "next arrow: right edge")
+        XCTAssertGreaterThanOrEqual(previous.frame.width, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(next.frame.width, Self.minimumTarget)
     }
 
     /// M2-T59: the whole scene (bags, shelf) takes at most 20 % of the screen's height, and a bag stands on

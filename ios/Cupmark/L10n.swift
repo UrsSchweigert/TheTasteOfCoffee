@@ -563,7 +563,10 @@ enum L10n {
     static var homeCupShotNoBrew: LocalizedStringKey { "home.cup_shot.no_brew" }
     static var homeCupShotNoCamera: LocalizedStringKey { "home.cup_shot.no_camera" }
     static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
-    static var homeCupShotTargetLabel: LocalizedStringKey { "home.cup_shot.target_label" }
+    static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
+    /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
+    static var homeCupShotChooseTitle: LocalizedStringKey { "home.cup_shot.choose_title" }
+    static var homeCupShotChooseCancel: LocalizedStringKey { "home.cup_shot.choose_cancel" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
     static var homeCarouselPrevious: LocalizedStringKey { "home.carousel.previous" }
@@ -576,8 +579,6 @@ enum L10n {
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }
     static var homePhotosEmpty: LocalizedStringKey { "home.photos.empty" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
-    static func homeCupShotHint(_ brew: String, bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.hint \(brew)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
-    static func homeCupShotFor(_ brew: String, bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.for \(brew)", bundle: bundle) }
     static func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String { String(localized: "home.carousel.position \(position) \(count)", bundle: bundle) }
 }

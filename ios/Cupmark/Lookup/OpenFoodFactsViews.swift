@@ -68,8 +68,7 @@ struct OpenFoodFactsSection: View {
                 }
             }
         } header: {
-            Text(L10n.openFoodFactsHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.openFoodFactsHeader)
         } footer: {
             Text(L10n.openFoodFactsAttribution)
                 .secondaryText()
@@ -121,8 +120,7 @@ struct OpenFoodFactsConfirmView: View {
             Section {
                 Text(L10n.lookupConfirmMessage)
             } header: {
-                Text(L10n.lookupConfirmTitle)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.lookupConfirmTitle)
             }
             .surfaceRow()
             OpenFoodFactsSection(product: product, loadImage: loadImage)
@@ -131,8 +129,7 @@ struct OpenFoodFactsConfirmView: View {
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 OptionalVocabularyPicker(title: BeanAttributeField.roastLevel.title, selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
             } header: {
-                Text(L10n.lookupPicksHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.lookupPicksHeader)
             }
             .surfaceRow()
             .disabled(isSaving)
@@ -148,26 +145,16 @@ struct OpenFoodFactsConfirmView: View {
             Button {
                 onConfirm()
             } label: {
-                HStack {
-                    if isSaving {
-                        ProgressView()
-                            .accessibilityHidden(true)
-                    }
-                    Text(isSaving ? L10n.lookupSaving : L10n.lookupConfirm)
-                }
-                .frame(maxWidth: .infinity)
+                ThemePillLabel(kind: .amber, title: isSaving ? L10n.lookupSaving : L10n.lookupConfirm, showsProgress: isSaving)
             }
-            .buttonStyle(.prominent)
-            .controlSize(.large)
+            .buttonStyle(.titlePill(.amber))
             .accessibilityIdentifier("lookup-confirm")
             Button {
                 onReject()
             } label: {
-                Text(L10n.lookupReject)
-                    .frame(maxWidth: .infinity)
+                ThemePillLabel(kind: .dark, title: L10n.lookupReject)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("lookup-reject")
         }
         .disabled(isSaving)

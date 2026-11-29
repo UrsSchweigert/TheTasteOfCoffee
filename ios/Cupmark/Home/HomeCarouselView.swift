@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The width of the carousel's row, read by `HomeCarouselView`.
+/// The width of the carousel's row (the width the list offers it), read by `HomeCarouselView`.
 private struct CarouselRowWidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
 
@@ -56,21 +56,24 @@ struct HomeCarouselView: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            scene
-            if model.isPaged {
-                controls
+        // The row is a `GeometryReader`, so its width is the one the list offers and does not depend on
+        // what is drawn in it. The first version used `VStack.frame(maxWidth: .infinity)` and measured
+        // that: while the scene was still drawn at the screen's width (before the first
+        // measurement) a flexible frame grows to a wider child, so the measured width was the
+        // screen's, the row (narrower by the list's margins) clipped the content on both sides and cut
+        // the outline of both arrows (M2-T60). The height follows from the width, which is measured
+        // once the row exists.
+        GeometryReader { proxy in
+            VStack(spacing: HomeSceneLayout.controlsSpacing) {
+                scene
+                if model.isPaged {
+                    controls
+                }
             }
+            .frame(width: proxy.size.width, alignment: .top)
+            .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
         }
-        .frame(maxWidth: .infinity)
-        .background {
-            // The row's width, which does not depend on what is drawn in it: no feedback.
-            GeometryReader { proxy in
-                Color.clear
-                    .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
-            }
-            .allowsHitTesting(false)
-        }
+        .frame(height: layout.rowHeight(hasControls: model.isPaged))
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate
             // (a Task would delay it by a frame).
@@ -245,7 +248,8 @@ struct HomeCarouselView: View {
                 move { model.goNext() }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, HomeSceneLayout.controlsInset)
+        .frame(height: HomeSceneLayout.controlsHeight)
     }
 
     private func arrow(systemName: String, label: LocalizedStringKey, identifier: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
@@ -254,10 +258,11 @@ struct HomeCarouselView: View {
                 .font(.headline)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityHidden(true)
-                .frame(width: 44, height: 44)
+                .frame(width: HomeSceneLayout.arrowSide, height: HomeSceneLayout.arrowSide)
                 .background(Theme.surface, in: Circle())
                 .overlay {
-                    Circle().strokeBorder(Theme.accent, lineWidth: 1)
+                    // Drawn inside the frame, so a row that clips at its edge never cuts it.
+                    Circle().strokeBorder(Theme.accent, lineWidth: HomeSceneLayout.arrowOutline)
                 }
                 .minimumTapTarget()
         }

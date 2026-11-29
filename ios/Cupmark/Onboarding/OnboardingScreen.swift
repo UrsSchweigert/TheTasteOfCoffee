@@ -51,22 +51,35 @@ struct OnboardingScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(L10n.onboardingStep(model.stepNumber.formatted(), of: model.stepCount.formatted()))
-                    .font(.footnote)
-                    .secondaryText()
-                Image(systemName: symbol(for: model.page))
-                    .font(.largeTitle)
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(title(for: model.page))
-                    .themeTitle(.title2)
-                    .accessibilityAddTraits(.isHeader)
-                pageBody
+                // The marble header: the bean glyph and the step, cream on a plate (M2-T56a).
+                HStack(spacing: 12) {
+                    ThemeBeanBadge()
+                    Text(L10n.onboardingStep(model.stepNumber.formatted(), of: model.stepCount.formatted()))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.cream)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .marblePlate()
+                }
+                // One card per step.
+                VStack(alignment: .leading, spacing: 20) {
+                    Image(systemName: symbol(for: model.page))
+                        .font(.largeTitle)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                    Text(title(for: model.page))
+                        .themeTitle(.title2)
+                        .accessibilityAddTraits(.isHeader)
+                    pageBody
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .themeCardPanel()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: ThemeBlockMetrics.readableWidth + 2 * ThemeBlockMetrics.screenPadding)
+            .frame(maxWidth: .infinity)
             .padding()
         }
-        .screenBackground()
+        .marbleScreen()
         .accessibilityIdentifier("onboarding")
         .safeAreaInset(edge: .bottom) {
             controls
@@ -108,11 +121,9 @@ struct OnboardingScreen: View {
             Button {
                 model.next()
             } label: {
-                Text(model.page.isLast ? L10n.onboardingFinish : L10n.onboardingNext)
-                    .frame(maxWidth: .infinity)
+                ThemePillLabel(kind: .amber, title: model.page.isLast ? L10n.onboardingFinish : L10n.onboardingNext)
             }
-            .buttonStyle(.prominent)
-            .controlSize(.large)
+            .buttonStyle(.titlePill(.amber))
             .accessibilityIdentifier(model.page.isLast ? "onboarding-finish" : "onboarding-next")
             Button {
                 model.skip()
