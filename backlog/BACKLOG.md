@@ -1426,7 +1426,7 @@ Planning notes (planned 2026-11-25):
   - Tests: unit tests for the radius ids, the search with the fake (order, limits, empty, error, denied), the distance text; UI test with the fake location and the fake search; Mac: the `ios` job, `needs-mac-verification`, then the owner's device check of the real results (roaster quality over a large radius is judged there: if thin, the owner decides whether OpenStreetMap through the backend, option B, is worth its cost).
 
 ### M2-T74 Pull requests run the lighter UI tests; the full suite runs on main
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T69
 - implements: owner decision of 2026-11-29 ("please do the heavy tests on main only and the lighter version in every pr"); the analysis in M2-T63
