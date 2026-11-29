@@ -453,6 +453,19 @@ M2-T55, `Home/`, `docs/design/title-screen-look.md` (tokens, contrast, and the l
 - **Bottom bar** (`HomeBottomBar`): Statistik (`shelf-statistics`) and Einstellungen (`shelf-settings`), the two rows that used to sit under "Scan a bag"; the routes are unchanged.
 - Tests: `HomeScreenTests` (carousel, Cup Shot, last photos), `ThemeColourTests` (marble and crema pairings), `scripts/ios-colours.test.mjs`, UI test `HomeScreenUITests` on the `shelf` launch.
 
+## Title screen art
+
+M2-T58 adds the art for the title-screen rework (M2-T59); no screen uses it yet, the current screens still use `Marble` and `Crema`. Nineteen image sets in `Assets.xcassets`, each one universal image (PNG with alpha, the marble a JPEG), 732 KB in all, no text in any picture. Names are constants in `Theme/ThemeArt.swift` (`Theme.Art.marble`, `.shelfBack`, ...) and the art is decoration: `Image(decorative:)` with `.allowsHitTesting(false)`.
+
+- **Sets:** `TitleMarble`, `TitleShelfBack`, `TitleShelfFront`, `TitleBagKraft`, `TitleBagBlack`, `TitleBagCream`, `TitleBagShadow`, `TitlePillDark` (calm dark pill, cream text), `TitlePillAmber` (bright amber pill, dark espresso text), and the icons `IconSettings`, `IconStatistics` (amber), `IconStatisticsCream`, `IconScan` (cream), `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew`.
+- **Layering of the shelf scene, bottom to top:** shelf back, bag shadow, bags, shelf front. The front layer hides the bags' feet.
+- **Standing line** (pixels of the 1200 px wide shelf; scale all by the width you draw it at): `TitleShelfBack` 1200x60 at scene y 0; `TitleShelfFront` 1200x50 at scene y 50 (10 px overlap); the bags (250x340) stand with their base at y 56 on the back layer (0.933 of its height); `TitleBagShadow` 340x70, centred horizontally on the bag, top at y 19; a bag's base is at least 110 px from either end; the scene is 384 px high at 1200 px wide (15 % of a 2556 px screen; the limit in M2-T58 is 20 %). `Theme.Art.Scene` holds the numbers and `ThemeArtTests` checks them.
+- **Pills** are 700x180 capsules: stretch them to the button's size; the text colour is a token of the pill (cream on dark, dark espresso on amber, contrast to be measured in M2-T59).
+- **Preview:** `docs/design/title-screen-art-preview.png` (a phone-sized mock-up with every layer, the pills and the icons).
+- **Rights:** `art/title-screen/README.md`. The licence terms of the generating service are not verified yet (open question D17); the owner confirms them before a release.
+- **Regenerate:** `scripts/art/README.md` (models, every prompt and seed, the Pillow steps; Node 22, Python with Pillow and NumPy, `FAL_KEY` or a proxy, `NODE_USE_ENV_PROXY=1`, `sync_mode`). About 20 calls and 0.6 EUR.
+- **Checks:** `ThemeArtTests` (every set loads at its size; the three bags share one size), `scripts/ios-scripts.test.mjs` (sets and files exist, at most 1.5 MB, no word-like file name, the rights README states the open licence, no key in `scripts/art/`). The catalogue is first compiled by the macOS run.
+
 ## Look
 
 M2-T41, ADR 0032. A warm espresso and cream look on system fonts; the sets are the only place a colour value is written.

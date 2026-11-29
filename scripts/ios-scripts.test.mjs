@@ -2112,3 +2112,112 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(themeSource, /Image\(decorative: "Crema"\)/);
   assert.doesNotMatch(themeSource, /Image\("(Marble|Crema)"\)/);
 });
+
+// ---- Title screen art (M2-T58) ----
+
+const ART_SETS = {
+  TitleMarble: ['title-marble.jpg', 860, 1864],
+  TitleShelfBack: ['title-shelf-back.png', 1200, 60],
+  TitleShelfFront: ['title-shelf-front.png', 1200, 50],
+  TitleBagKraft: ['title-bag-kraft.png', 250, 340],
+  TitleBagBlack: ['title-bag-black.png', 250, 340],
+  TitleBagCream: ['title-bag-cream.png', 250, 340],
+  TitleBagShadow: ['title-bag-shadow.png', 340, 70],
+  TitlePillDark: ['title-pill-dark.png', 700, 180],
+  TitlePillAmber: ['title-pill-amber.png', 700, 180],
+  IconSettings: ['icon-settings.png', 256, 256],
+  IconStatistics: ['icon-statistics.png', 256, 256],
+  IconStatisticsCream: ['icon-statistics-cream.png', 256, 256],
+  IconScan: ['icon-scan.png', 256, 256],
+  IconScanDark: ['icon-scan-dark.png', 256, 256],
+  IconBeanAmber: ['icon-bean-amber.png', 256, 256],
+  IconBeanCream: ['icon-bean-cream.png', 256, 256],
+  IconGallery: ['icon-gallery.png', 256, 256],
+  IconCupShot: ['icon-cup-shot.png', 256, 256],
+  IconAddBrew: ['icon-add-brew.png', 256, 256],
+};
+const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
+
+function imageSize(bytes) {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return { type: 'png', width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < bytes.length) {
+      if (bytes[i] !== 0xff) { i += 1; continue; }
+      const marker = bytes[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { type: 'jpeg', width: bytes.readUInt16BE(i + 7), height: bytes.readUInt16BE(i + 5) };
+      }
+      i += 2 + bytes.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
+test('every title screen art image set has its Contents.json, its file and the expected size', () => {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  for (const [name, [file, width, height]] of Object.entries(ART_SETS)) {
+    const directory = join(catalogue, `${name}.imageset`);
+    const contents = JSON.parse(readFileSync(join(directory, 'Contents.json'), 'utf8'));
+    assert.deepEqual(contents.images, [{ filename: file, idiom: 'universal' }], `${name}: one universal image`);
+    assert.deepEqual(readdirSync(directory).sort(), ['Contents.json', file].sort(), `${name}: nothing else in the set`);
+    const size = imageSize(readFileSync(join(directory, file)));
+    assert.ok(size, `${name}: a PNG or JPEG`);
+    assert.equal(size.type, file.endsWith('.jpg') ? 'jpeg' : 'png', `${name}: format`);
+    assert.deepEqual([size.width, size.height], [width, height], `${name}: pixel size`);
+  }
+  // The bags share one size, so the layout can swap them.
+  const bags = ['TitleBagKraft', 'TitleBagBlack', 'TitleBagCream'].map((name) => ART_SETS[name].slice(1).join('x'));
+  assert.equal(new Set(bags).size, 1);
+  // The Swift names list matches this list (ThemeArt.swift, checked by ThemeArtTests on a Mac).
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const swiftNames = [...swift.matchAll(/static let \w+ = "((?:Title|Icon)\w+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
+  // The old sets stay until M2-T59 replaces them.
+  assert.ok(existsSync(join(catalogue, 'Marble.imageset', 'Contents.json')));
+  assert.ok(existsSync(join(catalogue, 'Crema.imageset', 'Contents.json')));
+});
+
+test('the title screen art stays within 1.5 MB and no file name suggests embedded text', () => {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  let total = 0;
+  for (const name of Object.keys(ART_SETS)) {
+    for (const file of readdirSync(join(catalogue, `${name}.imageset`))) {
+      total += statSync(join(catalogue, `${name}.imageset`, file)).size;
+      assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+    }
+  }
+  console.log(`title screen art: ${total} bytes (${(total / 1024).toFixed(0)} KB) of ${(ART_BUDGET_BYTES / 1024).toFixed(0)} KB`);
+  assert.ok(total <= ART_BUDGET_BYTES, `art is ${total} bytes`);
+  assert.ok(existsSync(join(repoRoot, 'docs/design/title-screen-art-preview.png')));
+});
+
+test('the art README states the rights and the open licence check, and scripts/art holds no key', () => {
+  const readme = readFileSync(join(repoRoot, 'art/title-screen/README.md'), 'utf8');
+  for (const model of ['fal-ai/flux-pro/kontext', 'fal-ai/flux/dev', 'fal-ai/imageutils/rembg']) {
+    assert.ok(readme.includes(model), model);
+  }
+  assert.match(readme, /NOT\s+been\s+verified/, 'states that the licence terms are not verified');
+  assert.match(readme, /No real person is\s+depicted/);
+  assert.match(readme, /no image contains text/);
+  assert.doesNotMatch(readme, /free to use|royalty-free|fully licensed|cleared for/i, 'claims no rights');
+  const questions = readFileSync(join(repoRoot, 'docs/07-open-questions.md'), 'utf8');
+  assert.match(questions, /\| D17 \|[^\n]*\*\*Open, owner action/);
+
+  const directory = join(repoRoot, 'scripts/art');
+  const files = readdirSync(directory);
+  for (const expected of ['README.md', 'fal.mjs', 'run.sh', 'rembg.sh', 'layers.py', 'pills.py', 'icons.py', 'sheet.py', 'post.py', 'catalogue.py']) {
+    assert.ok(files.includes(expected), expected);
+  }
+  assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /NODE_USE_ENV_PROXY=1/);
+  assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /sync_mode/);
+  for (const file of files) {
+    const text = readFileSync(join(directory, file), 'utf8');
+    assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
+    assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
+    assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
+    assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);
+  }
+});

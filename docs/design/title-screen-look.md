@@ -16,6 +16,21 @@ About 173 KB in total, one universal image set each, JPEG, no text in either pic
 a light cream marble in the source; the dark brown of the mockup is made at run time (below), so one
 image serves both appearances. Rights: `site/assets/promo/README.md` (AI-generated for Cupmark).
 
+## Art for the rework (M2-T58, used by M2-T59)
+
+Generated from the mockup and finished by script (`scripts/art/README.md`); rights and the open licence check in `art/title-screen/README.md`; preview `title-screen-art-preview.png`. Nineteen image sets, 732 KB, no text in any picture; names in `Theme.Art` (`ThemeArt.swift`). They replace the multiplied cream marble and the crema texture when M2-T59 lands; `Marble` and `Crema` stay until then.
+
+| Token | Image set | Pixels | Use |
+| --- | --- | --- | --- |
+| Marble B | `TitleMarble` | 860x1864 JPEG | page background, dark already: no runtime tint; both appearances |
+| Shelf back / front | `TitleShelfBack`, `TitleShelfFront` | 1200x60, 1200x50 | the board, in two layers |
+| Bags | `TitleBagKraft`, `TitleBagBlack`, `TitleBagCream` | 250x340 each | the label area is plain: the app draws the name |
+| Bag shadow | `TitleBagShadow` | 340x70 | under each bag |
+| Pills | `TitlePillDark` (mid), `TitlePillAmber` | 700x180 | stretched capsules; cream text on dark, dark espresso text on amber |
+| Icons | `IconSettings`, `IconStatistics`, `IconStatisticsCream`, `IconScan`, `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew` | 256x256 | replace the SF Symbols (chevrons stay system symbols); `IconScanDark` on a cream scan tile |
+
+Standing line of the scene (pixels at 1200 px wide, scale with the width): layer order shelf back, shadow, bags, shelf front; back at y 0 (60 high), front at y 50 (50 high, 10 px overlap); bag base at y 56 (0.933 of the back layer); shadow centred on the bag, top at y 19; bag bases at least 110 px from either end; scene 384 px high (15 % of a 2556 px screen, so under the 20 % limit). Open: the contrast of the pill texts on the new pills and of `TextPrimary` on marble B are measured in M2-T59 (`scripts/check-ios-colours.mjs`); the amber pill's brightest and darkest pixels are not flat.
+
 ## Tokens
 
 New colour sets (opaque, light and dark, like all sets): `MarbleTint` (`#FFFFFF` light, `#6E3F25`
@@ -93,3 +108,8 @@ Standing rules for each: strings only through the catalogue (en and de), no type
 identifiers and routes unchanged, contrast recomputed by the scripts, VoiceOver order top to bottom,
 Dynamic Type up to the accessibility sizes without clipping, Reduce Motion and Reduce Transparency
 honoured.
+
+
+## Pills: stretching
+
+`TitlePillDark` and `TitlePillAmber` are 700x180 px with round ends and carry no slicing information. When a button is wider or taller than 700:180, draw the image with cap insets of about 90 px on the left and right (`resizable(capInsets:resizingMode: .stretch)`), so the ends keep their shape (M2-T59).
