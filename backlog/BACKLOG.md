@@ -1190,6 +1190,18 @@ Planning notes (planned 2026-11-25):
   - The same standing rules as M2-T55 (contrast, Dynamic Type, VoiceOver, strings, identifiers and behaviour unchanged, no new typed input). Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text.
   - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
 
+### M2-T57 Bug: a brew cannot be deleted from the app
+- status: todo
+- owner: ios-engineer
+- depends: M2-T55
+- implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
+- acceptance:
+  - First find out whether the function exists and is only hidden, or is missing: `BrewListScreen` has a leading swipe action but no delete, while the store, outbox and sync already handle brew deletion (`DELETE /brews/{id}` exists in the contract). Report which it is in the pull request.
+  - A brew can be deleted from the brew list (trailing swipe, destructive, with a confirmation) and from the brew's detail or rating screen (a visible delete button), with the same wording as the other delete flows. Strings in the catalogue, en and de, nothing typed, a VoiceOver action, a 44-point target.
+  - Deleting writes through the existing local store and outbox, so it syncs like other deletes and works offline. The brew's device-only photos are removed with it (M2-T42). The shelf entry's brew count, the bag averages and the personal statistics update.
+  - Unit tests cover the local delete, the outbox entry and the photo cleanup; a UI test covers the confirmation (cancel keeps the brew, confirm removes it).
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
