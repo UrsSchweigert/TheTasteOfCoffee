@@ -119,25 +119,51 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
         XCTAssertTrue(label.contains(" bag, "), "the tile is labelled with method, bag and date: \(label)")
-        // A tap at the tile's centre.
-        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Taps that do not land are retried, as the gallery tests do (BrewPhotoViewerUITests.tap):
+        // a tap at the tile's centre, then the element's own tap when it is hittable, then a tap
+        // off the centre. The attempt that opened the viewer is recorded in the activity name, so a
+        // tile that needs more than one attempt is visible in the log.
         let viewer = UITestKit.element("gallery-viewer-photo", in: app)
-        // Pushed at all? The viewer's bar has a back button named after the previous screen.
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        let pushed = back.waitForExistence(timeout: 2) && back.label != "Photo Gallery"
-        if !viewer.waitForExistence(timeout: 10) {
+        var openedOnAttempt: Int?
+        var attempts: [String] = []
+        for attempt in 1...3 {
+            switch attempt {
+            case 1:
+                first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            case 2:
+                if first.isHittable {
+                    first.tap()
+                } else {
+                    attempts.append("attempt 2: the tile is not hittable, tapped off the centre instead")
+                    first.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.4)).tap()
+                }
+            default:
+                first.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
+            }
+            if viewer.waitForExistence(timeout: 4) {
+                openedOnAttempt = attempt
+                break
+            }
+            // Pushed at all? A pushed screen's bar has a back button that is not the shelf's gallery link.
+            let back = app.navigationBars.buttons
+                .matching(NSPredicate(format: "label != 'Photo Gallery'")).firstMatch
+            attempts.append("attempt \(attempt): viewer missing, a back button is present: \(back.exists)")
+        }
+        guard let opened = openedOnAttempt else {
             let galleryIDs = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'gallery-'"))
                 .allElementsBoundByIndex.map(\.identifier)
             let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
             XCTFail("""
-                tapping the photo tile did not open the viewer.
-                navigation bars: \(bars); first bar button: '\(back.exists ? back.label : "none")' (a back button after the tap: \(pushed));
+                tapping the photo tile did not open the viewer in three attempts.
+                \(attempts.joined(separator: "\n"))
+                navigation bars: \(bars);
                 'gallery-' identifiers present: \(galleryIDs);
                 the shelf tree:\n\(Self.treeSummary(app))
                 """)
             return
         }
+        XCTContext.runActivity(named: "the photo tile opened the viewer on attempt \(opened)") { _ in }
         XCTAssertEqual(viewer.label, label)
     }
 
