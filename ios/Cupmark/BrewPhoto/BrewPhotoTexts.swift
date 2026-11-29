@@ -47,16 +47,7 @@ final class BrewPhotoTexts {
         if let known = beanTexts[entry.localID] {
             return known
         }
-        let summary = ShelfBeanSummary(entry.bean)
-        let text: String
-        if summary.hasOpenFoodFactsText, let named = summary.name ?? summary.brand {
-            text = named
-        } else {
-            let labels = summary.attributes.map { row in
-                (try? vocabulary.label(namespace: row.field.namespace, id: row.valueID, language: language)) ?? row.valueID
-            }
-            text = labels.isEmpty ? L10n.galleryBeanUnnamed(bundle: bundle) : join(labels)
-        }
+        let text = ShelfBeanSummary(entry.bean).title(vocabulary: vocabulary, language: language, bundle: bundle, join: join)
         beanTexts[entry.localID] = text
         return text
     }

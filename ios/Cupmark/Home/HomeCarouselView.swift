@@ -23,15 +23,26 @@ struct HomeCarouselView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 136
 
+    /// Space before the first tile and the gap between tiles.
+    private static let margin: CGFloat = 12
+    private static let spacing: CGFloat = 16
+
     var body: some View {
         VStack(spacing: 10) {
-            ZStack {
+            HStack(spacing: 0) {
+                if model.isPaged {
+                    arrow(systemName: "chevron.left", label: L10n.homeCarouselPrevious, identifier: "home-carousel-previous", isEnabled: model.canGoPrevious) {
+                        move { model.goPrevious() }
+                    }
+                }
                 VStack(spacing: 0) {
                     tiles
                     shelfBoard
                 }
                 if model.isPaged {
-                    arrows
+                    arrow(systemName: "chevron.right", label: L10n.homeCarouselNext, identifier: "home-carousel-next", isEnabled: model.canGoNext) {
+                        move { model.goNext() }
+                    }
                 }
             }
             if model.isPaged {
@@ -42,21 +53,43 @@ struct HomeCarouselView: View {
 
     // MARK: - Tiles
 
+    /// A tile's width: the scaled width, but at most 60% of the scroll view, so one tile never
+    /// fills the screen at accessibility sizes.
+    private func width(of length: CGFloat) -> CGFloat {
+        min(tileWidth, length * 0.6)
+    }
+
+    /// Every tile can be swiped to the leading edge, the last ones too: after the last tile there
+    /// is empty space as wide as the rest of the scroll view (`trailingSpace`), so the view
+    /// aligned scrolling (and `scrollPosition(id:)`, which reports the leading tile) reaches
+    /// each tile, and the selection, the dots and "Add Brew" agree with what is seen.
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .bottom, spacing: 16) {
-                ForEach(model.items) { item in
-                    tile(item)
-                        .id(item)
+            HStack(spacing: Self.spacing) {
+                HStack(alignment: .bottom, spacing: Self.spacing) {
+                    ForEach(model.items) { item in
+                        tile(item)
+                            .id(item)
+                    }
                 }
+                .scrollTargetLayout()
+                trailingSpace
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, 28)
         }
+        .contentMargins(.leading, Self.margin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $model.selection)
         .scrollClipDisabled()
-        .frame(height: tileWidth * 1.3)
+    }
+
+    /// Empty space after the last tile: the scroll view's width minus a tile, its margin and a gap.
+    private var trailingSpace: some View {
+        Color.clear
+            .frame(height: 1)
+            .containerRelativeFrame(.horizontal) { length, _ in
+                max(0, length - width(of: length) - Self.margin - Self.spacing)
+            }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -85,6 +118,20 @@ struct HomeCarouselView: View {
     }
 
     private var scanTile: some View {
+        ZStack {
+            // Sets the least height (the tile's shape); the label can make it taller.
+            Color.clear
+                .aspectRatio(1 / 1.15, contentMode: .fit)
+            scanLabel
+        }
+        .containerRelativeFrame(.horizontal) { length, _ in
+            width(of: length)
+        }
+        .themeCard(cornerRadius: 24)
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var scanLabel: some View {
         VStack(spacing: 10) {
             Image(systemName: "barcode.viewfinder")
                 .font(.system(size: 44, weight: .regular))
@@ -97,27 +144,32 @@ struct HomeCarouselView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
-        .frame(width: tileWidth, height: tileWidth * 1.15)
-        .themeCard(cornerRadius: 24)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
+    /// The bag's name wraps and grows the tile at large text sizes instead of being cut off.
     private func bagTile(title: String) -> some View {
         ZStack {
-            BagShape()
-                .fill(Theme.accent)
+            Color.clear
+                .aspectRatio(1 / 1.25, contentMode: .fit)
             Text(verbatim: title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.center)
-                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(8)
                 .frame(maxWidth: .infinity)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .padding(.horizontal, 14)
-                .padding(.top, 18)
+                .padding(.top, 22)
+                .padding(.bottom, 12)
         }
-        .frame(width: tileWidth, height: tileWidth * 1.25)
+        .background {
+            BagShape()
+                .fill(Theme.accent)
+        }
+        .containerRelativeFrame(.horizontal) { length, _ in
+            width(of: length)
+        }
         .contentShape(Rectangle())
     }
 
@@ -131,19 +183,6 @@ struct HomeCarouselView: View {
     }
 
     // MARK: - Arrows and dots
-
-    private var arrows: some View {
-        HStack {
-            arrow(systemName: "chevron.left", label: L10n.homeCarouselPrevious, identifier: "home-carousel-previous", isEnabled: model.canGoPrevious) {
-                move { model.goPrevious() }
-            }
-            Spacer(minLength: 0)
-            arrow(systemName: "chevron.right", label: L10n.homeCarouselNext, identifier: "home-carousel-next", isEnabled: model.canGoNext) {
-                move { model.goNext() }
-            }
-        }
-        .padding(.horizontal, 2)
-    }
 
     private func arrow(systemName: String, label: LocalizedStringKey, identifier: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

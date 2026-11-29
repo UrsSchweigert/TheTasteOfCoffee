@@ -58,6 +58,18 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.selection, .bag(first))
     }
 
+    func testEveryTileCanBeSelectedInTurnIncludingTheLastOnes() {
+        let model = HomeCarouselModel(bagIDs: [first, second, third])
+        var seen: [HomeCarouselItem] = []
+        for _ in 0..<model.count {
+            seen.append(model.selection ?? .scan)
+            model.goNext()
+        }
+        XCTAssertEqual(seen, model.items)
+        XCTAssertEqual(model.brewTargetBagID, third, "Add Brew follows the last tile")
+        XCTAssertEqual(model.dots.last?.index, 3)
+    }
+
     func testSelectingAnIndexOutsideTheTilesChangesNothing() {
         let model = HomeCarouselModel(bagIDs: [first])
         model.select(index: 5)
@@ -360,10 +372,13 @@ final class RecentPhotosModelTests: XCTestCase {
     func testAPhotoOfARemovedBrewIsLeftOut() throws {
         let store = try makeStore()
         let kept = try BrewPhotoFixtures.brew(in: store)
-        let removed = try BrewPhotoFixtures.brew(in: store, entry: kept.shelfEntry, serverID: nil)
+        // A synced brew: removing it on the device leaves it `pendingDelete` until the server
+        // answers, which is the state the photo row must skip.
+        let removed = try BrewPhotoFixtures.brew(in: store, entry: kept.shelfEntry, serverID: "01JD00000000000000000BREW2")
         let keptPhotos = try addPhotos(1, to: kept, in: store, from: 0)
         try addPhotos(1, to: removed, in: store, from: 5)
         try store.markDeleted(removed)
+        XCTAssertEqual(removed.syncState, .pendingDelete)
         let model = try makeModel(store)
         model.reload()
         XCTAssertEqual(model.tiles.map(\.id), keptPhotos)
@@ -376,8 +391,17 @@ final class RecentPhotosModelTests: XCTestCase {
         let model = try makeModel(store)
         model.reload()
         let label = try XCTUnwrap(model.tiles.first?.accessibilityLabel)
-        XCTAssertFalse(label.isEmpty)
-        let method = try XCTUnwrap(brew.method)
-        XCTAssertTrue(label.hasPrefix(VocabularyLabels.label(for: method, in: try VocabularyStore.load(from: appBundle), language: .en)), label)
+        // The gallery's own label for the same photo.
+        let gallery = BrewPhotoGalleryModel(
+            store: store,
+            vocabulary: try VocabularyStore.load(from: appBundle),
+            language: .en,
+            locale: Locale(identifier: "en_US"),
+            calendar: try StoreFixtures.calendar("Europe/Berlin"),
+            bundle: appBundle
+        )
+        gallery.reload()
+        XCTAssertEqual(label, gallery.items.first?.accessibilityLabel)
+        XCTAssertTrue(label.contains(" bag, "), label)
     }
 }

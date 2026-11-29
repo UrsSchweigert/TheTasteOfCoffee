@@ -222,7 +222,16 @@ struct ShelfScreen: View {
             HomeBottomBar()
         }
         .marbleBackground()
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The title in `TextPrimary`, which the contrast check covers on the marble; the
+            // system's title colour is not part of it.
+            ToolbarItem(placement: .principal) {
+                Text(L10n.appTitle)
+                    .font(Theme.titleFont(.title2))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
             // The brew photo gallery (M2-T43), a value link: the screen is made when it opens.
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink(value: BrewPhotoGalleryRoute()) {

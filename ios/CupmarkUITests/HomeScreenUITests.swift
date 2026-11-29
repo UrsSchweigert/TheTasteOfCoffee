@@ -39,6 +39,33 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-bag-tile"].firstMatch.exists, "a bag tile is there after the scan tile")
     }
 
+    /// Swiping reaches every tile, the last ones too: the page value follows what is seen, and
+    /// the last bag ends at the leading side of the carousel instead of being stuck at the right.
+    @MainActor
+    func testSwipingReachesTheLastBagAndThePageValueFollows() throws {
+        let app = requireShelf()
+        let pages = UITestKit.element("home-carousel-pages", in: app)
+        XCTAssertTrue(pages.waitForExistence(timeout: 10))
+        let start = pages.value as? String ?? ""
+        let total = try XCTUnwrap(Int(start.components(separatedBy: " of ").last ?? ""), "the page value is '1 of N': \(start)")
+        XCTAssertGreaterThan(total, 1)
+
+        let bags = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(bags.firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<(total + 1) {
+            if (pages.value as? String ?? "") == "\(total) of \(total)" {
+                break
+            }
+            bags.firstMatch.swipeLeft()
+        }
+        let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
+        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "swiping did not reach the last tile: \(pages.value as? String ?? "none")")
+        let last = bags.element(boundBy: total - 2)
+        XCTAssertTrue(last.isHittable, "the last bag is in view")
+        XCTAssertLessThan(last.frame.minX, app.windows.firstMatch.frame.width / 2, "the last bag is at the leading side, which is what the selection reports")
+        XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
+    }
+
     @MainActor
     func testCupShotAndAddBrewAreThere() throws {
         let app = requireShelf()

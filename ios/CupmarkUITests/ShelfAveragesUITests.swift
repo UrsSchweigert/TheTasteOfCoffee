@@ -20,6 +20,9 @@ final class ShelfAveragesUITests: XCTestCase {
         app.launch()
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        // The carousel and the pills now sit above the cards, and a list builds only the rows near
+        // the window: bring the second card into view before counting.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app), "the second bag did not come into view")
         XCTAssertEqual(rows.count, 2, "the fixture has two bags")
 
         let withAverage = rows.matching(NSPredicate(format: "label CONTAINS %@", "Overall"))

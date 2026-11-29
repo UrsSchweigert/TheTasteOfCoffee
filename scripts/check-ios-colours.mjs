@@ -151,7 +151,7 @@ export const PAIRINGS = [
  */
 export const IMAGES = {
   marble: { darkest: [139, 112, 82], lightest: [255, 251, 234] },
-  crema: { darkest: [6, 0, 0], lightest: [255, 254, 255] },
+  crema: { darkest: [5, 0, 0], lightest: [255, 254, 255] },
 };
 /** The opacities `Theme.swift` declares, by constant name. */
 export const OPACITY_NAMES = ['marbleScrimOpacityLight', 'marbleScrimOpacityDark', 'neutralPlateOpacity', 'accentPlateOpacity'];

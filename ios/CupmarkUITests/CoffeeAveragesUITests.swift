@@ -50,8 +50,10 @@ final class CoffeeAveragesUITests: XCTestCase {
             XCTFail("the shelf did not appear")
             return nil
         }
+        _ = UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app)
         let total = rows.count
         for index in 0..<total {
+            _ = UITestKit.scrollUntilHittable(rows.element(boundBy: index), in: app)
             rows.element(boundBy: index).tap()
             guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
                 attachDiagnostics(app, "missing: the shelf entry screen")

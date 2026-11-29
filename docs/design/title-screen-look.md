@@ -53,9 +53,9 @@ All other pairings are those of ADR 0032 (`Surface` cards).
 
 ## Title screen (done in M2-T55)
 
-Top to bottom: navigation title "Cupmark" (system, over the marble) and the gallery button; sync
+Top to bottom: the title "Cupmark" (an inline principal toolbar item in `TextPrimary`, so the marble contrast check covers it) and the gallery button; sync
 issues and pending-bean rows when there are any; shelf carousel (scan tile first, then the bags;
-arrows, page dots; swipe, or VoiceOver's adjustable action on the dots); "Cup Shot" and "Brew
+arrows beside the tiles, page dots; swipe reaches every tile (empty space after the last one), or VoiceOver's adjustable action on the dots); "Cup Shot" and "Brew
 hinzufügen" pills; the brew the Cup Shot is for (a menu); "Dein Regal" with one card per bag (today's
 content and navigation, swipe actions kept); the last four brew photos; bottom bar Statistik |
 Einstellungen. German wording is the mockup's; "Packung scannen", "Dein Regal", "Kein Röstdatum",

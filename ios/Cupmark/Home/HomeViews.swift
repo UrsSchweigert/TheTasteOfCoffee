@@ -164,6 +164,13 @@ struct HomeActionsView: View {
         switch cupShot.outcome {
         case .saved:
             note(Text(verbatim: L10n.homeCupShotSaved()), identifier: "home-cup-shot-saved")
+                .task {
+                    // The note goes away after a few seconds (and when the next Cup Shot starts).
+                    try? await Task.sleep(for: .seconds(5))
+                    if !Task.isCancelled {
+                        cupShot.clearOutcome()
+                    }
+                }
         case .failed(let failure):
             note(Text(BrewPhotosSection.message(for: failure)), identifier: "home-cup-shot-error", isError: true)
         case nil:

@@ -364,7 +364,9 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         // The fixture's first bag has the brews; try each bag until one lists a brew.
         var opened = false
+        _ = UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app)
         for index in 0..<rows.count {
+            _ = UITestKit.scrollUntilHittable(rows.element(boundBy: index), in: app)
             rows.element(boundBy: index).tap()
             let brews = app.buttons["shelf-entry-brews"]
             XCTAssertTrue(brews.waitForExistence(timeout: 10), "the shelf entry did not open")

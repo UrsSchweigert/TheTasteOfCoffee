@@ -102,7 +102,10 @@ final class AveragesInContextUITests: XCTestCase {
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         var summary: XCUIElement?
+        // The cards sit below the carousel and may be under the bottom bar: build and reach them.
+        _ = UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app)
         for index in 0..<rows.count {
+            XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             let candidate = element("coffee-summary", in: app)
@@ -147,7 +150,9 @@ final class AveragesInContextUITests: XCTestCase {
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         var opened = false
+        _ = UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app)
         for index in 0..<rows.count {
+            XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             if element("coffee-summary", in: app).exists {
