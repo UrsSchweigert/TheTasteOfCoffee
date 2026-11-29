@@ -1,0 +1,26 @@
+# UI tests that a pull request skips (M2-T74). The `ios` job in .github/workflows/ci.yml
+# passes one `-skip-testing:CupmarkUITests/<entry>` per line when the event is a
+# pull_request. A push to main runs the full suite, so a failure there is a regression
+# to fix at once.
+#
+# Why: these are the slowest UI tests (about 500 s of the 1090 s), and the unit tests
+# already cover the numbers and the rules; the UI tests only show the screen wiring.
+# Every smoke test, the home screen and the gallery path still run on every pull request,
+# and so does AveragesInContextUITests/testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt,
+# the one delete-confirmation flow.
+#
+# Format: `Class` or `Class/testMethod` (no parentheses), one per line. Blank lines and
+# lines starting with # are ignored. scripts/ci/pr-skipped-ui-tests.test.mjs checks that
+# every entry exists in ios/CupmarkUITests and that there are no duplicates.
+
+StatisticsMethodPickerUITests
+StartingPointsUITests
+CoffeeAveragesSwitcherUITests
+CoffeeAveragesUITests
+AveragesInContextUITests/testTheSummaryRowIsAtTheTopOfABagWithRatedBrewsAndScrollsToTheAverages
+AveragesInContextUITests/testRatedBrewRowsShowTheirOverallAndTheCoffeesAverageAndUnratedRowsNeither
+AveragesInContextUITests/testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst
+BrewPhotoUITests/testAFixturePhotoIsAddedShownAndDeletedAfterAConfirmation
+BrewPhotoUITests/testTheAddControlIsDisabledAtSixPhotosAndSaysWhy
+BrewPhotoViewerUITests/testDeletingAfterAConfirmationReturnsToTheGalleryAndTheGridUpdates
+HomeScreenUITests/testAtTheLargestTextSizeThePillsAndThePhotosAreStillThere

@@ -23,6 +23,8 @@ struct UITestRootView: View {
                     .accessibilityLabel(Text(L10n.shelfLoading))
             }
         }
+        // M2-T72: dark in both system appearances, as the app (ADR 0040).
+        .preferredColorScheme(.dark)
         // M2-T54: with `-CupmarkUITestDisableAnimations` no SwiftUI animation runs either.
         .transaction { transaction in
             if launch.animationsDisabled {

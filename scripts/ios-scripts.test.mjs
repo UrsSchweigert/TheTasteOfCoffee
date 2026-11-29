@@ -2418,6 +2418,15 @@ function imageSize(bytes) {
   return null;
 }
 
+test('the app is locked to dark: Info.plist style and the root colour scheme (M2-T72)', () => {
+  const plist = readFileSync(join(repoRoot, 'ios/Config/Info.plist'), 'utf8');
+  assert.match(plist, /<key>UIUserInterfaceStyle<\/key>\s*<string>Dark<\/string>/);
+  for (const file of ['ios/Cupmark/CupmarkApp.swift', 'ios/Cupmark/UITestSupport/UITestRootView.swift']) {
+    assert.match(readFileSync(join(repoRoot, file), 'utf8'), /\.preferredColorScheme\(\.dark\)/, file);
+  }
+  assert.ok(existsSync(join(repoRoot, 'docs/decisions/0040-the-app-is-always-dark.md')));
+});
+
 test('every title screen art image set has its Contents.json, its file and the expected size', () => {
   const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
   for (const [name, [file, width, height]] of Object.entries(ART_SETS)) {

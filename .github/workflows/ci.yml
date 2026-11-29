@@ -216,6 +216,8 @@ jobs:
         run: node --test scripts/nightly-checks.test.mjs
       - name: Xcodebuild watchdog tests
         run: node --test scripts/ci/xcodebuild-watchdog.test.mjs
+      - name: PR skipped UI tests list tests
+        run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
 
   # Builds the app and runs its unit tests and, from M2-T33, its UI tests
   # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
@@ -329,8 +331,34 @@ jobs:
         timeout-minutes: 34
         env:
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
+          # M2-T74: a pull request runs the lighter suite (the tests listed in
+          # scripts/ci/pr-skipped-ui-tests.txt are skipped); every other event, in
+          # particular the push to main, runs the full suite. This is bash 3.2 (macOS): an empty
+          # array expands only with the ${arr[@]+"${arr[@]}"} idiom under set -u. `read` trims
+          # blanks around an entry.
+          SKIP_ARGS=()
+          SKIPPED=0
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            SKIP_LIST="$GITHUB_WORKSPACE/scripts/ci/pr-skipped-ui-tests.txt"
+            if [ ! -f "$SKIP_LIST" ]; then
+              echo "missing $SKIP_LIST"
+              exit 1
+            fi
+            while read -r entry || [ -n "$entry" ]; do
+              entry="${entry%$'\r'}"
+              case "$entry" in
+                ''|'#'*) continue ;;
+              esac
+              SKIP_ARGS+=("-skip-testing:CupmarkUITests/$entry")
+              SKIPPED=$((SKIPPED + 1))
+            done < "$SKIP_LIST"
+            echo "UI tests: lighter suite for a pull request, skipping $SKIPPED entries from scripts/ci/pr-skipped-ui-tests.txt"
+          else
+            echo "UI tests: full suite ($EVENT_NAME), skipping 0 entries"
+          fi
           # Silence of 420 s: the longest single test may take 300 s, so 420 s of silence is a stall, not a slow test.
           "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 420 2 -- \
           xcodebuild test-without-building \
@@ -341,6 +369,7 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -only-testing:CupmarkUITests \
             -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            ${SKIP_ARGS[@]+"${SKIP_ARGS[@]}"} \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 300 \
