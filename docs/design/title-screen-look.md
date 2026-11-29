@@ -108,3 +108,8 @@ Standing rules for each: strings only through the catalogue (en and de), no type
 identifiers and routes unchanged, contrast recomputed by the scripts, VoiceOver order top to bottom,
 Dynamic Type up to the accessibility sizes without clipping, Reduce Motion and Reduce Transparency
 honoured.
+
+
+## Pills: stretching
+
+`TitlePillDark` and `TitlePillAmber` are 700x180 px with round ends and carry no slicing information. When a button is wider or taller than 700:180, draw the image with cap insets of about 90 px on the left and right (`resizable(capInsets:resizingMode: .stretch)`), so the ends keep their shape (M2-T59).
