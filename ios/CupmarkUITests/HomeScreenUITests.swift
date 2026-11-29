@@ -56,13 +56,16 @@ final class HomeScreenUITests: XCTestCase {
             if (pages.value as? String ?? "") == "\(total) of \(total)" {
                 break
             }
-            bags.firstMatch.swipeLeft()
+            // The carousel itself, not a tile that may already have scrolled out of view.
+            app.scrollViews.containing(.button, identifier: "home-bag-tile").firstMatch.swipeLeft()
         }
         let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
         XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "swiping did not reach the last tile: \(pages.value as? String ?? "none")")
         let last = bags.element(boundBy: total - 2)
         XCTAssertTrue(last.isHittable, "the last bag is in view")
-        XCTAssertLessThan(last.frame.minX, app.windows.firstMatch.frame.width / 2, "the last bag is at the leading side, which is what the selection reports")
+        // At the leading side, right after the previous arrow (its width, the margin and a small tolerance).
+        let previousArrow = app.buttons["home-carousel-previous"]
+        XCTAssertLessThanOrEqual(last.frame.minX, previousArrow.frame.maxX + 12 + 8, "the last bag is at the leading edge, which is what the selection reports")
         XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
     }
 

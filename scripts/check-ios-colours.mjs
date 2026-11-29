@@ -151,6 +151,8 @@ export const PAIRINGS = [
  */
 export const IMAGES = {
   marble: { darkest: [139, 112, 82], lightest: [255, 251, 234] },
+  // The darkest crema pixel is deliberately one below the value measured with PIL, [6, 0, 0]: a
+  // conservative margin for the differences between decoders (ImageIO on the device).
   crema: { darkest: [5, 0, 0], lightest: [255, 254, 255] },
 };
 /** The opacities `Theme.swift` declares, by constant name. */

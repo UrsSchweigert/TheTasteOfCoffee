@@ -82,12 +82,15 @@ struct HomeCarouselView: View {
         .scrollClipDisabled()
     }
 
-    /// Empty space after the last tile: the scroll view's width minus a tile, its margin and a gap.
+    /// Empty space after the last tile: the container's length minus a tile and a gap. The
+    /// `length` of `containerRelativeFrame` already excludes the scroll view's content margin
+    /// (the leading 12 pt), so the margin is not subtracted again: with the last tile at the
+    /// leading margin, nothing is left to scroll.
     private var trailingSpace: some View {
         Color.clear
             .frame(height: 1)
             .containerRelativeFrame(.horizontal) { length, _ in
-                max(0, length - width(of: length) - Self.margin - Self.spacing)
+                max(0, length - width(of: length) - Self.spacing)
             }
             .accessibilityHidden(true)
     }

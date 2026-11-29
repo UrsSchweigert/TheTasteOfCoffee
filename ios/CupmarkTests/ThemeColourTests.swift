@@ -227,6 +227,7 @@ final class ThemeColourTests: XCTestCase {
             RGB(red: pixel.red * tint.red, green: pixel.green * tint.green, blue: pixel.blue * tint.blue)
         }
         let marble = [pixel(139, 112, 82), pixel(255, 251, 234)]
+        // Deliberately one below the PIL value [6, 0, 0]: conservative for ImageIO decode differences.
         let crema = [pixel(5, 0, 0), pixel(255, 254, 255)]
         for appearance in Appearance.allCases {
             guard let tint = sets["MarbleTint"]?[appearance], let scrim = sets["MarbleScrim"]?[appearance],
