@@ -233,7 +233,7 @@ jobs:
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
-    # unit 10 + UI 26 + diagnostics 3 = 60, so a step timeout always fires (and the
+    # unit 10 + UI 26 (parallel trial, M2-T62; was 26 for the serial run) + diagnostics 3 = 60, so a step timeout always fires (and the
     # diagnostics run) before this job timeout does.
     timeout-minutes: 60
     env:
@@ -261,7 +261,13 @@ jobs:
           xcodebuild -version
       - name: Available simulators
         timeout-minutes: 2
-        run: xcrun simctl list devices available
+        # Also logs the runner's cores and memory and the Xcode version, so the log says how
+        # many cores the two UI-test simulator clones share (M2-T62). Tolerant: informational.
+        run: |
+          xcrun simctl list devices available
+          echo "runner: hw.ncpu / hw.memsize (bytes):"
+          sysctl -n hw.ncpu hw.memsize || true
+          xcodebuild -version || true
       - name: Build for testing
         timeout-minutes: 15
         run: |
@@ -294,6 +300,11 @@ jobs:
             -default-test-execution-time-allowance 60 \
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
+      # Trial (M2-T62): two simulator clones run the UI test classes in parallel; the unit
+      # tests stay serial. The command line overrides the scheme's parallelizable = "NO".
+      # Serial, this step took 20 min 42 s; a parallel run is expected at about 12 to 16
+      # minutes. The limit stays 26 on purpose: a serial-speed or slower run still passes,
+      # a stall still fails before the diagnostics step and the job timeout (sum below).
       - name: UI tests
         timeout-minutes: 26
         run: |
@@ -306,6 +317,8 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -only-testing:CupmarkUITests \
             -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            -parallel-testing-enabled YES \
+            -parallel-testing-worker-count 2 \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 300 \
@@ -317,6 +330,7 @@ jobs:
         timeout-minutes: 3
         run: |
           xcrun simctl list devices booted || true
+          xcrun simctl list devices | grep -E 'Booted|Clone' || true
           ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|CupmarkUITests-Runner|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
           ls -lt "$DERIVED_DATA/Logs/Test" || true
           ls -lt ~/Library/Logs/DiagnosticReports || true

@@ -567,6 +567,11 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkUITests', '-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
   assert.equal(unit['timeout-minutes'], 10);
   assert.equal(ui['timeout-minutes'], 26);
+  // Trial M2-T62: the UI step runs on two simulator clones; the unit step stays serial.
+  assert.match(ui.run, /-parallel-testing-enabled YES/);
+  assert.match(ui.run, /-parallel-testing-worker-count 2\b/);
+  assert.doesNotMatch(unit.run, /parallel-testing/);
+  assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /parallel-testing/);
   // Every step has its own timeout (the default is 360 minutes), and the budgets fit in the
   // job timeout, so a stuck step times out before the job is cancelled.
   for (const [i, s] of ci.jobs.ios.steps.entries()) {
@@ -574,12 +579,19 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
+  assert.equal(budget, 60);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 60);
   // The build step skips nothing: the class is still compiled, so ios-audits.yml can run it.
   assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /-skip-testing|-only-testing/);
   const diag = stepOf('ios', 'Diagnostics after a failed test step');
   assert.equal(diag.if, 'failure()');
   assert.equal(diag['timeout-minutes'], 3);
   assert.equal(diag.uses, undefined);
+  // The clones are listed too, and every diagnostic command tolerates failure.
+  assert.match(diag.run, /simctl list devices \| grep -E 'Booted\|Clone'/);
+  assert.ok(diag.run.split('\n').filter((l) => l.trim() !== '').every((l) => /\|\| true$/.test(l)));
+  // The simulators step logs cores and memory for the trial's measurements.
+  assert.match(stepOf('ios', 'Available simulators').run, /sysctl -n hw\.ncpu hw\.memsize/);
   assert.equal(ci.jobs.ios.steps.at(-1), diag);
 });
 

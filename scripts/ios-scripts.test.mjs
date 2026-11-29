@@ -1839,6 +1839,13 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   assert.doesNotMatch(workflow, /-testPlan/);
   assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests']);
   assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
+  // Trial M2-T62: parallel testing on two clones, in the UI step only (the unit step is serial).
+  assert.deepEqual(
+    workflow.match(/^ +-parallel-testing-[a-z-]+ \S+(?= \\)/gm)?.map((l) => l.trim()),
+    ['-parallel-testing-enabled YES', '-parallel-testing-worker-count 2'],
+  );
+  const uiStep = workflow.slice(workflow.indexOf('- name: UI tests'), workflow.indexOf('- name: Diagnostics'));
+  assert.match(uiStep, /-parallel-testing-enabled YES/);
 });
 
 test('check-xcode-project: finds a missing or doubled id, a missing list, a hosted UI test and a scheme without the UI tests', () => {
