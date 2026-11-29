@@ -73,6 +73,8 @@ struct ShelfScreen: View {
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
     @State private var recentPhotos: RecentPhotosModel
+    /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
+    @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(\.scenePhase) private var scenePhase
@@ -89,6 +91,18 @@ struct ShelfScreen: View {
     }
 
     var body: some View {
+        // The screen's size: the shelf scene is drawn at its row's width and never taller than a
+        // fifth of the screen's height (`HomeSceneLayout`). The safe areas are added back, so it is
+        // the whole screen's height.
+        GeometryReader { proxy in
+            list(
+                screenWidth: proxy.size.width,
+                screenHeight: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        }
+    }
+
+    private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
         List {
             if model.issueCount > 0 {
                 Section {
@@ -130,15 +144,18 @@ struct ShelfScreen: View {
                 }
                 .surfaceRow()
             }
-            // The title screen (M2-T55): the shelf carousel with the scan tile first, the two
-            // pill buttons, the bags as cards, the last photos. Statistics and Settings are in
-            // the bottom bar.
+            // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
+            // pill buttons, the bags as cards, and the last photos at the bottom of the list.
+            // Settings is the gear in the toolbar (Statistics is a row in Settings); nothing is
+            // pinned over the list.
             Section {
                 HomeCarouselView(
                     model: carousel,
                     rows: model.rows,
                     vocabulary: vocabulary,
                     language: language,
+                    screenHeight: screenHeight,
+                    fallbackWidth: screenWidth,
                     onScan: { isScanning = true }
                 )
                 .marbleRow(horizontal: 0)
@@ -148,11 +165,17 @@ struct ShelfScreen: View {
                     // The existing brew sheet of a shelf entry (M2-T19).
                     brewing = BrewRoute(shelfEntryLocalID: id)
                 }
-                .marbleRow()
+                .marbleRow(horizontal: 0)
             }
             Section {
-                ThemeSectionHeader(title: L10n.shelfHeader)
-                    .marbleRow()
+                ThemeSectionHeader(title: L10n.shelfHeader) {
+                    Image(decorative: Theme.Art.iconBeanAmber)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 28, height: 28)
+                        .allowsHitTesting(false)
+                }
+                .marbleRow(horizontal: 0)
             }
             if model.loadFailed {
                 Section {
@@ -205,49 +228,38 @@ struct ShelfScreen: View {
                     .cardRow()
                 }
             }
+            photoSection
         }
         .listSectionSpacing(.compact)
-        .safeAreaInset(edge: .bottom) {
-            // The last photos sit above the bottom bar, as in the mockup; an opaque background
-            // keeps the list from showing through.
-            // At accessibility text sizes the photo strip is left out (the gallery stays in the
-            // toolbar), so the inset is only the stacked bar and the list keeps its height.
-            VStack(spacing: 4) {
-                if !recentPhotos.tiles.isEmpty && !dynamicTypeSize.isAccessibilitySize {
-                    HomeRecentPhotosView(tiles: recentPhotos.tiles)
-                }
-                HomeBottomBar()
-            }
-            .background {
-                // The list colour, a theme token: opaque, so Reduce Transparency changes nothing.
-                Theme.listBackground
-                    .ignoresSafeArea()
-            }
-        }
         .marbleBackground()
         .navigationBarTitleDisplayMode(.inline)
+        // A solid dark bar with cream text: the title and the gear sit on it, not on the marble
+        // (the marble's veins reach cream, which would fail 4.5:1), and cards that scroll under it
+        // never make the title unreadable.
+        .toolbarBackground(Theme.espresso, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
-            // The title in `TextPrimary`, which the contrast check covers on the marble; the
-            // system's title colour is not part of it.
             ToolbarItem(placement: .principal) {
                 Text(L10n.appTitle)
                     .font(Theme.titleFont(.title2))
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.cream)
                     .accessibilityAddTraits(.isHeader)
             }
-            // The brew photo gallery (M2-T43), a value link: the screen is made when it opens.
-            ToolbarItem(placement: .topBarLeading) {
-                NavigationLink(value: BrewPhotoGalleryRoute()) {
-                    Label {
-                        Text(L10n.galleryTitle)
-                    } icon: {
-                        Image(systemName: "photo.on.rectangle.angled")
-                            .accessibilityHidden(true)
-                    }
-                    .labelStyle(.iconOnly)
-                    .minimumTapTarget()
+            // Settings, a gear alone at the top right (M2-T59): a value link, the screen is made
+            // when it opens. Statistics is a row in Settings. The picture takes no touches; the
+            // link has the label and the 44-point target.
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: SettingsRoute()) {
+                    Image(decorative: Theme.Art.iconSettings)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 28, height: 28)
+                        .allowsHitTesting(false)
+                        .minimumTapTarget()
                 }
-                .accessibilityIdentifier("shelf-photo-gallery")
+                .accessibilityLabel(Text(L10n.settingsTitle))
+                .accessibilityIdentifier("shelf-settings")
             }
         }
         // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
@@ -280,8 +292,9 @@ struct ShelfScreen: View {
         .navigationDestination(for: SettingsRoute.self) { _ in
             SettingsScreen(account: sync?.account, store: store)
         }
-        // The gallery of brew photos and its viewer (M2-T43); the viewer is replaced by the full
-        // one in M2-T43b. Both are registered here, at the stack root.
+        // The gallery and the viewer of a brew photo (M2-T43, M2-T43b), value routes registered here
+        // at the stack root. The gallery must not be pushed with `isPresented`: a screen pushed that
+        // way cannot push value links of its own (the gallery's cells would do nothing).
         .navigationDestination(for: BrewPhotoGalleryRoute.self) { _ in
             BrewPhotoGalleryScreen(store: store, vocabulary: vocabulary, language: language)
         }
@@ -334,6 +347,40 @@ struct ShelfScreen: View {
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false
+            }
+        }
+    }
+
+    /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a
+    /// strip of tiles with captions, or one row per photo at accessibility text sizes, or a note
+    /// while there is no photo. Rows of the list, so nothing floats over the cards.
+    @ViewBuilder
+    private var photoSection: some View {
+        Section {
+            HomePhotosHeader {
+                // A button in a header row, not a link (a link there would make the row the link):
+                // it pushes the gallery's value route onto the root path.
+                rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
+            }
+                .marbleRow(horizontal: 0)
+        }
+        if recentPhotos.tiles.isEmpty {
+            Section {
+                Text(L10n.homePhotosEmpty)
+                    .secondaryText()
+            }
+            .cardRow()
+        } else if dynamicTypeSize.isAccessibilitySize {
+            ForEach(recentPhotos.tiles) { tile in
+                Section {
+                    HomeRecentPhotoRow(tile: tile)
+                }
+                .cardRow()
+            }
+        } else {
+            Section {
+                HomeRecentPhotosView(tiles: recentPhotos.tiles)
+                    .marbleRow(horizontal: 0)
             }
         }
     }

@@ -19,6 +19,8 @@ final class RecentPhotosModel {
         let fileURL: URL?
         /// "Espresso, Ethiopia washed bag, 12 Nov 2026", the gallery's label.
         let accessibilityLabel: String
+        /// The short line under the tile: the method and the day, "Espresso, 12 Nov 2026" (M2-T59).
+        let caption: String
     }
 
     let store: AccountStore
@@ -74,7 +76,8 @@ final class RecentPhotosModel {
             result.append(Tile(
                 id: photo.localID,
                 fileURL: present.contains(name) ? files?.url(of: name) : nil,
-                accessibilityLabel: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: photo.createdAt)
+                accessibilityLabel: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: photo.createdAt),
+                caption: texts.photoCaption(method: brew.method, date: photo.createdAt)
             ))
             if result.count == Self.limit {
                 break

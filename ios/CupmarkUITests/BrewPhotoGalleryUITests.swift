@@ -2,7 +2,7 @@ import XCTest
 
 /// The brew photo gallery (M2-T43). The app is started on the shelf with the Debug-only launch
 /// argument (`UITestLaunch`); its fixture store holds three brew photos (two on the brew of the
-/// first method, one on the second's). The test opens the gallery from the shelf's toolbar,
+/// first method, one on the second's). The test opens the gallery from the link of the shelf's photo section,
 /// applies a method filter from the menu, and sees the count change, then clears it and opens a
 /// photo. Nothing is typed (invariant 1): the filters are menus.
 final class BrewPhotoGalleryUITests: XCTestCase {
@@ -59,7 +59,16 @@ final class BrewPhotoGalleryUITests: XCTestCase {
                 return
             }
         }
+        // The tree where the tap failed, before anything else is tapped.
         attachDiagnostics(app, "tap did not land: \(element)")
+        // Diagnostic: if the tap pushed a screen under the gallery (values on the path below it), Back
+        // shows it. The first navigation bar button is the Back button only when a screen was pushed.
+        let back = app.navigationBars.buttons.firstMatch
+        if back.exists && back.isHittable {
+            back.tap()
+            let viewerAfterBack = app.descendants(matching: .any).matching(identifier: "gallery-viewer-photo").firstMatch.waitForExistence(timeout: 3)
+            XCTContext.runActivity(named: "after Back: viewer exists = \(viewerAfterBack)") { _ in }
+        }
         XCTFail("tapping \(element) had no effect")
     }
 
@@ -85,9 +94,11 @@ final class BrewPhotoGalleryUITests: XCTestCase {
         let app = launchShelf()
         requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
 
-        // Open the gallery from the toolbar.
+        // Open the gallery from the link in the header of the photo section, at the bottom of the
+        // scrolling list (M2-T59: the toolbar icon is gone).
         let open = element("shelf-photo-gallery", in: app)
-        requireExists(open, "the gallery button", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app), "the gallery link did not come into view")
+        requireExists(open, "the gallery link", in: app)
         XCTAssertEqual(open.label, "Photo Gallery", "the button has a VoiceOver label")
         let count = element("gallery-count", in: app)
         tap(open, in: app) { count.waitForExistence(timeout: 5) }

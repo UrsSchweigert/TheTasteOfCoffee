@@ -1,0 +1,107 @@
+import CoreGraphics
+import Foundation
+
+/// The numbers of the shelf scene of the title screen in points (M2-T59). Pure, so it is tested
+/// without a view: the art's standing line (`Theme.Art.Scene`, pixels of the 1200 px wide shelf)
+/// scaled to the width the scene is drawn at, and never taller than a fifth of the screen.
+///
+/// The scale is read from the screen: `min(width / 1200, 0.20 * screenHeight / 384)`. On a phone
+/// the width decides (393 pt wide: 126 pt tall, about 15 % of an 852 pt screen; 375 pt wide on
+/// the 667 pt iPhone SE: 120 pt, 18 %; a list row is narrower than the screen, so a little less); on a wide screen the height limit does, and the scene
+/// is then drawn narrower than the screen and centred.
+struct HomeSceneLayout: Equatable, Sendable {
+    typealias Scene = Theme.Art.Scene
+
+    /// Points per art pixel.
+    let scale: CGFloat
+
+    /// `width` is the width the scene may use, `screenHeight` the height of the screen.
+    init(width: CGFloat, screenHeight: CGFloat) {
+        scale = Self.scale(width: width, screenHeight: screenHeight)
+    }
+
+    /// The scale for a scene that may use `width` points on a screen `screenHeight` points high.
+    /// Zero for a size that is not known yet.
+    static func scale(width: CGFloat, screenHeight: CGFloat) -> CGFloat {
+        guard width > 0, screenHeight > 0 else {
+            return 0
+        }
+        let byWidth = width / CGFloat(Scene.width)
+        let byHeight = screenHeight * CGFloat(Scene.maxScreenHeightFraction) / CGFloat(Scene.height)
+        return min(byWidth, byHeight)
+    }
+
+    private func points(_ pixels: Double) -> CGFloat {
+        CGFloat(pixels) * scale
+    }
+
+    // MARK: - The scene
+
+    var width: CGFloat { points(Scene.width) }
+    var height: CGFloat { points(Scene.height) }
+
+    /// The tiles start at the top of the scene: every number below is measured from there.
+    var tilesTop: CGFloat { 0 }
+
+    // MARK: - The shelf layers
+
+    /// The back layer starts below the bags' heads: bag height minus the bags' base on it.
+    var shelfBackTop: CGFloat { points(Scene.bagHeight - Scene.bagBase) }
+    var shelfBackHeight: CGFloat { points(Scene.backHeight) }
+    /// The front layer, 10 pixels over the back layer.
+    var shelfFrontTop: CGFloat { shelfBackTop + points(Scene.frontTop) }
+    var shelfFrontHeight: CGFloat { points(Scene.frontHeight) }
+
+    // MARK: - The tiles
+
+    var bagWidth: CGFloat { points(Scene.bagWidth) }
+    var bagHeight: CGFloat { points(Scene.bagHeight) }
+    var tileGap: CGFloat { points(Scene.tileGap) }
+    /// The space before the first tile: a tile's base stays this far from the end of the shelf.
+    var leadingMargin: CGFloat { points(Scene.endInset) }
+    /// The scan tile is a card a little lower than a bag; it stands on the same line.
+    var scanHeight: CGFloat { bagHeight * 0.88 }
+
+    /// Empty space after the last tile, so each tile, the last ones too, can be scrolled to the
+    /// leading edge: the scroll view's width without the leading margin, minus a tile and a gap.
+    var trailingSpace: CGFloat { max(0, width - leadingMargin - bagWidth - tileGap) }
+
+    /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
+    static let scanIconMaxFraction: CGFloat = 0.40
+
+    /// The side of the scan icon: it scales with Dynamic Type (`scaled`) up to a cap of 40 % of the
+    /// tile's width.
+    static func scanIconSide(scaled: CGFloat, tileWidth: CGFloat) -> CGFloat {
+        min(scaled, tileWidth * scanIconMaxFraction)
+    }
+
+    // MARK: - The shadow under a tile
+
+    var shadowWidth: CGFloat { points(Scene.shadowWidth) }
+    var shadowHeight: CGFloat { points(Scene.shadowHeight) }
+    /// The shadow's top, from the top of the tile: the back layer's top plus 19 pixels.
+    var shadowTop: CGFloat { shelfBackTop + points(Scene.shadowTop) }
+    /// The shadow is wider than the bag; this moves it left so it is centred under it (negative).
+    var shadowOffsetX: CGFloat { (bagWidth - shadowWidth) / 2 }
+
+    // MARK: - The name on a bag
+
+    /// Where the app writes a bag's name, from the bag's top leading corner.
+    var labelOrigin: CGPoint {
+        CGPoint(x: bagWidth * CGFloat(Scene.labelX), y: bagHeight * CGFloat(Scene.labelY))
+    }
+
+    var labelSize: CGSize {
+        CGSize(width: bagWidth * CGFloat(Scene.labelWidth), height: bagHeight * CGFloat(Scene.labelHeight))
+    }
+}
+
+/// Which of the three bag pictures a bag on the shelf wears. Taken from the shelf entry's id, so a
+/// bag keeps its colour when others are added or removed.
+enum HomeBagArt {
+    static let names = [Theme.Art.bagKraft, Theme.Art.bagBlack, Theme.Art.bagCream]
+
+    static func name(for id: UUID) -> String {
+        names[Int(id.uuid.0) % names.count]
+    }
+}

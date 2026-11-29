@@ -1353,7 +1353,8 @@ test('navigation: value destinations are registered at the stack root, never ins
     }
   };
   walk(fileURLToPath(root));
-  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift']);
+  // UITestSupport/UITestRootView.swift is the stack root of the `settings` test screen (M2-T59).
+  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift', 'UITestSupport/UITestRootView.swift']);
   const shelf = read('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /\.brewNavigationDestinations\(store: store/);
   assert.doesNotMatch(read('ios/Cupmark/Brew/BrewListScreen.swift'), /\.navigationDestination\(for:/);
@@ -1420,12 +1421,16 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const source of Object.values(sources)) {
     for (const match of lexSwift(source).masked.matchAll(/\bNavigationLink\(\s*value:\s*([A-Z]\w*)\s*\(/g)) linkedTypes.add(match[1]);
   }
-  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'StatisticsRoute', 'SettingsRoute', 'BrewPhotoGalleryRoute', 'BrewPhotoRoute']) {
+  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'StatisticsRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
-  // The gallery and its viewer are registered in ShelfScreen.swift, with the other routes.
+  // The gallery and the viewer are value routes registered in ShelfScreen.swift. The gallery is pushed from the
+  // photo section's header through the root path; never with `isPresented`, which cannot push value links (the
+  // gallery's cells did nothing in macOS run 46267056641).
   const shelf = lexSwift(sources['Shelf/ShelfScreen.swift']).masked;
   assert.match(shelf, /\.navigationDestination\(for: BrewPhotoGalleryRoute\.self\)/);
+  assert.doesNotMatch(shelf, /isOpeningGallery|navigationDestination\(isPresented: \$isOpeningGallery/);
+  assert.match(shelf, /rootPath\?\.wrappedValue\.append\(BrewPhotoGalleryRoute\(\)\)/);
   assert.match(shelf, /\.navigationDestination\(for: BrewPhotoRoute\.self\)/);
   // The gallery has pick lists only: no text input, no search (invariant 1), no destination of its own.
   const gallery = lexSwift(sources['BrewPhoto/BrewPhotoGalleryScreen.swift']).masked;
@@ -1624,8 +1629,10 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   // The gate sits before the shelf, and Settings is one tap from it.
   const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
-  // Since M2-T55 the link is in the title screen's bottom bar, registered here at the stack root.
-  assert.match(masked('ios/Cupmark/Home/HomeViews.swift'), /NavigationLink\(value: SettingsRoute\(\)\)/);
+  // Since M2-T59 the link is the gear in the title screen's toolbar (the bottom bar is gone), registered
+  // here at the stack root; Statistics is a row of Settings.
+  assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
+  assert.match(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /NavigationLink\(value: StatisticsRoute\(\)\)/);
   assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
   assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store\)/);
   // A profile made before the server answered is checked first and merged: consent only if
@@ -2083,34 +2090,67 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 4/);
-  // The photo tiles are value links to the viewer's route, outside the list (not buttons in a list row).
+  // The bags and the photo tiles are value links inside a horizontal scroll view (a link straight in a list row
+  // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /NavigationLink\(value: ShelfEntryRoute\(localID: id\)\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
   assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
+  // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
+  const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
+  assert.doesNotMatch(shelfCode, /\.safeAreaInset\(|HomeBottomBar|ThemeBottomBar|topBarLeading/);
   // The identifiers the other tests find stay.
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
-  for (const id of ['shelf-scan', 'shelf-statistics', 'shelf-settings']) assert.ok(all.includes(`"${id}"`), id);
-  const shelf = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
-  for (const id of ['shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-photo-gallery', 'shelf-sync-issues', 'shelf-pending-beans']) {
-    assert.ok(shelf.includes(`"${id}"`), id);
+  assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
+  const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
+  const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
+  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-target']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
+    assert.ok(shelfFile.includes(`"${id}"`), id);
   }
+  assert.ok(settingsFile.includes('"shelf-statistics"'), 'the Statistics row of Settings keeps the old identifier');
+  // The routes stay.
+  assert.match(shelfCode, /navigationDestination\(for: StatisticsRoute\.self\)/);
+  assert.match(shelfCode, /navigationDestination\(for: SettingsRoute\.self\)/);
   // The carousel pages without arrows: the dots are one adjustable element, Reduce Motion is honoured.
   const carousel = masked(`${dir}/HomeCarouselView.swift`);
   assert.match(carousel, /accessibilityAdjustableAction/);
   assert.match(carousel, /accessibilityReduceMotion/);
+  // The scene's size is read from the screen, never a fixed number of points: the layout takes the
+  // screen height and the shelf screen passes it from a GeometryReader.
+  assert.match(carousel, /HomeSceneLayout\(width: rowWidth > 0 \? rowWidth : fallbackWidth, screenHeight: screenHeight\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /screenHeight: proxy\.size\.height \+ proxy\.safeAreaInsets\.top \+ proxy\.safeAreaInsets\.bottom/);
+  assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
-  // A scaled-to-fill image overflows its frame and takes touches unless told not to (the crema texture
-  // took every touch above the bottom bar): decorative images, no hit-testing.
+  // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
+  assert.match(carousel, /\.lineLimit\(4\)/);
+  assert.match(carousel, /\.minimumScaleFactor\(0\.7\)/);
+  assert.match(carousel, /\.frame\(height: layout\.height, alignment: \.top\)/);
+  // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
+  // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
-  for (const view of ['MarbleBackground', 'CremaPlate']) {
+  for (const view of ['MarbleBackground', 'TitlePillArt', 'TitlePillLabel']) {
     const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
     assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
   }
+  // Every `Image(...)` of the art in app code is `Image(decorative:)`, and each is followed by hit-testing off
+  // within the same expression (a few lines), in Theme and Home and the two places the art is also used.
+  const artFiles = [`${dir}/HomeCarouselView.swift`, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Shelf/ShelfScreen.swift', 'ios/Cupmark/Settings/SettingsScreen.swift'];
+  for (const file of artFiles) {
+    const lines = readFileSync(join(repoRoot, file), 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      if (!/Image\(decorative: (Theme\.Art|kind\.artName|icon|art|name|colorScheme)/.test(line)) return;
+      const window = lines.slice(index, index + 14).join('\n');
+      assert.match(window, /\.allowsHitTesting\(false\)/, `${file}:${index + 1}: an art image takes no touches`);
+    });
+    assert.doesNotMatch(lines.join('\n'), /Image\("(Title|Icon|Marble|Crema)/, `${file}: art is always Image(decorative:)`);
+  }
   const themeSource = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
-  assert.match(themeSource, /Image\(decorative: "Marble"\)/);
-  assert.match(themeSource, /Image\(decorative: "Crema"\)/);
-  assert.doesNotMatch(themeSource, /Image\("(Marble|Crema)"\)/);
+  assert.match(themeSource, /Image\(decorative: Theme\.Art\.marble\)/);
+  // The pills are cut by a capsule clip from one scale of the art's straight middle, never stretched unevenly.
+  assert.match(themeSource, /\.clipShape\(Capsule\(\)\)/);
+  assert.match(themeSource, /\.minimumScaleFactor\(TitlePillMetrics\.minimumScaleFactor\)/);
+  assert.match(themeSource, /\.lineLimit\(TitlePillMetrics\.lineLimit\)/);
 });
 
 // ---- Title screen art (M2-T58) ----
@@ -2175,9 +2215,9 @@ test('every title screen art image set has its Contents.json, its file and the e
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
   const swiftNames = [...swift.matchAll(/static let \w+ = "((?:Title|Icon)\w+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
-  // The old sets stay until M2-T59 replaces them.
-  assert.ok(existsSync(join(catalogue, 'Marble.imageset', 'Contents.json')));
-  assert.ok(existsSync(join(catalogue, 'Crema.imageset', 'Contents.json')));
+  // M2-T59 replaced the multiplied cream marble and the crema texture.
+  assert.ok(!existsSync(join(catalogue, 'Marble.imageset')));
+  assert.ok(!existsSync(join(catalogue, 'Crema.imageset')));
 });
 
 test('the title screen art stays within 1.5 MB and no file name suggests embedded text', () => {

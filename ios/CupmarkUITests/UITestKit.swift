@@ -143,26 +143,20 @@ enum UITestKit {
         scrollToMiddle(element, in: app, band: 0...1, attempts: attempts)
     }
 
-    /// The top edge of what floats over the shelf: the last-photos strip and the bottom bar, or the
-    /// window's bottom edge when neither is there.
+    /// The bottom edge of what a tap can reach on the shelf: the window's. Since M2-T59 nothing floats
+    /// over the shelf (no bottom bar, no pinned photo strip: the photos are the last rows of the list),
+    /// so this is the window's bottom edge; it stays a function so the tests that log the geometry of a
+    /// tap keep one place for it.
     @MainActor
     static func shelfFloor(in app: XCUIApplication) -> CGFloat {
-        var floor = app.windows.firstMatch.frame.maxY
-        for identifier in ["home-recent-photo", "shelf-statistics"] {
-            let element = element(identifier, in: app)
-            if element.exists {
-                floor = min(floor, element.frame.minY)
-            }
-        }
-        return floor
+        app.windows.firstMatch.frame.maxY
     }
 
     /// Brings a card of the shelf where a tap lands on it: hittable and with its centre above the
-    /// strip and the bar (`shelfFloor`). `isHittable` alone is not enough on the shelf: the strip and
-    /// the bar are opaque, have padding and a rule that are no accessibility elements, and a card
-    /// whose centre is under them is reported hittable but a tap on it opens nothing. Swipes up
-    /// (slowly) while the card is below that line, down while it is above the window's top, and
-    /// stops when a swipe moves nothing.
+    /// window's bottom edge (`shelfFloor`). Swipes up (slowly) while the card is below that line or
+    /// not built yet, down while it is above the window's top, and stops when a swipe moves nothing.
+    /// A plain hittable check would do now that nothing floats over the cards; the line keeps a card
+    /// that is only partly in view (behind the home indicator) from counting.
     @MainActor
     static func scrollShelfRowIntoReach(_ row: XCUIElement, in app: XCUIApplication, attempts: Int = 8) -> Bool {
         func inReach() -> Bool {

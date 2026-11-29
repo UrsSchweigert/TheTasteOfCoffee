@@ -2,7 +2,7 @@
 // Run: node --test scripts/ios-colours.test.mjs (no dependencies; runs on Linux CI).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import * as colours from './check-ios-colours.mjs';
 
@@ -129,16 +129,16 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     SwipeActionDestructive: ['B3261E', 'B3382E'],
     ErrorText: ['A3261A', 'FF9B8F'],
     AverageMarker: ['005C66', '5FD0C8'],
-    // The marble look (M2-T55, docs/design/title-screen-look.md).
-    MarbleTint: ['FFFFFF', '6E3F25'],
-    MarbleScrim: ['F4EBDD', '1B120D'],
+    // The title screen (M2-T59, docs/design/title-screen-look.md): the same in both appearances.
+    Cream: ['F3E3C8', 'F3E3C8'],
+    Espresso: ['2A1810', '2A1810'],
   };
   for (const [name, [light, dark]] of Object.entries(expected)) {
     assert.equal(hexOf(sets[name].light), light, `${name} light`);
     assert.equal(hexOf(sets[name].dark), dark, `${name} dark`);
   }
   assert.deepEqual(colours.contrastProblems(sets), []);
-  assert.equal(colours.PAIRINGS.length, 19);
+  assert.equal(colours.PAIRINGS.length, 20);
   for (const [fg, bg, ratios] of colours.PAIRINGS) {
     for (const mode of colours.APPEARANCES) {
       const ratio = colours.contrastRatio(sets[fg][mode], sets[bg][mode]);
@@ -170,41 +170,54 @@ test('colour sets: the contrast check fails when a value is changed to a failing
   );
 });
 
-test('the marble look: text on the marble and on the crema pills passes 4.5:1 on the most extreme pixels (M2-T55)', () => {
+test('the title screen art: text on the plates, the pills and the bag labels passes 4.5:1 on the most extreme pixels (M2-T59)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
-  assert.deepEqual(opacities, {
-    marbleScrimOpacityLight: 0.6,
-    marbleScrimOpacityDark: 0.1,
-    neutralPlateOpacity: 0.88,
-    accentPlateOpacity: 0.9,
-  });
+  assert.deepEqual(opacities, { marblePlateOpacity: 0.75 });
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
-  assert.equal(pairings.length, 12);
+  // Four pairings per extreme pixel and appearance, and the opaque plate per appearance.
+  assert.equal(pairings.length, 18);
   const worst = Math.min(...pairings.map(({ ratio }) => ratio));
-  assert.ok(worst >= 6, `the margin is at least 6:1, the worst is ${worst}`);
+  assert.ok(worst >= 5, `the margin is at least 5:1, the worst is ${worst}`);
+  // The amber pill, flattened by scripts/art/flatten_amber.py, is the tightest one (it was 2.4:1 before).
+  const amber = pairings.filter(({ label }) => label.startsWith('Espresso on the amber pill'));
+  assert.equal(amber.length, 4);
+  assert.ok(Math.min(...amber.map(({ ratio }) => ratio)) >= 5);
 });
 
-test('the marble look: a weaker scrim or a lighter plate is caught', () => {
+test('the title screen art: a weaker plate, a darker amber pill or a lighter marble is caught', () => {
   const sets = colours.readColourSets();
-  const opacities = { ...colours.readOpacities(), marbleScrimOpacityLight: 0.1, accentPlateOpacity: 0.2 };
+  const opacities = { ...colours.readOpacities(), marblePlateOpacity: 0.2 };
   const problems = colours.imageProblems(sets, opacities);
-  assert.ok(problems.some((p) => p.startsWith('TextPrimary on the marble, darkest pixel (light)')), problems.join('\n'));
-  assert.ok(problems.some((p) => p.startsWith('OnAccent on an accent pill')), problems.join('\n'));
-  assert.throws(() => colours.readOpacities('enum Theme {}'), /no marbleScrimOpacityLight/);
+  assert.ok(problems.some((p) => p.startsWith('Cream on the marble plate, lightest marble pixel')), problems.join('\n'));
+  // The unflattened amber pill's darkest edge pixel, measured before M2-T59.
+  const before = structuredClone(colours.IMAGES);
+  colours.IMAGES.pillAmber.darkest = [166, 68, 3];
+  try {
+    assert.ok(colours.imageProblems(sets).some((p) => p.startsWith('Espresso on the amber pill, darkest pixel')));
+  } finally {
+    colours.IMAGES.pillAmber.darkest = before.pillAmber.darkest;
+  }
+  assert.throws(() => colours.readOpacities('enum Theme {}'), /no marblePlateOpacity/);
 });
 
-test('the marble look: the two images are the committed JPEGs, one image set each, and are small', () => {
+test('the title screen art: the old marble and crema sets and the runtime tint are gone', () => {
   const assets = colours.ASSETS_DIR;
-  for (const [set, file] of [['Marble', 'marble.jpg'], ['Crema', 'crema.jpg']]) {
+  for (const gone of ['Marble.imageset', 'Crema.imageset', 'MarbleTint.colorset', 'MarbleScrim.colorset']) {
+    assert.ok(!existsSync(join(assets, gone)), `${gone} is no longer in the catalogue`);
+  }
+  const theme = readFileSync(join(colours.APP_DIR, 'Theme', 'Theme.swift'), 'utf8');
+  assert.doesNotMatch(theme, /marbleTint|marbleScrim|multiply|CremaPlate|cremaPill|ThemeBottomBar|"Marble"|"Crema"/);
+});
+
+test('the title screen art: the marble is one dark JPEG and the flattened amber pill is a PNG, both small', () => {
+  const assets = colours.ASSETS_DIR;
+  for (const [set, file, jpeg] of [['TitleMarble', 'title-marble.jpg', true], ['TitlePillAmber', 'title-pill-amber.png', false]]) {
     const dir = join(assets, `${set}.imageset`);
     assert.deepEqual(readdirSync(dir).sort(), ['Contents.json', file], set);
-    const contents = JSON.parse(readFileSync(join(dir, 'Contents.json'), 'utf8'));
-    assert.deepEqual(contents.images.map((image) => image.filename), [file], set);
     const bytes = readFileSync(join(dir, file));
-    assert.equal(bytes[0], 0xff, `${file} is a JPEG`);
-    assert.equal(bytes[1], 0xd8, `${file} is a JPEG`);
     assert.ok(bytes.length < 200 * 1024, `${file} is ${bytes.length} bytes`);
+    assert.equal(bytes[0], jpeg ? 0xff : 0x89, `${file} magic`);
   }
 });

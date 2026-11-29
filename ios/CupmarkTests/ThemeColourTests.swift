@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "MarbleTint", "MarbleScrim"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -84,7 +84,9 @@ final class ThemeColourTests: XCTestCase {
         // The average marker of the rating sliders (M2-T48).
         ("AverageMarker", "FormBackground"),
         ("AverageMarker", "ListBackground"),
-        ("AverageMarker", "Surface")
+        ("AverageMarker", "Surface"),
+        // The title screen's bar and plates (M2-T59): cream text on dark espresso.
+        ("Cream", "Espresso")
     ]
 
     static let minimumContrast = 4.5
@@ -178,9 +180,9 @@ final class ThemeColourTests: XCTestCase {
             "SwipeActionDestructive": ("B3261E", "B3382E"),
             "ErrorText": ("A3261A", "FF9B8F"),
             "AverageMarker": ("005C66", "5FD0C8"),
-            // The marble look (M2-T55).
-            "MarbleTint": ("FFFFFF", "6E3F25"),
-            "MarbleScrim": ("F4EBDD", "1B120D")
+            // The title screen (M2-T59): the same in both appearances.
+            "Cream": ("F3E3C8", "F3E3C8"),
+            "Espresso": ("2A1810", "2A1810")
         ]
         for (name, values) in expected {
             XCTAssertEqual(sets[name]?[.light]?.hex, values.light, "\(name) light")
@@ -210,10 +212,11 @@ final class ThemeColourTests: XCTestCase {
         XCTAssertEqual(ratio, 21, accuracy: 0.001)
     }
 
-    /// The marble look (M2-T55): text sits on the marble and on the crema pills, so it is checked
-    /// on the most extreme pixel of each image (measured over the committed JPEGs, the same
-    /// numbers as `scripts/check-ios-colours.mjs`), with the opacities `Theme` really uses.
-    func testTextOnTheMarbleAndTheCremaPillsPassesOnTheExtremePixels() throws {
+    /// The title screen art (M2-T59): text sits on pictures, so it is checked on the most extreme pixel
+    /// of each (measured over the committed files by `scripts/art/measure.py`, the same numbers as
+    /// `scripts/check-ios-colours.mjs`, one step on the conservative side), with the opacity `Theme`
+    /// really uses.
+    func testTextOnThePlatesThePillsAndTheBagLabelsPassesOnTheExtremePixels() throws {
         let sets = try Self.loadAll()
         func pixel(_ red: Double, _ green: Double, _ blue: Double) -> RGB {
             RGB(red: red / 255, green: green / 255, blue: blue / 255)
@@ -225,27 +228,37 @@ final class ThemeColourTests: XCTestCase {
                 blue: top.blue * opacity + bottom.blue * (1 - opacity)
             )
         }
-        func multiply(_ pixel: RGB, _ tint: RGB) -> RGB {
-            RGB(red: pixel.red * tint.red, green: pixel.green * tint.green, blue: pixel.blue * tint.blue)
-        }
-        let marble = [pixel(139, 112, 82), pixel(255, 251, 234)]
-        // Deliberately one below the PIL value [6, 0, 0]: conservative for ImageIO decode differences.
-        let crema = [pixel(5, 0, 0), pixel(255, 254, 255)]
+        let marble = [pixel(29, 7, 0), pixel(210, 142, 90)]
+        let darkPill = [pixel(48, 26, 16), pixel(68, 41, 28)]
+        // The amber pill after `scripts/art/flatten_amber.py`: every opaque pixel.
+        let amberPill = [pixel(201, 124, 45), pixel(252, 212, 99)]
+        let bagLabel = [pixel(213, 196, 153), pixel(244, 231, 199)]
         for appearance in Appearance.allCases {
-            guard let tint = sets["MarbleTint"]?[appearance], let scrim = sets["MarbleScrim"]?[appearance],
-                  let text = sets["TextPrimary"]?[appearance], let surface = sets["Surface"]?[appearance],
-                  let accent = sets["AccentColor"]?[appearance], let onAccent = sets["OnAccent"]?[appearance] else {
+            guard let cream = sets["Cream"]?[appearance], let espresso = sets["Espresso"]?[appearance] else {
                 return XCTFail("a colour set has no \(appearance) value")
             }
-            let scrimOpacity = appearance == .dark ? Theme.marbleScrimOpacityDark : Theme.marbleScrimOpacityLight
             for image in marble {
-                let background = mix(scrim, multiply(image, tint), scrimOpacity)
-                XCTAssertGreaterThanOrEqual(Self.contrast(text, background), Self.minimumContrast, "TextPrimary on the marble (\(appearance))")
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream on the marble plate (\(appearance))")
             }
-            for image in crema {
-                XCTAssertGreaterThanOrEqual(Self.contrast(text, mix(surface, image, Theme.neutralPlateOpacity)), Self.minimumContrast, "TextPrimary on a neutral pill (\(appearance))")
-                XCTAssertGreaterThanOrEqual(Self.contrast(onAccent, mix(accent, image, Theme.accentPlateOpacity)), Self.minimumContrast, "OnAccent on an accent pill (\(appearance))")
+            for image in darkPill {
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, image), Self.minimumContrast, "cream on the dark pill (\(appearance))")
+            }
+            for image in amberPill {
+                XCTAssertGreaterThanOrEqual(Self.contrast(espresso, image), Self.minimumContrast, "espresso on the amber pill (\(appearance))")
+            }
+            for image in bagLabel {
+                XCTAssertGreaterThanOrEqual(Self.contrast(espresso, image), Self.minimumContrast, "espresso on a bag label (\(appearance))")
             }
         }
+        XCTAssertEqual(Theme.marblePlateOpacity, 0.75, "the opacity the numbers above were checked with")
+    }
+
+    /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
+    /// the check is able to see it.
+    func testTheUnflattenedAmberPillWouldHaveFailed() throws {
+        let sets = try Self.loadAll()
+        let espresso = try XCTUnwrap(sets["Espresso"]?[.light])
+        let before = RGB(red: 166.0 / 255, green: 68.0 / 255, blue: 3.0 / 255)
+        XCTAssertLessThan(Self.contrast(espresso, before), Self.minimumContrast)
     }
 }

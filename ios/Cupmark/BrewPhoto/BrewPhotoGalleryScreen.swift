@@ -1,8 +1,10 @@
 import Combine
 import SwiftUI
 
-/// Pushes the brew photo gallery (M2-T43). Registered at the stack root with the other routes
-/// (`ShelfScreen`).
+/// Pushes the brew photo gallery (M2-T43). A value route registered at the stack root
+/// (`ShelfScreen`), pushed by the link of the title screen's photo section through the root path
+/// (`rootNavigationPath`). It must stay a value route: a screen pushed with
+/// `navigationDestination(isPresented:)` cannot push value links of its own (the gallery's cells).
 struct BrewPhotoGalleryRoute: Hashable {}
 
 /// Pushes the viewer of one brew photo (`BrewPhotoViewerScreen`, M2-T43b). Registered at the

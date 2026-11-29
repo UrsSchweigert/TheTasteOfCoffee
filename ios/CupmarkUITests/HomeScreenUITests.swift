@@ -1,10 +1,14 @@
 import XCTest
 
-/// The title screen (M2-T55) on the `shelf` launch: the scan tile first in the carousel, the
-/// two pill buttons, the last photo tiles and the bottom bar. The fixture store holds bags and
-/// three brew photos. The existing identifiers `shelf-scan`, `shelf-statistics` and
-/// `shelf-settings` stay, so the other tests keep finding them. Nothing is typed (invariant 1).
+/// The title screen (M2-T55, reworked in M2-T59) on the `shelf` launch: the scan tile first in the
+/// carousel, the two pill buttons, the gear at the top right, and the last photos at the bottom of
+/// the scrolling list. The fixture store holds bags and three brew photos. The existing identifiers
+/// `shelf-scan`, `shelf-statistics` (now a row of Settings) and `shelf-settings` (now the gear) stay,
+/// so the other tests keep finding them. Nothing is typed (invariant 1).
 final class HomeScreenUITests: XCTestCase {
+    /// 44 points, less a hair: a scrolled row's frame can be 43.99999999999997.
+    private static let minimumTarget: CGFloat = 44 - 0.01
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -22,7 +26,7 @@ final class HomeScreenUITests: XCTestCase {
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10))
         XCTAssertEqual(scan.label, "Scan a bag", "the tile keeps the label of the old row")
-        XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(scan.frame.height, Self.minimumTarget)
 
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10), "the fixture has bags, so the carousel is paged")
@@ -63,9 +67,10 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "swiping did not reach the last tile: \(pages.value as? String ?? "none")")
         let last = bags.element(boundBy: total - 2)
         XCTAssertTrue(last.isHittable, "the last bag is in view")
-        // At the leading side, right after the previous arrow (its width, the margin and a small tolerance).
-        let previousArrow = app.buttons["home-carousel-previous"]
-        XCTAssertLessThanOrEqual(last.frame.minX, previousArrow.frame.maxX + 12 + 8, "the last bag is at the leading edge, which is what the selection reports")
+        // At the leading side of the shelf (the margin before the first tile, the list's margin and a
+        // tolerance), which is what the selection reports: in the left third of the window.
+        let window = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(last.frame.minX, window.minX + window.width / 3, "the last bag is at the leading edge, which is what the selection reports")
         XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
     }
 
@@ -88,8 +93,8 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10))
         XCTAssertEqual(cupShot.label, "Cup Shot")
         XCTAssertEqual(addBrew.label, "Add Brew")
-        XCTAssertGreaterThanOrEqual(cupShot.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(addBrew.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(cupShot.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(addBrew.frame.height, Self.minimumTarget)
         // The simulator has no camera: the Cup Shot says so instead of opening nothing.
         XCTAssertFalse(cupShot.isEnabled, "no camera on the simulator")
         XCTAssertTrue(addBrew.isEnabled, "the fixture shelf has bags")
@@ -107,14 +112,13 @@ final class HomeScreenUITests: XCTestCase {
         let tiles = app.descendants(matching: .any).matching(identifier: "home-recent-photo")
         let first = tiles.firstMatch
 
-        // The strip sits above the bottom bar, outside the list: it exists at once and must be
-        // inside the window and above the bar.
-        XCTAssertTrue(first.waitForExistence(timeout: 10), "the photo strip does not exist; the shelf tree:\n\(Self.treeSummary(app))")
+        // The strip is the last part of the scrolling list (M2-T59): scroll to it, and it must be inside
+        // the window with nothing over it.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app), "the photo strip did not come into view; the shelf tree:\n\(Self.treeSummary(app))")
         let window = app.windows.firstMatch.frame
-        let bar = app.buttons["shelf-settings"]
         XCTAssertTrue(
-            window.contains(first.frame) && first.frame.maxY <= bar.frame.minY,
-            "the photo tile is not above the bottom bar (tile \(first.frame), bar \(bar.frame), window \(window)); the shelf tree:\n\(Self.treeSummary(app))"
+            window.contains(first.frame),
+            "the photo tile is not inside the window (tile \(first.frame), window \(window)); the shelf tree:\n\(Self.treeSummary(app))"
         )
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
@@ -176,21 +180,103 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(viewer.label, label)
     }
 
+    /// M2-T59: Settings is a gear alone at the top right, inside the safe area; the bottom bar is gone and
+    /// Statistics is a row in Settings (identifier `shelf-statistics`).
     @MainActor
-    func testTheBottomBarOpensStatisticsAndSettings() throws {
+    func testTheGearOpensSettingsAndStatisticsIsARowInSettings() throws {
         let app = requireShelf()
-        let statistics = app.buttons["shelf-statistics"]
         let settings = app.buttons["shelf-settings"]
-        XCTAssertTrue(statistics.waitForExistence(timeout: 10))
-        XCTAssertTrue(settings.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(statistics.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear")
+        XCTAssertEqual(settings.label, "Settings", "the gear has the VoiceOver label of the screen")
+        XCTAssertGreaterThanOrEqual(settings.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(settings.frame.width, Self.minimumTarget)
+        // At the top right, inside the safe area: in the navigation bar, below the status bar.
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
+        let bar = app.navigationBars.firstMatch.frame
+        XCTAssertTrue(bar.minY...bar.maxY ~= settings.frame.midY, "the gear is in the navigation bar, inside the safe area")
+        XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
+        // No bottom bar and no Statistics on the title screen itself.
+        XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics is not on the title screen")
+        // The gallery icon is gone from the navigation bar (the gallery link is in the photo section).
+        XCTAssertFalse(app.navigationBars.buttons.matching(identifier: "shelf-photo-gallery").firstMatch.exists)
+
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings did not open")
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(statistics.waitForExistence(timeout: 10))
+        let statistics = UITestKit.element("shelf-statistics", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(statistics, in: app), "the Statistics row did not come into view")
+        XCTAssertGreaterThanOrEqual(statistics.frame.height, Self.minimumTarget)
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
+    }
+
+    /// M2-T59: the whole scene (bags, shelf) takes at most 20 % of the screen's height, and a bag stands on
+    /// the shelf with the scan tile first.
+    @MainActor
+    func testTheShelfSceneIsAtMostAFifthOfTheScreen() throws {
+        let app = requireShelf()
+        let window = app.windows.firstMatch.frame
+        let scan = app.buttons["shelf-scan"]
+        let bag = app.buttons.matching(identifier: "home-bag-tile").firstMatch
+        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        XCTAssertTrue(bag.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(bag.frame.height, window.height * 0.20, "a bag is smaller than the scene limit")
+        XCTAssertLessThanOrEqual(scan.frame.height, window.height * 0.20)
+        XCTAssertLessThan(scan.frame.minX, bag.frame.minX, "the scan tile is first")
+        // The scan tile and the bag stand on the same line (the same bottom, within a few points).
+        XCTAssertEqual(scan.frame.maxY, bag.frame.maxY, accuracy: 4)
+        // The standing line. The bags start at the top of the scene (the scan tile is lower), the scene
+        // is 384 px of art high and a bag 340 px, so the scene's bottom is the bag's top plus
+        // bag.height * 384 / 340. The controls row (the arrows and the page dots) starts 8 pt under the
+        // scene, directly: if the scroll view centred the tiles (the bug: 22 px of art, about 7 pt, too
+        // low) the derived bottom would be 7 pt too low and this fails; the tolerance is under that.
+        // (The bag's own frame cannot check itself: both ends of it come from the same frame.)
+        let sceneHeight = bag.frame.height * 384.0 / 340.0
+        let sceneBottom = bag.frame.minY + sceneHeight
+        let pages = UITestKit.element("home-carousel-pages", in: app)
+        XCTAssertTrue(pages.waitForExistence(timeout: 10), "the seeded shelf shows the page dots")
+        XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 2, "the controls follow the scene directly: the bags start at its top")
+    }
+
+    /// M2-T59: the photo section has its header and the gallery link, which opens the gallery (the icon
+    /// is not in the navigation bar any more); tiles carry a caption (the tile's label is the long one).
+    @MainActor
+    func testThePhotoSectionHasAHeaderAndALinkToTheGallery() throws {
+        let app = requireShelf()
+        let link = UITestKit.element("shelf-photo-gallery", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
+        XCTAssertEqual(link.label, "Photo Gallery")
+        XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
+        XCTAssertTrue(app.staticTexts["Latest photos"].exists, "the section header")
+        link.tap()
+        XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
+    }
+
+    /// M2-T59: at the largest accessibility text size nothing is cut off or left out: both pills are
+    /// there and inside the window, and the photos are rows of a vertical list.
+    @MainActor
+    func testAtTheLargestTextSizeThePillsAndThePhotosAreStillThere() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        // The top of the list: at this size the first bag card is far below and not built yet.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
+        let window = app.windows.firstMatch.frame
+        for identifier in ["home-cup-shot", "home-add-brew"] {
+            let pill = app.buttons[identifier]
+            XCTAssertTrue(UITestKit.scrollUntilHittable(pill, in: app), "\(identifier) did not come into view")
+            XCTAssertGreaterThanOrEqual(pill.frame.height, 44, identifier)
+            XCTAssertGreaterThanOrEqual(pill.frame.minX, window.minX, "\(identifier) is not cut off at the left")
+            XCTAssertLessThanOrEqual(pill.frame.maxX, window.maxX, "\(identifier) is not cut off at the right")
+        }
+        XCTAssertEqual(app.buttons["home-cup-shot"].label, "Cup Shot")
+        XCTAssertEqual(app.buttons["home-add-brew"].label, "Add Brew")
+        // The photos are not left out any more: the first photo row comes into view at the bottom.
+        let photo = app.descendants(matching: .any).matching(identifier: "home-recent-photo").firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(photo, in: app), "the photo list did not come into view at the large size")
+        XCTAssertGreaterThanOrEqual(photo.frame.minX, window.minX)
+        XCTAssertLessThanOrEqual(photo.frame.maxX, window.maxX)
     }
 
     /// The lines of the accessibility tree that name a cell or an identifier, at most 200, so a

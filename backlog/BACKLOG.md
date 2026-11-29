@@ -1203,7 +1203,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
 
 ### M2-T58 Title screen art: marble, shelf, bags and button textures (generated with fal.ai)
-- status: needs-mac-verification (the catalogue and the new Swift compile first in the macOS `ios` job; the owner judges the look on a device; the fal.ai licence terms are open, D17)
+- status: needs-mac-verification (merged in #146; the macOS run passed, including the first build of the catalogue and ThemeArtTests; the owner judges the look on a device once T59 uses it; the fal.ai licence terms are open, D17)
 - owner: ios-engineer
 - needs: human
 - depends: none
@@ -1222,7 +1222,7 @@ Planning notes (planned 2026-11-25):
   - The art is judged by the owner on a device; the task is `needs-mac-verification` for the catalogue to build, and `done` when the owner accepts the look.
 
 ### M2-T59 Title screen rework after the device test
-- status: todo
+- status: needs-mac-verification (reviewer round pending; the first macOS `ios` run and the owner's device check are pending)
 - owner: ios-engineer
 - depends: M2-T58, M2-T57
 - implements: owner device feedback of 2026-11-29 on M2-T55; `docs/design/title-screen-look.md` (update it)

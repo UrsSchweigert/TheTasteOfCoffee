@@ -33,6 +33,8 @@ mkdir -p $ART_DIR && python3 -c "from PIL import Image; Image.open('docs/design/
 #    (run before the two icon calls), then python3 scripts/art/icons.py $ART_DIR
 # 6. python3 scripts/art/sheet.py $ART_DIR         # contact sheet for review
 # 7. python3 scripts/art/catalogue.py $ART_DIR     # writes the 19 image sets
+# 8. python3 scripts/art/flatten_amber.py <generated pill-amber.png> ios/Cupmark/Assets.xcassets/TitlePillAmber.imageset/title-pill-amber.png   (M2-T59: the amber pill must be flattened)
+# 9. python3 scripts/art/measure.py                 # worst pixels for scripts/check-ios-colours.mjs and ThemeColourTests
 ```
 
 A model call is not deterministic across model versions even with the same seed; a repeat gives a
@@ -89,6 +91,8 @@ set A, shelf B, the mid dark pill and the first amber pill.
 - `icons.py`: gear, statistics bars, scan frame with a cube, bean, gallery drawn at 1024 px with
   rounded strokes and scaled to 256 px, one colour each; the two cups are the model's drawings cut
   out of their flat background by colour distance.
+- `flatten_amber.py` (M2-T59): blends the amber pill 50 % towards `#FABE5A`, keeping its alpha, so dark espresso text (`#2A1810`) is at least 5.2:1 on every opaque pixel (it was 2.4:1 on the darkest edge). Run it on the pill `catalogue.py` writes.
+- `measure.py` (M2-T59): prints the darkest and lightest pixels of the marble, the pills' text zones and the bag labels, and the worst contrast with the text colour; the numbers go (one step on the safe side) into `IMAGES` of `scripts/check-ios-colours.mjs` and `ThemeColourTests`.
 - `sheet.py`: the contact sheet. Its placeholder words are drawn by the script for the preview only.
 - `catalogue.py`: copies the shipped files into the image sets and writes each `Contents.json`.
 

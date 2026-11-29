@@ -12,7 +12,7 @@ struct RootView: View {
     @Environment(AuthModel.self) private var auth: AuthModel?
 
     var body: some View {
-        NavigationStack {
+        RootStack {
             content
                 .navigationTitle(Text(L10n.appTitle))
         }
@@ -21,6 +21,7 @@ struct RootView: View {
         .id(auth?.accountID)
     }
 
+    // The path of the stack is owned by `RootStack`, inside `.id`, so it is new with the account.
     @ViewBuilder
     private var content: some View {
         switch stage {
@@ -94,5 +95,33 @@ struct RootView: View {
             }
             .screenBackground()
         }
+    }
+}
+
+/// The root navigation stack with a path of its own, which screens can push value routes onto
+/// through `EnvironmentValues.rootNavigationPath` (the title screen's gallery link, M2-T59). The
+/// `@State` lives here and not in `RootView`, so `.id(auth?.accountID)` around it resets the path
+/// with the account.
+private struct RootStack<Content: View>: View {
+    @State private var path = NavigationPath()
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+        }
+        .environment(\.rootNavigationPath, $path)
+    }
+}
+
+private struct RootNavigationPathKey: EnvironmentKey {
+    static var defaultValue: Binding<NavigationPath>? { nil }
+}
+
+extension EnvironmentValues {
+    /// The path of the root navigation stack; nil outside `RootView`.
+    var rootNavigationPath: Binding<NavigationPath>? {
+        get { self[RootNavigationPathKey.self] }
+        set { self[RootNavigationPathKey.self] = newValue }
     }
 }

@@ -37,23 +37,19 @@ enum Theme {
     /// it differs in hue from the espresso thumb and track; the marker is also a diamond, not
     /// a circle. Drawn beside the track, on the row.
     static let averageMarker = Color("AverageMarker")
-    /// The colour the marble image is multiplied with (M2-T55): white in light mode, so the
-    /// cream marble shows as it is, and a warm brown in dark mode, which turns it into dark
-    /// brown marble with its veins.
-    static let marbleTint = Color("MarbleTint")
-    /// The scrim over the marble that keeps `TextPrimary` readable on its darkest veins
-    /// (docs/design/title-screen-look.md): cream in light mode, dark roast in dark mode.
-    static let marbleScrim = Color("MarbleScrim")
+    /// Cream (`#F3E3C8`, the same in light and dark mode): text and icons on the dark marble art
+    /// of the title screen and on the calm dark pill, and the title bar's text. The marble is dark in
+    /// both appearances, so this does not follow the appearance (M2-T59).
+    static let cream = Color("Cream")
+    /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
+    /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
+    static let espresso = Color("Espresso")
 
-    /// How strong the scrim over the marble is, light and dark. With these values `TextPrimary`
-    /// on the worst pixel of the marble is 8.6:1 (light) and 8.0:1 (dark);
-    /// `scripts/check-ios-colours.mjs` recomputes both from the colour sets.
-    static let marbleScrimOpacityLight = 0.6
-    static let marbleScrimOpacityDark = 0.1
-    /// How much of a pill's crema texture a plate covers: the texture shows, the text stays at
-    /// 6.3:1 or better on the worst pixel (also checked by the script).
-    static let neutralPlateOpacity = 0.88
-    static let accentPlateOpacity = 0.9
+    /// How much of the marble shows through a plate that carries cream text on it: the plate is
+    /// `espresso` at this opacity over the marble art, and fully opaque with Reduce Transparency.
+    /// With it, cream text on the lightest pixel of the marble is above 7:1;
+    /// `scripts/check-ios-colours.mjs` recomputes it from the committed picture.
+    static let marblePlateOpacity = 0.75
 
     /// A title or large heading: system font, rounded design, heavier weight. A text style, not
     /// a size, so Dynamic Type scales it.
@@ -132,35 +128,29 @@ extension ButtonStyle where Self == ProminentButtonStyle {
     static var prominent: ProminentButtonStyle { ProminentButtonStyle() }
 }
 
-// MARK: - The marble look (M2-T55, docs/design/title-screen-look.md)
+// MARK: - The marble look (M2-T55, reworked in M2-T59; docs/design/title-screen-look.md)
 
-/// The marble page background: the marble image, multiplied with `Theme.marbleTint` and covered
-/// by `Theme.marbleScrim`. With Reduce Transparency on, the image is dropped and the plain list
-/// colour shows, so nothing busy sits behind text. Decorative: hidden from VoiceOver.
+/// The page background of the title screen: the dark marble art (`Theme.Art.marble`), as it is
+/// (no tint, no scrim), in both appearances. With Reduce Transparency on, the picture is dropped
+/// and the flat `Theme.espresso` shows, so nothing busy sits behind text. Decorative: hidden from
+/// VoiceOver, and it takes no touches.
 struct MarbleBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Group {
             if reduceTransparency {
-                Theme.listBackground
+                Theme.espresso
             } else {
                 // The overlay is sized by the clear colour (the screen), not by the image.
                 // `clipped()` clips only the drawing, not hit-testing: the overflow of the
                 // scaled-to-fill image would take touches, so a decorative background takes none.
                 Color.clear
                     .overlay {
-                        ZStack {
-                            Image(decorative: "Marble")
-                                .resizable()
-                                .scaledToFill()
-                            Theme.marbleTint
-                                .blendMode(.multiply)
-                            Theme.marbleScrim
-                                .opacity(colorScheme == .dark ? Theme.marbleScrimOpacityDark : Theme.marbleScrimOpacityLight)
-                        }
-                        .compositingGroup()
+                        Image(decorative: Theme.Art.marble)
+                            .resizable()
+                            .scaledToFill()
+                            .allowsHitTesting(false)
                     }
                     .clipped()
                     .allowsHitTesting(false)
@@ -170,33 +160,17 @@ struct MarbleBackground: View {
     }
 }
 
-/// The crema texture under a pill or a bar, covered by a plate of `plate` at `plateOpacity`.
-/// With Reduce Transparency on, only the opaque plate.
-struct CremaPlate: View {
-    let plate: Color
-    let plateOpacity: Double
+/// An espresso plate behind cream text that sits on the marble (the section headers, the page
+/// dots): `Theme.espresso` at `Theme.marblePlateOpacity`, opaque with Reduce Transparency.
+private struct MarblePlate: ViewModifier {
+    let cornerRadius: CGFloat
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    var body: some View {
-        if reduceTransparency {
-            plate
-        } else {
-            // `clipped()` clips only the drawing, not hit-testing. The 512 by 512 texture scaled
-            // to fill a 361 by 56 bar is about 361 pt tall, and without `allowsHitTesting(false)`
-            // that invisible overflow took every touch above the bar (the photo tiles, the cards).
-            Color.clear
-                .overlay {
-                    ZStack {
-                        Image(decorative: "Crema")
-                            .resizable()
-                            .scaledToFill()
-                        plate.opacity(plateOpacity)
-                    }
-                }
-                .clipped()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+    func body(content: Content) -> some View {
+        content.background(
+            Theme.espresso.opacity(reduceTransparency ? 1 : Theme.marblePlateOpacity),
+            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        )
     }
 }
 
@@ -218,52 +192,134 @@ extension View {
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 6, leading: horizontal, bottom: 6, trailing: horizontal))
     }
+
+    /// A plate for cream text that sits on the marble.
+    func marblePlate(cornerRadius: CGFloat = 22) -> some View {
+        modifier(MarblePlate(cornerRadius: cornerRadius))
+    }
 }
 
-/// Which of the two pill looks a `CremaPillButtonStyle` has.
-enum CremaPillKind: Sendable {
-    /// Cream plate in light mode, dark roast in dark mode, `TextPrimary` text.
-    case neutral
-    /// The accent colour (espresso, caramel in dark mode), `OnAccent` text.
-    case accent
+// MARK: - The title pills (M2-T59)
+
+/// Which of the two pill pictures a `TitlePillButtonStyle` has, and the colour of the text and
+/// icon on it: cream on the calm dark pill, dark espresso on the bright amber pill.
+enum TitlePillKind: Sendable {
+    case dark
+    case amber
+
+    var artName: String {
+        switch self {
+        case .dark: return Theme.Art.pillDark
+        case .amber: return Theme.Art.pillAmber
+        }
+    }
+
+    var contentColour: Color {
+        switch self {
+        case .dark: return Theme.cream
+        case .amber: return Theme.espresso
+        }
+    }
 }
 
-/// A large pill button on the crema texture (the title screen's "Cup Shot" and "Add Brew"). At
-/// least 56 points high and as wide as it is offered; the label wraps, so it grows with Dynamic
-/// Type instead of clipping.
-struct CremaPillButtonStyle: ButtonStyle {
-    let kind: CremaPillKind
+/// The numbers that keep a pill's label from clipping, in one place so a test can pin them.
+enum TitlePillMetrics {
+    /// The label wraps to two lines and then shrinks, so it never clips at the large text sizes.
+    static let lineLimit = 2
+    static let minimumScaleFactor = 0.6
+    /// The least height of a pill (a 44-point target with room for the artwork).
+    static let minimumHeight: CGFloat = 56
+    /// The icon scales with the text up to this side.
+    static let maximumIconSide: CGFloat = 44
+
+    static func iconSide(scaled: CGFloat) -> CGFloat {
+        min(scaled, maximumIconSide)
+    }
+}
+
+/// The picture of a pill, drawn behind the label of a `TitlePillButtonStyle`. The 700 by 180 art
+/// has round ends, so it is never stretched unevenly: its straight middle (pixels 90 to 610) is
+/// scaled by one factor until it covers the button, and a capsule clip cuts the new round ends.
+/// The ends of the art are never seen, so they cannot distort at any width or height, and no
+/// corner of the picture is transparent. (`resizable(capInsets:)` would stretch the 90 pixel ends
+/// to the button's height, which a 56 point pill makes about 3 times too flat.) Decorative and
+/// without touches: the picture is larger than the button, and `clipShape` clips only the
+/// drawing, not hit-testing (ios/README, "Lesson (macOS runs 1 to 7)").
+struct TitlePillArt: View {
+    let kind: TitlePillKind
+
+    var body: some View {
+        GeometryReader { proxy in
+            let scale = max(proxy.size.width / CGFloat(Theme.Art.Pill.middleWidth), proxy.size.height / CGFloat(Theme.Art.Pill.height))
+            Image(decorative: kind.artName)
+                .resizable()
+                .frame(width: CGFloat(Theme.Art.Pill.width) * scale, height: CGFloat(Theme.Art.Pill.height) * scale)
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                .allowsHitTesting(false)
+        }
+        .clipShape(Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The label of a title pill: the icon and the text next to it, as one group in the middle of the
+/// pill. The text wraps to two lines and then scales down (`TitlePillMetrics`).
+struct TitlePillLabel: View {
+    let kind: TitlePillKind
+    /// A name of `Theme.Art`; the icons are one-colour pictures, drawn here in the pill's colour.
+    let icon: String
+    let title: LocalizedStringKey
+    @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(decorative: icon)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: TitlePillMetrics.iconSide(scaled: scaledIcon), height: TitlePillMetrics.iconSide(scaled: scaledIcon))
+                .foregroundStyle(kind.contentColour)
+                .allowsHitTesting(false)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(kind.contentColour)
+                .multilineTextAlignment(.leading)
+                .lineLimit(TitlePillMetrics.lineLimit)
+                .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A large pill button on the title pill art. At least 56 points high and as wide as it is
+/// offered; put a `TitlePillLabel` in it. The whole capsule is the tap area.
+struct TitlePillButtonStyle: ButtonStyle {
+    let kind: TitlePillKind
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = Capsule()
-        return configuration.label
-            .labelStyle(.titleAndIcon)
-            .font(.headline)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(kind == .accent ? Theme.onAccent : Theme.textPrimary)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 56)
+        configuration.label
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: TitlePillMetrics.minimumHeight)
             .background {
-                CremaPlate(
-                    plate: kind == .accent ? Theme.accent : Theme.surface,
-                    plateOpacity: kind == .accent ? Theme.accentPlateOpacity : Theme.neutralPlateOpacity
-                )
+                TitlePillArt(kind: kind)
             }
-            .clipShape(shape)
-            .overlay {
-                shape.strokeBorder(Theme.accent, lineWidth: 1)
-            }
-            .contentShape(shape)
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.5))
     }
 }
 
-extension ButtonStyle where Self == CremaPillButtonStyle {
-    /// `.buttonStyle(.cremaPill(.accent))`.
-    static func cremaPill(_ kind: CremaPillKind) -> CremaPillButtonStyle {
-        CremaPillButtonStyle(kind: kind)
+extension ButtonStyle where Self == TitlePillButtonStyle {
+    /// `.buttonStyle(.titlePill(.amber))`.
+    static func titlePill(_ kind: TitlePillKind) -> TitlePillButtonStyle {
+        TitlePillButtonStyle(kind: kind)
     }
 }
 
@@ -286,109 +342,52 @@ extension View {
     }
 }
 
-/// The bean glyph of the section headers: an accent bean with its crease. Decorative.
-struct BeanGlyph: View {
-    var body: some View {
-        ZStack {
-            Ellipse()
-                .fill(Theme.accent)
-                .aspectRatio(0.72, contentMode: .fit)
-            BeanCrease()
-                .stroke(Theme.surface, lineWidth: 2)
-                .aspectRatio(0.72, contentMode: .fit)
-        }
-        .rotationEffect(.degrees(35))
-        .accessibilityHidden(true)
-    }
-}
-
-/// The S-shaped crease down the middle of a bean.
-struct BeanCrease: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.08))
-        path.addCurve(
-            to: CGPoint(x: rect.midX, y: rect.maxY - rect.height * 0.08),
-            control1: CGPoint(x: rect.minX + rect.width * 0.1, y: rect.height * 0.35),
-            control2: CGPoint(x: rect.maxX - rect.width * 0.1, y: rect.height * 0.65)
-        )
-        return path
-    }
-}
-
 /// A section header of the title screen: the title in the rounded heading font, a thin rule and
-/// the bean glyph. The title is the heading for VoiceOver; rule and glyph are decorative.
-struct ThemeSectionHeader: View {
+/// a trailing view (the bean icon, or the gallery link), on an espresso plate over the marble. The
+/// title is the heading for VoiceOver; the rule is decorative. At accessibility text sizes the
+/// trailing view moves under the title and the rule is left out.
+struct ThemeSectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(title)
-                .font(Theme.titleFont(.title2))
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Rectangle()
-                .fill(Theme.textPrimary.opacity(0.5))
-                .frame(height: 1)
-                .accessibilityHidden(true)
-            BeanGlyph()
-                .frame(width: 28, height: 28)
-        }
-    }
-}
-
-/// A bag on the shelf carousel: a folded-top silhouette. Decorative.
-struct BagShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let fold = rect.height * 0.12
-        path.addRoundedRect(
-            in: CGRect(x: rect.minX, y: rect.minY + fold, width: rect.width, height: rect.height - fold),
-            cornerSize: CGSize(width: 14, height: 14)
-        )
-        path.addRoundedRect(
-            in: CGRect(x: rect.minX + rect.width * 0.08, y: rect.minY, width: rect.width * 0.84, height: fold * 1.8),
-            cornerSize: CGSize(width: 5, height: 5)
-        )
-        return path
-    }
-}
-
-/// The bottom bar of the title screen: two destinations on one crema plate with a rule between
-/// them. Side by side normally, stacked at accessibility text sizes.
-struct ThemeBottomBar<Leading: View, Trailing: View>: View {
-    private let leading: Leading
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(@ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
-        self.leading = leading()
+    init(title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
         self.trailing = trailing()
     }
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 0))
-            : AnyLayout(HStackLayout(spacing: 0))
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            leading
-                .frame(maxWidth: .infinity)
-            Rectangle()
-                .fill(Theme.textPrimary.opacity(0.5))
-                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : 1, height: dynamicTypeSize.isAccessibilitySize ? 1 : 28)
-                .accessibilityHidden(true)
+            Text(title)
+                .font(Theme.titleFont(.title2))
+                .foregroundStyle(Theme.cream)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !stacked {
+                Rectangle()
+                    .fill(Theme.cream.opacity(0.5))
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+            }
             trailing
-                .frame(maxWidth: .infinity)
         }
-        .background {
-            CremaPlate(plate: Theme.surface, plateOpacity: Theme.neutralPlateOpacity)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Theme.accent, lineWidth: 1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .marblePlate()
+    }
+}
+
+extension ThemeSectionHeader where Trailing == EmptyView {
+    init(title: LocalizedStringKey) {
+        self.init(title: title) {
+            EmptyView()
         }
     }
 }

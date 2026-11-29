@@ -29,7 +29,7 @@ The promo art in `site/assets/promo/` has its own README.
 
 ## Files
 
-Sizes are pixels and bytes. Total of the image files: 749,885 bytes (about 732 KB).
+Sizes are pixels and bytes. Total of the image files: 723,352 bytes (about 706 KB). The amber pill was flattened in M2-T59 (below).
 
 | Image set | File | Size | Bytes | Role |
 | --- | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Sizes are pixels and bytes. Total of the image files: 749,885 bytes (about 732 K
 | `TitleBagCream` | `title-bag-cream.png` | 250x340 | 81,401 | Plain cream bag, transparent |
 | `TitleBagShadow` | `title-bag-shadow.png` | 340x70 | 5,984 | Contact shadow under a bag |
 | `TitlePillDark` | `title-pill-dark.png` | 700x180 | 23,438 | Calm dark pill, cream text on it |
-| `TitlePillAmber` | `title-pill-amber.png` | 700x180 | 93,500 | Bright amber pill, dark espresso text on it |
+| `TitlePillAmber` | `title-pill-amber.png` | 700x180 | 66,967 | Bright amber pill, dark espresso text on it (shading flattened, see below) |
 | `IconSettings` | `icon-settings.png` | 256x256 | 13,751 | Gear, cream |
 | `IconStatistics` | `icon-statistics.png` | 256x256 | 4,387 | Bars, amber |
 | `IconStatisticsCream` | `icon-statistics-cream.png` | 256x256 | 4,346 | Bars, cream |
@@ -52,6 +52,8 @@ Sizes are pixels and bytes. Total of the image files: 749,885 bytes (about 732 K
 | `IconGallery` | `icon-gallery.png` | 256x256 | 8,638 | Photo gallery, cream |
 | `IconCupShot` | `icon-cup-shot.png` | 256x256 | 12,524 | Cup with a camera badge, cream |
 | `IconAddBrew` | `icon-add-brew.png` | 256x256 | 10,430 | Cup with a plus badge, cream |
+
+`TitlePillAmber` was changed after generation (M2-T59): `scripts/art/flatten_amber.py` blends every pixel 50 % towards `#FABE5A` (alpha untouched), because dark espresso text on the generated pill was only 2.4:1 on its darkest edge pixel; after it the worst pixel is 5.2:1. The generated original is not kept; run the script on a regenerated pill. `scripts/art/measure.py` prints the worst-pixel numbers the contrast check is written from.
 
 The palette follows the app: espresso `#3A2216`, cream `#F3E3C8`, amber `#E8942A`. Keep this README
 with the images if they are reused.
