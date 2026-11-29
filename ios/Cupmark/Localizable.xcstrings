@@ -9110,19 +9110,19 @@
       }
     },
     "home.cup_shot.no_brew" : {
-      "comment" : "Shown on the title screen and as the hint of Cup Shot while there is no brew to photograph.",
+      "comment" : "Shown on the title screen and as the hint of Cup Shot while no brew is from the last 20 minutes.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasse zuerst eine Zubereitung, dann kannst du sie fotografieren."
+            "value" : "Erfasse zuerst eine Zubereitung (in den letzten 20 Minuten)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log a brew first, then you can photograph it."
+            "value" : "Add a brew first (within the last 20 minutes)"
           }
         }
       }
@@ -9159,24 +9159,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scan a bag first."
-          }
-        }
-      }
-    },
-    "home.cup_shot.target_label" : {
-      "comment" : "VoiceOver label of the menu that chooses the brew a Cup Shot photo belongs to; its value is the brew.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zubereitung für den Cup Shot"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brew for the Cup Shot"
           }
         }
       }
@@ -9379,24 +9361,6 @@
         }
       }
     },
-    "home.cup_shot.hint %@" : {
-      "comment" : "Hint of Cup Shot; %@ is the brew the photo will belong to.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotografiert diese Zubereitung: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Takes a photo of this brew: %@"
-          }
-        }
-      }
-    },
     "home.add_brew.hint %@" : {
       "comment" : "Hint of Add Brew; %@ is the bag.",
       "extractionState" : "manual",
@@ -9415,24 +9379,6 @@
         }
       }
     },
-    "home.cup_shot.for %@" : {
-      "comment" : "Visible line under the pills: the brew a Cup Shot photo will belong to.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto von: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo of: %@"
-          }
-        }
-      }
-    },
     "home.carousel.position %@ %@" : {
       "comment" : "VoiceOver value of the page dots: first %@ the position, second the number of tiles.",
       "extractionState" : "manual",
@@ -9447,6 +9393,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "home.cup_shot.hint" : {
+      "comment" : "Hint of Cup Shot: opens the camera; the brew is asked for after the picture.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografiert eine Zubereitung der letzten 20 Minuten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes a photo of a brew from the last 20 minutes"
+          }
+        }
+      }
+    },
+    "home.cup_shot.choose_title" : {
+      "comment" : "Title of the choice shown after a Cup Shot photo when several brews were made in the last 20 minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu welcher Zubereitung gehört das Foto?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which brew is the photo of?"
+          }
+        }
+      }
+    },
+    "home.cup_shot.choose_cancel" : {
+      "comment" : "Cancel button of that choice: the photo is not saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         }
       }

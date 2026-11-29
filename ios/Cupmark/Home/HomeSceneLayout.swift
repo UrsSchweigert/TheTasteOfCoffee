@@ -43,6 +43,35 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The tiles start at the top of the scene: every number below is measured from there.
     var tilesTop: CGFloat { 0 }
 
+    // MARK: - The row: scene and controls (M2-T60)
+
+    /// The gap between the scene and the controls row under it.
+    static let controlsSpacing: CGFloat = 8
+    /// The height of the controls row: the arrows are 44 points, so is the row.
+    static let controlsHeight: CGFloat = 44
+    /// The side of an arrow's circle.
+    static let arrowSide: CGFloat = 44
+    /// The line width of an arrow's outline, drawn inside its frame.
+    static let arrowOutline: CGFloat = 1
+    /// The space between the end of the row and an arrow.
+    static let controlsInset: CGFloat = 16
+
+    /// The height of the whole carousel row: the scene and, when the carousel is paged, the controls.
+    func rowHeight(hasControls: Bool) -> CGFloat {
+        hasControls ? height + Self.controlsSpacing + Self.controlsHeight : height
+    }
+
+    /// The frames of the previous and the next arrow, outline included, in a controls row
+    /// `rowWidth` wide, measured from the row's top leading corner. Both must lie inside the row's
+    /// visible bounds (`CGRect(x: 0, y: 0, width: rowWidth, height: controlsHeight)`), or the list
+    /// row would clip their outline.
+    static func arrowFrames(rowWidth: CGFloat) -> (previous: CGRect, next: CGRect) {
+        let top = (controlsHeight - arrowSide) / 2
+        let previous = CGRect(x: controlsInset, y: top, width: arrowSide, height: arrowSide)
+        let next = CGRect(x: rowWidth - controlsInset - arrowSide, y: top, width: arrowSide, height: arrowSide)
+        return (previous, next)
+    }
+
     // MARK: - The shelf layers
 
     /// The back layer starts below the bags' heads: bag height minus the bags' base on it.

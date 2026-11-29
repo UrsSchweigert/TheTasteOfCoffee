@@ -23,16 +23,16 @@ Generated from the owner's mockup and finished by script (`scripts/art/README.md
 
 Everything is a row of one `List` on the marble; nothing floats over it. Top to bottom:
 
-1. **Navigation bar**, solid `Theme.espresso`, `toolbarColorScheme(.dark)`: the title "Cupmark" in the middle (`Theme.cream`) and the gear (`IconSettings`, `shelf-settings`, 28 pt picture in a 44 pt target) at the top right inside the safe area. There is no icon at the top left any more, and no bottom bar.
+1. **The bar is only for the gear (M2-T60).** No "Cupmark" title and no solid bar any more: the navigation bar's background is hidden (`toolbarBackground(.hidden)`), so the marble shows through, and `toolbarColorScheme(.dark)` keeps the status bar light. The bar's title is replaced by an empty 44 pt heading that carries the screen's title for VoiceOver ("Cupmark", the navigation title stays for the back button of pushed screens). The gear (`IconSettings`, `shelf-settings`, 26 pt picture on a 40 pt circular espresso plate with a cream hairline, in a 44 pt target) is a toolbar item at the top right, inside the safe area, and the only thing in the bar; the picture takes no touches. There is no icon at the top left and no bottom bar. The list starts under the bar, so the strip the bar needs (the gear's 44 pt) is the same as before; what is gone is the solid bar and its title.
 2. **Shelf scene**, at most 20 % of the screen's height. Layers, bottom to top: shelf back, the tiles each with its shadow, shelf front. Standing line (pixels at 1200 px wide, scaled by `scale = min(rowWidth / 1200, 0.20 * screenHeight / 384)`): back at y 0 (60 high), front at y 50 (50 high, 10 px overlap), bag base at y 56 (0.933 of the back layer), shadow centred on the bag with its top at y 19, first bag base at least 110 px from the end (the leading margin), tile gap 30 px, bag 250x340 px, scan tile 250 px wide and 88 % as high, standing on the same line. 126 pt high (15 %) on a 393 by 852 pt phone, 120 pt (18 %) on a 375 by 667 pt iPhone SE; on a wide or low screen the height limit decides. Under the shelf: previous arrow, page dots (cream on an espresso plate), next arrow.
 3. **Pills** side by side (stacked at accessibility sizes): Cup Shot on `TitlePillDark`, Add Brew on `TitlePillAmber`; icon left, text right next to it, as one centred group; two lines, then scaled down to 60 %; at least 56 pt high.
-4. The brew the Cup Shot is for (a menu card), notes.
+4. Notes: why Cup Shot is dimmed ("Add a brew first (within the last 20 minutes)", `home-cup-shot-note`), the photo's result, the denied-access note. There is no brew menu: **Cup Shot opens the camera first.** Only brews brewed in the last 20 minutes are candidates (exactly 20 minutes counts, a brew in the future does not). After "Use Photo" one candidate gets the photo at once; several candidates show a confirmation dialog ("Which brew is the photo of?", one button per brew, newest first, labelled time and the gallery's label, Cancel) and Cancel saves nothing. The 6-photo limit, metadata stripping and device-only store of M2-T42b are unchanged.
 5. **"Dein Regal"** header (plate with the bean icon) and one card per bag (today's content and navigation, swipe actions kept).
 6. **Photo section**: header "Letzte Fotos" with the "Galerie" link (`IconGallery`), then the last four photos as cards with a caption (method and day) under the thumbnail, or one row per photo at accessibility sizes, or a note while there is none.
 
 German wording is the mockup's: "Packung scannen", "Dein Regal", "Kein Röstdatum", "Zubereitungen", "Statistik", "Einstellungen"; new: "Letzte Fotos", "Galerie". Statistics is a row of Settings.
 
-Standing rules held: identifiers and routes (`shelf-scan`, `home-bag-tile`, `home-carousel-*`, `home-add-brew`, `home-cup-shot`, `home-cup-shot-target`, `home-recent-photo`, `shelf-entry-row`, `shelf-settings`, `shelf-statistics`, `shelf-photo-gallery`, `shelf-entry-brew`, `shelf-entry-repeat`, `shelf-sync-issues`, `shelf-pending-beans`; `StatisticsRoute` and `SettingsRoute`), 44 pt targets, Dynamic Type up to the accessibility sizes, VoiceOver order top to bottom, Reduce Motion, Reduce Transparency, nothing typed.
+Standing rules held: identifiers and routes (`shelf-scan`, `home-bag-tile`, `home-carousel-*`, `home-add-brew`, `home-cup-shot`, `home-cup-shot-note`, `home-recent-photo`, `shelf-entry-row`, `shelf-settings`, `shelf-statistics`, `shelf-photo-gallery`, `shelf-entry-brew`, `shelf-entry-repeat`, `shelf-sync-issues`, `shelf-pending-beans`; `StatisticsRoute` and `SettingsRoute`), 44 pt targets, Dynamic Type up to the accessibility sizes, VoiceOver order top to bottom, Reduce Motion, Reduce Transparency, nothing typed.
 
 ## Tokens
 
@@ -42,13 +42,13 @@ Colour sets added in M2-T59 (opaque, the same value in light and dark): `Cream` 
 | --- | --- | --- |
 | Marble background (`marbleBackground()`) | `TitleMarble` as it is, scaled to fill; with Reduce Transparency flat `Espresso` | decorative, no hit-testing |
 | Marble plate (`marblePlate()`) | `Espresso` at `marblePlateOpacity` (0.75), rounded; opaque with Reduce Transparency | behind cream text that sits over the marble: section headers, page dots |
-| Title bar | solid `Espresso`, cream text, `toolbarColorScheme(.dark)` | title and gear |
+| Gear (M2-T60) | `IconSettings` 26 pt on a 40 pt circle: `marblePlate(cornerRadius: 20)` (`Espresso` at 0.75, opaque with Reduce Transparency) and a cream hairline at 35 %, 44 pt target, in a transparent bar | cream glyph on the plate: 8.7:1 worst pixel, 14.0 on the darkest. The circle's edge against the bare marble is only 1.1:1 (darkest veins) to 4.0:1 (lightest), so the circle is not what identifies the control: the gear glyph is, and its contrast is the measured one (`scripts/check-ios-colours.mjs`, "Cream gear on its marble plate") |
 | Title pill (`.titlePill(.dark / .amber)`, `TitlePillLabel`) | pill art scaled by its straight middle and clipped to a `Capsule`, hairline of cream at 35 %, at least 56 pt, `Cream` text on dark, `Espresso` on amber | art not stretched with cap insets (below) |
 | Card (`themeCard()`, `cardRow()`) | `Surface`, 20 pt corners, accent hairline at 35 %; a list card is a section of its own so the system rounds it and keeps a gap | unchanged |
 | Section header (`ThemeSectionHeader`) | title in the rounded heading font (`Theme.titleFont(.title2)`) in `Cream`, a 1 pt rule, a trailing view (bean icon, gallery link), on a marble plate; stacked without the rule at accessibility sizes | |
 | Bag tile | bag art with the name in `Espresso` on the label area (fractions of the bag in `Theme.Art.Scene`), `lineLimit(4)`, `minimumScaleFactor(0.7)` | |
 | Scan tile | `Surface` card, `TextPrimary` label centred under a small icon (at most 40 % of the tile's width) | |
-| Arrows | 44 pt `Surface` circles with an accent hairline | |
+| Arrows | 44 pt `Surface` circles with an accent hairline drawn inside the frame (`strokeBorder`), 16 pt from the ends of the row (`HomeSceneLayout.controlsInset`) | The row takes its width from a `GeometryReader`, never from its own content. Cause of the clipped outline (M2-T60, inferred, device-confirmed pending): the first version measured a `VStack.frame(maxWidth: .infinity)`; before the first measurement the scene was drawn at the screen's width, a flexible frame grows to a wider child, so the measured width was the screen's, the row (narrower by the list's margins) was wider than its list cell and the cell clipped both ends, cutting the arrows. `HomeSceneLayoutTests` checks the arrow frames, outline included, lie inside the row at 320 to 834 pt |
 | Message card (`ThemeMessageCard`, M2-T56a) | a full-screen state on the marble: symbol (`Accent`), title (rounded `title2`, `TextPrimary`), message (`TextSecondary`) and the buttons, as one `themeCard()` at most 520 pt wide, padded 20 pt; scrolls (`FitsOrScrolls`) at large text | the card, not the marble, carries the text |
 | Marble screen (`marbleScreen()`) | `marbleBackground()` and a solid `ListBackground` navigation bar | title and back button never sit on the veins; the bar keeps the system's tint |
 | Bean glyph header (`ThemeBeanBadge`) | `IconBeanAmber` 56 pt (at most 96 pt) on a `marblePlate(28)` | decorative; sign in and onboarding |
@@ -70,7 +70,8 @@ Text sits on pictures, so the check uses the most extreme pixel of each (measure
 | `Cream` on `TitlePillDark` (text zone) | 10.5 |
 | `Espresso` on `TitlePillAmber` (every opaque pixel, after flattening) | 5.2 |
 | `Espresso` on a bag label (the three label areas) | 9.9 |
-| `Cream` on `Espresso` (bar, opaque plate) | 13.5 |
+| `Cream` gear on its plate over the marble (M2-T60, same plate as the header) | 8.7 lightest marble pixel, 14.0 darkest |
+| `Cream` on `Espresso` (opaque plate) | 13.5 |
 | `Cream` on the header plate over `FormBackground` (`Espresso` at 0.75) | 6.4 light, 13.8 dark |
 | `Cream` on the header plate over `ListBackground` | 6.3 light, 13.7 dark |
 | `Cream` on the header plate over `Surface` | 6.0 light, 13.3 dark |

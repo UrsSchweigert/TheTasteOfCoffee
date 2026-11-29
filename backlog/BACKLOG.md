@@ -1216,7 +1216,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
 
 ### M2-T60 Title screen: no title bar, Cup Shot picks the brew after the photo, arrow circles not clipped
-- status: in-progress
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T59
 - implements: owner device feedback of 2026-11-29 on M2-T59 (screenshot); `docs/design/title-screen-look.md`, `ios/README.md` (Title screen)

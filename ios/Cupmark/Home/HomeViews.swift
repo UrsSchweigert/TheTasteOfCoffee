@@ -1,18 +1,20 @@
 import SwiftUI
 import UIKit
 
-/// The two pill buttons of the title screen and what belongs to the Cup Shot (M2-T55, M2-T59): the
-/// brew it is for, and how the last one ended. The pills are the title pill art (`TitlePillArt`),
+/// The two pill buttons of the title screen and what belongs to the Cup Shot (M2-T55, M2-T59, M2-T60):
+/// why the Cup Shot is dimmed, and how the last one ended. The pills are the title pill art (`TitlePillArt`),
 /// with the icon and the text next to it as one centred group: cream on the calm dark pill (Cup
 /// Shot), dark espresso on the bright amber pill (Add Brew).
 ///
-/// - "Cup Shot" opens the camera flow of M2-T42b for `cupShot.target`. It is dimmed, with the
-///   reason as its hint, when there is no brew, no camera or access was denied.
+/// - "Cup Shot" opens the camera flow of M2-T42b first; the brew the photo belongs to is asked for
+///   after the picture, and only among the brews of the last 20 minutes (`CupShotModel`). It is
+///   dimmed, with the reason as its hint, when there is no such brew, no camera or access was
+///   denied.
 /// - "Add Brew" is the existing brew sheet (`BrewRoute`) for `brewBag`, the bag the carousel is
 ///   on (the newest bag while the scan tile is selected); dimmed without a bag.
-/// - The menu under them chooses another brew for the Cup Shot (at most 8, newest first).
+/// - Under them a note says why Cup Shot is dimmed while no brew is from the last 20 minutes.
 ///
-/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-cup-shot-target`, `home-cup-shot-saved`,
+/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-cup-shot-note`, `home-cup-shot-saved`,
 /// `home-cup-shot-error`, `home-cup-shot-settings`.
 struct HomeActionsView: View {
     let cupShot: CupShotModel
@@ -25,8 +27,18 @@ struct HomeActionsView: View {
     var body: some View {
         VStack(spacing: 12) {
             pills
-            targetMenu
+            noBrewNote
             status
+        }
+        .task {
+            // The 20 minutes run out while the screen stays open: read the brews again now and then,
+            // so the button dims when the last brew is too old (and `start()` checks once more).
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                if !Task.isCancelled {
+                    cupShot.reload()
+                }
+            }
         }
     }
 
@@ -61,13 +73,13 @@ struct HomeActionsView: View {
 
     /// Why Cup Shot is dimmed, or what it does.
     private var cupShotHint: Text {
-        guard let target = cupShot.target else {
+        guard cupShot.hasRecentBrew else {
             return Text(L10n.homeCupShotNoBrew)
         }
         switch cupShot.cameraAvailability {
         case .unavailable: return Text(L10n.homeCupShotNoCamera)
         case .permissionDenied: return Text(L10n.brewPhotosPermissionDenied)
-        case .available: return Text(verbatim: L10n.homeCupShotHint(target.title))
+        case .available: return Text(L10n.homeCupShotHint)
         }
     }
 
@@ -78,60 +90,18 @@ struct HomeActionsView: View {
         return Text(verbatim: L10n.homeAddBrewHint(brewBag.title))
     }
 
-    /// The brew the Cup Shot is for, as a menu of the newest brews. Shown with a brew only.
+    /// Why there is no Cup Shot: no brew in the last 20 minutes. Nothing is asked before the
+    /// picture; the choice of a brew, if there are several, comes after it (`ShelfScreen`).
     @ViewBuilder
-    private var targetMenu: some View {
-        if let target = cupShot.target {
-            Menu {
-                ForEach(cupShot.candidates) { brew in
-                    Button {
-                        cupShot.choose(brew.id)
-                    } label: {
-                        if brew.id == target.id {
-                            Label {
-                                Text(verbatim: brew.title)
-                            } icon: {
-                                Image(systemName: "checkmark")
-                                    .accessibilityHidden(true)
-                            }
-                        } else {
-                            Text(verbatim: brew.title)
-                        }
-                    }
-                    .accessibilityAddTraits(brew.id == target.id ? [.isSelected] : [])
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(verbatim: L10n.homeCupShotFor(target.title))
-                        .font(.footnote)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if cupShot.canChoose {
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(minHeight: 44)
-                .themeCard(cornerRadius: 16)
-            }
-            .buttonStyle(.borderless)
-            .disabled(!cupShot.canChoose)
-            .accessibilityLabel(Text(L10n.homeCupShotTargetLabel))
-            .accessibilityValue(Text(verbatim: target.title))
-            .accessibilityIdentifier("home-cup-shot-target")
-        } else {
+    private var noBrewNote: some View {
+        if !cupShot.hasRecentBrew {
             note(Text(L10n.homeCupShotNoBrew), identifier: "home-cup-shot-note")
         }
     }
 
     @ViewBuilder
     private var status: some View {
-        if cupShot.cameraAvailability == .permissionDenied, cupShot.target != nil {
+        if cupShot.cameraAvailability == .permissionDenied, cupShot.hasRecentBrew {
             VStack(spacing: 8) {
                 note(Text(L10n.brewPhotosPermissionDenied), identifier: "home-cup-shot-denied")
                 Button {

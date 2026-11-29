@@ -1,23 +1,32 @@
 import Foundation
 import Observation
 
-/// One brew the Cup Shot can be for: its local id and a one-line description.
+/// One brew the Cup Shot can be for: its local id, a one-line description and when it was brewed.
 struct CupShotBrew: Identifiable, Equatable, Sendable {
     /// The brew's `localID`.
     let id: UUID
-    /// "Espresso, Ethiopia washed bag, 12 Nov 2026" (`BrewPhotoTexts.photoLabel`).
+    /// "Espresso, Ethiopia washed bag, 12 Nov 2026" (`BrewPhotoTexts.photoLabel`, as in the gallery).
     let title: String
+    /// The time of day it was brewed, "14:32", for telling two brews of one day apart.
+    let time: String
+
+    /// The line of the choice: the time and the gallery's label of the brew.
+    var choiceLabel: String { "\(time) \u{00B7} \(title)" }
 }
 
-/// "Cup Shot" on the title screen (M2-T55): take a picture of a brew with the camera flow of
-/// M2-T42b. A brew photo always belongs to a saved brew, so the model names the brew first:
+/// "Cup Shot" on the title screen (M2-T55, reworked in M2-T60): take a picture of a brew with the
+/// camera flow of M2-T42b. A brew photo always belongs to a saved brew, so the model asks for the
+/// brew after the picture, not before:
 ///
-/// - the default is the newest brew brewed today (the brew just added), else the newest brew
-///   (`brewsNewestFirst()`, by `brewed_at`);
-/// - the user can choose another of the newest `candidateLimit` brews (a menu, no typing); the
-///   choice holds until that brew is gone, and a newer brew brewed today replaces a choice that
-///   was never made, not one that was;
-/// - with no brew the Cup Shot is not offered, and the screen says why.
+/// - the candidates are the brews brewed in the last 20 minutes (`recentWindow`; exactly 20 minutes
+///   counts as in, a brew in the future does not), newest first, a pure function of the brew time
+///   and the injected clock (`recentIDs`);
+/// - with no candidate the Cup Shot is not offered and the screen says why; no camera opens;
+/// - the camera opens first. After "Use Photo" one candidate gets the photo at once; several
+///   candidates make the model hold the photo (`isChoosing`) until the user picks one of them
+///   (`choose`) or cancels (`cancelChoice`, nothing is saved);
+/// - the candidates are read again when the camera opens and when the photo comes back, so the 20
+///   minutes are counted from that moment.
 ///
 /// The photo goes through `BrewPhotosModel`, so the encoder, the 6-photo limit, the metadata
 /// stripping and the device-only store are the ones of M2-T42b. Nothing is typed (invariant 1)
@@ -25,8 +34,8 @@ struct CupShotBrew: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 final class CupShotModel {
-    /// How many brews the menu offers.
-    static let candidateLimit = 8
+    /// How far back a brew may be and still be photographed: 20 minutes.
+    static let recentWindow: TimeInterval = 20 * 60
 
     /// What the last Cup Shot ended in.
     enum Outcome: Equatable, Sendable {
@@ -44,13 +53,13 @@ final class CupShotModel {
     private let now: () -> Date
     private let encodeCapture: BrewPhotosModel.EncodeCapture
 
+    /// The brews of the last 20 minutes, newest first.
     private(set) var candidates: [CupShotBrew] = []
     private(set) var cameraAvailability: LabelPhotoCameraAvailability = .unavailable
     private(set) var outcome: Outcome?
     private(set) var isSaving = false
-    /// The brew the user chose, nil while the default stands.
-    private var chosenID: UUID?
-    private var defaultID: UUID?
+    /// The photo that was taken while several brews were candidates, until one is chosen.
+    private var pendingCapture: LabelPhotoCapture?
     /// The camera is up (set by the screen).
     var isCapturing = false
 
@@ -76,76 +85,89 @@ final class CupShotModel {
         self.encodeCapture = encodeCapture
     }
 
+    // MARK: - The 20-minute rule
+
+    /// Whether a brew brewed at `brewedAt` is a candidate at `now`: at most 20 minutes ago, exactly
+    /// 20 minutes included, and not in the future.
+    static func isRecent(_ brewedAt: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(brewedAt)
+        return age >= 0 && age <= recentWindow
+    }
+
+    /// The ids of the brews that are candidates at `now`, newest first; brews with the same time
+    /// keep their order.
+    static func recentIDs(_ brews: [(id: UUID, brewedAt: Date)], now: Date) -> [UUID] {
+        let recent = brews.enumerated().filter { isRecent($0.element.brewedAt, now: now) }
+        let ordered = recent.sorted { left, right in
+            if left.element.brewedAt != right.element.brewedAt {
+                return left.element.brewedAt > right.element.brewedAt
+            }
+            return left.offset < right.offset
+        }
+        return ordered.map { $0.element.id }
+    }
+
     // MARK: - State
 
-    /// The brew the photo will belong to: the user's choice while that brew is still offered,
-    /// else the default.
-    var targetID: UUID? {
-        if let chosenID, candidates.contains(where: { $0.id == chosenID }) {
-            return chosenID
-        }
-        return defaultID
-    }
+    /// A brew of the last 20 minutes exists.
+    var hasRecentBrew: Bool { !candidates.isEmpty }
 
-    var target: CupShotBrew? {
-        candidates.first { $0.id == targetID }
-    }
+    /// The photo waits for the user to pick the brew it belongs to.
+    var isChoosing: Bool { pendingCapture != nil }
 
-    /// The user chose a brew other than the default.
-    var hasChosen: Bool {
-        guard let chosenID else {
-            return false
-        }
-        return candidates.contains { $0.id == chosenID }
-    }
-
-    /// A choice is possible: more than one brew is offered.
-    var canChoose: Bool { candidates.count > 1 }
-
-    /// The Cup Shot can start: a brew, a camera (access not denied) and no photo being saved.
+    /// The Cup Shot can start: a brew of the last 20 minutes, a camera (access not denied), no photo
+    /// being saved and no choice open.
     var canTakePhoto: Bool {
-        target != nil && cameraAvailability == .available && !isSaving
+        hasRecentBrew && cameraAvailability == .available && !isSaving && !isChoosing
     }
 
     // MARK: - Reading
 
-    /// Reads the brews and the camera's availability again. Called when the title screen appears
-    /// and after every save of the store.
+    /// Reads the brews and the camera's availability again. Called when the title screen appears,
+    /// after every save of the store and now and then while it stays open.
     func reload() {
         cameraAvailability = camera.availability()
+        refreshCandidates()
+    }
+
+    private func refreshCandidates() {
+        var fresh: [CupShotBrew] = []
         do {
             let brews = try store.brewsNewestFirst()
+            let moment = now()
+            let ids = Self.recentIDs(brews.map { (id: $0.localID, brewedAt: $0.brewedAt) }, now: moment)
             let texts = BrewPhotoTexts(vocabulary: vocabulary, language: language, locale: locale, calendar: calendar, bundle: bundle)
-            let offered = brews.prefix(Self.candidateLimit)
-            candidates = offered.map { brew in
-                CupShotBrew(id: brew.localID, title: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: brew.brewedAt))
+            let clock = DateFormatter()
+            clock.locale = locale
+            clock.calendar = calendar
+            clock.timeZone = calendar.timeZone
+            clock.dateStyle = .none
+            clock.timeStyle = .short
+            for id in ids {
+                guard let brew = brews.first(where: { $0.localID == id }) else {
+                    continue
+                }
+                fresh.append(CupShotBrew(
+                    id: brew.localID,
+                    title: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: brew.brewedAt),
+                    time: clock.string(from: brew.brewedAt)
+                ))
             }
-            defaultID = Self.defaultBrew(in: Array(offered), today: now(), calendar: calendar)?.localID
         } catch {
-            candidates = []
-            defaultID = nil
+            fresh = []
+        }
+        // Assigned only when it changed, so a periodic reload does not redraw the screen.
+        if fresh != candidates {
+            candidates = fresh
         }
     }
 
-    /// The newest brew brewed on `today`'s day, else the newest brew; `brews` newest first.
-    static func defaultBrew(in brews: [StoredBrew], today: Date, calendar: Calendar) -> StoredBrew? {
-        brews.first { calendar.isDate($0.brewedAt, inSameDayAs: today) } ?? brews.first
-    }
+    // MARK: - Shooting and choosing
 
-    // MARK: - Choosing and shooting
-
-    /// Chooses the brew the photo is for. A brew that is not offered changes nothing.
-    func choose(_ id: UUID) {
-        guard candidates.contains(where: { $0.id == id }) else {
-            return
-        }
-        chosenID = id == defaultID ? nil : id
-        outcome = nil
-    }
-
-    /// Opens the camera for the target brew.
+    /// Opens the camera, if a brew of the last 20 minutes still exists.
     func start() {
         outcome = nil
+        refreshCandidates()
         guard canTakePhoto else {
             return
         }
@@ -157,13 +179,39 @@ final class CupShotModel {
         isCapturing = false
     }
 
-    /// Saves the capture as a photo of the brew that was the target when it was taken.
+    /// The photo was taken. One candidate gets it at once; several make the model hold it until
+    /// `choose`; none (the 20 minutes ran out while the camera was up) saves nothing.
     func add(_ capture: LabelPhotoCapture) async {
         isCapturing = false
-        guard let brewID = targetID else {
+        outcome = nil
+        refreshCandidates()
+        guard let first = candidates.first else {
             outcome = .failed(.brewNotFound)
             return
         }
+        if candidates.count == 1 {
+            await save(capture, to: first.id)
+        } else {
+            pendingCapture = capture
+        }
+    }
+
+    /// Saves the held photo on the chosen brew. A brew that is not a candidate, or no held photo,
+    /// changes nothing.
+    func choose(_ id: UUID) async {
+        guard let capture = pendingCapture, candidates.contains(where: { $0.id == id }) else {
+            return
+        }
+        pendingCapture = nil
+        await save(capture, to: id)
+    }
+
+    /// Drops the held photo: nothing is saved.
+    func cancelChoice() {
+        pendingCapture = nil
+    }
+
+    private func save(_ capture: LabelPhotoCapture, to brewID: UUID) async {
         isSaving = true
         defer { isSaving = false }
         let photos = BrewPhotosModel(brew: brewID, store: store, camera: camera, encodeCapture: encodeCapture, now: now)

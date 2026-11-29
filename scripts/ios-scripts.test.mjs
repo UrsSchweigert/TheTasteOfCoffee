@@ -2104,11 +2104,29 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
-  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-target']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-note']) assert.ok(all.includes(`"${id}"`), id);
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
     assert.ok(shelfFile.includes(`"${id}"`), id);
   }
   assert.ok(settingsFile.includes('"shelf-statistics"'), 'the Statistics row of Settings keeps the old identifier');
+  // M2-T60: no brew menu before the picture; the brew is asked for after it, among the brews of the last 20 minutes.
+  assert.ok(!all.includes('home-cup-shot-target'), 'the brew menu under the pills is gone');
+  const cupShot = masked(`${dir}/CupShotModel.swift`);
+  assert.match(cupShot, /static let recentWindow: TimeInterval = 20 \* 60/);
+  assert.match(cupShot, /age >= 0 && age <= recentWindow/);
+  assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
+  assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
+  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
+  // M2-T60: no title bar. The bar stays only for the gear: transparent, light status bar, no visible title text.
+  assert.match(shelfCode, /\.toolbarBackground\(\.hidden, for: \.navigationBar\)/);
+  assert.match(shelfCode, /\.toolbarColorScheme\(\.dark, for: \.navigationBar\)/);
+  assert.doesNotMatch(shelfCode, /toolbarBackground\(Theme\.espresso|toolbarBackground\(\.visible|Text\(L10n\.appTitle\)\s*\n\s*\.font/);
+  assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
+  // M2-T60: the carousel row takes its width from the list (a GeometryReader), never from its own content: the
+  // flexible frame that measured itself grew to the screen's width and the row clipped the arrows' outline.
+  const carouselCode = masked(`${dir}/HomeCarouselView.swift`);
+  assert.match(carouselCode, /GeometryReader \{ proxy in/);
+  assert.doesNotMatch(carouselCode, /\.frame\(maxWidth: \.infinity\)\s*\n\s*\.background \{/);
   // The routes stay.
   assert.match(shelfCode, /navigationDestination\(for: StatisticsRoute\.self\)/);
   assert.match(shelfCode, /navigationDestination\(for: SettingsRoute\.self\)/);
