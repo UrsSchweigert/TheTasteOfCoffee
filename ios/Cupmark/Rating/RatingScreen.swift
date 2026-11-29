@@ -29,6 +29,8 @@ struct RatingScreen: View {
 
     @State private var model: RatingFormModel
     @State private var photos: BrewPhotosModel
+    /// The delete confirmation is open (M2-T57).
+    @State private var confirmingDelete = false
     let mode: Mode
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
@@ -81,6 +83,9 @@ struct RatingScreen: View {
             // Photos stay on the device and belong to the saved brew, so they can be added and
             // deleted even when the rating is read-only (M2-T42b).
             BrewPhotosSection(model: photos)
+            if model.failure != .notFound {
+                deleteSection
+            }
             if let failure = model.failure {
                 Section {
                     Label {
@@ -96,6 +101,16 @@ struct RatingScreen: View {
         }
         .formBackground()
         .brewPhotoPresentations(photos)
+        .confirmationDialog(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button(role: .destructive) {
+                deleteBrew()
+            } label: {
+                Text(L10n.brewListDeleteConfirm)
+            }
+            .accessibilityIdentifier("rating-delete-confirm")
+        } message: {
+            Text(L10n.brewListDeleteMessage)
+        }
         .navigationTitle(Text(L10n.ratingTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -291,6 +306,26 @@ struct RatingScreen: View {
         .surfaceRow()
     }
 
+    /// A visible delete button for the brew (M2-T57); it asks first. Works on a read-only
+    /// rating too: the brew is the user's to remove.
+    private var deleteSection: some View {
+        Section {
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                Label {
+                    Text(L10n.brewListDelete)
+                } icon: {
+                    Image(systemName: "trash")
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("rating-delete")
+        }
+        .surfaceRow()
+    }
+
     // MARK: - Bindings and texts
 
     private func scoreBinding(for criterion: Vocabulary.Criterion) -> Binding<Double> {
@@ -320,11 +355,19 @@ struct RatingScreen: View {
         }
     }
 
+    /// Removes the brew and leaves the screen: back to the brew list, or the brew sheet closes.
+    private func deleteBrew() {
+        if model.deleteBrew() {
+            dismiss()
+        }
+    }
+
     static func message(for failure: RatingFormModel.Failure) -> LocalizedStringKey {
         switch failure {
         case .notFound: L10n.ratingNotFound
         case .incomplete: L10n.ratingIncomplete
         case .saveFailed: L10n.brewSaveFailed
+        case .deleteFailed: L10n.brewListDeleteFailed
         }
     }
 }

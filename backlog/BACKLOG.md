@@ -1191,7 +1191,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
 
 ### M2-T57 Bug: a brew cannot be deleted from the app
-- status: todo
+- status: needs-mac-verification (reviewer round pending; the first macOS `ios` run and the owner's device check are pending)
 - owner: ios-engineer
 - depends: M2-T55
 - implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
