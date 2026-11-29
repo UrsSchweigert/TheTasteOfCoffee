@@ -144,10 +144,12 @@ struct MarbleBackground: View {
                 Theme.listBackground
             } else {
                 // The overlay is sized by the clear colour (the screen), not by the image.
+                // `clipped()` clips only the drawing, not hit-testing: the overflow of the
+                // scaled-to-fill image would take touches, so a decorative background takes none.
                 Color.clear
                     .overlay {
                         ZStack {
-                            Image("Marble")
+                            Image(decorative: "Marble")
                                 .resizable()
                                 .scaledToFill()
                             Theme.marbleTint
@@ -158,6 +160,7 @@ struct MarbleBackground: View {
                         .compositingGroup()
                     }
                     .clipped()
+                    .allowsHitTesting(false)
             }
         }
         .accessibilityHidden(true)
@@ -175,16 +178,21 @@ struct CremaPlate: View {
         if reduceTransparency {
             plate
         } else {
+            // `clipped()` clips only the drawing, not hit-testing. The 512 by 512 texture scaled
+            // to fill a 361 by 56 bar is about 361 pt tall, and without `allowsHitTesting(false)`
+            // that invisible overflow took every touch above the bar (the photo tiles, the cards).
             Color.clear
                 .overlay {
                     ZStack {
-                        Image("Crema")
+                        Image(decorative: "Crema")
                             .resizable()
                             .scaledToFill()
                         plate.opacity(plateOpacity)
                     }
                 }
                 .clipped()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -374,6 +382,7 @@ struct ThemeBottomBar<Leading: View, Trailing: View>: View {
             CremaPlate(plate: Theme.surface, plateOpacity: Theme.neutralPlateOpacity)
         }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .strokeBorder(Theme.accent, lineWidth: 1)

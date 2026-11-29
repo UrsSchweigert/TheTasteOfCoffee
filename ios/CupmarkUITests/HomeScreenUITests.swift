@@ -123,6 +123,12 @@ final class HomeScreenUITests: XCTestCase {
         // a tap at the tile's centre, then the element's own tap when it is hittable, then a tap
         // off the centre. The attempt that opened the viewer is recorded in the activity name, so a
         // tile that needs more than one attempt is visible in the log.
+        // Attached, not asserted: what XCUITest thinks of the tile and which images are on screen.
+        let images = app.images.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" }.joined(separator: "\n")
+        let note = XCTAttachment(string: "tile hittable before tap: \(first.isHittable)\nimages:\n\(images)")
+        note.name = "the photo tile before the tap"
+        note.lifetime = .keepAlways
+        add(note)
         let viewer = UITestKit.element("gallery-viewer-photo", in: app)
         var openedOnAttempt: Int?
         var attempts: [String] = []
@@ -164,6 +170,9 @@ final class HomeScreenUITests: XCTestCase {
             return
         }
         XCTContext.runActivity(named: "the photo tile opened the viewer on attempt \(opened)") { _ in }
+        // The label is method, bag and date. The newest photo is on the first brew, whose two photos
+        // share it, so the label tells the newest tile's brew from the third photo's (another
+        // method) but cannot tell the two photos of one brew apart.
         XCTAssertEqual(viewer.label, label)
     }
 

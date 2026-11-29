@@ -194,12 +194,12 @@ struct HomeActionsView: View {
 }
 
 /// The row of the last brew photos (M2-T55): up to four square tiles, newest first, nothing when
-/// there are none. It sits above the bottom bar, outside the list (`ShelfScreen` puts both in the
-/// bottom safe-area inset), in a horizontal scroll view, so a tile is an ordinary `NavigationLink`
-/// to the viewer's value route (`BrewPhotoRoute`, registered at the stack root like the gallery's
-/// own cells) and never shares a list row with other buttons: buttons in a list row did not take
-/// the tap in the macOS run. A tile is 72 points (at most 88), so it is a 44-point target at every
-/// size; `ShelfScreen` leaves the strip out at accessibility text sizes; its label is the gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
+/// there are none. It sits above the bottom bar, which is where the mockup has it (`ShelfScreen`
+/// puts both in the bottom safe-area inset), in a horizontal scroll view. A tile is an ordinary
+/// `NavigationLink` to the viewer's value route (`BrewPhotoRoute`, registered at the stack root
+/// like the gallery's own cells). A tile is 72 points (at most 88), so it is a 44-point target at
+/// every size; `ShelfScreen` leaves the strip out at accessibility text sizes. Its label is the
+/// gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
 struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
     @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 72

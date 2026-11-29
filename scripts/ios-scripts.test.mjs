@@ -2098,4 +2098,15 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(carousel, /accessibilityAdjustableAction/);
   assert.match(carousel, /accessibilityReduceMotion/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
+  // A scaled-to-fill image overflows its frame and takes touches unless told not to (the crema texture
+  // took every touch above the bottom bar): decorative images, no hit-testing.
+  const theme = masked('ios/Cupmark/Theme/Theme.swift');
+  for (const view of ['MarbleBackground', 'CremaPlate']) {
+    const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
+    assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
+  }
+  const themeSource = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
+  assert.match(themeSource, /Image\(decorative: "Marble"\)/);
+  assert.match(themeSource, /Image\(decorative: "Crema"\)/);
+  assert.doesNotMatch(themeSource, /Image\("(Marble|Crema)"\)/);
 });

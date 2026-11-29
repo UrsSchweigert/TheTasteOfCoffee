@@ -34,13 +34,10 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
     @MainActor
     private func scrollTo(_ identifier: String, in app: XCUIApplication, attempts: Int = 15) -> XCUIElement? {
         let target = element(identifier, in: app)
-        for _ in 0..<attempts {
-            if target.exists && target.isHittable {
-                return target
-            }
-            if !UITestKit.swipeUpIfPossible(app) {
-                break
-            }
+        // Both ways (a menu that just closed can leave the list scrolled past the element), and
+        // stops at the end of the list.
+        if UITestKit.scrollUntilHittable(target, in: app, attempts: attempts) {
+            return target
         }
         return target.exists ? target : nil
     }
@@ -100,6 +97,16 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             return
         }
         option.tap()
+        // The menu closes and the list settles before the count can be reached: wait for it to be
+        // there and tappable (the scroll that follows only swipes up and lost a race once).
+        let settleDeadline = Date().addingTimeInterval(10)
+        while Date() < settleDeadline {
+            let settling = element("coffee-averages-count", in: app)
+            if settling.exists && settling.isHittable {
+                break
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
 
         guard let chosenCount = scrollTo("coffee-averages-count", in: app) else {
             attachDiagnostics(app, "missing: the count after the pick")

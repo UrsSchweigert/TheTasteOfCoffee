@@ -208,8 +208,8 @@ struct ShelfScreen: View {
         }
         .listSectionSpacing(.compact)
         .safeAreaInset(edge: .bottom) {
-            // The last photos and the bottom bar, outside the list so their links are ordinary
-            // ones (see `HomeRecentPhotosView`); an opaque background keeps the list from showing through.
+            // The last photos sit above the bottom bar, as in the mockup; an opaque background
+            // keeps the list from showing through.
             // At accessibility text sizes the photo strip is left out (the gallery stays in the
             // toolbar), so the inset is only the stacked bar and the list keeps its height.
             VStack(spacing: 4) {

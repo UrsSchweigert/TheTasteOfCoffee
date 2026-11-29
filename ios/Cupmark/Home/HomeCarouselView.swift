@@ -107,8 +107,7 @@ struct HomeCarouselView: View {
         case .bag(let id):
             let title = rows.first { $0.id == id }?.bean.title(vocabulary: vocabulary, language: language) ?? ""
             // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
-            // plain so it takes no tint and no chevron; inside the scroll view of the carousel it
-            // does not take the list row's tap.
+            // plain so it takes no tint and no chevron.
             NavigationLink(value: ShelfEntryRoute(localID: id)) {
                 bagTile(title: title)
                     .minimumTapTarget()
