@@ -76,7 +76,7 @@ extension Theme {
             /// The scene may take at most this share of the screen's height (M2-T59, owner: 20 %).
             static let maxScreenHeightFraction = 0.20
             /// The plain area of a bag that the app writes the bag's name on, as fractions of the bag
-            /// (pixels 80 to 200 by 140 to 280 of 250 by 340; inside the label of the kraft and the
+            /// (pixels 76 to 208 by 132 to 288 of 250 by 340; inside the label of the kraft and the
             /// black bag, on the body of the cream bag). The worst pixel under it is measured by
             /// `scripts/check-ios-colours.mjs`.
             static let labelX = 76.0 / 250.0

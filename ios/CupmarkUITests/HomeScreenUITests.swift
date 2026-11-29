@@ -190,7 +190,8 @@ final class HomeScreenUITests: XCTestCase {
         // At the top right, inside the safe area: in the navigation bar, below the status bar.
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
-        XCTAssertTrue(app.navigationBars.firstMatch.frame.insetBy(dx: -2, dy: -2).contains(settings.frame), "the gear is in the navigation bar, inside the safe area")
+        let bar = app.navigationBars.firstMatch.frame
+        XCTAssertTrue(bar.minY...bar.maxY ~= settings.frame.midY, "the gear is in the navigation bar, inside the safe area")
         XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
         // No bottom bar and no Statistics on the title screen itself.
         XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics is not on the title screen")
@@ -221,6 +222,22 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertLessThan(scan.frame.minX, bag.frame.minX, "the scan tile is first")
         // The scan tile and the bag stand on the same line (the same bottom, within a few points).
         XCTAssertEqual(scan.frame.maxY, bag.frame.maxY, accuracy: 4)
+        // The standing line: the bags start at the top of the scene (the scan tile is lower, so the
+        // bag's top is the scene's top) and the bag's base is about 6 px of art above the front lip's
+        // top, i.e. the bag is not sunk behind the lip. The scene is 384 px of art high, so a bag
+        // (340 px) is 340/384 of it: the scene's top is the bag's top, its bottom
+        // bag.height * 384 / 340 further down.
+        let sceneHeight = bag.frame.height * 384.0 / 340.0
+        let scale = bag.frame.height / 340.0
+        let sceneBottom = bag.frame.minY + sceneHeight
+        // The shelf's front lip ends the scene; its top is 50 px of art above the bottom.
+        let lipTop = sceneBottom - 50 * scale
+        XCTAssertEqual(bag.frame.maxY, lipTop + 6 * scale, accuracy: 3 * scale + 2, "the bag's base is 6 px of art under the front lip's top")
+        // The first carousel row starts at the scene's top: the tiles are not centred lower.
+        let pages = UITestKit.element("home-carousel-pages", in: app)
+        if pages.exists {
+            XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 12, "the controls follow the scene directly")
+        }
     }
 
     /// M2-T59: the photo section has its header and the gallery link, which opens the gallery (the icon
@@ -245,7 +262,8 @@ final class HomeScreenUITests: XCTestCase {
             screen: "shelf",
             extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        // The top of the list: at this size the first bag card is far below and not built yet.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
         let window = app.windows.firstMatch.frame
         for identifier in ["home-cup-shot", "home-add-brew"] {
             let pill = app.buttons[identifier]

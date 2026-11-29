@@ -494,6 +494,18 @@ final class HomeSceneLayoutTests: XCTestCase {
         }
     }
 
+    /// The tiles start at the top of the scene: shelfBackTop, the shadow and the front lip are all
+    /// measured from there, so the bags stand on the back layer with only 6 px behind the lip.
+    func testTheTilesStartAtTheTopOfTheScene() {
+        for (width, height) in [(375.0, 667.0), (393.0, 852.0)] {
+            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
+            XCTAssertEqual(layout.tilesTop, 0)
+            let bagBottom = layout.tilesTop + layout.bagHeight
+            XCTAssertEqual(bagBottom - layout.shelfFrontTop, CGFloat(Scene.bagBase - (Scene.backHeight - Scene.frontTop)) * layout.scale, accuracy: 0.001)
+            XCTAssertEqual(bagBottom - layout.shelfFrontTop, 6 * layout.scale, accuracy: 0.001, "6 px of the bag's foot are behind the front lip")
+        }
+    }
+
     func testTheNameIsWrittenInsideTheBag() {
         let layout = HomeSceneLayout(width: 393, screenHeight: 852)
         XCTAssertGreaterThan(layout.labelOrigin.x, 0)

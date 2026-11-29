@@ -72,7 +72,11 @@ struct HomeCarouselView: View {
             .allowsHitTesting(false)
         }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
-            rowWidth = width
+            // Runs on the main thread during layout; assumed isolated so the write is immediate
+            // (a Task would delay it by a frame).
+            MainActor.assumeIsolated {
+                rowWidth = width
+            }
         }
     }
 
@@ -106,7 +110,7 @@ struct HomeCarouselView: View {
     /// selection, the dots and "Add Brew" agree with what is seen.
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: layout.tileGap) {
+            HStack(alignment: .top, spacing: layout.tileGap) {
                 HStack(alignment: .bottom, spacing: layout.tileGap) {
                     ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                         tile(item)
@@ -121,6 +125,10 @@ struct HomeCarouselView: View {
                     .frame(width: layout.trailingSpace, height: 1)
                     .accessibilityHidden(true)
             }
+            // The content is pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0): a
+            // scroll view centres content that is shorter than itself, which would sink every bag
+            // behind the front lip of the shelf.
+            .frame(height: layout.height, alignment: .top)
         }
         .contentMargins(.leading, layout.leadingMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
@@ -212,8 +220,8 @@ struct HomeCarouselView: View {
                     .font(.system(size: min(scaledNameSize, Self.largestNameSize), weight: .semibold))
                     .foregroundStyle(Theme.espresso)
                     .multilineTextAlignment(.center)
-                    .lineLimit(5)
-                    .minimumScaleFactor(0.5)
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.7)
                     .frame(width: layout.labelSize.width, height: layout.labelSize.height)
                     .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
                     .allowsHitTesting(false)

@@ -184,6 +184,15 @@ final class UITestHarness {
                     backup: UITestFixtures.photoBackupSetting,
                     folders: nil
                 )
+                // The Statistics row is a value link; the shelf registers this at its root.
+                .navigationDestination(for: StatisticsRoute.self) { _ in
+                    StatisticsScreen(
+                        store: seeded.store,
+                        vocabulary: vocabulary,
+                        language: language,
+                        setting: UITestFixtures.statisticsMethodSetting
+                    )
+                }
             }
         case .signIn, .notConfigured, .onboarding, .shelf:
             EmptyView()

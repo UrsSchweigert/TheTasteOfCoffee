@@ -46,7 +46,7 @@ Colour sets added in M2-T59 (opaque, the same value in light and dark): `Cream` 
 | Title pill (`.titlePill(.dark / .amber)`, `TitlePillLabel`) | pill art scaled by its straight middle and clipped to a `Capsule`, hairline of cream at 35 %, at least 56 pt, `Cream` text on dark, `Espresso` on amber | art not stretched with cap insets (below) |
 | Card (`themeCard()`, `cardRow()`) | `Surface`, 20 pt corners, accent hairline at 35 %; a list card is a section of its own so the system rounds it and keeps a gap | unchanged |
 | Section header (`ThemeSectionHeader`) | title in the rounded heading font (`Theme.titleFont(.title2)`) in `Cream`, a 1 pt rule, a trailing view (bean icon, gallery link), on a marble plate; stacked without the rule at accessibility sizes | |
-| Bag tile | bag art with the name in `Espresso` on the label area (fractions of the bag in `Theme.Art.Scene`), `lineLimit(5)`, `minimumScaleFactor(0.5)` | |
+| Bag tile | bag art with the name in `Espresso` on the label area (fractions of the bag in `Theme.Art.Scene`), `lineLimit(4)`, `minimumScaleFactor(0.7)` | |
 | Scan tile | `Surface` card, `TextPrimary` label centred under a small icon (at most 40 % of the tile's width) | |
 | Arrows | 44 pt `Surface` circles with an accent hairline | |
 | Text on the marble | cream on a plate or the bar only; never on the bare marble (its veins reach 2.3:1 with cream). `TextSecondary` and accent text only on `Surface` | |

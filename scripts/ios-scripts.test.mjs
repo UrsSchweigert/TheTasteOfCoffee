@@ -1353,7 +1353,8 @@ test('navigation: value destinations are registered at the stack root, never ins
     }
   };
   walk(fileURLToPath(root));
-  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift']);
+  // UITestSupport/UITestRootView.swift is the stack root of the `settings` test screen (M2-T59).
+  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift', 'UITestSupport/UITestRootView.swift']);
   const shelf = read('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /\.brewNavigationDestinations\(store: store/);
   assert.doesNotMatch(read('ios/Cupmark/Brew/BrewListScreen.swift'), /\.navigationDestination\(for:/);
@@ -2119,8 +2120,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(5\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(0\.5\)/);
+  assert.match(carousel, /\.lineLimit\(4\)/);
+  assert.match(carousel, /\.minimumScaleFactor\(0\.7\)/);
+  assert.match(carousel, /\.frame\(height: layout\.height, alignment: \.top\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');

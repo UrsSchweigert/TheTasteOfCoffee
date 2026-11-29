@@ -7,7 +7,7 @@ import Foundation
 ///
 /// The scale is read from the screen: `min(width / 1200, 0.20 * screenHeight / 384)`. On a phone
 /// the width decides (393 pt wide: 126 pt tall, about 15 % of an 852 pt screen; 375 pt wide on
-/// the 667 pt iPhone SE: 117 pt, 17.6 %); on a wide screen the height limit does, and the scene
+/// the 667 pt iPhone SE: 120 pt, 18 %; a list row is narrower than the screen, so a little less); on a wide screen the height limit does, and the scene
 /// is then drawn narrower than the screen and centred.
 struct HomeSceneLayout: Equatable, Sendable {
     typealias Scene = Theme.Art.Scene
@@ -39,6 +39,9 @@ struct HomeSceneLayout: Equatable, Sendable {
 
     var width: CGFloat { points(Scene.width) }
     var height: CGFloat { points(Scene.height) }
+
+    /// The tiles start at the top of the scene: every number below is measured from there.
+    var tilesTop: CGFloat { 0 }
 
     // MARK: - The shelf layers
 
