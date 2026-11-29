@@ -115,7 +115,7 @@ final class HomeCarouselModelTests: XCTestCase {
 }
 
 /// A clock the tests move.
-private final class TestClock: @unchecked Sendable {
+private final class HomeTestClock: @unchecked Sendable {
     var date: Date
 
     init(_ iso: String) throws {
@@ -150,13 +150,13 @@ final class CupShotModelTests: XCTestCase {
         try StoreFixtures.calendar("Europe/Berlin")
     }
 
-    private func makeClock() throws -> TestClock {
-        try TestClock("2026-11-25T18:00:00Z")
+    private func makeClock() throws -> HomeTestClock {
+        try HomeTestClock("2026-11-25T18:00:00Z")
     }
 
     private func makeModel(
         _ store: AccountStore,
-        clock: TestClock,
+        clock: HomeTestClock,
         camera: LabelPhotoCameraAvailability = .available
     ) throws -> CupShotModel {
         let photo = try BrewPhotoFixtures.photo()
