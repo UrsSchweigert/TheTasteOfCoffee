@@ -226,3 +226,15 @@ test('the title screen art: the marble is one dark JPEG and the flattened amber 
     assert.equal(bytes[0], jpeg ? 0xff : 0x89, `${file} magic`);
   }
 });
+
+test('the dimmed group Finished of the shelf list is TextSecondary on Surface, not an opacity (M2-T68)', () => {
+  const sets = colours.readColourSets();
+  const source = readFileSync(join(colours.APP_DIR, 'Shelf', 'ShelfViews.swift'), 'utf8');
+  assert.deepEqual(colours.finishedGroupProblems(sets, source), []);
+  assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === colours.FINISHED_GROUP_PAIRING[0] && bg === colours.FINISHED_GROUP_PAIRING[1]), 'the pairing is one of the ADR 0032 pairings');
+  // A dimmed row by opacity, or a row not dimmed by TextSecondary, fails.
+  assert.ok(colours.finishedGroupProblems(sets, source.replace('Theme.textSecondary : Theme.textPrimary', 'Theme.textPrimary.opacity(0.5) : Theme.textPrimary')).length > 0);
+  const low = structuredClone(sets);
+  low.TextSecondary.dark = low.Surface.dark;
+  assert.ok(colours.finishedGroupProblems(low, source).some((p) => p.includes('(dark)')));
+});

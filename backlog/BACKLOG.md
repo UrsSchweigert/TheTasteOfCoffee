@@ -1359,7 +1359,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job.
 
 ### M2-T68 A bag can be finished: the screens
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T67
 - implements: ADR 0038; owner request of 2026-11-29
@@ -1371,7 +1371,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ### M2-T70 Add Brew: change the bag before the brew starts
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T68
 - implements: owner request of 2026-11-29 ("when i tap add brew i want to be able to change the package selection")

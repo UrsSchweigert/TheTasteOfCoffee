@@ -154,7 +154,7 @@ struct ShelfScreen: View {
             Section {
                 HomeCarouselView(
                     model: carousel,
-                    rows: model.rows,
+                    rows: model.currentRows,
                     vocabulary: vocabulary,
                     language: language,
                     screenHeight: screenHeight,
@@ -164,7 +164,7 @@ struct ShelfScreen: View {
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
             Section {
-                HomeActionsView(cupShot: cupShot, brewBag: brewBag) { id in
+                HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
                     // The existing brew sheet of a shelf entry (M2-T19).
                     brewing = BrewRoute(shelfEntryLocalID: id)
                 }
@@ -193,42 +193,25 @@ struct ShelfScreen: View {
                 }
                 .cardRow()
             } else {
-                ForEach(model.rows) { row in
+                ForEach(model.currentRows) { row in
                     Section {
-                        NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
-                            ShelfRowView(row: row, vocabulary: vocabulary, language: language)
-                        }
-                        .accessibilityIdentifier("shelf-entry-row")
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            // Logs a brew of this bag (M2-T19); VoiceOver lists it as an action.
-                            Button {
-                                brewing = BrewRoute(shelfEntryLocalID: row.id)
-                            } label: {
-                                Label {
-                                    Text(L10n.brewStart)
-                                } icon: {
-                                    Image(systemName: "cup.and.saucer")
-                                }
-                            }
-                            .tint(Theme.swipeAction)
-                            .accessibilityIdentifier("shelf-entry-brew")
-                            // Repeats the last brew on this bag, prefilled (M2-T27).
-                            if model.canRepeatLastBrew {
-                                Button {
-                                    brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
-                                } label: {
-                                    Label {
-                                        Text(L10n.brewRepeatLast)
-                                    } icon: {
-                                        Image(systemName: "arrow.clockwise")
-                                    }
-                                }
-                                .tint(Theme.swipeActionSecondary)
-                                .accessibilityIdentifier("shelf-entry-repeat")
-                            }
-                        }
+                        bagRow(row)
                     }
                     .cardRow()
+                }
+                if !model.finishedRows.isEmpty {
+                    // The finished bags (M2-T68): a group of their own under the current ones, dimmed,
+                    // with the same score, chevron and navigation.
+                    Section {
+                        ThemeSectionHeader(title: L10n.shelfFinishedHeader)
+                            .marbleRow(horizontal: 0)
+                    }
+                    ForEach(model.finishedRows) { row in
+                        Section {
+                            bagRow(row)
+                        }
+                        .cardRow()
+                    }
                 }
             }
             photoSection
@@ -237,6 +220,8 @@ struct ShelfScreen: View {
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        // A bag that is marked finished or put back changes group at once, with no row animation (M2-T68).
+        .animation(nil, value: model.rows)
         // M2-T64: takes the list's own first-section gap away (the scene starts right under the gear's
         // row); the gear's 44 pt row is reserved by the inset below, so nothing is ever under the gear.
         .contentMargins(.top, 0, for: .scrollContent)
@@ -403,6 +388,60 @@ struct ShelfScreen: View {
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
     }
 
+    /// One bag as a card: the link to its screen, and the swipe actions. A current bag has "Brew" and
+    /// "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
+    /// "Put back on the shelf" on the trailing edge (M2-T68): a plain tinted button, not destructive, so
+    /// without a confirmation, and it needs no full swipe.
+    private func bagRow(_ row: ShelfRow) -> some View {
+        NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
+            ShelfRowView(row: row, vocabulary: vocabulary, language: language)
+        }
+        .accessibilityIdentifier(row.isFinished ? "shelf-finished-row" : "shelf-entry-row")
+        .swipeActions(edge: .leading, allowsFullSwipe: !row.isFinished) {
+            if !row.isFinished {
+                // Logs a brew of this bag (M2-T19); VoiceOver lists it as an action.
+                Button {
+                    brewing = BrewRoute(shelfEntryLocalID: row.id)
+                } label: {
+                    Label {
+                        Text(L10n.brewStart)
+                    } icon: {
+                        Image(systemName: "cup.and.saucer")
+                    }
+                }
+                .tint(Theme.swipeAction)
+                .accessibilityIdentifier("shelf-entry-brew")
+                // Repeats the last brew on this bag, prefilled (M2-T27).
+                if model.canRepeatLastBrew {
+                    Button {
+                        brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
+                    } label: {
+                        Label {
+                            Text(L10n.brewRepeatLast)
+                        } icon: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                    }
+                    .tint(Theme.swipeActionSecondary)
+                    .accessibilityIdentifier("shelf-entry-repeat")
+                }
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button {
+                model.setFinished(!row.isFinished, rowID: row.id)
+            } label: {
+                Label {
+                    Text(row.isFinished ? L10n.shelfFinishedPutBack : L10n.shelfFinishedMark)
+                } icon: {
+                    Image(systemName: row.isFinished ? "arrow.uturn.backward" : "checkmark.circle")
+                }
+            }
+            .tint(Theme.swipeActionSecondary)
+            .accessibilityIdentifier(row.isFinished ? "shelf-entry-put-back" : "shelf-entry-finish")
+        }
+    }
+
     /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a
     /// strip of tiles with captions, or one row per photo at accessibility text sizes, or a note
     /// while there is no photo. Rows of the list, so nothing floats over the cards.
@@ -441,7 +480,7 @@ struct ShelfScreen: View {
     /// tiles, the brews and the camera for the Cup Shot, and the last photos.
     private func reloadHome() {
         model.reload()
-        carousel.update(bagIDs: model.rows.map(\.id))
+        carousel.update(bagIDs: model.currentRows.map(\.id))
         cupShot.reload()
         recentPhotos.reload()
     }
@@ -449,7 +488,7 @@ struct ShelfScreen: View {
     /// The bag "Add Brew" is for: the one the carousel is on (the newest while the scan tile is),
     /// with its name for the button's hint.
     private var brewBag: (id: UUID, title: String)? {
-        guard let id = carousel.brewTargetBagID, let row = model.rows.first(where: { $0.id == id }) else {
+        guard let id = carousel.brewTargetBagID, let row = model.currentRows.first(where: { $0.id == id }) else {
             return nil
         }
         return (id, row.bean.title(vocabulary: vocabulary, language: language))

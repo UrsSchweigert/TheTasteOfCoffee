@@ -38,6 +38,12 @@ German wording is the mockup's: "Packung scannen", "Dein Regal", "Kein Röstdatu
 
 Standing rules held: identifiers and routes (`shelf-scan`, `home-bag-tile`, `home-carousel-*`, `home-add-brew`, `home-cup-shot`, `home-cup-shot-note`, `home-recent-photo`, `shelf-entry-row`, `shelf-settings`, `shelf-statistics`, `shelf-photo-gallery`, `shelf-entry-brew`, `shelf-entry-repeat`, `shelf-sync-issues`, `shelf-pending-beans`; `StatisticsRoute` and `SettingsRoute`), 44 pt targets, Dynamic Type up to the accessibility sizes, VoiceOver order top to bottom, Reduce Motion, Reduce Transparency, nothing typed.
 
+## Finished bags and the bag choice (M2-T68, M2-T70)
+
+- The shelf scene shows only bags that are not finished, after the scan tile; with none, the scan tile stands alone (no arrows, no dots). Add Brew is for the selected current bag; when the selected bag is finished the selection moves to the bag now at its place, else the last bag, else the scan tile.
+- "Dein Regal": current bags as before, then a header "Aufgebraucht" / "Finished" (the same `ThemeSectionHeader` plate) and the finished bags as cards. They are dimmed by `TextSecondary` on `Surface` (7.99 light, 7.52 dark: an ADR 0032 pairing, pinned for this group in `scripts/check-ios-colours.mjs`), not by opacity; the score, the chevron and the navigation are the same. Swipe action "Mark as finished" / "Put back on the shelf" on the trailing edge (`SwipeActionSecondary`, white label 8.24 light and 6.9 dark, already pinned); the switch "Finished" on the bag screen.
+- Add Brew's bag row is a `Surface` form row (bean summary and the word "Change" in `Accent`, both ADR 0032 pairings); the bag choice is a list of `Surface` cards with the bag picture (decorative, no touches), the name in `TextPrimary` and the score in `Accent`. New identifiers: `shelf-finished-row`, `shelf-entry-finish`, `shelf-entry-put-back` (swipe buttons), `shelf-entry-finished`, `brew-bag-choice` (`brew-bean` stays and is now a link while another bag exists). No new colour pairing.
+
 ## Space above the scene (M2-T64)
 
 Owner, after M2-T60: "pull everything up by a bit, there is now too much empty space on top". Read from the code (nothing runs on Linux; the list's first-section gap G is a system value and is **not measured yet**), 393 by 852 pt phone (iPhone 16):

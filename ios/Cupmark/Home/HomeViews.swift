@@ -20,6 +20,8 @@ struct HomeActionsView: View {
     let cupShot: CupShotModel
     /// The bag "Add Brew" is for, with its name for the hint; nil without a bag.
     let brewBag: (id: UUID, title: String)?
+    /// Bags exist but every one is finished (M2-T68): the hint of the dimmed Add Brew says so.
+    var allBagsFinished = false
     let onAddBrew: (UUID) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
@@ -85,7 +87,7 @@ struct HomeActionsView: View {
 
     private var addBrewHint: Text {
         guard let brewBag else {
-            return Text(L10n.homeAddBrewNoBag)
+            return Text(allBagsFinished ? L10n.homeAddBrewAllFinished : L10n.homeAddBrewNoBag)
         }
         return Text(verbatim: L10n.homeAddBrewHint(brewBag.title))
     }

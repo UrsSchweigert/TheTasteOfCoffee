@@ -88,10 +88,19 @@ struct ShelfAverageLines: View {
 }
 
 /// One shelf entry in the list: the bean, the roast date, days since roast and the brew count.
+///
+/// A finished bag (M2-T68) is dimmed by its text colour, `TextSecondary` on `Surface` (7.99:1 in
+/// light and 7.52:1 in dark, pinned in `scripts/check-ios-colours.mjs`), never by opacity, so the
+/// dimmed group stays readable. VoiceOver adds "Finished" as the row's value.
 struct ShelfRowView: View {
     let row: ShelfRow
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+
+    /// The text colour of a row: dimmed for a finished bag, the default colour otherwise.
+    private var textColour: Color {
+        row.isFinished ? Theme.textSecondary : Theme.textPrimary
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -144,8 +153,24 @@ struct ShelfRowView: View {
                 .secondaryText()
             }
         }
+        .foregroundStyle(textColour)
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+        .modifier(FinishedValue(isFinished: row.isFinished))
+    }
+}
+
+/// VoiceOver adds "Finished" to the row of a finished bag; a current bag's row gets no value.
+private struct FinishedValue: ViewModifier {
+    let isFinished: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isFinished {
+            content.accessibilityValue(Text(L10n.shelfFinishedHeader))
+        } else {
+            content
+        }
     }
 }
 

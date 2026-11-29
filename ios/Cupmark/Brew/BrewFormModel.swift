@@ -37,7 +37,9 @@ final class BrewFormModel {
     /// How many grinders the pick list offers as "Recent".
     static let recentGrinderLimit = 3
 
-    let shelfEntryLocalID: UUID
+    /// The bag the brew is saved on: the one the form opened with, or the one the user chose
+    /// before the brew (`chooseBag(_:)`, M2-T70).
+    private(set) var shelfEntryLocalID: UUID
     var draft: BrewDraft
     private(set) var bean: ShelfBeanSummary
     private(set) var roastDate: API.CalendarDate?
@@ -107,6 +109,7 @@ final class BrewFormModel {
             copiedBrewID = nil
             failure = .notFound
         }
+        updateCanChangeBag()
     }
 
     /// The draft a repeat starts from, with whether it is a recipe this build may replace;
@@ -393,11 +396,65 @@ final class BrewFormModel {
         return true
     }
 
+    // MARK: - The bag of the brew (M2-T70)
+
+    /// The bags the brew can be on: the bags on the shelf now (not finished, M2-T68), as the
+    /// shelf lists them (name, score and the picture's id), newest purchase first. Read from the
+    /// store each time, so a bag added or finished meanwhile is respected.
+    func bagChoices() -> [ShelfRow] {
+        let shelf = ShelfModel(store: store, now: now, calendar: calendar)
+        shelf.reload()
+        return shelf.currentRows
+    }
+
+    /// Whether there is another bag to change to: the control that opens the list is shown then.
+    /// Read when the form opens, when the bag changes and when the store saves (`refresh()`), not on
+    /// every redraw.
+    private(set) var canChangeBag = false
+
+    private func updateCanChangeBag() {
+        // Only the entries are read (no averages): this runs on every store save.
+        let others = ((try? store.shelfEntries()) ?? []).contains { entry in
+            !entry.finished && entry.localID != shelfEntryLocalID
+        }
+        canChangeBag = savedBrewID == nil && others
+    }
+
+    /// Puts the brew on another bag of the shelf. Nothing changes when the brew is saved, the bag
+    /// is the one already chosen, or is finished or gone. The previous bag stays as it was (the
+    /// form only points at another one); the bean and roast date shown follow the new bag. A blank
+    /// start's method, which the form took from the previous bag's latest brew while the user had
+    /// not touched it, is taken from the new bag's latest brew when it has one (else it stays); every other value of the draft
+    /// (a repeat's or a recipe's values, what the user entered) stays. Returns whether it changed.
+    @discardableResult
+    func chooseBag(_ localID: UUID) -> Bool {
+        guard savedBrewID == nil, localID != shelfEntryLocalID,
+              let entry = try? store.shelfEntry(localID: localID),
+              entry.syncState != .pendingDelete, !entry.finished else {
+            return false
+        }
+        if startedFrom == .blank {
+            let previousMethod = (try? store.shelfEntry(localID: shelfEntryLocalID))?.liveBrewsNewestFirst.first?.method
+            if draft == BrewDraft(method: previousMethod), let method = entry.liveBrewsNewestFirst.first?.method {
+                draft = BrewDraft(method: method)
+            }
+        }
+        shelfEntryLocalID = localID
+        bean = ShelfBeanSummary(entry.bean)
+        roastDate = entry.roastDate
+        if failure == .notFound {
+            failure = nil
+        }
+        updateCanChangeBag()
+        return true
+    }
+
     /// Reads the entry again (a pull may have removed it or changed its roast date).
     func refresh() {
         guard savedBrewID == nil else {
             return
         }
+        updateCanChangeBag()
         guard let entry = try? store.shelfEntry(localID: shelfEntryLocalID), entry.syncState != .pendingDelete else {
             failure = .notFound
             return
