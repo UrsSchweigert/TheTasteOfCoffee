@@ -143,6 +143,46 @@ enum UITestKit {
         scrollToMiddle(element, in: app, band: 0...1, attempts: attempts)
     }
 
+    /// The top edge of what floats over the shelf: the last-photos strip and the bottom bar, or the
+    /// window's bottom edge when neither is there.
+    @MainActor
+    static func shelfFloor(in app: XCUIApplication) -> CGFloat {
+        var floor = app.windows.firstMatch.frame.maxY
+        for identifier in ["home-recent-photo", "shelf-statistics"] {
+            let element = element(identifier, in: app)
+            if element.exists {
+                floor = min(floor, element.frame.minY)
+            }
+        }
+        return floor
+    }
+
+    /// Brings a card of the shelf where a tap lands on it: hittable and with its centre above the
+    /// strip and the bar (`shelfFloor`). `isHittable` alone is not enough on the shelf: the strip and
+    /// the bar are opaque, have padding and a rule that are no accessibility elements, and a card
+    /// whose centre is under them is reported hittable but a tap on it opens nothing. Swipes up
+    /// (slowly) while the card is below that line, down while it is above the window's top, and
+    /// stops when a swipe moves nothing.
+    @MainActor
+    static func scrollShelfRowIntoReach(_ row: XCUIElement, in app: XCUIApplication, attempts: Int = 8) -> Bool {
+        func inReach() -> Bool {
+            row.exists && row.isHittable && row.frame.midY < shelfFloor(in: app) - 8
+        }
+        for _ in 0..<attempts {
+            if inReach() {
+                return true
+            }
+            if row.exists, row.frame.midY < app.windows.firstMatch.frame.minY + 80 {
+                app.swipeDown(velocity: .slow)
+                continue
+            }
+            if !swipeUpIfPossible(app, velocity: .slow) {
+                break
+            }
+        }
+        return inReach()
+    }
+
     /// The button of a confirmation dialog named `title`: the action sheet's on iPhone, any
     /// button with that label otherwise. Waits once, for whichever shows first (the action
     /// sheet is not looked for on its own with a timeout of its own, which the happy path of an

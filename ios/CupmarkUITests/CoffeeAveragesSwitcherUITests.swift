@@ -53,9 +53,9 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         }
         // Open the bag that shows the switcher (the other bag has no brews).
         var picker: XCUIElement?
-        XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
         for index in 0..<rows.count {
-            XCTAssertTrue(UITestKit.scrollUntilHittable(rows.element(boundBy: index), in: app), "a bag card did not come into view")
+            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             if let found = scrollTo("coffee-averages-method-picker", in: app) {
