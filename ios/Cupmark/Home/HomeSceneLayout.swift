@@ -72,6 +72,14 @@ struct HomeSceneLayout: Equatable, Sendable {
         return (previous, next)
     }
 
+    // MARK: - The top of the screen (M2-T64)
+
+    /// The gear's row above the list: reserved (a safe-area inset), so no tile, arrow or row is ever under
+    /// the gear and a swipe on the scene never lands on it. There is no overlap path to test.
+    static let gearRowHeight: CGFloat = 44
+    /// The scene row's own top inset (the list's default 6 pt is taken away).
+    static let carouselTopInset: CGFloat = 0
+
     // MARK: - The shelf layers
 
     /// The back layer starts below the bags' heads: bag height minus the bags' base on it.
@@ -132,5 +140,26 @@ enum HomeBagArt {
 
     static func name(for id: UUID) -> String {
         names[Int(id.uuid.0) % names.count]
+    }
+}
+
+/// The score on a bag of the shelf scene (M2-T65): the user's own mean overall score of the bag, the
+/// number the shelf card shows as "Overall x" (`ShelfAverages.bag`), one decimal in the locale's format.
+/// Nothing for a bag with no rated brew: no zero and no placeholder.
+enum HomeBagScore {
+    /// The number as drawn on the label, "6.9" or "6,9"; nil without rated brews.
+    static func text(_ average: OverallAverage?, locale: Locale) -> String? {
+        guard let average else {
+            return nil
+        }
+        return average.mean.formatted(StatisticsRules.meanStyle().locale(locale))
+    }
+
+    /// The tile's VoiceOver label: the bag's name and, with a score, "Overall 6.9".
+    static func accessibilityLabel(title: String, score: String?) -> String {
+        guard let score else {
+            return title
+        }
+        return "\(title), \(L10n.brewListOverall(score))"
     }
 }

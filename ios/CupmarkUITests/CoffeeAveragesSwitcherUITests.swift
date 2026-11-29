@@ -2,9 +2,11 @@ import XCTest
 
 /// The method switcher of a bag's averages (M2-T52). The app starts on the shelf of the fixture
 /// store with `-CupmarkUITestSecondRatedBrew`: the first bag then has four rated brews, two of
-/// them of the first method, so the switcher offers "All Methods" and that method. The test
-/// opens the bag, picks the method and sees the count change (4 to 2), then sees that no
-/// per-method section is left (one picker and one count only). Nothing is typed (invariant 1).
+/// them of the first method, so the switcher offers "All Methods" and that method. Since M2-T56b
+/// the switcher is a row of chips (a group "coffee-averages-method-picker" with a button per
+/// choice). The test opens the bag, taps the method's chip and sees the count change (4 to 2) and
+/// the chip become the chosen one, then sees that no per-method section is left (one switcher and
+/// one count only). Nothing is typed (invariant 1).
 /// The unit tests (`CoffeeAveragesTests`) check the numbers.
 final class CoffeeAveragesSwitcherUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -52,25 +54,30 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             return
         }
         // Open the bag that shows the switcher (the other bag has no brews).
-        var picker: XCUIElement?
+        var chip: XCUIElement?
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
-            if let found = scrollTo("coffee-averages-method-picker", in: app) {
-                picker = found
+            if let found = scrollTo("coffee-averages-method-option", in: app) {
+                chip = found
                 break
             }
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "back did not show the shelf")
         }
-        guard let picker else {
+        guard let chip else {
             attachDiagnostics(app, "missing: the switcher")
             XCTFail("no bag of the fixture shows the method switcher")
             return
         }
-        XCTAssertTrue(picker.label.contains("Method"), "the picker has a label: \(picker.label)")
+        let group = element("coffee-averages-method-picker", in: app)
+        XCTAssertTrue(group.exists, "the chips are one group")
+        XCTAssertTrue(group.label.contains("Method"), "the group has a label: \(group.label)")
+        let allChip = app.buttons.matching(identifier: "coffee-averages-method-all").firstMatch
+        XCTAssertTrue(allChip.exists, "the All Methods chip")
+        XCTAssertTrue(allChip.isSelected, "All Methods is the chosen chip at first")
 
         // A list builds only the rows near the window: scroll to the count (right under the
         // picker) before reading it, then make sure the picker can be tapped.
@@ -80,25 +87,20 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             return
         }
         XCTAssertTrue(count.label.contains("4"), "all methods count every rated brew: \(count.label)")
-        for _ in 0..<3 where !picker.isHittable {
+        for _ in 0..<3 where !chip.isHittable {
             app.swipeDown()
         }
 
-        picker.tap()
-        // The identifier may not survive on a menu item: fall back to the first menu button
-        // that is not "All Methods" or "Method".
-        var option = app.buttons.matching(identifier: "coffee-averages-method-option").firstMatch
-        if !option.waitForExistence(timeout: 5) {
-            option = app.buttons.matching(NSPredicate(format: "label != %@ AND label != %@ AND label != %@", "All Methods", "Method", "")).firstMatch
-        }
+        // The chip is a button of its own: no menu to open first.
+        let option = chip
         guard option.waitForExistence(timeout: 10) else {
-            attachDiagnostics(app, "missing: the method options")
-            XCTFail("the menu did not offer a method")
+            attachDiagnostics(app, "missing: the method chips")
+            XCTFail("the switcher did not offer a method")
             return
         }
         option.tap()
-        // The menu closes and the list settles before the count can be reached: wait for it to be
-        // there and tappable (the scroll that follows only swipes up and lost a race once).
+        // The list settles before the count can be reached: wait for it to be there and tappable
+        // (the scroll that follows only swipes up and lost a race once).
         let settleDeadline = Date().addingTimeInterval(10)
         while Date() < settleDeadline {
             let settling = element("coffee-averages-count", in: app)
@@ -116,7 +118,15 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         XCTAssertTrue(chosenCount.label.contains("2"), "the count is that of the method: \(chosenCount.label)")
         XCTAssertFalse(chosenCount.label.contains("4"), "not the count of all methods: \(chosenCount.label)")
 
-        // One section only: one picker, one count, no per-method sections.
+        // The chips settle after the tap: wait (at most 5 s) for the chosen state.
+        let chosenChip = app.buttons.matching(identifier: "coffee-averages-method-option").firstMatch
+        let chosenDeadline = Date().addingTimeInterval(5)
+        while Date() < chosenDeadline && !(chosenChip.exists && chosenChip.isSelected) {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTAssertTrue(chosenChip.isSelected, "the method's chip is the chosen one")
+        XCTAssertFalse(app.buttons.matching(identifier: "coffee-averages-method-all").firstMatch.isSelected, "All Methods is no longer chosen")
+        // One section only: one switcher, one count, no per-method sections.
         let pickers = app.descendants(matching: .any).matching(identifier: "coffee-averages-method-picker")
         XCTAssertEqual(pickers.count, 1, "one switcher")
         let counts = app.descendants(matching: .any).matching(identifier: "coffee-averages-count")

@@ -262,7 +262,7 @@ jobs:
       - name: Available simulators
         timeout-minutes: 2
         # Also logs the runner's cores and memory and the Xcode version, so the log says how
-        # many cores the two UI-test simulator clones share (M2-T62). Tolerant: informational.
+        # many cores the simulators share (M2-T62). Tolerant: informational.
         run: |
           xcrun simctl list devices available
           echo "runner: hw.ncpu / hw.memsize (bytes):"
@@ -300,11 +300,9 @@ jobs:
             -default-test-execution-time-allowance 60 \
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
-      # Trial (M2-T62): two simulator clones run the UI test classes in parallel; the unit
-      # tests stay serial. The command line overrides the scheme's parallelizable = "NO".
-      # Serial, this step took 20 min 42 s; a parallel run is expected at about 12 to 16
-      # minutes. The limit stays 26 on purpose: a serial-speed or slower run still passes,
-      # a stall still fails before the diagnostics step and the job timeout (sum below).
+      # Serial on purpose: a parallel trial (M2-T62, two clones) stalled and was reverted,
+      # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit stays 26, so a
+      # stall still fails before the diagnostics step and the job timeout (sum above).
       - name: UI tests
         timeout-minutes: 26
         run: |
@@ -317,15 +315,13 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -only-testing:CupmarkUITests \
             -skip-testing:CupmarkUITests/AccessibilityAuditTests \
-            -parallel-testing-enabled YES \
-            -parallel-testing-worker-count 2 \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO
       # What the simulator and the test processes were doing when a test step failed
       # or timed out. Every command tolerates failure; nothing here is a secret. Parallel
-      # testing (M2-T62) makes its clones ("Clone 1 of iPhone 16") in a separate device set,
+      # testing (M2-T62, not used now) makes clones ("Clone 1 of iPhone 16") in a separate device set,
       # ~/Library/Developer/XCTestDevices (`simctl --set testing`), not in the default set,
       # so both sets are listed and the log is read from each booted clone. The loop is one
       # line and an empty list does nothing.

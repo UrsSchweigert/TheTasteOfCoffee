@@ -1283,7 +1283,7 @@ test('the brew timer measures from a start instant, takes brew_time_s from the v
   assert.doesNotMatch(timer, /\bTimer\.(publish|scheduledTimer)\b|\+= *1\b/, 'no counted-up ticks');
   const row = read('ios/Cupmark/Brew/BrewTimerRow.swift');
   assert.doesNotMatch(row, /Vocabulary\.Ranges/, 'the view reads no range');
-  assert.match(row, /\.font\(\.largeTitle/, 'the readout uses a text style, so it follows Dynamic Type');
+  assert.match(row, /\.font\((\.largeTitle|Theme\.titleFont\(\.largeTitle\))/, 'the readout uses a text style (rounded since M2-T56b), so it follows Dynamic Type');
   assert.match(row, /accessibilityValue\(/, 'VoiceOver reads the elapsed time');
   const model = read('ios/Cupmark/Brew/BrewFormModel.swift');
   assert.match(model, /timer\.stop\(locale: locale\)/);
@@ -1839,13 +1839,8 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   assert.doesNotMatch(workflow, /-testPlan/);
   assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests']);
   assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
-  // Trial M2-T62: parallel testing on two clones, in the UI step only (the unit step is serial).
-  assert.deepEqual(
-    workflow.match(/^ +-parallel-testing-[a-z-]+ \S+(?= \\)/gm)?.map((l) => l.trim()),
-    ['-parallel-testing-enabled YES', '-parallel-testing-worker-count 2'],
-  );
-  const uiStep = workflow.slice(workflow.indexOf('- name: UI tests'), workflow.indexOf('- name: Diagnostics'));
-  assert.match(uiStep, /-parallel-testing-enabled YES/);
+  // M2-T62: parallel testing was tried once and reverted; no flag of it anywhere in ci.yml.
+  assert.doesNotMatch(workflow, /parallel-testing/);
 });
 
 test('check-xcode-project: finds a missing or doubled id, a missing list, a hosted UI test and a scheme without the UI tests', () => {
@@ -2128,7 +2123,11 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // M2-T60: no navigation bar on the title screen: the gear and the invisible VoiceOver heading are a row in the
   // top safe-area inset; the navigation title stays only as the back button label of pushed screens.
   assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
+  // M2-T64: the gear's row stays a reserved inset (nothing under it); the saving is the list's own top gap and the
+  // scene row's top inset.
   assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
+  assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
+  assert.match(shelfCode, /marbleRow\(horizontal: 0, top: HomeSceneLayout\.carouselTopInset\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.doesNotMatch(shelfCode, /Text\(L10n\.appTitle\)\s*\n\s*\.font/);
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
@@ -2153,8 +2152,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(4\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(0\.7\)/);
+  assert.match(carousel, /\.lineLimit\(score == nil \? 4 : 2\)/);
+  assert.match(carousel, /\.minimumScaleFactor\(score == nil \? 0\.7 : 0\.6\)/);
+  assert.match(carousel, /HomeBagScore\.text/);
   assert.match(carousel, /\.frame\(height: layout\.height, alignment: \.top\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
@@ -2206,6 +2206,68 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   });
   // Nothing typed in the new blocks.
   assert.doesNotMatch(blocks.join('\n'), /TextField|TextEditor|SecureField|searchable/);
+});
+
+// ---- The mockup look: bag screen, brew form, rating and brew list (M2-T56b) ----
+
+test('the bag screen, brew form, rating and brew list use the shared blocks and keep their plain backgrounds', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  const averages = read('Statistics/CoffeeAveragesSection.swift');
+  assert.match(averages, /ThemeChipFlow\(/, 'the method switcher is a row of chips');
+  assert.match(averages, /ThemeChipButton\(/);
+  assert.doesNotMatch(averages, /pickerStyle\(\.menu\)/, 'no menu picker any more');
+  assert.match(averages, /daysSinceRoast/, 'the summary card has the days since roast');
+  const form = read('Brew/BrewFormScreen.swift');
+  assert.match(form, /ThemeBeanFormHeader\(title:/, 'the brew form headers carry the bean glyph');
+  assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
+  assert.match(form, /\.formBackground\(\)/);
+  assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
+  assert.match(read('Rating/RatingScreen.swift'), /\.formBackground\(\)/);
+  const list = read('Brew/BrewListScreen.swift');
+  assert.match(list, /\.cardRow\(\)/, 'a card per brew');
+  assert.match(list, /\.listBackground\(\)/);
+  assert.match(list, /brew-list-delete-confirm/, 'the delete confirmation of M2-T57 stays');
+  assert.match(read('Shelf/ShelfEntryEditorScreen.swift'), /\.formBackground\(\)/);
+  // Nothing typed and no second copy of the chip or header style in these screens.
+  for (const file of ['Statistics/CoffeeAveragesSection.swift', 'Brew/BrewFormScreen.swift', 'Brew/BrewTimerRow.swift', 'Rating/RatingScreen.swift', 'Brew/BrewListScreen.swift', 'Shelf/ShelfEntryEditorScreen.swift', 'BrewPhoto/BrewPhotosSection.swift']) {
+    assert.doesNotMatch(read(file), /TextField|TextEditor|SecureField|searchable/, file);
+  }
+});
+
+test('layout rules at accessibility text sizes: the summary card stacks and wraps, a slider keeps 44 points (M2-T56b; static, the hosting test would be fragile)', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  const averages = read('Statistics/CoffeeAveragesSection.swift');
+  const summary = averages.slice(averages.indexOf('struct CoffeeSummaryRow'), averages.indexOf('struct CoffeeAverageRowView'));
+  assert.match(summary, /dynamicTypeSize\.isAccessibilitySize\s*\n?\s*\? AnyLayout\(VStackLayout/, 'the days row stacks at accessibility sizes');
+  assert.match(summary, /fixedSize\(horizontal: false, vertical: true\)/, 'the texts wrap instead of clipping');
+  assert.match(summary, /\.frame\(minHeight: 44\)/, 'the overall button keeps 44 points');
+  assert.match(summary, /minHeight: 44, alignment: \.leading/, 'the days row keeps 44 points');
+  const rating = read('Rating/RatingScreen.swift');
+  const slider = rating.slice(rating.indexOf('Slider('), rating.indexOf('.accessibilityIdentifier(sliderIdentifier)'));
+  assert.match(slider, /\.frame\(minHeight: 44\)/, 'the slider keeps a 44-point target');
+});
+
+test('the chip and the glyph header blocks: decorative pictures without touches, a chip target of 44 points', () => {
+  const blocks = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeBlocks.swift'), 'utf8');
+  assert.match(blocks, /struct ThemeBeanFormHeader/);
+  assert.match(blocks, /chipMinimumHeight: CGFloat = 44/);
+  assert.match(blocks, /static let chipLineLimit = 2/);
+  assert.match(blocks, /\.accessibilityAddTraits\(isSelected \? \.isSelected : \[\]\)/, 'the chosen chip is the selected trait, not colour alone');
+});
+
+// ---- Review notes of PR #148 (M2-T56b) ----
+
+test('pushed screens without a bar of their own title say .inline (the root no longer sets it for them)', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  for (const file of ['Settings/SettingsScreen.swift', 'Statistics/StatisticsScreen.swift', 'Export/ExportScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'RootView.swift']) {
+    assert.match(read(file), /\.navigationTitle\([^\n]*\)\s*\n\s*\.navigationBarTitleDisplayMode\(\.inline\)/, `${file}: the title is followed by .inline`);
+  }
+});
+
+test('the carousel arrows keep their outline inside the frame (strokeBorder, never stroke)', () => {
+  const source = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8');
+  assert.match(source, /Circle\(\)\.strokeBorder\(Theme\.accent, lineWidth: HomeSceneLayout\.arrowOutline\)/);
+  assert.doesNotMatch(source, /Circle\(\)\.stroke\(/);
 });
 
 // ---- Title screen art (M2-T58) ----

@@ -69,6 +69,7 @@ struct StatisticsScreen: View {
         }
         .listBackground()
         .navigationTitle(Text(L10n.statisticsTitle))
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("statistics")
         .onAppear {
             model.reload()

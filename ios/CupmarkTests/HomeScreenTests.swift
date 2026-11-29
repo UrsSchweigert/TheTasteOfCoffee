@@ -658,6 +658,36 @@ final class HomeSceneLayoutTests: XCTestCase {
         }
     }
 
+    /// M2-T64: the gear's 44 pt row is reserved above the list (an inset), so the scene has no overlap with it
+    /// at any scroll position or text size; the scene's own top inset is 0 and its size is unchanged (at most
+    /// a fifth of the screen on 375 by 667 and 393 by 852; the scene does not depend on the text size).
+    func testTheGearRowIsReservedAndTheSceneHasNoTopInset() {
+        XCTAssertEqual(HomeSceneLayout.carouselTopInset, 0)
+        XCTAssertGreaterThanOrEqual(HomeSceneLayout.gearRowHeight, 44)
+        for (rowWidth, screenHeight) in [(CGFloat(361), CGFloat(852)), (343, 667)] {
+            let layout = HomeSceneLayout(width: rowWidth, screenHeight: screenHeight)
+            XCTAssertLessThanOrEqual(layout.height, 0.20 * screenHeight + 0.001)
+            XCTAssertEqual(layout.tilesTop, 0)
+        }
+    }
+
+    /// M2-T65: the score on a bag is the mean with one decimal in the locale's format, nothing without
+    /// rated brews; the tile's label adds "Overall x".
+    func testTheBagScoreIsOneDecimalInTheLocaleAndNoneWithoutRatedBrews() {
+        let us = Locale(identifier: "en_US")
+        let de = Locale(identifier: "de_DE")
+        XCTAssertEqual(HomeBagScore.text(OverallAverage(mean: 6.94, ratedBrews: 3), locale: us), "6.9")
+        XCTAssertEqual(HomeBagScore.text(OverallAverage(mean: 6.94, ratedBrews: 3), locale: de), "6,9")
+        XCTAssertEqual(HomeBagScore.text(OverallAverage(mean: 5.8, ratedBrews: 3), locale: us), "5.8")
+        XCTAssertEqual(HomeBagScore.text(OverallAverage(mean: 7.0, ratedBrews: 1), locale: us), "7.0")
+        XCTAssertNil(HomeBagScore.text(nil, locale: us), "no rated brew: no score and no placeholder")
+        XCTAssertEqual(HomeBagScore.accessibilityLabel(title: "Kenya", score: nil), "Kenya")
+        let label = HomeBagScore.accessibilityLabel(title: "Kenya", score: "6.9")
+        XCTAssertTrue(label.hasPrefix("Kenya, "), label)
+        XCTAssertTrue(label.contains("6.9"), label)
+        XCTAssertEqual(label, "Kenya, " + L10n.brewListOverall("6.9"))
+    }
+
     func testASizeThatIsNotKnownYetHasNoScene() {
         XCTAssertEqual(HomeSceneLayout(width: 0, screenHeight: 852).scale, 0)
         XCTAssertEqual(HomeSceneLayout(width: 393, screenHeight: 0).scale, 0)

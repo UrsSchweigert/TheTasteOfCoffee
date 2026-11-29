@@ -15,6 +15,7 @@ struct RootView: View {
         RootStack {
             content
                 .navigationTitle(Text(L10n.appTitle))
+                .navigationBarTitleDisplayMode(.inline)
         }
         // A new stack on every account change and on sign-out, so no pushed screen (a shelf
         // entry, the scan flow) of the previous account stays on the path.

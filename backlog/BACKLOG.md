@@ -1203,7 +1203,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
 
 ### M2-T56b Look, part 2: bag screen, brew form, rating and brew list
-- status: todo
+- status: needs-mac-verification (written on Linux, not compiled)
 - owner: ios-engineer
 - depends: M2-T56a
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: bag screen with averages section and method switcher, brew form, rating screen with photos section, brew list)
@@ -1288,7 +1288,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. If the first macOS run fails in a way the log does not explain, start the Fable investigation at once (next-task skill).
 
 ### M2-T62 Trial: run the UI tests on two simulators in parallel
-- status: in-progress
+- status: done (trial reverted: see the outcome)
 - owner: infra-engineer
 - depends: none
 - implements: owner request of 2026-11-29 ("the iOS tests really take forever ... I want both"; the owner lifted "leave CI alone" for this change only). Data: the last green `ios` job took 28 min; the UI step 20 min 42 s, of which the 46 UI tests are 985 s, the simulator and runner start-up 244 s, and every test relaunches the app (5 to 6 s each); the unit tests are 47 s.
@@ -1298,6 +1298,7 @@ Planning notes (planned 2026-11-25):
   - Measured, not guessed: the lead records in the PR (and in this task) the UI step time before (20 min 42 s) and after, the per-class sums, any test that failed or flaked, the runner's CPU count if the log shows it, and whether the two clones start correctly. The trial counts as good when the UI step is at least 25 percent faster and there is no new failure in two consecutive runs (the PR run and the next run on main or a re-run); a flake or a slowdown means it is reverted in a follow-up commit, with the numbers kept in ios/README.md.
   - ios/README.md describes the parallel run, the worker count and the measured numbers.
   - Mac: the `ios` job.
+  - **Outcome (2026-11-29):** the trial ran once (run 46291179369, job 141434949058, head aa595a5) and failed its own rule. The UI step ran 26 min 14 s (the step timeout) and ran 0 of 46 tests: xcodebuild went silent 6 s into the step and no simulator clone was ever created (no booted simulator in either device set, no CupmarkUITests-Runner or testmanagerd). Runner: macos-15-arm64 image 20261123.0558.1, hw.ncpu 3, 7 GiB, Xcode 16.4 (16F6), destination iPhone 16 iOS 26.2. Unit tests passed (1128 tests; the simulator took 2 min 28 s to boot). Step times: checkout 5 s, Available simulators 37 s, Build 1 min 32 s, Unit 5 min 17 s, UI 26 min 14 s, diagnostics 31 s. The same silence after the unit tests happened on a serial run (run 46253630447), so it is a hazard of the image, not proven to be the parallel flags. Serial UI baseline: 19 min 10 s to 22 min 2 s. Decision: the parallel flags are reverted; the runner logging and the improved diagnostics (testing device set, clone loop) stay; guard tests forbid `parallel-testing` in ci.yml. A retry needs the points in ios/README.md. M2-T63 (fewer launches, less scanning) is the better lever.
 
 ### M2-T63 Faster UI tests without losing assertions
 - status: todo
@@ -1311,6 +1312,59 @@ Planning notes (planned 2026-11-25):
   - The one-screen `AccessibilityVoiceOverTests` smoke checks (about 6 to 10 s each, mostly the 5 s launch) are merged into fewer launches where a launch screen can show several screens in turn (or one in-app tour screen in `UITestSupport`), keeping every label and value assertion.
   - A new test or an existing assertion count check shows nothing was dropped (the number of `XCTAssert` calls per class does not go down; the task states the before and after counts).
   - Mac: the `ios` job; the per-class sums are compared in the PR.
+
+### M2-T64 Title screen: pull everything up, less empty space on top
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T60
+- implements: owner device feedback of 2026-11-29 on the title screen after M2-T60 ("title looks almost good now. pull everything up by a bit. there is now too much empty space on top")
+- acceptance:
+  - The empty band above the shelf scene is reduced by about 40 to 50 points on a 393x852 phone, measured and written into `docs/design/title-screen-look.md` (the numbers before and after: status bar, the gear's row, the list's own top padding or section spacing, the scene's top). The whole content moves up; nothing is cut off, nothing overlaps the gear's 44-point target or the status bar, and the first bag and the scan tile stay fully visible.
+  - Find where the space comes from (the top safe-area inset row for the gear, the List's default first-section top padding, `listSectionSpacing`, the scene row's insets, the marble plate padding) and remove it at the source, not with a negative offset that clips. If the gear can sit over the status-bar band or in the same row as another control without covering a tap target, say so; the lesson stands: nothing pinned over the list swallows touches, art images stay decorative with hit-testing off, no clipped outlines.
+  - Layout unit tests for the new top offsets (the scene's top at most N points below the gear row at the default and at the largest text size, and on an iPhone SE height); the UI tests (gear above the content, the scene at most a fifth of the screen, the standing line) keep their assertions and follow the moved elements.
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check (screenshot).
+
+### M2-T65 A score on each bag of the shelf scene
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T64
+- implements: owner request of 2026-11-29 ("also add a score to a bag in the shelf please"; read as: the bags standing on the shelf scene of the title screen show their score; the lead's assumption, to confirm on the device)
+- acceptance:
+  - Each bag tile in the title screen's shelf scene shows the user's own average overall score of that coffee (the same number the shelf cards show as "Overall x", `ShelfAveragesModel` or the model behind M2-T49; no new data, no network, no new route) on the bag's plain label area under the name, e.g. "6,9" in the locale's number format, one decimal; a bag with no rated brews shows no score (no placeholder). The score is the user's own data, so the 5-rater rule of the community aggregates does not apply (invariant 4 concerns aggregates only).
+  - The name and the score fit the label area at the default and at the largest text size (the name scales down and wraps; the score keeps a minimum size) with no clipping; contrast of the score on the label plate pinned in `scripts/check-ios-colours.mjs` (both appearances, at least 4.5:1); the VoiceOver label of the tile includes the score ("Overall 6.9") and keeps its identifier `home-bag-tile`; the tile's tap target and the carousel logic are unchanged.
+  - Tests: a unit test for the score text (rounding, locale, none when unrated) and the tile's accessibility label; a UI test that the seeded bag with rated brews shows its score and the unrated bag shows none, keeping every existing assertion.
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
+
+### M2-T66 A bag can be finished: the contract and the backend
+- status: todo
+- owner: contract-keeper, then backend-engineer
+- depends: M2-T62
+- implements: owner request of 2026-11-29 (current bags on the shelf, finished bags in the shelf section); ADR 0038
+- acceptance:
+  - `contracts/openapi.yaml` (next minor version): a boolean `finished` (optional, default false, never a string) on the shelf entry values in the request and the response; the export column `finished` (x-csv-columns, the description list and the table; the lint keeps the three in step); the drift tests and `npm run check:generated` pass; no vocabulary change.
+  - The backend stores and returns it on create, read, list and replace (`PUT`), keeps the 409 and the other rules of M1-T10 and M1-T11 unchanged, writes it in `GET /export`, and an entry without the field reads as `false`. Unit and DynamoDB Local tests cover each route and the CSV header, and that the nightly aggregates (M3) are unchanged by it.
+  - No AWS resource changes; no secrets. Docs: docs/05 (data model) and docs/04 (F2 shelf) mention the flag.
+
+### M2-T67 A bag can be finished: the app's store, sync and API types
+- status: todo
+- owner: ios-engineer (start it on the stronger model, as it changes the store and sync)
+- depends: M2-T66
+- implements: ADR 0038
+- acceptance:
+  - `scripts/generate-ios-api.mjs` output carries `finished`; the local store gets a schema version for the new optional attribute (default false) with a migration test from the previous schema; the outbox and sync send and pull it with the shelf entry (conflict rules of ADR 0025 unchanged); `AccountStore` has a function that sets it and queues the update.
+  - Unit tests: the migration keeps every item and the outbox; the set function queues one update; a pull of an entry with and without the field; offline set and sync later.
+  - Mac: the `ios` job.
+
+### M2-T68 A bag can be finished: the screens
+- status: todo
+- owner: ios-engineer
+- depends: M2-T67
+- implements: ADR 0038; owner request of 2026-11-29
+- acceptance:
+  - The shelf scene of the title screen shows only the bags that are not finished (after the scan tile); with no current bag it shows the scan tile only (no arrows or dots). The "Dein Regal" list shows all bags: the current ones first, then a group "Finished" / "Aufgebraucht" (dimmed, with the score, the chevron and the same navigation). The brews, averages and personal statistics of a finished bag are unchanged.
+  - The bag screen has a switch "Finished" (identifier, VoiceOver label, 44 pt target); the cards have a swipe action "Mark as finished" / "Put back on the shelf" (a plain tinted button, no row-removal animation); both write through the store function of M2-T67; the carousel selection moves to a valid bag when the selected one is finished.
+  - Strings in en and de; nothing typed; contrast of the dimmed group pinned in `scripts/check-ios-colours.mjs`; unit tests for the split (current, finished, none) and the carousel selection; UI tests (mark finished: the bag leaves the scene and appears under Finished; put it back).
+  - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ## M3 Aggregation
 

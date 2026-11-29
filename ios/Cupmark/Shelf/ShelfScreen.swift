@@ -148,9 +148,9 @@ struct ShelfScreen: View {
             }
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, and the last photos at the bottom of the list.
-            // Settings is the gear at the top right, in a row in the top safe-area inset (there is no
-            // navigation bar on this screen); Statistics is a row in Settings; nothing is pinned over
-            // the list.
+            // Settings is the gear at the top right, in the top safe-area inset (there is no
+            // navigation bar on this screen); Statistics is a row in Settings; the inset's 44 pt
+            // are reserved, so nothing of the list is under it.
             Section {
                 HomeCarouselView(
                     model: carousel,
@@ -161,7 +161,7 @@ struct ShelfScreen: View {
                     fallbackWidth: screenWidth,
                     onScan: { isScanning = true }
                 )
-                .marbleRow(horizontal: 0)
+                .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
             Section {
                 HomeActionsView(cupShot: cupShot, brewBag: brewBag) { id in
@@ -233,7 +233,13 @@ struct ShelfScreen: View {
             }
             photoSection
         }
+        // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
+        // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
+        .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        // M2-T64: takes the list's own first-section gap away (the scene starts right under the gear's
+        // row); the gear's 44 pt row is reserved by the inset below, so nothing is ever under the gear.
+        .contentMargins(.top, 0, for: .scrollContent)
         .safeAreaInset(edge: .top, spacing: 0) {
             titleRow
         }
@@ -360,7 +366,8 @@ struct ShelfScreen: View {
         }
     }
 
-    /// The top row (M2-T60): nothing is drawn on the left, but VoiceOver finds the screen's title first,
+    /// The top row (M2-T60), a reserved 44 pt row in the top safe-area inset (M2-T64: nothing of the list or the
+    /// scene is ever under it). Nothing is drawn on the left, but VoiceOver finds the screen's title first,
     /// as a heading; Settings is a gear alone at the right (M2-T59): a value link, the screen is made
     /// when it opens. Statistics is a row in Settings. The picture takes no touches; the link has the
     /// label and the 44-point target. The gear sits on an espresso plate (the marble's veins would make
@@ -369,6 +376,7 @@ struct ShelfScreen: View {
         HStack(spacing: 0) {
             Color.clear
                 .frame(width: 44, height: 44)
+                .allowsHitTesting(false)
                 .accessibilityElement()
                 .accessibilityLabel(Text(L10n.appTitle))
                 .accessibilityAddTraits(.isHeader)
@@ -392,7 +400,7 @@ struct ShelfScreen: View {
             .accessibilityIdentifier("shelf-settings")
         }
         .padding(.horizontal, 16)
-        .accessibilitySortPriority(1)
+        // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
     }
 
     /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a

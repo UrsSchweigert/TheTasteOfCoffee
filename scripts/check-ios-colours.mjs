@@ -161,6 +161,7 @@ export const PAIRINGS = [
  *   lightest [68,41,28] inside the text zone (pixels 90..610 by 20..160).
  * - pillAmber: TitlePillAmber after `scripts/art/flatten_amber.py`, every opaque pixel (the pill's
  *   darkest edge was 2.4:1 with dark text before it was flattened).
+ * - beanAmber: the opaque pixels of IconBeanAmber, one flat colour; a picture, not text, but held to 4.5:1 too.
  * - bagLabel: the label area of the three bags (pixels 76..208 by 132..288 of 250x340), where the
  *   app writes the bag's name in espresso.
  */
@@ -169,6 +170,8 @@ export const IMAGES = {
   pillDark: { darkest: [48, 26, 16], lightest: [68, 41, 28] },
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
+  // IconBeanAmber (M2-T56b: the glyph in the brew form's section headers, on the header plate): one flat colour.
+  beanAmber: { darkest: [232, 148, 42], lightest: [232, 148, 42] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
@@ -204,8 +207,13 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
+      // The score under a bag's name (HomeCarouselView, M2-T65) is the same Espresso on the same plain label area.
+      out.push({ label: `Espresso bag score on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
     }
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
+    // The bean glyph in the header of a brew form section (ThemeBeanFormHeader, M2-T56b) sits on a disc of
+    // opaque Espresso of its own, not on the translucent plate (amber on that plate over cream is 3.2:1).
+    out.push({ label: `Amber bean glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
     // The header of a form or list section (ThemeFormHeader, M2-T56a): the same plate over the plain
     // backgrounds, which are opaque colour sets, so the plate is the colour mixed with them.
     for (const background of FORM_BACKGROUNDS) {

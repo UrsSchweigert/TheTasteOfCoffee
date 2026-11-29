@@ -48,6 +48,7 @@ struct SettingsScreen: View {
         }
         .listBackground()
         .navigationTitle(Text(L10n.settingsTitle))
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("settings")
         .confirmationDialog(L10n.localDataConfirmTitle, isPresented: $isConfirmingRemoval, titleVisibility: .visible) {
             Button(role: .destructive) {

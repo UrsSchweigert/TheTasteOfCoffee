@@ -44,7 +44,7 @@ struct BrewTimerRow: View {
 
     private func readout(seconds: Int?) -> some View {
         Text(verbatim: BrewTimerFormat.readout(seconds ?? 0, locale: locale))
-            .font(.largeTitle.monospacedDigit())
+            .font(Theme.titleFont(.largeTitle).monospacedDigit())
             .foregroundStyle(seconds == nil ? Theme.textSecondary : Theme.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)

@@ -567,11 +567,8 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkUITests', '-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
   assert.equal(unit['timeout-minutes'], 10);
   assert.equal(ui['timeout-minutes'], 26);
-  // Trial M2-T62: the UI step runs on two simulator clones; the unit step stays serial.
-  assert.match(ui.run, /-parallel-testing-enabled YES/);
-  assert.match(ui.run, /-parallel-testing-worker-count 2\b/);
-  assert.doesNotMatch(unit.run, /parallel-testing/);
-  assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /parallel-testing/);
+  // M2-T62: parallel testing was tried once and reverted (ios/README.md); no step may use it unmeasured.
+  for (const step of ci.jobs.ios.steps) assert.doesNotMatch(step.run ?? '', /parallel-testing/);
   // Every step has its own timeout (the default is 360 minutes), and the budgets fit in the
   // job timeout, so a stuck step times out before the job is cancelled.
   for (const [i, s] of ci.jobs.ios.steps.entries()) {

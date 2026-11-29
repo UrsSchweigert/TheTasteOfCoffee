@@ -76,6 +76,7 @@ struct ExportScreen: View {
         }
         .listBackground()
         .navigationTitle(Text(L10n.exportTitle))
+        .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
             model.discardFile()
         }

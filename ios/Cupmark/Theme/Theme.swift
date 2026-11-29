@@ -187,10 +187,10 @@ extension View {
 
     /// A row of a marble list that has no card of its own: no plate, no separator, no insets
     /// beyond `horizontal`.
-    func marbleRow(horizontal: CGFloat = 16) -> some View {
+    func marbleRow(horizontal: CGFloat = 16, top: CGFloat = 6, bottom: CGFloat = 6) -> some View {
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 6, leading: horizontal, bottom: 6, trailing: horizontal))
+            .listRowInsets(EdgeInsets(top: top, leading: horizontal, bottom: bottom, trailing: horizontal))
     }
 
     /// A plate for cream text that sits on the marble.
