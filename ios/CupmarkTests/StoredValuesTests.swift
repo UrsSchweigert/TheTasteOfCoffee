@@ -55,8 +55,13 @@ final class StoredValuesTests: XCTestCase {
 
     func testAShelfEntryRoundTripsThroughTheAPIType() throws {
         let store = try AccountStore.inMemory()
-        let input = try StoreFixtures.shelfEntryInput()
+        var input = try StoreFixtures.shelfEntryInput()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        // The fixture has no `finished`, as an entry an older build wrote: it reads as false,
+        // and the app sends it as false (M2-T67).
+        XCTAssertNil(input.finished)
+        XCTAssertFalse(entry.finished)
+        input.finished = false
         XCTAssertEqual(try entry.apiInput(), input)
         XCTAssertEqual(entry.purchaseDate, input.purchaseDate)
         XCTAssertEqual(entry.roastDate, input.roastDate)

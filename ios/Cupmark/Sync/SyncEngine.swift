@@ -350,8 +350,10 @@ final class SyncEngine {
                 body: { (entry: StoredShelfEntry) in try entry.apiInput() },
                 list: { try await self.client.allShelfEntries().items },
                 serverID: { (entry: API.ShelfEntry) in entry.shelfEntryId },
-                // A shelf entry: the same bean and the same values.
-                matches: { (candidate: API.ShelfEntry, body: API.ShelfEntryInput) in candidate.values == body },
+                // A shelf entry: the same bean and the same values, an absent `finished` read as
+                // false (M2-T67): the body sent says `false`, a server or an older build's body may
+                // leave it out.
+                matches: { (candidate: API.ShelfEntry, body: API.ShelfEntryInput) in candidate.values.hasSameValues(as: body) },
                 post: { body in try await self.client.createShelfEntry(body) },
                 accept: { (entry: StoredShelfEntry, server: API.ShelfEntry) in entry.apply(server.values) }
             )

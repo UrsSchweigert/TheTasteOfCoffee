@@ -34,3 +34,9 @@ The finished flag stays a plain boolean. The owner wants no additional markings 
 
 - The API returns `finished` as stored: absent stays absent and means false, so a client treats absent as false. A PUT is a full replace, so a client always sends the current value; an older app build that omits it clears the flag when it edits the bag.
 - The export writes an explicit `true` or `false` for every shelf entry.
+
+## Store and sync notes (2026-11-29, M2-T67)
+
+- The app always sends `finished` as a boolean, `false` included, in every create and replace, so what it sends and what the server returns are the same value.
+- The local store's schema version 5 adds `finished` (default false) to the shelf entry; entries of older stores read as not finished.
+- Shelf entry values are compared with an absent `finished` counted as false, in one helper used by the pull and by the adoption match after an unanswered create (ADR 0025). So an entry without the field is not rewritten on every pull, and the entry the app already created is still found. A synced local entry takes a server `true` once; an older build's edit on another device clears the flag on the server, and the app takes that like any other edit made elsewhere.
