@@ -72,3 +72,7 @@ If the pull request was merged and the next task in the queue is unblocked, star
 - the owner says stop.
 
 When you stop, report what is blocking.
+
+## Batching tasks in one pull request (owner, 2026-11-29)
+
+A pull request may carry up to three related tasks (CLAUDE.md, "How work happens"), so one macOS run covers them. Take the next unblocked tasks in queue order and batch them only when they are in one area or touch different files, none needs a human decision, and none changes the store, sync or the contract (those stay alone). Delegate each task to its owner agent, run the `reviewer` over the whole branch (it checks each task's acceptance criteria), update every task's status in the same pull request and list each task id in the body. If the first macOS run fails, fix the whole batch at once; if one task cannot be fixed quickly, take it out of the batch (a new branch from the last good commit, not a rewrite of history) and merge the rest.
