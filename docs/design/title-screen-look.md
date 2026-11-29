@@ -32,6 +32,8 @@ dark) and `MarbleScrim` (`#F4EBDD` light, `#1B120D` dark). Everything else reuse
 | Bottom bar (`ThemeBottomBar`) | `Crema` under `Surface` at 0.88, 28 pt corners, two destinations with a rule between; stacked at accessibility sizes | | |
 | Text on the marble | `TextPrimary` only. `TextSecondary` and accent text only on `Surface` | | |
 
+Bottom inset: the last-photos strip (tiles 72 pt, at most 88, no text) and the bottom bar sit on the opaque `ListBackground` above the list. At accessibility text sizes the strip is left out (the gallery stays in the toolbar) and the bar stacks its two destinations, so the inset is at most about 200 pt and the list keeps its height on a small iPhone.
+
 Reduce Transparency: the marble and the crema are dropped and the opaque `ListBackground` or plate
 shows. Reduce Motion: carousel arrows and the adjustable action change the page without animation.
 Dynamic Type: pills and bars switch from side by side to stacked at accessibility sizes, labels wrap,

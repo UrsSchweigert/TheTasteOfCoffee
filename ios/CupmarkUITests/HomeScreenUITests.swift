@@ -69,8 +69,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
     }
 
-    /// A bag tile opens the same entry screen as its card (the tile is a button in a list row that
-    /// pushes with `navigationDestination(item:)`).
+    /// A bag tile opens the same entry screen as its card (a value link in the carousel).
     @MainActor
     func testABagTileOpensTheBagScreen() throws {
         let app = requireShelf()
@@ -104,31 +103,15 @@ final class HomeScreenUITests: XCTestCase {
     @MainActor
     func testTheLastPhotoTilesOpenTheViewer() throws {
         let app = requireShelf()
-        // Whatever element type SwiftUI picks for a button in a list row (as the gallery tests do).
+        // Whatever element type SwiftUI picks for a link (as the gallery tests do).
         let tiles = app.descendants(matching: .any).matching(identifier: "home-recent-photo")
         let first = tiles.firstMatch
-        let list = app.collectionViews.firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 10), "the shelf list did not appear")
 
-        // 1. Does the photo row exist at all? Scroll the list itself (not the app) until it does
-        // or the list stops moving; this tells a missing row from a scrolling problem.
-        var stalls = 0
-        for _ in 0..<12 where !first.exists && stalls < 2 {
-            let before = UITestKit.fingerprint(app)
-            list.swipeUp()
-            stalls = UITestKit.fingerprint(app) == before ? stalls + 1 : 0
-        }
-        XCTAssertTrue(first.exists, "the photo row does not exist (the list ended or stalled); the shelf tree:\n\(Self.treeSummary(app))")
-
-        // 2. It exists: bring it into view above the bottom bar. `isHittable` is not asked: XCUITest
-        // reports it false for buttons that sit several to a list row, whether or not a tap lands,
-        // so what is proved is where the tile is (inside the window, above the bar) and that a tap
-        // at its centre opens the viewer (step 3).
+        // The strip sits above the bottom bar, outside the list: it exists at once and must be
+        // inside the window and above the bar.
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the photo strip does not exist; the shelf tree:\n\(Self.treeSummary(app))")
         let window = app.windows.firstMatch.frame
         let bar = app.buttons["shelf-settings"]
-        for _ in 0..<6 where !(first.frame.minY >= 0 && first.frame.maxY <= bar.frame.minY) {
-            list.swipeUp()
-        }
         XCTAssertTrue(
             window.contains(first.frame) && first.frame.maxY <= bar.frame.minY,
             "the photo tile is not above the bottom bar (tile \(first.frame), bar \(bar.frame), window \(window)); the shelf tree:\n\(Self.treeSummary(app))"
@@ -136,7 +119,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
         XCTAssertTrue(label.contains(" bag, "), "the tile is labelled with method, bag and date: \(label)")
-        // 3. A tap at the tile's centre (a coordinate tap does not need `isHittable`).
+        // A tap at the tile's centre.
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let viewer = UITestKit.element("gallery-viewer-photo", in: app)
         XCTAssertTrue(viewer.waitForExistence(timeout: 10), "tapping the photo tile did not open the viewer; the shelf tree:\n\(Self.treeSummary(app))")

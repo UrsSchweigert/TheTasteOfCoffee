@@ -198,11 +198,13 @@ struct HomeActionsView: View {
 /// bottom safe-area inset), in a horizontal scroll view, so a tile is an ordinary `NavigationLink`
 /// to the viewer's value route (`BrewPhotoRoute`, registered at the stack root like the gallery's
 /// own cells) and never shares a list row with other buttons: buttons in a list row did not take
-/// the tap in the macOS run. A tile is 72 points scaled with the text, so it is a 44-point target
-/// at every size; its label is the gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
+/// the tap in the macOS run. A tile is 72 points (at most 88), so it is a 44-point target at every
+/// size; `ShelfScreen` leaves the strip out at accessibility text sizes; its label is the gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
 struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 72
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 72
+    /// The tiles hold no text, so growing them with the text adds nothing: 72 points, at most 88.
+    private var side: CGFloat { min(scaledSide, 88) }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {

@@ -19,7 +19,6 @@ struct HomeCarouselView: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     let onScan: () -> Void
-    let onOpenBag: (UUID) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 136
 
@@ -107,13 +106,14 @@ struct HomeCarouselView: View {
             .accessibilityIdentifier("shelf-scan")
         case .bag(let id):
             let title = rows.first { $0.id == id }?.bean.title(vocabulary: vocabulary, language: language) ?? ""
-            Button {
-                onOpenBag(id)
-            } label: {
+            // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
+            // plain so it takes no tint and no chevron; inside the scroll view of the carousel it
+            // does not take the list row's tap.
+            NavigationLink(value: ShelfEntryRoute(localID: id)) {
                 bagTile(title: title)
                     .minimumTapTarget()
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityHint(Text(L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
