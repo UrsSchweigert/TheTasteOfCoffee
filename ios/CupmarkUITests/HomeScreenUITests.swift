@@ -222,22 +222,17 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertLessThan(scan.frame.minX, bag.frame.minX, "the scan tile is first")
         // The scan tile and the bag stand on the same line (the same bottom, within a few points).
         XCTAssertEqual(scan.frame.maxY, bag.frame.maxY, accuracy: 4)
-        // The standing line: the bags start at the top of the scene (the scan tile is lower, so the
-        // bag's top is the scene's top) and the bag's base is about 6 px of art above the front lip's
-        // top, i.e. the bag is not sunk behind the lip. The scene is 384 px of art high, so a bag
-        // (340 px) is 340/384 of it: the scene's top is the bag's top, its bottom
-        // bag.height * 384 / 340 further down.
+        // The standing line. The bags start at the top of the scene (the scan tile is lower), the scene
+        // is 384 px of art high and a bag 340 px, so the scene's bottom is the bag's top plus
+        // bag.height * 384 / 340. The controls row (the arrows and the page dots) starts 8 pt under the
+        // scene, directly: if the scroll view centred the tiles (the bug: 22 px of art, about 7 pt, too
+        // low) the derived bottom would be 7 pt too low and this fails; the tolerance is under that.
+        // (The bag's own frame cannot check itself: both ends of it come from the same frame.)
         let sceneHeight = bag.frame.height * 384.0 / 340.0
-        let scale = bag.frame.height / 340.0
         let sceneBottom = bag.frame.minY + sceneHeight
-        // The shelf's front lip ends the scene; its top is 50 px of art above the bottom.
-        let lipTop = sceneBottom - 50 * scale
-        XCTAssertEqual(bag.frame.maxY, lipTop + 6 * scale, accuracy: 3 * scale + 2, "the bag's base is 6 px of art under the front lip's top")
-        // The first carousel row starts at the scene's top: the tiles are not centred lower.
         let pages = UITestKit.element("home-carousel-pages", in: app)
-        if pages.exists {
-            XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 12, "the controls follow the scene directly")
-        }
+        XCTAssertTrue(pages.waitForExistence(timeout: 10), "the seeded shelf shows the page dots")
+        XCTAssertEqual(pages.frame.minY, sceneBottom + 8, accuracy: 2, "the controls follow the scene directly: the bags start at its top")
     }
 
     /// M2-T59: the photo section has its header and the gallery link, which opens the gallery (the icon

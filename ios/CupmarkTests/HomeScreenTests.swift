@@ -501,7 +501,7 @@ final class HomeSceneLayoutTests: XCTestCase {
             let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
             XCTAssertEqual(layout.tilesTop, 0)
             let bagBottom = layout.tilesTop + layout.bagHeight
-            XCTAssertEqual(bagBottom - layout.shelfFrontTop, CGFloat(Scene.bagBase - (Scene.backHeight - Scene.frontTop)) * layout.scale, accuracy: 0.001)
+            XCTAssertEqual(bagBottom - layout.shelfFrontTop, CGFloat(Scene.bagBase - Scene.frontTop) * layout.scale, accuracy: 0.001)
             XCTAssertEqual(bagBottom - layout.shelfFrontTop, 6 * layout.scale, accuracy: 0.001, "6 px of the bag's foot are behind the front lip")
         }
     }
