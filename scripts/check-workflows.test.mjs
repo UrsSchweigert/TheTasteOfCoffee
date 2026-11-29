@@ -560,13 +560,23 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   const ui = stepOf('ios', 'UI tests');
   for (const step of [unit, ui]) {
     assert.match(step.run, /xcodebuild test-without-building/);
+    // M2-T69: both run under the stall watchdog, which retries only a stall, never a failure.
+    assert.match(step.run, /scripts\/ci\/xcodebuild-watchdog\.sh" \d+ 2 -- \\\n\s*xcodebuild test-without-building/);
+    assert.equal(step.env.WATCHDOG_RECOVER, 'xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true');
     assert.match(step.run, /-test-timeouts-enabled YES/);
     assert.match(step.run, /set -euo pipefail/);
   }
   assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests']);
   assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkUITests', '-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
-  assert.equal(unit['timeout-minutes'], 10);
-  assert.equal(ui['timeout-minutes'], 26);
+  assert.match(unit.run, /xcodebuild-watchdog\.sh" 300 2 --/);
+  assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
+  // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.
+  assert.match(ui.run, /-maximum-test-execution-time-allowance 300\b/);
+  // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6 of 16; UI 7 + about 22 of 34).
+  assert.equal(unit['timeout-minutes'], 16);
+  assert.equal(ui['timeout-minutes'], 34);
+  // M2-T69: the simulator is pinned to the newest iOS 18.x of the image, not `latest`.
+  assert.equal(ci.jobs.ios.env.SIMULATOR_DESTINATION, 'platform=iOS Simulator,name=iPhone 16,OS=18.6');
   // M2-T62: parallel testing was tried once and reverted (ios/README.md); no step may use it unmeasured.
   for (const step of ci.jobs.ios.steps) assert.doesNotMatch(step.run ?? '', /parallel-testing/);
   // Every step has its own timeout (the default is 360 minutes), and the budgets fit in the
@@ -576,8 +586,13 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  assert.equal(budget, 60);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 60);
+  // 2 + 2 + 2 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // takes about half of this; the room is for one watchdog retry in each test step.
+  assert.equal(budget, 74);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 74);
+  // The watchdog script and its tests are in the ios path filter and run in the contracts job.
+  assert.ok(IOS_PATHS.includes('scripts/ci/'));
+  assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/xcodebuild-watchdog\.test\.mjs/.test(st.run ?? '')));
   // The build step skips nothing: the class is still compiled, so ios-audits.yml can run it.
   assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /-skip-testing|-only-testing/);
   const diag = stepOf('ios', 'Diagnostics after a failed test step');

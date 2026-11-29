@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 45
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
-      SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=latest
+      SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=18.6
       DERIVED_DATA: ${{ github.workspace }}/ios/DerivedData
     defaults:
       run:

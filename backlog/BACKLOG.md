@@ -921,7 +921,7 @@ Planning notes (planned 2026-11-25):
   - Open items are marked `TODO` in the page and listed in M2-T39: operator name and address, contact email, publication date, TestFlight link, governing law and Impressum.
 
 ### M2-T39 Publish the companion page at derschweigert/cupmark
-- status: blocked (needs the owner)
+- status: done (2026-11-29: the owner marked it done; the page is up at https://www.derschweigert.de/cupmark and the owner completes the TODOs, the lawyer review and the App Store Connect URL in a separate offline work stream, outside this repo)
 - owner: human
 - needs: human. The page lives on the owner's existing DerSchweigert site, which this repo must not touch (CLAUDE.md invariant 9: no change to any resource this repo did not create, no new Route 53 zone). So the owner copies `site/` into the DerSchweigert site themselves, from their own checkout, and deploys it there.
 - depends: M2-T38
@@ -933,7 +933,7 @@ Planning notes (planned 2026-11-25):
   - When M4 adds the paid tier, its terms are added to the page first.
 
 ### M2-T40 Back from a brew's rating shows an empty screen with a warning triangle
-- status: needs-mac-verification (found on a device by the owner; the fix and its UI test first run in the `ios` job)
+- status: done (the owner verified the fix on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T20
 - acceptance: the brew list is pushed and the rating is pushed with destinations registered at the stack root; back from a rating shows the brew list; a UI test covers it; no other pushed destination registers a value destination inside a pushed view.
@@ -1167,7 +1167,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until the run is green and the per-class sums are compared with the estimates above.
 
 ### M2-T55 The mockup look: shared look and the title screen
-- status: needs-mac-verification (reviewer approved in round 3; the first macOS `ios` run and the owner's device check are pending)
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T54
 - implements: owner request of 2026-11-27 ("I made a mockup of the title screen; design the screens the app has to match the mockup"); extends the coffee look of M2-T41 (ADR 0032)
@@ -1181,7 +1181,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes. Also check on a device (the owner) and attach screenshots to the pull request. Serialize with other iOS pull requests.
 
 ### M2-T56 The mockup look on the other screens
-- status: in-progress (owner said go on, 2026-11-29, while the T59 device check is pending)
+- status: needs-mac-verification (T56a, T56b and T56c are merged; T56a and T56b are verified by the owner, T56c awaits the device check)
 - owner: ios-engineer
 - depends: M2-T59 (the shared look and its art come from T55, T58 and T59)
 - implements: owner request of 2026-11-27 (every screen of the app matches the mockup look)
@@ -1190,7 +1190,7 @@ Planning notes (planned 2026-11-25):
 - standing rules for every sub-task (the same as M2-T55 and M2-T59): text on marble only on `marblePlate()` or a solid `Espresso` bar; contrast of every new pairing measured by `scripts/check-ios-colours.mjs` (4.5:1, both appearances, worst pixel) and rerun; Dynamic Type up to the accessibility sizes without clipping; VoiceOver labels and order; Reduce Motion and Reduce Transparency; 44-point targets; strings only through the catalogue, en and de; nothing typed; pictures are `Image(decorative:)` with `.allowsHitTesting(false)` and a button around one has an explicit `.contentShape` (ios/README.md, "Lesson (macOS runs 1 to 7)"); every existing identifier, route and behaviour stays, and a UI test follows a moved element and keeps its assertion. Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text. Open Food Facts text stays verbatim.
 
 ### M2-T56a Look, part 1: shared blocks, onboarding, sign-in, lookup and scanner states
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T59
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` ("Every screen and what changes", rows: not configured and vocabulary error, sign in, onboarding and consent, scanner, lookup/confirm/bean detail, bean entry, label photo)
@@ -1203,7 +1203,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
 
 ### M2-T56b Look, part 2: bag screen, brew form, rating and brew list
-- status: needs-mac-verification (written on Linux, not compiled)
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T56a
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: bag screen with averages section and method switcher, brew form, rating screen with photos section, brew list)
@@ -1216,7 +1216,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
 
 ### M2-T60 Title screen: no title bar, Cup Shot picks the brew after the photo, arrow circles not clipped
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T59
 - implements: owner device feedback of 2026-11-29 on M2-T59 (screenshot); `docs/design/title-screen-look.md`, `ios/README.md` (Title screen)
@@ -1229,7 +1229,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
 
 ### M2-T56c Look, part 3: recipes, gallery, viewer, statistics, settings and sync issues
-- status: needs-mac-verification (done in code on Linux; nothing compiled or run; the `ios` job on macOS is the first compile and test)
+- status: needs-mac-verification (merged in #150; the macOS `ios` job passed on the first run; the owner's device check is pending)
 - owner: ios-engineer
 - depends: M2-T56b
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: recipes, starting points and recipe detail, photo gallery, photo viewer, statistics, settings with export, account deletion and local data, sync issues and pending beans)
@@ -1241,7 +1241,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request; M2-T56 becomes `done` with this one. Serialize with other iOS pull requests.
 
 ### M2-T57 Bug: a brew cannot be deleted from the app
-- status: needs-mac-verification (merged in #145; the macOS `ios` run passed, including the two new UI tests; the owner's device check is pending)
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T55
 - implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
@@ -1253,7 +1253,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
 
 ### M2-T58 Title screen art: marble, shelf, bags and button textures (generated with fal.ai)
-- status: needs-mac-verification (merged in #146; the macOS run passed, including the first build of the catalogue and ThemeArtTests; the owner judges the look on a device once T59 uses it; the fal.ai licence terms are open, D17)
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - needs: human
 - depends: none
@@ -1272,7 +1272,7 @@ Planning notes (planned 2026-11-25):
   - The art is judged by the owner on a device; the task is `needs-mac-verification` for the catalogue to build, and `done` when the owner accepts the look.
 
 ### M2-T59 Title screen rework after the device test
-- status: needs-mac-verification (reviewer round pending; the first macOS `ios` run and the owner's device check are pending)
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T58, M2-T57
 - implements: owner device feedback of 2026-11-29 on M2-T55; `docs/design/title-screen-look.md` (update it)
@@ -1314,7 +1314,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; the per-class sums are compared in the PR.
 
 ### M2-T64 Title screen: pull everything up, less empty space on top
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T60
 - implements: owner device feedback of 2026-11-29 on the title screen after M2-T60 ("title looks almost good now. pull everything up by a bit. there is now too much empty space on top")
@@ -1325,7 +1325,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check (screenshot).
 
 ### M2-T65 A score on each bag of the shelf scene
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-29)
 - owner: ios-engineer
 - depends: M2-T64
 - implements: owner request of 2026-11-29 ("also add a score to a bag in the shelf please"; read as: the bags standing on the shelf scene of the title screen show their score; the lead's assumption, to confirm on the device)
@@ -1388,6 +1388,40 @@ Planning notes (planned 2026-11-25):
   - New bags join at the front or the back (decide in the ADR; the default for a newly scanned bag is the front, because the user is about to brew it). Finished bags (M2-T68) leave the order and return at the end when put back.
   - Tests: store tests for order changes, new bags and finished bags; sync tests if the field is synced; a UI test that dragging or the move action changes which bag Add Brew opens with. Layout of the carousel and the "standing on the shelf" scene unchanged.
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
+### M2-T69 Pin the CI simulator to iOS 18.6 and add a stall watchdog
+- status: needs-mac-verification
+- owner: infra-engineer
+- depends: M2-T62
+- implements: owner request of 2026-11-29 (the owner lifted "leave CI alone" for this change only); the stalls after the unit tests in runs 46253630447 and 46291179369, both on iOS 26.2 (`OS=latest`)
+- acceptance:
+  - `SIMULATOR_DESTINATION` in `ci.yml` (and `ios-audits.yml`, which a test keeps equal) is `platform=iOS Simulator,name=iPhone 16,OS=18.6`: the newest 18.x of runner image macos-15 20261123 (Xcode 16.4); iOS 17 is the app minimum. The first run on 18.6 is a trial: the UI layout checks were verified on 26.2; if one fails on layout, investigate, do not revert blindly.
+  - `scripts/ci/xcodebuild-watchdog.sh <silence-seconds> <max-attempts> -- <command...>` kills a command that prints nothing for the silence window (whole process group), runs `WATCHDOG_RECOVER`, retries up to the attempt limit, then exits 1; a command that ends on its own returns its own code with no retry. Tests with fake commands in `scripts/ci/xcodebuild-watchdog.test.mjs`, run in the `contracts` job; `scripts/ci/` is in the `ios` path filter.
+  - `Unit tests` runs under it with 300 s and 2 attempts (step timeout 16), `UI tests` with 360 s and 2 attempts (step timeout 34); the job timeout is the sum, 74. `scripts/check-workflows.test.mjs` follows. ios/README.md describes the watchdog and how to read its log lines.
+  - Mac: the `ios` job; `needs-mac-verification`. Neither the script on macOS bash 3.2 nor the pinned simulator could be tried on Linux.
+
+### M2-T72 Lock the app to dark mode
+- status: todo
+- owner: ios-engineer
+- depends: M2-T69
+- implements: owner device feedback of 2026-11-29 ("i just turned light mode on... the boxes are very light. can you lock the app to permanently be in dark mode?"). A product decision without cloud cost, taken by the lead (ADR 0014): the app is dark in both system appearances.
+- acceptance:
+  - The app always renders in its dark appearance, whatever the system setting: `UIUserInterfaceStyle = Dark` in the app's Info.plist (so the status bar, system sheets, pickers, keyboards, alerts, the share sheet and the launch screen follow) and, as a belt and braces, `.preferredColorScheme(.dark)` at the root. Not offered as a setting. Short ADR (next number): why, what it costs (the light values of the colour sets are no longer shown; they stay in the catalogue as the fallback of the colour sets, so a later light mode needs no art or contrast work, and `scripts/check-ios-colours.mjs` keeps checking both).
+  - Everything that reads `colorScheme` (scan icon choice in `HomeCarouselView`, the Sign in with Apple button colours) is checked: with the scheme always dark the code paths still look right; no dead light-only branch is added.
+  - Tests: a static test that Info.plist has `UIUserInterfaceStyle` = `Dark` and the root applies `.preferredColorScheme(.dark)`; the UI tests run as before (they already run in the simulator's default appearance, check that none assumes light); `docs/design/title-screen-look.md` and ios/README.md updated (the appearance rule; the light values of the colour sets are fallback only).
+  - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check with the phone set to Light and to Dark (the screens, the keyboard-free pickers, the share sheet for export, the Sign in with Apple sheet, the status bar).
+
+### M2-T73 Nearby roasters and coffee shops (MapKit, free tier)
+- status: todo
+- owner: contract-keeper (the radius vocabulary), then ios-engineer
+- depends: M2-T68
+- implements: owner request of 2026-11-29 (nearby roasters within 50 km and coffee shops within 1 km, both radii configurable in Settings; MapKit, free tier); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
+- acceptance:
+  - A new published vocabulary version with two closed pick lists of radii (roasters 10, 25, 50, 100 km, default 50; coffee shops 250 m, 500 m, 1 km, 2 km, default 1 km); labels in en and de in the catalogue; two pickers in Settings (ids, no typed number); the choice is stored on the device only. contract-keeper first; never an edit of a published version; `scripts/check-no-free-text.sh` passes.
+  - No separate screen (owner, 2026-11-29): the nearby places are two horizontally scrolling strips of tiles (film strips) on the title screen, in their own section directly above the shelf section ("Dein Regal", all bags): the roasters in the top strip, the coffee shops in the strip below it, each sorted by distance, each with a small heading (vocabulary label, en and de). Location is asked "when in use" once at startup (owner, 2026-11-29): the first time the title screen is shown after sign-in and onboarding, so the app is never blocked behind the prompt and the prompt comes with the explanation text (`NSLocationWhenInUseUsageDescription`, en and de); iOS remembers the answer, so the app asks only that once and reads the saved authorisation status afterwards. Allowed: the strips load straight away, with no button. Refused or not determined later: one tile with a button ("Show places near me", en and de) that explains and links to the system Settings (iOS shows the system prompt only once; after a refusal only Settings can change it); no nagging; no background location. A switch in Settings hides the section (the lead's recommendation, no typed text).
+  - The search runs through `MKLocalSearch` on the device behind a protocol (a fake in tests): cafés with `MKPointOfInterestCategory.cafe` within the coffee shop radius; roasters with a fixed natural-language phrase per language (app-side constants, not typed by the user) within the roaster radius, results sorted by distance, at most the number MapKit returns; results are shown, never stored, cached or sent to any server (Apple's terms; invariant 1: no place string in the API).
+  - Tiles in the app's own look (cards with the generic generated art per kind, name, address, distance, a tap opens the place in Apple Maps), each tile at least 44 pt, the strip scrolls horizontally inside the list row without taking the vertical scroll (lesson: nothing pinned over the list, images decorative with hit-testing off, no clipped outlines; scroll before asserting in UI tests); the title screen keeps its layout (the gear row, the shelf scene, the pills) and the UI tests that measure the gap on top and the scene height keep their assertions; no "Sponsored" label and no logos; nothing affects any rating or ranking. VoiceOver labels; 44 pt targets; contrast pairings pinned; an empty state; a state while searching; an error state (offline, throttled).
+  - Privacy: the privacy policy text, the App Privacy answers (location used on the device for the search, not collected by Cupmark: the lawyer confirms) and the privacy manifest are updated; the companion page's "no location" claim is changed (the owner's offline stream is told in the task's report).
+  - Tests: unit tests for the radius ids, the search with the fake (order, limits, empty, error, denied), the distance text; UI test with the fake location and the fake search; Mac: the `ios` job, `needs-mac-verification`, then the owner's device check of the real results (roaster quality over a large radius is judged there: if thin, the owner decides whether OpenStreetMap through the backend, option B, is worth its cost).
 
 ## M3 Aggregation
 
@@ -1672,6 +1706,17 @@ Owner requests for M4 (2026-11-27), both show the community's numbers to someone
 1. **Bag screen** (the "Packung" screen reached by tapping a bag on the shelf): the community markers on the rating sliders (the second marker of M2-T48) and the community averages are shown there **before the user has rated or brewed anything**, not only after. The M2-T48 rule "shown after the user has set their own score, so it does not anchor the rating" needs a decision for the rating form itself (the owner's wish is for the bag screen; whether the rating form keeps the after-own-score rule is open).
 2. **Confirm-a-bag screen** (the screen where the user confirms a looked-up or described bean before it goes on the shelf): show the bean's community rating there (overall mean and the number of raters, per the 5-rater rule).
 Both read only what `readAggregate` already serves (rounded means and spreads, at least 5 distinct raters per part, up to about a day old); a bean with fewer than 5 raters shows "not enough ratings yet", never a number. Open decisions for M4 planning, taken with docs/08-monetization-strategy.md: (a) are these free or paid? The current M4 scope has free users see the community overall only for beans they rated; showing it before rating is the strongest "what to expect" feature and may be the better paid hook, or the better free hook for the give-to-get loop; (b) does an unverified bean get community numbers (a user-added bean has no operator check); (c) the confirm screen runs before the bean exists on the shelf, so it needs the aggregate read by bean id (a paid or free route, as decided in (a)).
+
+Owner request for M4 (2026-11-29): **roasters and coffee shops near the user, from OpenStreetMap, until the operator's curated roaster catalogue exists.** Roasters within 50 km, coffee shops within 1 km, shown to the user; the user is asked for the location permission. Status: needs the owner's choice among the options below (it changes the privacy policy, the App Privacy answers and the privacy manifest, ADR 0039 and the placements section of docs/08, and it sends a place to a third party). Not built before an ADR.
+- **What collides:** the app has never used location (privacy text, companion page); a user's position sent to a third party service (invariant 7 forbids third-party SDKs that send data; an HTTP query is not an SDK, but it is data to a third party and needs the owner's explicit yes); OpenStreetMap is ODbL (attribution, share-alike on a derived database, like Open Food Facts, D5); the public Overpass and Nominatim servers have fair-use limits and are not meant for an app's every user request; place names from OSM are strings that no user typed (response-only display data, like the Open Food Facts name, ADR 0005: allowed, never stored as a user's own string).
+- **Options (lead recommends B):**
+  - A. The app asks Overpass directly. No backend, no cost, but the user's IP and position go straight to a third party and the public server's limits apply to every user. Not recommended.
+  - B. A backend function `cupmark-<stage>-places` (Lambda, pay per use) takes a rounded position (numbers, about 500 m cells computed on the device so the exact position never leaves the phone) and a kind (roaster or coffee shop, a vocabulary id), asks Overpass in Germany (EU) and caches the answer per cell in the existing table with a TTL (a week), so many users share one query. No position is logged or stored beyond the cell key; the response is names, kind and a coordinate, display only; ODbL attribution on the screen. Cost: a few cents a month at the sizes of docs/06, no fixed fee; the public server's fair use is respected by the cache; if it ever is not enough, a self-hosted extract is an ADR with a cost estimate (invariant 5).
+  - C. Apple's MapKit (a first-party framework, `MKLocalSearch` with point-of-interest categories): no backend, no cost, no ODbL, the position goes to Apple as for every map app, but it is not OpenStreetMap and the results are Apple's.
+- **Both radii are settings (owner, 2026-11-29):** Settings has two pick lists, the roaster radius (default 50 km) and the coffee shop radius (default 1 km). No typed number (invariant 1): closed lists of ids in the vocabulary (a new published vocabulary version, never an edit of one; contract-keeper first), for example roasters 10, 25, 50, 100 km and coffee shops 250 m, 500 m, 1, 2 km; the choice is stored on the device and is a request parameter only as a vocabulary id. The largest values are the cap of the query size and the cache cell design in option B, so they are limited on purpose; the owner can ask for more steps.
+- **Always:** the permission "when in use" only, asked when the user opens the nearby screen (never at launch); no background location; the screen works with the permission denied (an explanation, no nagging); the privacy policy, the App Privacy answers and the privacy manifest say what is collected; a coffee shop within 1 km and a roaster within 50 km as the owner asked; the list never affects a rating or a ranking and is not a placement (docs/08) unless the owner decides so.
+- **Decisions:** all taken: option C, free tier, radii in Settings. Nothing is sent to a Cupmark server.
+- **Owner decision, updated (2026-11-29, later): option C (MapKit); the nearby list is part of the FREE tier** (it costs nothing: no backend, no data of ours). This replaces the earlier "paid, with the first month free" in this entry: points (4) and (5) below no longer apply (no paywall, no entitlement, no dependency on M4), so it can be built now as task M2-T73. Earlier text, kept for the limits:  Consequences and limits found by the lead: (1) no backend, no cloud cost, no OSM licence terms, no position leaves the phone for a Cupmark server; the App Privacy answers stay "location not collected" if the position is used only on the device for the search (the lawyer and the manifest check confirm); `NSLocationWhenInUseUsageDescription` is a required string in the Info.plist. (2) MapKit has a cafe category (`MKPointOfInterestCategory.cafe`) but no roaster category: roasters need a natural-language search ("coffee roaster", a fixed app-side phrase per language, not typed by the user) and its quality in a 50 km region must be tried on a device before the task is accepted; a search returns a limited number of results (about 25) and Apple may throttle an app; so a 50 km list can be thin and the radius setting may reach less than promised. (3) Apple's terms limit storing map data: results are shown, never stored or cached, and never sent to the Cupmark backend (so no place is ever in the API: invariant 1). (4) The paywall is enforced on the device only, because the data comes from Apple: the entitlement (subscribed, or the first-month trial from the backend, ADR 0039) is read from StoreKit and the account; a determined user could bypass it, which is accepted for a list of public places. (5) It can only ship together with the paid tier (M4: StoreKit, the trial); it is built after M4's entitlement exists, not before. (6) UI tests cannot use a real position: the search and the location are behind a protocol with a fixed fake in tests; the owner's device check judges the real results.
 
 Note, to explore at M4 planning (owner, 2026-11-27): agent-driven ways to engage (1) the places where potential users meet (coffee communities, forums, social groups, events, home-brewing and specialty-coffee spaces) and (2) roasters (the supply side of the bean catalogue and a possible revenue line). Explore means a research task first, not a build: what agents could do, which channels exist, what is allowed by each platform's rules and by the invariants (no third-party SDKs, no data leaves the EU, nothing posted or sent in the owner's name without the owner's approval), and what it would cost. The result is a short document and, if worthwhile, tasks.
 

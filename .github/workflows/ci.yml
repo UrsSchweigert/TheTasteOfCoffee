@@ -71,6 +71,7 @@ jobs:
             scripts/check-ios-strings.mjs
             scripts/check-ios-accessibility.mjs
             scripts/check-ios-colours.mjs
+            scripts/ci/
             .github/workflows/ci.yml
         # GitHub runs this with bash -eo pipefail; every check that may fail is
         # an `if` condition, so a failed git command falls through to ios=true.
@@ -213,6 +214,8 @@ jobs:
         run: node --test scripts/docs-rebuild.test.mjs
       - name: Nightly checks tests
         run: node --test scripts/nightly-checks.test.mjs
+      - name: Xcodebuild watchdog tests
+        run: node --test scripts/ci/xcodebuild-watchdog.test.mjs
 
   # Builds the app and runs its unit tests and, from M2-T33, its UI tests
   # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
@@ -233,12 +236,23 @@ jobs:
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
-    # unit 10 + UI 26 + diagnostics 3 = 60, so a step timeout always fires (and the
-    # diagnostics run) before this job timeout does.
-    timeout-minutes: 60
+    # unit 16 + UI 34 + diagnostics 3 = 74, so a step timeout always fires (and the
+    # diagnostics run) before this job timeout does. The unit and UI steps each allow
+    # one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so their
+    # timeouts hold a stall at the START of the step plus a full second run (UI: 7 min of
+    # silence + about 22 min run, in 34; a stall late in the step would not fit, and then the
+    # step timeout ends it). The step timeout cannot reach the watchdog's separate process
+    # group; the runner's process-tree kill at the end of the step does. macOS minutes are paid per minute,
+    # but the extra budget is spent only on runs that stall.
+    timeout-minutes: 74
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
-      SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=latest
+      # Pinned to the newest iOS 18.x of the runner image (iOS 17 is the app minimum, Xcode
+      # 16.4 matches the 18.x SDK). `OS=latest` was iOS 26.2 when two runs stalled after the
+      # unit tests (46253630447, 46291179369). Trial: the UI layout checks were verified on
+      # 26.2 and may behave differently on 18.6. If the first run on 18.6 fails on layout,
+      # investigate; do not revert blindly.
+      SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=18.6
       DERIVED_DATA: ${{ github.workspace }}/ios/DerivedData
     defaults:
       run:
@@ -283,12 +297,19 @@ jobs:
       # A hung test fails after its per-test allowance (xcodebuild rounds the
       # allowances up to whole minutes). The allowances apply only once a test is
       # running: a runner or simulator that never starts (run 46253630447: 37 minutes
-      # of silence after the unit tests) is stopped by the step timeout instead. The
-      # diagnostics step then prints the simulator and process state.
+      # of silence after the unit tests) is stopped by the watchdog first (below), and by the step timeout as the last resort. The
+      # diagnostics step then prints the simulator and process state. From M2-T69 the
+      # watchdog (scripts/ci/xcodebuild-watchdog.sh) stops such a stall after 300 s (unit)
+      # or 420 s (UI) of silence, resets the simulator service and runs the step once more;
+      # the log then shows `watchdog:` lines (ios/README.md says how to read them).
       - name: Unit tests
-        timeout-minutes: 10
+        timeout-minutes: 16
+        env:
+          WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # Silence of 300 s: kill, reset the simulator service, retry once. A test failure is not retried.
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
           xcodebuild test-without-building \
             -project Cupmark.xcodeproj \
             -scheme Cupmark \
@@ -301,12 +322,17 @@ jobs:
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
       # Serial on purpose: a parallel trial (M2-T62, two clones) stalled and was reverted,
-      # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit stays 26, so a
-      # stall still fails before the diagnostics step and the job timeout (sum above).
+      # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit is 34 (one stall
+      # of 6 minutes plus a full second run), so a stall still fails before the diagnostics
+      # step and the job timeout (sum above).
       - name: UI tests
-        timeout-minutes: 26
+        timeout-minutes: 34
+        env:
+          WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # Silence of 420 s: the longest single test may take 300 s, so 420 s of silence is a stall, not a slow test.
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 420 2 -- \
           xcodebuild test-without-building \
             -project Cupmark.xcodeproj \
             -scheme Cupmark \

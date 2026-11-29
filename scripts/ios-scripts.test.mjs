@@ -2461,12 +2461,14 @@ test('the art README states the rights and the open licence check, and scripts/a
   for (const model of ['fal-ai/flux-pro/kontext', 'fal-ai/flux/dev', 'fal-ai/imageutils/rembg']) {
     assert.ok(readme.includes(model), model);
   }
-  assert.match(readme, /NOT\s+been\s+verified/, 'states that the licence terms are not verified');
+  // 2026-11-29: the owner stated the art allows commercial use; the project did not verify the terms.
+  assert.match(readme, /owner stated on 2026-11-29/, 'records the owner statement');
+  assert.match(readme, /NOT\s+verified the commercial-use terms/, 'states that the project did not verify the terms');
   assert.match(readme, /No real person is\s+depicted/);
   assert.match(readme, /no image contains text/);
   assert.doesNotMatch(readme, /free to use|royalty-free|fully licensed|cleared for/i, 'claims no rights');
   const questions = readFileSync(join(repoRoot, 'docs/07-open-questions.md'), 'utf8');
-  assert.match(questions, /\| D17 \|[^\n]*\*\*Open, owner action/);
+  assert.match(questions, /\| D17 \|[^\n]*\*\*Answered 2026-11-29 \(owner statement\)/);
 
   const directory = join(repoRoot, 'scripts/art');
   const files = readdirSync(directory);
