@@ -1167,7 +1167,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until the run is green and the per-class sums are compared with the estimates above.
 
 ### M2-T55 The mockup look: shared look and the title screen
-- status: in-progress
+- status: needs-mac-verification (reviewer approved in round 3; the first macOS `ios` run and the owner's device check are pending)
 - owner: ios-engineer
 - depends: M2-T54
 - implements: owner request of 2026-11-27 ("I made a mockup of the title screen; design the screens the app has to match the mockup"); extends the coffee look of M2-T41 (ADR 0032)
