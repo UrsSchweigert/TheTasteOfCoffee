@@ -1191,7 +1191,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
 
 ### M2-T57 Bug: a brew cannot be deleted from the app
-- status: needs-mac-verification (reviewer round pending; the first macOS `ios` run and the owner's device check are pending)
+- status: needs-mac-verification (merged in #145; the macOS `ios` run passed, including the two new UI tests; the owner's device check is pending)
 - owner: ios-engineer
 - depends: M2-T55
 - implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
@@ -1203,7 +1203,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
 
 ### M2-T58 Title screen art: marble, shelf, bags and button textures (generated with fal.ai)
-- status: blocked (needs the owner: a fal.ai API key for this environment, and approval of the small spend; see below)
+- status: needs-mac-verification (the catalogue and the new Swift compile first in the macOS `ios` job; the owner judges the look on a device; the fal.ai licence terms are open, D17)
 - owner: ios-engineer
 - needs: human
 - depends: none
