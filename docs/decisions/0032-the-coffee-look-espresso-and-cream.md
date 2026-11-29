@@ -23,6 +23,7 @@ The app uses the default system look: grey grouped forms, a blue accent. The own
    | `TextSecondary` | `#5E4B3C` | `#BFAE9C` | captions, footers, hints |
    | `SwipeAction` | `#6B4428` | `#8A5A36` | background of a swipe action; the system draws its label in white |
    | `SwipeActionSecondary` | `#5E4B3C` | `#6B5645` | background of a second swipe action next to the first |
+   | `SwipeActionDestructive` | `#B3261E` | `#B3382E` | background of a delete swipe action (a plain button, not a destructive role: the list must not animate the row out before the confirmation); added for M2-T57 |
    | `ErrorText` | `#A3261A` | `#FF9B8F` | error and failure text and its icon (the system red is 3.0 to 3.4:1 on cream); the destructive button role keeps the system red |
    | `AverageMarker` | `#005C66` | `#5FD0C8` | the marker of the user's average on a rating slider and its number (M2-T48): a teal diamond, distinct in hue and shape from the espresso thumb and track; drawn beside the track on the row, so its contrast is against the row, not the track |
 
@@ -42,6 +43,7 @@ The app uses the default system look: grey grouped forms, a blue accent. The own
    | `OnAccent` on `AccentColor` | 8.20 | 9.52 |
    | white on `SwipeAction` | 8.46 | 5.84 |
    | white on `SwipeActionSecondary` | 8.24 | 6.90 |
+   | white on `SwipeActionDestructive` | 6.54 | 5.96 |
    | `ErrorText` on `FormBackground` | 6.24 | 9.08 |
    | `ErrorText` on `ListBackground` | 6.51 | 8.84 |
    | `ErrorText` on `Surface` | 7.14 | 7.97 |

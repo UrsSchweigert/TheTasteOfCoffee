@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "ErrorText", "AverageMarker", "MarbleTint", "MarbleScrim"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "MarbleTint", "MarbleScrim"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -77,6 +77,7 @@ final class ThemeColourTests: XCTestCase {
         // The system draws a swipe action's label in white.
         ("White", "SwipeAction"),
         ("White", "SwipeActionSecondary"),
+        ("White", "SwipeActionDestructive"),
         ("ErrorText", "FormBackground"),
         ("ErrorText", "ListBackground"),
         ("ErrorText", "Surface"),
@@ -174,6 +175,7 @@ final class ThemeColourTests: XCTestCase {
             "TextSecondary": ("5E4B3C", "BFAE9C"),
             "SwipeAction": ("6B4428", "8A5A36"),
             "SwipeActionSecondary": ("5E4B3C", "6B5645"),
+            "SwipeActionDestructive": ("B3261E", "B3382E"),
             "ErrorText": ("A3261A", "FF9B8F"),
             "AverageMarker": ("005C66", "5FD0C8"),
             // The marble look (M2-T55).

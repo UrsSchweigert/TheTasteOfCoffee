@@ -566,9 +566,13 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests']);
   assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkUITests', '-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
   assert.equal(unit['timeout-minutes'], 10);
-  assert.equal(ui['timeout-minutes'], 28);
-  // The step budgets fit in the job timeout, so a stuck step times out before the job is cancelled.
-  const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + (s['timeout-minutes'] ?? 1), 0);
+  assert.equal(ui['timeout-minutes'], 26);
+  // Every step has its own timeout (the default is 360 minutes), and the budgets fit in the
+  // job timeout, so a stuck step times out before the job is cancelled.
+  for (const [i, s] of ci.jobs.ios.steps.entries()) {
+    assert.ok(Number.isInteger(s['timeout-minutes']) && s['timeout-minutes'] > 0, `ios step ${i} (${s.name ?? s.uses}) has no timeout-minutes`);
+  }
+  const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
   // The build step skips nothing: the class is still compiled, so ios-audits.yml can run it.
   assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /-skip-testing|-only-testing/);

@@ -269,8 +269,10 @@ final class AveragesInContextUITests: XCTestCase {
     /// named `title`. `confirmIdentifier` is the confirm button's own identifier (nil for Cancel).
     /// The lookup order: the identifier (may not survive inside a system dialog), then the sheet,
     /// alert or popover, then the LAST hittable button with the title that is not the delete
-    /// button behind the dialog (`rating-delete`, `brew-list-delete`, or the swipe action with
-    /// the same label): the dialog is presented above, so it comes last.
+    /// button behind the dialog. The `behind` exclusion is keyed on identifiers, and identifiers
+    /// do not survive on swipe-action buttons, so the swipe button is probably not excluded by
+    /// it. What picks the dialog button is the "last hittable" order: the dialog is presented
+    /// above, so it comes last. A wrong pick fails an assertion afterwards; it does not pass silently.
     @MainActor
     private func confirmationButton(_ title: String, confirmIdentifier: String? = nil, in app: XCUIApplication) -> XCUIElement? {
         guard waitForConfirmation(in: app) else {

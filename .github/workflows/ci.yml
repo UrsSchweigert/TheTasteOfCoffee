@@ -231,8 +231,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
-    # Step budgets: setup 3 + build 15 + unit 10 + UI 28 + diagnostics 3 = 59, so the
-    # step timeouts fire (and the diagnostics run) before this job timeout does.
+    # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
+    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
+    # unit 10 + UI 26 + diagnostics 3 = 60, so a step timeout always fires (and the
+    # diagnostics run) before this job timeout does.
     timeout-minutes: 60
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
@@ -243,9 +245,11 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: Select Xcode
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           if [ ! -d "$XCODE_APP" ]; then
@@ -256,6 +260,7 @@ jobs:
           sudo xcode-select --switch "$XCODE_APP"
           xcodebuild -version
       - name: Available simulators
+        timeout-minutes: 2
         run: xcrun simctl list devices available
       - name: Build for testing
         timeout-minutes: 15
@@ -268,10 +273,12 @@ jobs:
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
-      # Two steps with their own step timeouts, so a stall fails fast and says where:
-      # a hang in the simulator or the test runner costs at most the step's budget
-      # (a cancelled run once sat silent for 37 minutes until the job timeout).
-      # xcodebuild's per-test allowances are rounded up to whole minutes.
+      # Two steps with their own step timeouts, so a failure says where it happened.
+      # A hung test fails after its per-test allowance (xcodebuild rounds the
+      # allowances up to whole minutes). The allowances apply only once a test is
+      # running: a runner or simulator that never starts (run 46253630447: 37 minutes
+      # of silence after the unit tests) is stopped by the step timeout instead. The
+      # diagnostics step then prints the simulator and process state.
       - name: Unit tests
         timeout-minutes: 10
         run: |
@@ -288,7 +295,7 @@ jobs:
             -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
       - name: UI tests
-        timeout-minutes: 28
+        timeout-minutes: 26
         run: |
           set -euo pipefail
           xcodebuild test-without-building \

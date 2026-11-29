@@ -74,7 +74,7 @@ struct BrewListScreen: View {
                                 Image(systemName: "trash")
                             }
                         }
-                        .tint(Theme.swipeActionSecondary)
+                        .tint(Theme.swipeActionDestructive)
                         .accessibilityIdentifier("brew-list-delete")
                     }
                 }

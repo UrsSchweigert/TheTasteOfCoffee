@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'ErrorText', 'AverageMarker', 'MarbleTint', 'MarbleScrim'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'MarbleTint', 'MarbleScrim'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -133,6 +133,7 @@ export const PAIRINGS = [
   // The system draws a swipe action's label in white.
   ['White', 'SwipeAction', { light: 8.46, dark: 5.84 }],
   ['White', 'SwipeActionSecondary', { light: 8.24, dark: 6.9 }],
+  ['White', 'SwipeActionDestructive', { light: 6.54, dark: 5.96 }],
   ['ErrorText', 'FormBackground', { light: 6.24, dark: 9.08 }],
   ['ErrorText', 'ListBackground', { light: 6.51, dark: 8.84 }],
   ['ErrorText', 'Surface', { light: 7.14, dark: 7.97 }],
