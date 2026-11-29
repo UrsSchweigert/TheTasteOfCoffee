@@ -83,17 +83,9 @@ struct RootView: View {
             }
             .listBackground()
         case .failed:
-            ContentUnavailableView {
-                Label {
-                    Text(L10n.rootVocabularyErrorTitle)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                        .accessibilityHidden(true)
-                }
-            } description: {
+            ThemeMessageCard(systemImage: "exclamationmark.triangle", title: L10n.rootVocabularyErrorTitle) {
                 Text(L10n.rootVocabularyErrorMessage)
             }
-            .screenBackground()
         }
     }
 }

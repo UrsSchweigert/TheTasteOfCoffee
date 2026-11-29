@@ -116,77 +116,43 @@ struct LookupFallbackView: View {
     var onKeepForLater: (@MainActor () -> Void)? = nil
 
     var body: some View {
-        // Scrolls at the largest text sizes instead of cutting off the message (M2-T33).
-        FitsOrScrolls {
-            fallback
-        }
-    }
-
-    private var fallback: some View {
-        ContentUnavailableView {
-            Label {
-                Text(LookupFallbackView.title(for: reason))
-            } icon: {
-                Image(systemName: LookupFallbackView.symbol(for: reason))
-                    .accessibilityHidden(true)
-            }
-        } description: {
+        // A card on the marble that scrolls at the largest text sizes (M2-T33, M2-T56a).
+        ThemeMessageCard(
+            systemImage: LookupFallbackView.symbol(for: reason),
+            title: LookupFallbackView.title(for: reason)
+        ) {
             Text(LookupFallbackView.message(for: reason))
         } actions: {
             if let onKeepForLater {
                 Button {
                     onKeepForLater()
                 } label: {
-                    Label {
-                        Text(L10n.lookupKeepForLater)
-                    } icon: {
-                        Image(systemName: "tray.and.arrow.down")
-                            .accessibilityHidden(true)
-                    }
+                    ThemePillLabel(kind: .amber, title: L10n.lookupKeepForLater)
                 }
-                .buttonStyle(.prominent)
-                .controlSize(.large)
+                .buttonStyle(.titlePill(.amber))
                 .accessibilityHint(Text(L10n.lookupKeepForLaterHint))
                 .accessibilityIdentifier("lookup-keep-for-later")
             }
-            if onKeepForLater == nil {
-                pickListButton
-                    .buttonStyle(.prominent)
-                    .controlSize(.large)
-            } else {
-                pickListButton
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-            }
+            pickListButton(kind: onKeepForLater == nil ? .amber : .dark)
             if reason.allowsRetry {
                 Button {
                     onRetry()
                 } label: {
-                    Label {
-                        Text(L10n.lookupRetry)
-                    } icon: {
-                        Image(systemName: "arrow.clockwise")
-                            .accessibilityHidden(true)
-                    }
-                    .minimumTapTarget()
+                    ThemePillLabel(kind: .dark, title: L10n.lookupRetry)
                 }
+                .buttonStyle(.titlePill(.dark))
                 .accessibilityIdentifier("lookup-retry")
             }
         }
-        .screenBackground()
     }
 
-    private var pickListButton: some View {
+    private func pickListButton(kind: TitlePillKind) -> some View {
         Button {
             onPickListEntry()
         } label: {
-            Label {
-                Text(L10n.scannerPickListEntry)
-            } icon: {
-                Image(systemName: "list.bullet")
-                    .accessibilityHidden(true)
-            }
+            ThemePillLabel(kind: kind, title: L10n.scannerPickListEntry)
         }
+        .buttonStyle(.titlePill(kind))
         .accessibilityIdentifier("lookup-pick-list")
     }
 
@@ -229,22 +195,8 @@ struct PendingBeanView: View {
     let barcode: CanonicalBarcode
 
     var body: some View {
-        // Scrolls at the largest text sizes instead of cutting off the message (M2-T33).
-        FitsOrScrolls {
-            pending
-        }
-        .accessibilityIdentifier("lookup-pending")
-    }
-
-    private var pending: some View {
-        ContentUnavailableView {
-            Label {
-                Text(L10n.lookupPendingTitle)
-            } icon: {
-                Image(systemName: "clock.arrow.circlepath")
-                    .accessibilityHidden(true)
-            }
-        } description: {
+        // A card on the marble that scrolls at the largest text sizes (M2-T33, M2-T56a).
+        ThemeMessageCard(systemImage: "clock.arrow.circlepath", title: L10n.lookupPendingTitle) {
             VStack(spacing: 8) {
                 Text(L10n.lookupPendingMessage)
                 // Digits only, checked by CanonicalBarcode; not translatable text.
@@ -254,7 +206,7 @@ struct PendingBeanView: View {
                     .accessibilityValue(Text(verbatim: barcode.digits))
             }
         }
-        .screenBackground()
+        .accessibilityIdentifier("lookup-pending")
     }
 }
 

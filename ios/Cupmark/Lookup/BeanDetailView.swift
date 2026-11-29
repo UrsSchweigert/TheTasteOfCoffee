@@ -36,6 +36,7 @@ struct BeanDetailView: View {
 
     var body: some View {
         List {
+            // The bean's card: its verified state first (M2-T56a).
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Label {
@@ -52,7 +53,7 @@ struct BeanDetailView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bean-verified-state")
             }
-            .surfaceRow()
+            .cardRow()
 
             if let product = bean.openFoodFacts {
                 OpenFoodFactsSection(product: product, loadImage: loadImage)
@@ -80,8 +81,7 @@ struct BeanDetailView: View {
                     }
                 }
             } header: {
-                Text(L10n.beanAttributesHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.beanAttributesHeader)
             }
             .surfaceRow()
 

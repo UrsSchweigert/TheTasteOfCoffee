@@ -8,37 +8,46 @@ import SwiftUI
 /// account's store and outbox stay on the device (ADR 0025).
 struct SignInAgainView: View {
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text(L10n.signInAgainTitle)
-            } icon: {
-                Image(systemName: "person.crop.circle.badge.exclamationmark")
-                    .accessibilityHidden(true)
-            }
-        } description: {
+        ThemeMessageCard(systemImage: "person.crop.circle.badge.exclamationmark", title: L10n.signInAgainTitle) {
             Text(L10n.signInAgainMessage)
         } actions: {
-            SignInAgainButton()
+            SignInAgainButton(isPill: true)
         }
-        .screenBackground()
         .accessibilityIdentifier("sign-in-again")
     }
 }
 
-/// The button of `SignInAgainView`, also for forms that show the message in a section.
+/// The button of `SignInAgainView`, also for forms that show the message in a section. On the
+/// message card (`isPill`) it is the amber title pill; in a form it keeps the accent button.
 struct SignInAgainButton: View {
+    var isPill = false
     @Environment(AuthModel.self) private var auth: AuthModel?
 
     var body: some View {
-        Button {
-            Task {
-                await auth?.signOut(reason: .signInRequired)
+        if isPill {
+            Button {
+                signIn()
+            } label: {
+                ThemePillLabel(kind: .amber, title: L10n.signInAgainButton)
             }
-        } label: {
-            Text(L10n.signInAgainButton)
+            .buttonStyle(.titlePill(.amber))
+            .disabled(auth == nil)
+            .accessibilityIdentifier("sign-in-again-button")
+        } else {
+            Button {
+                signIn()
+            } label: {
+                Text(L10n.signInAgainButton)
+            }
+            .buttonStyle(.prominent)
+            .disabled(auth == nil)
+            .accessibilityIdentifier("sign-in-again-button")
         }
-        .buttonStyle(.prominent)
-        .disabled(auth == nil)
-        .accessibilityIdentifier("sign-in-again-button")
+    }
+
+    private func signIn() {
+        Task {
+            await auth?.signOut(reason: .signInRequired)
+        }
     }
 }

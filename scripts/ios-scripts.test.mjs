@@ -2153,6 +2153,31 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(themeSource, /\.lineLimit\(TitlePillMetrics\.lineLimit\)/);
 });
 
+// ---- The mockup look on the other screens (M2-T56a) ----
+
+test('the restyled screens use the shared blocks: no second copy of a style, no bare ContentUnavailableView', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  for (const file of ['Configuration/NotConfiguredView.swift', 'Auth/SignInAgainView.swift', 'Scanner/ScannerScreen.swift', 'Lookup/LookupScreen.swift', 'BeanEntry/BeanEntryScreen.swift']) {
+    assert.doesNotMatch(read(file), /ContentUnavailableView/, `${file}: a state is a ThemeMessageCard`);
+  }
+  assert.doesNotMatch(read('RootView.swift'), /ContentUnavailableView/);
+  for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'BeanEntry/BeanEntryScreen.swift', 'LabelPhoto/LabelPhotoSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
+    assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: section headers use the header style`);
+  }
+  for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
+    assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
+    assert.match(read(file), /ThemeBeanBadge\(\)/, `${file} has the bean glyph header`);
+  }
+  // The bean glyph and the pill icons are pictures: decorative, no touches.
+  const blocks = read('Theme/ThemeBlocks.swift').split('\n');
+  blocks.forEach((line, index) => {
+    if (!/Image\(decorative:/.test(line)) return;
+    assert.match(blocks.slice(index, index + 14).join('\n'), /\.allowsHitTesting\(false\)/, `ThemeBlocks.swift:${index + 1}`);
+  });
+  // Nothing typed in the new blocks.
+  assert.doesNotMatch(blocks.join('\n'), /TextField|TextEditor|SecureField|searchable/);
+});
+
 // ---- Title screen art (M2-T58) ----
 
 const ART_SETS = {

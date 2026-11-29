@@ -1190,7 +1190,7 @@ Planning notes (planned 2026-11-25):
 - standing rules for every sub-task (the same as M2-T55 and M2-T59): text on marble only on `marblePlate()` or a solid `Espresso` bar; contrast of every new pairing measured by `scripts/check-ios-colours.mjs` (4.5:1, both appearances, worst pixel) and rerun; Dynamic Type up to the accessibility sizes without clipping; VoiceOver labels and order; Reduce Motion and Reduce Transparency; 44-point targets; strings only through the catalogue, en and de; nothing typed; pictures are `Image(decorative:)` with `.allowsHitTesting(false)` and a button around one has an explicit `.contentShape` (ios/README.md, "Lesson (macOS runs 1 to 7)"); every existing identifier, route and behaviour stays, and a UI test follows a moved element and keeps its assertion. Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text. Open Food Facts text stays verbatim.
 
 ### M2-T56a Look, part 1: shared blocks, onboarding, sign-in, lookup and scanner states
-- status: in-progress
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T59
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` ("Every screen and what changes", rows: not configured and vocabulary error, sign in, onboarding and consent, scanner, lookup/confirm/bean detail, bean entry, label photo)

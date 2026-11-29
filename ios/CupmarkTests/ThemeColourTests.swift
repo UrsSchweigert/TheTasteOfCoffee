@@ -253,6 +253,29 @@ final class ThemeColourTests: XCTestCase {
         XCTAssertEqual(Theme.marblePlateOpacity, 0.75, "the opacity the numbers above were checked with")
     }
 
+    /// The header of a form or list section (`ThemeFormHeader`, M2-T56a): the espresso plate over the plain
+    /// backgrounds (form, list, card), with the opacity `Theme` really uses and opaque.
+    func testCreamOnTheHeaderPlateOverThePlainBackgroundsPasses() throws {
+        let sets = try Self.loadAll()
+        for appearance in Appearance.allCases {
+            guard let cream = sets["Cream"]?[appearance], let espresso = sets["Espresso"]?[appearance] else {
+                return XCTFail("a colour set has no \(appearance) value")
+            }
+            for name in ["FormBackground", "ListBackground", "Surface"] {
+                guard let background = sets[name]?[appearance] else {
+                    return XCTFail("\(name) has no \(appearance) value")
+                }
+                let opacity = Theme.marblePlateOpacity
+                let plate = RGB(
+                    red: espresso.red * opacity + background.red * (1 - opacity),
+                    green: espresso.green * opacity + background.green * (1 - opacity),
+                    blue: espresso.blue * opacity + background.blue * (1 - opacity)
+                )
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "cream on the header plate over \(name) (\(appearance))")
+            }
+        }
+    }
+
     /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
     /// the check is able to see it.
     func testTheUnflattenedAmberPillWouldHaveFailed() throws {

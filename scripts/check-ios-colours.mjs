@@ -170,6 +170,8 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
 };
+/** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
+export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
 /** The opacities `Theme.swift` declares, by constant name. */
 export const OPACITY_NAMES = ['marblePlateOpacity'];
 
@@ -202,6 +204,14 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
     }
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
+    // The header of a form or list section (ThemeFormHeader, M2-T56a): the same plate over the plain
+    // backgrounds, which are opaque colour sets, so the plate is the colour mixed with them.
+    for (const background of FORM_BACKGROUNDS) {
+      out.push({
+        label: `Cream on the header plate over ${background} (${mode})`,
+        ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], sets[background][mode], opacities.marblePlateOpacity)),
+      });
+    }
   }
   return out;
 }

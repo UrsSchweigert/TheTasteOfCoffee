@@ -29,8 +29,7 @@ struct LabelPhotoUploadSection: View {
                 }
                 footerContent
             } header: {
-                Text(L10n.labelPhotoUploadsHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.labelPhotoUploadsHeader)
             } footer: {
                 Text(L10n.labelPhotoUploadsFooter)
                     .secondaryText()
@@ -74,13 +73,9 @@ struct LabelPhotoUploadSection: View {
                     retakeID = nil
                     isCapturing = true
                 } label: {
-                    Label {
-                        Text(model.photos.isEmpty ? L10n.labelPhotoTake : L10n.labelPhotoAddAnother)
-                    } icon: {
-                        Image(systemName: "camera")
-                            .accessibilityHidden(true)
-                    }
+                    ThemePillLabel(kind: .dark, title: model.photos.isEmpty ? L10n.labelPhotoTake : L10n.labelPhotoAddAnother)
                 }
+                .buttonStyle(.titlePill(.dark))
                 .accessibilityIdentifier("label-photo-add")
             case .permissionDenied:
                 permissionDenied
@@ -207,13 +202,9 @@ struct LabelPhotoUploadSection: View {
                 guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                 openURL(url)
             } label: {
-                Label {
-                    Text(L10n.scannerOpenSettings)
-                } icon: {
-                    Image(systemName: "gear")
-                        .accessibilityHidden(true)
-                }
+                ThemePillLabel(kind: .dark, title: L10n.scannerOpenSettings)
             }
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("label-photo-settings")
         }
     }

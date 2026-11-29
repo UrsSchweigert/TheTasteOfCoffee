@@ -49,6 +49,13 @@ Colour sets added in M2-T59 (opaque, the same value in light and dark): `Cream` 
 | Bag tile | bag art with the name in `Espresso` on the label area (fractions of the bag in `Theme.Art.Scene`), `lineLimit(4)`, `minimumScaleFactor(0.7)` | |
 | Scan tile | `Surface` card, `TextPrimary` label centred under a small icon (at most 40 % of the tile's width) | |
 | Arrows | 44 pt `Surface` circles with an accent hairline | |
+| Message card (`ThemeMessageCard`, M2-T56a) | a full-screen state on the marble: symbol (`Accent`), title (rounded `title2`, `TextPrimary`), message (`TextSecondary`) and the buttons, as one `themeCard()` at most 520 pt wide, padded 20 pt; scrolls (`FitsOrScrolls`) at large text | the card, not the marble, carries the text |
+| Marble screen (`marbleScreen()`) | `marbleBackground()` and a solid `ListBackground` navigation bar | title and back button never sit on the veins; the bar keeps the system's tint |
+| Bean glyph header (`ThemeBeanBadge`) | `IconBeanAmber` 56 pt (at most 96 pt) on a `marblePlate(28)` | decorative; sign in and onboarding |
+| Pill label (`ThemePillLabel`) | `TitlePillLabel` with an optional icon and an optional spinner (`showsProgress`), the same two-line, 60 % rule | amber for the main action of a screen, dark for the others |
+| Form header (`ThemeFormHeader`) | `ThemeSectionHeader` with `textCase(nil)`, in a `Section` header of a form or list that stays plain | cream on the plate over the plain background (contrast below) |
+| Card panel (`themeCardPanel()`) | `themeCard()` with 20 pt padding | a step of onboarding, the sign-in |
+| Chip (`themeChip(isSelected:)`) | `Surface` capsule, accent hairline at 35 % (2 pt and full accent when chosen), at least 44 pt high; the caller sets the text colour | added for M2-T56b and c, unused in M2-T56a |
 | Text on the marble | cream on a plate or the bar only; never on the bare marble (its veins reach 2.3:1 with cream). `TextSecondary` and accent text only on `Surface` | |
 
 Reduce Transparency: the marble becomes flat `Espresso` and the plates opaque. Reduce Motion: carousel arrows and the adjustable action change the page without animation. Dynamic Type: pills stack and headers stack at accessibility sizes, labels wrap and scale down, the photo strip becomes a vertical list, the scene itself keeps its size (it is limited to a fifth of the screen); the scan icon scales up to 40 % of the tile. Targets: 44 pt or more everywhere.
@@ -64,8 +71,11 @@ Text sits on pictures, so the check uses the most extreme pixel of each (measure
 | `Espresso` on `TitlePillAmber` (every opaque pixel, after flattening) | 5.2 |
 | `Espresso` on a bag label (the three label areas) | 9.9 |
 | `Cream` on `Espresso` (bar, opaque plate) | 13.5 |
+| `Cream` on the header plate over `FormBackground` (`Espresso` at 0.75) | 6.4 light, 13.8 dark |
+| `Cream` on the header plate over `ListBackground` | 6.3 light, 13.7 dark |
+| `Cream` on the header plate over `Surface` | 6.0 light, 13.3 dark |
 
-The amber pill as generated was 2.4:1 with `Espresso` on its darkest edge pixel (3.3:1 in the text zone), which fails 4.5:1. `scripts/art/flatten_amber.py` blends each pixel 50 % towards a lighter amber (`#FABE5A`), keeping the alpha, and the flattened PNG is the catalogue image: still an amber pill with a softer shading. All other pairings are those of ADR 0032 (`Surface` cards).
+The amber pill as generated was 2.4:1 with `Espresso` on its darkest edge pixel (3.3:1 in the text zone), which fails 4.5:1. `scripts/art/flatten_amber.py` blends each pixel 50 % towards a lighter amber (`#FABE5A`), keeping the alpha, and the flattened PNG is the catalogue image: still an amber pill with a softer shading. All other pairings are those of ADR 0032 (`Surface` cards). M2-T56a adds no other pairing: the text of a message card and of the sign-in and onboarding cards is `TextPrimary`, `TextSecondary`, `Accent` and `ErrorText` on `Surface` (15.8, 8.0, 8.2 and 7.1 light; 13.5, 7.5, 8.4 and 8.0 dark), the labels of the pills are the pairings above, the step counter of onboarding is cream on the marble plate (8.7), and the bars of the screens are solid `ListBackground` with the system's title and the accent.
 
 ## Pills: drawing
 
@@ -85,7 +95,7 @@ and the art icons instead of SF Symbols where the set has one. Pictures are `Ima
 
 | Screen | Source | Change |
 | --- | --- | --- |
-| Not configured, vocabulary error | `Configuration/`, `RootView` | marble behind the message, card for the text |
+| Not configured, vocabulary error | `Configuration/`, `RootView` | marble behind the message, card for the text (M2-T56a) |
 | Sign in, sign in again | `Auth/` | marble, pill for the main action (Apple's own button unchanged) |
 | Onboarding and consent | `Onboarding/` | marble header with bean glyph, card per step, pill "continue" |
 | Scanner | `Scanner/` | camera stays full screen; fallback and denied-access states on marble with cards and pills |
@@ -102,6 +112,15 @@ and the art icons instead of SF Symbols where the set has one. Pictures are `Ima
 | Statistics | `Statistics/` | cards per block on `listBackground`; charts keep their colours |
 | Settings, export, account deletion, local data | `Settings/`, `Export/`, `AccountDeletion/` | plain form; header style; destructive actions keep the system red; Settings now starts with the Statistics row (M2-T59, done) |
 | Sync issues, pending beans | `Shelf/SyncIssuesScreen`, `PendingBeansScreen` | cards; pills for the actions |
+
+M2-T56a covers the rows from "Not configured" to "Label photo" (the first seven); M2-T56b and
+M2-T56c the rest. Their states: not configured, vocabulary error, sign in again, the scanner's
+fallback and denied states, a lookup that found nothing and the pending bean are `ThemeMessageCard`s
+with pills; sign in and onboarding are a bean glyph header over a card on the marble; the confirm
+form, the bean detail, the bean entry form and the label photo sections keep their plain
+background and take `ThemeFormHeader`, pills for Confirm, Reject, Save and the camera buttons, and
+`cardRow()` for the bean's verified state. The camera itself, the progress states and the bottom
+"Add to Shelf" bar are unchanged.
 
 Standing rules for each: strings only through the catalogue (en and de), no typed input, existing
 identifiers and routes unchanged, contrast recomputed by the scripts, VoiceOver order top to bottom,

@@ -56,38 +56,19 @@ struct ScannerScreen: View {
         case .scanning:
             scanning
         case .unavailable(let reason):
-            // Scrolls at the largest text sizes instead of cutting off the message (M2-T33).
-            FitsOrScrolls {
-                ContentUnavailableView {
-                    Label {
-                        Text(Self.title(for: reason))
-                    } icon: {
-                        Image(systemName: "camera.fill")
-                            .accessibilityHidden(true)
-                    }
-                } description: {
-                    Text(Self.message(for: reason))
-                } actions: {
-                    pickListButton
-                        .buttonStyle(.prominent)
-                        .controlSize(.large)
-                    settingsButton
-                }
-                .screenBackground()
+            // A card on the marble; it scrolls at the largest text sizes instead of cutting off
+            // the message (M2-T33, M2-T56a).
+            ThemeMessageCard(systemImage: "camera.fill", title: Self.title(for: reason)) {
+                Text(Self.message(for: reason))
+            } actions: {
+                pickListPill
+                settingsPill
             }
         case .scanned(let barcode):
-            ContentUnavailableView {
-                Label {
-                    Text(L10n.scannerScannedTitle)
-                } icon: {
-                    Image(systemName: "checkmark.circle")
-                        .accessibilityHidden(true)
-                }
-            } description: {
+            ThemeMessageCard(systemImage: "checkmark.circle", title: L10n.scannerScannedTitle) {
                 // Digits only, checked by CanonicalBarcode; not translatable text.
                 Text(verbatim: barcode.digits)
             }
-            .screenBackground()
         }
     }
 
@@ -113,6 +94,7 @@ struct ScannerScreen: View {
         }
     }
 
+    /// The pick-list entry, used in the camera's bar (bordered) and in the fallback card (pill).
     private var pickListButton: some View {
         Button {
             onPickListEntry()
@@ -127,19 +109,26 @@ struct ScannerScreen: View {
         .accessibilityIdentifier("scanner-pick-list")
     }
 
-    private var settingsButton: some View {
+    /// The fallback's main action: the amber pill.
+    private var pickListPill: some View {
+        Button {
+            onPickListEntry()
+        } label: {
+            ThemePillLabel(kind: .amber, title: L10n.scannerPickListEntry)
+        }
+        .buttonStyle(.titlePill(.amber))
+        .accessibilityIdentifier("scanner-pick-list")
+    }
+
+    private var settingsPill: some View {
         Button {
             guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
             openURL(url)
         } label: {
-            Label {
-                Text(L10n.scannerOpenSettings)
-            } icon: {
-                Image(systemName: "gear")
-                    .accessibilityHidden(true)
-            }
-            .minimumTapTarget()
+            ThemePillLabel(kind: .dark, title: L10n.scannerOpenSettings)
         }
+        .buttonStyle(.titlePill(.dark))
+        .accessibilityIdentifier("scanner-open-settings")
     }
 
     private static func title(for reason: ScannerUnavailableReason) -> LocalizedStringKey {
