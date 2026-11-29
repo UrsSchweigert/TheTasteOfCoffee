@@ -202,7 +202,11 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(bar.minY...bar.maxY ~= settings.frame.midY, "the gear is in the navigation bar, inside the safe area")
         XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
         // M2-T60: no title bar: no "Cupmark" text in the bar, the gear stands alone in it.
-        XCTAssertFalse(app.navigationBars.staticTexts["Cupmark"].exists, "the title is not drawn")
+        // The one "Cupmark" the bar holds is the invisible heading VoiceOver reads first (`shelf-title`, a
+        // clear 44 pt item, nothing drawn); any other "Cupmark" text in the bar would be a drawn title.
+        let drawnTitles = app.navigationBars.staticTexts.matching(
+            NSPredicate(format: "label == %@ AND identifier != %@", "Cupmark", "shelf-title"))
+        XCTAssertEqual(drawnTitles.count, 0, "the title is not drawn")
         XCTAssertEqual(app.navigationBars.buttons.matching(identifier: "shelf-settings").count, 1)
         // No bottom bar and no Statistics on the title screen itself.
         XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics is not on the title screen")

@@ -249,6 +249,7 @@ struct ShelfScreen: View {
                     .accessibilityElement()
                     .accessibilityLabel(Text(L10n.appTitle))
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("shelf-title")
             }
             // Settings, a gear alone at the top right (M2-T59): a value link, the screen is made
             // when it opens. Statistics is a row in Settings. The picture takes no touches; the
