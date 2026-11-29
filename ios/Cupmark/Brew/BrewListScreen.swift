@@ -59,9 +59,13 @@ struct BrewListScreen: View {
                         }
                     }
                     // Delete asks first, so no full swipe (M2-T57); VoiceOver lists it as an
-                    // action of the row.
+                    // action of the row. Deliberately no `.destructive` role: that role makes
+                    // the List play the row-removal animation on tap, while the brew only goes
+                    // after the confirmation. The destructive role sits on the dialog's button.
+                    // The tint is a swipe-action token (white label contrast is pinned for
+                    // those; `ErrorText` is a text colour and fails with a white label in dark).
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) {
+                        Button {
                             brewToDelete = row.id
                         } label: {
                             Label {
@@ -70,6 +74,7 @@ struct BrewListScreen: View {
                                 Image(systemName: "trash")
                             }
                         }
+                        .tint(Theme.swipeActionSecondary)
                         .accessibilityIdentifier("brew-list-delete")
                     }
                 }

@@ -216,8 +216,9 @@ jobs:
 
   # Builds the app and runs its unit tests and, from M2-T33, its UI tests
   # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
-  # scheme's test action, which `xcodebuild test-without-building` runs, except
-  # the report-only per-screen accessibility audits (class AccessibilityAuditTests,
+  # scheme's test action, which two `xcodebuild test-without-building` steps run (unit
+  # tests with `-only-testing:CupmarkTests`, UI tests with `-only-testing:CupmarkUITests`),
+  # except the report-only per-screen accessibility audits (class AccessibilityAuditTests,
   # no assertions of its own): `-skip-testing:CupmarkUITests/AccessibilityAuditTests`.
   # They are report-only and run weekly and on demand in ios-audits.yml. What gates
   # here is everything else, including AccessibilityVoiceOverTests: the smoke tests
@@ -230,7 +231,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Step budgets: setup 3 + build 15 + unit 10 + UI 28 + diagnostics 3 = 59, so the
+    # step timeouts fire (and the diagnostics run) before this job timeout does.
+    timeout-minutes: 60
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=latest
@@ -255,6 +258,7 @@ jobs:
       - name: Available simulators
         run: xcrun simctl list devices available
       - name: Build for testing
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           xcodebuild build-for-testing \
@@ -264,7 +268,12 @@ jobs:
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
-      - name: Test
+      # Two steps with their own step timeouts, so a stall fails fast and says where:
+      # a hang in the simulator or the test runner costs at most the step's budget
+      # (a cancelled run once sat silent for 37 minutes until the job timeout).
+      # xcodebuild's per-test allowances are rounded up to whole minutes.
+      - name: Unit tests
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           xcodebuild test-without-building \
@@ -273,8 +282,38 @@ jobs:
             -configuration Debug \
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
-            -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            -only-testing:CupmarkTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
+      - name: UI tests
+        timeout-minutes: 28
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -only-testing:CupmarkUITests \
+            -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 300 \
+            CODE_SIGNING_ALLOWED=NO
+      # What the simulator and the test processes were doing when a test step failed
+      # or timed out. Every command tolerates failure; nothing here is a secret.
+      - name: Diagnostics after a failed test step
+        if: failure()
+        timeout-minutes: 3
+        run: |
+          xcrun simctl list devices booted || true
+          ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|CupmarkUITests-Runner|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
+          ls -lt "$DERIVED_DATA/Logs/Test" || true
+          ls -lt ~/Library/Logs/DiagnosticReports || true
+          xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
 
   backend:
     name: backend
