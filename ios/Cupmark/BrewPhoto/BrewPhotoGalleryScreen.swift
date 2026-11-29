@@ -14,13 +14,15 @@ struct BrewPhotoRoute: Hashable {
     let photoLocalID: UUID
 }
 
-/// The brew photo gallery (M2-T43, ADR 0033), opened from the shelf's toolbar: every brew photo
-/// of the account, newest first, in an adaptive grid (one column at accessibility text sizes).
-/// Two pick-list filters, method and bag, narrow it; no search box and no text field
-/// (invariant 1). Photos are read from the device only, so it works offline.
+/// The brew photo gallery (M2-T43, ADR 0033; the look of M2-T56c), reached from the "Galerie" link
+/// of the title screen's photo section: every brew photo of the account, newest first, on the marble
+/// in an adaptive grid of rounded tiles with a shadow (one column at accessibility text sizes,
+/// `BrewPhotoGalleryLayout`). Two pick-list filters, method and bag, narrow it; they are `Surface`
+/// chips in a wrapping flow (menus), no search box and no text field (invariant 1). Photos are read
+/// from the device only, so it works offline; the tiles call no network.
 ///
-/// The filter menus are the system's: the menu and the checkmark on the chosen entry are drawn
-/// by the system, not in the accent colour.
+/// The menus are the system's; the checkmark on the chosen entry is drawn by the system, not in the
+/// accent colour. The count and the notes are small cards, because text never sits on the bare marble.
 ///
 /// Taps to the gallery from the shelf: the gallery button (1). To one photo: the cell (2).
 /// A method filter: the menu, the method (2 more).
@@ -28,111 +30,110 @@ struct BrewPhotoGalleryScreen: View {
     @State private var model: BrewPhotoGalleryModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = 104
+    @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = BrewPhotoGalleryLayout.baseMinimum
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         _model = State(initialValue: BrewPhotoGalleryModel(store: store, vocabulary: vocabulary, language: language))
     }
 
     /// Adaptive columns: as many as fit; the minimum grows with the text size, and at an
-    /// accessibility size there is one.
+    /// accessibility size there is one (`BrewPhotoGalleryLayout`).
     private var columns: [GridItem] {
+        // The same rule as `BrewPhotoGalleryLayout.columnCount` (one column, else adaptive), kept here
+        // as written; `ThemeScreensTests` states the parity.
         if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: 12)]
+            return [GridItem(.flexible(), spacing: BrewPhotoGalleryLayout.spacing)]
         }
-        return [GridItem(.adaptive(minimum: cellMinimum), spacing: 12)]
+        return [GridItem(.adaptive(minimum: cellMinimum), spacing: BrewPhotoGalleryLayout.spacing)]
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if model.loadFailed {
-                    Text(L10n.shelfStoreErrorTitle)
-                        .secondaryText()
-                } else if model.hasNoPhotos {
-                    emptyState
-                } else {
+        content
+            .navigationTitle(Text(L10n.galleryTitle))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                model.reload()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    model.reload()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
+                model.reload()
+            }
+    }
+
+    /// The marble behind the grid (M2-T56c). The states without photos are a card on the marble;
+    /// text never sits on the bare marble, so the count and the "nothing matches" note are cards too.
+    @ViewBuilder
+    private var content: some View {
+        if model.loadFailed {
+            ThemeMessageCard(systemImage: "exclamationmark.triangle", title: L10n.shelfStoreErrorTitle) {
+                EmptyView()
+            }
+        } else if model.hasNoPhotos {
+            ThemeMessageCard(systemImage: "photo.on.rectangle.angled", title: L10n.galleryEmptyTitle) {
+                Text(L10n.galleryEmptyMessage)
+            }
+            .accessibilityIdentifier("gallery-empty")
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
                     filters
                     summary
                     if model.items.isEmpty {
                         Text(L10n.galleryEmptyFiltered)
-                            .secondaryText()
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .themeCardPanel()
                             .accessibilityIdentifier("gallery-empty-filtered")
                     } else {
                         grid
                     }
                 }
+                .padding(BrewPhotoGalleryLayout.screenPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .screenBackground()
-        .navigationTitle(Text(L10n.galleryTitle))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            model.reload()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                model.reload()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
-            model.reload()
+            .marbleScreen()
         }
     }
 
     // MARK: - Parts
 
-    private var emptyState: some View {
-        FitsOrScrolls {
-            ContentUnavailableView {
-                Label {
-                    Text(L10n.galleryEmptyTitle)
-                } icon: {
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .accessibilityHidden(true)
-                }
-            } description: {
-                Text(L10n.galleryEmptyMessage)
-            }
-        }
-        .accessibilityIdentifier("gallery-empty")
-    }
-
     /// The count and the active filter: shown as one line ("Photos: 3"), read as "Brew photos"
     /// with only the number and the filter as its value ("3"), so the value changes with every
-    /// filter and VoiceOver does not say "photos" twice.
+    /// filter and VoiceOver does not say "photos" twice. A small card, because it sits on the marble.
     private var summary: some View {
         Text(verbatim: model.summary)
             .font(.subheadline)
             .accentText()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .themeCard(cornerRadius: 16)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L10n.gallerySummaryLabel))
             .accessibilityValue(Text(verbatim: model.spokenValue))
             .accessibilityIdentifier("gallery-count")
     }
 
+    /// The filters are chips on `Surface` in a wrapping flow (`ThemeChipFlow`): side by side when
+    /// they fit, one under the other at accessibility text sizes. "Clear" is a chip too.
     private var filters: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        return VStack(alignment: .leading, spacing: 8) {
-            layout {
-                methodMenu
-                bagMenu
-            }
+        ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing) {
+            methodMenu
+            bagMenu
             if model.hasFilter {
-                Button {
+                ThemeChipButton(isSelected: false) {
                     model.clearFilters()
                 } label: {
                     Text(L10n.galleryFilterClear)
-                        .minimumTapTarget()
                 }
-                .buttonStyle(.borderless)
                 .accessibilityIdentifier("gallery-filter-clear")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var methodMenu: some View {
@@ -148,7 +149,7 @@ struct BrewPhotoGalleryScreen: View {
         } label: {
             filterLabel(title: L10n.galleryFilterMethod, value: model.methodFilterTitle, anyTitle: L10n.galleryFilterAnyMethod)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.galleryFilterMethod))
         .accessibilityValue(model.methodFilterTitle.map { Text(verbatim: $0) } ?? Text(L10n.galleryFilterAnyMethod))
         .accessibilityIdentifier("gallery-method-filter")
@@ -167,7 +168,7 @@ struct BrewPhotoGalleryScreen: View {
         } label: {
             filterLabel(title: L10n.galleryFilterBag, value: model.bagFilterTitle, anyTitle: L10n.galleryFilterAnyBag)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.galleryFilterBag))
         .accessibilityValue(model.bagFilterTitle.map { Text(verbatim: $0) } ?? Text(L10n.galleryFilterAnyBag))
         .accessibilityIdentifier("gallery-bag-filter")
@@ -196,31 +197,43 @@ struct BrewPhotoGalleryScreen: View {
         .accessibilityIdentifier(identifier)
     }
 
-    /// The menu's face: the filter's name and its choice.
+    /// The menu's face, a chip: the filter's name and its choice. The choice of the bag filter is user
+    /// data (the bean text and the purchase date), so neither text has a line limit or shrinks: they
+    /// wrap (the flow measures the chip's height at its width). At an accessibility text size the name
+    /// is above the choice, so the choice has the chip's whole width; a filter that is set has the
+    /// thicker chip edge.
     private func filterLabel(title: LocalizedStringKey, value: String?, anyTitle: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .secondaryText()
-            HStack(spacing: 4) {
-                if let value {
-                    Text(verbatim: value)
-                } else {
-                    Text(anyTitle)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return HStack(spacing: 8) {
+            layout {
+                Text(title)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let value {
+                        Text(verbatim: value)
+                    } else {
+                        Text(anyTitle)
+                    }
                 }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
-                    .accessibilityHidden(true)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.subheadline)
-            .multilineTextAlignment(.leading)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2)
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .minimumTapTarget()
+        .font(.subheadline)
+        .multilineTextAlignment(.leading)
+        .themeChip(isSelected: value != nil)
     }
 
     private var grid: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
+        LazyVGrid(columns: columns, spacing: BrewPhotoGalleryLayout.spacing) {
             ForEach(model.items) { item in
                 // A value link: the viewer is made only when it opens (registered at the root).
                 NavigationLink(value: BrewPhotoRoute(photoLocalID: item.id)) {
@@ -240,15 +253,24 @@ struct BrewPhotoGalleryCell: View {
     let url: URL?
 
     var body: some View {
-        Color.clear
+        let shape = RoundedRectangle(cornerRadius: BrewPhotoGalleryLayout.tileCornerRadius, style: .continuous)
+        return Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 GeometryReader { proxy in
                     BrewPhotoGalleryThumbnail(url: url, side: proxy.size.width)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .contentShape(Rectangle())
+            .clipShape(shape)
+            // The shadow of the title screen's tiles: soft, dark, a little below (drawing only,
+            // it takes no touches).
+            .shadow(
+                color: Theme.espresso.opacity(BrewPhotoGalleryLayout.shadowOpacity),
+                radius: BrewPhotoGalleryLayout.shadowRadius,
+                x: 0,
+                y: BrewPhotoGalleryLayout.shadowOffset
+            )
+            .contentShape(shape)
     }
 }
 

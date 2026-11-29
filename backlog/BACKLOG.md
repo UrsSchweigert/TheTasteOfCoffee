@@ -1229,7 +1229,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
 
 ### M2-T56c Look, part 3: recipes, gallery, viewer, statistics, settings and sync issues
-- status: todo
+- status: needs-mac-verification (done in code on Linux; nothing compiled or run; the `ios` job on macOS is the first compile and test)
 - owner: ios-engineer
 - depends: M2-T56b
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: recipes, starting points and recipe detail, photo gallery, photo viewer, statistics, settings with export, account deletion and local data, sync issues and pending beans)
@@ -1364,6 +1364,29 @@ Planning notes (planned 2026-11-25):
   - The shelf scene of the title screen shows only the bags that are not finished (after the scan tile); with no current bag it shows the scan tile only (no arrows or dots). The "Dein Regal" list shows all bags: the current ones first, then a group "Finished" / "Aufgebraucht" (dimmed, with the score, the chevron and the same navigation). The brews, averages and personal statistics of a finished bag are unchanged.
   - The bag screen has a switch "Finished" (identifier, VoiceOver label, 44 pt target); the cards have a swipe action "Mark as finished" / "Put back on the shelf" (a plain tinted button, no row-removal animation); both write through the store function of M2-T67; the carousel selection moves to a valid bag when the selected one is finished.
   - Strings in en and de; nothing typed; contrast of the dimmed group pinned in `scripts/check-ios-colours.mjs`; unit tests for the split (current, finished, none) and the carousel selection; UI tests (mark finished: the bag leaves the scene and appears under Finished; put it back).
+  - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
+
+### M2-T70 Add Brew: change the bag before the brew starts
+- status: todo
+- owner: ios-engineer
+- depends: M2-T68
+- implements: owner request of 2026-11-29 ("when i tap add brew i want to be able to change the package selection")
+- acceptance:
+  - Add Brew on the title screen starts with the selected bag (carousel selection or, from M2-T71, the default bag). Before the brew form opens, or on its first screen, the user can change the bag to any current bag of the shelf (not finished ones, M2-T68), by tapping the bag: a pick list of the shelf bags as cards with the same name, score and photo cue as the shelf, never typed text; one tap changes the bag and returns to the form; the previous bag is not lost if the user goes back.
+  - No new route that swallows the Cup Shot flow (Cup Shot still asks for the brew after the photo, M2-T60); the brew form keeps its identifiers; the chosen bag is the bag the brew is saved on (`AccountStore.addBrew` shelf entry), checked by a unit test on the model and a UI test (change the bag, save, the brew is on the other bag's list).
+  - Strings in en and de; 44 pt targets; VoiceOver says which bag is selected and that it can be changed; contrast pinned in `scripts/check-ios-colours.mjs` if a new pairing is used.
+  - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
+
+### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
+- status: todo
+- owner: ios-engineer (store and sync on the stronger model if it changes them)
+- depends: M2-T68
+- implements: owner request of 2026-11-29 ("tap/drag/change the order of bags on my shelf in order to set the default brew selected when the button is pressed")
+- acceptance:
+  - The user can change the order of the current bags in the shelf scene by drag and drop (long press, then drag) and by a VoiceOver and keyboard alternative (a "Move up" / "Move down" action; no drag-only control); the first bag is the default bag that Add Brew uses (M2-T70 lets the user change it for one brew). The default is visible on the title screen (the first bag in the scene carries a small mark, with a VoiceOver hint) and the order has no effect on the shelf section list unless the lead decides otherwise in the ADR.
+  - Decision to record as an ADR first (lead, ADR 0014): where the order lives. Recommended: an integer `position` per shelf entry, stored in the local store (schema version) and synced as a number in the contract (a minor contract version, contract-keeper first) so the order survives a new device; without sync the order is local only. No free text, no vocabulary change, no cloud cost (one number on an existing item).
+  - New bags join at the front or the back (decide in the ADR; the default for a newly scanned bag is the front, because the user is about to brew it). Finished bags (M2-T68) leave the order and return at the end when put back.
+  - Tests: store tests for order changes, new bags and finished bags; sync tests if the field is synced; a UI test that dragging or the move action changes which bag Add Brew opens with. Layout of the carousel and the "standing on the shelf" scene unchanged.
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ## M3 Aggregation

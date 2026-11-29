@@ -79,37 +79,38 @@ struct RecipeDetailScreen: View {
     var body: some View {
         List {
             if let summary = model.summary {
+                // The values are a card; "Brew from This Recipe" is an amber pill under it (M2-T56c).
                 Section {
                     BrewSummaryView(title: nil, summary: summary, vocabulary: vocabulary, language: language)
+                        .padding(.vertical, 4)
                         .accessibilityIdentifier("recipe-detail-values")
-                    if let route = model.brewRoute {
+                }
+                .cardRow()
+                if let route = model.brewRoute {
+                    Section {
                         Button {
                             brewing = route
                         } label: {
-                            Label {
-                                Text(L10n.recipeDetailBrew)
-                            } icon: {
-                                Image(systemName: "cup.and.saucer")
-                                    .accessibilityHidden(true)
-                            }
-                            .minimumTapTarget()
+                            ThemePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.recipeDetailBrew)
                         }
+                        .buttonStyle(.titlePill(.amber))
                         .accessibilityHint(Text(L10n.recipeDetailBrewHint))
                         .accessibilityIdentifier("recipe-detail-brew")
                     }
+                    .themePillRow()
                 }
-                .surfaceRow()
             } else if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
             } else if model.isGone {
                 Text(L10n.recipeDetailNotFound)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
                     .accessibilityIdentifier("recipe-detail-not-found")
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.recipeDetailTitle))
         .navigationBarTitleDisplayMode(.inline)

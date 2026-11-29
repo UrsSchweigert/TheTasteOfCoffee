@@ -17,13 +17,9 @@ struct ExportScreen: View {
                         await model.export()
                     }
                 } label: {
-                    Label {
-                        Text(L10n.exportStart)
-                    } icon: {
-                        Image(systemName: "square.and.arrow.up.on.square")
-                            .accessibilityHidden(true)
-                    }
+                    ThemePillLabel(kind: .amber, title: L10n.exportStart)
                 }
+                .buttonStyle(.titlePill(.amber))
                 .disabled(model.isPreparing)
                 .accessibilityIdentifier("export-start")
                 if model.isPreparing {
@@ -38,7 +34,7 @@ struct ExportScreen: View {
                 Text(L10n.exportFooter)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
             switch model.state {
             case .ready(let file):
                 Section {
@@ -54,8 +50,9 @@ struct ExportScreen: View {
                     Button {
                         model.discardFile()
                     } label: {
-                        Text(L10n.exportDone)
+                        ThemePillLabel(kind: .dark, title: L10n.exportDone)
                     }
+                    .buttonStyle(.titlePill(.dark))
                     .accessibilityIdentifier("export-done")
                 } footer: {
                     if file.hasPendingChanges {
@@ -63,17 +60,18 @@ struct ExportScreen: View {
                             .secondaryText()
                     }
                 }
-                .surfaceRow()
+                .cardRow()
             case .failed(let failure):
                 Section {
                     Text(ExportScreen.message(for: failure))
                         .accessibilityIdentifier("export-failure")
                 }
-                .surfaceRow()
+                .cardRow()
             case .idle, .preparing:
                 EmptyView()
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.exportTitle))
         .navigationBarTitleDisplayMode(.inline)

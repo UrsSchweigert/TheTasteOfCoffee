@@ -51,7 +51,7 @@ struct StatisticsScreen: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .surfaceRow()
+                .cardRow()
             } else if let statistics = model.statistics {
                 methodPickerSection()
                 brewsSection(statistics)
@@ -67,6 +67,7 @@ struct StatisticsScreen: View {
                     .accessibilityLabel(Text(L10n.statisticsLoading))
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.statisticsTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -108,10 +109,9 @@ struct StatisticsScreen: View {
                 emptyText(L10n.statisticsBrewsEmpty)
             }
         } header: {
-            Text(L10n.statisticsBrewsHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsBrewsHeader)
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     private func weeksSection(_ statistics: PersonalStatistics) -> some View {
@@ -125,13 +125,12 @@ struct StatisticsScreen: View {
                 .accessibilityIdentifier("statistics-week")
             }
         } header: {
-            Text(L10n.statisticsWeeksHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsWeeksHeader)
         } footer: {
             Text(verbatim: L10n.statisticsWeeksFooter(weeks: StatisticsRules.weekCount.formatted()))
                 .secondaryText()
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     @ViewBuilder
@@ -150,15 +149,14 @@ struct StatisticsScreen: View {
                 criterionRows(statistics.tasteProfile)
             }
         } header: {
-            Text(L10n.statisticsTasteProfileHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsTasteProfileHeader)
         } footer: {
             if statistics.hasRatedBrews {
                 Text(L10n.statisticsTasteProfileFooter)
                     .secondaryText()
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// The method switcher (M2-T50): a menu picker with "All methods" and every method that has
@@ -180,7 +178,7 @@ struct StatisticsScreen: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("statistics-method-picker")
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     private func flavourNotesSection(_ statistics: PersonalStatistics) -> some View {
@@ -200,15 +198,14 @@ struct StatisticsScreen: View {
                 }
             }
         } header: {
-            Text(L10n.statisticsNotesHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsNotesHeader)
         } footer: {
             if !statistics.topFlavourNotes.isEmpty {
                 Text(L10n.statisticsNotesFooter)
                     .secondaryText()
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     private func bestSection(_ statistics: PersonalStatistics) -> some View {
@@ -233,15 +230,14 @@ struct StatisticsScreen: View {
                 .accessibilityIdentifier("statistics-best-bean")
             }
         } header: {
-            Text(L10n.statisticsBestHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsBestHeader)
         } footer: {
             if statistics.hasRatedBrews {
                 Text(verbatim: L10n.statisticsBestFooter(brews: StatisticsRules.minimumRatedBrews.formatted()))
                     .secondaryText()
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     private func buyAgainSection(_ statistics: PersonalStatistics) -> some View {
@@ -264,15 +260,14 @@ struct StatisticsScreen: View {
                 emptyText(L10n.statisticsBuyAgainEmpty)
             }
         } header: {
-            Text(L10n.statisticsBuyAgainHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.statisticsBuyAgainHeader)
         } footer: {
             if statistics.buyAgain != nil {
                 Text(L10n.statisticsBuyAgainFooter)
                     .secondaryText()
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     // MARK: - Rows

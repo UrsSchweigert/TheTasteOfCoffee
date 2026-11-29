@@ -97,11 +97,11 @@ struct RecipeListScreen: View {
             if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
             } else if model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
             } else {
                 Section {
                     ForEach(model.recipes) { row in
@@ -116,8 +116,7 @@ struct RecipeListScreen: View {
                         }
                     }
                 } header: {
-                    Text(L10n.recipeListOwnHeader)
-                        .secondaryText()
+                    ThemeFormHeader(title: L10n.recipeListOwnHeader)
                 } footer: {
                     if model.deleteFailed {
                         Text(L10n.recipeDeleteFailed)
@@ -127,12 +126,13 @@ struct RecipeListScreen: View {
                             .secondaryText()
                     }
                 }
-                .surfaceRow()
+                .cardRow()
             }
             if !model.loadFailed {
                 StartingPointsSection(set: model.startingPoints, store: model.store, vocabulary: vocabulary, language: language)
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.recipeListTitle))
         .navigationBarTitleDisplayMode(.inline)

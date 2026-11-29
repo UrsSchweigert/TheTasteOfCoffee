@@ -32,14 +32,14 @@ struct SyncIssuesScreen: View {
                     }
                     .accessibilityIdentifier("sync-issues-error")
                 }
-                .surfaceRow()
+                .cardRow()
             }
             if model.rows.isEmpty {
                 Section {
                     Text(L10n.syncIssuesNone)
                         .secondaryText()
                 }
-                .surfaceRow()
+                .cardRow()
             }
             ForEach(model.rows) { row in
                 Section {
@@ -54,9 +54,10 @@ struct SyncIssuesScreen: View {
                     .accessibilityElement(children: .combine)
                     actions(for: row.item)
                 }
-                .surfaceRow()
+                .cardRow()
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.syncIssuesTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -85,17 +86,21 @@ struct SyncIssuesScreen: View {
     @ViewBuilder
     private func actions(for item: SyncIssueItem) -> some View {
         if item.isParked {
+            // Pills for the actions (M2-T56c): "Try Again" amber, "Discard" dark. Discard keeps its
+            // destructive role and its confirmation.
             Button {
                 _ = model.redo(item)
             } label: {
-                Text(L10n.syncIssuesRetry)
+                ThemePillLabel(kind: .amber, title: L10n.syncIssuesRetry)
             }
+            .buttonStyle(.titlePill(.amber))
             .accessibilityIdentifier("sync-issue-retry")
             Button(role: .destructive) {
                 pendingDiscard = item
             } label: {
-                Text(L10n.syncIssuesDiscard)
+                ThemePillLabel(kind: .dark, title: L10n.syncIssuesDiscard)
             }
+            .buttonStyle(.titlePill(.dark))
             .disabled(!item.allowsDiscard)
             .accessibilityIdentifier("sync-issue-discard")
             if let block = item.discardBlock {
@@ -107,8 +112,9 @@ struct SyncIssuesScreen: View {
             Button {
                 _ = model.redo(item)
             } label: {
-                Text(L10n.syncIssuesDismiss)
+                ThemePillLabel(kind: .dark, title: L10n.syncIssuesDismiss)
             }
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("sync-issue-dismiss")
         }
     }
