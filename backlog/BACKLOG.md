@@ -1181,14 +1181,51 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes. Also check on a device (the owner) and attach screenshots to the pull request. Serialize with other iOS pull requests.
 
 ### M2-T56 The mockup look on the other screens
-- status: todo
+- status: in-progress (owner said go on, 2026-11-29, while the T59 device check is pending)
 - owner: ios-engineer
 - depends: M2-T59 (the shared look and its art come from T55, T58 and T59)
 - implements: owner request of 2026-11-27 (every screen of the app matches the mockup look)
+- note: parent task, split on 2026-11-29 into three serialized pull requests (each one macOS run, in this order): M2-T56a, M2-T56b, M2-T56c. The per-screen changes are the table "Every screen and what changes" in `docs/design/title-screen-look.md`. The parent is `done` when all three are `done`.
+- sub-tasks: M2-T56a (shared blocks, onboarding, sign-in, lookup, scanner states), M2-T56b (bag screen, brew form, rating, brew list), M2-T56c (recipes, gallery, viewer, statistics, settings, sync issues).
+- standing rules for every sub-task (the same as M2-T55 and M2-T59): text on marble only on `marblePlate()` or a solid `Espresso` bar; contrast of every new pairing measured by `scripts/check-ios-colours.mjs` (4.5:1, both appearances, worst pixel) and rerun; Dynamic Type up to the accessibility sizes without clipping; VoiceOver labels and order; Reduce Motion and Reduce Transparency; 44-point targets; strings only through the catalogue, en and de; nothing typed; pictures are `Image(decorative:)` with `.allowsHitTesting(false)` and a button around one has an explicit `.contentShape` (ios/README.md, "Lesson (macOS runs 1 to 7)"); every existing identifier, route and behaviour stays, and a UI test follows a moved element and keeps its assertion. Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text. Open Food Facts text stays verbatim.
+
+### M2-T56a Look, part 1: shared blocks, onboarding, sign-in, lookup and scanner states
+- status: in-progress
+- owner: ios-engineer
+- depends: M2-T59
+- implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` ("Every screen and what changes", rows: not configured and vocabulary error, sign in, onboarding and consent, scanner, lookup/confirm/bean detail, bean entry, label photo)
 - acceptance:
-  - Apply the shared look from M2-T55 to every other screen, following the list and the per-screen notes in `docs/design/`: bag screen (with its averages section and method switcher), brew form, rating screen (sliders and markers), brew list, brew photo gallery and viewer, recipes and starting points, statistics, settings, onboarding and consent, lookup and confirm flow, sync issues. The planner may split this into several pull requests of a few screens each; each pull request is one macOS run, so keep them few and serialize them.
-  - The same standing rules as M2-T55 (contrast, Dynamic Type, VoiceOver, strings, identifiers and behaviour unchanged, no new typed input). Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text.
-  - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
+  - Shared building blocks first, in one place, used by all three sub-tasks: whatever the table needs beyond `marbleBackground()`, `marblePlate()`, `.titlePill`, `ThemeSectionHeader`, `themeCard()`/`cardRow()` and `formBackground()`/`listBackground()` (for example a message-card view for a full-screen state and a chip style on `Surface`) is added to `Theme` once, with a unit test of its tokens. No second copy of a style in a screen.
+  - Screens: not-configured and vocabulary-error states (marble, text in a card); sign in and sign in again (marble, pill for the main action, Apple's own button unchanged); onboarding and consent (marble header with the bean glyph picture, a card per step, pill "continue"; consent choices and their defaults unchanged); scanner (camera stays full screen; the fallback and denied-access states on marble with cards and pills); lookup, confirm, bean detail and found-bean sync (card for the bean, pills for Confirm and Reject, header style, Open Food Facts text verbatim); bean entry (plain list, header style, pill for Save); label photo section and uploads (cards and pill buttons inside the form).
+  - Tests: unit tests for the new Theme tokens and any layout rule (for example the limit of a pill label at accessibility sizes); existing UI tests for onboarding, sign-in, scan, lookup, confirm and bean entry pass unchanged or follow a moved element with the same assertion; every existing accessibility identifier on these screens is still present (a test lists them); `scripts/check-no-free-text.sh` passes and no `TextField` or `TextEditor` appears.
+  - Contrast: `scripts/check-ios-colours.mjs` extended for any new pairing (card on marble, text on the message card, pill labels in these screens) and rerun, both appearances, all at least 4.5:1; the numbers go into `docs/design/title-screen-look.md`.
+  - Strings in en and de for every new string; the string-catalogue check passes.
+  - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
+
+### M2-T56b Look, part 2: bag screen, brew form, rating and brew list
+- status: todo
+- owner: ios-engineer
+- depends: M2-T56a
+- implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: bag screen with averages section and method switcher, brew form, rating screen with photos section, brew list)
+- acceptance:
+  - Screens: bag screen (shelf entry editor: card summary on top with days since roast and the averages, method switcher as chips on `Surface`, brew list link, the form below stays plain on `formBackground()`); brew form (form stays plain, section headers with the bean glyph picture, the timer as a card, Save as a pill); rating screen (form stays plain, score header card, slider tint and `AverageMarker` unchanged, brew photos section keeps its controls and the delete button of M2-T57); brew list (a card per brew on `listBackground()`, the swipe actions and delete confirmation of M2-T57 unchanged).
+  - The 5-rater rule, the averages and markers, the timer, sliders and every vocabulary-driven list behave exactly as before (existing unit tests unchanged); no value is hard-coded in a view.
+  - Tests: the existing UI tests for the bag screen, brew form, rating, brew list and brew deletion pass unchanged or follow a moved element with the same assertion; a test lists the identifiers of these screens and finds them all; a layout unit test covers the chips and the summary card at an accessibility text size (no clipping; the label limit rule); sliders keep a 44-point target.
+  - Contrast: any new pairing (summary card, chips, score header card) added to `scripts/check-ios-colours.mjs` and rerun, both appearances, at least 4.5:1; the numbers go into `docs/design/title-screen-look.md`.
+  - Strings in en and de for every new string; nothing typed; `scripts/check-no-free-text.sh` passes.
+  - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
+
+### M2-T56c Look, part 3: recipes, gallery, viewer, statistics, settings and sync issues
+- status: todo
+- owner: ios-engineer
+- depends: M2-T56b
+- implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: recipes, starting points and recipe detail, photo gallery, photo viewer, statistics, settings with export, account deletion and local data, sync issues and pending beans)
+- acceptance:
+  - Screens: recipes, starting points and recipe detail (cards; "Brew from this recipe" as a pill); photo gallery (marble behind the grid, filter menus as `Surface` chips, rounded tiles with the title screen's shadow, still reached from the "Galerie" link); photo viewer (details in a card, links as cards, delete stays a destructive button with its confirmation); statistics (a card per block on `listBackground()`, charts keep their colours, the 5-rater rule and the "removed brews count nowhere" rule untouched); settings, export, account deletion and local data (plain form, header style, destructive actions keep the system red, the Statistics row first); sync issues and pending beans (cards, pills for the actions).
+  - Tests: existing UI tests for these screens (including the Settings to Statistics route and account deletion) pass unchanged or follow a moved element with the same assertion; a test lists the identifiers of these screens and finds them all; a layout unit test covers the gallery grid and the filter chips at an accessibility text size (columns drop, nothing clipped); the photo tiles stay device-only (no network call is added, existing tests unchanged).
+  - Contrast: new pairings (gallery chips on marble, viewer card, statistics cards, sync-issue cards and pills) added to `scripts/check-ios-colours.mjs` and rerun, both appearances, at least 4.5:1; the numbers go into `docs/design/title-screen-look.md`. With this task the table of that document is marked done for every row.
+  - Strings in en and de for every new string; nothing typed; `scripts/check-no-free-text.sh` passes.
+  - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request; M2-T56 becomes `done` with this one. Serialize with other iOS pull requests.
 
 ### M2-T57 Bug: a brew cannot be deleted from the app
 - status: needs-mac-verification (merged in #145; the macOS `ios` run passed, including the two new UI tests; the owner's device check is pending)
