@@ -2270,6 +2270,111 @@ test('the carousel arrows keep their outline inside the frame (strokeBorder, nev
   assert.doesNotMatch(source, /Circle\(\)\.stroke\(/);
 });
 
+// ---- The mockup look: recipes, gallery, viewer, statistics, settings, sync issues (M2-T56c) ----
+
+const T56C_IDENTIFIERS = {
+  'Brew/RecipeViews.swift': ['recipe-list', 'recipe-row', 'brew-repeat-last'],
+  'Brew/StartingPointViews.swift': ['starting-point-group', 'starting-point-row', 'starting-point-copy', 'starting-point-kept', 'starting-point-\\('],
+  'Brew/RecipeDetail.swift': ['recipe-detail-values', 'recipe-detail-brew', 'recipe-detail-not-found'],
+  'BrewPhoto/BrewPhotoGalleryScreen.swift': [
+    'gallery-empty', 'gallery-empty-filtered', 'gallery-count', 'gallery-filter-clear', 'gallery-method-filter', 'gallery-bag-filter',
+    'gallery-method-any', 'gallery-bag-any', 'gallery-bag-option', 'gallery-photo', 'gallery-method-option-',
+  ],
+  'BrewPhoto/BrewPhotoViewerScreen.swift': [
+    'gallery-viewer-photo', 'gallery-viewer-not-found', 'viewer-delete-confirm', 'viewer-link-brew', 'viewer-link-bag', 'viewer-link-recipe',
+    'viewer-delete', 'viewer-delete-failed', 'viewer-detail-',
+  ],
+  'Statistics/StatisticsScreen.swift': [
+    'statistics', 'statistics-brews-total', 'statistics-week', 'statistics-method-below', 'statistics-method-picker', 'statistics-method-option',
+    'statistics-note', 'statistics-best-method', 'statistics-best-bean', 'statistics-buy-again',
+  ],
+  'Settings/SettingsScreen.swift': [
+    'settings', 'shelf-statistics', 'settings-consent', 'settings-photo-backup', 'settings-export', 'settings-sign-out', 'settings-delete-account',
+    'settings-remove-local-data',
+  ],
+  'Export/ExportScreen.swift': ['export-start', 'export-share', 'export-done', 'export-failure'],
+  'AccountDeletion/AccountDeletionScreen.swift': [
+    'account-deletion', 'account-deletion-continue', 'account-deletion-confirm', 'account-deletion-progress', 'account-deletion-retry',
+    'account-deletion-sign-in-again', 'account-deletion-delete-this-account', 'account-deletion-sign-out-instead',
+  ],
+  'Shelf/SyncIssuesScreen.swift': ['sync-issues-error', 'sync-issue-retry', 'sync-issue-discard', 'sync-issue-dismiss'],
+  'Lookup/PendingBeanConfirmation.swift': ['pending-beans-close', 'pending-beans-skip'],
+};
+
+test('every accessibility identifier of the M2-T56c screens is still in its source (a restyle moves a control, it never renames one)', () => {
+  for (const [file, identifiers] of Object.entries(T56C_IDENTIFIERS)) {
+    const source = readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+    for (const identifier of identifiers) {
+      const prefix = identifier.endsWith('-') || identifier.endsWith('\\(');
+      assert.ok(source.includes(prefix ? `"${identifier}` : `"${identifier}"`), `${file} lost the identifier ${identifier}`);
+    }
+  }
+});
+
+test('the gallery and the viewer stay value routes; the gallery is on the marble with chips and rounded tiles (M2-T56c)', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  const gallery = read('BrewPhoto/BrewPhotoGalleryScreen.swift');
+  assert.match(gallery, /struct BrewPhotoGalleryRoute: Hashable \{\}/);
+  assert.match(gallery, /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: item\.id\)\)/, 'the cells are value links');
+  assert.doesNotMatch(gallery.replace(/^\s*\/\/.*$/gm, ''), /navigationDestination/, 'a screen pushed by isPresented cannot push value links');
+  assert.match(gallery, /\.marbleScreen\(\)/, 'the marble behind the grid');
+  assert.match(gallery, /ThemeChipFlow\(/, 'the filters are chips');
+  assert.match(gallery, /\.themeChip\(/, 'a filter menu is a Surface chip');
+  assert.match(gallery, /ThemeChipButton\(/, 'Clear is a chip');
+  assert.match(gallery, /isAccessibilitySize \{\s*return \[GridItem\(\.flexible\(\)/, 'one column at accessibility sizes');
+  assert.match(gallery, /GridItem\(\.adaptive\(minimum: cellMinimum\)/, 'adaptive columns otherwise');
+  assert.match(gallery, /\.shadow\(/, 'the tiles have a shadow');
+  assert.match(gallery, /\.contentShape\(shape\)/, 'a tile has an explicit hit shape');
+  assert.doesNotMatch(gallery, /ContentUnavailableView/, 'a state is a card on the marble');
+  assert.doesNotMatch(gallery, /URLSession|apiClient|APIClient/, 'the tiles stay device-only');
+  assert.match(read('BrewPhoto/BrewPhotoGalleryLayout.swift'), /static func columnCount\(/);
+  const viewer = read('BrewPhoto/BrewPhotoViewerScreen.swift');
+  for (const route of ['BrewRatingRoute', 'ShelfEntryRoute', 'BrewRecipeRoute']) {
+    assert.match(viewer, new RegExp(`NavigationLink\\(value: ${route}\\(`), `the viewer's ${route} link is a value link`);
+  }
+  assert.match(viewer, /Button\(role: \.destructive\) \{\s*model\.requestDelete\(\)/, 'delete stays a destructive button');
+  assert.match(viewer, /viewer-delete-confirm/);
+  assert.match(viewer, /\.cardRow\(\)/, 'details and links are cards');
+});
+
+test('recipes, statistics, settings and sync issues use the shared blocks (M2-T56c)', () => {
+  const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
+  assert.match(read('Brew/RecipeDetail.swift'), /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Brew from this recipe is a pill');
+  assert.match(read('Brew/RecipeDetail.swift'), /\.themePillRow\(\)/);
+  assert.match(read('Brew/StartingPointViews.swift'), /\.buttonStyle\(\.titlePill\(\.dark\)\)/, 'Copy is a pill');
+  for (const file of ['Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift', 'Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
+    const source = read(file);
+    assert.match(source, /\.cardRow\(\)/, `${file}: cards`);
+    assert.match(source, /\.listBackground\(\)/, `${file}: stays on the list background`);
+  }
+  for (const file of ['Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Brew/RecipeViews.swift']) {
+    assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: headers use the shared style`);
+  }
+  const stats = read('Statistics/StatisticsScreen.swift');
+  assert.match(stats, /hasEnoughRatedBrews/, 'the 5-rater/threshold rule is still applied');
+  const settings = read('Settings/SettingsScreen.swift');
+  const statisticsAt = settings.indexOf('statisticsSection\n');
+  const privacyAt = settings.indexOf('privacySection\n');
+  assert.ok(statisticsAt >= 0 && privacyAt >= 0 && statisticsAt < privacyAt, 'the Statistics row stays first');
+  const gallery = read('BrewPhoto/BrewPhotoGalleryScreen.swift');
+  const label = gallery.slice(gallery.indexOf('private func filterLabel'), gallery.indexOf('private var grid'));
+  assert.doesNotMatch(label, /lineLimit|minimumScaleFactor/, 'the filter value is user data: it wraps, never truncates');
+  assert.match(label, /isAccessibilitySize\s*\?\s*AnyLayout\(VStackLayout/, 'the name is above the value at accessibility sizes');
+  assert.match(settings, /\.foregroundStyle\(\.red\)/, 'account deletion keeps the system red');
+  assert.match(settings, /Button\(role: \.destructive\)/, 'local data removal stays destructive');
+  const sync = read('Shelf/SyncIssuesScreen.swift');
+  assert.match(sync, /ThemePillLabel\(kind: \.amber, title: L10n\.syncIssuesRetry\)/);
+  assert.match(sync, /Button\(role: \.destructive\) \{\s*pendingDiscard = item/, 'Discard keeps its role and its confirmation');
+  assert.doesNotMatch(read('Lookup/PendingBeanConfirmation.swift'), /ContentUnavailableView|regularMaterial/, 'the pending beans states are cards');
+  // Pushed screens say .inline (the root has no bar).
+  for (const file of ['BrewPhoto/BrewPhotoGalleryScreen.swift', 'BrewPhoto/BrewPhotoViewerScreen.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift', 'Brew/RecipeDetail.swift', 'Shelf/SyncIssuesScreen.swift', 'Lookup/PendingBeanConfirmation.swift']) {
+    assert.match(read(file), /\.navigationBarTitleDisplayMode\(\.inline\)/, `${file}: .inline`);
+  }
+  for (const file of Object.keys(T56C_IDENTIFIERS)) {
+    assert.doesNotMatch(read(file), /TextField|TextEditor|SecureField|searchable/, file);
+  }
+});
+
 // ---- Title screen art (M2-T58) ----
 
 const ART_SETS = {

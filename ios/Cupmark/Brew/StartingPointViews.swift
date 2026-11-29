@@ -41,13 +41,12 @@ struct StartingPointsSection: View {
                     .accessibilityIdentifier("starting-point-group")
                 }
             } header: {
-                Text(L10n.startingPointsTitle)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.startingPointsTitle)
             } footer: {
                 Text(L10n.startingPointsFooter)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
         }
     }
 }
@@ -76,8 +75,9 @@ struct StartingPointGroupScreen: View {
                 Text(L10n.startingPointsFooter)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(verbatim: VocabularyLabels.label(for: group.method, in: vocabulary, language: language)))
         .navigationBarTitleDisplayMode(.inline)
@@ -119,9 +119,10 @@ struct StartingPointScreen: View {
                 }
                 .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
             copySection
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.startingPointTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -155,14 +156,9 @@ struct StartingPointScreen: View {
                         BrewTimerModel.postAnnouncement(L10n.startingPointCopied())
                     }
                 } label: {
-                    Label {
-                        Text(L10n.startingPointCopy)
-                    } icon: {
-                        Image(systemName: "square.and.arrow.down")
-                            .accessibilityHidden(true)
-                    }
-                    .minimumTapTarget()
+                    ThemePillLabel(kind: .dark, title: L10n.startingPointCopy)
                 }
+                .buttonStyle(.titlePill(.dark))
                 .accessibilityHint(Text(L10n.startingPointCopyHint))
                 .accessibilityIdentifier("starting-point-copy")
             }
@@ -175,7 +171,7 @@ struct StartingPointScreen: View {
                     .secondaryText()
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 }
 

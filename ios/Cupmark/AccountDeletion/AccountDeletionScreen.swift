@@ -35,13 +35,12 @@ struct AccountDeletionScreen: View {
                 AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, systemImage: "camera")
                 AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, systemImage: "person.crop.circle.badge.xmark")
             } header: {
-                Text(L10n.accountDeletionWhatHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.accountDeletionWhatHeader)
             } footer: {
                 Text(L10n.accountDeletionWhatFooter)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
             Section {
                 Button(role: .destructive) {
                     isConfirming = true
@@ -64,8 +63,9 @@ struct AccountDeletionScreen: View {
                 Text(L10n.accountDeletionExportHint)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.accountDeletionTitle))
         .navigationBarTitleDisplayMode(.inline)
