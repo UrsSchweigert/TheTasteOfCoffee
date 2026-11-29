@@ -2098,7 +2098,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
-  assert.doesNotMatch(shelfCode, /\.safeAreaInset\(|HomeBottomBar|ThemeBottomBar|topBarLeading/);
+  // The only inset is the top row with the gear (M2-T60); none at the bottom.
+  assert.doesNotMatch(shelfCode, /\.safeAreaInset\(edge: \.bottom|HomeBottomBar|ThemeBottomBar|topBarLeading/);
   // The identifiers the other tests find stay.
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
@@ -2117,11 +2118,15 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
   assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
   assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
-  // M2-T60: no title bar. The bar stays only for the gear: transparent, light status bar, no visible title text.
-  assert.match(shelfCode, /\.toolbarBackground\(\.hidden, for: \.navigationBar\)/);
-  assert.match(shelfCode, /\.toolbarColorScheme\(\.dark, for: \.navigationBar\)/);
-  assert.doesNotMatch(shelfCode, /toolbarBackground\(Theme\.espresso|toolbarBackground\(\.visible|Text\(L10n\.appTitle\)\s*\n\s*\.font/);
+  // M2-T60: no navigation bar on the title screen: the gear and the invisible VoiceOver heading are a row in the
+  // top safe-area inset; the navigation title stays only as the back button label of pushed screens.
+  assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
+  assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
+  assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
+  assert.doesNotMatch(shelfCode, /Text\(L10n\.appTitle\)\s*\n\s*\.font/);
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
+  assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
+  assert.ok(shelfFile.includes('"shelf-title"'), 'the invisible title heading keeps its identifier');
   // M2-T60: the carousel row takes its width from the list (a GeometryReader), never from its own content: the
   // flexible frame that measured itself grew to the screen's width and the row clipped the arrows' outline.
   const carouselCode = masked(`${dir}/HomeCarouselView.swift`);

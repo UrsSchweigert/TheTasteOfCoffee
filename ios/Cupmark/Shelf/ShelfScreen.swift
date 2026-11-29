@@ -148,8 +148,9 @@ struct ShelfScreen: View {
             }
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, and the last photos at the bottom of the list.
-            // Settings is the gear at the top right of the (otherwise empty) bar; Statistics is a row in
-            // Settings; nothing is pinned over the list.
+            // Settings is the gear at the top right, in a row in the top safe-area inset (there is no
+            // navigation bar on this screen); Statistics is a row in Settings; nothing is pinned over
+            // the list.
             Section {
                 HomeCarouselView(
                     model: carousel,
@@ -233,47 +234,14 @@ struct ShelfScreen: View {
             photoSection
         }
         .listSectionSpacing(.compact)
-        .marbleBackground()
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationTitle(Text(L10n.appTitle))
-        // No title bar (M2-T60): the bar is there only for the gear. Its background is hidden, so the
-        // marble shows through; the dark colour scheme keeps the status bar and the bar's tint light.
-        // The bar's title is replaced by an empty heading (below), so "Cupmark" is not drawn.
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            // Nothing is drawn here, but VoiceOver finds the screen's title first, as a heading.
-            ToolbarItem(placement: .principal) {
-                Color.clear
-                    .frame(width: 44, height: 44)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(L10n.appTitle))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("shelf-title")
-            }
-            // Settings, a gear alone at the top right (M2-T59): a value link, the screen is made
-            // when it opens. Statistics is a row in Settings. The picture takes no touches; the
-            // link has the label and the 44-point target. The gear sits on an espresso plate (the
-            // marble's veins would make the cream gear hard to see), the same plate as the headers:
-            // opaque with Reduce Transparency.
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: SettingsRoute()) {
-                    Image(decorative: Theme.Art.iconSettings)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 26, height: 26)
-                        .allowsHitTesting(false)
-                        .frame(width: 40, height: 40)
-                        .marblePlate(cornerRadius: 20)
-                        .overlay {
-                            Circle().strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
-                        }
-                        .minimumTapTarget()
-                }
-                .accessibilityLabel(Text(L10n.settingsTitle))
-                .accessibilityIdentifier("shelf-settings")
-            }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            titleRow
         }
+        .marbleBackground()
+        // No navigation bar on the title screen (M2-T60): a drawn title is impossible by construction.
+        // The navigation title stays only as the back button label of the screens pushed from here.
+        .navigationTitle(Text(L10n.appTitle))
+        .toolbar(.hidden, for: .navigationBar)
         // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
         // store through `BrewPhotosModel`); the photo goes to the brew picked in the dialog below.
         .fullScreenCover(isPresented: $cupShot.isCapturing, onDismiss: {
@@ -390,6 +358,41 @@ struct ShelfScreen: View {
                 askedForConfirmation = false
             }
         }
+    }
+
+    /// The top row (M2-T60): nothing is drawn on the left, but VoiceOver finds the screen's title first,
+    /// as a heading; Settings is a gear alone at the right (M2-T59): a value link, the screen is made
+    /// when it opens. Statistics is a row in Settings. The picture takes no touches; the link has the
+    /// label and the 44-point target. The gear sits on an espresso plate (the marble's veins would make
+    /// the cream gear hard to see), the same plate as the headers: opaque with Reduce Transparency.
+    private var titleRow: some View {
+        HStack(spacing: 0) {
+            Color.clear
+                .frame(width: 44, height: 44)
+                .accessibilityElement()
+                .accessibilityLabel(Text(L10n.appTitle))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("shelf-title")
+            Spacer(minLength: 0)
+            NavigationLink(value: SettingsRoute()) {
+                Image(decorative: Theme.Art.iconSettings)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .allowsHitTesting(false)
+                    .frame(width: 40, height: 40)
+                    .marblePlate(cornerRadius: 20)
+                    .overlay {
+                        Circle().strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
+                    }
+                    .minimumTapTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L10n.settingsTitle))
+            .accessibilityIdentifier("shelf-settings")
+        }
+        .padding(.horizontal, 16)
+        .accessibilitySortPriority(1)
     }
 
     /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a
