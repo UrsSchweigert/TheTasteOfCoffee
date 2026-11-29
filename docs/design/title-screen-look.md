@@ -1,88 +1,87 @@
-# The mockup look: tokens and per-screen notes (M2-T55, M2-T56)
+# The mockup look: tokens and per-screen notes (M2-T55, M2-T59, M2-T56)
 
 Reference: `title-screen-mockup.webp` (the owner's German mockup of the title screen). It shows the
 mood and the structure, not pixels. This note extends the coffee look of ADR 0032 (named colour
-sets, system fonts) and is the list M2-T56 works from. Everything below is in
+sets, system fonts) and is the list M2-T56 works from. M2-T59 reworked the title screen after the
+owner's device test (the art of M2-T58, the layout below). Everything is in
 `ios/Cupmark/Theme/Theme.swift` and the asset catalogue; screens use the names, never a literal.
 
 ## Art
 
-| Asset | Source | Size in the app | Use |
-| --- | --- | --- | --- |
-| `Marble.imageset/marble.jpg` | `site/assets/promo/marble.jpg`, metadata stripped, quality 82 | 1536 x 1024, 124 KB | page background of the title screen |
-| `Crema.imageset/crema.jpg` | `site/assets/promo/crema.jpg`, same | 512 x 512, 49 KB | texture under pills and the bottom bar |
-
-About 173 KB in total, one universal image set each, JPEG, no text in either picture. The marble is
-a light cream marble in the source; the dark brown of the mockup is made at run time (below), so one
-image serves both appearances. Rights: `site/assets/promo/README.md` (AI-generated for Cupmark).
-
-## Art for the rework (M2-T58, used by M2-T59)
-
-Generated from the mockup and finished by script (`scripts/art/README.md`); rights and the open licence check in `art/title-screen/README.md`; preview `title-screen-art-preview.png`. Nineteen image sets, 732 KB, no text in any picture; names in `Theme.Art` (`ThemeArt.swift`). They replace the multiplied cream marble and the crema texture when M2-T59 lands; `Marble` and `Crema` stay until then.
+Generated from the owner's mockup and finished by script (`scripts/art/README.md`); rights and the open licence check in `art/title-screen/README.md`; preview `title-screen-art-preview.png` (it still shows the amber pill before M2-T59 flattened it). Nineteen image sets, about 706 KB, no text in any picture; names in `Theme.Art` (`ThemeArt.swift`). M2-T59 put them on the title screen and removed the first-round `Marble` (a cream marble multiplied to brown at run time) and `Crema` (a texture under pills and the bottom bar) sets.
 
 | Token | Image set | Pixels | Use |
 | --- | --- | --- | --- |
-| Marble B | `TitleMarble` | 860x1864 JPEG | page background, dark already: no runtime tint; both appearances |
+| Marble B | `TitleMarble` | 860x1864 JPEG | page background of the title screen, dark already: no runtime tint, no scrim; both appearances |
 | Shelf back / front | `TitleShelfBack`, `TitleShelfFront` | 1200x60, 1200x50 | the board, in two layers |
 | Bags | `TitleBagKraft`, `TitleBagBlack`, `TitleBagCream` | 250x340 each | the label area is plain: the app draws the name |
 | Bag shadow | `TitleBagShadow` | 340x70 | under each bag |
-| Pills | `TitlePillDark` (mid), `TitlePillAmber` | 700x180 | stretched capsules; cream text on dark, dark espresso text on amber |
-| Icons | `IconSettings`, `IconStatistics`, `IconStatisticsCream`, `IconScan`, `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew` | 256x256 | replace the SF Symbols (chevrons stay system symbols); `IconScanDark` on a cream scan tile |
+| Pills | `TitlePillDark` (mid), `TitlePillAmber` | 700x180 | cream text on the dark pill, dark espresso text on the amber pill; the amber one is flattened (below) |
+| Icons | `IconSettings`, `IconStatistics`, `IconStatisticsCream`, `IconScan`, `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew` | 256x256 | replace the SF Symbols (chevrons and the few functional symbols stay system symbols). Used: gear (`IconSettings`), Statistics row of Settings (`IconStatistics`, drawn as a template in `AccentColor`), scan tile (`IconScanDark` on the light card, `IconScan` on the dark one), "Dein Regal" header (`IconBeanAmber`), gallery link (`IconGallery`), pills (`IconCupShot`, `IconAddBrew`, as templates in the pill's text colour). `IconStatisticsCream` and `IconBeanCream` are not used yet. |
 
-Standing line of the scene (pixels at 1200 px wide, scale with the width): layer order shelf back, shadow, bags, shelf front; back at y 0 (60 high), front at y 50 (50 high, 10 px overlap); bag base at y 56 (0.933 of the back layer); shadow centred on the bag, top at y 19; bag bases at least 110 px from either end; scene 384 px high (15 % of a 2556 px screen, so under the 20 % limit). Open: the contrast of the pill texts on the new pills and of `TextPrimary` on marble B are measured in M2-T59 (`scripts/check-ios-colours.mjs`); the amber pill's brightest and darkest pixels are not flat.
+## Layers and layout of the title screen (M2-T59)
+
+Everything is a row of one `List` on the marble; nothing floats over it. Top to bottom:
+
+1. **Navigation bar**, solid `Theme.espresso`, `toolbarColorScheme(.dark)`: the title "Cupmark" in the middle (`Theme.cream`) and the gear (`IconSettings`, `shelf-settings`, 28 pt picture in a 44 pt target) at the top right inside the safe area. There is no icon at the top left any more, and no bottom bar.
+2. **Shelf scene**, at most 20 % of the screen's height. Layers, bottom to top: shelf back, the tiles each with its shadow, shelf front. Standing line (pixels at 1200 px wide, scaled by `scale = min(rowWidth / 1200, 0.20 * screenHeight / 384)`): back at y 0 (60 high), front at y 50 (50 high, 10 px overlap), bag base at y 56 (0.933 of the back layer), shadow centred on the bag with its top at y 19, first bag base at least 110 px from the end (the leading margin), tile gap 30 px, bag 250x340 px, scan tile 250 px wide and 88 % as high, standing on the same line. 126 pt high (15 %) on a 393 by 852 pt phone, 120 pt (18 %) on a 375 by 667 pt iPhone SE; on a wide or low screen the height limit decides. Under the shelf: previous arrow, page dots (cream on an espresso plate), next arrow.
+3. **Pills** side by side (stacked at accessibility sizes): Cup Shot on `TitlePillDark`, Add Brew on `TitlePillAmber`; icon left, text right next to it, as one centred group; two lines, then scaled down to 60 %; at least 56 pt high.
+4. The brew the Cup Shot is for (a menu card), notes.
+5. **"Dein Regal"** header (plate with the bean icon) and one card per bag (today's content and navigation, swipe actions kept).
+6. **Photo section**: header "Letzte Fotos" with the "Galerie" link (`IconGallery`), then the last four photos as cards with a caption (method and day) under the thumbnail, or one row per photo at accessibility sizes, or a note while there is none.
+
+German wording is the mockup's: "Packung scannen", "Dein Regal", "Kein Röstdatum", "Zubereitungen", "Statistik", "Einstellungen"; new: "Letzte Fotos", "Galerie". Statistics is a row of Settings.
+
+Standing rules held: identifiers and routes (`shelf-scan`, `home-bag-tile`, `home-carousel-*`, `home-add-brew`, `home-cup-shot`, `home-cup-shot-target`, `home-recent-photo`, `shelf-entry-row`, `shelf-settings`, `shelf-statistics`, `shelf-photo-gallery`, `shelf-entry-brew`, `shelf-entry-repeat`, `shelf-sync-issues`, `shelf-pending-beans`; `StatisticsRoute` and `SettingsRoute`), 44 pt targets, Dynamic Type up to the accessibility sizes, VoiceOver order top to bottom, Reduce Motion, Reduce Transparency, nothing typed.
 
 ## Tokens
 
-New colour sets (opaque, light and dark, like all sets): `MarbleTint` (`#FFFFFF` light, `#6E3F25`
-dark) and `MarbleScrim` (`#F4EBDD` light, `#1B120D` dark). Everything else reuses ADR 0032 sets.
+Colour sets added in M2-T59 (opaque, the same value in light and dark): `Cream` (`#F3E3C8`) and `Espresso` (`#2A1810`), read as `Theme.cream` and `Theme.espresso`. `MarbleTint` and `MarbleScrim` are gone. Everything else reuses ADR 0032 sets.
 
-| Token | Definition | Light | Dark |
-| --- | --- | --- | --- |
-| Marble background (`marbleBackground()`) | `Marble` image, multiplied by `MarbleTint`, covered by `MarbleScrim` at `marbleScrimOpacity*` | cream marble, scrim 0.60 | dark brown marble with veins, scrim 0.10 |
-| Crema pill, neutral (`.cremaPill(.neutral)`) | `Crema` texture under `Surface` at 0.88, capsule, accent hairline, at least 56 pt, `TextPrimary` | cream pill | dark roast pill |
-| Crema pill, accent (`.cremaPill(.accent)`) | `Crema` texture under `AccentColor` at 0.90, capsule, `OnAccent` | espresso pill | caramel (amber) pill |
-| Card (`themeCard()`, `cardRow()`) | `Surface`, 20 pt corners, accent hairline at 35%; a list card is a section of its own so the system rounds it and keeps a gap | cream | dark roast |
-| Section header (`ThemeSectionHeader`) | title in the rounded heading font (`Theme.titleFont(.title2)`), 1 pt rule, bean glyph (`BeanGlyph`, accent) | | |
-| Shelf carousel tile | scan tile: `Surface` card, accent glyph, `TextPrimary` label; bag tile: `BagShape` in `AccentColor` with a `Surface` label plate; a 10 pt accent board under the tiles; arrows: 44 pt `Surface` circles; page dots: `TextPrimary`, at most 7 | | |
-| Bottom bar (`ThemeBottomBar`) | `Crema` under `Surface` at 0.88, 28 pt corners, two destinations with a rule between; stacked at accessibility sizes | | |
-| Text on the marble | `TextPrimary` only. `TextSecondary` and accent text only on `Surface` | | |
+| Token | Definition | Notes |
+| --- | --- | --- |
+| Marble background (`marbleBackground()`) | `TitleMarble` as it is, scaled to fill; with Reduce Transparency flat `Espresso` | decorative, no hit-testing |
+| Marble plate (`marblePlate()`) | `Espresso` at `marblePlateOpacity` (0.75), rounded; opaque with Reduce Transparency | behind cream text that sits over the marble: section headers, page dots |
+| Title bar | solid `Espresso`, cream text, `toolbarColorScheme(.dark)` | title and gear |
+| Title pill (`.titlePill(.dark / .amber)`, `TitlePillLabel`) | pill art scaled by its straight middle and clipped to a `Capsule`, hairline of cream at 35 %, at least 56 pt, `Cream` text on dark, `Espresso` on amber | art not stretched with cap insets (below) |
+| Card (`themeCard()`, `cardRow()`) | `Surface`, 20 pt corners, accent hairline at 35 %; a list card is a section of its own so the system rounds it and keeps a gap | unchanged |
+| Section header (`ThemeSectionHeader`) | title in the rounded heading font (`Theme.titleFont(.title2)`) in `Cream`, a 1 pt rule, a trailing view (bean icon, gallery link), on a marble plate; stacked without the rule at accessibility sizes | |
+| Bag tile | bag art with the name in `Espresso` on the label area (fractions of the bag in `Theme.Art.Scene`), `lineLimit(5)`, `minimumScaleFactor(0.5)` | |
+| Scan tile | `Surface` card, `TextPrimary` label centred under a small icon (at most 40 % of the tile's width) | |
+| Arrows | 44 pt `Surface` circles with an accent hairline | |
+| Text on the marble | cream on a plate or the bar only; never on the bare marble (its veins reach 2.3:1 with cream). `TextSecondary` and accent text only on `Surface` | |
 
-Bottom inset: the last-photos strip (tiles 72 pt, at most 88, no text) and the bottom bar sit on the opaque `ListBackground` above the list. At accessibility text sizes the strip is left out (the gallery stays in the toolbar) and the bar stacks its two destinations, so the inset is at most about 200 pt and the list keeps its height on a small iPhone.
-
-Reduce Transparency: the marble and the crema are dropped and the opaque `ListBackground` or plate
-shows. Reduce Motion: carousel arrows and the adjustable action change the page without animation.
-Dynamic Type: pills and bars switch from side by side to stacked at accessibility sizes, labels wrap,
-tiles scale with `@ScaledMetric`. Targets: 44 pt or more everywhere.
+Reduce Transparency: the marble becomes flat `Espresso` and the plates opaque. Reduce Motion: carousel arrows and the adjustable action change the page without animation. Dynamic Type: pills stack and headers stack at accessibility sizes, labels wrap and scale down, the photo strip becomes a vertical list, the scene itself keeps its size (it is limited to a fifth of the screen); the scan icon scales up to 40 % of the tile. Targets: 44 pt or more everywhere.
 
 ## Contrast
 
-Text sits on two pictures, so the check uses the most extreme pixel of each (measured over the
-committed JPEGs) and the opacities `Theme.swift` declares; `scripts/check-ios-colours.mjs` and
-`ThemeColourTests` recompute it, so a changed image or opacity must be measured again.
+Text sits on pictures, so the check uses the most extreme pixel of each (measured over the committed files by `scripts/art/measure.py`, one step on the conservative side) and the opacity `Theme.swift` declares; `scripts/check-ios-colours.mjs` and `ThemeColourTests` recompute it, so a changed image or opacity must be measured again.
 
-| Pairing (worst pixel) | Light | Dark |
-| --- | --- | --- |
-| `TextPrimary` on the marble | 8.59 | 8.03 |
-| `TextPrimary` on a neutral pill | 12.04 | 9.34 |
-| `OnAccent` on an accent pill | 6.28 | 7.73 |
+| Pairing (worst pixel) | Ratio (both appearances) |
+| --- | --- |
+| `Cream` on the marble plate (`Espresso` at 0.75 over the lightest marble pixel) | 8.7 |
+| `Cream` on `TitlePillDark` (text zone) | 10.5 |
+| `Espresso` on `TitlePillAmber` (every opaque pixel, after flattening) | 5.2 |
+| `Espresso` on a bag label (the three label areas) | 9.9 |
+| `Cream` on `Espresso` (bar, opaque plate) | 13.5 |
 
-All other pairings are those of ADR 0032 (`Surface` cards).
+The amber pill as generated was 2.4:1 with `Espresso` on its darkest edge pixel (3.3:1 in the text zone), which fails 4.5:1. `scripts/art/flatten_amber.py` blends each pixel 50 % towards a lighter amber (`#FABE5A`), keeping the alpha, and the flattened PNG is the catalogue image: still an amber pill with a softer shading. All other pairings are those of ADR 0032 (`Surface` cards).
 
-## Title screen (done in M2-T55)
+## Pills: drawing
 
-Top to bottom: the title "Cupmark" (an inline principal toolbar item in `TextPrimary`, so the marble contrast check covers it) and the gallery button; sync
-issues and pending-bean rows when there are any; shelf carousel (scan tile first, then the bags;
-arrows beside the tiles, page dots; swipe reaches every tile (empty space after the last one), or VoiceOver's adjustable action on the dots); "Cup Shot" and "Brew
-hinzufügen" pills; the brew the Cup Shot is for (a menu); "Dein Regal" with one card per bag (today's
-content and navigation, swipe actions kept); the last four brew photos (above the bottom bar, outside the list); bottom bar Statistik |
-Einstellungen. German wording is the mockup's; "Packung scannen", "Dein Regal", "Kein Röstdatum",
-"Zubereitungen", "Statistik" and "Einstellungen" were already the catalogue's strings.
+`TitlePillDark` and `TitlePillAmber` are 700x180 px with round ends of 90 px and carry no slicing information. They are **not** drawn with `resizable(capInsets:)`: at a 56 pt height the art is about three times too tall, so 90 pt end caps would stretch the round ends three times too wide. `TitlePillArt` scales the straight middle (pixels 90 to 610, 520 wide) by one factor, `max(width / 520, height / 180)`, centres it behind the label and clips it with a `Capsule`, so the ends are the clip's own, nothing distorts at any size and no transparent corner of the art shows. The image is larger than the button, so it is `Image(decorative:)` with `.allowsHitTesting(false)` and the button has an explicit `.contentShape(Capsule())`.
 
 ## Every screen and what changes (M2-T56)
 
 The marble goes behind a screen only where it holds large controls or short text. Forms and long
 lists keep `formBackground()`/`listBackground()` and `Surface` rows (readable); they take the new
-header typography, pill buttons for primary actions and cards for grouped summaries.
+header typography, pill buttons for primary actions and cards for grouped summaries. Since M2-T59 the
+building blocks are: `marbleBackground()` (dark marble, no tint), cream text only on `marblePlate()`
+or a solid `Espresso` bar (never on the bare marble), `.titlePill(.dark / .amber)` with
+`TitlePillLabel` for pill buttons (the old `cremaPill` is gone), `ThemeSectionHeader(title:) { trailing }`
+for headers (the bean glyph is now the `IconBeanAmber` picture), `themeCard()`/`cardRow()` for cards,
+and the art icons instead of SF Symbols where the set has one. Pictures are `Image(decorative:)` with
+`.allowsHitTesting(false)`; a button around one has an explicit `.contentShape`.
 
 | Screen | Source | Change |
 | --- | --- | --- |
@@ -98,18 +97,13 @@ header typography, pill buttons for primary actions and cards for grouped summar
 | Rating screen (sliders, markers, photos section) | `Rating/`, `BrewPhoto/BrewPhotosSection` | form stays plain; score header card; slider tint and `AverageMarker` unchanged |
 | Brew list | `Brew/BrewListScreen` | cards per brew on `listBackground` |
 | Recipes, starting points, recipe detail | `Brew/RecipeViews`, `StartingPointViews`, `RecipeDetail` | cards; "Brew from this recipe" as a pill |
-| Photo gallery | `BrewPhoto/BrewPhotoGalleryScreen` | marble behind the grid, filter menus as `Surface` chips, rounded tiles with the title screen's shadow |
+| Photo gallery | `BrewPhoto/BrewPhotoGalleryScreen` | marble behind the grid, filter menus as `Surface` chips, rounded tiles with the title screen's shadow; reached from the "Galerie" link of the title screen's photo section |
 | Photo viewer | `BrewPhoto/BrewPhotoViewerScreen` | details in a card, links as cards, delete stays a destructive button |
 | Statistics | `Statistics/` | cards per block on `listBackground`; charts keep their colours |
-| Settings, export, account deletion, local data | `Settings/`, `Export/`, `AccountDeletion/` | plain form; header style; destructive actions keep the system red |
+| Settings, export, account deletion, local data | `Settings/`, `Export/`, `AccountDeletion/` | plain form; header style; destructive actions keep the system red; Settings now starts with the Statistics row (M2-T59, done) |
 | Sync issues, pending beans | `Shelf/SyncIssuesScreen`, `PendingBeansScreen` | cards; pills for the actions |
 
 Standing rules for each: strings only through the catalogue (en and de), no typed input, existing
 identifiers and routes unchanged, contrast recomputed by the scripts, VoiceOver order top to bottom,
 Dynamic Type up to the accessibility sizes without clipping, Reduce Motion and Reduce Transparency
 honoured.
-
-
-## Pills: stretching
-
-`TitlePillDark` and `TitlePillAmber` are 700x180 px with round ends and carry no slicing information. When a button is wider or taller than 700:180, draw the image with cap insets of about 90 px on the left and right (`resizable(capInsets:resizingMode: .stretch)`), so the ends keep their shape (M2-T59).

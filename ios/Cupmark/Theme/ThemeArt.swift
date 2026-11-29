@@ -7,7 +7,8 @@ extension Theme {
     /// its own accessibility label) and `.allowsHitTesting(false)`.
     ///
     /// Layering of the shelf scene, bottom to top: `shelfBack`, `bagShadow`, the bags, `shelfFront`.
-    /// The numbers are in pixels of the 1200 px wide shelf (`ShelfScene`).
+    /// The numbers are in pixels of the 1200 px wide shelf (`Scene`; `HomeSceneLayout` turns them
+    /// into points).
     enum Art {
         /// Dark brown veined marble, the page background (portrait, JPEG).
         static let marble = "TitleMarble"
@@ -67,6 +68,30 @@ extension Theme {
             static let shadowTop = 19.0
             /// A bag's base stays at least this far from either end.
             static let endInset = 110.0
+            /// The bag art (all three bags share this size).
+            static let bagWidth = 250.0
+            static let bagHeight = 340.0
+            /// The gap between two tiles on the shelf.
+            static let tileGap = 30.0
+            /// The scene may take at most this share of the screen's height (M2-T59, owner: 20 %).
+            static let maxScreenHeightFraction = 0.20
+            /// The plain area of a bag that the app writes the bag's name on, as fractions of the bag
+            /// (pixels 80 to 200 by 140 to 280 of 250 by 340; inside the label of the kraft and the
+            /// black bag, on the body of the cream bag). The worst pixel under it is measured by
+            /// `scripts/check-ios-colours.mjs`.
+            static let labelX = 76.0 / 250.0
+            static let labelY = 132.0 / 340.0
+            static let labelWidth = 132.0 / 250.0
+            static let labelHeight = 156.0 / 340.0
+        }
+
+        /// The pill art is 700 by 180 pixels with round ends; its straight middle, which fills
+        /// any button, is the pixels 90 to 610 (`TitlePillArt`).
+        enum Pill {
+            static let width = 700.0
+            static let height = 180.0
+            static let endWidth = 90.0
+            static var middleWidth: Double { width - 2 * endWidth }
         }
     }
 }

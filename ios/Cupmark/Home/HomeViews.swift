@@ -1,8 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// The two pill buttons of the title screen and what belongs to the Cup Shot (M2-T55): the brew
-/// it is for, and how the last one ended.
+/// The two pill buttons of the title screen and what belongs to the Cup Shot (M2-T55, M2-T59): the
+/// brew it is for, and how the last one ended. The pills are the title pill art (`TitlePillArt`),
+/// with the icon and the text next to it as one centred group: cream on the calm dark pill (Cup
+/// Shot), dark espresso on the bright amber pill (Add Brew).
 ///
 /// - "Cup Shot" opens the camera flow of M2-T42b for `cupShot.target`. It is dimmed, with the
 ///   reason as its hint, when there is no brew, no camera or access was denied.
@@ -36,14 +38,9 @@ struct HomeActionsView: View {
             Button {
                 cupShot.start()
             } label: {
-                Label {
-                    Text(L10n.homeCupShot)
-                } icon: {
-                    Image(systemName: "camera")
-                        .accessibilityHidden(true)
-                }
+                TitlePillLabel(kind: .dark, icon: Theme.Art.iconCupShot, title: L10n.homeCupShot)
             }
-            .buttonStyle(.cremaPill(.neutral))
+            .buttonStyle(.titlePill(.dark))
             .disabled(!cupShot.canTakePhoto)
             .accessibilityHint(cupShotHint)
             .accessibilityIdentifier("home-cup-shot")
@@ -53,14 +50,9 @@ struct HomeActionsView: View {
                     onAddBrew(brewBag.id)
                 }
             } label: {
-                Label {
-                    Text(L10n.homeAddBrew)
-                } icon: {
-                    Image(systemName: "cup.and.saucer")
-                        .accessibilityHidden(true)
-                }
+                TitlePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.homeAddBrew)
             }
-            .buttonStyle(.cremaPill(.accent))
+            .buttonStyle(.titlePill(.amber))
             .disabled(brewBag == nil)
             .accessibilityHint(addBrewHint)
             .accessibilityIdentifier("home-add-brew")
@@ -146,15 +138,9 @@ struct HomeActionsView: View {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                     openURL(url)
                 } label: {
-                    Label {
-                        Text(L10n.scannerOpenSettings)
-                    } icon: {
-                        Image(systemName: "gear")
-                            .accessibilityHidden(true)
-                    }
-                    .minimumTapTarget()
+                    TitlePillLabel(kind: .dark, icon: Theme.Art.iconSettings, title: L10n.scannerOpenSettings)
                 }
-                .buttonStyle(.cremaPill(.neutral))
+                .buttonStyle(.titlePill(.dark))
                 .accessibilityIdentifier("home-cup-shot-settings")
             }
         }
@@ -193,32 +179,45 @@ struct HomeActionsView: View {
     }
 }
 
-/// The row of the last brew photos (M2-T55): up to four square tiles, newest first, nothing when
-/// there are none. It sits above the bottom bar, which is where the mockup has it (`ShelfScreen`
-/// puts both in the bottom safe-area inset), in a horizontal scroll view. A tile is an ordinary
-/// `NavigationLink` to the viewer's value route (`BrewPhotoRoute`, registered at the stack root
-/// like the gallery's own cells). A tile is 72 points (at most 88), so it is a 44-point target at
-/// every size; `ShelfScreen` leaves the strip out at accessibility text sizes. Its label is the
-/// gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
+/// The strip of the last brew photos (M2-T55, M2-T59): up to four tiles, newest first, nothing
+/// when there are none. It is part of the title screen's list, at the bottom of it, under the
+/// header "Latest photos" (`HomePhotosHeader`): nothing floats over the cards. Each tile is a card
+/// with the thumbnail and a short caption under it, the method and the day (`Tile.caption`, from
+/// the gallery's label). A tile is an ordinary `NavigationLink` to the viewer's value route
+/// (`BrewPhotoRoute`, registered at the stack root like the gallery's own cells), in a horizontal
+/// scroll view like the carousel's tiles (a link straight in a list row would make the whole row
+/// the link). At accessibility text sizes `ShelfScreen` shows `HomeRecentPhotoRow` instead, a
+/// vertical list. The VoiceOver label of a tile is the gallery's, "Espresso, Ethiopia washed bag,
+/// 12 Nov 2026".
 struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
-    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 72
-    /// The tiles hold no text, so growing them with the text adds nothing: 72 points, at most 88.
-    private var side: CGFloat { min(scaledSide, 88) }
+    @ScaledMetric(relativeTo: .caption) private var scaledSide: CGFloat = 70
+    /// Four tiles must fit a small phone's width: 70 points, at most 84.
+    private var side: CGFloat { min(scaledSide, 84) }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 6) {
                 ForEach(tiles) { tile in
                     NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
-                        // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
-                        // `GeometryReader` overlay), so its whole square is the link's hit area.
-                        BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
-                            .frame(width: side, height: side)
-                            .background(Theme.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .shadow(radius: 3, y: 2)
+                        VStack(spacing: 4) {
+                            // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
+                            // `GeometryReader` overlay), so its whole square is the link's hit area.
+                            BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
+                                .frame(width: side, height: side)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .allowsHitTesting(false)
+                            Text(verbatim: tile.caption)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.textPrimary)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.7)
+                                .frame(width: side)
+                        }
+                        .padding(4)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
@@ -226,45 +225,69 @@ struct HomeRecentPhotosView: View {
                     .accessibilityIdentifier("home-recent-photo")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.vertical, 2)
         }
     }
 }
 
-/// The bottom bar of the title screen: Statistics and Settings, the two destinations that used
-/// to be rows of the shelf. Value links, registered at the stack root in `ShelfScreen`; the
-/// identifiers `shelf-statistics` and `shelf-settings` are unchanged.
-struct HomeBottomBar: View {
-    var body: some View {
-        ThemeBottomBar {
-            NavigationLink(value: StatisticsRoute()) {
-                destination(title: L10n.statisticsTitle, systemName: "chart.bar")
-            }
-            .accessibilityIdentifier("shelf-statistics")
-        } trailing: {
-            NavigationLink(value: SettingsRoute()) {
-                destination(title: L10n.settingsTitle, systemName: "gearshape")
-            }
-            .accessibilityIdentifier("shelf-settings")
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-    }
+/// One photo as a row of its own, for accessibility text sizes (M2-T59): the thumbnail and the
+/// caption beside it, a drill-down row like the bag cards. A list row that is itself the link.
+struct HomeRecentPhotoRow: View {
+    let tile: RecentPhotosModel.Tile
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 72
+    private var side: CGFloat { min(scaledSide, 96) }
 
-    private func destination(title: LocalizedStringKey, systemName: String) -> some View {
-        Label {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.center)
-        } icon: {
-            Image(systemName: systemName)
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
+    var body: some View {
+        NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
+            HStack(spacing: 12) {
+                BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .allowsHitTesting(false)
+                Text(verbatim: tile.caption)
+                    .font(.body)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 44)
         }
-        .frame(maxWidth: .infinity, minHeight: 56)
-        .padding(.horizontal, 8)
-        .contentShape(Rectangle())
+        .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
+        .accessibilityHint(Text(L10n.homePhotoHint))
+        .accessibilityIdentifier("home-recent-photo")
+    }
+}
+
+/// The header of the photo section: "Latest photos" with the link to the gallery on the right
+/// (`shelf-photo-gallery`, the way to the gallery now that the toolbar button is gone). The link is
+/// a button that sets `isOpeningGallery`; `ShelfScreen` pushes the gallery from it, so it is a
+/// button of its own in the header row and not a link that would make the row the link.
+struct HomePhotosHeader: View {
+    @Binding var isOpeningGallery: Bool
+
+    var body: some View {
+        ThemeSectionHeader(title: L10n.homePhotosHeader) {
+            Button {
+                isOpeningGallery = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(decorative: Theme.Art.iconGallery)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .allowsHitTesting(false)
+                    Text(L10n.homePhotosGallery)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.cream)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            // The visible word is "Gallery"; VoiceOver says "Photo Gallery", which contains it.
+            .accessibilityLabel(Text(L10n.galleryTitle))
+            .accessibilityIdentifier("shelf-photo-gallery")
+        }
     }
 }

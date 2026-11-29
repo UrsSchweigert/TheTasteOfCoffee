@@ -111,10 +111,12 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'MarbleTint', 'MarbleScrim'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
+/** Cream (#F3E3C8) on dark espresso (#2A1810), the same in light and dark mode. */
+const CREAM_ON_ESPRESSO = 13.45;
 /**
  * Every pairing of ADR 0032, point 2: `[foreground, background]`, with the ratio the ADR
  * records per appearance (a changed value must also change the ADR).
@@ -141,23 +143,35 @@ export const PAIRINGS = [
   ['AverageMarker', 'FormBackground', { light: 6.53, dark: 9.96 }],
   ['AverageMarker', 'ListBackground', { light: 6.82, dark: 9.7 }],
   ['AverageMarker', 'Surface', { light: 7.48, dark: 8.75 }],
+  // The title screen's bar and plates (M2-T59): cream text on dark espresso, the same in both appearances.
+  ['Cream', 'Espresso', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
 ];
 
 /**
- * The marble look (M2-T55, docs/design/title-screen-look.md). Text sits directly on two images, so
- * the check uses the most extreme pixels of each image (measured over the committed JPEGs in
- * Assets.xcassets, 0 to 255) and the plate opacities Theme.swift uses. Compositing is monotonic
- * per channel, so the extreme pixels are the worst cases. Change an image or an opacity and this
- * must be measured again.
+ * The title screen art (M2-T59, docs/design/title-screen-look.md). Text sits on pictures, so the check
+ * uses the most extreme pixels of each picture (measured over the committed files in Assets.xcassets,
+ * 0 to 255) and the plate opacity Theme.swift uses. Compositing is monotonic per channel, so the
+ * extreme pixels are the worst cases. Change a picture or an opacity and this must be measured again
+ * (run `python3 scripts/art/measure.py`). A value is deliberately a step on the conservative side of
+ * the measurement, for the differences between decoders (ImageIO on the device).
+ *
+ * - marble: the whole TitleMarble JPEG (860x1864): its darkest and lightest pixel. Cream text sits
+ *   only on an espresso plate over it, never on the bare marble.
+ * - pillDark: TitlePillDark, the whole opaque image except its hairline: darkest [48,26,16] and
+ *   lightest [68,41,28] inside the text zone (pixels 90..610 by 20..160).
+ * - pillAmber: TitlePillAmber after `scripts/art/flatten_amber.py`, every opaque pixel (the pill's
+ *   darkest edge was 2.4:1 with dark text before it was flattened).
+ * - bagLabel: the label area of the three bags (pixels 76..208 by 132..288 of 250x340), where the
+ *   app writes the bag's name in espresso.
  */
 export const IMAGES = {
-  marble: { darkest: [139, 112, 82], lightest: [255, 251, 234] },
-  // The darkest crema pixel is deliberately one below the value measured with PIL, [6, 0, 0]: a
-  // conservative margin for the differences between decoders (ImageIO on the device).
-  crema: { darkest: [5, 0, 0], lightest: [255, 254, 255] },
+  marble: { darkest: [29, 7, 0], lightest: [210, 142, 90] },
+  pillDark: { darkest: [48, 26, 16], lightest: [68, 41, 28] },
+  pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
+  bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
 };
 /** The opacities `Theme.swift` declares, by constant name. */
-export const OPACITY_NAMES = ['marbleScrimOpacityLight', 'marbleScrimOpacityDark', 'neutralPlateOpacity', 'accentPlateOpacity'];
+export const OPACITY_NAMES = ['marblePlateOpacity'];
 
 /** The numbers of the opacity constants in Theme.swift, `{ name: value }`. */
 export function readOpacities(source = readFileSync(join(THEME_DIR, 'Theme.swift'), 'utf8')) {
@@ -173,22 +187,21 @@ export function readOpacities(source = readFileSync(join(THEME_DIR, 'Theme.swift
 const mix = (top, bottom, opacity) => top.map((v, i) => v * opacity + bottom[i] * (1 - opacity));
 const unit = (pixel) => pixel.map((v) => v / 255);
 
-/** The text pairings over the two images, in both appearances, as `{ label, ratio }`. */
+/** The text pairings over the pictures, in both appearances, as `{ label, ratio }`. */
 export function imagePairings(sets, opacities = readOpacities()) {
   const out = [];
-  const marbleScrim = { light: opacities.marbleScrimOpacityLight, dark: opacities.marbleScrimOpacityDark };
   for (const mode of APPEARANCES) {
     // The darkest pixel is the worst for dark text, the lightest for light text; test both.
     for (const pixel of ['darkest', 'lightest']) {
-      const tinted = unit(IMAGES.marble[pixel]).map((v, i) => v * sets.MarbleTint[mode][i]);
-      const background = mix(sets.MarbleScrim[mode], tinted, marbleScrim[mode]);
-      out.push({ label: `TextPrimary on the marble, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.TextPrimary[mode], background) });
+      const marble = unit(IMAGES.marble[pixel]);
+      // Cream text on the espresso plate over the marble (headers, page dots), and with Reduce
+      // Transparency (an opaque plate).
+      out.push({ label: `Cream on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
+      out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
+      out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
     }
-    for (const pixel of ['darkest', 'lightest']) {
-      const crema = unit(IMAGES.crema[pixel]);
-      out.push({ label: `TextPrimary on a neutral pill, ${pixel} crema pixel (${mode})`, ratio: contrastRatio(sets.TextPrimary[mode], mix(sets.Surface[mode], crema, opacities.neutralPlateOpacity)) });
-      out.push({ label: `OnAccent on an accent pill, ${pixel} crema pixel (${mode})`, ratio: contrastRatio(sets.OnAccent[mode], mix(sets.AccentColor[mode], crema, opacities.accentPlateOpacity)) });
-    }
+    out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
   }
   return out;
 }

@@ -45,4 +45,34 @@ final class ThemeArtTests: XCTestCase {
         let size = try pixelSize(Theme.Art.marble)
         XCTAssertGreaterThan(size.height, size.width * 2)
     }
+
+    /// M2-T59: the layout numbers of the scene are the bags' real size, and the pill numbers the pills'.
+    func testTheSceneNumbersAreTheSizesOfTheArt() throws {
+        let bag = try pixelSize(Theme.Art.bagKraft)
+        XCTAssertEqual(Double(bag.width), Theme.Art.Scene.bagWidth)
+        XCTAssertEqual(Double(bag.height), Theme.Art.Scene.bagHeight)
+        let shadow = try pixelSize(Theme.Art.bagShadow)
+        XCTAssertEqual(Double(shadow.width), Theme.Art.Scene.shadowWidth)
+        XCTAssertEqual(Double(shadow.height), Theme.Art.Scene.shadowHeight)
+        let back = try pixelSize(Theme.Art.shelfBack)
+        XCTAssertEqual(Double(back.width), Theme.Art.Scene.width)
+        XCTAssertEqual(Double(back.height), Theme.Art.Scene.backHeight)
+        let front = try pixelSize(Theme.Art.shelfFront)
+        XCTAssertEqual(Double(front.height), Theme.Art.Scene.frontHeight)
+        let pill = try pixelSize(Theme.Art.pillAmber)
+        XCTAssertEqual(Double(pill.width), Theme.Art.Pill.width)
+        XCTAssertEqual(Double(pill.height), Theme.Art.Pill.height)
+        // The name's label area lies inside the bag.
+        XCTAssertLessThanOrEqual(Theme.Art.Scene.labelX + Theme.Art.Scene.labelWidth, 1)
+        XCTAssertLessThanOrEqual(Theme.Art.Scene.labelY + Theme.Art.Scene.labelHeight, 1)
+    }
+
+    /// The multiplied cream marble and the crema texture are gone (M2-T59), and the two colour sets
+    /// of the title screen are there.
+    func testTheOldMarbleAndCremaSetsAreGone() {
+        XCTAssertNil(UIImage(named: "Marble", in: Bundle.main, compatibleWith: nil))
+        XCTAssertNil(UIImage(named: "Crema", in: Bundle.main, compatibleWith: nil))
+        XCTAssertNotNil(UIColor(named: "Cream", in: Bundle.main, compatibleWith: nil))
+        XCTAssertNotNil(UIColor(named: "Espresso", in: Bundle.main, compatibleWith: nil))
+    }
 }

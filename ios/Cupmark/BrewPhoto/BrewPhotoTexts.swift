@@ -76,6 +76,14 @@ final class BrewPhotoTexts {
         return L10n.galleryPhotoLabel(methodText, bag: bagText, date: dayText(date), bundle: bundle)
     }
 
+    /// The short caption of the title screen's photo tiles: the method and the day, "Espresso, 12 Nov
+    /// 2026" (the first and the last part of `photoLabel`). A method the vocabulary does not know is
+    /// "Brew".
+    func photoCaption(method: Vocabulary.Method?, date: Date) -> String {
+        let methodText = method.map(label(of:)) ?? L10n.galleryMethodUnknown(bundle: bundle)
+        return L10n.homePhotoCaption(methodText, day: dayText(date), bundle: bundle)
+    }
+
     func dayText(_ date: Date) -> String {
         date.formatted(dayStyle)
     }

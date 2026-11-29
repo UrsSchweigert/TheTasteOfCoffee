@@ -3,7 +3,7 @@ import XCTest
 /// The brew photo viewer (M2-T43b). The app is started on the shelf with the Debug-only launch
 /// argument (`UITestLaunch`); its fixture store holds three brew photos on rated brews, and a
 /// saved recipe with the same parameters as each of the first brews. Each test opens the gallery
-/// from the shelf's toolbar and the first photo (the newest, on the brew of the first method),
+/// from the link of the shelf's photo section and the first photo (the newest, on the brew of the first method),
 /// then follows one link or deletes. Nothing is typed (invariant 1): links and buttons only.
 final class BrewPhotoViewerUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -68,7 +68,9 @@ final class BrewPhotoViewerUITests: XCTestCase {
     private func openViewer(_ app: XCUIApplication) -> String {
         requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
         let open = element("shelf-photo-gallery", in: app)
-        requireExists(open, "the gallery button", in: app)
+        // The link is in the header of the photo section at the bottom of the scrolling list (M2-T59).
+        XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app), "the gallery link did not come into view")
+        requireExists(open, "the gallery link", in: app)
         let count = element("gallery-count", in: app)
         open.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         requireExists(count, "the gallery", in: app)

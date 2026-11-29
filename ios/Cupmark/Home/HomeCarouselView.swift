@@ -1,15 +1,31 @@
 import SwiftUI
 
-/// The shelf carousel of the title screen (M2-T55): the scan tile first, then a tile per bag, on
-/// a shelf, with previous and next arrows and page dots.
+/// The width of the carousel's row, read by `HomeCarouselView`.
+private struct CarouselRowWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
+/// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
+/// dots under it.
 ///
-/// - Swipe scrolls and snaps to a tile (`scrollTargetBehavior(.viewAligned)`); the arrows move
-///   one tile; neither is required. For VoiceOver the page dots are one adjustable element
+/// - The scene is built from layers, bottom to top: the shelf's back layer, the tiles (each with its
+///   shadow under it), the shelf's front lip. The back and front layers stay where they are; the
+///   tiles scroll between them. All sizes come from `HomeSceneLayout`, which reads the screen's
+///   height, so the scene never takes more than a fifth of it.
+/// - Swipe scrolls and snaps to a tile (`scrollTargetBehavior(.viewAligned)`); the arrows move one
+///   tile; neither is required. For VoiceOver the page dots are one adjustable element
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
 /// - Reduce Motion: the arrows and the adjustable action change the page without animation.
-/// - The tiles grow with Dynamic Type; the bag's name wraps.
-/// - Nothing here is typed. A bag's name is untrusted Open Food Facts text: `Text(verbatim:)`.
+/// - A bag's name is drawn by the app on the plain label area of the bag art, scaled down to fit
+///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
+/// - Every picture is decorative and takes no touches; the buttons have their own accessibility
+///   labels and explicit content shapes.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
 /// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
@@ -18,80 +34,98 @@ struct HomeCarouselView: View {
     let rows: [ShelfRow]
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The height of the screen, which limits the scene to a fifth of it (`HomeSceneLayout`).
+    let screenHeight: CGFloat
+    /// The width to use until the row's own width is measured: the screen's.
+    let fallbackWidth: CGFloat
     let onScan: () -> Void
+    /// The width of the list row this view is in, measured (a list card is narrower than the screen
+    /// by the list's margins, which depend on the device).
+    @State private var rowWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 136
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
+    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
 
-    /// Space before the first tile and the gap between tiles.
-    private static let margin: CGFloat = 12
-    private static let spacing: CGFloat = 16
+    /// The bag's name grows with Dynamic Type up to this size; it scales down to fit as well.
+    private static let largestNameSize: CGFloat = 14
+
+    /// The scene's sizes: the measured width of the row and the height of the screen.
+    private var layout: HomeSceneLayout {
+        HomeSceneLayout(width: rowWidth > 0 ? rowWidth : fallbackWidth, screenHeight: screenHeight)
+    }
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 0) {
-                if model.isPaged {
-                    arrow(systemName: "chevron.left", label: L10n.homeCarouselPrevious, identifier: "home-carousel-previous", isEnabled: model.canGoPrevious) {
-                        move { model.goPrevious() }
-                    }
-                }
-                VStack(spacing: 0) {
-                    tiles
-                    shelfBoard
-                }
-                if model.isPaged {
-                    arrow(systemName: "chevron.right", label: L10n.homeCarouselNext, identifier: "home-carousel-next", isEnabled: model.canGoNext) {
-                        move { model.goNext() }
-                    }
-                }
-            }
+        VStack(spacing: 8) {
+            scene
             if model.isPaged {
-                dots
+                controls
             }
         }
+        .frame(maxWidth: .infinity)
+        .background {
+            // The row's width, which does not depend on what is drawn in it: no feedback.
+            GeometryReader { proxy in
+                Color.clear
+                    .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
+            }
+            .allowsHitTesting(false)
+        }
+        .onPreferenceChange(CarouselRowWidthKey.self) { width in
+            rowWidth = width
+        }
+    }
+
+    // MARK: - The scene
+
+    private var scene: some View {
+        ZStack(alignment: .topLeading) {
+            shelfLayer(Theme.Art.shelfBack, top: layout.shelfBackTop, height: layout.shelfBackHeight)
+            tiles
+            shelfLayer(Theme.Art.shelfFront, top: layout.shelfFrontTop, height: layout.shelfFrontHeight)
+        }
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+    }
+
+    /// One layer of the shelf board, as wide as the scene. Decorative, no touches (the front layer
+    /// lies over the tiles).
+    private func shelfLayer(_ name: String, top: CGFloat, height: CGFloat) -> some View {
+        Image(decorative: name)
+            .resizable()
+            .frame(width: layout.width, height: height)
+            .offset(y: top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     // MARK: - Tiles
 
-    /// A tile's width: the scaled width, but at most 60% of the scroll view, so one tile never
-    /// fills the screen at accessibility sizes.
-    private func width(of length: CGFloat) -> CGFloat {
-        min(tileWidth, length * 0.6)
-    }
-
     /// Every tile can be swiped to the leading edge, the last ones too: after the last tile there
-    /// is empty space as wide as the rest of the scroll view (`trailingSpace`), so the view
-    /// aligned scrolling (and `scrollPosition(id:)`, which reports the leading tile) reaches
-    /// each tile, and the selection, the dots and "Add Brew" agree with what is seen.
+    /// is empty space (`HomeSceneLayout.trailingSpace`), so the view aligned scrolling (and
+    /// `scrollPosition(id:)`, which reports the leading tile) reaches each tile, and the
+    /// selection, the dots and "Add Brew" agree with what is seen.
     private var tiles: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Self.spacing) {
-                HStack(alignment: .bottom, spacing: Self.spacing) {
-                    ForEach(model.items) { item in
+            HStack(spacing: layout.tileGap) {
+                HStack(alignment: .bottom, spacing: layout.tileGap) {
+                    ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                         tile(item)
                             .id(item)
+                            // An earlier tile is drawn over the next one's shadow, which reaches
+                            // a little to the left of its bag.
+                            .zIndex(Double(model.items.count - index))
                     }
                 }
                 .scrollTargetLayout()
-                trailingSpace
+                Color.clear
+                    .frame(width: layout.trailingSpace, height: 1)
+                    .accessibilityHidden(true)
             }
         }
-        .contentMargins(.leading, Self.margin, for: .scrollContent)
+        .contentMargins(.leading, layout.leadingMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $model.selection)
-        .scrollClipDisabled()
-    }
-
-    /// Empty space after the last tile: the container's length minus a tile and a gap. The
-    /// `length` of `containerRelativeFrame` already excludes the scroll view's content margin
-    /// (the leading 12 pt), so the margin is not subtracted again: with the last tile at the
-    /// leading margin, nothing is left to scroll.
-    private var trailingSpace: some View {
-        Color.clear
-            .frame(height: 1)
-            .containerRelativeFrame(.horizontal) { length, _ in
-                max(0, length - width(of: length) - Self.spacing)
-            }
-            .accessibilityHidden(true)
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
     @ViewBuilder
@@ -104,87 +138,107 @@ struct HomeCarouselView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("shelf-scan")
+            // The card is lower than a bag: it stands on the same line, in a frame as tall as a bag
+            // (the shadow is placed from the top of that frame).
+            .frame(width: layout.bagWidth, height: layout.bagHeight, alignment: .bottom)
+            .background(alignment: .topLeading) {
+                shadow
+            }
         case .bag(let id):
             let title = rows.first { $0.id == id }?.bean.title(vocabulary: vocabulary, language: language) ?? ""
             // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
             // plain so it takes no tint and no chevron.
             NavigationLink(value: ShelfEntryRoute(localID: id)) {
-                bagTile(title: title)
+                bagFace(title: title, art: HomeBagArt.name(for: id))
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: title))
             .accessibilityHint(Text(L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
+            .background(alignment: .topLeading) {
+                shadow
+            }
         }
     }
 
-    private var scanTile: some View {
-        ZStack {
-            // Sets the least height (the tile's shape); the label can make it taller.
-            Color.clear
-                .aspectRatio(1 / 1.15, contentMode: .fit)
-            scanLabel
-        }
-        .containerRelativeFrame(.horizontal) { length, _ in
-            width(of: length)
-        }
-        .themeCard(cornerRadius: 24)
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
-
-    private var scanLabel: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "barcode.viewfinder")
-                .font(.system(size: 44, weight: .regular))
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
-            Text(L10n.rootScanBag)
-                .font(.headline)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(12)
-    }
-
-    /// The bag's name wraps and grows the tile at large text sizes instead of being cut off.
-    private func bagTile(title: String) -> some View {
-        ZStack {
-            Color.clear
-                .aspectRatio(1 / 1.25, contentMode: .fit)
-            Text(verbatim: title)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(8)
-                .frame(maxWidth: .infinity)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .padding(.horizontal, 14)
-                .padding(.top, 22)
-                .padding(.bottom, 12)
-        }
-        .background {
-            BagShape()
-                .fill(Theme.accent)
-        }
-        .containerRelativeFrame(.horizontal) { length, _ in
-            width(of: length)
-        }
-        .contentShape(Rectangle())
-    }
-
-    /// The board the tiles stand on. Decorative.
-    private var shelfBoard: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(Theme.accent)
-            .frame(height: 10)
-            .padding(.horizontal, 4)
+    /// The soft contact shadow under a tile: wider than the tile, centred under it, drawn behind
+    /// it. Decorative, no touches.
+    private var shadow: some View {
+        Image(decorative: Theme.Art.bagShadow)
+            .resizable()
+            .frame(width: layout.shadowWidth, height: layout.shadowHeight)
+            .offset(x: layout.shadowOffsetX, y: layout.shadowTop)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
+    // MARK: - The scan tile
+
+    /// A card a little lower than a bag, with a small icon (at most 40 % of the tile's width, so it
+    /// stays calm beside the bags) and the label centred under it.
+    private var scanTile: some View {
+        let side = HomeSceneLayout.scanIconSide(scaled: scaledScanIcon, tileWidth: layout.bagWidth)
+        return VStack(spacing: 4) {
+            Image(decorative: colorScheme == .dark ? Theme.Art.iconScan : Theme.Art.iconScanDark)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .allowsHitTesting(false)
+            Text(L10n.rootScanBag)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(6)
+        .frame(width: layout.bagWidth, height: layout.scanHeight)
+        .themeCard(cornerRadius: 14)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // MARK: - A bag
+
+    /// The bag's picture with its name on the label area, in dark espresso. The name wraps, scales
+    /// down and is limited to a few lines, so a long name never leaves the label.
+    private func bagFace(title: String, art: String) -> some View {
+        Image(decorative: art)
+            .resizable()
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .allowsHitTesting(false)
+            .overlay(alignment: .topLeading) {
+                Text(verbatim: title)
+                    .font(.system(size: min(scaledNameSize, Self.largestNameSize), weight: .semibold))
+                    .foregroundStyle(Theme.espresso)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(5)
+                    .minimumScaleFactor(0.5)
+                    .frame(width: layout.labelSize.width, height: layout.labelSize.height)
+                    .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .contentShape(Rectangle())
+    }
+
     // MARK: - Arrows and dots
+
+    /// The arrows with the page dots between them, under the shelf.
+    private var controls: some View {
+        HStack(spacing: 0) {
+            arrow(systemName: "chevron.left", label: L10n.homeCarouselPrevious, identifier: "home-carousel-previous", isEnabled: model.canGoPrevious) {
+                move { model.goPrevious() }
+            }
+            Spacer(minLength: 0)
+            dots
+            Spacer(minLength: 0)
+            arrow(systemName: "chevron.right", label: L10n.homeCarouselNext, identifier: "home-carousel-next", isEnabled: model.canGoNext) {
+                move { model.goNext() }
+            }
+        }
+        .padding(.horizontal, 12)
+    }
 
     private func arrow(systemName: String, label: LocalizedStringKey, identifier: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -220,11 +274,14 @@ struct HomeCarouselView: View {
         HStack(spacing: 8) {
             ForEach(model.dots) { dot in
                 Circle()
-                    .fill(dot.isSelected ? Theme.textPrimary : Theme.textPrimary.opacity(0.35))
+                    .fill(dot.isSelected ? Theme.cream : Theme.cream.opacity(0.4))
                     .frame(width: 8, height: 8)
             }
         }
-        .frame(minWidth: 44, minHeight: 44)
+        .padding(.horizontal, 14)
+        .frame(minWidth: 44, minHeight: 32)
+        .marblePlate(cornerRadius: 16)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         // One element that VoiceOver adjusts: swipe up for the next page, down for the previous.
         .accessibilityElement(children: .ignore)

@@ -9307,6 +9307,78 @@
         }
       }
     },
+    "home.photos.header" : {
+      "comment" : "Header of the last-photos section at the bottom of the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest photos"
+          }
+        }
+      }
+    },
+    "home.photos.gallery" : {
+      "comment" : "Link in the header of the last-photos section: opens the brew photo gallery. VoiceOver says the longer Photo Gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galerie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gallery"
+          }
+        }
+      }
+    },
+    "home.photos.empty" : {
+      "comment" : "Shown under the last-photos header while there is no brew photo.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos deiner Zubereitungen erscheinen hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos you take of your brews appear here."
+          }
+        }
+      }
+    },
+    "home.photo.caption %@ %@" : {
+      "comment" : "Short caption under a photo tile on the title screen: first %@ the method, second the day (for example Espresso, 12 Nov 2026).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "home.cup_shot.hint %@" : {
       "comment" : "Hint of Cup Shot; %@ is the brew the photo will belong to.",
       "extractionState" : "manual",

@@ -1,10 +1,6 @@
 import Combine
 import SwiftUI
 
-/// Pushes the brew photo gallery (M2-T43). Registered at the stack root with the other routes
-/// (`ShelfScreen`).
-struct BrewPhotoGalleryRoute: Hashable {}
-
 /// Pushes the viewer of one brew photo (`BrewPhotoViewerScreen`, M2-T43b). Registered at the
 /// stack root with the gallery's route (`ShelfScreen`).
 struct BrewPhotoRoute: Hashable {

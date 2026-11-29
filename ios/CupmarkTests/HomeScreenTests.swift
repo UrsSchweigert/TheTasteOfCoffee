@@ -404,4 +404,157 @@ final class RecentPhotosModelTests: XCTestCase {
         XCTAssertEqual(label, gallery.items.first?.accessibilityLabel)
         XCTAssertTrue(label.contains(" bag, "), label)
     }
+
+    /// M2-T59: the line under a tile is the method and the day, the first and the last part of the
+    /// gallery's label, without the bag.
+    func testATileHasAShortCaptionWithTheMethodAndTheDay() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        try addPhotos(1, to: brew, in: store)
+        let model = try makeModel(store)
+        model.reload()
+        let tile = try XCTUnwrap(model.tiles.first)
+        let comma = try XCTUnwrap(tile.caption.range(of: ", "), tile.caption)
+        let method = String(tile.caption[..<comma.lowerBound])
+        let day = String(tile.caption[comma.upperBound...])
+        XCTAssertFalse(method.isEmpty)
+        XCTAssertFalse(day.isEmpty)
+        XCTAssertTrue(tile.accessibilityLabel.hasPrefix(method + ", "), "\(tile.accessibilityLabel) / \(tile.caption)")
+        XCTAssertTrue(tile.accessibilityLabel.hasSuffix(", " + day), "\(tile.accessibilityLabel) / \(tile.caption)")
+        XCTAssertFalse(tile.caption.contains(" bag"), "the bag is not part of the short caption")
+        XCTAssertLessThan(tile.caption.count, tile.accessibilityLabel.count)
+    }
 }
+
+/// The shelf scene of the title screen in points (M2-T59): its height is read from the screen and
+/// never more than a fifth of it, on the small phones too, and it keeps the art's standing line.
+final class HomeSceneLayoutTests: XCTestCase {
+    typealias Scene = Theme.Art.Scene
+
+    /// A phone: the width decides. The iPhone SE is 375 by 667 points, the larger phones 393 by 852.
+    func testASmallAndALargePhoneKeepTheSceneUnderAFifthOfTheScreen() {
+        let small = HomeSceneLayout(width: 375, screenHeight: 667)
+        XCTAssertEqual(small.scale, 375.0 / 1200.0, accuracy: 0.0001, "the width decides on a phone")
+        XCTAssertEqual(small.height, 120, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(small.height, 0.20 * 667)
+
+        let large = HomeSceneLayout(width: 393, screenHeight: 852)
+        XCTAssertEqual(large.scale, 393.0 / 1200.0, accuracy: 0.0001)
+        XCTAssertEqual(large.height, 125.76, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(large.height, 0.20 * 852)
+        // Both are smaller than the 170 point tiles of the first title screen.
+        XCTAssertLessThan(large.height, 170)
+    }
+
+    /// A wide screen: the height limit decides, and the scene is narrower than the width it was offered.
+    func testTheHeightLimitDecidesOnAWideOrLowScreen() {
+        let pad = HomeSceneLayout(width: 820, screenHeight: 1180)
+        XCTAssertEqual(pad.height, 0.20 * 1180, accuracy: 0.01)
+        XCTAssertLessThan(pad.width, 820)
+
+        let landscape = HomeSceneLayout(width: 852, screenHeight: 393)
+        XCTAssertEqual(landscape.height, 0.20 * 393, accuracy: 0.01)
+        XCTAssertLessThan(landscape.width, 852)
+
+        for (width, height) in [(320.0, 568.0), (375, 667), (393, 852), (430, 932), (820, 1180), (1024, 1366), (852, 393)] {
+            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
+            XCTAssertLessThanOrEqual(layout.height, CGFloat(0.20 * height) + 0.001, "\(width) by \(height)")
+            XCTAssertLessThanOrEqual(layout.width, CGFloat(width) + 0.001, "\(width) by \(height)")
+        }
+    }
+
+    func testASizeThatIsNotKnownYetHasNoScene() {
+        XCTAssertEqual(HomeSceneLayout(width: 0, screenHeight: 852).scale, 0)
+        XCTAssertEqual(HomeSceneLayout(width: 393, screenHeight: 0).scale, 0)
+        XCTAssertEqual(HomeSceneLayout(width: -1, screenHeight: -1).height, 0)
+    }
+
+    /// The numbers of the art's standing line, scaled: back layer at the top of the shelf, front
+    /// layer 10 pixels over it, bags on the back layer's base, the shadow centred under the bag.
+    func testTheStandingLineIsTheArtsAtAnyScale() {
+        for (width, height) in [(375.0, 667.0), (393.0, 852.0), (820.0, 1180.0)] {
+            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
+            let scale = layout.scale
+            // A bag's base is 56 pixels below the top of the back layer.
+            XCTAssertEqual(layout.shelfBackTop + CGFloat(Scene.bagBase) * scale, layout.bagHeight, accuracy: 0.001)
+            XCTAssertEqual(layout.shelfBackHeight, CGFloat(Scene.backHeight) * scale, accuracy: 0.001)
+            // The front layer overlaps the back one by 10 pixels and ends at the bottom of the scene.
+            XCTAssertEqual(layout.shelfBackTop + layout.shelfBackHeight - layout.shelfFrontTop, 10 * scale, accuracy: 0.001)
+            XCTAssertEqual(layout.shelfFrontTop + layout.shelfFrontHeight, layout.height, accuracy: 0.001)
+            // The shadow's top is 19 pixels under the back layer's top, and it is centred under the bag.
+            XCTAssertEqual(layout.shadowTop - layout.shelfBackTop, CGFloat(Scene.shadowTop) * scale, accuracy: 0.001)
+            XCTAssertEqual(layout.shadowOffsetX + layout.shadowWidth / 2, layout.bagWidth / 2, accuracy: 0.001)
+            XCTAssertLessThan(layout.shadowOffsetX, 0)
+            // The first bag's base is at least 110 pixels from the end of the shelf.
+            XCTAssertGreaterThanOrEqual(layout.leadingMargin, CGFloat(Scene.endInset) * scale - 0.001)
+            // The shadow stays inside the scene.
+            XCTAssertLessThanOrEqual(layout.shadowTop + layout.shadowHeight, layout.height + 0.001)
+            // The scan card is lower than a bag, so it stands on the same line.
+            XCTAssertLessThan(layout.scanHeight, layout.bagHeight)
+        }
+    }
+
+    func testTheNameIsWrittenInsideTheBag() {
+        let layout = HomeSceneLayout(width: 393, screenHeight: 852)
+        XCTAssertGreaterThan(layout.labelOrigin.x, 0)
+        XCTAssertGreaterThan(layout.labelOrigin.y, 0)
+        XCTAssertLessThanOrEqual(layout.labelOrigin.x + layout.labelSize.width, layout.bagWidth)
+        XCTAssertLessThanOrEqual(layout.labelOrigin.y + layout.labelSize.height, layout.bagHeight)
+    }
+
+    /// The last tiles can be scrolled to the leading edge: the empty space after them is the width of
+    /// the scroll view without the margin, minus a tile and a gap.
+    func testTheTrailingSpaceLetsTheLastTileReachTheLeadingEdge() {
+        let layout = HomeSceneLayout(width: 393, screenHeight: 852)
+        XCTAssertEqual(layout.trailingSpace, layout.width - layout.leadingMargin - layout.bagWidth - layout.tileGap, accuracy: 0.001)
+        XCTAssertGreaterThan(layout.trailingSpace, 0)
+    }
+
+    /// Owner, M2-T59: the scan icon is at most about 40 % of the tile's width, and Dynamic Type scales it
+    /// only up to that cap.
+    func testTheScanIconIsAtMostFortyPercentOfTheTile() {
+        let tile = HomeSceneLayout(width: 393, screenHeight: 852).bagWidth
+        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26, tileWidth: tile), 26, accuracy: 0.001, "small enough: as scaled")
+        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26 * 3, tileWidth: tile), tile * 0.4, accuracy: 0.001, "capped at 40 %")
+        XCTAssertLessThanOrEqual(HomeSceneLayout.scanIconSide(scaled: 500, tileWidth: tile), tile * 0.4 + 0.001)
+    }
+
+    func testABagKeepsItsPictureAndEveryPictureIsUsed() {
+        let id = UUID()
+        XCTAssertEqual(HomeBagArt.name(for: id), HomeBagArt.name(for: id))
+        XCTAssertEqual(Set(HomeBagArt.names), [Theme.Art.bagKraft, Theme.Art.bagBlack, Theme.Art.bagCream])
+        let used = Set((0..<200).map { _ in HomeBagArt.name(for: UUID()) })
+        XCTAssertEqual(used, Set(HomeBagArt.names), "random ids reach all three bags")
+    }
+}
+
+/// The pills (M2-T59): the label wraps, then scales down, so nothing is clipped at the accessibility
+/// text sizes; the icon scales only up to a cap; a pill is a 44 point target.
+final class TitlePillMetricsTests: XCTestCase {
+    func testTheLabelWrapsAndScalesDownInsteadOfClipping() {
+        XCTAssertEqual(TitlePillMetrics.lineLimit, 2)
+        XCTAssertLessThan(TitlePillMetrics.minimumScaleFactor, 1)
+        XCTAssertGreaterThanOrEqual(TitlePillMetrics.minimumScaleFactor, 0.5, "still legible when scaled")
+        XCTAssertGreaterThanOrEqual(TitlePillMetrics.minimumHeight, 44)
+    }
+
+    func testTheIconScalesWithTheTextOnlyUpToACap() {
+        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30), 30)
+        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30 * 3), TitlePillMetrics.maximumIconSide)
+        XCTAssertEqual(TitlePillMetrics.maximumIconSide, 44)
+    }
+
+    func testEachPillHasItsPicture() {
+        XCTAssertEqual(TitlePillKind.dark.artName, Theme.Art.pillDark)
+        XCTAssertEqual(TitlePillKind.amber.artName, Theme.Art.pillAmber)
+    }
+
+    /// The pictures of the pills have the size the stretch maths assumes (700 by 180, round ends of 90).
+    func testThePillArtNumbers() {
+        XCTAssertEqual(Theme.Art.Pill.width, 700)
+        XCTAssertEqual(Theme.Art.Pill.height, 180)
+        XCTAssertEqual(Theme.Art.Pill.endWidth, Theme.Art.Pill.height / 2, "round ends are half the height")
+        XCTAssertEqual(Theme.Art.Pill.middleWidth, 520)
+    }
+}
+
