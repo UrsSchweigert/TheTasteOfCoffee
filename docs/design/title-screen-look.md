@@ -57,7 +57,7 @@ Top to bottom: the title "Cupmark" (an inline principal toolbar item in `TextPri
 issues and pending-bean rows when there are any; shelf carousel (scan tile first, then the bags;
 arrows beside the tiles, page dots; swipe reaches every tile (empty space after the last one), or VoiceOver's adjustable action on the dots); "Cup Shot" and "Brew
 hinzufügen" pills; the brew the Cup Shot is for (a menu); "Dein Regal" with one card per bag (today's
-content and navigation, swipe actions kept); the last four brew photos; bottom bar Statistik |
+content and navigation, swipe actions kept); the last four brew photos (above the bottom bar, outside the list); bottom bar Statistik |
 Einstellungen. German wording is the mockup's; "Packung scannen", "Dein Regal", "Kein Röstdatum",
 "Zubereitungen", "Statistik" and "Einstellungen" were already the catalogue's strings.
 

@@ -2081,6 +2081,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 4/);
+  // The photo tiles are value links to the viewer's route, outside the list (not buttons in a list row).
+  assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
   // The identifiers the other tests find stay.
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   for (const id of ['shelf-scan', 'shelf-statistics', 'shelf-settings']) assert.ok(all.includes(`"${id}"`), id);

@@ -75,7 +75,6 @@ struct ShelfScreen: View {
     @State private var recentPhotos: RecentPhotosModel
     /// The tile that was tapped: the screens open from buttons in a row (`HomeRoutes`).
     @State private var openedBag: HomeBagOpening?
-    @State private var openedPhoto: HomePhotoOpening?
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(\.scenePhase) private var scenePhase
@@ -208,18 +207,22 @@ struct ShelfScreen: View {
                     .cardRow()
                 }
             }
-            if !recentPhotos.tiles.isEmpty {
-                Section {
-                    HomeRecentPhotosView(tiles: recentPhotos.tiles) { id in
-                        openedPhoto = HomePhotoOpening(photoLocalID: id)
-                    }
-                    .marbleRow()
-                }
-            }
         }
         .listSectionSpacing(.compact)
         .safeAreaInset(edge: .bottom) {
-            HomeBottomBar()
+            // The last photos and the bottom bar, outside the list so their links are ordinary
+            // ones (see `HomeRecentPhotosView`); a material keeps the list from showing through.
+            VStack(spacing: 4) {
+                if !recentPhotos.tiles.isEmpty {
+                    HomeRecentPhotosView(tiles: recentPhotos.tiles)
+                }
+                HomeBottomBar()
+            }
+            .background {
+                Rectangle()
+                    .fill(.regularMaterial)
+                    .ignoresSafeArea()
+            }
         }
         .marbleBackground()
         .navigationBarTitleDisplayMode(.inline)
@@ -285,12 +288,9 @@ struct ShelfScreen: View {
         .navigationDestination(for: BrewPhotoRoute.self) { route in
             BrewPhotoViewerScreen(store: store, photo: route.photoLocalID, vocabulary: vocabulary, language: language)
         }
-        // The tiles of the title screen open the same screens as the value routes above.
+        // The bag tiles of the carousel open the entry screen (the photo tiles are value links).
         .navigationDestination(item: $openedBag) { opening in
             ShelfEntryEditorScreen(store: store, mode: .edit(opening.localID), vocabulary: vocabulary, language: language)
-        }
-        .navigationDestination(item: $openedPhoto) { opening in
-            BrewPhotoViewerScreen(store: store, photo: opening.photoLocalID, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(isPresented: $isScanning) {
             if let apiClient {

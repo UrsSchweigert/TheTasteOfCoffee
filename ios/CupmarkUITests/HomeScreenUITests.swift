@@ -69,6 +69,17 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
     }
 
+    /// A bag tile opens the same entry screen as its card (the tile is a button in a list row that
+    /// pushes with `navigationDestination(item:)`).
+    @MainActor
+    func testABagTileOpensTheBagScreen() throws {
+        let app = requireShelf()
+        let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "no bag tile")
+        tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "tapping the bag tile did not open the bag screen")
+    }
+
     @MainActor
     func testCupShotAndAddBrewAreThere() throws {
         let app = requireShelf()

@@ -194,49 +194,34 @@ struct HomeActionsView: View {
 }
 
 /// The row of the last brew photos (M2-T55): up to four square tiles, newest first, nothing when
-/// there are none. Four across; two across at accessibility text sizes. A tile opens the photo in
-/// the brew photo viewer (`onOpen`); its label is the gallery's, "Espresso, Ethiopia washed bag,
-/// 12 Nov 2026". A tile is at least 72 points (scaled with the text), so it is a 44-point target.
+/// there are none. It sits above the bottom bar, outside the list (`ShelfScreen` puts both in the
+/// bottom safe-area inset), in a horizontal scroll view, so a tile is an ordinary `NavigationLink`
+/// to the viewer's value route (`BrewPhotoRoute`, registered at the stack root like the gallery's
+/// own cells) and never shares a list row with other buttons: buttons in a list row did not take
+/// the tap in the macOS run. A tile is 72 points scaled with the text, so it is a 44-point target
+/// at every size; its label is the gallery's, "Espresso, Ethiopia washed bag, 12 Nov 2026".
 struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
-    let onOpen: (UUID) -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 72
 
     var body: some View {
-        let columns = dynamicTypeSize.isAccessibilitySize ? 2 : RecentPhotosModel.limit
-        VStack(spacing: 12) {
-            ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { start in
-                HStack(spacing: 12) {
-                    ForEach(0..<columns, id: \.self) { column in
-                        cell(at: start + column)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(tiles) { tile in
+                    NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
+                        BrewPhotoGalleryCell(url: tile.fileURL)
+                            .frame(width: side, height: side)
+                            .shadow(radius: 3, y: 2)
+                            .minimumTapTarget()
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
+                    .accessibilityHint(Text(L10n.homePhotoHint))
+                    .accessibilityIdentifier("home-recent-photo")
                 }
             }
-        }
-        // No container element: a label and an identifier on a grouping view inside a list row
-        // can swallow the tiles' own identifiers; each tile is labelled and found on its own.
-    }
-
-    @ViewBuilder
-    private func cell(at index: Int) -> some View {
-        if index < tiles.count {
-            let tile = tiles[index]
-            Button {
-                onOpen(tile.id)
-            } label: {
-                BrewPhotoGalleryCell(url: tile.fileURL)
-                    .shadow(radius: 3, y: 2)
-                    .minimumTapTarget()
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
-            .accessibilityHint(Text(L10n.homePhotoHint))
-            .accessibilityIdentifier("home-recent-photo")
-        } else {
-            // Keeps the tiles of a short row as wide as the others.
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .accessibilityHidden(true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
         }
     }
 }
