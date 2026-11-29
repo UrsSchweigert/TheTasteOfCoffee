@@ -29,7 +29,7 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         add(attachment)
     }
 
-    /// Scrolls down until `identifier` exists and can be tapped (a list builds only the rows
+    /// Scrolls (up or down) until `identifier` exists and can be tapped (a list builds only the rows
     /// near the window); gives up at the end of the list instead of swiping on (M2-T54).
     @MainActor
     private func scrollTo(_ identifier: String, in app: XCUIApplication, attempts: Int = 15) -> XCUIElement? {
