@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.6.0
+  version: 0.7.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -680,7 +680,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo
 
-        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id
+        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id
 
         Item types:
 
@@ -707,6 +707,7 @@ paths:
         | `roast_date` | shelf_entry | CalendarDate |
         | `bag_size` | shelf_entry | BagSize |
         | `price_band` | shelf_entry | PriceBand |
+        | `finished` | shelf_entry | boolean (true when the bag is finished, ADR 0038; an entry without the field is exported as false) |
         | `brew_id` | brew | Id |
         | `brewed_at` | brew | Timestamp |
         | `method` | brew, recipe | Method |
@@ -761,6 +762,7 @@ paths:
                 - roast_date
                 - bag_size
                 - price_band
+                - finished
                 - brew_id
                 - brewed_at
                 - method
@@ -1419,6 +1421,15 @@ components:
           $ref: '#/components/schemas/BagSize'
         price_band:
           $ref: '#/components/schemas/PriceBand'
+        finished:
+          description: >-
+            True when the bag is finished and no longer on the shelf (ADR 0038).
+            Set by hand, never by the server. Optional; absent means false. The
+            server returns the value as stored (an absent value stays absent), so
+            a client treats an absent value as false. A PUT is a full replace, so
+            a client must always send the current `finished`.
+          type: boolean
+          default: false
 
     ShelfEntry:
       type: object

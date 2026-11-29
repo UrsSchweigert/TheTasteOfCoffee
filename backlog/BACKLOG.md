@@ -1338,13 +1338,13 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
 
 ### M2-T66 A bag can be finished: the contract and the backend
-- status: todo
+- status: needs-mac-verification (contract 0.7.0 and backend done on Linux, 1952 backend tests; the regenerated Swift types and two iOS tests (ShelfEntryDraftTests, APITypesTests) are first compiled by the `ios` job; the DynamoDB Local tests run in the backend CI job)
 - owner: contract-keeper, then backend-engineer
 - depends: M2-T62
 - implements: owner request of 2026-11-29 (current bags on the shelf, finished bags in the shelf section); ADR 0038
 - acceptance:
   - `contracts/openapi.yaml` (next minor version): a boolean `finished` (optional, default false, never a string) on the shelf entry values in the request and the response; the export column `finished` (x-csv-columns, the description list and the table; the lint keeps the three in step); the drift tests and `npm run check:generated` pass; no vocabulary change.
-  - The backend stores and returns it on create, read, list and replace (`PUT`), keeps the 409 and the other rules of M1-T10 and M1-T11 unchanged, writes it in `GET /export`, and an entry without the field reads as `false`. Unit and DynamoDB Local tests cover each route and the CSV header, and that the nightly aggregates (M3) are unchanged by it.
+  - The backend stores and returns it on create, read, list and replace (`PUT`), keeps the 409 and the other rules of M1-T10 and M1-T11 unchanged, writes it in `GET /export`, and an entry without the field stays without it in the responses (absent means false; the API returns the value as stored, clients treat absent as false) and exports as `false`. Unit and DynamoDB Local tests cover each route and the CSV header, and that the nightly aggregates (M3) are unchanged by it.
   - No AWS resource changes; no secrets. Docs: docs/05 (data model) and docs/04 (F2 shelf) mention the flag.
 
 ### M2-T67 A bag can be finished: the app's store, sync and API types
@@ -1353,6 +1353,7 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T66
 - implements: ADR 0038
 - acceptance:
+  - The body of every create and replace reflects the current `finished` (PUT is a full replace: an omitted `finished` clears the stored flag, also from an older app build, so a finished bag must send `true`; `false` may be sent or omitted, decide and test). A server value that is absent counts as false. The shelf comparisons use plain `!=` on `ShelfEntryInput` (`Puller.swift` ~289 and the adoption match after an unanswered create, `SyncEngine.swift` ~354, ADR 0025): if the app sends `false` explicitly or an older build leaves a server `true` that the local value lacks, compare with a helper that treats absent as false, and test both spots with a fake server that echoes the stored values (including an entry the server holds with `finished: true` and a local value without it, which must not be re-applied on every pull).
   - `scripts/generate-ios-api.mjs` output carries `finished`; the local store gets a schema version for the new optional attribute (default false) with a migration test from the previous schema; the outbox and sync send and pull it with the shelf entry (conflict rules of ADR 0025 unchanged); `AccountStore` has a function that sets it and queues the update.
   - Unit tests: the migration keeps every item and the outbox; the set function queues one update; a pull of an entry with and without the field; offline set and sync later.
   - Mac: the `ios` job.

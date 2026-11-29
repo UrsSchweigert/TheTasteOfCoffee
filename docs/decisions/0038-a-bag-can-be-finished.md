@@ -29,3 +29,8 @@ The finished flag stays a plain boolean. The owner wants no additional markings 
 
 - Tasks M2-T66 (contract and backend), M2-T67 (app store, sync and API types) and M2-T68 (the screens) in backlog/BACKLOG.md, in that order; the store change is the kind that produced subtle bugs before, so M2-T67 runs on the stronger model.
 - Existing entries have no `finished` value and count as on the shelf: no data migration on the server.
+
+## Contract and sync notes (2026-11-29, M2-T66)
+
+- The API returns `finished` as stored: absent stays absent and means false, so a client treats absent as false. A PUT is a full replace, so a client always sends the current value; an older app build that omits it clears the flag when it edits the bag.
+- The export writes an explicit `true` or `false` for every shelf entry.

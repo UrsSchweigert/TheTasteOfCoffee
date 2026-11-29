@@ -31,6 +31,15 @@ import type { ExportCsvColumn, ExportCsvItemType } from '../generated/export.ts'
 import type { ExportItems } from '../repository/index.ts';
 import type { ApiResult } from './http.ts';
 
+/**
+ * A shelf entry for the CSV: a cell is explicit, so an entry stored without
+ * `finished` is written as false (ADR 0038). The API itself returns the stored
+ * value as it is; this is for the export only.
+ */
+function withFinished(entry: ShelfEntry): ShelfEntry {
+  return { shelf_entry_id: entry.shelf_entry_id, values: { ...entry.values, finished: entry.values.finished ?? false } };
+}
+
 /** The largest CSV body served, in bytes; the Lambda limit is 6 MB for the whole response. */
 export const MAX_EXPORT_BYTES = 5 * 1024 * 1024;
 
@@ -118,7 +127,7 @@ function line(values: readonly string[]): string {
 function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> {
   return {
     profile: () => (items.profile === undefined ? [] : [row('profile', items.profile satisfies Profile)]),
-    shelf_entry: () => items.shelfEntries.map((entry: ShelfEntry) => row('shelf_entry', entry)),
+    shelf_entry: () => items.shelfEntries.map((entry: ShelfEntry) => row('shelf_entry', withFinished(entry))),
     brew: () => items.brews.map((brew: Brew) => row('brew', brew)),
     recipe: () => items.recipes.map((recipe: Recipe) => row('recipe', recipe)),
     // The user-side PHOTO# item; no route returns it as JSON (ADR 0016).

@@ -54,6 +54,20 @@ describe('generator', () => {
     expect(generateFromContract()).toBe(generateFromContract());
   });
 
+  it('accepts `default: false` on a boolean as documentation only: the property stays optional and has no zod default', () => {
+    const source = generate({ A: { type: 'object', additionalProperties: false, properties: { flag: { type: 'boolean', default: false } } } });
+    expect(source).toContain('flag: z.boolean().optional()');
+    expect(source).not.toContain('default');
+  });
+
+  it.each([true, 0, 'false', null])('rejects a boolean default of %j', (value) => {
+    expect(() => generate({ A: { type: 'boolean', default: value } })).toThrow(/keyword "default"/);
+  });
+
+  it('rejects `default: false` on other types', () => {
+    expect(() => generate({ A: { type: 'integer', minimum: 0, maximum: 1, default: false } })).toThrow(/keyword "default"/);
+  });
+
   const plainString = { type: 'string', enum: ['a'] };
   const rejected: [string, Record<string, unknown>, RegExp][] = [
     ['allOf', { A: { allOf: [plainString] } }, /exactly one `type`/],

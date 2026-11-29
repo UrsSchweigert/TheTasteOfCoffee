@@ -165,6 +165,27 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       expect(await partition(userPk(user))).toEqual([]);
     });
 
+    it('stores finished (M2-T66): create true, replace with it omitted drops it, an item without it reads as absent', async () => {
+      const user = verifiedUserId('55555555-5555-4555-8555-555555555555');
+      const created = await repo.createShelfEntry(user, shelfInput({ finished: true }));
+      expect(created.values.finished).toBe(true);
+      const key = shelfEntryKey(user, created.shelf_entry_id);
+      expect((await raw(key))?.values).toMatchObject({ finished: true });
+      expect((await repo.getShelfEntry(user, created.shelf_entry_id))?.values.finished).toBe(true);
+      expect((await repo.listShelfEntries(user)).items.map((i) => i.values.finished)).toEqual([true]);
+
+      const replaced = await repo.replaceShelfEntry(user, created.shelf_entry_id, shelfInput());
+      expect(replaced.values.finished).toBeUndefined();
+      expect((await raw(key))?.values).not.toHaveProperty('finished');
+
+      // An item written before the field existed is still read.
+      const legacy = shelfEntryKey(user, newUlid());
+      await documentClient.send(new PutCommand({ TableName: tableName, Item: { ...legacy, type: 'SHELF', shelfEntryId: legacy.sk.slice('SHELF#'.length), beanId: BEAN_ID, purchaseDate: '2026-11-20', values: shelfInput() } }));
+      const read = (await repo.getShelfEntry(user, legacy.sk.slice('SHELF#'.length)))?.values;
+      expect(read).toEqual(shelfInput());
+      expect(read).not.toHaveProperty('finished');
+    });
+
     it('keeps two purchases of the same bean on the same day apart (ADR 0010)', async () => {
       const user = verifiedUserId('44444444-4444-4444-8444-444444444444');
       const a = await repo.createShelfEntry(user, shelfInput());

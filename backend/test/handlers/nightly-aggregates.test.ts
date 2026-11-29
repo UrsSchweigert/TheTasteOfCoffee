@@ -86,6 +86,21 @@ describe('success', () => {
     expect(table.writes.some((w) => w.pk === `BEAN#${BEAN}`)).toBe(true);
   });
 
+  it('shelf entries marked finished (M2-T66, ADR 0038) change nothing: the same items are written as without the flag', async () => {
+    const plain = crowdTable();
+    const flagged = crowdTable();
+    // Half of the bags finished, one with an explicit false.
+    [...flagged.items.values()].filter((item) => item.type === 'SHELF').forEach((item, i) => {
+      flagged.put({ ...item, values: { ...(item.values as Record<string, unknown>), finished: i % 3 !== 2 } });
+    });
+    expect(JSON.stringify([...flagged.items.values()])).toContain('"finished":true');
+    await harness(plain).run();
+    await harness(flagged).run();
+    const aggregates = (table: FakeTable): unknown[] => [...table.items.values()].filter((item) => item.type !== 'SHELF' && item.type !== 'BREW');
+    expect(aggregates(flagged)).toEqual(aggregates(plain));
+    expect(aggregates(plain).length).toBeGreaterThan(0);
+  });
+
   it('reads the wall clock once', async () => {
     const h = harness(crowdTable());
     await h.run();

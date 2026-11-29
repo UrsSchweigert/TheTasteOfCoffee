@@ -75,7 +75,6 @@ export interface Resource<I extends { vocabulary_version: number }, O> {
   readonly remove: (store: ApiStore, user: UserId, id: string) => Promise<void>;
 }
 
-
 export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   collection: 'shelf',
   idParam: 'shelf_entry_id',
