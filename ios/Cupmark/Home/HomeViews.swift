@@ -211,10 +211,14 @@ struct HomeRecentPhotosView: View {
             HStack(spacing: 12) {
                 ForEach(tiles) { tile in
                     NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
-                        BrewPhotoGalleryCell(url: tile.fileURL)
+                        // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
+                        // `GeometryReader` overlay), so its whole square is the link's hit area.
+                        BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
                             .frame(width: side, height: side)
+                            .background(Theme.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .shadow(radius: 3, y: 2)
-                            .minimumTapTarget()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))

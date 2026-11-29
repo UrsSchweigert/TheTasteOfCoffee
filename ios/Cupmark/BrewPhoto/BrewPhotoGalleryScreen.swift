@@ -252,7 +252,7 @@ struct BrewPhotoGalleryCell: View {
 
 /// The thumbnail of `url`, made off the main actor (`BrewPhotoThumbnails`) at `side` points
 /// times the display scale, and tried again when the app becomes active.
-private struct BrewPhotoGalleryThumbnail: View {
+struct BrewPhotoGalleryThumbnail: View {
     let url: URL?
     let side: CGFloat
     @State private var loaded: BrewPhotoThumbnails.Loaded?

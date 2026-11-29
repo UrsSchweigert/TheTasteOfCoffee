@@ -122,7 +122,22 @@ final class HomeScreenUITests: XCTestCase {
         // A tap at the tile's centre.
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let viewer = UITestKit.element("gallery-viewer-photo", in: app)
-        XCTAssertTrue(viewer.waitForExistence(timeout: 10), "tapping the photo tile did not open the viewer; the shelf tree:\n\(Self.treeSummary(app))")
+        // Pushed at all? The viewer's bar has a back button named after the previous screen.
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        let pushed = back.waitForExistence(timeout: 2) && back.label != "Photo Gallery"
+        if !viewer.waitForExistence(timeout: 10) {
+            let galleryIDs = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH 'gallery-'"))
+                .allElementsBoundByIndex.map(\.identifier)
+            let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+            XCTFail("""
+                tapping the photo tile did not open the viewer.
+                navigation bars: \(bars); first bar button: '\(back.exists ? back.label : "none")' (a back button after the tap: \(pushed));
+                'gallery-' identifiers present: \(galleryIDs);
+                the shelf tree:\n\(Self.treeSummary(app))
+                """)
+            return
+        }
         XCTAssertEqual(viewer.label, label)
     }
 
