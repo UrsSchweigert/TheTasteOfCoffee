@@ -601,7 +601,10 @@ final class HomeSceneLayoutTests: XCTestCase {
             let frames = HomeSceneLayout.arrowFrames(rowWidth: rowWidth)
             for frame in [frames.previous, frames.next] {
                 XCTAssertTrue(bounds.contains(frame), "the arrow \(frame) is inside the row \(bounds)")
-                XCTAssertTrue(bounds.contains(frame.insetBy(dx: -outline / 2, dy: -outline / 2)), "the outline too")
+                // The outline is drawn inside the frame (`strokeBorder`), so it adds nothing outside it: the
+                // frame inside the row is the whole proof. A frame grown by half the line width would be
+                // taller than the 44 pt row and fail for a reason that is not in the app.
+                XCTAssertLessThan(outline, frame.width / 2, "the outline fits inside the circle")
                 XCTAssertGreaterThanOrEqual(frame.width, 44)
                 XCTAssertGreaterThanOrEqual(frame.height, 44)
             }
