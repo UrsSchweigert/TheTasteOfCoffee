@@ -567,7 +567,17 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
     assert.match(step.run, /set -euo pipefail/);
   }
   assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests']);
-  assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkUITests', '-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
+  // M2-T74: the fixed flags are the same on every event; the list entries are added only for a pull request.
+  assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), [
+    '-skip-testing:CupmarkUITests/$entry")',
+    '-only-testing:CupmarkUITests',
+    '-skip-testing:CupmarkUITests/AccessibilityAuditTests',
+  ]);
+  assert.equal(ui.env.EVENT_NAME, '${{ github.event_name }}');
+  assert.doesNotMatch(ui.run, /\$\{\{/, 'the event name goes through env, never inline in the script');
+  assert.match(ui.run, /if \[ "\$EVENT_NAME" = "pull_request" \]; then[\s\S]*pr-skipped-ui-tests\.txt[\s\S]*SKIP_ARGS\+=\([\s\S]*\nfi\n/);
+  assert.match(ui.run, /\$\{SKIP_ARGS\[@\]\+"\$\{SKIP_ARGS\[@\]\}"\} \\\n/);
+  assert.doesNotMatch(unit.run, /SKIP_ARGS|pr-skipped/);
   assert.match(unit.run, /xcodebuild-watchdog\.sh" 300 2 --/);
   assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
   // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.

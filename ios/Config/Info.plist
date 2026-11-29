@@ -14,5 +14,7 @@
 	<string>$(CUPMARK_SIGN_OUT_URL)</string>
 	<key>CupmarkStage</key>
 	<string>$(CUPMARK_STAGE)</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 </dict>
 </plist>
