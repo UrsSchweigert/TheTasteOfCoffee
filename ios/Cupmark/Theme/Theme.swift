@@ -27,6 +27,9 @@ enum Theme {
     static let swipeAction = Color("SwipeAction")
     /// A second swipe action next to the first, so the two look different.
     static let swipeActionSecondary = Color("SwipeActionSecondary")
+    /// A destructive swipe action (Delete Brew) that must not use the destructive role: a clear
+    /// red under the white system label (6.5:1 light, 6.0:1 dark).
+    static let swipeActionDestructive = Color("SwipeActionDestructive")
     /// Error and failure text and its icon. The system red is 3.0 to 3.4:1 on cream; the
     /// destructive button role keeps the system red.
     static let errorText = Color("ErrorText")

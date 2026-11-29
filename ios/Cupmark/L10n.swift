@@ -359,6 +359,12 @@ enum L10n {
     static var recipeDeleteFailed: LocalizedStringKey { "recipe_list.delete_failed" }
     static var recipeUnknownMethod: LocalizedStringKey { "recipe.unknown_method" }
     static var brewListSaveAsRecipe: LocalizedStringKey { "brew_list.save_as_recipe" }
+    /// Deleting a brew (M2-T57): the swipe action, the rating screen's button, the confirmation.
+    static var brewListDelete: LocalizedStringKey { "brew_list.delete" }
+    static var brewListDeleteConfirm: LocalizedStringKey { "brew_list.delete.confirm" }
+    static var brewListDeleteConfirmTitle: LocalizedStringKey { "brew_list.delete.confirm_title" }
+    static var brewListDeleteMessage: LocalizedStringKey { "brew_list.delete.message" }
+    static var brewListDeleteFailed: LocalizedStringKey { "brew_list.delete_failed" }
     static var brewListIsRecipe: LocalizedStringKey { "brew_list.is_recipe" }
     static var brewListRecipeSaveFailed: LocalizedStringKey { "brew_list.recipe_save_failed" }
     /// The grind in a recipe or brew summary; the catalog value places `%@`.

@@ -2215,6 +2215,96 @@
         }
       }
     },
+    "brew_list.delete" : {
+      "comment" : "Delete button of a brew: the trailing swipe action in the brew list and the button on the rating screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zubereitung löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Brew"
+          }
+        }
+      }
+    },
+    "brew_list.delete.confirm" : {
+      "comment" : "Destructive button of the brew delete confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zubereitung löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Brew"
+          }
+        }
+      }
+    },
+    "brew_list.delete.confirm_title" : {
+      "comment" : "Title of the confirmation before a brew is deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zubereitung löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this brew?"
+          }
+        }
+      }
+    },
+    "brew_list.delete.message" : {
+      "comment" : "Message of the brew delete confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zubereitung, ihre Bewertung und ihre Fotos werden von diesem iPhone entfernt und können nicht wiederhergestellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew, its rating and its photos are removed from this iPhone and cannot be recovered."
+          }
+        }
+      }
+    },
+    "brew_list.delete_failed" : {
+      "comment" : "Shown when removing a brew failed on the device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zubereitung konnte auf diesem iPhone nicht entfernt werden. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew could not be removed on this iPhone. Please try again."
+          }
+        }
+      }
+    },
     "brew_list.is_recipe" : {
       "comment" : "Note on a brew in the brew list whose values are a recipe.",
       "extractionState" : "manual",

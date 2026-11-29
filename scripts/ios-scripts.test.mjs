@@ -1825,10 +1825,12 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   assert.deepEqual(testables.map((ref) => ref.BlueprintName), ['CupmarkTests', 'CupmarkUITests']);
   assert.equal(testables[1].BlueprintIdentifier, UI_TARGET);
   // The ios job runs the scheme's whole test action, except the report-only audit class
-  // (ios-audits.yml runs that): the one -skip-testing below, and no -only-testing or test plan.
+  // (ios-audits.yml runs that): the one -skip-testing below, and no test plan. The two
+  // -only-testing flags split the same two bundles over two steps (unit tests, UI tests).
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/);
-  assert.doesNotMatch(workflow, /-only-testing|-testPlan/);
+  assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 2);
+  assert.doesNotMatch(workflow, /-testPlan/);
+  assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests']);
   assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
 });
 

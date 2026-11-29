@@ -200,4 +200,219 @@ final class AveragesInContextUITests: XCTestCase {
         XCTAssertEqual(rated, 3, "three rated rows")
         XCTAssertEqual(unrated, 1, "one unrated row")
     }
+
+    // MARK: - Deleting a brew (M2-T57)
+
+    /// Opens the brew list of the fixture's first bag with brews (four brews) and returns the rows.
+    @MainActor
+    private func openBrewList(_ app: XCUIApplication) -> XCUIElementQuery? {
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
+        for index in 0..<rows.count {
+            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
+            rows.element(boundBy: index).tap()
+            XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
+            if element("coffee-summary", in: app).exists {
+                element("shelf-entry-brews", in: app).tap()
+                let list = app.buttons.matching(identifier: "brew-list-row")
+                if list.firstMatch.waitForExistence(timeout: 15) {
+                    return list
+                }
+                attachDiagnostics(app, "missing: the brew list rows")
+                return nil
+            }
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "back did not show the shelf")
+        }
+        attachDiagnostics(app, "no bag with brews")
+        return nil
+    }
+
+    /// Waits until the brew list shows `count` rows.
+    @MainActor
+    private func waitForRows(_ list: XCUIElementQuery, count: Int, timeout: TimeInterval = 10) -> Bool {
+        let reached = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: list)
+        return XCTWaiter().wait(for: [reached], timeout: timeout) == .completed
+    }
+
+    /// The Cancel button of the confirmation: it exists only while the confirmation is open (the
+    /// brew list and the rating screen have no other Cancel).
+    @MainActor
+    private func confirmationCancel(in app: XCUIApplication) -> XCUIElement {
+        // Whatever the presentation (action sheet, alert, popover or a menu-like list on newer
+        // iOS), the Cancel is a button; the scoped queries are tried first.
+        for scoped in [app.sheets.buttons["Cancel"], app.alerts.buttons["Cancel"], app.popovers.buttons["Cancel"]] {
+            let candidate = scoped.firstMatch
+            if candidate.exists {
+                return candidate
+            }
+        }
+        return app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).allElementsBoundByIndex.last(where: { $0.exists })
+            ?? app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+    }
+
+    /// Waits (bounded) until the confirmation is open: a Cancel button exists, in any presentation.
+    @MainActor
+    private func waitForConfirmation(in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if confirmationCancel(in: app).exists {
+                return true
+            }
+            _ = app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 0.5)
+        } while Date() < deadline
+        return confirmationCancel(in: app).exists
+    }
+
+    /// Waits until the confirmation is open (its Cancel is on screen), then returns the button
+    /// named `title`. `confirmIdentifier` is the confirm button's own identifier (nil for Cancel).
+    /// The lookup order: the identifier (may not survive inside a system dialog), then the sheet,
+    /// alert or popover, then the LAST hittable button with the title that is not the delete
+    /// button behind the dialog. The `behind` exclusion is keyed on identifiers, and identifiers
+    /// do not survive on swipe-action buttons, so the swipe button is probably not excluded by
+    /// it. What picks the dialog button is the "last hittable" order: the dialog is presented
+    /// above, so it comes last. A wrong pick fails an assertion afterwards; it does not pass silently.
+    @MainActor
+    private func confirmationButton(_ title: String, confirmIdentifier: String? = nil, in app: XCUIApplication) -> XCUIElement? {
+        guard waitForConfirmation(in: app) else {
+            attachDiagnostics(app, "missing: the delete confirmation")
+            return nil
+        }
+        if title == "Cancel" {
+            return confirmationCancel(in: app)
+        }
+        if let confirmIdentifier {
+            let byIdentifier = element(confirmIdentifier, in: app)
+            if byIdentifier.exists && byIdentifier.isHittable {
+                return byIdentifier
+            }
+        }
+        for scoped in [app.sheets.buttons[title], app.alerts.buttons[title], app.popovers.buttons[title]] {
+            let candidate = scoped.firstMatch
+            if candidate.exists && candidate.isHittable {
+                return candidate
+            }
+        }
+        let behind: Set<String> = ["rating-delete", "brew-list-delete"]
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+        if let last = matches.last(where: { $0.exists && $0.isHittable && !behind.contains($0.identifier) }) {
+            return last
+        }
+        attachDiagnostics(app, "missing: the confirmation button \(title)")
+        return nil
+    }
+
+    @MainActor
+    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        wait(for: [gone], timeout: timeout)
+    }
+
+    @MainActor
+    func testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt() throws {
+        let app = launch("shelf")
+        guard let list = openBrewList(app) else {
+            XCTFail("the brew list did not open")
+            return
+        }
+        XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "the fixture bag has four brews, found \(list.count)")
+
+        // The trailing swipe shows a destructive Delete Brew; a tap that does not land is retried.
+        func swipeToDelete() -> Bool {
+            // The swipe action is a plain tinted button (no destructive role); found by its
+            // label, as identifiers do not survive on swipe actions.
+            let delete = app.buttons.matching(NSPredicate(format: "label == %@", "Delete Brew")).firstMatch
+            for attempt in 0..<4 {
+                let row = list.element(boundBy: 0)
+                if !delete.exists {
+                    if attempt % 2 == 0 {
+                        row.swipeLeft(velocity: .slow)
+                    } else {
+                        // A drag from 90% to 40% of the row's width, for when the plain swipe
+                        // is swallowed (animations are off in these tests).
+                        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+                        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+                        start.press(forDuration: 0.1, thenDragTo: end)
+                    }
+                }
+                if delete.waitForExistence(timeout: 5), delete.isHittable {
+                    XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "the swipe action is at least 44 points high")
+                    delete.tap()
+                    if waitForConfirmation(in: app, timeout: 5) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        // Asking deletes nothing; Cancel keeps the brew.
+        XCTAssertTrue(swipeToDelete(), "the swipe did not show Delete Brew and the confirmation")
+        XCTAssertEqual(list.count, 4, "asking removed a brew")
+        guard let cancel = confirmationButton("Cancel", in: app) else {
+            XCTFail("the confirmation did not appear")
+            return
+        }
+        cancel.tap()
+        XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "Cancel removed a brew")
+        waitUntilGone(confirmationCancel(in: app))
+        XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")
+
+        // Confirm removes exactly that brew, and the list shows one brew fewer.
+        XCTAssertTrue(swipeToDelete(), "the second swipe did not show the confirmation")
+        guard let confirm = confirmationButton("Delete Brew", confirmIdentifier: "brew-list-delete-confirm", in: app) else {
+            XCTFail("the confirmation did not appear the second time")
+            return
+        }
+        confirm.tap()
+        if !waitForRows(list, count: 3) {
+            attachDiagnostics(app, "the list after confirming")
+        }
+        XCTAssertEqual(list.count, 3, "the brew was not removed")
+        XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation stayed open")
+    }
+
+    @MainActor
+    func testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst() throws {
+        let app = launch("shelf")
+        guard let list = openBrewList(app) else {
+            XCTFail("the brew list did not open")
+            return
+        }
+        XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "the fixture bag has four brews, found \(list.count)")
+
+        list.element(boundBy: 0).tap()
+        let delete = app.buttons["rating-delete"]
+        // The form builds only the rows near the window: wait for the toolbar, then scroll down.
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating screen did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view")
+        XCTAssertEqual(delete.label, "Delete Brew")
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "the delete button is at least 44 points high")
+
+        // Cancel keeps the brew: the screen stays.
+        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard let cancel = confirmationButton("Cancel", in: app) else {
+            XCTFail("the confirmation did not appear")
+            return
+        }
+        cancel.tap()
+        waitUntilGone(confirmationCancel(in: app))
+        XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")
+        XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")
+
+        // Confirm removes the brew and returns to the list, which shows one brew fewer.
+        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view the second time")
+        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard let confirm = confirmationButton("Delete Brew", confirmIdentifier: "rating-delete-confirm", in: app) else {
+            XCTFail("the confirmation did not appear the second time")
+            return
+        }
+        confirm.tap()
+        XCTAssertTrue(list.firstMatch.waitForExistence(timeout: 10), "the brew list did not come back")
+        if !waitForRows(list, count: 3) {
+            attachDiagnostics(app, "the list after deleting from the rating screen")
+        }
+        XCTAssertEqual(list.count, 3, "the brew was not removed")
+    }
 }

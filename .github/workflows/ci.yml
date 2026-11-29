@@ -216,8 +216,9 @@ jobs:
 
   # Builds the app and runs its unit tests and, from M2-T33, its UI tests
   # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
-  # scheme's test action, which `xcodebuild test-without-building` runs, except
-  # the report-only per-screen accessibility audits (class AccessibilityAuditTests,
+  # scheme's test action, which two `xcodebuild test-without-building` steps run (unit
+  # tests with `-only-testing:CupmarkTests`, UI tests with `-only-testing:CupmarkUITests`),
+  # except the report-only per-screen accessibility audits (class AccessibilityAuditTests,
   # no assertions of its own): `-skip-testing:CupmarkUITests/AccessibilityAuditTests`.
   # They are report-only and run weekly and on demand in ios-audits.yml. What gates
   # here is everything else, including AccessibilityVoiceOverTests: the smoke tests
@@ -230,7 +231,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
-    timeout-minutes: 45
+    # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
+    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
+    # unit 10 + UI 26 + diagnostics 3 = 60, so a step timeout always fires (and the
+    # diagnostics run) before this job timeout does.
+    timeout-minutes: 60
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       SIMULATOR_DESTINATION: platform=iOS Simulator,name=iPhone 16,OS=latest
@@ -240,9 +245,11 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: Select Xcode
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           if [ ! -d "$XCODE_APP" ]; then
@@ -253,8 +260,10 @@ jobs:
           sudo xcode-select --switch "$XCODE_APP"
           xcodebuild -version
       - name: Available simulators
+        timeout-minutes: 2
         run: xcrun simctl list devices available
       - name: Build for testing
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           xcodebuild build-for-testing \
@@ -264,7 +273,14 @@ jobs:
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
-      - name: Test
+      # Two steps with their own step timeouts, so a failure says where it happened.
+      # A hung test fails after its per-test allowance (xcodebuild rounds the
+      # allowances up to whole minutes). The allowances apply only once a test is
+      # running: a runner or simulator that never starts (run 46253630447: 37 minutes
+      # of silence after the unit tests) is stopped by the step timeout instead. The
+      # diagnostics step then prints the simulator and process state.
+      - name: Unit tests
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           xcodebuild test-without-building \
@@ -273,8 +289,38 @@ jobs:
             -configuration Debug \
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
-            -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            -only-testing:CupmarkTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 120 \
             CODE_SIGNING_ALLOWED=NO
+      - name: UI tests
+        timeout-minutes: 26
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -only-testing:CupmarkUITests \
+            -skip-testing:CupmarkUITests/AccessibilityAuditTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            -maximum-test-execution-time-allowance 300 \
+            CODE_SIGNING_ALLOWED=NO
+      # What the simulator and the test processes were doing when a test step failed
+      # or timed out. Every command tolerates failure; nothing here is a secret.
+      - name: Diagnostics after a failed test step
+        if: failure()
+        timeout-minutes: 3
+        run: |
+          xcrun simctl list devices booted || true
+          ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|CupmarkUITests-Runner|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
+          ls -lt "$DERIVED_DATA/Logs/Test" || true
+          ls -lt ~/Library/Logs/DiagnosticReports || true
+          xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
 
   backend:
     name: backend

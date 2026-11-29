@@ -52,6 +52,9 @@ final class BrewListModel {
     /// True when the last "Save as Recipe" failed; nothing was changed (M2-T27).
     private(set) var recipeSaveFailed = false
 
+    /// True when the last delete failed; nothing was changed (M2-T57).
+    private(set) var deleteFailed = false
+
     init(shelfEntry localID: UUID, store: AccountStore) {
         shelfEntryLocalID = localID
         self.store = store
@@ -78,6 +81,21 @@ final class BrewListModel {
         } catch {
             loadFailed = true
         }
+    }
+
+    /// Removes the brew on the device (M2-T57, `AccountStore.markDeleted`), offline through the
+    /// outbox; the brew's device-only photos go with it. The screen asks first. A brew already
+    /// removed changes nothing.
+    func delete(_ brewID: UUID) {
+        do {
+            if let brew = try store.brew(localID: brewID), brew.syncState != .pendingDelete {
+                try store.markDeleted(brew)
+            }
+            deleteFailed = false
+        } catch {
+            deleteFailed = true
+        }
+        reload()
     }
 
     /// Keeps the brew's parameters as a recipe (M2-T27, `AccountStore.saveRecipe`), offline

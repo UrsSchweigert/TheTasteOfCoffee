@@ -308,6 +308,104 @@ final class BrewPhotoStoreTests: XCTestCase {
         try assertOnlyKept(photos.keptName, in: store)
     }
 
+    // MARK: - Deleting a brew from the screens (M2-T57)
+
+    func testDeletingFromTheBrewListHidesTheBrewQueuesOneDeleteAndRemovesItsPhotos() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        let entry = try XCTUnwrap(brew.shelfEntry)
+        let photos = try brewsWithPhotos(store, brew: brew)
+        let list = BrewListModel(shelfEntry: entry.localID, store: store)
+        list.reload()
+        XCTAssertEqual(list.rows.count, 2, "the brew and the bystander")
+        XCTAssertEqual(entry.liveBrewCount, 2)
+        let queuedBefore = try store.outboxOperations().map { "\($0.actionRaw) \($0.resourceRaw)" }
+
+        list.delete(brew.localID)
+
+        XCTAssertFalse(list.deleteFailed)
+        XCTAssertFalse(list.rows.contains { $0.id == brew.localID }, "the brew is gone from the list")
+        XCTAssertEqual(list.rows.count, 1)
+        XCTAssertEqual(entry.liveBrewCount, 1, "the bag's brew count follows")
+        XCTAssertEqual(brew.syncState, .pendingDelete, "a synced brew is kept, hidden, until the server answers")
+        XCTAssertEqual(
+            try store.outboxOperations().map { "\($0.actionRaw) \($0.resourceRaw)" },
+            queuedBefore + ["delete brew"],
+            "one delete is queued, offline, like every other delete"
+        )
+        try assertOnlyKept(photos.keptName, in: store)
+        XCTAssertTrue(StatisticsBrew.values(of: [brew]).allSatisfy(\.isRemoved), "the personal statistics leave it out")
+    }
+
+    func testDeletingABrewTheServerNeverHadFromTheBrewListQueuesNothing() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store, serverID: nil)
+        let entry = try XCTUnwrap(brew.shelfEntry)
+        let brewID = brew.localID
+        let list = BrewListModel(shelfEntry: entry.localID, store: store)
+        list.reload()
+        XCTAssertEqual(try store.outboxOperations().map { "\($0.actionRaw) \($0.resourceRaw)" }, ["create brew"])
+
+        list.delete(brewID)
+
+        XCTAssertNil(try store.brew(localID: brewID))
+        XCTAssertTrue(list.rows.isEmpty)
+        XCTAssertTrue(try store.outboxOperations().isEmpty, "its create is dropped; there is nothing to delete on the server")
+    }
+
+    func testAFailedDeleteFromTheBrewListKeepsTheBrewAndItsPhotosAndSaysSo() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        let photos = try brewsWithPhotos(store, brew: brew)
+        let list = BrewListModel(shelfEntry: try XCTUnwrap(brew.shelfEntry).localID, store: store)
+        list.reload()
+        store.willSave = { throw SaveRefused() }
+
+        list.delete(brew.localID)
+
+        store.willSave = nil
+        XCTAssertTrue(list.deleteFailed)
+        XCTAssertEqual(list.rows.count, 2)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertEqual(storedNames(), (photos.names + [photos.keptName]).sorted())
+        list.delete(brew.localID)
+        XCTAssertFalse(list.deleteFailed, "a later delete that works clears the note")
+        XCTAssertEqual(list.rows.count, 1)
+    }
+
+    func testDeletingFromTheRatingScreenRemovesTheBrewItsPhotosAndQueuesOneDelete() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        let photos = try brewsWithPhotos(store, brew: brew)
+        let rating = RatingFormModel(brew: brew.localID, store: store)
+        XCTAssertNil(rating.failure)
+
+        XCTAssertTrue(rating.deleteBrew())
+
+        XCTAssertEqual(rating.failure, .notFound)
+        XCTAssertEqual(brew.syncState, .pendingDelete)
+        XCTAssertEqual(try store.outboxOperations().map { "\($0.actionRaw) \($0.resourceRaw)" }, ["delete brew"])
+        try assertOnlyKept(photos.keptName, in: store)
+        XCTAssertTrue(rating.deleteBrew(), "a brew that is already gone counts as deleted")
+        XCTAssertEqual(try store.outboxOperations().count, 1, "no second delete is queued")
+    }
+
+    func testAFailedDeleteFromTheRatingScreenChangesNothing() throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        let photos = try brewsWithPhotos(store, brew: brew)
+        let rating = RatingFormModel(brew: brew.localID, store: store)
+        store.willSave = { throw SaveRefused() }
+
+        XCTAssertFalse(rating.deleteBrew())
+
+        store.willSave = nil
+        XCTAssertEqual(rating.failure, .deleteFailed)
+        XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+        XCTAssertEqual(storedNames(), (photos.names + [photos.keptName]).sorted())
+    }
+
     func testAFailedDeleteOfABrewKeepsItsPhotos() throws {
         let store = try makeStore()
         let brew = try BrewPhotoFixtures.brew(in: store)

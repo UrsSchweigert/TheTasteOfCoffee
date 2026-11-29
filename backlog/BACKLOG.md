@@ -1183,7 +1183,7 @@ Planning notes (planned 2026-11-25):
 ### M2-T56 The mockup look on the other screens
 - status: todo
 - owner: ios-engineer
-- depends: M2-T55
+- depends: M2-T59 (the shared look and its art come from T55, T58 and T59)
 - implements: owner request of 2026-11-27 (every screen of the app matches the mockup look)
 - acceptance:
   - Apply the shared look from M2-T55 to every other screen, following the list and the per-screen notes in `docs/design/`: bag screen (with its averages section and method switcher), brew form, rating screen (sliders and markers), brew list, brew photo gallery and viewer, recipes and starting points, statistics, settings, onboarding and consent, lookup and confirm flow, sync issues. The planner may split this into several pull requests of a few screens each; each pull request is one macOS run, so keep them few and serialize them.
@@ -1191,7 +1191,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
 
 ### M2-T57 Bug: a brew cannot be deleted from the app
-- status: todo
+- status: needs-mac-verification (reviewer round pending; the first macOS `ios` run and the owner's device check are pending)
 - owner: ios-engineer
 - depends: M2-T55
 - implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
@@ -1201,6 +1201,40 @@ Planning notes (planned 2026-11-25):
   - Deleting writes through the existing local store and outbox, so it syncs like other deletes and works offline. The brew's device-only photos are removed with it (M2-T42). The shelf entry's brew count, the bag averages and the personal statistics update.
   - Unit tests cover the local delete, the outbox entry and the photo cleanup; a UI test covers the confirmation (cancel keeps the brew, confirm removes it).
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
+
+### M2-T58 Title screen art: marble, shelf, bags and button textures (generated with fal.ai)
+- status: blocked (needs the owner: a fal.ai API key for this environment, and approval of the small spend; see below)
+- owner: ios-engineer
+- needs: human
+- depends: none
+- implements: owner device feedback of 2026-11-29 ("render proper art for the marble brown background", "for the shelf and bags", "for the buttons"; "use fal.ai to get the art; you can use a model with reference images to generate closely matching art")
+- reference: `docs/design/title-screen-mockup.webp` (the owner's mockup: dark brown veined marble, a wooden shelf with kraft-paper and black bags, crema-textured pill buttons) and `site/assets/promo/` (marble.jpg, crema.jpg; the existing AI art and its README with the rights statement and seeds).
+- acceptance:
+  - The owner provides the fal.ai key through the environment's credential form (`request_credential` for the fal.ai hosts), and approves the spend. The lead states the expected cost first: a few dozen image generations, at most a few euro in total at the model's list price; the lead reports the real count and cost. No key, token or prompt secret goes into the repo.
+  - A reproducible generation script `scripts/art/generate-title-art.mjs` (Node, no new dependency, no key in the file: the key is read from the environment by the credential mechanism, never printed) with the prompts, the model id, the seeds and the reference image recorded in `scripts/art/README.md`; the generated files are committed under `art/title-screen/` together with the originals' sizes. Use a model that takes a reference image (image-to-image or an edit model) with the mockup as the reference so the result stays close to the mockup's look.
+  - The art, each as its own asset-catalogue image set (no text, no logo, no readable label in any image, no real person; check the rights statement of the model and write it into the README like `site/assets/promo/README.md` does):
+    - a dark brown veined marble background, seamless enough to cover the whole screen (portrait, about 1290x2796 source scaled down to what is needed; the runtime multiply tint of the current cream marble goes away);
+    - a wooden shelf board (a transparent PNG or HEIC with alpha), and two or three bag illustrations (kraft paper, dark, and a plain one) as transparent images, each sized so the whole shelf scene is **at most 20 % of the screen height** (about 170 pt on a 852 pt screen), with the bag label area left plain so the app draws the bag's name on it;
+    - textures for the two pill buttons (a dark crema pill and an amber pill) as 9-slice or stretchable images, and the plain bar/card plate if the mockup needs one.
+  - App size: the added assets total at most 1.5 MB (HEIC or optimised JPEG/PNG, one image set each, no @3x duplicates that are not needed); the task reports the size.
+  - A static test keeps the rules: every art image set exists in the catalogue, nothing is larger than its budget, no image set has a filename with text in it. The licence/rights README exists.
+  - The art is judged by the owner on a device; the task is `needs-mac-verification` for the catalogue to build, and `done` when the owner accepts the look.
+
+### M2-T59 Title screen rework after the device test
+- status: todo
+- owner: ios-engineer
+- depends: M2-T58, M2-T57
+- implements: owner device feedback of 2026-11-29 on M2-T55; `docs/design/title-screen-look.md` (update it)
+- acceptance:
+  - **Gallery icon:** the Photo Gallery button leaves the navigation bar of the title screen.
+  - **Settings:** Settings becomes a gear button alone at the top right of the screen, inside the safe area (below the status bar and the notch or island), a 44-point target, with its identifier `shelf-settings`. The bottom bar is gone. **Statistics moves into Settings** (a row in the Settings screen, identifier `shelf-statistics` kept for the link, so tests find it); the routes stay.
+  - **Photo shots at the bottom of the scroll:** the last-photos strip is part of the scrolling content, at the bottom of the title screen's list (no pinned inset any more, so nothing floats over the cards), with a section header label ("Letzte Fotos" / "Latest photos", strings in en and de) and each tile labelled (a short caption under the tile or on it: the method and the day, from the existing tile label), and a "Gallery" / "Galerie" link in the header that opens the photo gallery (the way to the gallery now that the icon is gone). The Cup Shot target stays as is. At accessibility text sizes the strip becomes a vertical list or two columns, so it is not left out any more.
+  - **Shelf and bags:** the carousel uses the new art from M2-T58: the shelf and the bag illustrations, the whole scene at most 20 % of the screen height (a limit read from the screen height, not a fixed number, so it holds on the small phones too), the scan tile as the first item as now; swipe, arrows, page dots and the VoiceOver adjustable action stay. The bag's name is drawn by the app on the plain label area (never in the image).
+  - **Buttons:** Cup Shot and Add Brew use the new button art; the font scales down with `minimumScaleFactor` and `lineLimit` so no label is clipped at the larger text sizes (tested at the accessibility sizes in a UI test or a snapshot-free layout unit test).
+  - **Button text (owner, 2026-11-29):** the pill texts are **dark** espresso on the amber pill (worst-pixel contrast at least 4.5:1, measured by `scripts/check-ios-colours.mjs`; flatten the pill's edge shading if needed), cream on the calm dark pill; on both pills the icon is on the left and the text is **right next to the icon** (icon and text as one centred group, text leading-aligned beside the icon, never far apart), and the **scan tile (bag icon) has its text centred** under the icon; the scan icon is **scaled down** (owner: too large): at most about 40 % of the tile's width, so the tile stays calm next to the bags (the icon scales with Dynamic Type only up to a cap). Art decisions (owner): marble B, bag set A standing on shelf B (layers: shelf back, shadow, bag, shelf front lip), the calm dark pill (mid), the bright amber pill, and the art-rendered icon set replace the SF Symbols (chevrons stay system symbols).
+  - **Background:** the marble background uses the new dark marble art; the runtime tint goes away; the contrast check (`scripts/check-ios-colours.mjs`) is updated to the new art (worst pixels), both appearances; Reduce Transparency keeps an opaque plate.
+  - The standing rules of M2-T55 hold (identifiers and routes, 44-point targets, Dynamic Type, VoiceOver, strings in en and de, nothing typed), and the lessons recorded in ios/README.md ("Lesson (macOS runs 1 to 7)": decorative images take no touches). The UI tests that used the bottom bar follow the new place of Statistics and Settings and keep their assertions. Because nothing floats over the list any more, `UITestKit.scrollShelfRowIntoReach` may go back to the plain hittable check; keep the helper if a pinned control remains.
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. If the first macOS run fails in a way the log does not explain, start the Fable investigation at once (next-task skill).
 
 ## M3 Aggregation
 

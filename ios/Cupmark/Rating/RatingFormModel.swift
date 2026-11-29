@@ -45,6 +45,8 @@ final class RatingFormModel {
         case incomplete
         /// The local store could not save; nothing was changed.
         case saveFailed
+        /// The local store could not remove the brew; nothing was changed (M2-T57).
+        case deleteFailed
     }
 
     let brewLocalID: UUID
@@ -315,6 +317,24 @@ final class RatingFormModel {
             return true
         } catch {
             failure = .saveFailed
+            return false
+        }
+    }
+
+    /// Removes the brew on the device (M2-T57, `AccountStore.markDeleted`): through the local
+    /// store and the outbox, so it works offline and syncs like every delete; its device-only
+    /// photos go with it. Returns whether the brew is gone (a brew already gone counts); when
+    /// not, `failure` is `deleteFailed` and nothing was changed.
+    @discardableResult
+    func deleteBrew() -> Bool {
+        do {
+            if let brew = try store.brew(localID: brewLocalID), brew.syncState != .pendingDelete {
+                try store.markDeleted(brew)
+            }
+            failure = .notFound
+            return true
+        } catch {
+            failure = .deleteFailed
             return false
         }
     }

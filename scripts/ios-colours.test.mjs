@@ -126,6 +126,7 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     TextSecondary: ['5E4B3C', 'BFAE9C'],
     SwipeAction: ['6B4428', '8A5A36'],
     SwipeActionSecondary: ['5E4B3C', '6B5645'],
+    SwipeActionDestructive: ['B3261E', 'B3382E'],
     ErrorText: ['A3261A', 'FF9B8F'],
     AverageMarker: ['005C66', '5FD0C8'],
     // The marble look (M2-T55, docs/design/title-screen-look.md).
@@ -137,7 +138,7 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     assert.equal(hexOf(sets[name].dark), dark, `${name} dark`);
   }
   assert.deepEqual(colours.contrastProblems(sets), []);
-  assert.equal(colours.PAIRINGS.length, 18);
+  assert.equal(colours.PAIRINGS.length, 19);
   for (const [fg, bg, ratios] of colours.PAIRINGS) {
     for (const mode of colours.APPEARANCES) {
       const ratio = colours.contrastRatio(sets[fg][mode], sets[bg][mode]);

@@ -6,6 +6,8 @@ import SwiftUI
 /// brew can be rated later (docs/04 F3). Reached from the shelf entry's screen.
 struct BrewListScreen: View {
     @State private var model: BrewListModel
+    /// The brew the user asked to delete and has not confirmed yet (M2-T57).
+    @State private var brewToDelete: UUID?
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
 
@@ -56,6 +58,31 @@ struct BrewListScreen: View {
                             .accessibilityIdentifier("brew-list-save-recipe")
                         }
                     }
+                    // Delete asks first, so no full swipe (M2-T57); VoiceOver lists it as an
+                    // action of the row. Deliberately no `.destructive` role: that role makes
+                    // the List play the row-removal animation on tap, while the brew only goes
+                    // after the confirmation. The destructive role sits on the dialog's button.
+                    // The tint is a swipe-action token (white label contrast is pinned for
+                    // those; `ErrorText` is a text colour and fails with a white label in dark).
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button {
+                            brewToDelete = row.id
+                        } label: {
+                            Label {
+                                Text(L10n.brewListDelete)
+                            } icon: {
+                                Image(systemName: "trash")
+                            }
+                        }
+                        .tint(Theme.swipeActionDestructive)
+                        .accessibilityIdentifier("brew-list-delete")
+                    }
+                }
+                if model.deleteFailed {
+                    Text(L10n.brewListDeleteFailed)
+                        .secondaryText()
+                        .surfaceRow()
+                        .accessibilityIdentifier("brew-list-delete-failed")
                 }
                 if model.recipeSaveFailed {
                     Text(L10n.brewListRecipeSaveFailed)
@@ -65,6 +92,28 @@ struct BrewListScreen: View {
             }
         }
         .listBackground()
+        .confirmationDialog(
+            L10n.brewListDeleteConfirmTitle,
+            isPresented: Binding(
+                get: { brewToDelete != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        brewToDelete = nil
+                    }
+                }
+            ),
+            titleVisibility: .visible,
+            presenting: brewToDelete
+        ) { brewID in
+            Button(role: .destructive) {
+                model.delete(brewID)
+            } label: {
+                Text(L10n.brewListDeleteConfirm)
+            }
+            .accessibilityIdentifier("brew-list-delete-confirm")
+        } message: { _ in
+            Text(L10n.brewListDeleteMessage)
+        }
         // No destination is registered here (M2-T40): this view is itself pushed, and a
         // destination declared inside a pushed view can be lost when the stack rebuilds it.
         // `BrewRatingRoute` is registered at the stack root, by `brewNavigationDestinations`.
