@@ -588,7 +588,12 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.equal(diag['timeout-minutes'], 3);
   assert.equal(diag.uses, undefined);
   // The clones are listed too, and every diagnostic command tolerates failure.
-  assert.match(diag.run, /simctl list devices \| grep -E 'Booted\|Clone'/);
+  // Parallel clones live in the testing device set, not the default one (the default-set lines stay).
+  assert.match(diag.run, /^xcrun simctl --set testing list devices \|\| true$/m);
+  assert.match(diag.run, /ls -l ~\/Library\/Developer\/XCTestDevices \|\| true/);
+  assert.match(diag.run, /^xcrun simctl list devices booted \|\| true$/m);
+  assert.match(diag.run, /^xcrun simctl spawn booted log show /m);
+  assert.match(diag.run, /^for udid in \$\(xcrun simctl --set testing list devices booted .*simctl --set testing spawn "\$udid" log show .*; done \|\| true$/m);
   assert.ok(diag.run.split('\n').filter((l) => l.trim() !== '').every((l) => /\|\| true$/.test(l)));
   // The simulators step logs cores and memory for the trial's measurements.
   assert.match(stepOf('ios', 'Available simulators').run, /sysctl -n hw\.ncpu hw\.memsize/);

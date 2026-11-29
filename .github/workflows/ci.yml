@@ -233,7 +233,7 @@ jobs:
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
-    # unit 10 + UI 26 (parallel trial, M2-T62; was 26 for the serial run) + diagnostics 3 = 60, so a step timeout always fires (and the
+    # unit 10 + UI 26 + diagnostics 3 = 60, so a step timeout always fires (and the
     # diagnostics run) before this job timeout does.
     timeout-minutes: 60
     env:
@@ -324,17 +324,23 @@ jobs:
             -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO
       # What the simulator and the test processes were doing when a test step failed
-      # or timed out. Every command tolerates failure; nothing here is a secret.
+      # or timed out. Every command tolerates failure; nothing here is a secret. Parallel
+      # testing (M2-T62) makes its clones ("Clone 1 of iPhone 16") in a separate device set,
+      # ~/Library/Developer/XCTestDevices (`simctl --set testing`), not in the default set,
+      # so both sets are listed and the log is read from each booted clone. The loop is one
+      # line and an empty list does nothing.
       - name: Diagnostics after a failed test step
         if: failure()
         timeout-minutes: 3
         run: |
           xcrun simctl list devices booted || true
-          xcrun simctl list devices | grep -E 'Booted|Clone' || true
+          xcrun simctl --set testing list devices || true
+          ls -l ~/Library/Developer/XCTestDevices || true
           ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|CupmarkUITests-Runner|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
           ls -lt "$DERIVED_DATA/Logs/Test" || true
           ls -lt ~/Library/Logs/DiagnosticReports || true
           xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
+          for udid in $(xcrun simctl --set testing list devices booted | grep -oE '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' || true); do xcrun simctl --set testing spawn "$udid" log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -100 || true; done || true
 
   backend:
     name: backend
