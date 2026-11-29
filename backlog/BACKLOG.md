@@ -1237,7 +1237,7 @@ Planning notes (planned 2026-11-25):
   - The standing rules of M2-T55 hold (identifiers and routes, 44-point targets, Dynamic Type, VoiceOver, strings in en and de, nothing typed), and the lessons recorded in ios/README.md ("Lesson (macOS runs 1 to 7)": decorative images take no touches). The UI tests that used the bottom bar follow the new place of Statistics and Settings and keep their assertions. Because nothing floats over the list any more, `UITestKit.scrollShelfRowIntoReach` may go back to the plain hittable check; keep the helper if a pinned control remains.
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. If the first macOS run fails in a way the log does not explain, start the Fable investigation at once (next-task skill).
 
-### M2-T60 Trial: run the UI tests on two simulators in parallel
+### M2-T62 Trial: run the UI tests on two simulators in parallel
 - status: in-progress
 - owner: infra-engineer
 - depends: none
@@ -1249,10 +1249,10 @@ Planning notes (planned 2026-11-25):
   - ios/README.md describes the parallel run, the worker count and the measured numbers.
   - Mac: the `ios` job.
 
-### M2-T61 Faster UI tests without losing assertions
+### M2-T63 Faster UI tests without losing assertions
 - status: todo
 - owner: ios-engineer
-- depends: M2-T60
+- depends: M2-T62
 - implements: owner request of 2026-11-29; the per-test timings of the last green run (job 141371031882)
 - acceptance:
   - No test loses an assertion; fewer launches and less scanning. Measured by the per-class sums of the next macOS run against these (seconds): AccessibilityVoiceOverTests 17 tests 186, BrewPhotoViewerUITests 5 tests 171, HomeScreenUITests 9 tests 139, AveragesInContextUITests 5 tests 130, BrewPhotoUITests 2 tests 100, StatisticsMethodPickerUITests 1 test 74.
