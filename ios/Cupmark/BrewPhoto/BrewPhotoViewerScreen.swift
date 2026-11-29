@@ -5,6 +5,9 @@ import SwiftUI
 /// photo as large as the screen, the brew's key details, links to the brew, its bag and a
 /// recipe, and delete. Registered at the stack root with the other routes (`ShelfScreen`).
 ///
+/// - M2-T56c: a list of cards on `listBackground()`: the photo, the details and each link a card of
+///   its own (`cardRow()`, headers in the shared style); delete stays a destructive button with its
+///   confirmation.
 /// - A list, so everything scrolls and the details wrap at the largest text size. Nothing
 ///   depends on a drag or a pinch: every action is a button or a link (invariant 1: nothing is
 ///   typed either).
@@ -43,14 +46,15 @@ struct BrewPhotoViewerScreen: View {
             } else if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
             } else if model.isGone {
                 Text(L10n.galleryViewerNotFound)
                     .secondaryText()
-                    .surfaceRow()
+                    .cardRow()
                     .accessibilityIdentifier("gallery-viewer-not-found")
             }
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -118,7 +122,7 @@ struct BrewPhotoViewerScreen: View {
                 loaded = await BrewPhotoThumbnails.updated(loaded, for: content.fileURL, maxPixelSize: BrewPhotoViewerScreen.pixels)
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     private func detailsSection(_ content: BrewPhotoViewerContent) -> some View {
@@ -127,12 +131,14 @@ struct BrewPhotoViewerScreen: View {
                 BrewPhotoViewerDetailRow(detail: detail)
             }
         } header: {
-            Text(L10n.viewerDetailsHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.viewerDetailsHeader)
         }
-        .surfaceRow()
+        .cardRow()
     }
 
+    /// The links, one card each (value routes registered at the stack root, as before). The header
+    /// is on the first card and the footer on the last one that is shown.
+    @ViewBuilder
     private func linksSection(_ content: BrewPhotoViewerContent) -> some View {
         Section {
             NavigationLink(value: BrewRatingRoute(brewLocalID: content.brewLocalID)) {
@@ -141,30 +147,45 @@ struct BrewPhotoViewerScreen: View {
             }
             .accessibilityHint(Text(L10n.viewerLinkBrewHint))
             .accessibilityIdentifier("viewer-link-brew")
-            if let shelfEntryID = content.shelfEntryID {
+        } header: {
+            ThemeFormHeader(title: L10n.viewerLinksHeader)
+        } footer: {
+            if content.shelfEntryID == nil && content.recipeID == nil {
+                Text(L10n.viewerLinksFooter)
+                    .secondaryText()
+            }
+        }
+        .cardRow()
+        if let shelfEntryID = content.shelfEntryID {
+            Section {
                 NavigationLink(value: ShelfEntryRoute(localID: shelfEntryID)) {
                     Text(L10n.viewerLinkBag)
                         .minimumTapTarget()
                 }
                 .accessibilityHint(Text(L10n.viewerLinkBagHint))
                 .accessibilityIdentifier("viewer-link-bag")
+            } footer: {
+                if content.recipeID == nil {
+                    Text(L10n.viewerLinksFooter)
+                        .secondaryText()
+                }
             }
-            if let recipeID = content.recipeID {
+            .cardRow()
+        }
+        if let recipeID = content.recipeID {
+            Section {
                 NavigationLink(value: BrewRecipeRoute(recipeLocalID: recipeID, shelfEntryLocalID: content.shelfEntryID)) {
                     Text(L10n.viewerLinkRecipe)
                         .minimumTapTarget()
                 }
                 .accessibilityHint(Text(L10n.viewerLinkRecipeHint))
                 .accessibilityIdentifier("viewer-link-recipe")
+            } footer: {
+                Text(L10n.viewerLinksFooter)
+                    .secondaryText()
             }
-        } header: {
-            Text(L10n.viewerLinksHeader)
-                .secondaryText()
-        } footer: {
-            Text(L10n.viewerLinksFooter)
-                .secondaryText()
+            .cardRow()
         }
-        .surfaceRow()
     }
 
     private var deleteSection: some View {
@@ -195,7 +216,7 @@ struct BrewPhotoViewerScreen: View {
                 .accessibilityIdentifier("viewer-delete-failed")
             }
         }
-        .surfaceRow()
+        .cardRow()
     }
 }
 

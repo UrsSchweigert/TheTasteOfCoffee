@@ -139,9 +139,13 @@ struct PendingBeansScreen: View {
                             .accessibilityHidden(true)
                     }
                     .font(.footnote)
-                    .padding(8)
-                    .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
+                    .foregroundStyle(Theme.errorText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .themeCard(cornerRadius: 16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
                 }
             }
             .onAppear {
@@ -190,17 +194,9 @@ struct PendingBeansScreen: View {
                 }
             }
         } else {
-            ContentUnavailableView {
-                Label {
-                    Text(L10n.pendingBeansNoneTitle)
-                } icon: {
-                    Image(systemName: "checkmark.circle")
-                        .accessibilityHidden(true)
-                }
-            } description: {
+            ThemeMessageCard(systemImage: "checkmark.circle", title: L10n.pendingBeansNoneTitle) {
                 Text(L10n.pendingBeansNoneMessage)
             }
-            .screenBackground()
         }
     }
 

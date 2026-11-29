@@ -46,6 +46,7 @@ struct SettingsScreen: View {
             localDataSection
             accountSection
         }
+        .listSectionSpacing(.compact)
         .listBackground()
         .navigationTitle(Text(L10n.settingsTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -93,7 +94,7 @@ struct SettingsScreen: View {
             }
             .accessibilityIdentifier("shelf-statistics")
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
@@ -123,13 +124,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         } header: {
-            Text(L10n.settingsPrivacyHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.settingsPrivacyHeader)
         } footer: {
             Text(L10n.settingsConsentFooter)
                 .secondaryText()
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// Brew photos in the device backup (M2-T45, ADR 0033 addendum): per device, off by default,
@@ -158,13 +158,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         } header: {
-            Text(L10n.settingsPhotosHeader)
-                .secondaryText()
+            ThemeFormHeader(title: L10n.settingsPhotosHeader)
         } footer: {
             Text(footer)
                 .secondaryText()
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// CSV export (M2-T30).
@@ -182,7 +181,7 @@ struct SettingsScreen: View {
             }
             .accessibilityIdentifier("settings-export")
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// The account (M2-T51, M2-T31): "Sign out" with its confirmation, then account deletion,
@@ -229,7 +228,7 @@ struct SettingsScreen: View {
             Text(L10n.accountDeletionSettingsFooter)
                 .secondaryText()
         }
-        .surfaceRow()
+        .cardRow()
     }
 
     /// Removal of other accounts' data on this device (M2-T30).
@@ -258,13 +257,12 @@ struct SettingsScreen: View {
                     Text(L10n.localDataFailed)
                 }
             } header: {
-                Text(L10n.localDataHeader)
-                    .secondaryText()
+                ThemeFormHeader(title: L10n.localDataHeader)
             } footer: {
                 Text(localData.otherAccountCount == 0 ? L10n.localDataNone : L10n.localDataFooter)
                     .secondaryText()
             }
-            .surfaceRow()
+            .cardRow()
         }
     }
 }
