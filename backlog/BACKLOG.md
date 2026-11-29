@@ -1425,6 +1425,18 @@ Planning notes (planned 2026-11-25):
   - Privacy: the privacy policy text, the App Privacy answers (location used on the device for the search, not collected by Cupmark: the lawyer confirms) and the privacy manifest are updated; the companion page's "no location" claim is changed (the owner's offline stream is told in the task's report).
   - Tests: unit tests for the radius ids, the search with the fake (order, limits, empty, error, denied), the distance text; UI test with the fake location and the fake search; Mac: the `ios` job, `needs-mac-verification`, then the owner's device check of the real results (roaster quality over a large radius is judged there: if thin, the owner decides whether OpenStreetMap through the backend, option B, is worth its cost).
 
+### M2-T74 Pull requests run the lighter UI tests; the full suite runs on main
+- status: todo
+- owner: ios-engineer
+- depends: M2-T69
+- implements: owner decision of 2026-11-29 ("please do the heavy tests on main only and the lighter version in every pr"); the analysis in M2-T63
+- acceptance:
+  - A list `scripts/ci/pr-skipped-ui-tests.txt` (one `Class` or `Class/testMethod` per line, with a comment saying why) of the tests that pull requests skip: StatisticsMethodPickerUITests, StartingPointsUITests, CoffeeAveragesSwitcherUITests, CoffeeAveragesUITests; AveragesInContextUITests/testTheSummaryRowIsAtTheTop, testRatedBrewRowsShowTheirOverall, testTheRatingScreenHasAVisibleDeleteButton; BrewPhotoUITests/testAFixturePhotoIsAddedShownAndDeleted, testTheAddControlIsDisabledAtSixPhotos; BrewPhotoViewerUITests/testDeletingAfterAConfirmation; HomeScreenUITests/testAtTheLargestTextSize (about 500 s of the 1090 s). `AveragesInContextUITests/testSwipingABrewAsksFirst` stays as the one delete-confirmation flow every pull request runs. Everything else, including every smoke test and the whole home screen and gallery path, runs on every pull request.
+  - In `ci.yml` the UI tests step adds a `-skip-testing:CupmarkUITests/<entry>` for each line when `github.event_name` is `pull_request`; on `push` to `main` (and any other event) the step runs the full suite exactly as now. The step logs which mode it is in and how many entries it skipped. No other flag changes; the watchdog wraps the same command.
+  - Guard tests: every entry names a class or method that exists in `ios/CupmarkUITests` (a rename or a typo fails the Linux check instead of silently running or skipping the wrong test); the file has no duplicates; `check-workflows.test.mjs` pins that the skip applies only to `pull_request`, and that the `main` push runs without any `-skip-testing` for these entries; the heavy tests are not added to ios-audits.yml's weekly run unless it already runs them.
+  - Docs: `ios/README.md` (CI section) says what a pull request skips, why (the unit tests cover the numbers and rules; the heavy UI tests only show the screen wiring), that the post-merge run on `main` is the full suite, and that a failure there is a regression to fix at once. ADR 0037's wording is updated if it says every run is the full suite.
+  - Mac: the `ios` job on the pull request (lighter) and the run on `main` after the merge (full, first time with the list); `needs-mac-verification` until the post-merge run has passed.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
