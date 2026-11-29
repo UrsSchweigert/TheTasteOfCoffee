@@ -113,6 +113,9 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
         FitsOrScrolls {
             card
         }
+        // Fills the screen whether the card fits or scrolls, so the marble is behind all of it and
+        // a bar added with `safeAreaInset` stays at the bottom.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .marbleScreen()
     }
 
@@ -155,6 +158,8 @@ extension ThemeMessageCard where Actions == EmptyView {
 /// The label of a title pill in a form or on a card: the text, an optional icon picture before it
 /// (`Theme.Art`, drawn in the pill's text colour) and an optional spinner while the action runs.
 /// The text wraps to two lines and then shrinks (`TitlePillMetrics`).
+/// Not merged with `TitlePillLabel`: that one has a required icon and leading text on the title
+/// screen; this one centres its text and has an optional icon and spinner.
 struct ThemePillLabel: View {
     let kind: TitlePillKind
     let icon: String?

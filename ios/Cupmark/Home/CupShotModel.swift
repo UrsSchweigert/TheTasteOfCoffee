@@ -59,7 +59,13 @@ final class CupShotModel {
     private(set) var outcome: Outcome?
     private(set) var isSaving = false
     /// The photo that was taken while several brews were candidates, until one is chosen.
-    private var pendingCapture: LabelPhotoCapture?
+    /// It keeps the brews that were candidates when the photo came back, so a brew that ages out
+    /// of the 20 minutes while the dialog is open can still be chosen.
+    private var pending: PendingCapture?
+    private struct PendingCapture {
+        let capture: LabelPhotoCapture
+        let choices: [CupShotBrew]
+    }
     /// The camera is up (set by the screen).
     var isCapturing = false
 
@@ -113,7 +119,10 @@ final class CupShotModel {
     var hasRecentBrew: Bool { !candidates.isEmpty }
 
     /// The photo waits for the user to pick the brew it belongs to.
-    var isChoosing: Bool { pendingCapture != nil }
+    var isChoosing: Bool { pending != nil }
+
+    /// The brews the held photo can go to: the candidates at the moment the photo came back.
+    var choices: [CupShotBrew] { pending?.choices ?? [] }
 
     /// The Cup Shot can start: a brew of the last 20 minutes, a camera (access not denied), no photo
     /// being saved and no choice open.
@@ -192,23 +201,27 @@ final class CupShotModel {
         if candidates.count == 1 {
             await save(capture, to: first.id)
         } else {
-            pendingCapture = capture
+            pending = PendingCapture(capture: capture, choices: candidates)
         }
     }
 
-    /// Saves the held photo on the chosen brew. A brew that is not a candidate, or no held photo,
-    /// changes nothing.
-    func choose(_ id: UUID) async {
-        guard let capture = pendingCapture, candidates.contains(where: { $0.id == id }) else {
-            return
+    /// Takes the held photo at once (so a cancel that follows finds nothing to drop) and saves it on
+    /// the chosen brew in the returned task. A brew that was not offered, or no held photo, changes
+    /// nothing and returns nil.
+    @discardableResult
+    func choose(_ id: UUID) -> Task<Void, Never>? {
+        guard let held = pending, held.choices.contains(where: { $0.id == id }) else {
+            return nil
         }
-        pendingCapture = nil
-        await save(capture, to: id)
+        pending = nil
+        return Task { [self] in
+            await save(held.capture, to: id)
+        }
     }
 
     /// Drops the held photo: nothing is saved.
     func cancelChoice() {
-        pendingCapture = nil
+        pending = nil
     }
 
     private func save(_ capture: LabelPhotoCapture, to brewID: UUID) async {

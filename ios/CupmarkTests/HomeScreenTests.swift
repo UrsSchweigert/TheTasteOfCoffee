@@ -359,7 +359,7 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
         XCTAssertFalse(model.canTakePhoto, "no second photo while the choice is open")
 
-        await model.choose(older.localID)
+        await model.choose(older.localID)?.value
 
         XCTAssertFalse(model.isChoosing)
         XCTAssertEqual(model.outcome, .saved)
@@ -386,7 +386,7 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
         XCTAssertEqual(try store.brewPhotos(of: second).count, 0)
         // A choice after the cancel has no photo to save.
-        await model.choose(first.localID)
+        await model.choose(first.localID)?.value
         XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
         XCTAssertTrue(model.canTakePhoto, "the Cup Shot is available again")
     }
@@ -402,10 +402,34 @@ final class CupShotModelTests: XCTestCase {
         model.reload()
         model.start()
         await model.add(try capture())
-        await model.choose(stale.localID)
-        await model.choose(UUID())
+        await model.choose(stale.localID)?.value
+        await model.choose(UUID())?.value
         XCTAssertTrue(model.isChoosing, "still waiting")
         XCTAssertEqual(try store.brewPhotos(of: stale).count, 0)
+    }
+
+    func testABrewThatAgesOutWhileTheChoiceIsOpenCanStillBeChosen() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let older = try addBrew(store, at: clock.iso(minutesAgo: 19), entry: entry)
+        let newer = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        await model.add(try capture())
+        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID])
+
+        // The periodic reload runs while the dialog is open and the older brew ages out.
+        clock.date = clock.date.addingTimeInterval(5 * 60)
+        model.reload()
+        XCTAssertEqual(model.candidates.map(\.id), [newer.localID])
+        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID], "the dialog keeps its list")
+
+        await model.choose(older.localID)?.value
+
+        XCTAssertEqual(model.outcome, .saved)
+        XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
     }
 
     func testIfTheWindowRanOutWhileTheCameraWasUpNothingIsSaved() async throws {

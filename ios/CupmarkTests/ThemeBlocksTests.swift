@@ -5,6 +5,7 @@ import XCTest
 /// The shared building blocks of the mockup look beyond the title screen's (M2-T56a): their
 /// numbers, so a change of a token is a decision, and the layout rules that keep text from
 /// clipping at the accessibility text sizes.
+@MainActor
 final class ThemeBlocksTests: XCTestCase {
     func testTheCardPanelAndTheMessageCardKeepTheirNumbers() {
         XCTAssertEqual(ThemeBlockMetrics.cardPadding, 20)

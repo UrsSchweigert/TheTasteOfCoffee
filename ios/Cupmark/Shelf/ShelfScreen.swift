@@ -274,7 +274,7 @@ struct ShelfScreen: View {
             }
         }
         // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
-        // store through `BrewPhotosModel`); the photo belongs to `cupShot.target`.
+        // store through `BrewPhotosModel`); the photo goes to the brew picked in the dialog below.
         .fullScreenCover(isPresented: $cupShot.isCapturing, onDismiss: {
             // The choice of the brew comes after the picture, and only once the camera is gone (a
             // dialog presented while the cover is still leaving is dropped).
@@ -297,11 +297,9 @@ struct ShelfScreen: View {
         // Several brews in the last 20 minutes: which one is the photo of? Buttons only; cancelling
         // saves nothing (M2-T60).
         .confirmationDialog(Text(L10n.homeCupShotChooseTitle), isPresented: $isChoosingBrew, titleVisibility: .visible) {
-            ForEach(cupShot.candidates) { brew in
+            ForEach(cupShot.choices) { brew in
                 Button {
-                    Task {
-                        await cupShot.choose(brew.id)
-                    }
+                    cupShot.choose(brew.id)
                 } label: {
                     Text(verbatim: brew.choiceLabel)
                 }
@@ -314,11 +312,9 @@ struct ShelfScreen: View {
         }
         .onChange(of: isChoosingBrew) { _, isShown in
             if !isShown {
-                // Dismissed by a button or by a tap outside. Later than a button's own action, so a
-                // chosen brew is saved first and only a dismissal without a choice drops the photo.
-                Task { @MainActor in
-                    cupShot.cancelChoice()
-                }
+                // Dismissed by a button or by a tap outside. `choose` takes the held photo at once, so
+                // only a dismissal without a choice finds one to drop.
+                cupShot.cancelChoice()
             }
         }
         .sheet(item: $brewing) { route in
