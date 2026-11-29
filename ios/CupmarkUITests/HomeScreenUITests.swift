@@ -6,6 +6,9 @@ import XCTest
 /// `shelf-scan`, `shelf-statistics` (now a row of Settings) and `shelf-settings` (now the gear) stay,
 /// so the other tests keep finding them. Nothing is typed (invariant 1).
 final class HomeScreenUITests: XCTestCase {
+    /// 44 points, less a hair: a scrolled row's frame can be 43.99999999999997.
+    private static let minimumTarget: CGFloat = 44 - 0.01
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -23,7 +26,7 @@ final class HomeScreenUITests: XCTestCase {
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10))
         XCTAssertEqual(scan.label, "Scan a bag", "the tile keeps the label of the old row")
-        XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(scan.frame.height, Self.minimumTarget)
 
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10), "the fixture has bags, so the carousel is paged")
@@ -90,8 +93,8 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10))
         XCTAssertEqual(cupShot.label, "Cup Shot")
         XCTAssertEqual(addBrew.label, "Add Brew")
-        XCTAssertGreaterThanOrEqual(cupShot.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(addBrew.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(cupShot.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(addBrew.frame.height, Self.minimumTarget)
         // The simulator has no camera: the Cup Shot says so instead of opening nothing.
         XCTAssertFalse(cupShot.isEnabled, "no camera on the simulator")
         XCTAssertTrue(addBrew.isEnabled, "the fixture shelf has bags")
@@ -185,8 +188,8 @@ final class HomeScreenUITests: XCTestCase {
         let settings = app.buttons["shelf-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "the gear")
         XCTAssertEqual(settings.label, "Settings", "the gear has the VoiceOver label of the screen")
-        XCTAssertGreaterThanOrEqual(settings.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(settings.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(settings.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(settings.frame.width, Self.minimumTarget)
         // At the top right, inside the safe area: in the navigation bar, below the status bar.
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
@@ -202,7 +205,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings did not open")
         let statistics = UITestKit.element("shelf-statistics", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(statistics, in: app), "the Statistics row did not come into view")
-        XCTAssertGreaterThanOrEqual(statistics.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(statistics.frame.height, Self.minimumTarget)
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
     }
@@ -243,7 +246,7 @@ final class HomeScreenUITests: XCTestCase {
         let link = UITestKit.element("shelf-photo-gallery", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
         XCTAssertEqual(link.label, "Photo Gallery")
-        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
         XCTAssertTrue(app.staticTexts["Latest photos"].exists, "the section header")
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")

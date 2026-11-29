@@ -260,15 +260,16 @@ struct HomeRecentPhotoRow: View {
 
 /// The header of the photo section: "Latest photos" with the link to the gallery on the right
 /// (`shelf-photo-gallery`, the way to the gallery now that the toolbar button is gone). The link is
-/// a button that sets `isOpeningGallery`; `ShelfScreen` pushes the gallery from it, so it is a
-/// button of its own in the header row and not a link that would make the row the link.
+/// a button that calls `openGallery` (`ShelfScreen` pushes the gallery's value route onto the root
+/// path), so it is a button of its own in the header row and not a link that would make the row the
+/// link.
 struct HomePhotosHeader: View {
-    @Binding var isOpeningGallery: Bool
+    let openGallery: () -> Void
 
     var body: some View {
         ThemeSectionHeader(title: L10n.homePhotosHeader) {
             Button {
-                isOpeningGallery = true
+                openGallery()
             } label: {
                 HStack(spacing: 6) {
                     Image(decorative: Theme.Art.iconGallery)

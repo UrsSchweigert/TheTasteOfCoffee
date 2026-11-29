@@ -59,6 +59,13 @@ final class BrewPhotoGalleryUITests: XCTestCase {
                 return
             }
         }
+        // Diagnostic: if the tap pushed a screen under the gallery (values on the path below it), Back shows it.
+        let back = app.navigationBars.buttons.firstMatch
+        if back.exists && back.isHittable {
+            back.tap()
+            let viewerAfterBack = app.descendants(matching: .any).matching(identifier: "gallery-viewer-photo").firstMatch.waitForExistence(timeout: 3)
+            XCTContext.runActivity(named: "after Back: viewer exists = \(viewerAfterBack)") { _ in }
+        }
         attachDiagnostics(app, "tap did not land: \(element)")
         XCTFail("tapping \(element) had no effect")
     }

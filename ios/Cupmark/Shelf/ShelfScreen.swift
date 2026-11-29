@@ -73,8 +73,8 @@ struct ShelfScreen: View {
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
     @State private var recentPhotos: RecentPhotosModel
-    /// The gallery was opened from the header of the photo section (M2-T59).
-    @State private var isOpeningGallery = false
+    /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
+    @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(\.scenePhase) private var scenePhase
@@ -292,14 +292,14 @@ struct ShelfScreen: View {
         .navigationDestination(for: SettingsRoute.self) { _ in
             SettingsScreen(account: sync?.account, store: store)
         }
-        // The viewer of a brew photo (M2-T43, M2-T43b), registered here at the stack root for the
-        // photo tiles and for the gallery's cells. The gallery itself is pushed from the header of
-        // the photo section (M2-T59), which is a button and not a value link.
+        // The gallery and the viewer of a brew photo (M2-T43, M2-T43b), value routes registered here
+        // at the stack root. The gallery must not be pushed with `isPresented`: a screen pushed that
+        // way cannot push value links of its own (the gallery's cells would do nothing).
+        .navigationDestination(for: BrewPhotoGalleryRoute.self) { _ in
+            BrewPhotoGalleryScreen(store: store, vocabulary: vocabulary, language: language)
+        }
         .navigationDestination(for: BrewPhotoRoute.self) { route in
             BrewPhotoViewerScreen(store: store, photo: route.photoLocalID, vocabulary: vocabulary, language: language)
-        }
-        .navigationDestination(isPresented: $isOpeningGallery) {
-            BrewPhotoGalleryScreen(store: store, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(isPresented: $isScanning) {
             if let apiClient {
@@ -357,7 +357,11 @@ struct ShelfScreen: View {
     @ViewBuilder
     private var photoSection: some View {
         Section {
-            HomePhotosHeader(isOpeningGallery: $isOpeningGallery)
+            HomePhotosHeader {
+                // A button in a header row, not a link (a link there would make the row the link):
+                // it pushes the gallery's value route onto the root path.
+                rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
+            }
                 .marbleRow(horizontal: 0)
         }
         if recentPhotos.tiles.isEmpty {

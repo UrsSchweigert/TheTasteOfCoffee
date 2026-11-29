@@ -1424,10 +1424,13 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'StatisticsRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
-  // The viewer is registered in ShelfScreen.swift, with the other routes; the gallery is pushed from the photo
-  // section's header by `isPresented` (M2-T59), since a link in a header row would make the row the link.
+  // The gallery and the viewer are value routes registered in ShelfScreen.swift. The gallery is pushed from the
+  // photo section's header through the root path; never with `isPresented`, which cannot push value links (the
+  // gallery's cells did nothing in macOS run 46267056641).
   const shelf = lexSwift(sources['Shelf/ShelfScreen.swift']).masked;
-  assert.match(shelf, /\.navigationDestination\(isPresented: \$isOpeningGallery\)/);
+  assert.match(shelf, /\.navigationDestination\(for: BrewPhotoGalleryRoute\.self\)/);
+  assert.doesNotMatch(shelf, /isOpeningGallery|navigationDestination\(isPresented: \$isOpeningGallery/);
+  assert.match(shelf, /rootPath\?\.wrappedValue\.append\(BrewPhotoGalleryRoute\(\)\)/);
   assert.match(shelf, /\.navigationDestination\(for: BrewPhotoRoute\.self\)/);
   // The gallery has pick lists only: no text input, no search (invariant 1), no destination of its own.
   const gallery = lexSwift(sources['BrewPhoto/BrewPhotoGalleryScreen.swift']).masked;
