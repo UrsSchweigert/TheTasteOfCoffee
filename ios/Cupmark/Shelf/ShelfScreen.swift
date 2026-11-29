@@ -69,9 +69,14 @@ struct ShelfScreen: View {
     /// the scan flow, the sync issues), whatever that screen presents. With no sheet of its own
     /// up, this is the gate for the questions.
     @State private var isOnScreen = false
+    /// The title screen's carousel, Cup Shot and last photos (M2-T55).
+    @State private var carousel = HomeCarouselModel()
+    @State private var cupShot: CupShotModel
+    @State private var recentPhotos: RecentPhotosModel
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.store = store
@@ -79,6 +84,8 @@ struct ShelfScreen: View {
         self.language = language
         _model = State(initialValue: ShelfModel(store: store))
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
+        _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
+        _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
     var body: some View {
@@ -123,50 +130,45 @@ struct ShelfScreen: View {
                 }
                 .surfaceRow()
             }
+            // The title screen (M2-T55): the shelf carousel with the scan tile first, the two
+            // pill buttons, the bags as cards, the last photos. Statistics and Settings are in
+            // the bottom bar.
             Section {
-                Button {
-                    isScanning = true
-                } label: {
-                    Label {
-                        Text(L10n.rootScanBag)
-                    } icon: {
-                        Image(systemName: "barcode.viewfinder")
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityIdentifier("shelf-scan")
-                // Personal statistics (M2-T28), read from this store, offline. A value route,
-                // so the screen and its model are made only when it opens.
-                NavigationLink(value: StatisticsRoute()) {
-                    Label {
-                        Text(L10n.statisticsTitle)
-                    } icon: {
-                        Image(systemName: "chart.bar")
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityIdentifier("shelf-statistics")
-                // Settings: the consent (M2-T29), export and local data (M2-T30); deletion follows (M2-T31).
-                NavigationLink(value: SettingsRoute()) {
-                    Label {
-                        Text(L10n.settingsTitle)
-                    } icon: {
-                        Image(systemName: "gearshape")
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityIdentifier("shelf-settings")
+                HomeCarouselView(
+                    model: carousel,
+                    rows: model.rows,
+                    vocabulary: vocabulary,
+                    language: language,
+                    onScan: { isScanning = true }
+                )
+                .marbleRow(horizontal: 0)
             }
-            .surfaceRow()
             Section {
-                if model.loadFailed {
+                HomeActionsView(cupShot: cupShot, brewBag: brewBag) { id in
+                    // The existing brew sheet of a shelf entry (M2-T19).
+                    brewing = BrewRoute(shelfEntryLocalID: id)
+                }
+                .marbleRow()
+            }
+            Section {
+                ThemeSectionHeader(title: L10n.shelfHeader)
+                    .marbleRow()
+            }
+            if model.loadFailed {
+                Section {
                     Text(L10n.shelfStoreErrorTitle)
                         .secondaryText()
-                } else if model.rows.isEmpty {
+                }
+                .cardRow()
+            } else if model.rows.isEmpty {
+                Section {
                     Text(L10n.shelfEmpty)
                         .secondaryText()
-                } else {
-                    ForEach(model.rows) { row in
+                }
+                .cardRow()
+            } else {
+                ForEach(model.rows) { row in
+                    Section {
                         NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
                             ShelfRowView(row: row, vocabulary: vocabulary, language: language)
                         }
@@ -200,15 +202,39 @@ struct ShelfScreen: View {
                             }
                         }
                     }
+                    .cardRow()
                 }
-            } header: {
-                Text(L10n.shelfHeader)
-                    .secondaryText()
             }
-            .surfaceRow()
         }
-        .listBackground()
+        .listSectionSpacing(.compact)
+        .safeAreaInset(edge: .bottom) {
+            // The last photos sit above the bottom bar, as in the mockup; an opaque background
+            // keeps the list from showing through.
+            // At accessibility text sizes the photo strip is left out (the gallery stays in the
+            // toolbar), so the inset is only the stacked bar and the list keeps its height.
+            VStack(spacing: 4) {
+                if !recentPhotos.tiles.isEmpty && !dynamicTypeSize.isAccessibilitySize {
+                    HomeRecentPhotosView(tiles: recentPhotos.tiles)
+                }
+                HomeBottomBar()
+            }
+            .background {
+                // The list colour, a theme token: opaque, so Reduce Transparency changes nothing.
+                Theme.listBackground
+                    .ignoresSafeArea()
+            }
+        }
+        .marbleBackground()
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The title in `TextPrimary`, which the contrast check covers on the marble; the
+            // system's title colour is not part of it.
+            ToolbarItem(placement: .principal) {
+                Text(L10n.appTitle)
+                    .font(Theme.titleFont(.title2))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
             // The brew photo gallery (M2-T43), a value link: the screen is made when it opens.
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink(value: BrewPhotoGalleryRoute()) {
@@ -223,6 +249,21 @@ struct ShelfScreen: View {
                 }
                 .accessibilityIdentifier("shelf-photo-gallery")
             }
+        }
+        // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
+        // store through `BrewPhotosModel`); the photo belongs to `cupShot.target`.
+        .fullScreenCover(isPresented: $cupShot.isCapturing) {
+            LabelPhotoCamera(
+                onCapture: { capture in
+                    Task {
+                        await cupShot.add(capture)
+                    }
+                },
+                onCancel: {
+                    cupShot.cancel()
+                }
+            )
+            .ignoresSafeArea()
         }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
@@ -271,19 +312,24 @@ struct ShelfScreen: View {
         }
         .onAppear {
             isOnScreen = true
-            model.reload()
+            reloadHome()
             askForConfirmationIfDue()
         }
         .onDisappear {
             isOnScreen = false
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
-            model.reload()
+            reloadHome()
+        }
+        .onChange(of: cupShot.outcome) { _, outcome in
+            if outcome == .saved {
+                AccessibilityNotification.Announcement(L10n.homeCupShotSaved()).post()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             // Days since roast move on with the calendar day.
             if phase == .active {
-                model.reload()
+                reloadHome()
                 askForConfirmationIfDue()
             } else if phase == .background {
                 // The next opening asks again.
@@ -292,12 +338,30 @@ struct ShelfScreen: View {
         }
     }
 
+    /// Reads the store again for everything the title screen shows: the bags, the carousel's
+    /// tiles, the brews and the camera for the Cup Shot, and the last photos.
+    private func reloadHome() {
+        model.reload()
+        carousel.update(bagIDs: model.rows.map(\.id))
+        cupShot.reload()
+        recentPhotos.reload()
+    }
+
+    /// The bag "Add Brew" is for: the one the carousel is on (the newest while the scan tile is),
+    /// with its name for the button's hint.
+    private var brewBag: (id: UUID, title: String)? {
+        guard let id = carousel.brewTargetBagID, let row = model.rows.first(where: { $0.id == id }) else {
+            return nil
+        }
+        return (id, row.bean.title(vocabulary: vocabulary, language: language))
+    }
+
     /// Opens the confirmation of pending beans' Open Food Facts hits once per opening of the
     /// app, if there are any (M2-T25).
     private func askForConfirmationIfDue() {
         // Only on the bare shelf: not over its own brew sheet, and not while any pushed screen
         // (and whatever sheet that screen shows) covers it.
-        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, brewing == nil, !isScanning else {
+        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing else {
             return
         }
         pendingBeans.reload()

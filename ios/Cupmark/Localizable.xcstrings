@@ -8982,6 +8982,312 @@
           }
         }
       }
+    },
+    "home.cup_shot" : {
+      "comment" : "Pill button on the title screen: take a photo of a brew with the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cup Shot"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cup Shot"
+          }
+        }
+      }
+    },
+    "home.add_brew" : {
+      "comment" : "Pill button on the title screen: log a brew of the bag the carousel is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Brew"
+          }
+        }
+      }
+    },
+    "home.cup_shot.no_brew" : {
+      "comment" : "Shown on the title screen and as the hint of Cup Shot while there is no brew to photograph.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasse zuerst eine Zubereitung, dann kannst du sie fotografieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a brew first, then you can photograph it."
+          }
+        }
+      }
+    },
+    "home.cup_shot.no_camera" : {
+      "comment" : "Hint of Cup Shot on a device without a camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät hat keine Kamera."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device has no camera."
+          }
+        }
+      }
+    },
+    "home.add_brew.no_bag" : {
+      "comment" : "Hint of Add Brew while the shelf has no bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne zuerst eine Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a bag first."
+          }
+        }
+      }
+    },
+    "home.cup_shot.target_label" : {
+      "comment" : "VoiceOver label of the menu that chooses the brew a Cup Shot photo belongs to; its value is the brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zubereitung für den Cup Shot"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew for the Cup Shot"
+          }
+        }
+      }
+    },
+    "home.cup_shot.saved" : {
+      "comment" : "Shown on the title screen after a Cup Shot photo was saved.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo saved."
+          }
+        }
+      }
+    },
+    "home.carousel.previous" : {
+      "comment" : "Label of the left arrow of the shelf carousel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous bag"
+          }
+        }
+      }
+    },
+    "home.carousel.next" : {
+      "comment" : "Label of the right arrow of the shelf carousel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next bag"
+          }
+        }
+      }
+    },
+    "home.carousel.pages" : {
+      "comment" : "VoiceOver label of the page dots of the shelf carousel; its value is the position.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regalseiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shelf pages"
+          }
+        }
+      }
+    },
+    "home.carousel.adjust_hint" : {
+      "comment" : "VoiceOver hint of the page dots of the shelf carousel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Wechseln der Seite nach oben oder unten wischen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up or down to change the page."
+          }
+        }
+      }
+    },
+    "home.bag_tile.hint" : {
+      "comment" : "VoiceOver hint of a bag tile on the shelf carousel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet diese Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this bag."
+          }
+        }
+      }
+    },
+    "home.photo.hint" : {
+      "comment" : "VoiceOver hint of a photo tile on the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Foto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the photo."
+          }
+        }
+      }
+    },
+    "home.cup_shot.hint %@" : {
+      "comment" : "Hint of Cup Shot; %@ is the brew the photo will belong to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografiert diese Zubereitung: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes a photo of this brew: %@"
+          }
+        }
+      }
+    },
+    "home.add_brew.hint %@" : {
+      "comment" : "Hint of Add Brew; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst eine Zubereitung von %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs a brew of %@."
+          }
+        }
+      }
+    },
+    "home.cup_shot.for %@" : {
+      "comment" : "Visible line under the pills: the brew a Cup Shot photo will belong to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto von: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo of: %@"
+          }
+        }
+      }
+    },
+    "home.carousel.position %@ %@" : {
+      "comment" : "VoiceOver value of the page dots: first %@ the position, second the number of tiles.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

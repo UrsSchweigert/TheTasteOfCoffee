@@ -29,18 +29,15 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         add(attachment)
     }
 
-    /// Scrolls down until `identifier` exists and can be tapped (a list builds only the rows
+    /// Scrolls (up or down) until `identifier` exists and can be tapped (a list builds only the rows
     /// near the window); gives up at the end of the list instead of swiping on (M2-T54).
     @MainActor
     private func scrollTo(_ identifier: String, in app: XCUIApplication, attempts: Int = 15) -> XCUIElement? {
         let target = element(identifier, in: app)
-        for _ in 0..<attempts {
-            if target.exists && target.isHittable {
-                return target
-            }
-            if !UITestKit.swipeUpIfPossible(app) {
-                break
-            }
+        // Both ways (a menu that just closed can leave the list scrolled past the element), and
+        // stops at the end of the list.
+        if UITestKit.scrollUntilHittable(target, in: app, attempts: attempts) {
+            return target
         }
         return target.exists ? target : nil
     }
@@ -56,7 +53,9 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         }
         // Open the bag that shows the switcher (the other bag has no brews).
         var picker: XCUIElement?
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
         for index in 0..<rows.count {
+            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             if let found = scrollTo("coffee-averages-method-picker", in: app) {
@@ -98,6 +97,16 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             return
         }
         option.tap()
+        // The menu closes and the list settles before the count can be reached: wait for it to be
+        // there and tappable (the scroll that follows only swipes up and lost a race once).
+        let settleDeadline = Date().addingTimeInterval(10)
+        while Date() < settleDeadline {
+            let settling = element("coffee-averages-count", in: app)
+            if settling.exists && settling.isHittable {
+                break
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
 
         guard let chosenCount = scrollTo("coffee-averages-count", in: app) else {
             attachDiagnostics(app, "missing: the count after the pick")

@@ -234,7 +234,7 @@ struct BrewPhotoGalleryScreen: View {
 
 /// One square thumbnail of the grid. Its pixel size follows the cell's width and the display's
 /// scale; a plain frame shows while it loads or when the file is missing.
-private struct BrewPhotoGalleryCell: View {
+struct BrewPhotoGalleryCell: View {
     let url: URL?
 
     var body: some View {
@@ -252,7 +252,7 @@ private struct BrewPhotoGalleryCell: View {
 
 /// The thumbnail of `url`, made off the main actor (`BrewPhotoThumbnails`) at `side` points
 /// times the display scale, and tried again when the app becomes active.
-private struct BrewPhotoGalleryThumbnail: View {
+struct BrewPhotoGalleryThumbnail: View {
     let url: URL?
     let side: CGFloat
     @State private var loaded: BrewPhotoThumbnails.Loaded?
@@ -271,6 +271,8 @@ private struct BrewPhotoGalleryThumbnail: View {
                 Image(decorative: loaded.thumbnail.image, scale: 1)
                     .resizable()
                     .scaledToFill()
+                    // The overflow of a scaled-to-fill image takes touches unless it is told not to.
+                    .allowsHitTesting(false)
             } else {
                 Theme.formBackground
                 Image(systemName: "photo")

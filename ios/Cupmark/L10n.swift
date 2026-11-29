@@ -551,4 +551,23 @@ enum L10n {
     static var startingPointCopyFailed: LocalizedStringKey { "starting_point.copy_failed" }
     /// The label of the typical ranges the paid Explore screens show (M4).
     static var referenceLabel: LocalizedStringKey { "reference.label" }
+    // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
+    static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
+    static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
+    static var homeCupShotNoBrew: LocalizedStringKey { "home.cup_shot.no_brew" }
+    static var homeCupShotNoCamera: LocalizedStringKey { "home.cup_shot.no_camera" }
+    static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
+    static var homeCupShotTargetLabel: LocalizedStringKey { "home.cup_shot.target_label" }
+    /// Also the announcement after a Cup Shot photo was saved.
+    static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
+    static var homeCarouselPrevious: LocalizedStringKey { "home.carousel.previous" }
+    static var homeCarouselNext: LocalizedStringKey { "home.carousel.next" }
+    static var homeCarouselPages: LocalizedStringKey { "home.carousel.pages" }
+    static var homeCarouselAdjustHint: LocalizedStringKey { "home.carousel.adjust_hint" }
+    static var homeBagTileHint: LocalizedStringKey { "home.bag_tile.hint" }
+    static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
+    static func homeCupShotHint(_ brew: String, bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.hint \(brew)", bundle: bundle) }
+    static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
+    static func homeCupShotFor(_ brew: String, bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.for \(brew)", bundle: bundle) }
+    static func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String { String(localized: "home.carousel.position \(position) \(count)", bundle: bundle) }
 }

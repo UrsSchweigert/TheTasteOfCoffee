@@ -128,6 +128,9 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     SwipeActionSecondary: ['5E4B3C', '6B5645'],
     ErrorText: ['A3261A', 'FF9B8F'],
     AverageMarker: ['005C66', '5FD0C8'],
+    // The marble look (M2-T55, docs/design/title-screen-look.md).
+    MarbleTint: ['FFFFFF', '6E3F25'],
+    MarbleScrim: ['F4EBDD', '1B120D'],
   };
   for (const [name, [light, dark]] of Object.entries(expected)) {
     assert.equal(hexOf(sets[name].light), light, `${name} light`);
@@ -164,4 +167,43 @@ test('colour sets: the contrast check fails when a value is changed to a failing
     () => colours.parseColourSet({ colors: [{ color: { 'color-space': 'display-p3', components: {} } }] }, 'X'),
     /not sRGB/,
   );
+});
+
+test('the marble look: text on the marble and on the crema pills passes 4.5:1 on the most extreme pixels (M2-T55)', () => {
+  const sets = colours.readColourSets();
+  const opacities = colours.readOpacities();
+  assert.deepEqual(opacities, {
+    marbleScrimOpacityLight: 0.6,
+    marbleScrimOpacityDark: 0.1,
+    neutralPlateOpacity: 0.88,
+    accentPlateOpacity: 0.9,
+  });
+  assert.deepEqual(colours.imageProblems(sets, opacities), []);
+  const pairings = colours.imagePairings(sets, opacities);
+  assert.equal(pairings.length, 12);
+  const worst = Math.min(...pairings.map(({ ratio }) => ratio));
+  assert.ok(worst >= 6, `the margin is at least 6:1, the worst is ${worst}`);
+});
+
+test('the marble look: a weaker scrim or a lighter plate is caught', () => {
+  const sets = colours.readColourSets();
+  const opacities = { ...colours.readOpacities(), marbleScrimOpacityLight: 0.1, accentPlateOpacity: 0.2 };
+  const problems = colours.imageProblems(sets, opacities);
+  assert.ok(problems.some((p) => p.startsWith('TextPrimary on the marble, darkest pixel (light)')), problems.join('\n'));
+  assert.ok(problems.some((p) => p.startsWith('OnAccent on an accent pill')), problems.join('\n'));
+  assert.throws(() => colours.readOpacities('enum Theme {}'), /no marbleScrimOpacityLight/);
+});
+
+test('the marble look: the two images are the committed JPEGs, one image set each, and are small', () => {
+  const assets = colours.ASSETS_DIR;
+  for (const [set, file] of [['Marble', 'marble.jpg'], ['Crema', 'crema.jpg']]) {
+    const dir = join(assets, `${set}.imageset`);
+    assert.deepEqual(readdirSync(dir).sort(), ['Contents.json', file], set);
+    const contents = JSON.parse(readFileSync(join(dir, 'Contents.json'), 'utf8'));
+    assert.deepEqual(contents.images.map((image) => image.filename), [file], set);
+    const bytes = readFileSync(join(dir, file));
+    assert.equal(bytes[0], 0xff, `${file} is a JPEG`);
+    assert.equal(bytes[1], 0xd8, `${file} is a JPEG`);
+    assert.ok(bytes.length < 200 * 1024, `${file} is ${bytes.length} bytes`);
+  }
 });

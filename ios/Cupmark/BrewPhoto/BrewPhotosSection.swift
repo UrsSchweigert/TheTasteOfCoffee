@@ -336,6 +336,8 @@ private struct BrewPhotoThumbnailView: View {
                 Image(decorative: loaded.thumbnail.image, scale: 1)
                     .resizable()
                     .scaledToFill()
+                    // The overflow of a scaled-to-fill image takes touches unless it is told not to.
+                    .allowsHitTesting(false)
             } else {
                 // Not the row's own colour, so a missing file still shows a frame.
                 Theme.formBackground

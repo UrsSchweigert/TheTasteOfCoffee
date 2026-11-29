@@ -50,8 +50,20 @@ final class CoffeeAveragesUITests: XCTestCase {
             XCTFail("the shelf did not appear")
             return nil
         }
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
         let total = rows.count
         for index in 0..<total {
+            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
+            // The geometry of the tap, in the log (activity name) and as an attachment.
+            let rowFrame = rows.element(boundBy: index).frame
+            let floorY = UITestKit.shelfFloor(in: app)
+            let windowFrame = app.windows.firstMatch.frame
+            let geometry = "row \(index) frame \(rowFrame), floor \(floorY), window \(windowFrame)"
+            XCTContext.runActivity(named: geometry) { _ in }
+            let before = XCTAttachment(string: geometry)
+            before.name = "shelf row \(index) before the tap"
+            before.lifetime = .keepAlways
+            add(before)
             rows.element(boundBy: index).tap()
             guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
                 attachDiagnostics(app, "missing: the shelf entry screen")

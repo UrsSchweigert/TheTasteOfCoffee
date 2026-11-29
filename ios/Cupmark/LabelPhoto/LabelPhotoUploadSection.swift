@@ -123,6 +123,9 @@ struct LabelPhotoUploadSection: View {
                 .scaledToFill()
                 .frame(width: 56, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
+                // `clipShape` clips only the drawing; the overflow of a scaled-to-fill image would
+                // take touches.
+                .allowsHitTesting(false)
         } else {
             Image(systemName: "photo")
                 .font(.title2)

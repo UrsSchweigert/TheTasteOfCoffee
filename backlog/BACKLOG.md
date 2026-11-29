@@ -1167,7 +1167,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until the run is green and the per-class sums are compared with the estimates above.
 
 ### M2-T55 The mockup look: shared look and the title screen
-- status: todo
+- status: needs-mac-verification (reviewer approved in round 3; the first macOS `ios` run and the owner's device check are pending)
 - owner: ios-engineer
 - depends: M2-T54
 - implements: owner request of 2026-11-27 ("I made a mockup of the title screen; design the screens the app has to match the mockup"); extends the coffee look of M2-T41 (ADR 0032)
@@ -1189,6 +1189,18 @@ Planning notes (planned 2026-11-25):
   - Apply the shared look from M2-T55 to every other screen, following the list and the per-screen notes in `docs/design/`: bag screen (with its averages section and method switcher), brew form, rating screen (sliders and markers), brew list, brew photo gallery and viewer, recipes and starting points, statistics, settings, onboarding and consent, lookup and confirm flow, sync issues. The planner may split this into several pull requests of a few screens each; each pull request is one macOS run, so keep them few and serialize them.
   - The same standing rules as M2-T55 (contrast, Dynamic Type, VoiceOver, strings, identifiers and behaviour unchanged, no new typed input). Forms and long lists stay plain and readable: the marble goes behind the screen, not behind dense text.
   - Mac: the `ios` job; `needs-mac-verification` until it passes, and the owner's device check.
+
+### M2-T57 Bug: a brew cannot be deleted from the app
+- status: todo
+- owner: ios-engineer
+- depends: M2-T55
+- implements: owner bug report of 2026-11-29 ("I believe I cannot remove / delete brews, I cannot find the button"); docs/04-specification.md, F2 and the personal statistics ("removed brews count nowhere")
+- acceptance:
+  - First find out whether the function exists and is only hidden, or is missing: `BrewListScreen` has a leading swipe action but no delete, while the store, outbox and sync already handle brew deletion (`DELETE /brews/{id}` exists in the contract). Report which it is in the pull request.
+  - A brew can be deleted from the brew list (trailing swipe, destructive, with a confirmation) and from the brew's detail or rating screen (a visible delete button), with the same wording as the other delete flows. Strings in the catalogue, en and de, nothing typed, a VoiceOver action, a 44-point target.
+  - Deleting writes through the existing local store and outbox, so it syncs like other deletes and works offline. The brew's device-only photos are removed with it (M2-T42). The shelf entry's brew count, the bag averages and the personal statistics update.
+  - Unit tests cover the local delete, the outbox entry and the photo cleanup; a UI test covers the confirmation (cancel keeps the brew, confirm removes it).
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check. Serialize with other iOS pull requests; this task goes before M2-T56 if M2-T56 has not started, because it is a bug.
 
 ## M3 Aggregation
 
