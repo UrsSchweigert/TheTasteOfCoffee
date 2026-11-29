@@ -1,0 +1,33 @@
+# 0039 Paid tier: the owner's answers of 2026-11-29 and a first-month trial
+
+- Status: accepted (the trial mechanism is the lead's recommendation under ADR 0014; revisit at M4 planning)
+- Date: 2026-11-29
+- Decided by: owner (price, what is paid, trial wish); lead (trial mechanism, ADR 0014); no cloud cost beyond M4's own estimate
+
+## Context
+
+Before M4 is planned the owner answered three questions (2026-11-29):
+
+1. Who sees place averages (the cup-at-a-place idea and its artfulness score, backlog idea)? **Paid users.**
+2. Are the community markers on the bag screen and the community rating on the confirm-a-bag screen (M4 owner requests of 2026-11-27) part of the paid tier? The owner answered "yes"; read as: they are paid features, shown to subscribers, and free users see the give-to-get teaser (D6) in their place. To confirm at M4 planning.
+3. Price: **19.99 EUR a year, with a monthly option** (docs/03 and D4 already assume 2.99 EUR a month). Wish: every new user gets the paid tier for one month, then decides between the free tier and subscribing.
+
+## Decision
+
+- **Prices:** 19.99 EUR a year and 2.99 EUR a month, auto-renewing subscriptions through Apple In-App Purchase (invariant 7: StoreKit 2, no third-party subscription SDK). D4 stands.
+- **Paid:** the aggregates (Explore, rankings), the community markers and averages on the bag screen and the confirm-a-bag screen, and place averages when that idea is built. Free: personal logging, the export, and the give-to-get teaser.
+- **First-month trial, without a card:** every new account has the paid tier for 30 days from the day the account is created, then falls back to the free tier unless it subscribed. Recommended mechanism: the backend computes the entitlement as `subscribed OR account_age < 30 days`, from the account's creation time (server time, never a client value; the user id comes from the token, invariant 3). The app shows the days left and, near the end, a choice between staying free and subscribing. No new data about the user is needed; no cloud cost beyond a comparison on a value that exists.
+- **Not chosen: an App Store introductory offer (free trial of the subscription).** It makes the user enter a payment method and converts to a paid subscription unless cancelled in time, which is not "decide between free and paid after a month". It can be added later next to the app-side trial if the owner wants it; Apple allows both.
+
+## Alternatives
+
+- **Trial through an App Store introductory offer only:** simplest to build, bills automatically, wrong fit for the owner's wish (see above).
+- **Trial counted from the first rating or the first TestFlight install:** needs a new stored date and is easier to game; account creation is already known.
+- **No trial:** rejected by the owner.
+
+## Consequences
+
+- M4 planning (planner) turns this into tasks: entitlement check on the server routes and on the app, the trial banner and end-of-trial choice, StoreKit 2 products, the App Store Connect products (owner action, docs/07 list), receipts and notifications verified by the backend (no third-party SDK).
+- Abuse: a person can create a new account to get another trial month. Sign in with Apple, one account per Apple ID and the same data set tied to the account limit it; accepted for now, revisit with the first real numbers (the trial ends with the account's own ratings staying personal).
+- The trial must be described honestly in the App Store listing, the privacy policy and the companion page (owner's offline work stream).
+- Aggregate rules are unchanged: five distinct raters before anything is returned (invariant 4), also for trial users.
