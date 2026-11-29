@@ -401,6 +401,7 @@ export const ShelfEntryInputSchema = z.strictObject({
   roast_date: CalendarDateSchema.optional(),
   bag_size: BagSizeSchema.optional(),
   price_band: PriceBandSchema.optional(),
+  finished: z.boolean().optional(),
 });
 export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 

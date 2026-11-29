@@ -27,8 +27,11 @@ final class ShelfEntryDraftTests: XCTestCase {
             priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self)
         ))
         // On the wire: exactly the contract's properties, ids as the vocabulary has them.
+        // `finished` is optional and is sent from M2-T67 on; until then the draft leaves it nil
+        // and the encoder omits it, so it is the one contract property that must be absent.
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
-        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames)
+        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["finished"]))
+        XCTAssertNil(input.finished)
         XCTAssertEqual(object["purchase_date"] as? String, "2026-11-20")
         XCTAssertEqual(object["roast_date"] as? String, "2026-11-12")
         XCTAssertEqual(object["bag_size"] as? String, try StoreFixtures.last(Vocabulary.BagSize.self).rawValue)

@@ -93,7 +93,8 @@ final class APITypesTests: XCTestCase {
             purchaseDate: day("2026-11-20"),
             roastDate: day("2026-11-12"),
             bagSize: first(Vocabulary.BagSize.self),
-            priceBand: last(Vocabulary.PriceBand.self)
+            priceBand: last(Vocabulary.PriceBand.self),
+            finished: true
         )
         return API.ShelfEntry(shelfEntryId: id(4), values: values)
     }

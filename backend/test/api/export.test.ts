@@ -46,7 +46,7 @@ const ORACLE: Record<string, Record<string, string>> = {
   profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates' },
   shelf_entry: {
     shelf_entry_id: 'shelf_entry_id',
-    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band'].map((f) => [f, `values.${f}`])),
+    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished'].map((f) => [f, `values.${f}`])),
   },
   brew: {
     brew_id: 'brew_id',
@@ -175,6 +175,36 @@ describe('GET /export', () => {
     expect(rows.filter((row) => row[at('grinder')] === '' && row[at('grind_setting')] !== '')).toEqual([]);
   });
 
+  it('writes finished right after price_band: true or false on shelf_entry rows, empty on the others (ADR 0038)', async () => {
+    const columns = csvMedia['x-csv-columns'] as string[];
+    const after = columns.indexOf('price_band');
+    expect(columns.slice(after, after + 2)).toEqual(['price_band', 'finished']);
+    expect([...EXPORT_CSV_COLUMNS].slice(after, after + 2)).toEqual(['price_band', 'finished']);
+
+    const h = harness();
+    const done = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody({ finished: true }) })).body);
+    const current = ShelfEntrySchema.parse((await h.call('POST', '/shelf', { json: shelfBody() })).body);
+    await h.call('PUT', '/profile', { json: { locale: 'de', consent: { contribute_to_aggregates: false } } });
+    const [header, ...rows] = parseCsv((await h.call('GET', '/export')).result.body ?? '');
+    const col = (name: string): number => (header ?? []).indexOf(name);
+    const finished = (row: string[]): string | undefined => row[col('finished')];
+    expect(rows.filter((row) => row[col('item_type')] !== 'shelf_entry').map(finished)).toEqual(['']);
+    const byId = new Map(rows.filter((row) => row[col('item_type')] === 'shelf_entry').map((row) => [row[col('shelf_entry_id')], finished(row)]));
+    expect(byId.get(done.shelf_entry_id)).toBe('true');
+    expect(byId.get(current.shelf_entry_id)).toBe('false');
+  });
+
+  it('an entry stored without finished is exported as false', () => {
+    const csv = exportCsv({
+      shelfEntries: [{ shelf_entry_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0D1', values: { vocabulary_version: 1, bean_id: BEAN, purchase_date: '2026-11-01' } }],
+      brews: [],
+      recipes: [],
+      labelPhotos: [],
+    });
+    const [header, row] = parseCsv(csv);
+    expect(row?.[(header ?? []).indexOf('finished')]).toBe('false');
+  });
+
   it('parses back to the JSON resources, column by column, row by row', async () => {
     const { h, json } = await populated();
     const response = await h.call('GET', '/export');
@@ -202,7 +232,10 @@ describe('GET /export', () => {
       for (const column of EXPORT_CSV_COLUMNS) {
         if (column === 'item_type') continue;
         const path = oracle[column];
-        expect(fields.get(column), `${key}: ${column}`).toBe(path === undefined ? '' : text(at(resource, path)));
+        // A CSV cell is explicit: a shelf entry stored without `finished` is exported as false (ADR 0038).
+        const absentCell = itemType === 'shelf_entry' && column === 'finished' ? 'false' : '';
+        const value = path === undefined ? undefined : at(resource, path);
+        expect(fields.get(column), `${key}: ${column}`).toBe(path === undefined ? '' : value === undefined ? absentCell : text(value));
       }
       // Nothing of the resource is lost: each leaf has a column.
       expect(leaves(resource).sort()).toEqual(

@@ -20,7 +20,7 @@
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
 //                       dyadic steps only, as the contract lint requires)
 //   type number         z.number(); minimum, maximum (inclusive), multipleOf (as above)
-//   type boolean        z.boolean()
+//   type boolean        z.boolean(); `default: false` is accepted as documentation only (absent reads as false)
 //   type object         z.strictObject (additionalProperties must be false);
 //                       properties, required, dependentRequired, not: { required }
 //   type array          items (one schema), minItems, maxItems, uniqueItems
@@ -138,6 +138,7 @@ class Emitter {
     const allowed = KEYWORDS_BY_TYPE[type];
     if (!allowed) fail(path, `type "${type}" is not supported`);
     for (const key of Object.keys(schema)) {
+      if (key === 'default' && type === 'boolean' && schema.default === false) continue; // documentation only: absent reads as false, the schema stays optional
       if (!allowed.has(key) && !ANNOTATIONS.has(key)) {
         fail(path, `keyword "${key}" is not supported on type ${type}`);
       }

@@ -495,3 +495,21 @@ describe('output hygiene', () => {
     expect(scores(1, 2)).toBeDefined();
   });
 });
+
+describe('the finished flag of a shelf entry (M2-T66, ADR 0038)', () => {
+  it('is not read: every aggregate and ranking is identical with the flag true, false or absent', () => {
+    const base = crowd(6, { perUser: 2 });
+    const withFlag = (flag: (i: number) => boolean | undefined) => ({
+      ...base,
+      shelfEntries: base.shelfEntries.map((e, i) => {
+        const finished = flag(i);
+        return finished === undefined ? e : { ...e, entry: { ...e.entry, values: { ...e.entry.values, finished } } };
+      }),
+    });
+    const expected = rebuild(input(base));
+    expect(expected.aggregates.length).toBeGreaterThan(0);
+    for (const flag of [() => true, () => false, (i: number) => i % 2 === 0] as const) {
+      expect(rebuild(input(withFlag(flag)))).toEqual(expected);
+    }
+  });
+});

@@ -154,6 +154,27 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect(ShelfEntrySchema.parse(moved.body).values.bean_id).toBe(other);
   });
 
+  it('finished (M2-T66): returned as stored (absent stays absent), set by create and PUT, an omitted value on PUT drops it, 400 on a non-boolean', async () => {
+    const sub = 'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1';
+    const made = ShelfEntrySchema.parse((await call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId }) })).body);
+    expect(made.values).not.toHaveProperty('finished');
+    const path = `/shelf/${made.shelf_entry_id}`;
+    const set = await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: true }) });
+    expect(ShelfEntrySchema.parse(set.body).values.finished).toBe(true);
+    expect(ShelfEntrySchema.parse((await call('GET', path, { sub })).body).values.finished).toBe(true);
+    expect(ShelfEntryPageSchema.parse((await call('GET', '/shelf', { sub })).body).items.map((i) => i.values.finished)).toEqual([true]);
+    const reset = await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId }) });
+    expect(ShelfEntrySchema.parse(reset.body).values).not.toHaveProperty('finished');
+    expect(ShelfEntrySchema.parse((await call('GET', path, { sub })).body).values).not.toHaveProperty('finished');
+    expect(ShelfEntryPageSchema.parse((await call('GET', '/shelf', { sub })).body).items[0]?.values).not.toHaveProperty('finished');
+    await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: false }) });
+    expect(ShelfEntrySchema.parse((await call('GET', path, { sub })).body).values.finished).toBe(false);
+    expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: 'true' }) })).status).toBe(400);
+    const csv = await api(apiEvent('GET', '/export', { sub }));
+    expect(csv.statusCode).toBe(200);
+    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","brew_id"');
+  });
+
   it('a rejected bean: 404 on a new shelf entry or a switch to it; an entry already on it keeps working (M1-T11)', async () => {
     const repository = new Repository({ client: documentClient, tableName });
     const newBean = async (): Promise<string> =>
