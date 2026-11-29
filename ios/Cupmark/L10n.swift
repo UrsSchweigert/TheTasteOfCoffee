@@ -565,7 +565,6 @@ enum L10n {
     static var homeCarouselPages: LocalizedStringKey { "home.carousel.pages" }
     static var homeCarouselAdjustHint: LocalizedStringKey { "home.carousel.adjust_hint" }
     static var homeBagTileHint: LocalizedStringKey { "home.bag_tile.hint" }
-    static var homePhotosLabel: LocalizedStringKey { "home.photos.label" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static func homeCupShotHint(_ brew: String, bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.hint \(brew)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }

@@ -213,9 +213,8 @@ struct HomeRecentPhotosView: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(L10n.homePhotosLabel))
-        .accessibilityIdentifier("home-recent-photos")
+        // No container element: a label and an identifier on a grouping view inside a list row
+        // can swallow the tiles' own identifiers; each tile is labelled and found on its own.
     }
 
     @ViewBuilder

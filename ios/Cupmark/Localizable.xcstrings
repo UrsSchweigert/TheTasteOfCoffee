@@ -9199,24 +9199,6 @@
         }
       }
     },
-    "home.photos.label" : {
-      "comment" : "VoiceOver label of the row of the last four brew photos on the title screen.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzte Fotos"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last photos"
-          }
-        }
-      }
-    },
     "home.photo.hint" : {
       "comment" : "VoiceOver hint of a photo tile on the title screen.",
       "extractionState" : "manual",

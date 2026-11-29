@@ -93,9 +93,10 @@ final class HomeScreenUITests: XCTestCase {
     @MainActor
     func testTheLastPhotoTilesOpenTheViewer() throws {
         let app = requireShelf()
-        let tiles = app.buttons.matching(identifier: "home-recent-photo")
+        // Whatever element type SwiftUI picks for a button in a list row (as the gallery tests do).
+        let tiles = app.descendants(matching: .any).matching(identifier: "home-recent-photo")
         let first = tiles.firstMatch
-        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app), "the photo tiles did not come into view")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app), "the photo tiles did not come into view; tree: \(String(app.debugDescription.prefix(6000)))")
         XCTAssertEqual(tiles.count, 3, "the fixture holds three photos, so three tiles")
         let label = first.label
         XCTAssertTrue(label.contains(" bag, "), "the tile is labelled with method, bag and date: \(label)")
