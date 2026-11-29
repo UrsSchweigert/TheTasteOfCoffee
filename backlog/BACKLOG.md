@@ -1215,6 +1215,19 @@ Planning notes (planned 2026-11-25):
   - Strings in en and de for every new string; nothing typed; `scripts/check-no-free-text.sh` passes.
   - Mac: the `ios` job; status `needs-mac-verification` until it passes, then the owner's device check with screenshots in the pull request. Serialize with other iOS pull requests.
 
+### M2-T60 Title screen: no title bar, Cup Shot picks the brew after the photo, arrow circles not clipped
+- status: in-progress
+- owner: ios-engineer
+- depends: M2-T59
+- implements: owner device feedback of 2026-11-29 on M2-T59 (screenshot); `docs/design/title-screen-look.md`, `ios/README.md` (Title screen)
+- acceptance:
+  - **No title bar:** the "Cupmark" navigation title and the solid espresso bar of the title screen are gone. The gear (`shelf-settings`, `IconSettings`, 44 pt target) sits alone at the top right inside the safe area, over the marble. Contrast of the gear's circle on the marble is measured (`scripts/check-ios-colours.mjs`). The scene, pills and lists move up; VoiceOver order stays top to bottom, and the screen keeps an accessible title for VoiceOver.
+  - **Cup Shot picks the brew after the photo:** the menu under the pills (`home-cup-shot-target`) is removed. Cup Shot opens the camera first. Candidate brews are only those brewed in the last 20 minutes (`CupShotModel`, a pure function of the brew time and an injected clock; exactly 20 minutes counts as in). After Use Photo: one candidate gets the photo at once; several candidates show a choice (a sheet or confirmation dialog listing them, labelled like the gallery, newest first) before the photo is saved; cancelling the choice saves nothing. With no brew in the last 20 minutes Cup Shot is dimmed with the hint "Add a brew first (within the last 20 minutes)" (en and de strings), and no camera opens. The 6-photo limit, metadata stripping and device-only store of M2-T42b are unchanged. Result notes (`home-cup-shot-saved`, `home-cup-shot-error`) stay.
+  - **Arrow circles not clipped:** the carousel's previous and next arrows (`HomeCarouselView.controls`) show their whole outline at both ends of the row. Find the clip that cuts the outline (the row or list inset, a `.clipped()`, or the borderless button style) and fix it; check every other circle and outline on the title screen for the same fault. A layout test shows the arrow frames, outline included, lie inside the row's visible bounds at the common phone widths.
+  - Tests: unit tests for the 20-minute rule (just inside, exactly at, just outside, none, several, order) and the Cup Shot states; UI tests that used the old menu or the navigation title follow the new flow with the same assertions; no hit-testing regression (art images stay decorative with hit-testing off).
+  - Standing rules of M2-T55 and M2-T59 hold (identifiers and routes, Dynamic Type, VoiceOver, strings in en and de, nothing typed).
+  - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
+
 ### M2-T56c Look, part 3: recipes, gallery, viewer, statistics, settings and sync issues
 - status: todo
 - owner: ios-engineer
