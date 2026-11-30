@@ -1,0 +1,27 @@
+# 0041 The order of the bags on the shelf
+
+- Status: accepted
+- Date: 2026-11-30
+- Decided by: agent (lead), ADR 0014; costs nothing
+
+## Context
+The owner wants to order the bags in the shelf scene so that the first bag is the default for Add Brew (M2-T71). The order should survive a new device, and it must not add cloud cost or free text.
+
+## Decision
+- Each shelf entry gets an optional integer `position` (lower is earlier). Only current (not finished) bags have one. It is stored in the local store (new schema version) and synced as a number on the existing shelf entry (a minor contract version, contract-keeper first). The backend stores and returns it as given, like `finished` (ADR 0038); it is never used in an aggregate.
+- The default bag for Add Brew is the current bag with the lowest position. Bags without a position come after those with one, ordered by the creation time as today.
+- A new bag joins at the front (position lower than every current one), because the user is about to brew it.
+- A finished bag (ADR 0038) leaves the order: its position is removed. When it is put back it joins at the end.
+- A move rewrites the positions of the current bags as 0, 1, 2 ... in one store write, so two devices rarely collide; with a conflict the existing last-write-wins rule of the sync applies per entry, and a duplicate or gap is repaired by sorting on (position, creation time, id) when reading.
+- The order does not change the shelf section list; it only drives the carousel and the default bag.
+- The controls are drag and drop plus "Move up" and "Move down" accessibility actions (no drag-only control).
+
+## Alternatives
+- Local order only: no contract change, but the order is lost on a new device. Rejected, a bag order is cheap to sync.
+- A linked list (previous id): a move touches three items and breaks on conflicts. Rejected.
+- Fractional positions: fewer writes per move, but the numbers grow without bound. Rejected for a list of a few dozen bags.
+
+## Consequences
+- Needs a contract minor version, a backend pass-through, a store schema version and sync changes; these go in separate pull requests (contract and backend, then the app on the stronger model).
+- No new cost, no new vocabulary, no free text (invariant 1 holds: one integer on an existing item).
+- Revisit if a user can have hundreds of bags.
