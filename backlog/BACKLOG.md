@@ -1498,17 +1498,17 @@ Planning notes (planned 2026-11-25):
   - Only if it stalls again: record in ios/README.md what the stall looks like and which step catches it. No change to the pin or the retry count without a new owner decision.
 
 ### M2-T83 The failed-write rollback crashes on the newest iOS (SwiftData)
-- status: todo (investigation first: the owner's Mac runs the probe below)
+- status: todo (the owner's Mac is not used, 2026-11-30: the probe and the fix are verified through GitHub runners only, on the `ios-newest` job of M2-T84; M2-T84 comes first)
 - owner: ios-engineer (opus: it changes the store), `reviewer` (opus); ADR 0025 addendum
-- depends: M2-T78
+- depends: M2-T78, M2-T84
 - implements: owner's Mac run of 2026-11-30 (Xcode 27.2, iOS 27.2 simulator; CI is Xcode 16.4, iOS 18.6 and passes): 714 unit tests, 1 failure and 3 crashes of the test app, all in the failed-save rollback. The owner's phone runs iOS 26.7.3 (whether iOS 26 is affected is not yet known).
 - evidence: `FailedWriteTests.testABrewAddedInsideAFailedWriteLeavesTheOuterChangesAsTheyWere` and `testAShelfEntryAddedInsideAFailedWriteLeavesTheBeanAndTheOuterChangesAsTheyWere` crash: SwiftData fails to cast `DefaultStoreSnapshotValueFuture` to `Array<StoredBrew>` / `Array<StoredShelfEntry>` in the `StoredShelfEntry.brews` / `StoredBean.shelfEntries` getter, called from `repairAfterRollback` (`AccountStore+Write.swift:240-256`, `:651-696`). The third crash is probably `testABrewAddWhoseStagedStepThrowsLeavesNothingBehind` (:616). `RecipeTests.testAFailedBrewSaveKeepsNoRecipeEither` (`RecipeTests.swift:325`) fails on `hasChanges`.
 - hypotheses (static analysis, Fable): H1 (most likely) the explicit to-many assignment before `rollback()` (`AccountStore+Write.swift:256`) comes back as an unresolved snapshot value on the new OS; H2 attribute-dirty plus inverse-dirty on the same model, independent of the assignment; H3 any to-many read after a rollback (unlikely: it would crash far more tests). ADR 0025 (line 92) records that on iOS 18 `rollback()` did not restore changed properties at all, so the workaround never met a restored value before.
 - risk: a failed save (disk full, SQLite I/O error, a file unreadable while the device is locked) could crash the app instead of showing "save failed" on the newest iOS; low likelihood, no corruption (the failed write was not stored). In production `capturePendingSave` lists the inverse-dirty owner without an attribute change, so a plain failed "add brew" is exposed under H1.
 - acceptance:
-  - Step 1, the probe (owner's Mac, nothing committed): five temporary tests E1 to E5 (inverse only, attribute plus inverse, assignment only, attribute plus assignment, refetch first) say which hypothesis holds, and whether an iOS 26 simulator runtime also crashes (install one on the Mac).
+  - Step 1, the probe: five temporary tests E1 to E5 (inverse only, attribute plus inverse, assignment only, attribute plus assignment, refetch first; a sketch is in the lead's notes: each prints the brew count and `hasChanges` after `rollback()`) run in the `ios-newest` job (M2-T84) say which hypothesis holds on the newest iOS, and on an iOS 26 runtime if the runner image has one.
   - Step 2, the fix: under H1, do not assign to-many relationships before `rollback()` on the affected OS (gate with `#available`, the older path stays byte for byte as CI verified it); under H2, re-fault the models after `rollback()`. Failed-write tests pass on iOS 18.6 (CI) and on the newest simulator (Mac); assertions on `hasChanges` are relaxed only where ADR 0025 allows a change equal to disk. ADR 0025 addendum. Own pull request (store change).
-  - Mac verification on the newest simulator is part of done, not only the CI run.
+  - The `ios-newest` job passes the failed-write tests (that, not only the pinned job, is part of done).
 
 ### M2-T84 A non-blocking CI job on the newest Xcode and iOS
 - status: todo
