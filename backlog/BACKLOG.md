@@ -1470,6 +1470,7 @@ Planning notes (planned 2026-11-25):
 - owner: ios-engineer (CI only; the lead decides when, only after the next stall)
 - depends: M2-T69
 - implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
+- note (2026-11-30): the watchdog test "a command that exits inside the last poll keeps its exit code, no retry" (`scripts/ci/xcodebuild-watchdog.test.mjs`) failed once on a docs-only pull request (run 46371503674, job `contracts`) and passed on the re-run: it is timing dependent. Make it deterministic (no wall-clock race) as part of this task, or earlier if it fails again.
 - acceptance:
   - Before the unit and UI steps, boot the pinned simulator explicitly and wait for it (`xcrun simctl bootstatus <udid> -b`, with a timeout of its own), so the boot time is not part of the 300 s silence window and a boot that does not finish fails early with a clear message.
   - The watchdog runs a diagnostics command (an env var `WATCHDOG_DIAGNOSE`, same style as `WATCHDOG_RECOVER`) before it kills anything: `ps` of xcodebuild, the simulator and the test processes, `simctl list devices booted`, a short `log show`, the newest crash reports; its output goes into the step log. Tests with fake commands; macOS bash 3.2 rules.
@@ -1488,7 +1489,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: in-progress (parent, never taken by /next-task; M2-T79a done in code and merged, M2-T79b merged and needs-mac-verification, M2-T79c needs-mac-verification (in code on 2026-11-30); done when all three are done and the owner's device check passes)
+- status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is in code and needs-mac-verification, then the owner's device check; done when all three are done)
 - owner: ios-engineer
 - depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1501,7 +1502,7 @@ Planning notes (planned 2026-11-25):
 - sub-tasks: M2-T79a (shared modifiers, every screen inherits the marble), M2-T79b (account-side screens and iconography), M2-T79c (brew-side screens and iconography, device check). Serialized, one macOS run each; ADR 0042. Take the sub-tasks, not this parent.
 
 ### M2-T79a Marble: shared modifiers and the screens that inherit them
-- status: needs-mac-verification (in code on 2026-11-30)
+- status: done (merged in #164; the owner checked it on a phone on 2026-11-30: the background and the icons are consistent across all screens)
 - owner: ios-engineer
 - depends: M2-T63
 - implements: M2-T79 (ADR 0042)
@@ -1511,7 +1512,7 @@ Planning notes (planned 2026-11-25):
   - The guard test lists every screen file and fails on a plain background or a missing marble without a recorded reason; the colour checks pass; identifiers unchanged. `needs-mac-verification` until the `ios` job passes.
 
 ### M2-T79b Marble: account-side and entry screens, icons and brown
-- status: needs-mac-verification (in code on 2026-11-30; no CI screenshot path exists, so the screens are checked at the owner's device check)
+- status: done (merged in #166; the owner checked it on a phone on 2026-11-30: the background and the icons are consistent across all screens; no CI screenshot path exists, so the device check is the visual check)
 - owner: ios-engineer
 - depends: M2-T79a
 - implements: M2-T79 (owner feedback of 2026-11-30)
@@ -1535,6 +1536,18 @@ Planning notes (planned 2026-11-25):
 - done in code: see `docs/design/title-screen-look.md`, "Icons and pills on the brew-side screens (M2-T79c)": the bag screen's Brew pill and bean headers, the timer's three pills, the rating's headers and "use last" pill, badge rows on the brew list, recipes, bean entry and bean detail, art icons on the scanner, gallery, lookup and viewer links, the amber "Add to Shelf" pill, `Theme.applyControlAppearance()` for the segmented controls, `ThemeBeanBadge` on opaque espresso. The guard test in `scripts/ios-scripts.test.mjs` pins it (no system button styles or colours, the expected icons and pills).
 - bars: the bottom bars of "Add to Shelf", the bean entry save and the Open Food Facts confirmation keep `.regularMaterial` behind their pills (recorded gap, the owner decides).
 - art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
+
+### M2-T80 The missing icons, rendered with fal.ai
+- status: todo
+- owner: ios-engineer (art generation with `scripts/art/`), reviewer for the result
+- depends: M2-T79c
+- implements: owner decision of 2026-11-30 ("if you need art rendered, use fal.ai"); the icon gaps recorded by M2-T79b and M2-T79c
+- note: the art set has no picture for these, so the screens keep an SF Symbol: export and share, sign out, delete account, the warning triangle, the lock and the group of onboarding, the "what is deleted" row, play, stop, reset, the list of brews and the list entry, star, bookmark, trash, the cloud with an issue, check marks, the offline clock, the verified seal, the hourglass, the raised hand and the cloud-slash of the lookup reasons, the camera and photo symbols, and the clear cross of the sliders. The exact list is the gap list in `docs/design/title-screen-look.md` after M2-T79c.
+- acceptance:
+  - A set of one-colour icons (cream `#F3E3C8` and amber `#E8942A` like the existing `Icon*` sets, transparent background, no text in any picture) in the style of the existing title screen icons, made with the pipeline in `scripts/art/` (fal.ai through the proxy that holds the key; no key in the repository, not in `log.md`); only the finished images are committed, each as an image set with a name in `Theme.Art`; the calls, prompts, seeds, models and costs are added to `scripts/art/README.md` and `art/title-screen/README.md` (rights statement: same as the existing art).
+  - Cost: the owner approved fal.ai on 2026-11-30 without a cap; the lead keeps the total at most 5 EUR (the title screen set cost about 0.6 EUR for 20 calls) and says the real total in the pull request. Functional symbols where a system symbol is the right thing (check marks, play and stop, the clear cross, the camera glyph in the system's photo picker) stay SF Symbols if the generated picture is unclear at 24 pt; the pull request lists each icon replaced and each kept, with the reason.
+  - Every icon is checked at 24 pt, in both appearances, against the plate it sits on (`scripts/check-ios-colours.mjs` and `ThemeColourTests`, 4.5:1); `Image(decorative:)` with the same accessibility labels as before; the screens use the new icons (no changed identifier, label or tap target); the guard tests that list expected icons are updated.
+  - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
 
 ## M3 Aggregation
 
@@ -1843,6 +1856,8 @@ Owner request for M4 (2026-11-30): **an admin interface to manage and administer
 - **Decisions the planner and the lead must settle before building (ADR first):** hosting (S3 and CloudFront or API Gateway only, pay-per-use, every resource `cupmark-` prefixed and tagged `project=cupmark`, no new Route 53 zone, no touching DerSchweigert; the page's address is the CloudFront default domain unless the owner supplies a record); the operator login and its separation from the app's users; which small model and how it is started on demand (cost per run, an on-demand endpoint or a batch job, region eu-central-1, no third-party SDK that sends data, invariant 7); what the model may decide alone and what it only proposes; the retention of the audit records. **This adds cloud cost (hosting, the model's runs, the audit store): the owner approves the cost before anything is built or deployed** (CLAUDE.md, "Stop and ask the human").
 
 Owner request for M4 (2026-11-30, later): **(a) monitor the clicks on affiliate and placed entries (stores, roasters, popular roasts), and (b) a way for users to give feedback and wishes in the app.** Decided in ADR 0043: (a) anonymous counters per placement id and day (shown, tapped, opened in store), one id-only batched write from the app, one line in the consent text, no third-party SDK; per-user counts only if the owner asks (opt-in, new privacy answers). (b) typed feedback is allowed as the one exception to invariant 1 (the owner: the text is not shown to other users): one screen, one write-only API field with a length limit, topic and satisfaction as pick lists, rate limit, retention (default 12 months), part of the user's export and deleted with the account, readable by the owner on the admin page. Tasks for the planner: contract (routes, vocabulary ids, the marked free-text field and its lint rule), `scripts/check-no-free-text.sh` allowing the typed-text control in the feedback file only, backend (write-only routes, rate limit, retention, export, deletion), the iOS feedback screen and placement event batching, privacy and consent texts and App Privacy answers (feedback text, linked to the account), admin page views for counters and feedback. No fixed monthly fee; on-demand writes only.
+
+Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Users may type notes, for themselves only, on a recipe, a brew or a location; the notes are shared with no one and stay on the local machine. Decided in ADR 0044: a second exception to invariant 1 (the note editor, a `TextEditor` in `ios/Cupmark/Notes/`), notes in the local store only (a new schema version, no sync field, no API, not in the CSV export), at most 2,000 characters, one note per recipe, brew or place (a place is kept only by the identifier Apple allows to store, never its name or address); deleted by "Remove local data" and account deletion, kept on sign-out; an expired subscription keeps reading and deleting but not adding or editing; paid-tier entitlement checked on the device (M4). Tasks for the planner: the entitlement, the store model and migration with tests (stronger model), the editor and note rows on the recipe, brew and place screens, the check-script allowance for the two named files, the privacy and companion texts, deletion tests. No cloud cost, no contract change, no backend work. Confirmed by the owner (2026-11-30): "location" means a roaster or coffee shop (of the nearby list, M2-T73).
 
 ## M5 Hardening
 

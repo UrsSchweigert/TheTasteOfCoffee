@@ -6,7 +6,7 @@ Read `docs/03-project-brief.md`, `docs/04-specification.md` and `docs/05-system-
 
 ## Invariants (never break these)
 
-1. **No free text.** No control in the app accepts typed text. No API field accepts an arbitrary string. Every string field is an id from `contracts/vocabulary/` or a server-generated id. `scripts/check-no-free-text.sh` must pass. One exception, decided by the owner on 2026-11-30 (ADR 0043): the feedback message, typed on one screen (`ios/Cupmark/Feedback/`), sent to one write-only API field with a length limit, never shown to any other user, never in an aggregate; nothing else changes.
+1. **No free text.** No control in the app accepts typed text. No API field accepts an arbitrary string. Every string field is an id from `contracts/vocabulary/` or a server-generated id. `scripts/check-no-free-text.sh` must pass. One exception, decided by the owner on 2026-11-30 (ADR 0043): the feedback message, typed on one screen (`ios/Cupmark/Feedback/`), sent to one write-only API field with a length limit, never shown to any other user, never in an aggregate; a second exception (ADR 0044, paid tier): private notes typed in the note editor (`ios/Cupmark/Notes/`), kept only in the app's local store and never sent to the API, synced or exported. Nothing else changes.
 2. **Closed vocabulary lives in one place.** `contracts/vocabulary/v<N>/` is the only definition of methods, criteria, notes and ranges. App and backend generate or load from it. Never hard-code a list elsewhere. Never edit a published version; add a new version.
 3. **User id comes from the token.** Never from the request body, path or query.
 4. **Aggregates need 5 distinct raters** before any endpoint returns them.
