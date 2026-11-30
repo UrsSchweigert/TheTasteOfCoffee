@@ -1532,6 +1532,18 @@ Planning notes (planned 2026-11-25):
   - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b.
   - Screenshots of every screen of the app (T79b and T79c) are attached; the pairing checks pass; identifiers unchanged. `needs-mac-verification`, then the owner's device check.
 
+### M2-T80 The missing icons, rendered with fal.ai
+- status: todo
+- owner: ios-engineer (art generation with `scripts/art/`), reviewer for the result
+- depends: M2-T79c
+- implements: owner decision of 2026-11-30 ("if you need art rendered, use fal.ai"); the icon gaps recorded by M2-T79b and M2-T79c
+- note: the art set has no picture for these, so the screens keep an SF Symbol: export and share, sign out, delete account, the warning triangle, the lock and the group of onboarding, the "what is deleted" row, play, stop, reset, the list of brews and the list entry, star, bookmark, trash, the cloud with an issue, check marks, the offline clock, the verified seal, the hourglass, the raised hand and the cloud-slash of the lookup reasons, the camera and photo symbols, and the clear cross of the sliders. The exact list is the gap list in `docs/design/title-screen-look.md` after M2-T79c.
+- acceptance:
+  - A set of one-colour icons (cream `#F3E3C8` and amber `#E8942A` like the existing `Icon*` sets, transparent background, no text in any picture) in the style of the existing title screen icons, made with the pipeline in `scripts/art/` (fal.ai through the proxy that holds the key; no key in the repository, not in `log.md`); only the finished images are committed, each as an image set with a name in `Theme.Art`; the calls, prompts, seeds, models and costs are added to `scripts/art/README.md` and `art/title-screen/README.md` (rights statement: same as the existing art).
+  - Cost: the owner approved fal.ai on 2026-11-30 without a cap; the lead keeps the total at most 5 EUR (the title screen set cost about 0.6 EUR for 20 calls) and says the real total in the pull request. Functional symbols where a system symbol is the right thing (check marks, play and stop, the clear cross, the camera glyph in the system's photo picker) stay SF Symbols if the generated picture is unclear at 24 pt; the pull request lists each icon replaced and each kept, with the reason.
+  - Every icon is checked at 24 pt, in both appearances, against the plate it sits on (`scripts/check-ios-colours.mjs` and `ThemeColourTests`, 4.5:1); `Image(decorative:)` with the same accessibility labels as before; the screens use the new icons (no changed identifier, label or tap target); the guard tests that list expected icons are updated.
+  - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
