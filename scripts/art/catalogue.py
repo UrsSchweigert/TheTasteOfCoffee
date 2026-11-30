@@ -37,7 +37,6 @@ SETS = {
     'IconList': ('final2/icons80/list.png', 'icon-list.png'),
     'IconStar': ('final2/icons80/star.png', 'icon-star.png'),
     'IconStarFill': ('final2/icons80/star-fill.png', 'icon-star-fill.png'),
-    'IconBookmark': ('final2/icons80/bookmark.png', 'icon-bookmark.png'),
     'IconBookmarkFill': ('final2/icons80/bookmark-fill.png', 'icon-bookmark-fill.png'),
     'IconTrash': ('final2/icons80/trash.png', 'icon-trash.png'),
     'IconCloudIssue': ('final2/icons80/cloud-issue.png', 'icon-cloud-issue.png'),

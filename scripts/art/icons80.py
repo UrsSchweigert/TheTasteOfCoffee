@@ -53,7 +53,7 @@ for name, (sheet, quad) in {
 }.items():
     save(fit(cut(sheet, quad)), name)
 star = fit(cut('sheet3', 0)); save(fit(filled(star)), 'star-fill')
-bm = fit(cut('sheet6', 0)); save(bm, 'bookmark-fill'); save(fit(outline(bm.point(lambda v: 255 if v > 128 else 0), SW)), 'bookmark')
+bm = fit(cut('sheet6', 0)); save(bm, 'bookmark-fill')  # (an outline bookmark was drawn too and not shipped: the swipe action keeps the system symbol)
 
 # ---- delete account: the model's person (sheet2 top right) with a drawn cross badge at the lower right
 person = fit(cut('sheet2', 1), 140)
