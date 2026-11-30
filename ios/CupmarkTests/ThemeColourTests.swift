@@ -318,6 +318,27 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The default bag's star (`HomeCarouselView`, M2-T78) is cream on the marble plate over the bag art:
+    /// the lightest pixel of the bag pictures (the cream bag's) and the lightest marble pixel, where the
+    /// picture is transparent, are the worst cases (`scripts/check-ios-colours.mjs`, `bagArt`).
+    func testTheDefaultBagStarOnItsMarblePlatePasses() throws {
+        let sets = try Self.loadAll()
+        let backgrounds = [RGB(red: 251.0 / 255, green: 244.0 / 255, blue: 218.0 / 255), RGB(red: 210.0 / 255, green: 142.0 / 255, blue: 90.0 / 255)]
+        for appearance in Appearance.allCases {
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            let opacity = Theme.marblePlateOpacity
+            for pixel in backgrounds {
+                let plate = RGB(
+                    red: espresso.red * opacity + pixel.red * (1 - opacity),
+                    green: espresso.green * opacity + pixel.green * (1 - opacity),
+                    blue: espresso.blue * opacity + pixel.blue * (1 - opacity)
+                )
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "default bag star on its plate (\(appearance))")
+            }
+        }
+    }
+
     /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
     /// the check is able to see it.
     func testTheUnflattenedAmberPillWouldHaveFailed() throws {

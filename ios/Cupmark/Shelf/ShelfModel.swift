@@ -131,21 +131,42 @@ final class ShelfModel {
         sceneRows.first?.id
     }
 
+    /// What a move of a bag did.
+    enum MoveOutcome: Equatable, Sendable {
+        /// Written; the store's save notification reloads the scene.
+        case moved
+        /// The bag is at that place already, at an end, or not a current bag: nothing written.
+        case nothingToMove
+        /// The write failed and was undone (`AccountStore.write`): the store and the scene keep
+        /// the order they had, nothing else changes on screen.
+        case failed
+    }
+
     /// Moves a bag of the scene one place earlier (-1, "Move up") or later (+1, "Move down"),
-    /// written at once through the store. False when nothing was written.
+    /// written at once through the store.
     @discardableResult
-    func moveBag(_ rowID: UUID, by offset: Int) -> Bool {
-        (try? store.moveShelfEntry(rowID, by: offset)) ?? false
+    func moveBag(_ rowID: UUID, by offset: Int) -> MoveOutcome {
+        outcome { try store.moveShelfEntry(rowID, by: offset) }
     }
 
     /// Moves a bag of the scene to the place of `targetID` (a drop on that bag), written at once
-    /// through the store. False when nothing was written.
+    /// through the store.
     @discardableResult
-    func moveBag(_ rowID: UUID, to targetID: UUID) -> Bool {
+    func moveBag(_ rowID: UUID, to targetID: UUID) -> MoveOutcome {
         guard let index = sceneRows.firstIndex(where: { $0.id == targetID }) else {
-            return false
+            return .nothingToMove
         }
-        return (try? store.moveShelfEntry(rowID, to: index)) ?? false
+        return outcome { try store.moveShelfEntry(rowID, to: index) }
+    }
+
+    private func outcome(_ move: () throws -> Bool) -> MoveOutcome {
+        do {
+            return try move() ? .moved : .nothingToMove
+        } catch {
+            // Read the store again, so the scene shows exactly what the store holds.
+            reload()
+            return .failed
+        }
     }
 
     /// Marks the bag finished or puts it back (the swipe action). Writes through the store at

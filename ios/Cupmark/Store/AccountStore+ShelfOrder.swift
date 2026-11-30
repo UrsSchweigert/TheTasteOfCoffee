@@ -143,7 +143,8 @@ extension AccountStore {
         case nil:
             entry.position = 0
         case let lowest? where lowest > 0:
-            entry.position = min(lowest - 1, ShelfOrder.maxPosition)
+            // `lowest` is at most the maximum, so one below it is in range.
+            entry.position = lowest - 1
         default:
             entry.position = 0
             for other in renumber(others, from: 1) {

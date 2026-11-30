@@ -1399,7 +1399,7 @@ Planning notes (planned 2026-11-25):
   - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
 
 ### M2-T78 Bag order: store, sync and screens
-- status: needs-mac-verification (two pull requests to keep each under about 1,000 lines: part 1, store and sync, schema 6 with its migration test and `ShelfOrderTests`; part 2, the screens, drag and drop, "Move up" / "Move down" and the default mark, `BagOrderUITests`; then the owner's device check)
+- status: needs-mac-verification (one pull request in two commits, to save a macOS run: store and sync, schema 6 with its migration test and `ShelfOrderTests`; the screens, drag and drop, "Move up" / "Move down" and the default mark, `BagOrderUITests`; then the owner's device check)
 - owner: ios-engineer (model: opus for the store and sync)
 - depends: M2-T77
 - implements: ADR 0041
@@ -1407,7 +1407,7 @@ Planning notes (planned 2026-11-25):
   - The store (new schema version, migration test), sync (always send the current `position`, absent read as none; conflict rules of ADR 0025) and the screens of M2-T71 below: the order in the shelf scene by drag and drop and by "Move up" / "Move down", the default bag for Add Brew, new bags at the front, finished bags leave the order. Mac: the `ios` job.
 
 ### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
-- status: todo (umbrella: the contract is M2-T71a and the backend M2-T77 are done; the app is M2-T78, in two pull requests (store and sync, then the screens), waiting for the macOS `ios` job; this task is done when M2-T78 is, after the owner's device check)
+- status: todo (umbrella: the contract is M2-T71a and the backend M2-T77 are done; the app is M2-T78, one pull request, waiting for the macOS `ios` job; this task is done when M2-T78 is, after the owner's device check)
 - adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
 - depends: M2-T78
@@ -1418,6 +1418,7 @@ Planning notes (planned 2026-11-25):
   - New bags join at the front or the back (decide in the ADR; the default for a newly scanned bag is the front, because the user is about to brew it). Finished bags (M2-T68) leave the order and return at the end when put back.
   - Tests: store tests for order changes, new bags and finished bags; sync tests if the field is synced; a UI test that dragging or the move action changes which bag Add Brew opens with. Layout of the carousel and the "standing on the shelf" scene unchanged.
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
+  - Follow-up for the next contract patch (contract-keeper): the `position` description in `contracts/openapi.yaml` says a client sorts on (position, creation time, id); the app sorts on (position, purchase date newest first, local creation time newest first, local id), ADR 0041 "Store and sync notes" (M2-T78). Align the wording; no schema change.
 ### M2-T69 Pin the CI simulator to iOS 18.6 and add a stall watchdog
 - status: needs-mac-verification
 - owner: infra-engineer

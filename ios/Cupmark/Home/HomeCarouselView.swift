@@ -187,9 +187,11 @@ struct HomeCarouselView: View {
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            .contextMenu {
+            // No menu with one bag: it would have nothing to offer. Applied before the accessibility
+            // modifiers, so the tile's label, hint, identifier and actions are the same either way.
+            .modifier(BagMoveMenu(isOffered: rows.count > 1) {
                 moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown)
-            }
+            })
             // The payload is the bag's local id; a drop of anything else (text from another app,
             // a bag that is gone) is refused and nothing is stored.
             .draggable(id.uuidString)
@@ -408,5 +410,23 @@ struct HomeCarouselView: View {
             }
         }
         .accessibilityIdentifier("home-carousel-pages")
+    }
+}
+
+/// The context menu of a bag tile with "Move up" and "Move down" (M2-T78), only while there is
+/// another bag to move past.
+private struct BagMoveMenu<MenuItems: View>: ViewModifier {
+    let isOffered: Bool
+    @ViewBuilder let menuItems: () -> MenuItems
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOffered {
+            content.contextMenu {
+                menuItems()
+            }
+        } else {
+            content
+        }
     }
 }

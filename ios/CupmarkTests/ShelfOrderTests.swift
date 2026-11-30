@@ -273,7 +273,7 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertEqual(carousel.brewTargetBagID, e[1].localID)
 
         // "Move up" on the second bag makes it the default.
-        XCTAssertTrue(model.moveBag(e[0].localID, by: -1))
+        XCTAssertEqual(model.moveBag(e[0].localID, by: -1), .moved)
         model.reload()
         carousel.update(bagIDs: model.sceneRows.map(\.id))
         XCTAssertEqual(model.defaultBagID, e[0].localID)
@@ -281,9 +281,18 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertEqual(model.currentRows.map(\.id), e.map(\.localID))
 
         // A drop of the last bag on the first one.
-        XCTAssertTrue(model.moveBag(e[2].localID, to: e[0].localID))
+        XCTAssertEqual(model.moveBag(e[2].localID, to: e[0].localID), .moved)
         model.reload()
         XCTAssertEqual(model.defaultBagID, e[2].localID)
+        XCTAssertEqual(model.moveBag(e[2].localID, by: -1), .nothingToMove, "already first")
+
+        // A failed write: reported, and the scene keeps the store's order.
+        let before = model.sceneRows.map(\.id)
+        store.willSave = { throw WriteFailed() }
+        XCTAssertEqual(model.moveBag(e[2].localID, by: 1), .failed)
+        store.willSave = nil
+        XCTAssertEqual(model.sceneRows.map(\.id), before)
+        XCTAssertEqual(try order(store), before)
 
         // The default bag finished: the next one is the default.
         try store.setFinished(true, for: e[2])
