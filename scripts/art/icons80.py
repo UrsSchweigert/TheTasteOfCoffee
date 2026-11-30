@@ -1,6 +1,6 @@
 # M2-T80: the function icons. Cuts the model-drawn icons out of the 2 by 2 sheets (out/sheet*-a.jpg, flat dark
 # brown background) and draws the geometric ones (share, sign out, the cloud with an issue, play, stop, reset, the
-# clear cross, the badge of "delete account") as 4x vector shapes; derives the filled star and bookmark.
+# clear cross, the badge of "delete account") as 4x vector shapes; derives the filled star (the bookmark is the model's filled one, unchanged).
 # One colour (cream) at 256x256 RGBA with a transparent background; the app draws them as templates in the colour
 # of the control they sit on. Writes final2/icons80/.
 # Usage: python3 scripts/art/icons80.py <work dir>

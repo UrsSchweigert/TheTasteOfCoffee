@@ -11,8 +11,7 @@ struct ExportScreen: View {
 
     var body: some View {
         List {
-            // The bean glyph header on the marble (M2-T79b); the set has no export picture, so the
-            // share symbol stays an SF Symbol (recorded gap in the backlog).
+            // The bean glyph header on the marble (M2-T79b); the share link has the share picture (M2-T80).
             ThemeBeanBadge()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .marbleRow()

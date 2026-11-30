@@ -192,7 +192,7 @@ struct LabelPhotoUploadSection: View {
                 Image(systemName: name)
                     .accessibilityHidden(true)
             case .art(let name):
-                ThemeGlyph(name)
+                ThemeGlyph(name, side: 16, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
         }

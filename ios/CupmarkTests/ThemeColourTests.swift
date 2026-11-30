@@ -329,6 +329,22 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// Documented exception (M2-T80): the delete icons keep the system red (`#FF3B30` light, `#FF453A` dark) on `Surface`, like the
+    /// words of the destructive buttons. Not a 4.5:1 pairing: a 3:1 lower bound for non-text graphics; the real numbers are about
+    /// 3.44:1 light and 4.75:1 dark, asserted so a change of the colour shows.
+    func testTheSystemRedDeleteIconsMeetTheNonTextLowerBound() throws {
+        let sets = try Self.loadAll()
+        let red: [Appearance: RGB] = [
+            .light: RGB(red: 255.0 / 255, green: 59.0 / 255, blue: 48.0 / 255),
+            .dark: RGB(red: 255.0 / 255, green: 69.0 / 255, blue: 58.0 / 255)
+        ]
+        for appearance in Appearance.allCases {
+            let surface = try XCTUnwrap(sets["Surface"]?[appearance])
+            let ratio = Self.contrast(try XCTUnwrap(red[appearance]), surface)
+            XCTAssertGreaterThanOrEqual(ratio, 3.0, "system red delete icon on Surface (\(appearance))")
+        }
+    }
+
     /// The header badges (`ThemeBeanBadge`, M2-T79b and M2-T79c) sit on an opaque `Espresso` plate: the cream gear,
     /// cup shot and brew pictures, and the amber bean. The cream gallery glyph is on the opaque `Espresso` disc of
     /// `ThemeBeanFormHeader`. The cream ones also pass on the translucent marble plate at both extreme marble
