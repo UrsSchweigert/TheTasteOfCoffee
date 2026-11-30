@@ -47,7 +47,7 @@ struct ExportScreen: View {
                         Label {
                             Text(L10n.exportShare)
                         } icon: {
-                            Image(systemName: "square.and.arrow.up")
+                            ThemeGlyph(Theme.Art.iconShare)
                                 .accessibilityHidden(true)
                         }
                     }

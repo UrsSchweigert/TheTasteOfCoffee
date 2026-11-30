@@ -46,8 +46,13 @@ struct BeanDetailView: View {
                     Label {
                         Text(bean.verified ? L10n.beanVerified : L10n.beanUnverified)
                     } icon: {
-                        Image(systemName: bean.verified ? "checkmark.seal.fill" : "questionmark.circle")
-                            .accessibilityHidden(true)
+                        if bean.verified {
+                            ThemeGlyph(Theme.Art.iconSeal)
+                                .accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "questionmark.circle")
+                                .accessibilityHidden(true)
+                        }
                     }
                     .font(.headline)
                     Text(bean.verified ? L10n.beanVerifiedMessage : L10n.beanUnverifiedMessage)

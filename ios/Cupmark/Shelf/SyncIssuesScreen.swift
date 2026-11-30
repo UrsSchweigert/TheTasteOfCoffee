@@ -32,7 +32,7 @@ struct SyncIssuesScreen: View {
                     Label {
                         Text(SyncIssuesScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("sync-issues-error")

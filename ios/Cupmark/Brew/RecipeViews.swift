@@ -171,7 +171,7 @@ private struct RecipeButton: View {
                     Label {
                         Text(L10n.shelfRowIssue)
                     } icon: {
-                        Image(systemName: "exclamationmark.icloud")
+                        ThemeGlyph(Theme.Art.iconCloudIssue)
                             .foregroundStyle(Theme.errorText)
                             .accessibilityHidden(true)
                     }

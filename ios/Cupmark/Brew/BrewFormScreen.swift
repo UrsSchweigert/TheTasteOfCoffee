@@ -88,7 +88,7 @@ struct BrewFormScreen: View {
                     Label {
                         Text(BrewFormScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("brew-error")
@@ -507,7 +507,7 @@ struct BrewStepperRow: View {
                 Button {
                     onClear()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    ThemeGlyph(Theme.Art.iconClear)
                         .secondaryText()
                         .minimumTapTarget()
                 }

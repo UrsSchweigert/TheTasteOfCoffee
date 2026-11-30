@@ -63,9 +63,9 @@ struct LabelPhotoUploadSection: View {
     @ViewBuilder
     private var footerContent: some View {
         if model.noMorePhotos {
-            notice(L10n.labelPhotoNoMorePhotos, systemImage: "checkmark.circle", identifier: "label-photo-no-more")
+            notice(L10n.labelPhotoNoMorePhotos, symbol: .system("checkmark.circle"), identifier: "label-photo-no-more")
         } else if model.dailyLimitReached {
-            notice(L10n.labelPhotoDailyLimit, systemImage: "clock", identifier: "label-photo-daily-limit")
+            notice(L10n.labelPhotoDailyLimit, symbol: .art(Theme.Art.iconClock), identifier: "label-photo-daily-limit")
         } else if model.canAddPhoto {
             switch availability {
             case .available:
@@ -168,7 +168,7 @@ struct LabelPhotoUploadSection: View {
                     Label {
                         Text(L10n.labelPhotoRemove)
                     } icon: {
-                        Image(systemName: "trash")
+                        ThemeGlyph(Theme.Art.iconTrash)
                             .accessibilityHidden(true)
                     }
                     .minimumTapTarget()
@@ -182,13 +182,19 @@ struct LabelPhotoUploadSection: View {
         .font(.subheadline)
     }
 
-    private func notice(_ text: LocalizedStringKey, systemImage: String, identifier: String) -> some View {
+    private func notice(_ text: LocalizedStringKey, symbol: ThemeCardSymbol, identifier: String) -> some View {
         Label {
             Text(text)
                 .font(.footnote)
         } icon: {
-            Image(systemName: systemImage)
-                .accessibilityHidden(true)
+            switch symbol {
+            case .system(let name):
+                Image(systemName: name)
+                    .accessibilityHidden(true)
+            case .art(let name):
+                ThemeGlyph(name)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)

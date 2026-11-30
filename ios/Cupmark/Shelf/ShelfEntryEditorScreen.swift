@@ -77,7 +77,7 @@ struct ShelfEntryEditorScreen: View {
                             Text(L10n.brewListTitle)
                         } icon: {
                             // The art set has no list picture: the SF Symbol stays (recorded gap).
-                            Image(systemName: "list.bullet")
+                            ThemeGlyph(Theme.Art.iconList)
                                 .accessibilityHidden(true)
                         }
                         .minimumTapTarget()
@@ -127,7 +127,7 @@ struct ShelfEntryEditorScreen: View {
                     Label {
                         Text(ShelfEntryEditorScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("shelf-entry-error")
