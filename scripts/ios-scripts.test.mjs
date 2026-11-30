@@ -2498,8 +2498,8 @@ test('the art README states the rights and the open licence check, and scripts/a
 // ---- The marble behind every screen (M2-T79, ADR 0042) ----
 
 // Files that hold a screen (a View a user sees as a whole) and do not call `marbleScreen()`
-// themselves, each with the recorded reason. A new screen file must either call `marbleScreen()` (or
-// build on `ThemeMessageCard`, which does) or be added here with a reason.
+// themselves, each with the recorded reason. A new screen file must be listed in SCREEN_STRUCTS (and call
+// `marbleScreen()` itself; a `ThemeMessageCard` branch does not count) or be added here with a reason.
 const MARBLE_EXEMPT = {
   'Scanner/ScannerScreen.swift': 'the camera is full screen; its states are ThemeMessageCards',
   'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; it briefly shows the system background, SignInView is on the marble',
