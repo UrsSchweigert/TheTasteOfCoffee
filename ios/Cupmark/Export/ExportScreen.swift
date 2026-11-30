@@ -11,10 +11,8 @@ struct ExportScreen: View {
 
     var body: some View {
         List {
-            // The bean glyph header on the marble (M2-T79b); the share link has the share picture (M2-T80).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
+            // A header with text on the first section, not a lone badge row that looked like a button (M2-T81);
+            // the share link has the share picture (M2-T80).
             Section {
                 Button {
                     Task {
@@ -34,6 +32,8 @@ struct ExportScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            } header: {
+                ThemeBeanFormHeader(title: L10n.exportTitle)
             } footer: {
                 Text(L10n.exportFooter)
                     .sectionNotePlate()
@@ -47,6 +47,7 @@ struct ExportScreen: View {
                             Text(L10n.exportShare)
                         } icon: {
                             ThemeGlyph(Theme.Art.iconShare)
+                                .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
                     }

@@ -140,8 +140,10 @@ struct LabelPhotoUploadSection: View {
                         Text(L10n.lookupRetry)
                     } icon: {
                         Image(systemName: "arrow.clockwise")
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                     .minimumTapTarget()
                 }
                 .accessibilityIdentifier("label-photo-retry")
@@ -155,8 +157,10 @@ struct LabelPhotoUploadSection: View {
                         Text(L10n.labelPhotoRetake)
                     } icon: {
                         Image(systemName: "camera")
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                     .minimumTapTarget()
                 }
                 .accessibilityIdentifier("label-photo-retake")

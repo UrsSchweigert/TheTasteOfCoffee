@@ -210,6 +210,7 @@ struct RoastLevelPicker: View {
                             selection = nil
                         } label: {
                             Text(L10n.beanEntryClear)
+                                .foregroundStyle(Theme.accent)
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
