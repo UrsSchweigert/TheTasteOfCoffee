@@ -102,6 +102,10 @@ struct ShelfEntryEditorScreen: View {
             }
             datesSection
             bagSection
+            // The order on the shelf (M2-T78): a current bag with another current bag to move past.
+            if brewRoute != nil, model.shelfPlace.isOffered {
+                orderSection
+            }
             if let issue = model.issue {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
@@ -263,6 +267,39 @@ struct ShelfEntryEditorScreen: View {
                 .sectionNotePlate()
         }
         .surfaceRow()
+    }
+
+    /// "Move up" and "Move down" (M2-T78, ADR 0041): the reliable way to change the order of the
+    /// bags, besides the scene's long-press menu, drag and drop and accessibility actions. A button
+    /// that cannot move (the first bag up, the last one down) is disabled and drawn in the secondary
+    /// text colour; it writes at once, like the switch above.
+    private var orderSection: some View {
+        Section {
+            moveButton(L10n.homeBagMoveUp, systemImage: "arrow.up", offset: -1, isEnabled: model.shelfPlace.canMoveUp, identifier: "shelf-entry-move-up")
+            moveButton(L10n.homeBagMoveDown, systemImage: "arrow.down", offset: 1, isEnabled: model.shelfPlace.canMoveDown, identifier: "shelf-entry-move-down")
+        } header: {
+            ThemeBeanFormHeader(title: L10n.shelfEntryOrderHeader)
+        }
+        .surfaceRow()
+    }
+
+    private func moveButton(_ title: LocalizedStringKey, systemImage: String, offset: Int, isEnabled: Bool, identifier: String) -> some View {
+        Button {
+            _ = model.moveOnShelf(by: offset)
+        } label: {
+            Label {
+                Text(title)
+                    .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textSecondary)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(isEnabled ? Theme.accent : Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(!isEnabled)
+        .accessibilityHint(Text(L10n.shelfEntryOrderHint))
+        .accessibilityIdentifier(identifier)
     }
 
     private var deleteSection: some View {

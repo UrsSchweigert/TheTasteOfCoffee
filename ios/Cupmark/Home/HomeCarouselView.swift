@@ -171,10 +171,10 @@ struct HomeCarouselView: View {
             let row = rows.first { $0.id == id }
             let title = row?.bean.title(vocabulary: vocabulary, language: language) ?? ""
             let score = HomeBagScore.text(row?.averages.bag, locale: locale)
-            let place = rows.firstIndex { $0.id == id }
-            let isDefault = place == 0
-            let canMoveUp = (place ?? 0) > 0
-            let canMoveDown = place.map { $0 < rows.count - 1 } ?? false
+            let place = ShelfOrder.place(of: id, in: rows.map(\.id))
+            let isDefault = place.isFirst
+            let canMoveUp = place.canMoveUp
+            let canMoveDown = place.canMoveDown
             // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
             // plain so it takes no tint and no chevron.
             NavigationLink(value: ShelfEntryRoute(localID: id)) {

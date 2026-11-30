@@ -1399,7 +1399,7 @@ Planning notes (planned 2026-11-25):
   - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
 
 ### M2-T78 Bag order: store, sync and screens
-- status: needs-mac-verification (one pull request in two commits, to save a macOS run: store and sync, schema 6 with its migration test and `ShelfOrderTests`; the screens, drag and drop, "Move up" / "Move down" and the default mark, `BagOrderUITests`; then the owner's device check)
+- status: needs-mac-verification (one pull request, #174: store and sync, schema 6 with its migration test and `ShelfOrderTests`; the screens: the default mark, "Move up" / "Move down" on the bag screen (the reliable path, added after the first macOS run could not open the long-press menu), the long-press menu, drag and drop and the accessibility actions on the tiles; `BagOrderUITests`; then the owner's device check, which also checks the long-press menu and the drag)
 - owner: ios-engineer (model: opus for the store and sync)
 - depends: M2-T77
 - implements: ADR 0041

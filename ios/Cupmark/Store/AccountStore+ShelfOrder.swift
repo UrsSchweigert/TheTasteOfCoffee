@@ -46,6 +46,29 @@ enum ShelfOrder {
         return lhs.localID.uuidString < rhs.localID.uuidString
     }
 
+    /// Where one bag stands among the current bags: whether "Move up" and "Move down" can move it,
+    /// and whether it is the first, the default for Add Brew. The one rule of the scene's tiles and
+    /// of the bag screen's buttons (M2-T78).
+    struct Place: Equatable, Sendable {
+        let canMoveUp: Bool
+        let canMoveDown: Bool
+        let isFirst: Bool
+
+        /// Not a current bag: no place, nothing to move.
+        static let none = Place(canMoveUp: false, canMoveDown: false, isFirst: false)
+
+        /// There is another current bag to move past.
+        var isOffered: Bool { canMoveUp || canMoveDown }
+    }
+
+    /// The place of `id` in `ids` (the current bags in order); `.none` when it is not in them.
+    static func place(of id: UUID, in ids: [UUID]) -> Place {
+        guard let index = ids.firstIndex(of: id) else {
+            return .none
+        }
+        return Place(canMoveUp: index > 0, canMoveDown: index < ids.count - 1, isFirst: index == 0)
+    }
+
     /// `ids` with `id` moved to `index` (clamped to the list), nil when `id` is not in it or
     /// stays where it is.
     static func moving(_ id: UUID, to index: Int, in ids: [UUID]) -> [UUID]? {

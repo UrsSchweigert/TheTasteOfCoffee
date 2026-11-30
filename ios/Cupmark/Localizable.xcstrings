@@ -6877,6 +6877,42 @@
         }
       }
     },
+    "shelf.entry.order.header" : {
+      "comment" : "Header of the bag screen's section with Move up and Move down (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reihenfolge im Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order on the shelf"
+          }
+        }
+      }
+    },
+    "shelf.entry.order.hint" : {
+      "comment" : "VoiceOver hint of Move up and Move down on the bag screen (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändert die Reihenfolge der Packungen im Regal. Mit der ersten Packung öffnet „Brew hinzufügen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the order of the bags on the shelf. Add Brew opens with the first bag."
+          }
+        }
+      }
+    },
     "shelf.entry.price_band" : {
       "comment" : "Pick list of the price band of a bag.",
       "extractionState" : "manual",

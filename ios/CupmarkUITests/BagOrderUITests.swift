@@ -39,9 +39,46 @@ final class BagOrderUITests: XCTestCase {
         return label
     }
 
+    /// Attaches the accessibility tree and a screenshot, so a failed run explains itself in the
+    /// job log (as `StatisticsMethodPickerUITests` does).
+    @MainActor
+    private func attachDiagnostics(_ app: XCUIApplication, _ name: String) {
+        print(app.debugDescription)
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = name
+        tree.lifetime = .keepAlways
+        add(tree)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "\(name) (screenshot)"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    /// The first element of any type whose label is `label` (a menu item need not be a button).
+    @MainActor
+    private func labelled(_ label: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// The shelf launch with animations on: a context menu is presented with an animation, and the
+    /// menu test that passes (`BrewPhotoGalleryUITests`) launches the same way. Otherwise as
+    /// `UITestKit.launch`: the screen argument, English.
+    @MainActor
+    private func launchShelfWithAnimations() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            UITestKit.screenArgument, "shelf",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+        ]
+        app.launch()
+        return app
+    }
+
+    /// The long-press menu of a bag tile (an extra to the bag screen's buttons, see below).
     @MainActor
     func testMoveDownOnTheFirstBagChangesTheBagAddBrewOpensWith() throws {
-        let app = UITestKit.launch(screen: "shelf")
+        let app = launchShelfWithAnimations()
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
@@ -56,18 +93,76 @@ final class BagOrderUITests: XCTestCase {
         // "Move down" in the first bag's context menu; it has no "Move up".
         let tile = tiles.element(boundBy: 0)
         XCTAssertTrue(UITestKit.scrollUntilHittable(tile, in: app), "the first bag is not in reach")
-        let moveDown = app.buttons.matching(NSPredicate(format: "label == %@", "Move down")).firstMatch
+        let moveDown = labelled("Move down", in: app)
         for _ in 0..<3 where !moveDown.exists {
-            tile.press(forDuration: 1.5)
+            if !tile.isHittable {
+                // A menu or a lift that did not finish presenting: tap near the bottom to dismiss it.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+                _ = UITestKit.scrollUntilHittable(tile, in: app)
+            }
+            tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
             _ = moveDown.waitForExistence(timeout: 5)
         }
+        if !moveDown.exists {
+            attachDiagnostics(app, "missing: Move down in the context menu")
+        }
         XCTAssertTrue(moveDown.exists, "the bag has no Move down in its menu")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@", "Move up")).firstMatch.exists, "the first bag cannot move up")
+        XCTAssertFalse(labelled("Move up", in: app).exists, "the first bag cannot move up")
         moveDown.tap()
 
         // The other bag is first in the scene now, and Add Brew opens with it.
         XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0)), "the bags did not change places")
         let after = bagAddBrewOpensWith(app)
         XCTAssertTrue(after.contains(second), "Add Brew opens with the moved-up bag: \(after) vs \(second)")
+    }
+
+    /// Taps a button of the bag screen's "Order on the shelf" section, after scrolling to it.
+    @MainActor
+    private func tapOrderButton(_ identifier: String, in app: XCUIApplication) {
+        let button = UITestKit.element(identifier, in: app)
+        // The top of the bag screen first: the section is further down in a lazy list.
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "the bag screen did not open")
+        if !UITestKit.scrollUntilHittable(button, in: app) {
+            attachDiagnostics(app, "missing: \(identifier)")
+        }
+        XCTAssertTrue(button.isHittable, "\(identifier) is not in reach")
+        XCTAssertTrue(button.isEnabled, "\(identifier) can move the bag")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01)
+        button.tap()
+        // Written at once: the bag is now at the other end, so this button is disabled.
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == false"), object: button)
+        XCTAssertEqual(XCTWaiter().wait(for: [disabled], timeout: 10), .completed, "\(identifier) did not move the bag")
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    /// The reliable path, without a long press: "Move down" on the first bag's screen, then "Move up"
+    /// on the same bag (now second); each time the first tile and Add Brew follow. One launch.
+    @MainActor
+    func testMoveDownAndMoveUpOnTheBagScreenChangeTheBagAddBrewOpensWith() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
+        let first = name(tiles.element(boundBy: 0).label)
+        let second = name(tiles.element(boundBy: 1).label)
+        XCTAssertNotEqual(first, second, "the fixture's bags have different names")
+
+        // Open the first bag from its tile and move it down.
+        let firstTile = tiles.element(boundBy: 0)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
+        firstTile.tap()
+        tapOrderButton("shelf-entry-move-down", in: app)
+        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the bags did not change places")
+        let afterDown = bagAddBrewOpensWith(app)
+        XCTAssertTrue(afterDown.contains(second), "Add Brew opens with the other bag: \(afterDown) vs \(second)")
+
+        // The same bag, now second: its card in the shelf list (whose order does not change), then Move up.
+        let row = app.buttons.matching(identifier: "shelf-entry-row").matching(NSPredicate(format: "label CONTAINS %@", first)).firstMatch
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(row, in: app), "the moved bag's card is not in reach")
+        row.tap()
+        tapOrderButton("shelf-entry-move-up", in: app)
+        XCTAssertTrue(waitFor("label BEGINSWITH %@", first, on: tiles.element(boundBy: 0), timeout: 15), "the bag did not come back to the front")
+        let afterUp = bagAddBrewOpensWith(app)
+        XCTAssertTrue(afterUp.contains(first), "Add Brew opens with the first bag again: \(afterUp) vs \(first)")
     }
 }

@@ -304,6 +304,36 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertNil(model.defaultBagID)
     }
 
+    // MARK: - The bag screen's buttons
+
+    func testTheBagScreenMovesTheBagWithTheSameRuleAsTheScene() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1, nil], in: store)
+        let editor = ShelfEntryEditorModel(mode: .edit(e[0].localID), store: store)
+        XCTAssertEqual(editor.shelfPlace, ShelfOrder.Place(canMoveUp: false, canMoveDown: true, isFirst: true))
+        XCTAssertEqual(editor.shelfPlace, ShelfOrder.place(of: e[0].localID, in: try order(store)))
+
+        XCTAssertEqual(editor.moveOnShelf(by: -1), .nothingToMove, "the first bag cannot move up")
+        XCTAssertEqual(editor.moveOnShelf(by: 1), .moved)
+        XCTAssertEqual(try order(store), [e[1], e[0], e[2]].map(\.localID))
+        XCTAssertEqual(editor.shelfPlace, ShelfOrder.Place(canMoveUp: true, canMoveDown: true, isFirst: false))
+        XCTAssertNil(editor.failure)
+
+        // A failed write says so and changes nothing.
+        store.willSave = { throw WriteFailed() }
+        XCTAssertEqual(editor.moveOnShelf(by: -1), .failed)
+        store.willSave = nil
+        XCTAssertEqual(editor.failure, .saveFailed)
+        XCTAssertEqual(try order(store), [e[1], e[0], e[2]].map(\.localID))
+
+        // Not offered for a finished bag, or for a bag alone on the shelf.
+        try store.setFinished(true, for: e[2])
+        XCTAssertEqual(ShelfEntryEditorModel(mode: .edit(e[2].localID), store: store).shelfPlace, .none)
+        try store.setFinished(true, for: e[1])
+        let alone = ShelfEntryEditorModel(mode: .edit(e[0].localID), store: store)
+        XCTAssertFalse(alone.shelfPlace.isOffered)
+    }
+
     // MARK: - Sync
 
     private func pull(_ harness: Harness) async throws -> PullReport {

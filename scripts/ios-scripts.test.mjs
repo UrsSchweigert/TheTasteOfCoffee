@@ -2860,3 +2860,20 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
 });
+
+test('the bag screen offers Move up and Move down through the move path of the scene (M2-T78, ADR 0041)', () => {
+  const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
+  assert.match(screen, /if brewRoute != nil, model\.shelfPlace\.isOffered \{\s*orderSection/, 'a stored, current bag with another current bag only');
+  const raw = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8');
+  assert.match(raw, /identifier: "shelf-entry-move-up"/);
+  assert.match(raw, /identifier: "shelf-entry-move-down"/);
+  assert.match(screen, /\.disabled\(!isEnabled\)/, 'a button that cannot move is disabled');
+  assert.match(screen, /isEnabled \? Theme\.textPrimary : Theme\.textSecondary/, 'dimmed by a text colour, never blue or an opacity');
+  assert.match(screen, /L10n\.shelfEntryOrderHint/);
+  const model = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
+  assert.match(model, /ShelfModel\(store: store\)\.moveBag\(entryID, by: offset\)/, 'the same path as the scene');
+  assert.match(model, /ShelfOrder\.place\(of: entryID/, 'the same rule as the tiles');
+  const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
+  assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
+});
+

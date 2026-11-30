@@ -136,6 +136,7 @@ final class ShelfEntryEditorModel {
         self.draft = draft
         savedDraft = draft
         savedBeanLocalID = beanLocalID
+        readShelfPlace()
     }
 
     var isAdding: Bool {
@@ -324,6 +325,46 @@ final class ShelfEntryEditorModel {
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
         issue = entry.syncIssue
         takeFinished(from: entry)
+        readShelfPlace()
+    }
+
+    // MARK: - The order on the shelf (M2-T78, ADR 0041)
+
+    /// The bag's place among the current bags: the bag screen's "Move up" and "Move down" use the
+    /// same rule as the scene's tiles. `.none` while adding, for a finished bag, and for a bag
+    /// alone on the shelf (nothing to move past). Read when the screen opens and on every save.
+    private(set) var shelfPlace = ShelfOrder.Place.none
+
+    private func readShelfPlace() {
+        guard case .edit(let entryID) = mode, !didDelete,
+              let ids = try? store.currentShelfEntriesInOrder().map(\.localID) else {
+            shelfPlace = .none
+            return
+        }
+        shelfPlace = ShelfOrder.place(of: entryID, in: ids)
+    }
+
+    /// Moves the bag one place earlier (-1, "Move up") or later (+1, "Move down") among the current
+    /// bags, through the same path as the scene's tiles (`ShelfModel.moveBag(_:by:)`, one store
+    /// write). A failed write changes nothing and says so (`failure`).
+    @discardableResult
+    func moveOnShelf(by offset: Int) -> ShelfModel.MoveOutcome {
+        guard case .edit(let entryID) = mode, !didDelete else {
+            return .nothingToMove
+        }
+        let outcome = ShelfModel(store: store).moveBag(entryID, by: offset)
+        switch outcome {
+        case .failed:
+            failure = .saveFailed
+        case .moved:
+            if failure == .saveFailed {
+                failure = nil
+            }
+        case .nothingToMove:
+            break
+        }
+        readShelfPlace()
+        return outcome
     }
 
     /// Takes the stored flag into `isFinished` and into the draft and its saved copy, so the draft
