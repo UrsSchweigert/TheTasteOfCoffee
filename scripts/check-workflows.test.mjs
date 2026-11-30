@@ -299,7 +299,7 @@ const editing = (...paths) => (repo) => {
 
 test('ci.yml: the ios job needs the changes job and runs only when it says ios=true', () => {
   assert.equal(ci.jobs.ios.needs, 'changes');
-  assert.equal(ci.jobs.ios.if, "needs.changes.outputs.ios == 'true'");
+  assert.equal(ci.jobs.ios.if, "github.event_name != 'schedule' && needs.changes.outputs.ios == 'true'");
   assert.equal(ci.jobs.changes.outputs.ios, '${{ steps.diff.outputs.ios }}');
   assert.equal(changesStep.id, 'diff');
   const checkout = ci.jobs.changes.steps[0];
@@ -311,10 +311,11 @@ test('ci.yml: the ios job needs the changes job and runs only when it says ios=t
   assert.doesNotMatch(ciOkStep.run, /\$\{\{/);
 });
 
-test('ci.yml: ci-ok needs every job, including changes and ios, and runs unless the run was cancelled', () => {
-  const jobs = Object.keys(ci.jobs).filter((id) => id !== 'ci-ok').sort();
+test('ci.yml: ci-ok needs every blocking job, including changes and ios, and runs unless the run was cancelled', () => {
+  // M2-T84: ios-newest is deliberately not a blocking job.
+  const jobs = Object.keys(ci.jobs).filter((id) => id !== 'ci-ok' && id !== 'ios-newest').sort();
   assert.deepEqual([...ci.jobs['ci-ok'].needs].sort(), jobs);
-  assert.equal(ci.jobs['ci-ok'].if, '${{ !cancelled() }}');
+  assert.equal(ci.jobs['ci-ok'].if, "${{ !cancelled() && github.event_name != 'schedule' }}");
   // Every job except ios is listed in OTHER_RESULTS, so each must be success.
   const text = ciOkStep.env.OTHER_RESULTS;
   const others = [...text.matchAll(/(\S+)=(\$\{\{[^}]*\}\})/g)];
@@ -692,6 +693,45 @@ function ciOk({ ios, changesIos, others = 'success' }) {
     .join(' ');
   return runShell(ciOkStep.run, { CHANGES_IOS: changesIos, IOS_RESULT: ios, OTHER_RESULTS: otherResults }).status;
 }
+
+test('ci.yml: ios-newest (M2-T84) is non-blocking, never on a pull request, unit tests only, with both destinations explicit', () => {
+  const job = ci.jobs['ios-newest'];
+  assert.ok(job, 'ios-newest exists');
+  // Not required by ci-ok, in any form.
+  assert.ok(!ci.jobs['ci-ok'].needs.includes('ios-newest'));
+  assert.doesNotMatch(JSON.stringify(ci.jobs['ci-ok']), /ios-newest/);
+  assert.equal(job['continue-on-error'], true);
+  // Triggers: the workflow has a nightly schedule and pushes to main; the job runs on those two only.
+  assert.ok(Array.isArray(ci.on.schedule) && ci.on.schedule.length === 1 && typeof ci.on.schedule[0].cron === 'string');
+  assert.deepEqual(ci.on.push, { branches: ['main'] });
+  assert.doesNotMatch(job.if, /pull_request/);
+  assert.match(job.if, /github\.event_name == 'schedule'/);
+  assert.match(job.if, /github\.event_name == 'push'/);
+  // Every other job (and ci-ok) stays off the schedule; ios-newest's `changes` need is skipped then.
+  for (const id of Object.keys(ci.jobs)) {
+    if (id === 'ios-newest') continue;
+    assert.match(ci.jobs[id].if ?? '', /github\.event_name != 'schedule'/, `${id} must not run on the schedule`);
+  }
+  assert.equal(job['runs-on'], 'macos-15');
+  // Newest Xcode and iOS chosen at run time; the pinned job keeps its explicit pin.
+  const select = stepOf('ios-newest', 'Select newest Xcode and iOS simulator').run;
+  assert.match(select, /sort -V/);
+  assert.match(select, /SIMULATOR_DESTINATION=.*>> "\$GITHUB_ENV"/);
+  assert.equal(job.env?.SIMULATOR_DESTINATION, undefined, 'ios-newest never hard-codes a destination');
+  assert.equal(job.env?.XCODE_APP, undefined, 'ios-newest never hard-codes an Xcode');
+  assert.equal(ci.jobs.ios.env.XCODE_APP, '/Applications/Xcode_16.4.app');
+  assert.equal(ci.jobs.ios.env.SIMULATOR_DESTINATION, 'platform=iOS Simulator,name=iPhone 16,OS=18.6');
+  // Unit tests only, behind the watchdog, with step timeouts that fit the job timeout.
+  const unit = stepOf('ios-newest', 'Unit tests');
+  assert.match(unit.run, /xcodebuild-watchdog\.sh/);
+  assert.match(unit.run, /-only-testing:CupmarkTests/);
+  assert.doesNotMatch(JSON.stringify(job.steps), /CupmarkUITests/);
+  for (const [i, s] of job.steps.entries()) {
+    assert.ok(Number.isInteger(s['timeout-minutes']) && s['timeout-minutes'] > 0, `ios-newest step ${i} has no timeout-minutes`);
+  }
+  const budget = job.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
+  assert.ok(budget <= job['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
+});
 
 test('ci-ok: passes when all succeed, or when ios is skipped because changes said ios=false', () => {
   assert.equal(ciOk({ ios: 'success', changesIos: 'true' }), 0);

@@ -1523,7 +1523,7 @@ Planning notes (planned 2026-11-25):
   - The `ios-newest` job passes the failed-write tests (that, not only the pinned job, is part of done).
 
 ### M2-T84 A non-blocking CI job on the newest Xcode and iOS
-- status: todo
+- status: needs-mac-verification
 - owner: infra-engineer (CI only) with ios-engineer, the lead decides when (after M2-T83)
 - depends: M2-T69
 - implements: owner question of 2026-11-30 ("why do you require the tests on such an old version of Xcode?"): CI is pinned to Xcode 16.4 and iOS 18.6 because runs on `OS=latest` (iOS 26.2) stalled twice (M2-T69); the pin hides problems the owner's phone (iOS 26.7.3) can meet, as M2-T83 shows.
