@@ -179,7 +179,10 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque
   // plate per appearance, the header plate over each plain background (M2-T56a: form, list, card) and the
   // amber bean glyph on its opaque disc per appearance (M2-T56b).
-  assert.equal(pairings.length, 34);
+  // M2-T79b adds the cream settings badge on the plate (four, like the gear) and the amber statistics glyph on its disc (two).
+  assert.equal(pairings.length, 40);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 4);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber statistics glyph')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean glyph')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream gear on its marble plate')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the header plate')).length, 6);

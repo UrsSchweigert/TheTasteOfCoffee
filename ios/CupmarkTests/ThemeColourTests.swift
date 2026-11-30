@@ -287,6 +287,37 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The statistics glyph in the Statistics screen's header (`ThemeBeanFormHeader`, M2-T79b) is one flat
+    /// amber (232, 148, 42) on the same opaque `Espresso` disc as the bean.
+    func testTheAmberStatisticsGlyphOnItsEspressoDiscPasses() throws {
+        let sets = try Self.loadAll()
+        let glyph = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
+        for appearance in Appearance.allCases {
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(glyph, espresso), Self.minimumContrast, "amber statistics glyph on its disc (\(appearance))")
+        }
+    }
+
+    /// The cream gear picture as the header badge of Settings (`ThemeBeanBadge(icon:)`, M2-T79b) is on the
+    /// marble plate, the same pairing as the gear and the section notes, at both extreme marble pixels.
+    func testTheCreamSettingsBadgeOnItsMarblePlatePasses() throws {
+        let sets = try Self.loadAll()
+        let marble = [RGB(red: 29.0 / 255, green: 7.0 / 255, blue: 0), RGB(red: 210.0 / 255, green: 142.0 / 255, blue: 90.0 / 255)]
+        for appearance in Appearance.allCases {
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            let opacity = Theme.marblePlateOpacity
+            for pixel in marble {
+                let plate = RGB(
+                    red: espresso.red * opacity + pixel.red * (1 - opacity),
+                    green: espresso.green * opacity + pixel.green * (1 - opacity),
+                    blue: espresso.blue * opacity + pixel.blue * (1 - opacity)
+                )
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "cream settings badge on its plate (\(appearance))")
+            }
+        }
+    }
+
     /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
     /// the check is able to see it.
     func testTheUnflattenedAmberPillWouldHaveFailed() throws {

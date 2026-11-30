@@ -11,6 +11,11 @@ struct ExportScreen: View {
 
     var body: some View {
         List {
+            // The bean glyph header on the marble (M2-T79b); the set has no export picture, so the
+            // share symbol stays an SF Symbol (recorded gap in the backlog).
+            ThemeBeanBadge()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marbleRow()
             Section {
                 Button {
                     Task {

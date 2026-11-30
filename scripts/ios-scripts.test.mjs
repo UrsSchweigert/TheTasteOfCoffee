@@ -2348,7 +2348,7 @@ test('recipes, statistics, settings and sync issues use the shared blocks (M2-T5
     assert.match(source, /\.marbleScreen\(\)/, `${file}: is on the marble (M2-T79)`);
   }
   for (const file of ['Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Brew/RecipeViews.swift']) {
-    assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: headers use the shared style`);
+    assert.match(read(file), /Theme(Bean)?FormHeader\(title:/, `${file}: headers use the shared style`);
   }
   const stats = read('Statistics/StatisticsScreen.swift');
   assert.match(stats, /hasEnoughRatedBrews/, 'the 5-rater/threshold rule is still applied');
@@ -2714,5 +2714,58 @@ test('section headers and footers carry cream text on a plate, never TextSeconda
       const body = source.slice(match.index, index);
       assert.doesNotMatch(body, /\.secondaryText\(\)/, `${file.slice(root.length + 1)}: a header or footer uses sectionNotePlate()`);
     }
+  }
+});
+
+// ---- The title screen's iconography and brown on the account-side and entry screens (M2-T79b) ----
+
+test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign in use the art icons and pills, not system buttons (M2-T79b)', () => {
+  const sources = iosCupmarkSources();
+  const files = [
+    'Settings/SettingsScreen.swift',
+    'Statistics/StatisticsScreen.swift',
+    'Export/ExportScreen.swift',
+    'AccountDeletion/AccountDeletionScreen.swift',
+    'Shelf/SyncIssuesScreen.swift',
+    'Onboarding/OnboardingScreen.swift',
+    'Auth/SignInView.swift',
+  ];
+  for (const rel of files) {
+    assert.ok(sources[rel], `${rel}: file not found`);
+    const source = stripSwiftComments(sources[rel]);
+    assert.doesNotMatch(source, /\.buttonStyle\(\s*\.(bordered|borderedProminent|borderless|plain)\s*\)/, `${rel}: a system button style; use .titlePill`);
+    // Settings keeps the destructive row's system red (M2-T56c, asserted above).
+    if (rel !== 'Settings/SettingsScreen.swift') assert.doesNotMatch(source, /\.foregroundStyle\(\s*\.(red|primary|secondary)\s*\)/, `${rel}: a system colour; use the Theme tokens`);
+  }
+  // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
+  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanBadge\(icon: Theme\.Art\.iconSettings\)/);
+  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
+  assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
+  assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
+  for (const rel of ['Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift', 'Auth/SignInView.swift']) {
+    assert.match(sources[rel], /ThemeBeanBadge\(\)/, `${rel}: the bean glyph header`);
+  }
+  // The pills of the deletion progress screen and the skip button of onboarding.
+  assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
+  assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
+  // The art icons exist in the catalogue.
+  for (const name of ['IconSettings', 'IconStatistics', 'IconBeanAmber', 'IconCupShot']) {
+    assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
+  }
+  // A bean badge is never inside a card (amber on the plate over a cream `Surface` is 3.2:1). Reliable by simple
+  // structure only for the progress screen: its badge comes before the `.themeCard()` of the card and the card
+  // chain does not contain it. Limit: the guard does not parse nesting in the other files, which put the badge
+  // as a row of the List, outside any section.
+  const progress = sources['AccountDeletion/AccountDeletionScreen.swift'];
+  const progressPart = progress.slice(progress.indexOf('struct AccountDeletionProgressView'));
+  const cardAt = progressPart.indexOf('.themeCard()');
+  const badgeAt = progressPart.indexOf('ThemeBeanBadge()');
+  assert.ok(badgeAt >= 0 && cardAt > badgeAt, 'the progress screen badge comes before the card');
+  assert.match(progressPart.slice(badgeAt, cardAt), /VStack\(spacing: 20\) \{/, 'the card content starts after the badge');
+  assert.doesNotMatch(progressPart.slice(progressPart.indexOf('VStack(spacing: 20) {'), cardAt), /ThemeBeanBadge/, 'no badge inside the card');
+  for (const rel of ['Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
+    assert.match(sources[rel], /ThemeBeanBadge\([^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/, `${rel}: the badge is a marble row, not a card`);
   }
 });

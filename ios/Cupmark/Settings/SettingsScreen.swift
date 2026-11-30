@@ -39,6 +39,10 @@ struct SettingsScreen: View {
 
     var body: some View {
         List {
+            // The gear's picture as a header on the marble, like the bean glyph of sign in (M2-T79b).
+            ThemeBeanBadge(icon: Theme.Art.iconSettings)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marbleRow()
             statisticsSection
             privacySection
             brewPhotoBackupSection
@@ -83,13 +87,7 @@ struct SettingsScreen: View {
                 } icon: {
                     // A one-colour picture, drawn in the accent colour (the amber of the art is
                     // too pale on a cream row). Decorative.
-                    Image(decorative: Theme.Art.iconStatistics)
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 24, height: 24)
-                        .foregroundStyle(Theme.accent)
-                        .allowsHitTesting(false)
+                    ThemeRowIcon(icon: Theme.Art.iconStatistics)
                 }
             }
             .accessibilityIdentifier("shelf-statistics")
@@ -124,7 +122,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         } header: {
-            ThemeFormHeader(title: L10n.settingsPrivacyHeader)
+            ThemeBeanFormHeader(title: L10n.settingsPrivacyHeader)
         } footer: {
             Text(L10n.settingsConsentFooter)
                 .sectionNotePlate()
