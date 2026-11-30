@@ -67,6 +67,8 @@ final class UITestHarness {
     private let lookup: LookupModel?
     private let beanEntry: BeanEntryModel?
     private let recipes: BrewStartModel?
+    /// The fixed position and search of the nearby section (M2-T73b).
+    private let nearby: NearbyServices
 
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
@@ -75,6 +77,7 @@ final class UITestHarness {
         self.client = client
         let config = UITestAuth.stageConfig()
         self.config = config
+        self.nearby = NearbyServices.uiTest(launch.nearby)
         let barcode = CanonicalBarcode(UITestFixtures.barcode)
         switch launch.screen {
         case .signIn, .onboarding, .shelf:
@@ -120,6 +123,7 @@ final class UITestHarness {
                 RootView(state: vocabulary, stage: .configured(config))
                     .environment(auth)
                     .environment(\.apiClient, client)
+                    .environment(\.nearbyServices, nearby)
                     .environment(sync)
                     .syncHost(sync, auth: auth)
             } else {
@@ -189,7 +193,11 @@ final class UITestHarness {
                     account: UITestFixtures.account,
                     store: seeded.store,
                     backup: UITestFixtures.photoBackupSetting,
-                    folders: nil
+                    folders: nil,
+                    // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
+                    nearby: launch.nearby == nil ? nil : nearby.settings,
+                    vocabulary: vocabulary,
+                    language: language
                 )
                 // The Statistics row is a value link; the shelf registers this at its root.
                 .navigationDestination(for: StatisticsRoute.self) { _ in

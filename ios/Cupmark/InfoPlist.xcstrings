@@ -18,6 +18,24 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "comment" : "Location permission prompt, when in use only (M2-T73b): the position is used on the phone for the nearby roaster and coffee shop search. The English value must match INFOPLIST_KEY_NSLocationWhenInUseUsageDescription in project.pbxproj.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark verwendet deinen Standort, solange die App geöffnet ist, um Röstereien und Cafés in deiner Nähe zu zeigen. Die Suche läuft mit Apple Karten; deine Position wird nicht gespeichert und nicht an Cupmark gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Cupmark."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

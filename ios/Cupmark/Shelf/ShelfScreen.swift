@@ -13,6 +13,8 @@ struct ShelfRoot: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @Environment(SyncHost.self) private var sync: SyncHost?
+    /// The nearby section's settings, position and search; the real ones unless a UI-test launch set others (M2-T73b).
+    @Environment(\.nearbyServices) private var nearbyServices
 
     var body: some View {
         if let sync {
@@ -21,7 +23,7 @@ struct ShelfRoot: View {
                 if let store = sync.store {
                     // Onboarding first while the account has no profile (M2-T29).
                     OnboardingGate(store: store, sync: sync) {
-                        ShelfScreen(store: store, vocabulary: vocabulary, language: language)
+                        ShelfScreen(store: store, vocabulary: vocabulary, language: language, nearby: nearbyServices)
                     }
                     .id(ObjectIdentifier(store))
                 } else {
@@ -71,6 +73,8 @@ struct ShelfScreen: View {
     /// The bag groups start collapsed at every launch of the title screen (M2-T82); not stored, not synced.
     @State private var bagsGroup = SectionCollapse()
     @State private var finishedGroup = SectionCollapse()
+    /// The nearby roasters and coffee shops (M2-T73b): the strips above the bag sections.
+    @State private var nearby: NearbyModel
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
@@ -78,7 +82,9 @@ struct ShelfScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
+        let services = services ?? NearbyServices.live()
+        _nearby = State(initialValue: NearbyModel(settings: services.settings, makeLocation: services.makeLocation, search: services.search))
         self.store = store
         self.vocabulary = vocabulary
         self.language = language
@@ -172,6 +178,9 @@ struct ShelfScreen: View {
                 }
                 .marbleRow(horizontal: 0)
             }
+            // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
+            // sections ("Your bags", "Finished"), or one permission tile, or nothing when Settings hides it.
+            NearbySection(model: nearby, vocabulary: vocabulary, language: language)
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
             Section {
@@ -306,7 +315,7 @@ struct ShelfScreen: View {
             StatisticsScreen(store: store, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: SettingsRoute.self) { _ in
-            SettingsScreen(account: sync?.account, store: store)
+            SettingsScreen(account: sync?.account, store: store, nearby: nearby.settings, vocabulary: vocabulary, language: language)
         }
         // The gallery and the viewer of a brew photo (M2-T43, M2-T43b), value routes registered here
         // at the stack root. The gallery must not be pushed with `isPresented`: a screen pushed that
@@ -343,6 +352,7 @@ struct ShelfScreen: View {
             isOnScreen = true
             reloadHome()
             askForConfirmationIfDue()
+            nearby.screenAppeared()
         }
         .onDisappear {
             isOnScreen = false
@@ -360,6 +370,7 @@ struct ShelfScreen: View {
             if phase == .active {
                 reloadHome()
                 askForConfirmationIfDue()
+                nearby.screenAppeared()
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false

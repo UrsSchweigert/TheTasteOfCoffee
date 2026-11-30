@@ -1,0 +1,130 @@
+#if DEBUG
+import Foundation
+
+/// What a `-CupmarkUITestNearby` launch pretends (M2-T73b): the fixed position and search of the
+/// nearby section. No real location, no MapKit and no network are used.
+enum UITestNearbyMode: String, CaseIterable, Sendable {
+    /// Location allowed; three roasters and three coffee shops.
+    case places
+    /// Location allowed; the searches find nothing.
+    case empty
+    /// Location allowed; the searches fail (offline).
+    case error
+    /// Location refused: the permission tile.
+    case denied
+    /// Location not asked yet and the app has not asked: the first showing asks and the prompt answers "allow".
+    case undetermined
+    /// Location still not determined after the app asked once (for example the prompt was dismissed): the
+    /// permission tile, whose button shows the prompt, which answers "allow".
+    case undeterminedAsked = "undetermined-asked"
+}
+
+/// A fixed position (`NearbyLocationProviding`). `grantsOnRequest` makes the prompt answer "allow" at once.
+@MainActor
+final class FakeNearbyLocation: NearbyLocationProviding {
+    var authorization: NearbyAuthorization
+    var onAuthorizationChange: (@MainActor (NearbyAuthorization) -> Void)?
+    /// What `currentCoordinate()` gives; nil throws.
+    var coordinate: NearbyCoordinate?
+    var grantsOnRequest: Bool
+    private(set) var requestCount = 0
+
+    init(authorization: NearbyAuthorization, coordinate: NearbyCoordinate? = FakeNearbyLocation.berlin, grantsOnRequest: Bool = false) {
+        self.authorization = authorization
+        self.coordinate = coordinate
+        self.grantsOnRequest = grantsOnRequest
+    }
+
+    static let berlin = NearbyCoordinate(latitude: 52.52, longitude: 13.405)
+
+    func requestWhenInUseAuthorization() {
+        guard authorization == .notDetermined else { return }
+        requestCount += 1
+        if grantsOnRequest {
+            authorization = .allowed
+            onAuthorizationChange?(.allowed)
+        }
+    }
+
+    func currentCoordinate() async throws -> NearbyCoordinate {
+        guard let coordinate else {
+            throw NearbySearchError.failure(.unavailable)
+        }
+        return coordinate
+    }
+}
+
+/// A fixed search (`NearbyPlaceSearching`): the same answer to every call of a kind, or an error.
+struct FakeNearbySearch: NearbyPlaceSearching {
+    var places: [NearbyKind: [NearbyPlace]]
+    var error: NearbySearchError?
+
+    func search(kind: NearbyKind, around: NearbyCoordinate, radiusMeters: Int) async throws -> [NearbyPlace] {
+        if let error {
+            throw error
+        }
+        return places[kind] ?? []
+    }
+
+    /// Made-up places, deliberately out of order: distances in metres 1,200 / 20,000 / 8,000 for the roasters
+    /// (the default radius is 50 km) and 150 / 700 / 400 for the coffee shops (default 1 km).
+    static let fixture = FakeNearbySearch(places: [
+        .roaster: [
+            place(.roaster, "Fixture Roastery B", 20_000),
+            place(.roaster, "Fixture Roastery A", 1_200),
+            place(.roaster, "Fixture Roastery C", 8_000),
+        ],
+        .coffeeShop: [
+            place(.coffeeShop, "Fixture Cafe B", 700),
+            place(.coffeeShop, "Fixture Cafe A", 150),
+            place(.coffeeShop, "Fixture Cafe C", 400),
+        ],
+    ], error: nil)
+
+    private static func place(_ kind: NearbyKind, _ name: String, _ distance: Double) -> NearbyPlace {
+        NearbyPlace(
+            id: name,
+            kind: kind,
+            name: name,
+            address: "Fixture Street 1, Fixture City",
+            coordinate: NearbyCoordinate(latitude: 52.52, longitude: 13.405),
+            distanceMeters: distance
+        )
+    }
+}
+
+extension NearbyServices {
+    /// The services of a launch: the fakes of `mode`, or the section switched off for none.
+    @MainActor
+    static func uiTest(_ mode: UITestNearbyMode?) -> NearbyServices {
+        let settings = NearbySettingsModel(settings: UITestFixtures.nearbySettings(shown: mode != nil))
+        let search: FakeNearbySearch
+        let authorization: NearbyAuthorization
+        switch mode {
+        case .places, .none:
+            search = .fixture
+            authorization = .allowed
+        case .empty:
+            search = FakeNearbySearch(places: [:], error: nil)
+            authorization = .allowed
+        case .error:
+            search = FakeNearbySearch(places: [:], error: .failure(.offline))
+            authorization = .allowed
+        case .denied:
+            search = .fixture
+            authorization = .denied
+        case .undetermined, .undeterminedAsked:
+            search = .fixture
+            authorization = .notDetermined
+        }
+        if mode == .undeterminedAsked {
+            settings.hasAskedForLocation = true
+        }
+        return NearbyServices(
+            settings: settings,
+            makeLocation: { FakeNearbyLocation(authorization: authorization, grantsOnRequest: true) },
+            search: search
+        )
+    }
+}
+#endif

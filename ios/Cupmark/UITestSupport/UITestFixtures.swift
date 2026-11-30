@@ -54,6 +54,21 @@ enum UITestFixtures {
         return StatisticsMethodSetting(defaults: defaults)
     }()
 
+    /// The nearby section's choices of a UI-test launch (M2-T73b): its own `UserDefaults` suite, emptied at
+    /// every call, so a launch starts with the default radii and the device's real choices are never read or
+    /// written. `shown` is false for a launch that does not ask for the section, so the other UI tests see the
+    /// title screen as before.
+    static func nearbySettings(shown: Bool) -> NearbySettings {
+        let suite = "cupmark-ui-test-nearby"
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            preconditionFailure("The UI-test UserDefaults suite could not be made.")
+        }
+        let settings = NearbySettings(defaults: defaults)
+        settings.isShown = shown
+        return settings
+    }
+
     static var account: AccountID {
         AccountID(subject: subject)
     }
