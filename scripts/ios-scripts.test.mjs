@@ -1843,9 +1843,9 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   // (ios-audits.yml runs that): the one -skip-testing below, and no test plan. The two
   // -only-testing flags split the same two bundles over two steps (unit tests, UI tests).
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 2);
+  assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 3); // ios (unit, UI) and ios-newest (unit, M2-T84)
   assert.doesNotMatch(workflow, /-testPlan/);
-  assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests']);
+  assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests', '-only-testing:CupmarkTests']);
   assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
   // M2-T62: parallel testing was tried once and reverted; no flag of it anywhere in ci.yml.
   assert.doesNotMatch(workflow, /parallel-testing/);

@@ -12,6 +12,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Nightly run of the non-blocking `ios-newest` job only (M2-T84). Every other job,
+  # `ci-ok` included, is skipped on this event.
+  schedule:
+    - cron: '23 3 * * *'
 permissions:
   contents: read
 # A group holds one running and one pending run; a newer run replaces the
@@ -41,6 +45,7 @@ jobs:
   # that list from the scripts and fails if an entry is missing.
   changes:
     name: changes
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -127,6 +132,7 @@ jobs:
 
   workflow-lint:
     name: workflow-lint
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -150,6 +156,7 @@ jobs:
 
   contracts:
     name: contracts
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -234,7 +241,7 @@ jobs:
   ios:
     name: ios
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: github.event_name != 'schedule' && needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
@@ -393,8 +400,116 @@ jobs:
           xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
           for udid in $(xcrun simctl --set testing list devices booted | grep -oE '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' || true); do xcrun simctl --set testing spawn "$udid" log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -100 || true; done || true
 
+  # M2-T84: the unit tests on the NEWEST Xcode and iOS simulator of the runner image, so a
+  # problem the owner's phone can meet (iOS 26.x) shows up although the blocking `ios` job
+  # stays pinned to Xcode 16.4 / iOS 18.6 (M2-T69). Not blocking, on purpose:
+  # - it is NOT in the `needs` of `ci-ok`, so a failure or a stall never blocks a merge;
+  # - `continue-on-error: true` keeps the run green (the job shows red or a warning in its own row);
+  # - it never runs on pull requests: only on a push to main (when `changes` says the app
+  #   can be affected) and on the nightly schedule. The lead reads its result after every
+  #   main merge and every nightly; a failure becomes a backlog task.
+  # Unit tests only (-only-testing:CupmarkTests): the UI tests stay on the pinned job.
+  # Xcode and runtime are chosen at run time (highest release Xcode_*.app, highest installed
+  # iOS runtime) and printed in the log. Step budgets: checkout 2 + Select Xcode and
+  # simulator 2 + Available simulators 2 + build 15 + unit 16 + diagnostics 3 = 40.
+  ios-newest:
+    name: ios-newest
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && needs.changes.outputs.ios == 'true')) }}
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 40
+    env:
+      DERIVED_DATA: ${{ github.workspace }}/ios/DerivedData
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      # Highest release Xcode_<version>.app (betas and release candidates carry letters in the
+      # name and are skipped), then the newest iOS runtime that has an iPhone. The simulator
+      # list is the one `simctl` prints: a `-- iOS 26.2 --` header per runtime, then devices.
+      - name: Select newest Xcode and iOS simulator
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sort -V | tail -1)"
+          if [ -z "$XCODE_APP" ]; then
+            echo "no release Xcode found. Installed:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select --switch "$XCODE_APP"
+          echo "ios-newest: Xcode $XCODE_APP"
+          xcodebuild -version
+          xcrun simctl list devices available
+          OS_VERSION=""
+          DEVICE_NAME=""
+          for v in $(xcrun simctl list devices available | sed -nE 's/^-- iOS ([0-9.]+) --$/\1/p' | sort -Vr); do
+            name="$(xcrun simctl list devices available | awk -v hdr="-- iOS $v --" '$0 == hdr { on = 1; next } /^-- / { on = 0 } on && /^ +iPhone / { print; exit }' | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\) \(.*\)$/\1/')"
+            if [ -n "$name" ]; then
+              OS_VERSION="$v"
+              DEVICE_NAME="$name"
+              break
+            fi
+          done
+          if [ -z "$OS_VERSION" ]; then
+            echo "no iOS runtime with an iPhone simulator found"
+            exit 1
+          fi
+          echo "ios-newest: iOS $OS_VERSION on $DEVICE_NAME"
+          echo "SIMULATOR_DESTINATION=platform=iOS Simulator,name=$DEVICE_NAME,OS=$OS_VERSION" >> "$GITHUB_ENV"
+      - name: Available simulators
+        timeout-minutes: 2
+        run: |
+          echo "destination: $SIMULATOR_DESTINATION"
+          xcrun simctl list runtimes available || true
+          sysctl -n hw.ncpu hw.memsize || true
+          xcodebuild -version || true
+      - name: Build for testing
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Unit tests
+        timeout-minutes: 16
+        env:
+          WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+        run: |
+          set -euo pipefail
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
+          xcodebuild test-without-building \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -only-testing:CupmarkTests \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 \
+            -maximum-test-execution-time-allowance 120 \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Diagnostics after a failed test step
+        if: failure()
+        timeout-minutes: 3
+        run: |
+          xcrun simctl list devices booted || true
+          ps -axo pid,etime,pcpu,command | grep -E 'xcodebuild|Cupmark\.app|testmanagerd|launchd_sim|CoreSimulator' | grep -v grep || true
+          ls -lt "$DERIVED_DATA/Logs/Test" || true
+          xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "testmanagerd"' | tail -150 || true
+
   backend:
     name: backend
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # DynamoDB Local for the repository integration tests (M1-T3). The image is
@@ -446,6 +561,7 @@ jobs:
 
   infra:
     name: infra
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -485,7 +601,7 @@ jobs:
       - name: Synth
         run: npm run synth
 
-  # Every job must succeed. The one exception: `ios` may be skipped, but only
+  # Every job must succeed (`ios-newest` is deliberately not one of them, M2-T84). The one exception: `ios` may be skipped, but only
   # when `changes` succeeded and said ios=false. A failed or cancelled ios, or
   # a skip for any other reason, fails ci-ok.
   # `!cancelled()` instead of `always()`: when the whole run is cancelled
@@ -495,7 +611,7 @@ jobs:
   # when ci-ok concluded `success` on the head commit (next-task skill, step 5).
   ci-ok:
     name: ci-ok
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' }}
     needs: [changes, workflow-lint, contracts, ios, backend, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 2
