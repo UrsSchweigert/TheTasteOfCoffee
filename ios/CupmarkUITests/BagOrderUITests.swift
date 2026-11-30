@@ -16,6 +16,31 @@ final class BagOrderUITests: XCTestCase {
         label.components(separatedBy: ", Overall").first ?? label
     }
 
+    /// The bag tiles from left to right. The accessibility order of the tiles is not their visual
+    /// order (the query returned them reversed on iOS 18.6), so every test orders them by position.
+    @MainActor
+    private func tilesInOrder(_ app: XCUIApplication) -> [XCUIElement] {
+        app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+    }
+
+    /// Polls until the left-most tile's label begins with `name`.
+    @MainActor
+    private func waitForFirstTile(_ app: XCUIApplication, named name: String, timeout: TimeInterval = 15) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if tilesInOrder(app).first?.label.hasPrefix(name) == true {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
+    @MainActor
+    private func printTiles(_ app: XCUIApplication) {
+        print("TILES", tilesInOrder(app).map { "\($0.label) x=\($0.frame.minX)" })
+    }
+
     @MainActor
     private func waitFor(_ format: String, _ argument: String, on element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
         let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, argument), object: element)
@@ -82,16 +107,19 @@ final class BagOrderUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
-        let first = name(tiles.element(boundBy: 0).label)
-        let second = name(tiles.element(boundBy: 1).label)
+        printTiles(app)
+        let ordered = tilesInOrder(app)
+        XCTAssertEqual(ordered.count, 2)
+        let first = name(ordered[0].label)
+        let second = name(ordered[1].label)
         XCTAssertNotEqual(first, second, "the fixture's bags have different names")
 
         // Open the first bag from its tile and move it down.
-        let firstTile = tiles.element(boundBy: 0)
+        let firstTile = tilesInOrder(app)[0]
         XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
         firstTile.tap()
         tapOrderButton("shelf-entry-move-down", in: app)
-        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the bags did not change places")
+        XCTAssertTrue(waitForFirstTile(app, named: second), "the bags did not change places")
         let afterDown = bagAddBrewOpensWith(app)
         XCTAssertTrue(afterDown.contains(second), "Add Brew opens with the other bag: \(afterDown) vs \(second)")
 
@@ -103,7 +131,7 @@ final class BagOrderUITests: XCTestCase {
         row.tap()
         tapOrderButton("shelf-entry-move-up", in: app)
         UITestKit.scrollToTop(app, until: tiles.firstMatch)
-        XCTAssertTrue(waitFor("label BEGINSWITH %@", first, on: tiles.element(boundBy: 0), timeout: 15), "the bag did not come back to the front")
+        XCTAssertTrue(waitForFirstTile(app, named: first), "the bag did not come back to the front")
         let afterUp = bagAddBrewOpensWith(app)
         XCTAssertTrue(afterUp.contains(first), "Add Brew opens with the first bag again: \(afterUp) vs \(first)")
     }
@@ -116,14 +144,17 @@ final class BagOrderUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
-        let first = name(tiles.element(boundBy: 0).label)
-        let second = name(tiles.element(boundBy: 1).label)
+        printTiles(app)
+        let ordered = tilesInOrder(app)
+        XCTAssertEqual(ordered.count, 2)
+        let first = name(ordered[0].label)
+        let second = name(ordered[1].label)
         XCTAssertNotEqual(first, second, "the fixture's bags have different names")
 
-        let secondTile = tiles.element(boundBy: 1)
+        let secondTile = ordered[1]
         XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
         secondTile.press(forDuration: 1.0)
-        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the long press did not make the bag the first one")
+        XCTAssertTrue(waitForFirstTile(app, named: second), "the long press did not make the bag the first one")
         // The release of the press must not open the bag (wait for a push that would be late).
         Thread.sleep(forTimeInterval: 2)
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the long press opened the bag")
@@ -132,7 +163,7 @@ final class BagOrderUITests: XCTestCase {
 
         // A quick tap still opens the bag.
         UITestKit.scrollToTop(app, until: tiles.firstMatch)
-        let firstTile = tiles.element(boundBy: 0)
+        let firstTile = tilesInOrder(app)[0]
         XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
         firstTile.tap()
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap did not open the bag")
@@ -146,12 +177,15 @@ final class BagOrderUITests: XCTestCase {
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
-        let second = name(tiles.element(boundBy: 1).label)
-        let secondTile = tiles.element(boundBy: 1)
+        printTiles(app)
+        let ordered = tilesInOrder(app)
+        XCTAssertEqual(ordered.count, 2)
+        let second = name(ordered[1].label)
+        let secondTile = ordered[1]
         XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
         secondTile.press(forDuration: 3.0)
         Thread.sleep(forTimeInterval: 2)
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "a long hold opened the bag")
-        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the long hold did not make the bag the first one")
+        XCTAssertTrue(waitForFirstTile(app, named: second), "the long hold did not make the bag the first one")
     }
 }

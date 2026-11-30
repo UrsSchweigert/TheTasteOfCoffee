@@ -92,15 +92,19 @@ final class HomeScreenUITests: XCTestCase {
                 break
             }
             let next = app.buttons["home-carousel-next"]
-            XCTAssertTrue(next.isEnabled, "the next arrow stops before the last page: \(pages.value as? String ?? "none")")
+            let before = pages.value as? String ?? ""
+            XCTAssertTrue(next.isEnabled, "the next arrow stops before the last page: \(before)")
             next.tap()
-            let moved = expectation(for: NSPredicate(format: "value != %@", pages.value as? String ?? ""), evaluatedWith: pages)
-            XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 10), .completed, "the next arrow did not move the page")
+            let moved = expectation(for: NSPredicate(format: "value != %@", before), evaluatedWith: pages)
+            XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 10), .completed, "the next arrow did not move the page from \(before)")
+            print("PAGES", before, "->", pages.value as? String ?? "none")
         }
         let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
         XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "the arrows did not reach the last tile: \(pages.value as? String ?? "none")")
         // Two pages: the last page shows the second bag only (the first one is on the page before).
-        let last = bags.element(boundBy: total - 2)
+        // Ordered by position (the query's order is not the visual one).
+        let visible = bags.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+        let last = try XCTUnwrap(visible.last, "no bag tile on the last page")
         XCTAssertTrue(last.isHittable, "the last bag is in view")
         // At the leading side of the shelf (the margin before the first tile, the list's margin and a
         // tolerance), which is what the selection reports: in the left third of the window.
