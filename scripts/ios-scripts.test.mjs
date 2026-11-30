@@ -3039,8 +3039,8 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   const value = (key, lang) => catalog[key].localizations[lang].stringUnit.value;
   assert.equal(value('shelf.header', 'de'), 'Deine Packungen');
   assert.equal(value('shelf.header', 'en'), 'Your bags');
-  assert.equal(value('home.photos.header', 'de'), 'Deine Cup Shots');
-  assert.equal(value('home.photos.header', 'en'), 'Your Cup Shots');
+  assert.equal(value('home.photos.header', 'de'), 'Deine Brew Shots');
+  assert.equal(value('home.photos.header', 'en'), 'Your Brew Shots');
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
   assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)\s*\n\s*\.layoutPriority\(singleLine \? 1 : 0\)/);

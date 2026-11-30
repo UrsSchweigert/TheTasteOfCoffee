@@ -153,7 +153,7 @@ struct HomeActionsView: View {
 
 /// The strip of the last brew photos (M2-T55, M2-T59): up to four tiles, newest first, nothing
 /// when there are none. It is part of the title screen's list, at the bottom of it, under the
-/// header "Your Cup Shots" (`HomePhotosHeader`): nothing floats over the cards. Each tile is a card
+/// header "Your Brew Shots" (`HomePhotosHeader`): nothing floats over the cards. Each tile is a card
 /// with the thumbnail and a short caption under it, the method and the day (`Tile.caption`, from
 /// the gallery's label). A tile is an ordinary `NavigationLink` to the viewer's value route
 /// (`BrewPhotoRoute`, registered at the stack root like the gallery's own cells), in a horizontal
@@ -230,7 +230,7 @@ struct HomeRecentPhotoRow: View {
     }
 }
 
-/// The header of the photo section: "Your Cup Shots" with the link to the gallery on the right
+/// The header of the photo section: "Your Brew Shots" with the link to the gallery on the right
 /// (`shelf-photo-gallery`, the way to the gallery now that the toolbar button is gone). The link is
 /// a button that calls `openGallery` (`ShelfScreen` pushes the gallery's value route onto the root
 /// path), so it is a button of its own in the header row and not a link that would make the row the
