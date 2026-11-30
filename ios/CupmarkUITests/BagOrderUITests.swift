@@ -94,20 +94,41 @@ final class BagOrderUITests: XCTestCase {
         let tile = tiles.element(boundBy: 0)
         XCTAssertTrue(UITestKit.scrollUntilHittable(tile, in: app), "the first bag is not in reach")
         let moveDown = labelled("Move down", in: app)
-        for _ in 0..<3 where !moveDown.exists {
-            if !tile.isHittable {
-                // A menu or a lift that did not finish presenting: tap near the bottom to dismiss it.
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
-                _ = UITestKit.scrollUntilHittable(tile, in: app)
+        let moveUp = labelled("Move up", in: app)
+        // A tile's element frame can be wider than its card and start off screen (run 46383477067:
+        // {{-35.1, 101}, {463.3, 174.9}}), so its normalized centre lay on the other bag. Press points
+        // on the visible part of the first tile, left to right, right of the scan tile; the menu says
+        // which bag was pressed: the first has "Move down" and no "Move up".
+        let window = app.windows.firstMatch.frame
+        let scan = UITestKit.element("shelf-scan", in: app)
+        let frame = tile.frame
+        let left = max(frame.minX, window.minX, scan.exists ? scan.frame.maxX : window.minX) + 30
+        let right = min(frame.maxX, window.maxX) - 10
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        var x = left
+        var pressed: [CGFloat] = []
+        while x <= right, !moveDown.exists {
+            // The frame again: a status-bar tap may have scrolled the list.
+            origin.withOffset(CGVector(dx: x, dy: tile.frame.midY)).press(forDuration: 1.2)
+            pressed.append(x)
+            _ = moveDown.waitForExistence(timeout: 4)
+            if moveUp.exists {
+                // The press landed on the other bag: stop, the diagnostics below say where.
+                break
             }
-            tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
-            _ = moveDown.waitForExistence(timeout: 5)
+            if !moveDown.exists {
+                // No menu, or one that did not finish presenting: tap the status bar to dismiss it.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.02)).tap()
+            }
+            x += 40
         }
-        if !moveDown.exists {
-            attachDiagnostics(app, "missing: Move down in the context menu")
+        if !moveDown.exists || moveUp.exists {
+            let frames = tiles.allElementsBoundByIndex.map { "\($0.label): \($0.frame)" }.joined(separator: "; ")
+            print("bag tiles: \(frames); scan: \(scan.frame); window: \(window); pressed x: \(pressed)")
+            attachDiagnostics(app, "context menu: tiles \(frames); pressed x \(pressed)")
         }
-        XCTAssertTrue(moveDown.exists, "the bag has no Move down in its menu")
-        XCTAssertFalse(labelled("Move up", in: app).exists, "the first bag cannot move up")
+        XCTAssertTrue(moveDown.exists, "the first bag has no Move down in its menu")
+        XCTAssertFalse(moveUp.exists, "the menu is not the first bag's: it offers Move up")
         moveDown.tap()
 
         // The other bag is first in the scene now, and Add Brew opens with it.
@@ -161,6 +182,7 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(row, in: app), "the moved bag's card is not in reach")
         row.tap()
         tapOrderButton("shelf-entry-move-up", in: app)
+        UITestKit.scrollToTop(app, until: tiles.firstMatch)
         XCTAssertTrue(waitFor("label BEGINSWITH %@", first, on: tiles.element(boundBy: 0), timeout: 15), "the bag did not come back to the front")
         let afterUp = bagAddBrewOpensWith(app)
         XCTAssertTrue(afterUp.contains(first), "Add Brew opens with the first bag again: \(afterUp) vs \(first)")
