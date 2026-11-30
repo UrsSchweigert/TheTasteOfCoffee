@@ -128,7 +128,7 @@ struct ShelfEntryEditorScreen: View {
                 .surfaceRow()
             }
         }
-        .formBackground()
+        .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -190,7 +190,7 @@ struct ShelfEntryEditorScreen: View {
             if model.lockReason != nil {
                 Text(L10n.shelfEntryLockedReason)
                     .accessibilityIdentifier("shelf-entry-locked-reason")
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()
@@ -239,7 +239,7 @@ struct ShelfEntryEditorScreen: View {
         } footer: {
             if model.isAdding {
                 Text(L10n.shelfEntryOfflineNote)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()
@@ -257,7 +257,7 @@ struct ShelfEntryEditorScreen: View {
             .accessibilityIdentifier("shelf-entry-finished")
         } footer: {
             Text(L10n.shelfEntryFinishedFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -274,7 +274,7 @@ struct ShelfEntryEditorScreen: View {
         } footer: {
             if model.lockReason != nil {
                 Text(L10n.shelfEntryLockedReason)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()
@@ -373,7 +373,7 @@ struct ShelfBeanChoiceList: View {
             .accessibilityAddTraits(choice.id == model.beanLocalID ? .isSelected : [])
             .surfaceRow()
         }
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.shelfEntryChooseBeanTitle))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

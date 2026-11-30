@@ -25,17 +25,10 @@ struct ShelfRoot: View {
                     }
                     .id(ObjectIdentifier(store))
                 } else {
-                    ContentUnavailableView {
-                        Label {
-                            Text(L10n.shelfStoreErrorTitle)
-                        } icon: {
-                            Image(systemName: "externaldrive.badge.exclamationmark")
-                                .accessibilityHidden(true)
-                        }
-                    } description: {
+                    // A card on the marble (M2-T79): `ThemeMessageCard` is on the marble itself.
+                    ThemeMessageCard(systemImage: "externaldrive.badge.exclamationmark", title: L10n.shelfStoreErrorTitle) {
                         Text(L10n.shelfStoreErrorMessage)
                     }
-                    .screenBackground()
                 }
             } else {
                 ProgressView()

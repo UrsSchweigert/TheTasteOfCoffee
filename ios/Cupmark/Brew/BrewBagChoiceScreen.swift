@@ -28,7 +28,7 @@ struct BrewBagChoiceScreen: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.brewBagChooseTitle))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

@@ -31,9 +31,13 @@ struct LookupScreen: View {
     private var content: some View {
         switch model.state {
         case .idle, .lookingUp:
+            // A card on the marble (M2-T79): the text is on `Surface`, not on the veins.
             ProgressView {
                 Text(L10n.lookupLookingUp)
             }
+            .themeCardPanel()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .marbleScreen()
         case .bean(let bean):
             BeanDetailView(bean: bean, vocabulary: vocabulary, language: language, loadImage: loadImage)
                 .safeAreaInset(edge: .bottom) {

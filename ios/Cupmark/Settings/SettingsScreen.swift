@@ -47,7 +47,7 @@ struct SettingsScreen: View {
             accountSection
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.settingsTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("settings")
@@ -127,7 +127,7 @@ struct SettingsScreen: View {
             ThemeFormHeader(title: L10n.settingsPrivacyHeader)
         } footer: {
             Text(L10n.settingsConsentFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .cardRow()
     }
@@ -161,7 +161,7 @@ struct SettingsScreen: View {
             ThemeFormHeader(title: L10n.settingsPhotosHeader)
         } footer: {
             Text(footer)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .cardRow()
     }
@@ -226,7 +226,7 @@ struct SettingsScreen: View {
             .accessibilityIdentifier("settings-delete-account")
         } footer: {
             Text(L10n.accountDeletionSettingsFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .cardRow()
     }
@@ -260,7 +260,7 @@ struct SettingsScreen: View {
                 ThemeFormHeader(title: L10n.localDataHeader)
             } footer: {
                 Text(localData.otherAccountCount == 0 ? L10n.localDataNone : L10n.localDataFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
         }

@@ -202,6 +202,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
       // Cream text on the espresso plate over the marble (headers, page dots), and with Reduce
       // Transparency (an opaque plate).
       out.push({ label: `Cream on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      // The footers, notes and plain headers (sectionNotePlate, M2-T79) and the A to Z index are this same plate.
       // The gear at the top right (M2-T60) is the cream icon on the same plate, in a circle, over the marble.
       out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });

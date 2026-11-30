@@ -32,7 +32,7 @@ struct LabelPhotoUploadSection: View {
                 ThemeFormHeader(title: L10n.labelPhotoUploadsHeader)
             } footer: {
                 Text(L10n.labelPhotoUploadsFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .surfaceRow()
             .accessibilityIdentifier("label-photo-uploads")

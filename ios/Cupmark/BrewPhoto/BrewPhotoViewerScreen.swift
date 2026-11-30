@@ -5,7 +5,7 @@ import SwiftUI
 /// photo as large as the screen, the brew's key details, links to the brew, its bag and a
 /// recipe, and delete. Registered at the stack root with the other routes (`ShelfScreen`).
 ///
-/// - M2-T56c: a list of cards on `listBackground()`: the photo, the details and each link a card of
+/// - M2-T56c: a list of cards on the marble (`marbleScreen()`): the photo, the details and each link a card of
 ///   its own (`cardRow()`, headers in the shared style); delete stays a destructive button with its
 ///   confirmation.
 /// - A list, so everything scrolls and the details wrap at the largest text size. Nothing
@@ -55,7 +55,7 @@ struct BrewPhotoViewerScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
@@ -152,7 +152,7 @@ struct BrewPhotoViewerScreen: View {
         } footer: {
             if content.shelfEntryID == nil && content.recipeID == nil {
                 Text(L10n.viewerLinksFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .cardRow()
@@ -167,7 +167,7 @@ struct BrewPhotoViewerScreen: View {
             } footer: {
                 if content.recipeID == nil {
                     Text(L10n.viewerLinksFooter)
-                        .secondaryText()
+                        .sectionNotePlate()
                 }
             }
             .cardRow()
@@ -182,7 +182,7 @@ struct BrewPhotoViewerScreen: View {
                 .accessibilityIdentifier("viewer-link-recipe")
             } footer: {
                 Text(L10n.viewerLinksFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
         }

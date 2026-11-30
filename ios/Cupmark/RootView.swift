@@ -78,11 +78,11 @@ struct RootView: View {
                     }
                 } header: {
                     Text(L10n.rootMethodsHeader)
-                        .secondaryText()
+                        .sectionNotePlate()
                 }
                 .surfaceRow()
             }
-            .listBackground()
+            .marbleScreen()
         case .failed:
             ThemeMessageCard(systemImage: "exclamationmark.triangle", title: L10n.rootVocabularyErrorTitle) {
                 Text(L10n.rootVocabularyErrorMessage)

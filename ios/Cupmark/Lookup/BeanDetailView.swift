@@ -89,7 +89,7 @@ struct BeanDetailView: View {
                 labelPhotos
             }
         }
-        .listBackground()
+        .marbleScreen()
         .accessibilityIdentifier("bean-detail")
     }
 

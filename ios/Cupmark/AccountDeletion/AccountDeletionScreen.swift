@@ -38,7 +38,7 @@ struct AccountDeletionScreen: View {
                 ThemeFormHeader(title: L10n.accountDeletionWhatHeader)
             } footer: {
                 Text(L10n.accountDeletionWhatFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
             Section {
@@ -61,12 +61,12 @@ struct AccountDeletionScreen: View {
                 }
             } footer: {
                 Text(L10n.accountDeletionExportHint)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.accountDeletionTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("account-deletion")
@@ -122,11 +122,14 @@ struct AccountDeletionProgressView: View {
                     .accessibilityAddTraits(.isHeader)
                 status
             }
+            // A card on the marble (M2-T79): the text is on `Surface`, never on the veins.
+            .padding(ThemeBlockMetrics.cardPadding)
+            .themeCard()
             .padding(24)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
-        .screenBackground()
+        .marbleScreen()
         .accessibilityIdentifier("account-deletion-progress")
     }
 

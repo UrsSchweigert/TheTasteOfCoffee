@@ -1488,9 +1488,9 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: todo
+- status: in-progress (parent, never taken by /next-task; M2-T79a in code, M2-T79b and M2-T79c todo; done when all three are done)
 - owner: ios-engineer
-- depends: M2-T63
+- depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
 - note: M2-T56a/b/c built the shared blocks and put cards, pills, headers and the bean glyph on the other screens, but kept forms and long lists on the plain `FormBackground`/`ListBackground` colours ("the marble goes behind the screen, not behind dense text", `docs/design/title-screen-look.md`). In code `marbleBackground()` is used only by the title screen, so the owner sees no marble, no brown and little iconography anywhere else. The owner's feedback overrides that rule: every screen gets the marble and the title screen's brown look. The decision costs nothing in the cloud (lead, ADR 0014; record it in a short ADR that supersedes the "forms stay plain" rule).
 - acceptance:
@@ -1498,6 +1498,36 @@ Planning notes (planned 2026-11-25):
   - The brown palette and the title screen's iconography reach every screen: navigation bars, section headers, rows, toggles, pickers and buttons use the same espresso/cream/amber tokens and the `Theme.Art` icons (bean glyph, gear and the pill art) where the title screen has an equivalent; no screen keeps the system's plain white or grey grouped look. Dynamic Type, VoiceOver order and labels, 44-point targets and every accessibility identifier stay.
   - The list of screens is checked against the code by a test (no screen file is left on `formBackground()` or `listBackground()` without a recorded reason) and the screenshots of every screen are attached to the pull request.
   - Split into at most three serialized pull requests (one macOS run each), screens grouped as in M2-T56a/b/c; each sub-task `needs-mac-verification`, then the owner's device check.
+- sub-tasks: M2-T79a (shared modifiers, every screen inherits the marble), M2-T79b (account-side screens and iconography), M2-T79c (brew-side screens and iconography, screenshots, device check). Serialized, one macOS run each; ADR 0042. Take the sub-tasks, not this parent.
+
+### M2-T79a Marble: shared modifiers and the screens that inherit them
+- status: needs-mac-verification (in code on 2026-11-30)
+- owner: ios-engineer
+- depends: M2-T63
+- implements: M2-T79 (ADR 0042)
+- acceptance:
+  - ADR 0042 and the design note; `marbleScreen()` is the only screen background modifier (`formBackground()`, `listBackground()`, `screenBackground()` removed) and every screen file inherits it: sign in, onboarding, scanner states, lookup, confirm, bean detail, bean entry and pick lists, bag screen, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, statistics, settings, export, account deletion, sync issues, not configured and error states.
+  - Footers and plain headers are `sectionNotePlate()`; the A to Z index sits on a plate; no text on bare marble.
+  - The guard test lists every screen file and fails on a plain background or a missing marble without a recorded reason; the colour checks pass; identifiers unchanged. `needs-mac-verification` until the `ios` job passes.
+
+### M2-T79b Marble: account-side and entry screens, icons and brown
+- status: todo
+- owner: ios-engineer
+- depends: M2-T79a
+- implements: M2-T79 (owner feedback of 2026-11-30)
+- acceptance:
+  - Settings, Statistics, Export, Account deletion (list and progress), Sync issues, Onboarding and Sign in use the `Theme.Art` icons instead of SF Symbols where the set has one, the amber bean glyph in headers, dark and amber pills for main actions, and toggles and pickers in the espresso/amber tokens; no plain white or grey grouped look remains.
+  - Every new pairing is in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (4.5:1, both appearances); Dynamic Type, VoiceOver and 44-point targets hold; identifiers unchanged.
+  - Screenshots of each of these screens are attached to the pull request. `needs-mac-verification`.
+
+### M2-T79c Marble: brew-side screens, icons, screenshots and the device check
+- status: todo
+- owner: ios-engineer
+- depends: M2-T79b
+- implements: M2-T79 (owner feedback of 2026-11-30)
+- acceptance:
+  - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b.
+  - Screenshots of every screen of the app (T79b and T79c) are attached; the pairing checks pass; identifiers unchanged. `needs-mac-verification`, then the owner's device check.
 
 ## M3 Aggregation
 

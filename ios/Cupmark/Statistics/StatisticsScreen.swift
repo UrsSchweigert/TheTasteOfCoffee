@@ -65,10 +65,11 @@ struct StatisticsScreen: View {
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.statisticsLoading))
+                    .cardRow()
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.statisticsTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("statistics")
@@ -128,7 +129,7 @@ struct StatisticsScreen: View {
             ThemeFormHeader(title: L10n.statisticsWeeksHeader)
         } footer: {
             Text(verbatim: L10n.statisticsWeeksFooter(weeks: StatisticsRules.weekCount.formatted()))
-                .secondaryText()
+                .sectionNotePlate()
         }
         .cardRow()
     }
@@ -153,7 +154,7 @@ struct StatisticsScreen: View {
         } footer: {
             if statistics.hasRatedBrews {
                 Text(L10n.statisticsTasteProfileFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .cardRow()
@@ -202,7 +203,7 @@ struct StatisticsScreen: View {
         } footer: {
             if !statistics.topFlavourNotes.isEmpty {
                 Text(L10n.statisticsNotesFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .cardRow()
@@ -234,7 +235,7 @@ struct StatisticsScreen: View {
         } footer: {
             if statistics.hasRatedBrews {
                 Text(verbatim: L10n.statisticsBestFooter(brews: StatisticsRules.minimumRatedBrews.formatted()))
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .cardRow()
@@ -264,7 +265,7 @@ struct StatisticsScreen: View {
         } footer: {
             if statistics.buyAgain != nil {
                 Text(L10n.statisticsBuyAgainFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .cardRow()

@@ -106,7 +106,7 @@ struct BrewListScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .confirmationDialog(
             L10n.brewListDeleteConfirmTitle,
             isPresented: Binding(

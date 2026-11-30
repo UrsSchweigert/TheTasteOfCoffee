@@ -58,7 +58,7 @@ struct SyncIssuesScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.syncIssuesTitle))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(

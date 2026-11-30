@@ -62,10 +62,10 @@ struct CoffeeAveragesSection: View {
         } footer: {
             if !averages.isEmpty, shown.ratedBrews == 1 {
                 Text(L10n.coffeeAveragesFooterSingle)
-                    .secondaryText()
+                    .sectionNotePlate()
             } else if !averages.isEmpty {
                 Text(L10n.coffeeAveragesFooterMany)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()
