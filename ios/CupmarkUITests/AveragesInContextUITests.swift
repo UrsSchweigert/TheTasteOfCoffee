@@ -142,65 +142,6 @@ final class AveragesInContextUITests: XCTestCase {
         XCTAssertTrue(count.exists && count.isHittable, "the tap did not scroll to the averages")
     }
 
-    // MARK: - The brew list
-
-    @MainActor
-    func testRatedBrewRowsShowTheirOverallAndTheCoffeesAverageAndUnratedRowsNeither() throws {
-        let app = launch("shelf")
-        let rows = app.buttons.matching(identifier: "shelf-entry-row")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        var opened = false
-        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
-        for index in 0..<rows.count {
-            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
-            rows.element(boundBy: index).tap()
-            XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
-            if element("coffee-summary", in: app).exists {
-                opened = true
-                break
-            }
-            app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "back did not show the shelf")
-        }
-        guard opened else {
-            attachDiagnostics(app, "no bag with brews")
-            XCTFail("no bag of the fixture has brews")
-            return
-        }
-        element("shelf-entry-brews", in: app).tap()
-
-        let list = app.buttons.matching(identifier: "brew-list-row")
-        if !list.firstMatch.waitForExistence(timeout: 15) {
-            attachDiagnostics(app, "missing: the brew list rows")
-        }
-        XCTAssertTrue(list.firstMatch.exists, "the brew list shows no rows")
-        // Three rated brews and one unrated: read each row's label.
-        var rated = 0
-        var unrated = 0
-        for index in 0..<list.count {
-            let label = list.element(boundBy: index).label
-            if label.contains("Overall") {
-                rated += 1
-                XCTAssertNotNil(
-                    label.range(of: #"Overall \d+(\.\d)?"#, options: .regularExpression),
-                    "a rated row has its own overall: \(label)"
-                )
-                XCTAssertNotNil(
-                    label.range(of: #"Coffee average \d+(\.\d)?"#, options: .regularExpression),
-                    "a rated row has the coffee's average: \(label)"
-                )
-            } else {
-                unrated += 1
-                XCTAssertFalse(label.contains("Coffee average"), "an unrated row shows an average: \(label)")
-            }
-        }
-        if rated != 3 || unrated != 1 {
-            attachDiagnostics(app, "rows: rated \(rated), unrated \(unrated)")
-        }
-        XCTAssertEqual(rated, 3, "three rated rows")
-        XCTAssertEqual(unrated, 1, "one unrated row")
-    }
-
     // MARK: - Deleting a brew (M2-T57)
 
     /// Opens the brew list of the fixture's first bag with brews (four brews) and returns the rows.
@@ -317,6 +258,33 @@ final class AveragesInContextUITests: XCTestCase {
             return
         }
         XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "the fixture bag has four brews, found \(list.count)")
+
+        // The row labels (M2-T63: this was its own test and launch): three rated brews and one
+        // unrated; read each row's label before anything is deleted.
+        var rated = 0
+        var unrated = 0
+        for index in 0..<list.count {
+            let label = list.element(boundBy: index).label
+            if label.contains("Overall") {
+                rated += 1
+                XCTAssertNotNil(
+                    label.range(of: #"Overall \d+(\.\d)?"#, options: .regularExpression),
+                    "a rated row has its own overall: \(label)"
+                )
+                XCTAssertNotNil(
+                    label.range(of: #"Coffee average \d+(\.\d)?"#, options: .regularExpression),
+                    "a rated row has the coffee's average: \(label)"
+                )
+            } else {
+                unrated += 1
+                XCTAssertFalse(label.contains("Coffee average"), "an unrated row shows an average: \(label)")
+            }
+        }
+        if rated != 3 || unrated != 1 {
+            attachDiagnostics(app, "rows: rated \(rated), unrated \(unrated)")
+        }
+        XCTAssertEqual(rated, 3, "three rated rows")
+        XCTAssertEqual(unrated, 1, "one unrated row")
 
         // The trailing swipe shows a destructive Delete Brew; a tap that does not land is retried.
         func swipeToDelete() -> Bool {

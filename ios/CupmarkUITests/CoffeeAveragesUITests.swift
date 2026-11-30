@@ -86,9 +86,23 @@ final class CoffeeAveragesUITests: XCTestCase {
         return nil
     }
 
+    /// One launch for both bags (M2-T63; two launches before): the bag with rated brews, back to
+    /// the shelf, then the bag without. Each part keeps its assertions; a failure stops the rest.
     @MainActor
-    func testABagWithRatedBrewsShowsTheDimensionRowsAndTheCount() throws {
+    func testTheRatedBagShowsTheDimensionRowsAndTheCountAndTheEmptyBagShowsTheEmptyState() throws {
         let app = launchShelf()
+        try XCTContext.runActivity(named: "a bag with rated brews: the dimension rows and the count") { _ in
+            try checkRatedBag(app)
+        }
+        // Back to the shelf, where the next bag is opened.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTContext.runActivity(named: "a bag without rated brews: the empty state and no values") { _ in
+            checkEmptyBag(app)
+        }
+    }
+
+    @MainActor
+    private func checkRatedBag(_ app: XCUIApplication) throws {
         guard let count = openBag(showing: "coffee-averages-count", in: app) else {
             return
         }
@@ -131,8 +145,7 @@ final class CoffeeAveragesUITests: XCTestCase {
     }
 
     @MainActor
-    func testABagWithoutRatedBrewsShowsTheEmptyStateAndNoValues() throws {
-        let app = launchShelf()
+    private func checkEmptyBag(_ app: XCUIApplication) {
         guard let empty = openBag(showing: "coffee-averages-empty", in: app) else {
             return
         }

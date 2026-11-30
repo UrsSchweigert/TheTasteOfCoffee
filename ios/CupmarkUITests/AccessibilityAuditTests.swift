@@ -298,11 +298,6 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     }
 
     @MainActor
-    func testShelfAppears() throws {
-        appears(.shelf) { app in app.buttons["shelf-scan"] }
-    }
-
-    @MainActor
     func testScannerFallbackAppears() throws {
         appears(.scannerFallback) { app in app.buttons["scanner-pick-list"] }
     }
@@ -310,16 +305,6 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testLookupResultAppears() throws {
         appears(.lookupResult) { app in app.buttons["add-to-shelf"] }
-    }
-
-    @MainActor
-    func testPickListEntryAppears() throws {
-        appears(.beanEntry) { app in app.buttons["bean-entry-save"] }
-    }
-
-    @MainActor
-    func testBrewFormAppears() throws {
-        appears(.brewForm) { app in app.buttons["brew-save"] }
     }
 
     @MainActor
@@ -331,11 +316,6 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         try scrollUntilHittable(start, in: app)
         start.tap()
         XCTAssertTrue(app.buttons["brew-timer-stop"].waitForExistence(timeout: 5), "the timer did not start")
-    }
-
-    @MainActor
-    func testRatingAppears() throws {
-        appears(.rating) { app in app.buttons["rating-save"] }
     }
 
     @MainActor
@@ -362,6 +342,8 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         let app = launch(.shelf, size: .standard)
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15), "shelf did not appear")
         // The fixture's first bag has the brews; try each bag until one lists a brew.
         var opened = false
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
@@ -396,7 +378,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testARatingScoreHasALabelAndAValueOnItsScale() throws {
         let app = launch(.rating, size: .standard)
-        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "rating did not appear")
         let slider = app.sliders.firstMatch
         try scrollUntilHittable(slider, in: app)
         XCTAssertFalse(slider.label.isEmpty, "the score has no VoiceOver label")
@@ -414,7 +396,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testABrewStepperHasALabelAndAValueAndIncrements() throws {
         let app = launch(.brewForm, size: .standard)
-        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "brewForm did not appear")
         let stepper = app.steppers.firstMatch
         XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the stepper is not on the screen")
         // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
@@ -435,7 +417,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testAPickListHasALabelAndAValue() throws {
         let app = launch(.beanEntry, size: .standard)
-        XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 15), "beanEntry did not appear")
         let origin = app.buttons["bean-entry-origin"]
         try scrollUntilHittable(origin, in: app)
         XCTAssertEqual(origin.label, "Origin")
