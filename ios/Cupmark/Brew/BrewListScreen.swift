@@ -64,6 +64,7 @@ struct BrewListScreen: View {
                                     Label {
                                         Text(L10n.brewListSaveAsRecipe)
                                     } icon: {
+                                        // Swipe actions draw only a system image (M2-T80: a picture of the art set is not resized there).
                                         Image(systemName: "bookmark")
                                     }
                                 }
@@ -165,7 +166,7 @@ struct BrewListRowView: View {
             Label {
                 Text(row.isRated ? L10n.brewListRated : L10n.brewListNotRated)
             } icon: {
-                Image(systemName: row.isRated ? "star.fill" : "star")
+                ThemeGlyph(row.isRated ? Theme.Art.iconStarFill : Theme.Art.iconStar)
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -177,7 +178,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.brewListIsRecipe)
                 } icon: {
-                    Image(systemName: "bookmark.fill")
+                    ThemeGlyph(Theme.Art.iconBookmarkFill)
                         .accessibilityHidden(true)
                 }
                 .font(.subheadline)
@@ -187,7 +188,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.shelfRowIssue)
                 } icon: {
-                    Image(systemName: "exclamationmark.icloud")
+                    ThemeGlyph(Theme.Art.iconCloudIssue)
                         .foregroundStyle(Theme.errorText)
                         .accessibilityHidden(true)
                 }

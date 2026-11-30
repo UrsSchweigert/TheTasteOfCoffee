@@ -102,7 +102,7 @@ struct ScannerScreen: View {
         Button {
             onPickListEntry()
         } label: {
-            ThemePillLabel(kind: .dark, systemImage: "list.bullet", title: L10n.scannerPickListEntry)
+            ThemePillLabel(kind: .dark, icon: Theme.Art.iconList, title: L10n.scannerPickListEntry)
         }
         .buttonStyle(.titlePill(.dark))
         .accessibilityIdentifier("scanner-pick-list")

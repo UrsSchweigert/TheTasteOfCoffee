@@ -110,7 +110,7 @@ struct ShelfScreen: View {
                             Label {
                                 Text(L10n.syncIssuesTitle)
                             } icon: {
-                                Image(systemName: "exclamationmark.icloud")
+                                ThemeGlyph(Theme.Art.iconCloudIssue)
                                     .accessibilityHidden(true)
                             }
                         }

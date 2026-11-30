@@ -74,7 +74,7 @@ struct LabelPhotoSection: View {
                 Label {
                     Text(L10n.labelPhotoRemove)
                 } icon: {
-                    Image(systemName: "trash")
+                    ThemeGlyph(Theme.Art.iconTrash)
                         .accessibilityHidden(true)
                 }
             }
@@ -88,7 +88,7 @@ struct LabelPhotoSection: View {
                         .font(.footnote)
                 }
             } icon: {
-                Image(systemName: "exclamationmark.triangle")
+                ThemeGlyph(Theme.Art.iconWarning)
                     .accessibilityHidden(true)
             }
             .accessibilityElement(children: .combine)

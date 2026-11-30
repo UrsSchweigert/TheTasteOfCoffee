@@ -128,17 +128,34 @@ final class ThemeBlocksTests: XCTestCase {
         _ = ThemeMessageCard(icon: Theme.Art.iconScan, title: L10n.scannerScannedTitle) {
             Text(L10n.scannerHint)
         }
-        _ = ThemeMessageCard(symbol: .system("hourglass"), title: L10n.lookupLimitTitle) {
+        _ = ThemeMessageCard(symbol: .art(Theme.Art.iconHourglass), title: L10n.lookupLimitTitle) {
             Text(L10n.lookupLimitMessage)
         } actions: {
             EmptyView()
         }
         XCTAssertEqual(LookupFallbackView.symbol(for: .noProduct), .art(Theme.Art.iconBeanAmber))
-        XCTAssertEqual(LookupFallbackView.symbol(for: .failed), .system("exclamationmark.triangle"))
-        _ = ThemePillLabel(kind: .amber, systemImage: "play.fill", title: L10n.brewTimerStart)
+        XCTAssertEqual(LookupFallbackView.symbol(for: .failed), .art(Theme.Art.iconWarning))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .rejected), .art(Theme.Art.iconHand))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .limitReached), .art(Theme.Art.iconHourglass))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .unavailable), .art(Theme.Art.iconCloudSlash))
+        _ = ThemePillLabel(kind: .amber, icon: Theme.Art.iconPlay, title: L10n.brewTimerStart)
+        _ = ThemePillLabel(kind: .dark, systemImage: "arrow.uturn.backward", title: L10n.brewTimerReset)
         _ = ThemePillLabel(kind: .dark, icon: Theme.Art.iconAddBrew, title: L10n.brewStart)
         Theme.applyControlAppearance()
         Theme.applyControlAppearance()
+    }
+
+    /// The function icons of M2-T80 build as glyphs at the default size and at a large one, and each has its name.
+    func testTheFunctionIconGlyphsBuild() {
+        XCTAssertEqual(Theme.Art.functionIcons.count, 21)
+        XCTAssertEqual(Set(Theme.Art.functionIcons).count, 21, "a function icon is listed twice")
+        for name in Theme.Art.functionIcons {
+            XCTAssertTrue(name.hasPrefix("Icon"), name)
+            _ = ThemeGlyph(name)
+            _ = ThemeGlyph(name, side: 36, relativeTo: .title)
+        }
+        XCTAssertEqual(Theme.Art.iconTrash, "IconTrash")
+        XCTAssertEqual(Theme.Art.iconStarFill, "IconStarFill")
     }
 
     /// The summary card and the chips build at every size, with and without a roast date or averages.

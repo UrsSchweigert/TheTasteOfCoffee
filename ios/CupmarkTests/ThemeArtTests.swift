@@ -13,7 +13,7 @@ final class ThemeArtTests: XCTestCase {
     }
 
     func testEveryNamedImageSetLoadsAtItsSize() throws {
-        XCTAssertEqual(Theme.Art.sizes.count, 19)
+        XCTAssertEqual(Theme.Art.sizes.count, 19 + 21, "the title screen set and the 21 function icons of M2-T80")
         XCTAssertEqual(Set(Theme.Art.sizes.map(\.name)).count, Theme.Art.sizes.count, "a name is listed twice")
         for entry in Theme.Art.sizes {
             let size = try pixelSize(entry.name)

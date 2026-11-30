@@ -116,7 +116,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsConsentSaveFailed)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -150,7 +150,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsPhotoBackupApplyFailed)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -173,7 +173,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.exportTitle)
                 } icon: {
-                    Image(systemName: "square.and.arrow.up")
+                    ThemeGlyph(Theme.Art.iconShare)
                         .accessibilityHidden(true)
                 }
             }
@@ -194,7 +194,7 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.accountSignOut)
                     } icon: {
-                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                        ThemeGlyph(Theme.Art.iconSignOut)
                             .accessibilityHidden(true)
                     }
                 }
@@ -216,7 +216,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.accountDeletionTitle)
                 } icon: {
-                    Image(systemName: "person.crop.circle.badge.xmark")
+                    ThemeGlyph(Theme.Art.iconDeleteAccount)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(.red)
@@ -240,7 +240,7 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.localDataRemove)
                     } icon: {
-                        Image(systemName: "trash")
+                        ThemeGlyph(Theme.Art.iconTrash)
                             .accessibilityHidden(true)
                     }
                 }
