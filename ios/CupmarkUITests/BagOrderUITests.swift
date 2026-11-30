@@ -96,6 +96,8 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(afterDown.contains(second), "Add Brew opens with the other bag: \(afterDown) vs \(second)")
 
         // The same bag, now second: its card in the shelf list (whose order does not change), then Move up.
+        // The card is in "Your bags", which starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let row = app.buttons.matching(identifier: "shelf-entry-row").matching(NSPredicate(format: "label CONTAINS %@", first)).firstMatch
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(row, in: app), "the moved bag's card is not in reach")
         row.tap()

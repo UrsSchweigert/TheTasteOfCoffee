@@ -99,6 +99,8 @@ final class AveragesInContextUITests: XCTestCase {
         let app = launch("shelf")
         // The first bag is the one with rated brews. Open the bags in order; the one without
         // brews has no summary (the empty state of M2-T44 stays below, not here).
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         var summary: XCUIElement?
@@ -147,6 +149,8 @@ final class AveragesInContextUITests: XCTestCase {
     /// Opens the brew list of the fixture's first bag with brews (four brews) and returns the rows.
     @MainActor
     private func openBrewList(_ app: XCUIApplication) -> XCUIElementQuery? {
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")

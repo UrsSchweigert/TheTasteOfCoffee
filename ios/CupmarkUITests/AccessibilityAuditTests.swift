@@ -103,7 +103,8 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
 
     @MainActor
     func testShelfPassesTheAudit() throws {
-        try auditAtBothSizes(.shelf) { app in app.buttons["shelf-scan"] }
+        // The bag cards are audited too: "Your bags" starts collapsed (M2-T82).
+        try auditAtBothSizes(.shelf, prepare: { app in _ = UITestKit.expandBags(in: app) }) { app in app.buttons["shelf-scan"] }
     }
 
     @MainActor
@@ -340,6 +341,8 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testBackFromARatingShowsTheBrewList() throws {
         let app = launch(.shelf, size: .standard)
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there.

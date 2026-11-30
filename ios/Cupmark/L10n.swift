@@ -123,6 +123,10 @@ enum L10n {
     static var shelfEmpty: LocalizedStringKey { "shelf.empty" }
     // A bag can be finished (M2-T68, ADR 0038).
     static var shelfFinishedHeader: LocalizedStringKey { "shelf.finished.header" }
+    // The collapsible groups of the title screen (M2-T82).
+    static var shelfSectionExpanded: LocalizedStringKey { "shelf.section.expanded" }
+    static var shelfSectionCollapsed: LocalizedStringKey { "shelf.section.collapsed" }
+    static var shelfSectionHint: LocalizedStringKey { "shelf.section.hint" }
     static var shelfEntryFinished: LocalizedStringKey { "shelf.entry.finished" }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
     static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }

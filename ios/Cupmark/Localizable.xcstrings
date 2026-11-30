@@ -6986,19 +6986,73 @@
       }
     },
     "shelf.header" : {
-      "comment" : "Header of the shelf list on the main screen.",
+      "comment" : "Header of the collapsible bag section on the title screen.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Regal"
+            "value" : "Deine Packungen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your shelf"
+            "value" : "Your bags"
+          }
+        }
+      }
+    },
+    "shelf.section.expanded" : {
+      "comment" : "VoiceOver value of a collapsible title-screen group that is open.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeklappt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        }
+      }
+    },
+    "shelf.section.collapsed" : {
+      "comment" : "VoiceOver value of a collapsible title-screen group that is closed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingeklappt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        }
+      }
+    },
+    "shelf.section.hint" : {
+      "comment" : "VoiceOver hint of a collapsible title-screen group header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die Liste oder blendet sie aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows or hides the list."
           }
         }
       }
@@ -9416,19 +9470,19 @@
       }
     },
     "home.photos.header" : {
-      "comment" : "Header of the last-photos section at the bottom of the title screen.",
+      "comment" : "Header of the cups (photos) section at the bottom of the title screen.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzte Fotos"
+            "value" : "Deine Tassen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Latest photos"
+            "value" : "Your cups"
           }
         }
       }

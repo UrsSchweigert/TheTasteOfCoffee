@@ -20,8 +20,34 @@ final class HomeScreenUITests: XCTestCase {
         // second bag) keep the arrows and dots on this shelf; tiles of another page are hidden
         // from the accessibility tree.
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "2"])
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         return app
+    }
+
+    /// M2-T82: "Your bags" starts collapsed (the header says so, the bag cards are not built), the header is a
+    /// 44-point button that opens and closes the group, and the carousel above it does not change. One launch.
+    @MainActor
+    func testYourBagsStartsCollapsedAndTheHeaderOpensAndClosesIt() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        let header = app.buttons["shelf-bags-header"]
+        XCTAssertTrue(header.waitForExistence(timeout: 30), "the bag section header did not appear")
+        XCTAssertEqual(header.label, "Your bags")
+        XCTAssertEqual(header.value as? String, "Collapsed", "collapsed by default")
+        XCTAssertGreaterThanOrEqual(header.frame.height, Self.minimumTarget)
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertEqual(rows.count, 0, "no bag card while the group is collapsed")
+        XCTAssertTrue(app.buttons.matching(identifier: "home-bag-tile").firstMatch.exists, "the carousel is not part of the group")
+
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "the header did not come into view")
+        header.tap()
+        XCTAssertEqual(header.value as? String, "Expanded")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "the bag cards did not appear")
+
+        header.tap()
+        XCTAssertEqual(header.value as? String, "Collapsed")
+        let gone = expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the bag cards did not go away")
     }
 
     @MainActor
@@ -312,7 +338,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
         XCTAssertEqual(link.label, "Photo Gallery")
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
-        XCTAssertTrue(app.staticTexts["Latest photos"].exists, "the section header")
+        XCTAssertTrue(app.staticTexts["Your cups"].exists, "the section header")
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
     }

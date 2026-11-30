@@ -75,6 +75,8 @@ final class BrewPhotoViewerUITests: XCTestCase {
     /// Opens the gallery and its newest photo; returns once the viewer shows the photo's label.
     @MainActor
     private func openViewer(_ app: XCUIApplication) -> String {
+        // "Your bags" starts collapsed (M2-T82): the shelf is shown once its bag cards are.
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
         let open = element("shelf-photo-gallery", in: app)
         // The link is in the header of the photo section at the bottom of the scrolling list (M2-T59).
