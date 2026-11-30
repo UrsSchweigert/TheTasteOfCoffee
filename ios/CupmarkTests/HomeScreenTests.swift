@@ -114,6 +114,85 @@ final class HomeCarouselModelTests: XCTestCase {
         many.select(index: 20)
         XCTAssertEqual(many.dots.map(\.index), Array(14...20), "the window stops at the end")
     }
+
+    // MARK: - Pages of tiles (M2-T85)
+
+    private func model(bags: Int, perPage: Int) -> HomeCarouselModel {
+        let model = HomeCarouselModel(bagIDs: (0..<bags).map { _ in UUID() })
+        model.tilesPerPage = perPage
+        return model
+    }
+
+    func testOnePageShowsNeitherArrowsNorDots() {
+        let model = model(bags: 3, perPage: 4)
+        XCTAssertEqual(model.pageCount, 1)
+        XCTAssertFalse(model.isPaged)
+        XCTAssertTrue(model.dots.isEmpty)
+        XCTAssertFalse(model.canGoPrevious)
+        XCTAssertFalse(model.canGoNext)
+    }
+
+    func testFiveTilesWithFourPerPageAreTwoPagesAndTheArrowsMoveOnePage() {
+        let model = model(bags: 4, perPage: 4)
+        XCTAssertEqual(model.items.count, 5)
+        XCTAssertEqual(model.pageCount, 2)
+        XCTAssertTrue(model.isPaged)
+        XCTAssertEqual(model.dots.map(\.index), [0, 1])
+        XCTAssertFalse(model.canGoPrevious, "first page")
+        XCTAssertTrue(model.canGoNext)
+        model.goNext()
+        XCTAssertEqual(model.selectedPage, 1)
+        XCTAssertEqual(model.selectedIndex, 4, "the first tile of the second page")
+        XCTAssertEqual(model.dots.filter(\.isSelected).map(\.index), [1])
+        XCTAssertTrue(model.canGoPrevious)
+        XCTAssertFalse(model.canGoNext, "last page")
+        model.goNext()
+        XCTAssertEqual(model.selectedPage, 1, "nothing after the last page")
+        model.goPrevious()
+        XCTAssertEqual(model.selection, .scan)
+        XCTAssertEqual(model.selectedPage, 0)
+    }
+
+    func testNineTilesWithFourPerPageAreThreePagesAndSelectPageIgnoresOutsidePages() {
+        let model = model(bags: 8, perPage: 4)
+        XCTAssertEqual(model.pageCount, 3)
+        model.select(page: 2)
+        XCTAssertEqual(model.selectedIndex, 8)
+        XCTAssertEqual(model.selectedPage, 2)
+        model.select(page: 3)
+        model.select(page: -1)
+        XCTAssertEqual(model.selectedPage, 2)
+        XCTAssertEqual(model.dots.map(\.index), [0, 1, 2])
+    }
+
+    func testTheDotsWindowRunsOverPagesAndAPageSizeBelowOneIsOne() {
+        let many = model(bags: 39, perPage: 4)
+        XCTAssertEqual(many.pageCount, 10)
+        many.select(page: 5)
+        XCTAssertEqual(many.dots.count, HomeCarouselModel.maxDots)
+        XCTAssertEqual(many.dots.filter(\.isSelected).map(\.index), [5])
+        many.tilesPerPage = 0
+        XCTAssertEqual(many.tilesPerPage, 1)
+    }
+
+    func testAddBrewStaysOnTheDefaultBagOnTheFirstPageAndOnTheFirstBagOfAnotherPage() {
+        let ids = (0..<6).map { _ in UUID() }
+        let model = HomeCarouselModel(bagIDs: ids)
+        model.tilesPerPage = 4
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "the page starts with the scan tile: the default bag")
+        model.goNext()
+        XCTAssertEqual(model.selection, .bag(ids[3]))
+        XCTAssertEqual(model.brewTargetBagID, ids[3], "the first bag of the page")
+        model.goPrevious()
+        XCTAssertEqual(model.brewTargetBagID, ids[0])
+    }
+
+    func testTilesPerPageComesFromTheWidthAndIsAtLeastOne() {
+        let phone = HomeSceneLayout(width: 393, screenHeight: 852)
+        XCTAssertGreaterThanOrEqual(phone.tilesPerPage, 1)
+        XCTAssertEqual(phone.tilesPerPage, max(1, Int(((phone.width - phone.leadingMargin) / (phone.bagWidth + phone.tileGap)).rounded(.down))))
+        XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 1)
+    }
 }
 
 /// A clock the tests move.

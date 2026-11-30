@@ -78,6 +78,17 @@ struct HomeCarouselView: View {
     /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
     private static let scoreSize: CGFloat = 11
 
+    /// UI tests only: the launch argument `-CupmarkTilesPerPage 1`  makes a
+    /// page one tile, so the few seeded bags still need the arrows and show the dots.
+    private static var tilesPerPageOverride: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-CupmarkTilesPerPage"), index + 1 < arguments.count,
+              let value = Int(arguments[index + 1]), value > 0 else {
+            return nil
+        }
+        return value
+    }
+
     /// The scene's sizes: the measured width of the row and the height of the screen.
     private var layout: HomeSceneLayout {
         HomeSceneLayout(width: rowWidth > 0 ? rowWidth : fallbackWidth, screenHeight: screenHeight)
@@ -104,7 +115,7 @@ struct HomeCarouselView: View {
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         // A page is as many tiles as fit on the screen (M2-T85).
         .onChange(of: layout.tilesPerPage, initial: true) { _, perPage in
-            model.tilesPerPage = perPage
+            model.tilesPerPage = Self.tilesPerPageOverride ?? perPage
         }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate

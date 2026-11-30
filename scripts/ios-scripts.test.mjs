@@ -2913,6 +2913,8 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.scrollDisabled\(true\)/, 'no swiping on the shelf (owner, M2-T85): the arrows page it');
   assert.match(carousel, /isEnabled: model\.canGoPrevious/);
   assert.match(carousel, /isEnabled: model\.canGoNext/);
+  assert.match(carousel, /model\.tilesPerPage = /, 'a page is as many tiles as fit (HomeSceneLayout.tilesPerPage)');
+  assert.match(carousel, /model\.pageCount/, 'the page value counts pages');
   assert.match(carousel, /onMakeDefault\(id\)/, 'the long press makes the bag the default');
   assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
   assert.doesNotMatch(carousel, /NavigationLink/, 'a link would fire on the release of a long press');
