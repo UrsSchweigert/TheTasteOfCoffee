@@ -88,7 +88,7 @@ struct LabelPhotoSection: View {
                         .font(.footnote)
                 }
             } icon: {
-                ThemeGlyph(Theme.Art.iconWarning)
+                ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
             .accessibilityElement(children: .combine)
