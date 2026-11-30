@@ -1181,7 +1181,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes. Also check on a device (the owner) and attach screenshots to the pull request. Serialize with other iOS pull requests.
 
 ### M2-T56 The mockup look on the other screens
-- status: needs-mac-verification (T56a, T56b and T56c are merged; T56a and T56b are verified by the owner, T56c awaits the device check)
+- status: done (T56a, T56b and T56c work on a device; the look of the other screens falls short of the title screen and is task M2-T79, the owner verified it on a device, 2026-11-30)
 - owner: ios-engineer
 - depends: M2-T59 (the shared look and its art come from T55, T58 and T59)
 - implements: owner request of 2026-11-27 (every screen of the app matches the mockup look)
@@ -1229,7 +1229,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
 
 ### M2-T56c Look, part 3: recipes, gallery, viewer, statistics, settings and sync issues
-- status: needs-mac-verification (merged in #150; the macOS `ios` job passed on the first run; the owner's device check is pending)
+- status: done (merged in #150; the owner verified it on a device, 2026-11-30: the screens work, but their background, iconography and colours are wrong, see M2-T79)
 - owner: ios-engineer
 - depends: M2-T56b
 - implements: owner request of 2026-11-27; `docs/design/title-screen-look.md` (rows: recipes, starting points and recipe detail, photo gallery, photo viewer, statistics, settings with export, account deletion and local data, sync issues and pending beans)
@@ -1339,7 +1339,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes, then the owner's device check.
 
 ### M2-T66 A bag can be finished: the contract and the backend
-- status: needs-mac-verification (contract 0.7.0 and backend done on Linux, 1952 backend tests; the regenerated Swift types and two iOS tests (ShelfEntryDraftTests, APITypesTests) are first compiled by the `ios` job; the DynamoDB Local tests run in the backend CI job)
+- status: done (the owner verified it on a device, 2026-11-30, with M2-T67 and M2-T68)
 - owner: contract-keeper, then backend-engineer
 - depends: M2-T62
 - implements: owner request of 2026-11-29 (current bags on the shelf, finished bags in the shelf section); ADR 0038
@@ -1349,7 +1349,7 @@ Planning notes (planned 2026-11-25):
   - No AWS resource changes; no secrets. Docs: docs/05 (data model) and docs/04 (F2 shelf) mention the flag.
 
 ### M2-T67 A bag can be finished: the app's store, sync and API types
-- status: needs-mac-verification (written on Linux: schema version 5, `setFinished`, `finished` always sent as a boolean, absent read as false in the pull and the adoption match through one helper; `ShelfFinishedTests` and a version 4 to 5 migration test are first compiled and run by the `ios` job)
+- status: done (the owner verified it on a device, 2026-11-30, with M2-T66 and M2-T68)
 - owner: ios-engineer (start it on the stronger model, as it changes the store and sync)
 - depends: M2-T66
 - implements: ADR 0038
@@ -1360,7 +1360,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job.
 
 ### M2-T68 A bag can be finished: the screens
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-30)
 - owner: ios-engineer
 - depends: M2-T67
 - implements: ADR 0038; owner request of 2026-11-29
@@ -1372,7 +1372,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ### M2-T70 Add Brew: change the bag before the brew starts
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-30)
 - owner: ios-engineer
 - depends: M2-T68
 - implements: owner request of 2026-11-29 ("when i tap add brew i want to be able to change the package selection")
@@ -1430,7 +1430,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`. Neither the script on macOS bash 3.2 nor the pinned simulator could be tried on Linux.
 
 ### M2-T72 Lock the app to dark mode
-- status: needs-mac-verification
+- status: done (the owner verified it on a device, 2026-11-30: always dark with the phone on Light and on Dark, status bar text readable; the VoiceOver gear order was not tested)
 - owner: ios-engineer
 - depends: M2-T69
 - implements: owner device feedback of 2026-11-29 ("i just turned light mode on... the boxes are very light. can you lock the app to permanently be in dark mode?"). A product decision without cloud cost, taken by the lead (ADR 0014): the app is dark in both system appearances.
