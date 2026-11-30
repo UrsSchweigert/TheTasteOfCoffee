@@ -130,7 +130,7 @@ final class HomeScreenUITests: XCTestCase {
         let addBrew = app.buttons["home-add-brew"]
         XCTAssertTrue(cupShot.waitForExistence(timeout: 10))
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10))
-        XCTAssertEqual(cupShot.label, "Cup Shot")
+        XCTAssertEqual(cupShot.label, "Brew Shot")
         XCTAssertEqual(addBrew.label, "Add Brew")
         XCTAssertGreaterThanOrEqual(cupShot.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(addBrew.frame.height, Self.minimumTarget)
@@ -342,7 +342,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
         XCTAssertEqual(link.label, "Photo Gallery")
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
-        XCTAssertTrue(app.staticTexts["Your cups"].exists, "the section header")
+        XCTAssertTrue(app.staticTexts["Your Brew Shots"].exists, "the section header")
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
     }
@@ -365,7 +365,7 @@ final class HomeScreenUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(pill.frame.minX, window.minX, "\(identifier) is not cut off at the left")
             XCTAssertLessThanOrEqual(pill.frame.maxX, window.maxX, "\(identifier) is not cut off at the right")
         }
-        XCTAssertEqual(app.buttons["home-cup-shot"].label, "Cup Shot")
+        XCTAssertEqual(app.buttons["home-cup-shot"].label, "Brew Shot")
         XCTAssertEqual(app.buttons["home-add-brew"].label, "Add Brew")
         // The photos are not left out any more: the first photo row comes into view at the bottom.
         let photo = app.descendants(matching: .any).matching(identifier: "home-recent-photo").firstMatch

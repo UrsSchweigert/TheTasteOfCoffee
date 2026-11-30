@@ -9170,13 +9170,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cup Shot"
+            "value" : "Brew Shot"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cup Shot"
+            "value" : "Brew Shot"
           }
         }
       }
@@ -9200,7 +9200,7 @@
       }
     },
     "home.cup_shot.no_brew" : {
-      "comment" : "Shown on the title screen and as the hint of Cup Shot while no brew is from the last 20 minutes.",
+      "comment" : "Shown on the title screen and as the hint of Brew Shot while no brew is from the last 20 minutes.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9218,7 +9218,7 @@
       }
     },
     "home.cup_shot.no_camera" : {
-      "comment" : "Hint of Cup Shot on a device without a camera.",
+      "comment" : "Hint of Brew Shot on a device without a camera.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9272,7 +9272,7 @@
       }
     },
     "home.cup_shot.saved" : {
-      "comment" : "Shown on the title screen after a Cup Shot photo was saved.",
+      "comment" : "Shown on the title screen after a Brew Shot photo was saved.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9476,13 +9476,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Tassen"
+            "value" : "Deine Brew Shots"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your cups"
+            "value" : "Your Brew Shots"
           }
         }
       }
@@ -9758,7 +9758,7 @@
       }
     },
     "home.cup_shot.hint" : {
-      "comment" : "Hint of Cup Shot: opens the camera; the brew is asked for after the picture.",
+      "comment" : "Hint of Brew Shot: opens the camera; the brew is asked for after the picture.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9776,7 +9776,7 @@
       }
     },
     "home.cup_shot.choose_title" : {
-      "comment" : "Title of the choice shown after a Cup Shot photo when several brews were made in the last 20 minutes.",
+      "comment" : "Title of the choice shown after a Brew Shot photo when several brews were made in the last 20 minutes.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

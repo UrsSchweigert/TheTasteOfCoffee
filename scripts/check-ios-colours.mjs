@@ -210,6 +210,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Cream on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       // The footers, notes and plain headers (sectionNotePlate, M2-T79) and the A to Z index are this same plate.
       // The gear at the top right (M2-T60) is the cream icon on the same plate, in a circle, over the marble.
+      // The cream cup shot picture in the gallery link of the photo section header (HomePhotosHeader, M2-T86) sits on the same marble plate: this pairing covers it.
       out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
