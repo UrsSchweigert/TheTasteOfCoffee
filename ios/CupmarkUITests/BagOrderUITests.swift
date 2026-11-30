@@ -3,7 +3,7 @@ import XCTest
 /// The order of the bags (M2-T78, ADR 0041) on the `shelf` launch (two bags, never ordered): the
 /// first bag of the scene is the default for Add Brew, and "Move down" on its bag screen makes the
 /// other bag the one Add Brew opens with ("Move up" brings it back). The buttons are the same move
-/// as the tiles' VoiceOver actions, which XCTest cannot run; drag and drop is checked on a device.
+/// as the tiles' VoiceOver actions, which XCTest cannot run; the long-press drag of a tile is checked on a device.
 /// The rules are in the unit tests (`ShelfOrderTests`). One launch; nothing is typed (invariant 1).
 final class BagOrderUITests: XCTestCase {
     override func setUpWithError() throws {
