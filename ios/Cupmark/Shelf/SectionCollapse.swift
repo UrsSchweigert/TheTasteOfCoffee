@@ -47,6 +47,7 @@ struct CollapsibleSectionHeader: View {
         .buttonStyle(.plain)
         .accessibilityValue(Text(isExpanded ? L10n.shelfSectionExpanded : L10n.shelfSectionCollapsed))
         .accessibilityHint(Text(L10n.shelfSectionHint))
+        .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(identifier)
     }
 }
