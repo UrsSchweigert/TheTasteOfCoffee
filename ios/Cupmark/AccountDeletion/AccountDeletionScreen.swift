@@ -123,17 +123,21 @@ struct AccountDeletionProgressView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
+            // The bean badge is on the marble, above the card, like Sign in: amber on its plate over the
+            // cream `Surface` card would be 3.2:1 in light mode (M2-T79b review).
+            VStack(spacing: 24) {
                 ThemeBeanBadge()
-                Text(L10n.accountDeletionProgressTitle)
-                    .themeTitle(.title2)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                status
+                VStack(spacing: 20) {
+                    Text(L10n.accountDeletionProgressTitle)
+                        .themeTitle(.title2)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    status
+                }
+                // A card on the marble (M2-T79): the text is on `Surface`, never on the veins.
+                .padding(ThemeBlockMetrics.cardPadding)
+                .themeCard()
             }
-            // A card on the marble (M2-T79): the text is on `Surface`, never on the veins.
-            .padding(ThemeBlockMetrics.cardPadding)
-            .themeCard()
             .padding(24)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)

@@ -2754,4 +2754,18 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   for (const name of ['IconSettings', 'IconStatistics', 'IconBeanAmber', 'IconCupShot']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
+  // A bean badge is never inside a card (amber on the plate over a cream `Surface` is 3.2:1). Reliable by simple
+  // structure only for the progress screen: its badge comes before the `.themeCard()` of the card and the card
+  // chain does not contain it. Limit: the guard does not parse nesting in the other files, which put the badge
+  // as a row of the List, outside any section.
+  const progress = sources['AccountDeletion/AccountDeletionScreen.swift'];
+  const progressPart = progress.slice(progress.indexOf('struct AccountDeletionProgressView'));
+  const cardAt = progressPart.indexOf('.themeCard()');
+  const badgeAt = progressPart.indexOf('ThemeBeanBadge()');
+  assert.ok(badgeAt >= 0 && cardAt > badgeAt, 'the progress screen badge comes before the card');
+  assert.match(progressPart.slice(badgeAt, cardAt), /VStack\(spacing: 20\) \{/, 'the card content starts after the badge');
+  assert.doesNotMatch(progressPart.slice(progressPart.indexOf('VStack(spacing: 20) {'), cardAt), /ThemeBeanBadge/, 'no badge inside the card');
+  for (const rel of ['Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
+    assert.match(sources[rel], /ThemeBeanBadge\([^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/, `${rel}: the badge is a marble row, not a card`);
+  }
 });
