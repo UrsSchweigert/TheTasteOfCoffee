@@ -106,8 +106,8 @@ final class BrewPhotoViewerUITests: XCTestCase {
         UITestKit.dialogButton(title, in: app)
     }
 
-    /// Goes back with the navigation bar's Back button until the viewer is shown again (a link
-    /// pushes one screen, "Brew from This Recipe" a second one on top of the recipe).
+    /// Goes back with the navigation bar's Back button until the viewer is shown again (each link
+    /// pushes one screen; the brew sheet of "Brew from This Recipe" is closed before, not by Back).
     @MainActor
     private func backToViewer(_ app: XCUIApplication, from what: String) {
         let photo = element("gallery-viewer-photo", in: app)
@@ -162,7 +162,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
             XCTAssertTrue(element("viewer-link-brew", in: app).exists || scrollToMiddle(element("viewer-link-brew", in: app), in: app), "step 1: the brew link is not in view")
             let delete = element("viewer-delete", in: app)
             _ = scrollToMiddle(delete, in: app)
-            XCTAssertEqual(delete.label, "Delete this photo")
+            XCTAssertEqual(delete.label, "Delete this photo", "step 1: the delete button's label")
             XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "step 1: the delete button is at least 44 points high")
         }
 
@@ -191,6 +191,11 @@ final class BrewPhotoViewerUITests: XCTestCase {
             let brew = element("recipe-detail-brew", in: app)
             let save = element("brew-save", in: app)
             tap(brew, "Brew from This Recipe", in: app) { save.waitForExistence(timeout: 10) }
+            // The brew form is a sheet with its own navigation stack: close it, then go Back.
+            let cancel = element("brew-cancel", in: app)
+            requireExists(cancel, "step 4: the brew sheet's Cancel", in: app, timeout: 5)
+            cancel.tap()
+            waitUntilGone(save)
             backToViewer(app, from: "the recipe")
         }
 

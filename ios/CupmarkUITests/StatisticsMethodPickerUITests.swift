@@ -27,8 +27,6 @@ final class StatisticsMethodPickerUITests: XCTestCase {
     /// steps to the end of the list (a swipe that moves nothing), looking after every step, then
     /// back to the top. "Absent" is only believed after scrolling the whole screen. One scan
     /// answers for both rows of a state (M2-T54), where each used to scroll the list on its own.
-    /// M2-T63: a row that must be absent can only be believed after the whole list was scrolled, so
-    /// the scan to the end stays; it uses fast swipes, and it stops as soon as every row is found.
     @MainActor
     private func scan(_ identifiers: [String], in app: XCUIApplication, steps: Int = 10) -> Set<String> {
         var found = Set<String>()
@@ -40,9 +38,7 @@ final class StatisticsMethodPickerUITests: XCTestCase {
         look()
         var swipes = 0
         while found.count < identifiers.count && swipes < steps {
-            // Fast swipes (M2-T63): the page moves further per swipe, so the scan to the end of
-            // the list takes fewer steps; the end is still found by a swipe that moves nothing.
-            let moved = UITestKit.swipeUpIfPossible(app, velocity: .fast)
+            let moved = UITestKit.swipeUpIfPossible(app)
             swipes += 1
             look()
             if !moved {

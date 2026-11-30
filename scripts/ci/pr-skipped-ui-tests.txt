@@ -7,7 +7,7 @@
 # already cover the numbers and the rules; the UI tests only show the screen wiring.
 # Every smoke test, the home screen and the gallery path still run on every pull request,
 # and so does AveragesInContextUITests/testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt,
-# the one delete-confirmation flow. BrewPhotoViewerUITests is one test on one launch since
+# the two delete-confirmation flows (the brew list swipe and the photo viewer). BrewPhotoViewerUITests is one test on one launch since
 # M2-T63 (links first, delete last), so it runs on every pull request as a whole.
 #
 # Format: `Class` or `Class/testMethod` (no parentheses), one per line. Blank lines and
