@@ -23,7 +23,8 @@ struct HomeCarouselDot: Equatable, Identifiable, Sendable {
 /// dots and VoiceOver's adjustable action do. Pure state, no UI, so it is tested without a view.
 ///
 /// The selection is the tile the user last scrolled to; "Add Brew" brews on the selected bag, or
-/// on the newest bag while the scan tile is selected (`brewTargetBagID`).
+/// on the default bag (the first bag of the scene, M2-T78) while the scan tile is selected
+/// (`brewTargetBagID`).
 @MainActor
 @Observable
 final class HomeCarouselModel {
@@ -71,8 +72,8 @@ final class HomeCarouselModel {
     var canGoPrevious: Bool { selectedIndex > 0 }
     var canGoNext: Bool { selectedIndex < items.count - 1 }
 
-    /// The bag "Add Brew" is for: the selected bag, else the newest one (the first bag tile), nil
-    /// without bags.
+    /// The bag "Add Brew" is for: the selected bag, else the default bag (the first bag of the
+    /// scene, M2-T78), nil without bags.
     var brewTargetBagID: UUID? {
         if let selection, case .bag(let id) = selection {
             return id

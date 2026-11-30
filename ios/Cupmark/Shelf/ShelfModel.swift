@@ -121,6 +121,54 @@ final class ShelfModel {
         ShelfSplit.finished(rows)
     }
 
+    /// The bags on the shelf now in the user's order (M2-T78, ADR 0041,
+    /// `AccountStore.currentShelfEntriesInOrder()`): the title screen's shelf scene. The list
+    /// below it keeps the store's order (`currentRows`).
+    private(set) var sceneRows: [ShelfRow] = []
+
+    /// The default bag for Add Brew: the first bag of the scene, nil without a current bag.
+    var defaultBagID: UUID? {
+        sceneRows.first?.id
+    }
+
+    /// What a move of a bag did.
+    enum MoveOutcome: Equatable, Sendable {
+        /// Written; the store's save notification reloads the scene.
+        case moved
+        /// The bag is at that place already, at an end, or not a current bag: nothing written.
+        case nothingToMove
+        /// The write failed and was undone (`AccountStore.write`): the store and the scene keep
+        /// the order they had, nothing else changes on screen.
+        case failed
+    }
+
+    /// Moves a bag of the scene one place earlier (-1, "Move up") or later (+1, "Move down"),
+    /// written at once through the store.
+    @discardableResult
+    func moveBag(_ rowID: UUID, by offset: Int) -> MoveOutcome {
+        outcome { try store.moveShelfEntry(rowID, by: offset) }
+    }
+
+    /// Moves a bag of the scene to the place of `targetID` (a drop on that bag), written at once
+    /// through the store.
+    @discardableResult
+    func moveBag(_ rowID: UUID, to targetID: UUID) -> MoveOutcome {
+        guard let index = sceneRows.firstIndex(where: { $0.id == targetID }) else {
+            return .nothingToMove
+        }
+        return outcome { try store.moveShelfEntry(rowID, to: index) }
+    }
+
+    private func outcome(_ move: () throws -> Bool) -> MoveOutcome {
+        do {
+            return try move() ? .moved : .nothingToMove
+        } catch {
+            // Read the store again, so the scene shows exactly what the store holds.
+            reload()
+            return .failed
+        }
+    }
+
     /// Marks the bag finished or puts it back (the swipe action). Writes through the store at
     /// once; the screen reads the list again on the store's save notification. False when
     /// nothing was written.
@@ -161,6 +209,8 @@ final class ShelfModel {
                     averages: averages[entry.localID] ?? .none
                 )
             }
+            let byID = Dictionary(rows.map { row in (row.id, row) }, uniquingKeysWith: { first, _ in first })
+            sceneRows = ShelfOrder.current(entries).compactMap { entry in byID[entry.localID] }
             issueCount = try store.syncIssues().count
             questionCount = try store.pendingBeanQuestions().count
             canRepeatLastBrew = try store.latestBrew() != nil

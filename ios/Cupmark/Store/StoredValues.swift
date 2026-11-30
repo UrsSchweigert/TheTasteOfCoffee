@@ -213,7 +213,8 @@ extension StoredShelfEntry {
     }
 
     /// Takes every value of `input` but `bean_id`: the caller links the matching bean. An absent
-    /// `finished` is false (ADR 0038).
+    /// `finished` is false (ADR 0038); an absent `position` is none (ADR 0041), taken as it is, so
+    /// a duplicate or a gap from another device is left to the reading order to repair.
     func apply(_ input: API.ShelfEntryInput) {
         vocabularyVersion = input.vocabularyVersion
         purchaseDateRaw = input.purchaseDate.description
@@ -221,6 +222,7 @@ extension StoredShelfEntry {
         bagSizeID = input.bagSize?.rawValue
         priceBandID = input.priceBand?.rawValue
         finished = input.isFinished
+        position = input.position
     }
 
     var purchaseDate: API.CalendarDate? { API.CalendarDate(purchaseDateRaw) }
@@ -249,7 +251,8 @@ extension StoredShelfEntry {
 
     /// The `POST /shelf` or `PUT /shelf/{id}` body. Throws while the bean has no server id.
     /// `finished` is always in it, `true` or `false` (M2-T67): a PUT replaces the whole entry,
-    /// so an omitted value would clear the flag on the server.
+    /// so an omitted value would clear the flag on the server. `position` is the entry's current
+    /// one (M2-T78, ADR 0041) for the same reason; an entry without one sends none.
     func apiInput() throws -> API.ShelfEntryInput {
         guard let beanID = bean?.serverID else {
             throw LocalStoreError.missingServerID
@@ -271,7 +274,8 @@ extension StoredShelfEntry {
             roastDate: roast,
             bagSize: try StoredVocabulary.require(bagSizeID),
             priceBand: try StoredVocabulary.require(priceBandID),
-            finished: finished
+            finished: finished,
+            position: position
         )
     }
 }
@@ -286,7 +290,9 @@ extension API.ShelfEntryInput {
     /// pull uses it to leave an entry that already has the server's values alone, and the
     /// engine to find the entry an unanswered create made (ADR 0025). A plain `==` would see
     /// the app's explicit `false` and the server's absent value as a change, rewrite the entry
-    /// on every pull, and miss the entry the app already created.
+    /// on every pull, and miss the entry the app already created. `position` needs no such rule
+    /// (M2-T78): absent means none on both sides, the app never sends a value for none, so it is
+    /// compared as it is, and a position changed on another device is taken like any other value.
     func hasSameValues(as other: API.ShelfEntryInput) -> Bool {
         var lhs = self
         var rhs = other

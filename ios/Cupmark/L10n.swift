@@ -125,6 +125,8 @@ enum L10n {
     static var shelfFinishedHeader: LocalizedStringKey { "shelf.finished.header" }
     static var shelfEntryFinished: LocalizedStringKey { "shelf.entry.finished" }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
+    static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
+    static var shelfEntryOrderHint: LocalizedStringKey { "shelf.entry.order.hint" }
     static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
     static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
     // Change the bag of a brew before it starts (M2-T70).
@@ -587,6 +589,9 @@ enum L10n {
     static var homeCarouselPages: LocalizedStringKey { "home.carousel.pages" }
     static var homeCarouselAdjustHint: LocalizedStringKey { "home.carousel.adjust_hint" }
     static var homeBagTileHint: LocalizedStringKey { "home.bag_tile.hint" }
+    static var homeBagTileDefaultHint: LocalizedStringKey { "home.bag_tile.default_hint" }
+    static var homeBagMoveUp: LocalizedStringKey { "home.bag_tile.move_up" }
+    static var homeBagMoveDown: LocalizedStringKey { "home.bag_tile.move_down" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }

@@ -57,27 +57,30 @@ struct ShelfEntryEditorScreen: View {
                 }
             }
             if let route = brewRoute {
+                // "Brew" is the amber pill of the title screen with its brew picture (M2-T79c); the
+                // list of brews is a card row under it.
                 Section {
                     Button {
                         brewing = route
                     } label: {
-                        Label {
-                            Text(L10n.brewStart)
-                        } icon: {
-                            Image(systemName: "cup.and.saucer")
-                                .accessibilityHidden(true)
-                        }
+                        ThemePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.brewStart)
                     }
+                    .buttonStyle(.titlePill(.amber))
                     .accessibilityIdentifier("shelf-entry-brew")
+                }
+                .themePillRow()
+                Section {
                     // The brews of this bag, to rate one later (M2-T20).
                     // A value link, resolved at the stack root (M2-T40).
                     NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
                         Label {
                             Text(L10n.brewListTitle)
                         } icon: {
+                            // The art set has no list picture: the SF Symbol stays (recorded gap).
                             Image(systemName: "list.bullet")
                                 .accessibilityHidden(true)
                         }
+                        .minimumTapTarget()
                     }
                     .accessibilityIdentifier("shelf-entry-brews")
                 }
@@ -99,6 +102,10 @@ struct ShelfEntryEditorScreen: View {
             }
             datesSection
             bagSection
+            // The order on the shelf (M2-T78): a current bag with another current bag to move past.
+            if brewRoute != nil, model.shelfPlace.isOffered {
+                orderSection
+            }
             if let issue = model.issue {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
@@ -185,7 +192,7 @@ struct ShelfEntryEditorScreen: View {
                 .accessibilityIdentifier("shelf-entry-change-bean")
             }
         } header: {
-            ThemeFormHeader(title: L10n.shelfEntryBeanHeader)
+            ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader)
         } footer: {
             if model.lockReason != nil {
                 Text(L10n.shelfEntryLockedReason)
@@ -223,7 +230,7 @@ struct ShelfEntryEditorScreen: View {
                 }
             }
         } header: {
-            ThemeFormHeader(title: L10n.shelfEntryDatesHeader)
+            ThemeBeanFormHeader(title: L10n.shelfEntryDatesHeader)
         }
         .surfaceRow()
     }
@@ -235,7 +242,7 @@ struct ShelfEntryEditorScreen: View {
             OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-price-band")
         } header: {
-            ThemeFormHeader(title: L10n.shelfEntryBagHeader)
+            ThemeBeanFormHeader(title: L10n.shelfEntryBagHeader)
         } footer: {
             if model.isAdding {
                 Text(L10n.shelfEntryOfflineNote)
@@ -260,6 +267,39 @@ struct ShelfEntryEditorScreen: View {
                 .sectionNotePlate()
         }
         .surfaceRow()
+    }
+
+    /// "Move up" and "Move down" (M2-T78, ADR 0041): the reliable way to change the order of the
+    /// bags, besides the scene's drag and drop and accessibility actions. A button
+    /// that cannot move (the first bag up, the last one down) is disabled and drawn in the secondary
+    /// text colour; it writes at once, like the switch above.
+    private var orderSection: some View {
+        Section {
+            moveButton(L10n.homeBagMoveUp, systemImage: "arrow.up", offset: -1, isEnabled: model.shelfPlace.canMoveUp, identifier: "shelf-entry-move-up")
+            moveButton(L10n.homeBagMoveDown, systemImage: "arrow.down", offset: 1, isEnabled: model.shelfPlace.canMoveDown, identifier: "shelf-entry-move-down")
+        } header: {
+            ThemeBeanFormHeader(title: L10n.shelfEntryOrderHeader)
+        }
+        .surfaceRow()
+    }
+
+    private func moveButton(_ title: LocalizedStringKey, systemImage: String, offset: Int, isEnabled: Bool, identifier: String) -> some View {
+        Button {
+            _ = model.moveOnShelf(by: offset)
+        } label: {
+            Label {
+                Text(title)
+                    .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textSecondary)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(isEnabled ? Theme.accent : Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(!isEnabled)
+        .accessibilityHint(Text(L10n.shelfEntryOrderHint))
+        .accessibilityIdentifier(identifier)
     }
 
     private var deleteSection: some View {
@@ -369,7 +409,7 @@ struct ShelfBeanChoiceList: View {
                 }
                 .contentShape(Rectangle())
             }
-            .tint(.primary)
+            .tint(Theme.textPrimary)
             .accessibilityAddTraits(choice.id == model.beanLocalID ? .isSelected : [])
             .surfaceRow()
         }

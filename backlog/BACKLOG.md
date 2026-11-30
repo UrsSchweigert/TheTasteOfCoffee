@@ -1399,7 +1399,7 @@ Planning notes (planned 2026-11-25):
   - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
 
 ### M2-T78 Bag order: store, sync and screens
-- status: todo
+- status: needs-mac-verification (one pull request, #174: store and sync, schema 6 with its migration test and `ShelfOrderTests`; the screens: the default mark, "Move up" / "Move down" on the bag screen (the visible path for touch), drag and drop and the "Move up" / "Move down" accessibility actions on the tiles (the long-press context menu was dropped after three macOS runs showed it unreliable next to the drag); `BagOrderUITests`; then the owner's device check, which also checks the drag)
 - owner: ios-engineer (model: opus for the store and sync)
 - depends: M2-T77
 - implements: ADR 0041
@@ -1407,7 +1407,7 @@ Planning notes (planned 2026-11-25):
   - The store (new schema version, migration test), sync (always send the current `position`, absent read as none; conflict rules of ADR 0025) and the screens of M2-T71 below: the order in the shelf scene by drag and drop and by "Move up" / "Move down", the default bag for Add Brew, new bags at the front, finished bags leave the order. Mac: the `ios` job.
 
 ### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
-- status: todo (umbrella: the contract is M2-T71a, the backend M2-T77, the app M2-T78; this task is done when M2-T78 is)
+- status: todo (umbrella: the contract is M2-T71a and the backend M2-T77 are done; the app is M2-T78, one pull request, waiting for the macOS `ios` job; this task is done when M2-T78 is, after the owner's device check)
 - adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
 - depends: M2-T78
@@ -1418,6 +1418,7 @@ Planning notes (planned 2026-11-25):
   - New bags join at the front or the back (decide in the ADR; the default for a newly scanned bag is the front, because the user is about to brew it). Finished bags (M2-T68) leave the order and return at the end when put back.
   - Tests: store tests for order changes, new bags and finished bags; sync tests if the field is synced; a UI test that dragging or the move action changes which bag Add Brew opens with. Layout of the carousel and the "standing on the shelf" scene unchanged.
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
+  - Follow-up for the next contract patch (contract-keeper): the `position` description in `contracts/openapi.yaml` says a client sorts on (position, creation time, id); the app sorts on (position, purchase date newest first, local creation time newest first, local id), ADR 0041 "Store and sync notes" (M2-T78). Align the wording; no schema change.
 ### M2-T69 Pin the CI simulator to iOS 18.6 and add a stall watchdog
 - status: needs-mac-verification
 - owner: infra-engineer
@@ -1508,7 +1509,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is reviewed and waits for the macOS slot, then the owner checks it; done when all three are done)
+- status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is in code and needs-mac-verification, then the owner's device check; done when all three are done)
 - owner: ios-engineer
 - depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1516,9 +1517,9 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - Every screen of the app (sign in, onboarding, scanner states, lookup, bean entry, bag screen, brew form, rating, brew list, recipes, gallery, viewer, statistics, settings, export, deletion, sync issues, the not-configured and error states) has `TitleMarble` behind it (`marbleBackground()` or `marbleScreen()`), with Reduce Transparency flat `Espresso`. Forms and lists keep readable text: rows and cards stay `themeCard()`/`cardRow()` plates on the marble (cream text only on `marblePlate()`), never text on bare marble; the same contrast rule as before (`scripts/check-ios-colours.mjs`, 4.5:1, both appearances, worst pixel), rerun for every new pairing.
   - The brown palette and the title screen's iconography reach every screen: navigation bars, section headers, rows, toggles, pickers and buttons use the same espresso/cream/amber tokens and the `Theme.Art` icons (bean glyph, gear and the pill art) where the title screen has an equivalent; no screen keeps the system's plain white or grey grouped look. Dynamic Type, VoiceOver order and labels, 44-point targets and every accessibility identifier stay.
-  - The list of screens is checked against the code by a test (no screen file is left on `formBackground()` or `listBackground()` without a recorded reason) and the screenshots of every screen are attached to the pull request.
+  - The list of screens is checked against the code by a test (no screen file is left on `formBackground()` or `listBackground()` without a recorded reason) and the owner's device check replaces screenshots (decided by the lead on 2026-11-30: no CI screenshot path exists, a CI change needs the owner's approval; a CI screenshot path remains an option the owner may ask for).
   - Split into at most three serialized pull requests (one macOS run each), screens grouped as in M2-T56a/b/c; each sub-task `needs-mac-verification`, then the owner's device check.
-- sub-tasks: M2-T79a (shared modifiers, every screen inherits the marble), M2-T79b (account-side screens and iconography), M2-T79c (brew-side screens and iconography, screenshots, device check). Serialized, one macOS run each; ADR 0042. Take the sub-tasks, not this parent.
+- sub-tasks: M2-T79a (shared modifiers, every screen inherits the marble), M2-T79b (account-side screens and iconography), M2-T79c (brew-side screens and iconography, device check). Serialized, one macOS run each; ADR 0042. Take the sub-tasks, not this parent.
 
 ### M2-T79a Marble: shared modifiers and the screens that inherit them
 - status: done (merged in #164; the owner checked it on a phone on 2026-11-30: the background and the icons are consistent across all screens)
@@ -1538,19 +1539,23 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - Settings, Statistics, Export, Account deletion (list and progress), Sync issues, Onboarding and Sign in use the `Theme.Art` icons instead of SF Symbols where the set has one, the amber bean glyph in headers, dark and amber pills for main actions, and toggles and pickers in the espresso/amber tokens; no plain white or grey grouped look remains.
   - Every new pairing is in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (4.5:1, both appearances); Dynamic Type, VoiceOver and 44-point targets hold; identifiers unchanged.
-  - Each of these screens is checked at the owner's device check (no CI screenshot path exists; adding one is a CI change that needs the lead's approval). `needs-mac-verification`.
+  - Each of these screens is checked at the owner's device check (no CI screenshot path exists; adding one is a CI change that needs the owner's approval). `needs-mac-verification`.
 - done in code: `ThemeBeanBadge(icon:)` and `ThemeBeanFormHeader(icon:)` take any art icon, `ThemeRowIcon` draws an art icon in `Accent` on a card; Settings (gear badge, privacy header with the bean, Statistics row icon, the delete row keeps the system red by M2-T56c's standing rule), Statistics (header with the statistics glyph), Export, Sync issues (bean badge), Account deletion (art icons for data and photos, dark pill for Continue, the progress screen's buttons are title pills, bean badge) and Onboarding (cup shot picture on page 1, Skip is a dark pill). Sign in and sign-in again already had the bean badge and pills. New pairings in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (40 image pairings).
 - art gaps (no picture in the `Theme.Art` set, so the SF Symbol stays; generating art costs money and is the owner's call): export/share, sign out, delete account (the person with a cross), warning triangle, lock (onboarding page 2), group (onboarding page 3), Apple's own button (stays by Apple's rules).
-- screenshots: the repo has no screenshot artifact path for these screens (the UI tests attach nothing of Settings, Statistics, Export, deletion, sync issues, onboarding or sign in); adding one is a CI change and needs the lead's approval, so none was added.
+- screenshots: the repo has no screenshot artifact path for these screens (the UI tests attach nothing of Settings, Statistics, Export, deletion, sync issues, onboarding or sign in); adding one is a CI change and needs the owner's approval, so none was added.
 
-### M2-T79c Marble: brew-side screens, icons, screenshots and the device check
-- status: todo
+### M2-T79c Marble: brew-side screens, icons and the device check
+- status: needs-mac-verification (in code on 2026-11-30; no CI screenshot path exists, so the screens are checked at the owner's device check)
 - owner: ios-engineer
 - depends: M2-T79b
 - implements: M2-T79 (owner feedback of 2026-11-30)
 - acceptance:
-  - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b.
-  - Screenshots of every screen of the app (T79b and T79c) are attached; the pairing checks pass; identifiers unchanged. `needs-mac-verification`, then the owner's device check.
+  - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b: `Theme.Art` icons where the set has one, dark and amber pills for the main actions, the system's segmented controls in the espresso and amber tokens, no system button style or colour left.
+  - Every new pairing is in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (4.5:1, both appearances); Dynamic Type, VoiceOver and 44-point targets hold; identifiers unchanged.
+  - Each of these screens is checked at the owner's device check (no CI screenshot path exists; adding one is a CI change that needs the owner's approval, so none was added; the lead decided on 2026-11-30 that the device check replaces the screenshots, and a CI screenshot path remains an option the owner may ask for). `needs-mac-verification`.
+- done in code: see `docs/design/title-screen-look.md`, "Icons and pills on the brew-side screens (M2-T79c)": the bag screen's Brew pill and bean headers, the timer's three pills, the rating's headers and "use last" pill, badge rows on the brew list, recipes, bean entry and bean detail, art icons on the scanner, gallery, lookup and viewer links, the amber "Add to Shelf" pill, `Theme.applyControlAppearance()` for the segmented controls, `ThemeBeanBadge` on opaque espresso. The guard test in `scripts/ios-scripts.test.mjs` pins it (no system button styles or colours, the expected icons and pills).
+- bars: the bottom bars of "Add to Shelf", the bean entry save and the Open Food Facts confirmation keep `.regularMaterial` behind their pills (recorded gap, the owner decides).
+- art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
 
 ### M2-T80 The missing icons, rendered with fal.ai
 - status: todo

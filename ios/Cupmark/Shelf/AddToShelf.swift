@@ -70,11 +70,10 @@ struct AddToShelfBar: View {
             savedID = nil
             isAdding = true
         } label: {
-            Text(L10n.shelfAdd)
-                .frame(maxWidth: .infinity)
+            // The amber pill with the bean picture (M2-T79c).
+            ThemePillLabel(kind: .amber, icon: Theme.Art.iconBeanAmber, title: L10n.shelfAdd)
         }
-        .buttonStyle(.prominent)
-        .controlSize(.large)
+        .buttonStyle(.titlePill(.amber))
         .accessibilityIdentifier("add-to-shelf")
         .padding()
         .background(.regularMaterial)

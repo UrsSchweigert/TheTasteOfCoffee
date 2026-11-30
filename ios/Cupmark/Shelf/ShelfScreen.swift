@@ -147,12 +147,15 @@ struct ShelfScreen: View {
             Section {
                 HomeCarouselView(
                     model: carousel,
-                    rows: model.currentRows,
+                    rows: model.sceneRows,
                     vocabulary: vocabulary,
                     language: language,
                     screenHeight: screenHeight,
                     fallbackWidth: screenWidth,
-                    onScan: { isScanning = true }
+                    onScan: { isScanning = true },
+                    // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
+                    onMove: { id, offset in _ = model.moveBag(id, by: offset) },
+                    onDrop: { dragged, target in _ = model.moveBag(dragged, to: target) }
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
@@ -473,15 +476,16 @@ struct ShelfScreen: View {
     /// tiles, the brews and the camera for the Cup Shot, and the last photos.
     private func reloadHome() {
         model.reload()
-        carousel.update(bagIDs: model.currentRows.map(\.id))
+        // The scene follows the user's order of the bags (M2-T78); its first bag is the default.
+        carousel.update(bagIDs: model.sceneRows.map(\.id))
         cupShot.reload()
         recentPhotos.reload()
     }
 
-    /// The bag "Add Brew" is for: the one the carousel is on (the newest while the scan tile is),
-    /// with its name for the button's hint.
+    /// The bag "Add Brew" is for: the one the carousel is on, or the default bag, the first of the
+    /// user's order, while the scan tile is (M2-T78), with its name for the button's hint.
     private var brewBag: (id: UUID, title: String)? {
-        guard let id = carousel.brewTargetBagID, let row = model.currentRows.first(where: { $0.id == id }) else {
+        guard let id = carousel.brewTargetBagID, let row = model.sceneRows.first(where: { $0.id == id }) else {
             return nil
         }
         return (id, row.bean.title(vocabulary: vocabulary, language: language))

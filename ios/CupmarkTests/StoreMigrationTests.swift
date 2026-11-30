@@ -2,9 +2,10 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// Schema versions 2 (M2-T25), 3 (M2-T26), 4 (M2-T42) and 5 (M2-T67): a store written with
-/// version 1, 2, 3 or 4 opens with the current schema, keeps its items and its outbox, and takes
-/// the new label photo queue, the grinder columns, the brew photos and the finished flag.
+/// Schema versions 2 (M2-T25), 3 (M2-T26), 4 (M2-T42), 5 (M2-T67) and 6 (M2-T78): a store
+/// written with version 1, 2, 3, 4 or 5 opens with the current schema, keeps its items and its
+/// outbox, and takes the new label photo queue, the grinder columns, the brew photos, the
+/// finished flag and the bag order.
 final class StoreMigrationTests: XCTestCase {
     private let directory = FileManager.default.temporaryDirectory.appending(
         path: "StoreMigrationTests-\(UUID().uuidString)",
@@ -257,6 +258,99 @@ final class StoreMigrationTests: XCTestCase {
         let reopened = try AccountStore.open(for: account, in: folder, brewPhotos: photos)
         XCTAssertEqual(try reopened.shelfEntry(localID: entryIDs[0])?.finished, true)
         XCTAssertEqual(try reopened.shelfEntry(localID: entryIDs[1])?.finished, false)
+        XCTAssertEqual(try reopened.outboxOperations().count, 3)
+    }
+
+    /// Version 6 (M2-T78, ADR 0041): a store file written with version 5's schema opens with the
+    /// current one through the lightweight stage and keeps every item and the outbox (with its
+    /// send state and sent body), the finished flag included. No bag has a position, so the shelf
+    /// scene keeps the shelf's own order; a move then numbers the current bags, queues them, and
+    /// is still there after the store opens again.
+    func testAVersion5StoreOpensWithVersion6AndKeepsEveryItemAndTheOutboxWithoutPositions() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let beanID = UUID()
+        let entryIDs = [UUID(), UUID(), UUID()]
+        let brewID = UUID()
+        let recipeID = UUID()
+        let photoID = UUID()
+        let methodID = try StoreFixtures.first(Vocabulary.Method.self).rawValue
+        let sentBody = Data(#"{"vocabulary_version":1}"#.utf8)
+        let made = Date(timeIntervalSince1970: 1_790_000_000)
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV5.self), account: account) { context in
+            let bean = CupmarkSchemaV5.StoredBean(localID: beanID, serverID: StoreFixtures.beanID, barcode: "4006381333931")
+            bean.syncStateRaw = SyncState.synced.rawValue
+            context.insert(bean)
+            var written: [UUID: CupmarkSchemaV5.StoredShelfEntry] = [:]
+            for (index, entryID) in entryIDs.enumerated() {
+                // The first made last, so it is first in the shelf's order.
+                let entry = CupmarkSchemaV5.StoredShelfEntry(
+                    localID: entryID,
+                    serverID: FakeSyncBackend.id(400 + index),
+                    purchaseDate: try StoreFixtures.day("2026-11-20"),
+                    createdAt: made.addingTimeInterval(Double(-60 * index))
+                )
+                entry.syncStateRaw = SyncState.synced.rawValue
+                entry.finished = index == 2
+                context.insert(entry)
+                entry.bean = bean
+                written[entryID] = entry
+            }
+            let brew = CupmarkSchemaV5.StoredBrew(localID: brewID, brewedAtMilliseconds: 5_000, methodID: methodID)
+            brew.doseDg = 170
+            context.insert(brew)
+            brew.shelfEntry = written[entryIDs[0]]
+            let recipe = CupmarkSchemaV3.StoredRecipe(localID: recipeID, methodID: methodID)
+            recipe.waterG = 240
+            context.insert(recipe)
+            context.insert(CupmarkSchemaV1.StoredProfile(localeID: VocabularyLanguage.fallback.rawValue, contributeToAggregates: true))
+            let create = CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "brew", actionRaw: "create", localID: brewID)
+            create.sentWithoutAnswer = true
+            create.attemptCount = 2
+            create.sentBody = sentBody
+            context.insert(create)
+            context.insert(CupmarkSchemaV2.QueuedLabelPhoto(beanLocalID: beanID, fileName: "label.jpg"))
+            context.insert(CupmarkSchemaV4.StoredBrewPhoto(localID: photoID, brewLocalID: brewID, fileName: "\(photoID.uuidString).jpg", createdAt: BrewPhotoFixtures.start))
+        }
+        let photos = BrewPhotoFolders(root: folder.appending(path: "BrewPhotos", directoryHint: .isDirectory))
+
+        do {
+            let store = try AccountStore.open(for: account, in: folder, brewPhotos: photos)
+
+            XCTAssertEqual(try store.beans().map(\.localID), [beanID])
+            let entries = try store.shelfEntries()
+            XCTAssertEqual(Set(entries.map(\.localID)), Set(entryIDs))
+            for entry in entries {
+                XCTAssertNil(entry.position, "an entry of version 5 has no place yet")
+                XCTAssertEqual(entry.bean?.localID, beanID)
+                XCTAssertEqual(entry.finished, entry.localID == entryIDs[2])
+                XCTAssertNil(try entry.apiInput().position)
+            }
+            XCTAssertEqual(try store.brew(localID: brewID)?.shelfEntry?.localID, entryIDs[0])
+            XCTAssertEqual(try store.recipe(localID: recipeID)?.waterG, 240)
+            XCTAssertEqual(try store.profile()?.contributeToAggregates, true)
+            let operations = try store.outboxOperations()
+            XCTAssertEqual(operations.map { operation in "\(operation.sequence) \(operation.actionRaw) \(operation.resourceRaw)" }, ["1 create brew"])
+            XCTAssertEqual(operations.first?.sentWithoutAnswer, true)
+            XCTAssertEqual(operations.first?.attemptCount, 2)
+            XCTAssertEqual(operations.first?.sentBody, sentBody)
+            XCTAssertEqual(try store.queuedLabelPhotoFileNames(), ["label.jpg"])
+            XCTAssertEqual(try store.allBrewPhotos().map(\.localID), [photoID])
+
+            // The scene keeps the shelf's order, the finished bag left out; a move numbers it.
+            XCTAssertEqual(try store.currentShelfEntriesInOrder().map(\.localID), [entryIDs[0], entryIDs[1]])
+            XCTAssertTrue(try store.moveShelfEntry(entryIDs[1], to: 0))
+            XCTAssertEqual(try store.outboxOperations().map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, [
+                "create brew", "update shelf_entry", "update shelf_entry",
+            ])
+        }
+
+        // And it is on disk: a second open, after the first store is gone, reads it.
+        let reopened = try AccountStore.open(for: account, in: folder, brewPhotos: photos)
+        XCTAssertEqual(try reopened.currentShelfEntriesInOrder().map(\.localID), [entryIDs[1], entryIDs[0]])
+        XCTAssertEqual(try reopened.shelfEntry(localID: entryIDs[1])?.position, 0)
+        XCTAssertEqual(try reopened.shelfEntry(localID: entryIDs[0])?.position, 1)
+        XCTAssertNil(try reopened.shelfEntry(localID: entryIDs[2])?.position)
         XCTAssertEqual(try reopened.outboxOperations().count, 3)
     }
 

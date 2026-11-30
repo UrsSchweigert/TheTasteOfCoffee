@@ -870,6 +870,8 @@ extension StoredShelfEntry: SavedValuesRestorable {
             .attribute("priceBandID", \.priceBandID),
             // Version 5 (M2-T67, ADR 0038).
             .attribute("finished", \.finished),
+            // Version 6 (M2-T78, ADR 0041).
+            .attribute("position", \.position),
             // The bean: a bean change (D14) is put back, which also puts the entry back into
             // the old bean's `shelfEntries` and out of the new one's.
             .toOne("bean", \.bean, id: \StoredBean.localID) { store, saved in store.liveBean(saved) },

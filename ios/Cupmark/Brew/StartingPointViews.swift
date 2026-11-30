@@ -41,7 +41,7 @@ struct StartingPointsSection: View {
                     .accessibilityIdentifier("starting-point-group")
                 }
             } header: {
-                ThemeFormHeader(title: L10n.startingPointsTitle)
+                ThemeBeanFormHeader(title: L10n.startingPointsTitle)
             } footer: {
                 Text(L10n.startingPointsFooter)
                     .sectionNotePlate()

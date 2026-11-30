@@ -26,6 +26,12 @@ private struct CarouselRowWidthKey: PreferenceKey {
 ///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
+/// - The order of the bags (M2-T78, ADR 0041): a long press lifts a bag, and dropping it on
+///   another bag puts it at that bag's place. The same moves, one place at a time, are the
+///   "Move up" and "Move down" actions of each bag, for VoiceOver and Full Keyboard Access, and the
+///   buttons of the bag screen (`ShelfEntryEditorScreen`), so no move needs a drag. No context
+///   menu: next to the drag it was not reliable (ADR 0041). The first bag is the default for Add
+///   Brew: it carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
 /// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
@@ -39,6 +45,10 @@ struct HomeCarouselView: View {
     /// The width to use until the row's own width is measured: the screen's.
     let fallbackWidth: CGFloat
     let onScan: () -> Void
+    /// Moves the bag one place earlier (-1) or later (+1).
+    let onMove: (UUID, Int) -> Void
+    /// Moves the dragged bag (first) to the place of the bag it was dropped on (second).
+    let onDrop: (UUID, UUID) -> Void
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
@@ -162,20 +172,84 @@ struct HomeCarouselView: View {
             let row = rows.first { $0.id == id }
             let title = row?.bean.title(vocabulary: vocabulary, language: language) ?? ""
             let score = HomeBagScore.text(row?.averages.bag, locale: locale)
+            let place = ShelfOrder.place(of: id, in: rows.map(\.id))
+            let isDefault = place.isFirst
+            let canMoveUp = place.canMoveUp
+            let canMoveDown = place.canMoveDown
             // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
             // plain so it takes no tint and no chevron.
             NavigationLink(value: ShelfEntryRoute(localID: id)) {
                 bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
+                    .overlay(alignment: .topTrailing) {
+                        if isDefault {
+                            defaultMark
+                        }
+                    }
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
+            // The payload is the bag's local id; a drop of anything else (text from another app,
+            // a bag that is gone) is refused and nothing is stored.
+            .draggable(id.uuidString)
+            .dropDestination(for: String.self) { items, _ in
+                guard let dragged = items.first.flatMap(UUID.init(uuidString:)), dragged != id,
+                      rows.contains(where: { $0.id == dragged }) else {
+                    return false
+                }
+                onDrop(dragged, id)
+                return true
+            }
+            // Last, so they label the tile with its drag (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
-            .accessibilityHint(Text(L10n.homeBagTileHint))
+            .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
+            .accessibilityActions {
+                moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown)
+            }
             .background(alignment: .topLeading) {
                 shadow
             }
         }
+    }
+
+    /// "Move up" and "Move down" for one bag: its accessibility actions.
+    @ViewBuilder
+    private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool) -> some View {
+        if canMoveUp {
+            Button {
+                onMove(id, -1)
+            } label: {
+                Label {
+                    Text(L10n.homeBagMoveUp)
+                } icon: {
+                    Image(systemName: "arrow.backward")
+                }
+            }
+        }
+        if canMoveDown {
+            Button {
+                onMove(id, 1)
+            } label: {
+                Label {
+                    Text(L10n.homeBagMoveDown)
+                } icon: {
+                    Image(systemName: "arrow.forward")
+                }
+            }
+        }
+    }
+
+    /// The mark of the default bag for Add Brew: a small star on a marble plate at the bag's top
+    /// corner. Decorative (the tile's hint says it), no touches.
+    private var defaultMark: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(Theme.cream)
+            .frame(width: 20, height: 20)
+            .marblePlate(cornerRadius: 10)
+            .padding(2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     /// The soft contact shadow under a tile: wider than the tile, centred under it, drawn behind

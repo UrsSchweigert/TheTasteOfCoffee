@@ -58,14 +58,14 @@ struct ScannerScreen: View {
         case .unavailable(let reason):
             // A card on the marble; it scrolls at the largest text sizes instead of cutting off
             // the message (M2-T33, M2-T56a).
-            ThemeMessageCard(systemImage: "camera.fill", title: Self.title(for: reason)) {
+            ThemeMessageCard(icon: Theme.Art.iconScan, title: Self.title(for: reason)) {
                 Text(Self.message(for: reason))
             } actions: {
                 pickListPill
                 settingsPill
             }
         case .scanned(let barcode):
-            ThemeMessageCard(systemImage: "checkmark.circle", title: L10n.scannerScannedTitle) {
+            ThemeMessageCard(icon: Theme.Art.iconScan, title: L10n.scannerScannedTitle) {
                 // Digits only, checked by CanonicalBarcode; not translatable text.
                 Text(verbatim: barcode.digits)
             }
@@ -80,32 +80,31 @@ struct ScannerScreen: View {
                     .ignoresSafeArea()
                     .accessibilityLabel(Text(L10n.scannerCameraAccessibility))
             }
+            // A card over the camera picture (M2-T79c): `Surface` is opaque, so the text keeps its
+            // contrast on any picture, and the action is a dark pill.
             VStack(spacing: 12) {
                 Text(L10n.scannerHint)
                     .font(.body)
+                    .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                 pickListButton
-                    .buttonStyle(.bordered)
             }
             .padding()
             .frame(maxWidth: .infinity)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .themeCard()
             .padding()
         }
     }
 
-    /// The pick-list entry, used in the camera's bar (bordered) and in the fallback card (pill).
+    /// The pick-list entry in the camera's bar: the dark pill (the art set has no list picture, so
+    /// the SF Symbol stays, recorded gap). The fallback card has the amber pill.
     private var pickListButton: some View {
         Button {
             onPickListEntry()
         } label: {
-            Label {
-                Text(L10n.scannerPickListEntry)
-            } icon: {
-                Image(systemName: "list.bullet")
-                    .accessibilityHidden(true)
-            }
+            ThemePillLabel(kind: .dark, systemImage: "list.bullet", title: L10n.scannerPickListEntry)
         }
+        .buttonStyle(.titlePill(.dark))
         .accessibilityIdentifier("scanner-pick-list")
     }
 

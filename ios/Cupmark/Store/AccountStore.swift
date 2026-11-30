@@ -62,7 +62,7 @@ final class AccountStore {
     // MARK: - Containers
 
     /// The schema of the current version.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV5.self) }
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV6.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
@@ -120,13 +120,19 @@ final class AccountStore {
 
     /// Adds a shelf entry for `bean`, which must be in this store. A write (`write { }`): on
     /// failure the bean's `shelfEntries` are put back too, also inside a caller's write.
-    func addShelfEntry(_ entry: StoredShelfEntry, bean: StoredBean, syncState: SyncState = .pendingCreate) throws {
+    /// `inFront`: a new bag the user puts on the shelf joins the order of the current bags at
+    /// the front (M2-T78, ADR 0041, `placeInFront`), in the same save; other callers (fixtures,
+    /// tests) add the entry with the position it has.
+    func addShelfEntry(_ entry: StoredShelfEntry, bean: StoredBean, syncState: SyncState = .pendingCreate, inFront: Bool = false) throws {
         try write {
             entry.syncState = syncState
             // Insert first, then link: both ends are then in the same context.
             context.insert(entry)
             entry.bean = bean
             try enqueueCreate(of: entry)
+            if inFront, !entry.finished {
+                try placeInFront(entry)
+            }
             try save()
         }
     }

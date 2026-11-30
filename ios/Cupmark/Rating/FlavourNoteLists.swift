@@ -62,7 +62,7 @@ struct FlavourNoteList: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .tint(.primary)
+                    .tint(Theme.textPrimary)
                     .disabled(!model.draft.canToggle(note))
                     .accessibilityAddTraits(model.draft.isPicked(note) ? .isSelected : [])
                     .accessibilityIdentifier("rating-flavour-note")

@@ -122,7 +122,7 @@ struct LookupFallbackView: View {
     var body: some View {
         // A card on the marble that scrolls at the largest text sizes (M2-T33, M2-T56a).
         ThemeMessageCard(
-            systemImage: LookupFallbackView.symbol(for: reason),
+            symbol: LookupFallbackView.symbol(for: reason),
             title: LookupFallbackView.title(for: reason)
         ) {
             Text(LookupFallbackView.message(for: reason))
@@ -180,13 +180,15 @@ struct LookupFallbackView: View {
         }
     }
 
-    static func symbol(for reason: LookupModel.PickListReason) -> String {
+    /// The card's picture: the bean glyph where no bean was found, the SF Symbol of the reason
+    /// elsewhere (the art set has no picture for them, M2-T79c).
+    static func symbol(for reason: LookupModel.PickListReason) -> ThemeCardSymbol {
         switch reason {
-        case .rejected: "hand.raised"
-        case .noProduct: "questionmark.square.dashed"
-        case .limitReached: "hourglass"
-        case .unavailable: "icloud.slash"
-        case .failed: "exclamationmark.triangle"
+        case .rejected: .system("hand.raised")
+        case .noProduct: .art(Theme.Art.iconBeanAmber)
+        case .limitReached: .system("hourglass")
+        case .unavailable: .system("icloud.slash")
+        case .failed: .system("exclamationmark.triangle")
         }
     }
 }
@@ -200,7 +202,7 @@ struct PendingBeanView: View {
 
     var body: some View {
         // A card on the marble that scrolls at the largest text sizes (M2-T33, M2-T56a).
-        ThemeMessageCard(systemImage: "clock.arrow.circlepath", title: L10n.lookupPendingTitle) {
+        ThemeMessageCard(icon: Theme.Art.iconBeanAmber, title: L10n.lookupPendingTitle) {
             VStack(spacing: 8) {
                 Text(L10n.lookupPendingMessage)
                 // Digits only, checked by CanonicalBarcode; not translatable text.
