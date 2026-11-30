@@ -27,6 +27,42 @@ enum UITestKit {
         return app
     }
 
+    /// Opens a collapsible group of the title screen (M2-T82: "Your bags" and "Finished" start collapsed):
+    /// waits for its header button `identifier`, brings it into reach and taps it when its value says
+    /// "Collapsed" (already open: nothing is tapped, so it can be called again). Returns whether the group is
+    /// open afterwards. The list is scrolled back to the top at the end, so the tests that follow start where
+    /// they used to.
+    @MainActor
+    @discardableResult
+    static func expandSection(_ identifier: String, in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
+        let header = app.buttons[identifier]
+        guard header.waitForExistence(timeout: timeout), scrollUntilHittable(header, in: app) else {
+            return false
+        }
+        if (header.value as? String) == "Collapsed" {
+            header.tap()
+        }
+        let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Expanded"), object: header)
+        let isOpen = XCTWaiter().wait(for: [open], timeout: 10) == .completed
+        scrollToTop(app, until: app.buttons["shelf-scan"])
+        return isOpen
+    }
+
+    /// "Your bags" on the title screen, open (the bag cards `shelf-entry-row` are built only then).
+    @MainActor
+    @discardableResult
+    static func expandBags(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
+        expandSection("shelf-bags-header", in: app, timeout: timeout)
+    }
+
+    /// "Finished" on the title screen, open (the `shelf-finished-row` cards are built only then); the header
+    /// exists only while a bag is finished.
+    @MainActor
+    @discardableResult
+    static func expandFinished(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
+        expandSection("shelf-finished-header", in: app, timeout: timeout)
+    }
+
     /// The first element with `identifier`, whatever its type (SwiftUI picks the type).
     @MainActor
     static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

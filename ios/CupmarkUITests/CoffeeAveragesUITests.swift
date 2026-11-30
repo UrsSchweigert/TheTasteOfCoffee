@@ -44,6 +44,8 @@ final class CoffeeAveragesUITests: XCTestCase {
     /// `identifier` (the section's count or its empty state); returns that element.
     @MainActor
     private func openBag(showing identifier: String, in app: XCUIApplication) -> XCUIElement? {
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         if !rows.firstMatch.waitForExistence(timeout: 30) {
             attachDiagnostics(app, "missing: the shelf")

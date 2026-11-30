@@ -68,6 +68,9 @@ struct ShelfScreen: View {
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
     @State private var recentPhotos: RecentPhotosModel
+    /// The bag groups start collapsed at every launch of the title screen (M2-T82); not stored, not synced.
+    @State private var bagsGroup = SectionCollapse()
+    @State private var finishedGroup = SectionCollapse()
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
@@ -166,13 +169,16 @@ struct ShelfScreen: View {
                 }
                 .marbleRow(horizontal: 0)
             }
+            // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
+            // The empty and error notes below are not part of the group: they are always shown.
             Section {
-                ThemeSectionHeader(title: L10n.shelfHeader) {
-                    Image(decorative: Theme.Art.iconBeanAmber)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 28, height: 28)
-                        .allowsHitTesting(false)
+                CollapsibleSectionHeader(
+                    title: L10n.shelfHeader,
+                    isExpanded: bagsGroup.isExpanded,
+                    icon: Theme.Art.iconBeanAmber,
+                    identifier: "shelf-bags-header"
+                ) {
+                    bagsGroup.toggle()
                 }
                 .marbleRow(horizontal: 0)
             }
@@ -189,24 +195,34 @@ struct ShelfScreen: View {
                 }
                 .cardRow()
             } else {
-                ForEach(model.currentRows) { row in
-                    Section {
-                        bagRow(row)
-                    }
-                    .cardRow()
-                }
-                if !model.finishedRows.isEmpty {
-                    // The finished bags (M2-T68): a group of their own under the current ones, dimmed,
-                    // with the same score, chevron and navigation.
-                    Section {
-                        ThemeSectionHeader(title: L10n.shelfFinishedHeader)
-                            .marbleRow(horizontal: 0)
-                    }
-                    ForEach(model.finishedRows) { row in
+                if bagsGroup.isExpanded {
+                    ForEach(model.currentRows) { row in
                         Section {
                             bagRow(row)
                         }
                         .cardRow()
+                    }
+                }
+                if !model.finishedRows.isEmpty {
+                    // The finished bags (M2-T68): a group of their own under the current ones, dimmed,
+                    // with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
+                    Section {
+                        CollapsibleSectionHeader(
+                            title: L10n.shelfFinishedHeader,
+                            isExpanded: finishedGroup.isExpanded,
+                            identifier: "shelf-finished-header"
+                        ) {
+                            finishedGroup.toggle()
+                        }
+                        .marbleRow(horizontal: 0)
+                    }
+                    if finishedGroup.isExpanded {
+                        ForEach(model.finishedRows) { row in
+                            Section {
+                                bagRow(row)
+                            }
+                            .cardRow()
+                        }
                     }
                 }
             }

@@ -47,6 +47,8 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
     @MainActor
     func testPickingAMethodChangesTheCountAndThereAreNoPerMethodSections() throws {
         let app = launchShelf()
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         guard rows.firstMatch.waitForExistence(timeout: 30) else {
             attachDiagnostics(app, "missing: the shelf")

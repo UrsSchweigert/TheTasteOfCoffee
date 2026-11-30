@@ -1586,7 +1586,7 @@ Planning notes (planned 2026-11-25):
   - Owner's observations on the build without this fix: Save and Cancel are cream (fine); the date picker text is cream until tapped, then the opened calendar is blue (the two DatePickers now have `.tint(Theme.accent)`, plus `UIDatePicker.appearance().tintColor` as the UIKit fallback); the unverified icon and "Ändern" are light brown (fine); the photo picker label is cream and small (fine); blue were the icons of "Meine Daten exportieren", of remove-local-data and of sign out in Settings (now explicit: Accent, system red dimmed when nothing can be removed, Accent). Check these again, and the opened calendar.
 
 ### M2-T82 A calmer title screen: collapsible bag sections, new section names
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T80, M2-T81 (same screens; avoids conflicts)
 - implements: owner request of 2026-11-30 (device check: "the title screen is too cluttered")
@@ -1595,6 +1595,7 @@ Planning notes (planned 2026-11-25):
   - The finished bags group ("shelf.finished.header") is collapsible the same way and collapsed by default; it keeps its dimmed cards and navigation when expanded. Both groups stay reachable by VoiceOver and the UI tests (expand first, then assert).
   - The photos section "Letzte Photos" (`home.photos.header`) is renamed "Deine Tassen" (en "Your cups"); its gallery link and tiles are unchanged.
   - The carousel, the pills and the other sections do not move; empty and error states ("shelf is empty", store error) still show when collapsed or are not hidden by the collapse (the lead's choice: the empty and error notes are always visible). Strings in en and de through the catalogue; tests: a unit test for the collapse state (default collapsed, toggles), UI tests expand before they look at bag rows (existing UI tests that read bag rows need the expand step), guard tests updated. Mac: the `ios` job, `needs-mac-verification`, then the owner's device check.
+  - Result (2026-11-30): "Deine Packungen" and "Deine Tassen" (was "Letzte Fotos") renamed; both bag groups are `CollapsibleSectionHeader` buttons (`SectionCollapse`, collapsed by default, `@State`, template chevron in Accent) with ids `shelf-bags-header` / `shelf-finished-header`; empty and error notes stay visible; UI tests call `UITestKit.expandBags` / `expandFinished` first, plus one collapse/expand UI test. Unverified: no Xcode here; the `ios` job and the owner's device check remain.
 
 ## M3 Aggregation
 
