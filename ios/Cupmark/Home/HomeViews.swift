@@ -239,7 +239,7 @@ struct HomePhotosHeader: View {
     let openGallery: () -> Void
 
     var body: some View {
-        ThemeSectionHeader(title: L10n.homePhotosHeader, singleLine: true) {
+        ThemeSectionHeader(title: L10n.homePhotosHeader, titleStyle: .title3, singleLine: true) {
             Button {
                 openGallery()
             } label: {
