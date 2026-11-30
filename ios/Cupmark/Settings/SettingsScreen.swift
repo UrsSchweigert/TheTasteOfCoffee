@@ -17,6 +17,10 @@ struct SettingsScreen: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     @State private var model: SettingsModel
     @State private var localData: LocalDataModel?
+    /// The nearby section's choices (M2-T73b); nil in previews, which show no section.
+    private let nearby: NearbySettingsModel?
+    private let vocabulary: VocabularyStore?
+    private let language: VocabularyLanguage
     @State private var isConfirmingRemoval = false
     @State private var isConfirmingSignOut = false
     /// For the sign-out row (M2-T51); nil in previews and the UI-test screen, which show no row.
@@ -29,10 +33,16 @@ struct SettingsScreen: View {
         account: AccountID? = nil,
         store: AccountStore,
         backup: BrewPhotoBackupSetting = .standard,
-        folders: BrewPhotoFolders? = .standard
+        folders: BrewPhotoFolders? = .standard,
+        nearby: NearbySettingsModel? = nil,
+        vocabulary: VocabularyStore? = nil,
+        language: VocabularyLanguage = .en
     ) {
         self.account = account
         self.store = store
+        self.nearby = nearby
+        self.vocabulary = vocabulary
+        self.language = language
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
     }
@@ -41,6 +51,7 @@ struct SettingsScreen: View {
         List {
             statisticsSection
             privacySection
+            nearbySection
             brewPhotoBackupSection
             exportSection
             localDataSection
@@ -163,6 +174,50 @@ struct SettingsScreen: View {
                 .sectionNotePlate()
         }
         .cardRow()
+    }
+
+    /// Nearby roasters and coffee shops (M2-T73b): a switch that hides the section of the title screen and one
+    /// menu picker of radii per list, picked by id. Kept on this device only (`NearbySettings`).
+    @ViewBuilder
+    private var nearbySection: some View {
+        if let nearby, let vocabulary {
+            Section {
+                Toggle(isOn: Binding(get: { nearby.isShown }, set: { nearby.setShown($0) })) {
+                    Text(L10n.settingsNearbyToggle)
+                }
+                .tint(Theme.accent)
+                .minimumTapTarget()
+                .accessibilityIdentifier("settings-nearby-toggle")
+                Picker(selection: Binding(get: { nearby.roasterRadius }, set: { nearby.selectRoasterRadius($0) })) {
+                    ForEach(Vocabulary.RoasterRadius.allCases) { radius in
+                        Text(verbatim: VocabularyLabels.label(for: radius, in: vocabulary, language: language))
+                            .tag(radius)
+                    }
+                } label: {
+                    Text(L10n.settingsNearbyRoasterRadius)
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("settings-nearby-roaster-radius")
+                Picker(selection: Binding(get: { nearby.coffeeShopRadius }, set: { nearby.selectCoffeeShopRadius($0) })) {
+                    ForEach(Vocabulary.CoffeeShopRadius.allCases) { radius in
+                        Text(verbatim: VocabularyLabels.label(for: radius, in: vocabulary, language: language))
+                            .tag(radius)
+                    }
+                } label: {
+                    Text(L10n.settingsNearbyCoffeeShopRadius)
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("settings-nearby-coffee-shop-radius")
+            } header: {
+                ThemeFormHeader(title: L10n.settingsNearbyHeader)
+            } footer: {
+                Text(L10n.settingsNearbyFooter)
+                    .sectionNotePlate()
+            }
+            .cardRow()
+        }
     }
 
     /// CSV export (M2-T30).

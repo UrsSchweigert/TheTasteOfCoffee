@@ -1455,15 +1455,16 @@ Planning notes (planned 2026-11-25):
   - Deploy order: the backend (it accepts `vocabulary_version` 1 to 4) must be deployed to dev before a v4 app build is installed. Merge, confirm the dev deploy of the merge commit, and only then install the app.
 
 ### M2-T73 Nearby roasters and coffee shops (MapKit, free tier)
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer (umbrella: the radius vocabulary is M2-T73a, the app work is M2-T73b)
 - depends: M2-T73a
 - implements: owner request of 2026-11-29 (nearby roasters within 50 km and coffee shops within 1 km, both radii configurable in Settings; MapKit, free tier); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
 - acceptance:
   - Umbrella: done when M2-T73a (the radius vocabulary, v4) and M2-T73b (the app work) are done. The acceptance text is in those two tasks.
+  - Note (M2-T73b written, unverified until the macOS run): the app work is in `ios/Cupmark/Nearby/`; the strips sit between the pills and the bag sections of the title screen; the owner's device check judges the real MapKit results, the roaster quality over a large radius, and the App Privacy answers.
 
 ### M2-T73b Nearby roasters and coffee shops: the app
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T73a
 - implements: M2-T73 (owner request of 2026-11-29); the entry "Owner request for M4 (2026-11-29)" above holds the limits found

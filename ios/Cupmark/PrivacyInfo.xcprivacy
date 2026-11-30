@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Location (M2-T73b): the position is read while the app is open, only to search Apple Maps for nearby roasters and coffee shops. It is not stored, not sent to Cupmark and not linked to the account, so no NSPrivacyCollectedDataTypeCoarseLocation or PreciseLocation entry is declared; the owner and the lawyer confirm this against Apple's definition of "collect" (the App Privacy answers). CoreLocation has no required-reason API category. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>

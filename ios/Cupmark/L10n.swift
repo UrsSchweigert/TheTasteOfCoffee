@@ -604,4 +604,26 @@ enum L10n {
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
     static func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String { String(localized: "home.carousel.position \(position) \(count)", bundle: bundle) }
+    // Nearby roasters and coffee shops (M2-T73b).
+    static var nearbyRoastersHeader: LocalizedStringKey { "nearby.roasters.header" }
+    static var nearbyCoffeeShopsHeader: LocalizedStringKey { "nearby.coffee_shops.header" }
+    static var nearbySearching: LocalizedStringKey { "nearby.searching" }
+    static var nearbyEmptyRoasters: LocalizedStringKey { "nearby.empty.roasters" }
+    static var nearbyEmptyCoffeeShops: LocalizedStringKey { "nearby.empty.coffee_shops" }
+    static var nearbyFailedOffline: LocalizedStringKey { "nearby.failed.offline" }
+    static var nearbyFailedThrottled: LocalizedStringKey { "nearby.failed.throttled" }
+    static var nearbyFailedUnavailable: LocalizedStringKey { "nearby.failed.unavailable" }
+    static var nearbyRetry: LocalizedStringKey { "nearby.retry" }
+    static var nearbyPermissionMessage: LocalizedStringKey { "nearby.permission.message" }
+    static var nearbyPermissionButton: LocalizedStringKey { "nearby.permission.button" }
+    static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
+    static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }
+    static var nearbyTileHint: LocalizedStringKey { "nearby.tile.hint" }
+    /// The fixed roaster search phrase in the app's language (not typed by the user).
+    static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
+    static var settingsNearbyHeader: LocalizedStringKey { "settings.nearby.header" }
+    static var settingsNearbyToggle: LocalizedStringKey { "settings.nearby.toggle" }
+    static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
+    static var settingsNearbyCoffeeShopRadius: LocalizedStringKey { "settings.nearby.coffee_shop_radius" }
+    static var settingsNearbyFooter: LocalizedStringKey { "settings.nearby.footer" }
 }

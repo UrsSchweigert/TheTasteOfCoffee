@@ -1642,7 +1642,7 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
   assert.match(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /NavigationLink\(value: StatisticsRoute\(\)\)/);
   assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
-  assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store\)/);
+  assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store/);
   // A profile made before the server answered is checked first and merged: consent only if
   // both say yes (ADR 0025, Addendum M2-T29).
   const engine = masked('ios/Cupmark/Sync/SyncEngine.swift');
@@ -2011,6 +2011,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('BrewPhoto', 'BrewPhotoBackupSetting.swift'),
     // M2-T50: the kept method id of the statistics picker (reason CA92.1).
     join('Statistics', 'StatisticsMethodChoice.swift'),
+    // M2-T73b: the two radius ids, the switch and the asked flag of the nearby section (reason CA92.1).
+    join('Nearby', 'NearbySettings.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -2031,7 +2033,8 @@ test('brew photos: the camera prompt says a brew too, and the photo picker needs
   assert.match(units.en.stringUnit.value, /photograph its label or a brew/);
   assert.match(units.de.stringUnit.value, /Etikett oder eine Zubereitung/);
   // The system picker runs out of process: no photo library permission is asked for or declared.
-  assert.deepEqual([...usageDescriptionSettings(pbxproj).keys()], ['NSCameraUsageDescription']);
+  // M2-T73b adds the when-in-use location prompt, and nothing else.
+  assert.deepEqual([...usageDescriptionSettings(pbxproj).keys()], ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription']);
   assert.doesNotMatch(pbxproj, /NSPhotoLibrary/);
   const section = readFileSync(new URL('../ios/Cupmark/BrewPhoto/BrewPhotosSection.swift', import.meta.url), 'utf8');
   assert.match(section, /PhotosPicker\(selection:/);
