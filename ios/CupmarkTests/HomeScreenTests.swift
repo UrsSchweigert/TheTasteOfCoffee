@@ -98,6 +98,21 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.selection, .scan, "no bag is left")
     }
 
+    func testOnlyAChangeOfOrderCountsAsAReorder() {
+        let model = HomeCarouselModel(bagIDs: [first, second])
+        XCTAssertEqual(model.reorderCount, 0)
+        model.update(bagIDs: [first, second])
+        XCTAssertEqual(model.reorderCount, 0, "nothing changed")
+        model.update(bagIDs: [second, first])
+        XCTAssertEqual(model.reorderCount, 1, "the same bags in another order")
+        model.update(bagIDs: [second, first, third])
+        XCTAssertEqual(model.reorderCount, 1, "a bag added is not a reorder")
+        model.update(bagIDs: [third])
+        XCTAssertEqual(model.reorderCount, 1, "bags removed are not a reorder")
+        XCTAssertTrue(HomeCarouselModel.isReorder(from: [.scan, .bag(first), .bag(second)], to: [.scan, .bag(second), .bag(first)]))
+        XCTAssertFalse(HomeCarouselModel.isReorder(from: [.scan], to: [.scan, .bag(first)]))
+    }
+
     func testDotsAreOnePerTileAndAWindowWithManyTiles() {
         let few = HomeCarouselModel(bagIDs: [first, second])
         XCTAssertEqual(few.dots.map(\.index), [0, 1, 2])

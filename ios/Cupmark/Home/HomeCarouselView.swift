@@ -39,6 +39,9 @@ private struct BagTileButtonStyle: PrimitiveButtonStyle {
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
 /// - Reduce Motion: the arrows and the adjustable action change the page without animation.
+/// - A change of order (M2-T87: a long press, Move up, Move down) slides the bags to their new
+///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
+///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
 /// - A bag's name is drawn by the app on the plain label area of the bag art, scaled down to fit
 ///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
@@ -180,6 +183,9 @@ struct HomeCarouselView: View {
                     .zIndex(Double(model.items.count - index))
             }
         }
+        // The bags slide to their new places when only their order changed (M2-T87: a long press or
+        // Move up and down). Placed before the page offset, so it never animates the paging.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.reorderCount)
         // Pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0), so no bag sinks behind the
         // front lip of the shelf.
         .padding(.leading, layout.leadingMargin)

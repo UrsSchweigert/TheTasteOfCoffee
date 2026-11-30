@@ -32,6 +32,9 @@ final class HomeCarouselModel {
     static let maxDots = 7
 
     private(set) var items: [HomeCarouselItem] = [.scan]
+    /// Counts the updates that only changed the order of the same tiles (M2-T87); the view animates
+    /// the tiles' slide on this value, so a first load or an added or removed bag does not animate.
+    private(set) var reorderCount = 0
     /// How many tiles fit on the screen at once (`HomeSceneLayout.tilesPerPage`, set by the view;
     /// the scan tile counts as one): a page is that many tiles (M2-T85). At least 1.
     var tilesPerPage: Int = 1 {
@@ -60,12 +63,20 @@ final class HomeCarouselModel {
             alignToPage()
             return
         }
+        if Self.isReorder(from: items, to: updated) {
+            reorderCount += 1
+        }
         let previousIndex = selectedIndex
         items = updated
         if let selection, !updated.contains(selection) {
             self.selection = updated[min(previousIndex, updated.count - 1)]
         }
         alignToPage()
+    }
+
+    /// True when `new` holds the same tiles as `old` in another order (M2-T87).
+    static func isReorder(from old: [HomeCarouselItem], to new: [HomeCarouselItem]) -> Bool {
+        old != new && old.count == new.count && Set(old) == Set(new)
     }
 
     /// Keeps the selection on the first tile of a page that exists (after the tiles, their order
