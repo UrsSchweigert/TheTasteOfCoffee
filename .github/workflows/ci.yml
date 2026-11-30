@@ -449,7 +449,7 @@ jobs:
           OS_VERSION=""
           DEVICE_NAME=""
           for v in $(xcrun simctl list devices available | sed -nE 's/^-- iOS ([0-9.]+) --$/\1/p' | sort -Vr); do
-            name="$(xcrun simctl list devices available | awk -v hdr="-- iOS $v --" '$0 == hdr { on = 1; next } /^-- / { on = 0 } on && /^ +iPhone / { print; exit }' | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\) \(.*\)$/\1/')"
+            name="$(xcrun simctl list devices available | awk -v hdr="-- iOS $v --" '$0 == hdr { on = 1; next } /^-- / { on = 0 } on && /^ +iPhone / { print; exit }' | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\) \(.*\) *$/\1/')"
             if [ -n "$name" ]; then
               OS_VERSION="$v"
               DEVICE_NAME="$name"

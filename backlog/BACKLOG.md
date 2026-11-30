@@ -1543,6 +1543,17 @@ Planning notes (planned 2026-11-25):
   - Tests and docs updated; guard tests in `scripts/ios-scripts.test.mjs`.
   - Device check: headers one line at the normal size and at the largest non-accessibility size; Aufgebraucht smaller; the Brew Shots header has the cup icon and the new name, the pill reads "Brew Shot" on one line; largest non-accessibility size: the Brew Shots header with the Galerie link stays on one line and the link word is not cut off; other screens' headers still wrap. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
 
+### M2-T87 Animate the bags changing places
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T85
+- implements: owner request of 2026-11-30 (device check of M2-T85, which works): "the reorder is an instant jump, a bit rough just with the click"
+- acceptance:
+  - In `HomeCarouselView` the bags slide to their new places (about 0.3 s, `.snappy`) on a long press, Move up and Move down; the default star moves with its bag. Tiles keep their identity (the bag's UUID, `HomeCarouselItem`). The animation is driven by `HomeCarouselModel.reorderCount` (counts updates that only change the order of the same tiles), placed before the page offset: the first load, added or removed bags and paging are not affected.
+  - Reduce Motion: no animation.
+  - Tests: `HomeScreenTests.testOnlyAChangeOfOrderCountsAsAReorder`; the UI tests that read tile geometry are unchanged (0.3 s is far inside their polling). `ios/README.md` (shelf scene) updated.
+  - Device check: long press a tile: the bag slides to the front, the others shift right, no jump; with Reduce Motion on it jumps without animation. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
+
 ### M2-T76 More UI test merges
 - status: todo
 - owner: ios-engineer
