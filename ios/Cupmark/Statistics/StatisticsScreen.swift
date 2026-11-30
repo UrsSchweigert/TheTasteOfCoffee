@@ -47,7 +47,7 @@ struct StatisticsScreen: View {
                     Label {
                         Text(L10n.statisticsLoadFailed)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                 }

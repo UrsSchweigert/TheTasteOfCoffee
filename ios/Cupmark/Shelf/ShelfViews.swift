@@ -135,8 +135,13 @@ struct ShelfRowView: View {
                 Label {
                     Text(ShelfRowView.note(for: pending))
                 } icon: {
-                    Image(systemName: pending.asksUser ? "questionmark.circle" : "clock.arrow.circlepath")
-                        .accessibilityHidden(true)
+                    if pending.asksUser {
+                        Image(systemName: "questionmark.circle")
+                            .accessibilityHidden(true)
+                    } else {
+                        ThemeGlyph(Theme.Art.iconClock, side: 16, relativeTo: .footnote)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .font(.footnote)
                 .secondaryText()
@@ -145,7 +150,7 @@ struct ShelfRowView: View {
                 Label {
                     Text(L10n.shelfRowIssue)
                 } icon: {
-                    Image(systemName: "exclamationmark.icloud")
+                    ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
                         .foregroundStyle(Theme.errorText)
                         .accessibilityHidden(true)
                 }

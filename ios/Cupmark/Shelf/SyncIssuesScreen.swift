@@ -22,8 +22,7 @@ struct SyncIssuesScreen: View {
 
     var body: some View {
         List {
-            // The bean glyph header on the marble (M2-T79b); the set has no warning picture, so the
-            // failure note keeps its SF Symbol (recorded gap in the backlog).
+            // The bean glyph header on the marble (M2-T79b); the failure note has the warning picture (M2-T80).
             ThemeBeanBadge()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .marbleRow()
@@ -32,7 +31,7 @@ struct SyncIssuesScreen: View {
                     Label {
                         Text(SyncIssuesScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("sync-issues-error")

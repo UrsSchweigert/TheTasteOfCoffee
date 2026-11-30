@@ -135,7 +135,7 @@ struct PendingBeansScreen: View {
                     Label {
                         Text(L10n.pendingBeansSaveFailed)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                             .accessibilityHidden(true)
                     }
                     .font(.footnote)

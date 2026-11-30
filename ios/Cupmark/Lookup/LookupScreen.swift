@@ -180,15 +180,15 @@ struct LookupFallbackView: View {
         }
     }
 
-    /// The card's picture: the bean glyph where no bean was found, the SF Symbol of the reason
-    /// elsewhere (the art set has no picture for them, M2-T79c).
+    /// The card's picture: the bean glyph where no bean was found, the picture of the reason elsewhere
+    /// (the raised hand, the hourglass, the slashed cloud and the warning of M2-T80).
     static func symbol(for reason: LookupModel.PickListReason) -> ThemeCardSymbol {
         switch reason {
-        case .rejected: .system("hand.raised")
+        case .rejected: .art(Theme.Art.iconHand)
         case .noProduct: .art(Theme.Art.iconBeanAmber)
-        case .limitReached: .system("hourglass")
-        case .unavailable: .system("icloud.slash")
-        case .failed: .system("exclamationmark.triangle")
+        case .limitReached: .art(Theme.Art.iconHourglass)
+        case .unavailable: .art(Theme.Art.iconCloudSlash)
+        case .failed: .art(Theme.Art.iconWarning)
         }
     }
 }

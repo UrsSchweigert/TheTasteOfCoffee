@@ -38,8 +38,57 @@ extension Theme {
         static let iconCupShot = "IconCupShot"
         static let iconAddBrew = "IconAddBrew"
 
+        /// Function icons (M2-T80), cream on transparent, 256 px square. Always drawn as templates (`ThemeGlyph`) in the
+        /// colour of the control they sit on, so a glyph follows the pill, the card or the plate under it.
+        static let iconShare = "IconShare"
+        static let iconSignOut = "IconSignOut"
+        static let iconDeleteAccount = "IconDeleteAccount"
+        static let iconWarning = "IconWarning"
+        static let iconLock = "IconLock"
+        static let iconGroup = "IconGroup"
+        static let iconPlay = "IconPlay"
+        static let iconStop = "IconStop"
+        static let iconReset = "IconReset"
+        static let iconList = "IconList"
+        static let iconStar = "IconStar"
+        static let iconStarFill = "IconStarFill"
+        static let iconBookmarkFill = "IconBookmarkFill"
+        static let iconTrash = "IconTrash"
+        static let iconCloudIssue = "IconCloudIssue"
+        static let iconCloudSlash = "IconCloudSlash"
+        static let iconClock = "IconClock"
+        static let iconSeal = "IconSeal"
+        static let iconHourglass = "IconHourglass"
+        static let iconHand = "IconHand"
+        static let iconClear = "IconClear"
+
+        /// The function icons of M2-T80, in the order of `functionIcons`.
+        static let functionIcons: [String] = [
+            iconShare,
+            iconSignOut,
+            iconDeleteAccount,
+            iconWarning,
+            iconLock,
+            iconGroup,
+            iconPlay,
+            iconStop,
+            iconReset,
+            iconList,
+            iconStar,
+            iconStarFill,
+            iconBookmarkFill,
+            iconTrash,
+            iconCloudIssue,
+            iconCloudSlash,
+            iconClock,
+            iconSeal,
+            iconHourglass,
+            iconHand,
+            iconClear
+        ]
+
         /// Every name with the pixel size of its image (`scripts/art/README.md`).
-        static let sizes: [(name: String, width: Int, height: Int)] = [
+        private static let titleSizes: [(name: String, width: Int, height: Int)] = [
             (marble, 860, 1864),
             (shelfBack, 1200, 60), (shelfFront, 1200, 50),
             (bagKraft, 250, 340), (bagBlack, 250, 340), (bagCream, 250, 340),
@@ -50,6 +99,9 @@ extension Theme {
             (iconBeanCream, 256, 256), (iconGallery, 256, 256), (iconCupShot, 256, 256),
             (iconAddBrew, 256, 256)
         ]
+
+        /// Every name with the pixel size of its image, the title screen set and the function icons.
+        static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + functionIcons.map { (name: $0, width: 256, height: 256) }
 
         /// The standing line of the shelf scene, in pixels of the 1200 px wide shelf
         /// (docs/design/title-screen-look.md).
