@@ -188,13 +188,15 @@ final class HomeCarouselModelTests: XCTestCase {
     }
 
     func testAShrunkShelfAndAReorderKeepTheSelectionOnAPageStart() {
+        // Three bags are four tiles: two pages at three per page. Two bags are three tiles: one page.
         let ids = (0..<3).map { _ in UUID() }
-        let model = HomeCarouselModel(bagIDs: ids + [UUID()])
+        let model = HomeCarouselModel(bagIDs: ids)
         model.tilesPerPage = 3
         XCTAssertEqual(model.pageCount, 2)
         model.goNext()
         XCTAssertEqual(model.selectedPage, 1)
-        model.update(bagIDs: ids)
+        XCTAssertEqual(model.selection, .bag(ids[2]))
+        model.update(bagIDs: Array(ids.prefix(2)))
         XCTAssertEqual(model.selection, .scan)
         XCTAssertFalse(model.isPaged)
         XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew goes back to the default bag")
@@ -217,7 +219,10 @@ final class HomeCarouselModelTests: XCTestCase {
         // at 950 to 1200 of the 1200-unit scene, counts.
         XCTAssertEqual(phone.tilesPerPage, 4)
         XCTAssertEqual(HomeSceneLayout(width: 375, screenHeight: 667).tilesPerPage, 4)
-        XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 1)
+        // The count does not depend on the width (everything scales with it); only a size that is not
+        // known yet (scale 0) gives the minimum of one.
+        XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 4)
+        XCTAssertEqual(HomeSceneLayout(width: 0, screenHeight: 0).tilesPerPage, 1)
     }
 }
 
