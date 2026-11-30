@@ -270,7 +270,7 @@ struct ShelfEntryEditorScreen: View {
     }
 
     /// "Move up" and "Move down" (M2-T78, ADR 0041): the reliable way to change the order of the
-    /// bags, besides the scene's long-press menu, drag and drop and accessibility actions. A button
+    /// bags, besides the scene's drag and drop and accessibility actions. A button
     /// that cannot move (the first bag up, the last one down) is disabled and drawn in the secondary
     /// text colour; it writes at once, like the switch above.
     private var orderSection: some View {

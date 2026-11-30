@@ -9344,7 +9344,7 @@
       }
     },
     "home.bag_tile.move_down" : {
-      "comment" : "Accessibility action and context menu item of a bag tile on the shelf carousel: moves the bag one place later in the order (M2-T78).",
+      "comment" : "Accessibility action of a bag tile on the shelf carousel and button of the bag screen: moves the bag one place later in the order (M2-T78).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -9362,7 +9362,7 @@
       }
     },
     "home.bag_tile.move_up" : {
-      "comment" : "Accessibility action and context menu item of a bag tile on the shelf carousel: moves the bag one place earlier in the order; the first bag is the default for Add Brew (M2-T78).",
+      "comment" : "Accessibility action of a bag tile on the shelf carousel and button of the bag screen: moves the bag one place earlier in the order; the first bag is the default for Add Brew (M2-T78).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

@@ -1,10 +1,10 @@
 import XCTest
 
 /// The order of the bags (M2-T78, ADR 0041) on the `shelf` launch (two bags, never ordered): the
-/// first bag of the scene is the default for Add Brew, and "Move down" on it makes the other bag
-/// the one Add Brew opens with. The move is taken from the bag's context menu (a long press), the
-/// same move as its VoiceOver action; XCTest cannot run a custom accessibility action. The rules
-/// are in the unit tests (`ShelfOrderTests`). One launch; nothing is typed (invariant 1).
+/// first bag of the scene is the default for Add Brew, and "Move down" on its bag screen makes the
+/// other bag the one Add Brew opens with ("Move up" brings it back). The buttons are the same move
+/// as the tiles' VoiceOver actions, which XCTest cannot run; drag and drop is checked on a device.
+/// The rules are in the unit tests (`ShelfOrderTests`). One launch; nothing is typed (invariant 1).
 final class BagOrderUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -52,89 +52,6 @@ final class BagOrderUITests: XCTestCase {
         screenshot.name = "\(name) (screenshot)"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-    }
-
-    /// The first element of any type whose label is `label` (a menu item need not be a button).
-    @MainActor
-    private func labelled(_ label: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
-    }
-
-    /// The shelf launch with animations on: a context menu is presented with an animation, and the
-    /// menu test that passes (`BrewPhotoGalleryUITests`) launches the same way. Otherwise as
-    /// `UITestKit.launch`: the screen argument, English.
-    @MainActor
-    private func launchShelfWithAnimations() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            UITestKit.screenArgument, "shelf",
-            "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
-        ]
-        app.launch()
-        return app
-    }
-
-    /// The long-press menu of a bag tile (an extra to the bag screen's buttons, see below).
-    @MainActor
-    func testMoveDownOnTheFirstBagChangesTheBagAddBrewOpensWith() throws {
-        let app = launchShelfWithAnimations()
-        let tiles = app.buttons.matching(identifier: "home-bag-tile")
-        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
-        let first = name(tiles.element(boundBy: 0).label)
-        let second = name(tiles.element(boundBy: 1).label)
-        XCTAssertNotEqual(first, second, "the fixture's bags have different names")
-
-        // The default: the first bag of the scene.
-        let before = bagAddBrewOpensWith(app)
-        XCTAssertTrue(before.contains(first), "Add Brew opens with the first bag: \(before) vs \(first)")
-
-        // "Move down" in the first bag's context menu; it has no "Move up".
-        let tile = tiles.element(boundBy: 0)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(tile, in: app), "the first bag is not in reach")
-        let moveDown = labelled("Move down", in: app)
-        let moveUp = labelled("Move up", in: app)
-        // A tile's element frame can be wider than its card and start off screen (run 46383477067:
-        // {{-35.1, 101}, {463.3, 174.9}}), so its normalized centre lay on the other bag. Press points
-        // on the visible part of the first tile, left to right, right of the scan tile; the menu says
-        // which bag was pressed: the first has "Move down" and no "Move up".
-        let window = app.windows.firstMatch.frame
-        let scan = UITestKit.element("shelf-scan", in: app)
-        let frame = tile.frame
-        let left = max(frame.minX, window.minX, scan.exists ? scan.frame.maxX : window.minX) + 30
-        let right = min(frame.maxX, window.maxX) - 10
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        var x = left
-        var pressed: [CGFloat] = []
-        while x <= right, !moveDown.exists {
-            // The frame again: a status-bar tap may have scrolled the list.
-            origin.withOffset(CGVector(dx: x, dy: tile.frame.midY)).press(forDuration: 1.2)
-            pressed.append(x)
-            _ = moveDown.waitForExistence(timeout: 4)
-            if moveUp.exists {
-                // The press landed on the other bag: stop, the diagnostics below say where.
-                break
-            }
-            if !moveDown.exists {
-                // No menu, or one that did not finish presenting: tap the status bar to dismiss it.
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.02)).tap()
-            }
-            x += 40
-        }
-        if !moveDown.exists || moveUp.exists {
-            let frames = tiles.allElementsBoundByIndex.map { "\($0.label): \($0.frame)" }.joined(separator: "; ")
-            print("bag tiles: \(frames); scan: \(scan.frame); window: \(window); pressed x: \(pressed)")
-            attachDiagnostics(app, "context menu: tiles \(frames); pressed x \(pressed)")
-        }
-        XCTAssertTrue(moveDown.exists, "the first bag has no Move down in its menu")
-        XCTAssertFalse(moveUp.exists, "the menu is not the first bag's: it offers Move up")
-        moveDown.tap()
-
-        // The other bag is first in the scene now, and Add Brew opens with it.
-        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0)), "the bags did not change places")
-        let after = bagAddBrewOpensWith(app)
-        XCTAssertTrue(after.contains(second), "Add Brew opens with the moved-up bag: \(after) vs \(second)")
     }
 
     /// Taps a button of the bag screen's "Order on the shelf" section, after scrolling to it.

@@ -2875,5 +2875,8 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(model, /ShelfOrder\.place\(of: entryID/, 'the same rule as the tiles');
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
+  assert.doesNotMatch(carousel, /\.contextMenu\b/, 'no long-press menu on the tiles: unreliable next to the drag (ADR 0041)');
+  assert.match(carousel, /\.draggable\(id\.uuidString\)/, 'drag and drop stays');
+  assert.match(carousel, /\.accessibilityActions \{\s*moveButtons\(id/, 'Move up and Move down stay as accessibility actions');
 });
 

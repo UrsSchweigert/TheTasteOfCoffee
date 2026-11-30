@@ -29,7 +29,8 @@ private struct CarouselRowWidthKey: PreferenceKey {
 /// - The order of the bags (M2-T78, ADR 0041): a long press lifts a bag, and dropping it on
 ///   another bag puts it at that bag's place. The same moves, one place at a time, are the
 ///   "Move up" and "Move down" actions of each bag, for VoiceOver and Full Keyboard Access, and the
-///   items of its context menu, so no move needs a drag. The first bag is the default for Add
+///   buttons of the bag screen (`ShelfEntryEditorScreen`), so no move needs a drag. No context
+///   menu: next to the drag it was not reliable (ADR 0041). The first bag is the default for Add
 ///   Brew: it carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
@@ -187,11 +188,6 @@ struct HomeCarouselView: View {
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            // No menu with one bag: it would have nothing to offer. Applied before the accessibility
-            // modifiers, so the tile's label, hint, identifier and actions are the same either way.
-            .modifier(BagMoveMenu(isOffered: rows.count > 1) {
-                moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown)
-            })
             // The payload is the bag's local id; a drop of anything else (text from another app,
             // a bag that is gone) is refused and nothing is stored.
             .draggable(id.uuidString)
@@ -203,7 +199,7 @@ struct HomeCarouselView: View {
                 onDrop(dragged, id)
                 return true
             }
-            // Last, so they label the tile with its menu and its drag (the identifier stays).
+            // Last, so they label the tile with its drag (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
@@ -216,7 +212,7 @@ struct HomeCarouselView: View {
         }
     }
 
-    /// "Move up" and "Move down" for one bag: its accessibility actions and its context menu.
+    /// "Move up" and "Move down" for one bag: its accessibility actions.
     @ViewBuilder
     private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool) -> some View {
         if canMoveUp {
@@ -410,23 +406,5 @@ struct HomeCarouselView: View {
             }
         }
         .accessibilityIdentifier("home-carousel-pages")
-    }
-}
-
-/// The context menu of a bag tile with "Move up" and "Move down" (M2-T78), only while there is
-/// another bag to move past.
-private struct BagMoveMenu<MenuItems: View>: ViewModifier {
-    let isOffered: Bool
-    @ViewBuilder let menuItems: () -> MenuItems
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isOffered {
-            content.contextMenu {
-                menuItems()
-            }
-        } else {
-            content
-        }
     }
 }
