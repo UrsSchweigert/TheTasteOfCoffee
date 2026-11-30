@@ -2836,7 +2836,7 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     const plain = (sources[rel].match(/[^n]ThemeFormHeader\(title:/g) ?? []).length;
     const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
-    assert.ok(bean >= 3 && plain <= 4, `${rel}: ${bean} bean headers, ${plain} plain`);
+    assert.ok(bean >= 3 && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');
