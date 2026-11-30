@@ -67,21 +67,14 @@ struct BrewTimerRow: View {
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
             startStopButton
-                .controlSize(.large)
             Button {
                 onReset()
             } label: {
-                Label {
-                    Text(L10n.brewTimerReset)
-                } icon: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .accessibilityHidden(true)
-                }
+                ThemePillLabel(kind: .dark, systemImage: "arrow.counterclockwise", title: L10n.brewTimerReset)
             }
-            // An explicit style keeps each button its own tap target inside the form row; the
-            // large size keeps it at least 44 points high (M2-T33).
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            // A title pill (M2-T79c): the dark pill for the calm action, the amber one for start and
+            // stop. Each pill is its own tap target inside the form row, and 56 points high.
+            .buttonStyle(.titlePill(.dark))
             .disabled(!timer.isRunning && brewTimeS == nil)
             .accessibilityHint(Text(L10n.brewTimerResetHint))
             .accessibilityIdentifier("brew-timer-reset")
@@ -94,28 +87,18 @@ struct BrewTimerRow: View {
             Button {
                 onStop()
             } label: {
-                Label {
-                    Text(L10n.brewTimerStop)
-                } icon: {
-                    Image(systemName: "stop.fill")
-                        .accessibilityHidden(true)
-                }
+                ThemePillLabel(kind: .amber, systemImage: "stop.fill", title: L10n.brewTimerStop)
             }
-            .buttonStyle(.prominent)
+            .buttonStyle(.titlePill(.amber))
             .accessibilityHint(Text(L10n.brewTimerStopHint))
             .accessibilityIdentifier("brew-timer-stop")
         } else {
             Button {
                 onStart()
             } label: {
-                Label {
-                    Text(L10n.brewTimerStart)
-                } icon: {
-                    Image(systemName: "play.fill")
-                        .accessibilityHidden(true)
-                }
+                ThemePillLabel(kind: .amber, systemImage: "play.fill", title: L10n.brewTimerStart)
             }
-            .buttonStyle(.prominent)
+            .buttonStyle(.titlePill(.amber))
             .accessibilityHint(Text(L10n.brewTimerStartHint))
             .accessibilityIdentifier("brew-timer-start")
         }

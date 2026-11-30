@@ -298,14 +298,19 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
-    /// The cream gear picture as the header badge of Settings (`ThemeBeanBadge(icon:)`, M2-T79b) is on the
-    /// marble plate, the same pairing as the gear and the section notes, at both extreme marble pixels.
-    func testTheCreamSettingsBadgeOnItsMarblePlatePasses() throws {
+    /// The header badges (`ThemeBeanBadge`, M2-T79b and M2-T79c) sit on an opaque `Espresso` plate: the cream gear,
+    /// cup shot and brew pictures, and the amber bean. The cream gallery glyph is on the opaque `Espresso` disc of
+    /// `ThemeBeanFormHeader`. The cream ones also pass on the translucent marble plate at both extreme marble
+    /// pixels, the stricter pairing that is no longer drawn (kept as a lower bound).
+    func testTheBadgesOnTheirOpaqueEspressoPlatePass() throws {
         let sets = try Self.loadAll()
         let marble = [RGB(red: 29.0 / 255, green: 7.0 / 255, blue: 0), RGB(red: 210.0 / 255, green: 142.0 / 255, blue: 90.0 / 255)]
+        let amber = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
         for appearance in Appearance.allCases {
             let cream = try XCTUnwrap(sets["Cream"]?[appearance])
             let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(amber, espresso), Self.minimumContrast, "amber bean badge on its opaque plate (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(cream, espresso), Self.minimumContrast, "cream badge and gallery glyph on espresso (\(appearance))")
             let opacity = Theme.marblePlateOpacity
             for pixel in marble {
                 let plate = RGB(
@@ -313,7 +318,7 @@ final class ThemeColourTests: XCTestCase {
                     green: espresso.green * opacity + pixel.green * (1 - opacity),
                     blue: espresso.blue * opacity + pixel.blue * (1 - opacity)
                 )
-                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "cream settings badge on its plate (\(appearance))")
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "cream badge, lower bound on the translucent plate (\(appearance))")
             }
         }
     }

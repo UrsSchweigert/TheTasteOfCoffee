@@ -131,7 +131,7 @@ struct BrewPhotoViewerScreen: View {
                 BrewPhotoViewerDetailRow(detail: detail)
             }
         } header: {
-            ThemeFormHeader(title: L10n.viewerDetailsHeader)
+            ThemeBeanFormHeader(title: L10n.viewerDetailsHeader, icon: Theme.Art.iconGallery)
         }
         .cardRow()
     }
@@ -142,8 +142,7 @@ struct BrewPhotoViewerScreen: View {
     private func linksSection(_ content: BrewPhotoViewerContent) -> some View {
         Section {
             NavigationLink(value: BrewRatingRoute(brewLocalID: content.brewLocalID)) {
-                Text(L10n.viewerLinkBrew)
-                    .minimumTapTarget()
+                linkLabel(L10n.viewerLinkBrew, icon: Theme.Art.iconCupShot)
             }
             .accessibilityHint(Text(L10n.viewerLinkBrewHint))
             .accessibilityIdentifier("viewer-link-brew")
@@ -159,8 +158,7 @@ struct BrewPhotoViewerScreen: View {
         if let shelfEntryID = content.shelfEntryID {
             Section {
                 NavigationLink(value: ShelfEntryRoute(localID: shelfEntryID)) {
-                    Text(L10n.viewerLinkBag)
-                        .minimumTapTarget()
+                    linkLabel(L10n.viewerLinkBag, icon: Theme.Art.iconBeanAmber)
                 }
                 .accessibilityHint(Text(L10n.viewerLinkBagHint))
                 .accessibilityIdentifier("viewer-link-bag")
@@ -175,8 +173,7 @@ struct BrewPhotoViewerScreen: View {
         if let recipeID = content.recipeID {
             Section {
                 NavigationLink(value: BrewRecipeRoute(recipeLocalID: recipeID, shelfEntryLocalID: content.shelfEntryID)) {
-                    Text(L10n.viewerLinkRecipe)
-                        .minimumTapTarget()
+                    linkLabel(L10n.viewerLinkRecipe, icon: Theme.Art.iconAddBrew)
                 }
                 .accessibilityHint(Text(L10n.viewerLinkRecipeHint))
                 .accessibilityIdentifier("viewer-link-recipe")
@@ -186,6 +183,15 @@ struct BrewPhotoViewerScreen: View {
             }
             .cardRow()
         }
+    }
+
+    /// A link's label with its art icon in front, drawn in `Accent` on the card (M2-T79c).
+    private func linkLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+        HStack(spacing: 12) {
+            ThemeRowIcon(icon: icon)
+            Text(title)
+        }
+        .minimumTapTarget()
     }
 
     private var deleteSection: some View {

@@ -94,6 +94,10 @@ struct RecipeListScreen: View {
 
     var body: some View {
         List {
+            // The brew picture as a header on the marble (M2-T79c).
+            ThemeBeanBadge(icon: Theme.Art.iconAddBrew)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marbleRow()
             if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
@@ -116,7 +120,7 @@ struct RecipeListScreen: View {
                         }
                     }
                 } header: {
-                    ThemeFormHeader(title: L10n.recipeListOwnHeader)
+                    ThemeBeanFormHeader(title: L10n.recipeListOwnHeader)
                 } footer: {
                     if model.deleteFailed {
                         Text(L10n.recipeDeleteFailed)

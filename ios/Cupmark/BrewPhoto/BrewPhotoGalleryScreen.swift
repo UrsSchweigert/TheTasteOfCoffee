@@ -73,7 +73,7 @@ struct BrewPhotoGalleryScreen: View {
                 EmptyView()
             }
         } else if model.hasNoPhotos {
-            ThemeMessageCard(systemImage: "photo.on.rectangle.angled", title: L10n.galleryEmptyTitle) {
+            ThemeMessageCard(icon: Theme.Art.iconGallery, title: L10n.galleryEmptyTitle) {
                 Text(L10n.galleryEmptyMessage)
             }
             .accessibilityIdentifier("gallery-empty")
