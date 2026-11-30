@@ -21,8 +21,8 @@ struct CupmarkApp: App {
     #endif
 
     init() {
-        // The control appearance is not set here (M2-T81): `init` runs before UIKit has started, and the
-        // appearance proxy may be lost. The root view sets it in its first `onAppear` instead.
+        // The control appearance is not set here (M2-T81): a precaution, not a proven cause of the blue: `init` runs
+        // before UIKit has started, so the appearance proxy might be lost. The root view sets it in its first `onAppear`.
         #if DEBUG
         if let launch = UITestLaunch(arguments: ProcessInfo.processInfo.arguments) {
             uiTestLaunch = launch

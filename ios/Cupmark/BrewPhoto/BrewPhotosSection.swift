@@ -112,11 +112,10 @@ struct BrewPhotosSection: View {
                     Text(L10n.brewPhotosTake)
                 } icon: {
                     Image(systemName: "camera")
-                        .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Theme.textPrimary)
             }
+            // No fixed colours on this label: the root tint gives the accent and keeps the dimmed look at the limit (M2-T81).
             .disabled(!model.canAdd)
             .accessibilityHint(addHint)
             .accessibilityIdentifier("brew-photo-take")
@@ -188,10 +187,8 @@ struct BrewPhotosSection: View {
             Text(L10n.brewPhotosPick)
         } icon: {
             Image(systemName: "photo.on.rectangle")
-                .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
         }
-        .foregroundStyle(Theme.textPrimary)
     }
 
     /// Says why an add control is dimmed.

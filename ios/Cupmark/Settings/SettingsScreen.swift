@@ -91,6 +91,7 @@ struct SettingsScreen: View {
             // The screen's name on the plate with the gear at its end, in the place of a lone badge row that
             // looked like a button (M2-T81).
             ThemeBeanFormHeader(title: L10n.settingsTitle, icon: Theme.Art.iconSettings)
+                .accessibilityHidden(true)
         }
         .cardRow()
     }
@@ -177,6 +178,7 @@ struct SettingsScreen: View {
                         .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
+                .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
         }
@@ -246,6 +248,8 @@ struct SettingsScreen: View {
                         ThemeGlyph(Theme.Art.iconTrash)
                             .accessibilityHidden(true)
                     }
+                    // A destructive row: the system red, named, not the inherited tint; dimmed when nothing can be removed (M2-T81).
+                    .foregroundStyle(localData.otherAccountCount == 0 ? Theme.textSecondary : Color.red)
                 }
                 .disabled(localData.otherAccountCount == 0)
                 .accessibilityIdentifier("settings-remove-local-data")

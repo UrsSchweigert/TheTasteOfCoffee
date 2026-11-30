@@ -208,6 +208,8 @@ struct ShelfEntryEditorScreen: View {
             DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
                 Text(L10n.shelfPurchaseDate)
             }
+            // The opened calendar takes the accent, not the system blue (M2-T81).
+            .tint(Theme.accent)
             .accessibilityIdentifier("shelf-entry-purchase-date")
             Toggle(isOn: hasRoastDate) {
                 Text(L10n.shelfEntryRoastDateKnown)
@@ -218,6 +220,7 @@ struct ShelfEntryEditorScreen: View {
                 DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
                     Text(L10n.shelfRoastDate)
                 }
+                .tint(Theme.accent)
                 .accessibilityIdentifier("shelf-entry-roast-date")
                 // A stored entry shows the days in the card at the top (M2-T56b).
                 if brewRoute == nil, let days = model.daysSinceRoast {
