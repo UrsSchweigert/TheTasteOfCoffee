@@ -16,7 +16,7 @@ enum Theme {
     /// Colour behind forms; since M2-T79 only the plain tone of placeholders and the pairings of the
     /// contrast checks (the marble is behind every screen).
     static let formBackground = Color("FormBackground")
-    /// The solid navigation bar (and the bottom bars) of a marble screen.
+    /// The solid navigation bar of a marble screen (the bottom bars use `.regularMaterial`).
     static let listBackground = Color("ListBackground")
     /// Rows and cards on those backgrounds.
     static let surface = Color("Surface")

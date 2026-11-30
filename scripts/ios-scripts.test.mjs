@@ -2501,9 +2501,8 @@ test('the art README states the rights and the open licence check, and scripts/a
 // themselves, each with the recorded reason. A new screen file must either call `marbleScreen()` (or
 // build on `ThemeMessageCard`, which does) or be added here with a reason.
 const MARBLE_EXEMPT = {
-  'Shelf/ShelfScreen.swift': 'the title screen: marbleBackground() with the bar hidden (M2-T59/T60)',
   'Scanner/ScannerScreen.swift': 'the camera is full screen; its states are ThemeMessageCards',
-  'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; SignInView is on the marble',
+  'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; it briefly shows the system background, SignInView is on the marble',
   'Lookup/PendingBeanConfirmation.swift': 'wraps screens that carry the marble (the entry form and ThemeMessageCard)',
   'UITestSupport/UITestRootView.swift': 'test support, not a screen',
 };
@@ -2519,17 +2518,29 @@ test('every screen file is on the marble or has a recorded reason (M2-T79)', () 
     }
   };
   walk(root);
-  const plain = /\.(formBackground|listBackground|screenBackground)\(\)/; // a solid .background(Theme.listBackground) bar is allowed
+  // The removed modifiers, or any plain Theme background drawn as a screen background.
+  const plain = /\.(formBackground|listBackground|screenBackground)\(\)|\.background\(\s*Theme\.(formBackground|listBackground)\b/;
+  // A solid bar of a marble screen may use a plain colour (never the screen itself): recorded here.
+  const SOLID_BAR = new Set(['Onboarding/OnboardingScreen.swift']);
+  // The shelf loading spinner (ShelfScreen's wrapper) and the AuthGate restoring spinner briefly show the system background.
   const screens = files.filter((file) => /\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/.test(readFileSync(file, 'utf8')));
   assert.ok(screens.length >= 15, `found the screen files (${screens.length})`);
   for (const file of files) {
     const rel = file.slice(root.length + 1);
-    assert.doesNotMatch(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''), plain, `${rel}: a plain background; use marbleScreen() (ADR 0042)`);
+    if (rel.startsWith('Theme/') || SOLID_BAR.has(rel)) continue;
+    assert.doesNotMatch(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''), plain, `${rel}: a plain background in front of the marble; use marbleScreen() (ADR 0042)`);
   }
+  // Per screen view: each top-level struct that holds a List, a Form or a navigation title needs the marble itself.
   for (const file of screens) {
     const rel = file.slice(root.length + 1);
     if (rel.startsWith('Theme/') || MARBLE_EXEMPT[rel]) continue;
-    assert.match(readFileSync(file, 'utf8'), /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/, `${rel}: no marble behind this screen, and no reason recorded in MARBLE_EXEMPT`);
+    const source = readFileSync(file, 'utf8');
+    const parts = source.split(/^(?=(?:private |fileprivate )?struct \w+[^\n]*: View\b)/m).filter((part) => /^(?:private |fileprivate )?struct /.test(part));
+    for (const part of parts) {
+      if (!/\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/.test(part)) continue;
+      const name = /struct (\w+)/.exec(part)[1];
+      assert.match(part, /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/, `${rel}: ${name} has no marble behind it, and no reason is recorded in MARBLE_EXEMPT`);
+    }
   }
   for (const rel of Object.keys(MARBLE_EXEMPT)) {
     assert.ok(files.some((file) => file.endsWith(rel)), `${rel}: exempt file no longer exists; remove it`);

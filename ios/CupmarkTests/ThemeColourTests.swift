@@ -238,9 +238,7 @@ final class ThemeColourTests: XCTestCase {
                 return XCTFail("a colour set has no \(appearance) value")
             }
             for image in marble {
-                XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream on the marble plate (\(appearance))")
-                // M2-T79: section notes (footers, plain headers) and the A to Z index are the same plate over the marble.
-                XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream section note on its marble plate (\(appearance))")
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream on the marble plate, also the section notes and index (M2-T79) (\(appearance))")
             }
             for image in darkPill {
                 XCTAssertGreaterThanOrEqual(Self.contrast(cream, image), Self.minimumContrast, "cream on the dark pill (\(appearance))")
