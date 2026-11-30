@@ -499,9 +499,9 @@ final class BrewMethodRulesTests: XCTestCase {
 
     // MARK: - Editing an old brew
 
-    func testEditingAnOldBrewKeepsItsVersionUnlessTheEditSetsAV3OnlyField() throws {
+    func testEditingAV2BrewKeepsItsVersionUnlessTheEditSetsAV3OnlyField() throws {
         let old = StoredBrew(
-            vocabularyVersion: Vocabulary.version - 1,
+            vocabularyVersion: 2,
             brewedAtMilliseconds: 1_000,
             methodID: try methodWithoutTemperature().rawValue
         )
@@ -511,9 +511,9 @@ final class BrewMethodRulesTests: XCTestCase {
 
         old.setEditedParameters(edit)
 
-        XCTAssertEqual(old.vocabularyVersion, Vocabulary.version - 1, "no v3-only field, so the version stays")
+        XCTAssertEqual(old.vocabularyVersion, 2, "no v3-only field, so the version stays")
         XCTAssertEqual(old.doseDg, 200)
-        XCTAssertEqual(old.waterTempC, 94, "an old brew is not cleaned by an edit that does not need v3")
+        XCTAssertEqual(old.waterTempC, 94, "a v2 brew has no method rules and is not cleaned by an edit that does not need v3")
 
         edit.grinder = try grinderWithScale
         edit.grindSetting = try grinderWithScale.scale?.middle
@@ -522,6 +522,24 @@ final class BrewMethodRulesTests: XCTestCase {
         XCTAssertEqual(old.vocabularyVersion, Vocabulary.version, "a grinder needs the bundled version")
         XCTAssertEqual(old.grinder, try grinderWithScale)
         XCTAssertNil(old.waterTempC, "from v3 on the method rules apply")
+        XCTAssertFalse(try old.apiParameters().violatesMethodRules)
+    }
+
+    func testEditingAV3BrewKeepsV3AndAppliesTheMethodRules() throws {
+        let old = StoredBrew(
+            vocabularyVersion: 3,
+            brewedAtMilliseconds: 1_000,
+            methodID: try methodWithoutTemperature().rawValue
+        )
+        old.waterTempC = 94
+        var edit = try old.apiParameters()
+        edit.doseDg = 200
+
+        old.setEditedParameters(edit)
+
+        XCTAssertEqual(old.vocabularyVersion, 3, "the brew keeps the version the server checks it against")
+        XCTAssertEqual(old.doseDg, 200)
+        XCTAssertNil(old.waterTempC, "the v3 method rules apply to a v3 brew")
         XCTAssertFalse(try old.apiParameters().violatesMethodRules)
     }
 

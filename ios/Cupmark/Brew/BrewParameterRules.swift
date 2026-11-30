@@ -125,19 +125,22 @@ extension API.BrewParameters {
 
 extension StoredBrew {
     /// Takes `parameters` as an edit of this brew (no screen edits a stored brew yet; this is
-    /// the rule for when one does). The brew keeps its `vocabulary_version`, unless the edit
-    /// sets a field that only vocabulary v3 has and the version is older: then it moves to the
-    /// bundled version, and the method rules of that version apply, so the parameters lose any
-    /// field the method does not allow. A brew of an older version that sets no such field keeps
-    /// its version and its values as they are (those versions have no method rules). A brew of
-    /// a newer version than this build bundles is never changed.
+    /// the rule for when one does). The method rules exist from vocabulary v3 on, and v4 repeats
+    /// them, so a brew of v3 or later keeps its `vocabulary_version` and the parameters lose any
+    /// field its method does not allow. A brew older than v3 keeps its version and its values as
+    /// they are (those versions have no method rules), unless the edit sets a field that only
+    /// v3 has: then it moves to the bundled version and the rules apply. A brew of a newer
+    /// version than this build bundles is never changed.
     func setEditedParameters(_ parameters: API.BrewParameters) {
         guard vocabularyVersion <= Vocabulary.version else {
             return
         }
-        if parameters.setsV3OnlyField && vocabularyVersion < Vocabulary.version {
+        if parameters.setsV3OnlyField && vocabularyVersion < Self.firstVersionWithMethodRules {
             vocabularyVersion = Vocabulary.version
         }
-        setParameters(vocabularyVersion == Vocabulary.version ? parameters.conformingToMethodRules() : parameters)
+        setParameters(vocabularyVersion >= Self.firstVersionWithMethodRules ? parameters.conformingToMethodRules() : parameters)
     }
+
+    /// The first vocabulary version with method field rules (v3, D13).
+    private static let firstVersionWithMethodRules = 3
 }

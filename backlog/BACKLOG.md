@@ -1441,13 +1441,15 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check with the phone set to Light and to Dark (the screens, the keyboard-free pickers, the share sheet for export, the Sign in with Apple sheet, the status bar).
 
 ### M2-T73a Vocabulary v4: the nearby search radii
-- status: in-review
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M2-T68
 - implements: the first acceptance bullet of M2-T73
 - acceptance:
   - Vocabulary v4 is published and locked: `roaster_radii` (`km_10`, `km_25`, `km_50` default, `km_100`) and `coffee_shop_radii` (`m_250`, `m_500`, `m_1000` default, `m_2000`) in `shelf.json`, each entry with `meters` and `is_default`; labels in en and de; v1 to v3 untouched. The lists are never in the API (`UNBOUND_LISTS`); `VocabularyVersion.maximum` is 4 and the backend accepts versions 1 to 4. Swift and TypeScript regenerated (`Vocabulary.RoasterRadius`, `Vocabulary.CoffeeShopRadius`); the Xcode project bundles v4. Tests: contracts, generators, backend.
-  - Mac: the `ios` job builds the app against the regenerated files (no app code changed); then `done`.
+  - `setEditedParameters` (BrewParameterRules.swift) treats a brew of v3 or later as having method rules, so an edited v3 brew keeps v3 and is conformed; a v2 brew has none (test for both).
+  - Mac: the `ios` job builds the app against the regenerated files and runs the unit tests; `needs-mac-verification` until it has passed, then `done`.
+  - Deploy order: the backend (it accepts `vocabulary_version` 1 to 4) must be deployed to dev before a v4 app build is installed. Merge, confirm the dev deploy of the merge commit, and only then install the app.
 
 ### M2-T73 Nearby roasters and coffee shops (MapKit, free tier)
 - status: todo
@@ -1455,7 +1457,15 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T73a
 - implements: owner request of 2026-11-29 (nearby roasters within 50 km and coffee shops within 1 km, both radii configurable in Settings; MapKit, free tier); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
 - acceptance:
-  - (M2-T73a, done there; M2-T73b follows it) A new published vocabulary version with two closed pick lists of radii (roasters 10, 25, 50, 100 km, default 50; coffee shops 250 m, 500 m, 1 km, 2 km, default 1 km); labels in en and de in the catalogue; two pickers in Settings (ids, no typed number); the choice is stored on the device only. contract-keeper first; never an edit of a published version; `scripts/check-no-free-text.sh` passes.
+  - Umbrella: done when M2-T73a (the radius vocabulary, v4) and M2-T73b (the app work) are done. The acceptance text is in those two tasks.
+
+### M2-T73b Nearby roasters and coffee shops: the app
+- status: todo
+- owner: ios-engineer
+- depends: M2-T73a
+- implements: M2-T73 (owner request of 2026-11-29); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
+- acceptance:
+  - Two pickers in Settings, one per list, that pick ids (`Vocabulary.RoasterRadius`, `Vocabulary.CoffeeShopRadius`; no typed number), default `.isDefault`, the search distance is `.meters`; the choice is stored on the device only (never sent to a server). Labels from the catalogue (en and de). `scripts/check-no-free-text.sh` passes.
   - No separate screen (owner, 2026-11-29): the nearby places are two horizontally scrolling strips of tiles (film strips) on the title screen, in their own section directly above the shelf section ("Dein Regal", all bags): the roasters in the top strip, the coffee shops in the strip below it, each sorted by distance, each with a small heading (vocabulary label, en and de). Location is asked "when in use" once at startup (owner, 2026-11-29): the first time the title screen is shown after sign-in and onboarding, so the app is never blocked behind the prompt and the prompt comes with the explanation text (`NSLocationWhenInUseUsageDescription`, en and de); iOS remembers the answer, so the app asks only that once and reads the saved authorisation status afterwards. Allowed: the strips load straight away, with no button. Refused or not determined later: one tile with a button ("Show places near me", en and de) that explains and links to the system Settings (iOS shows the system prompt only once; after a refusal only Settings can change it); no nagging; no background location. A switch in Settings hides the section (the lead's recommendation, no typed text).
   - The search runs through `MKLocalSearch` on the device behind a protocol (a fake in tests): cafés with `MKPointOfInterestCategory.cafe` within the coffee shop radius; roasters with a fixed natural-language phrase per language (app-side constants, not typed by the user) within the roaster radius, results sorted by distance, at most the number MapKit returns; results are shown, never stored, cached or sent to any server (Apple's terms; invariant 1: no place string in the API).
   - Tiles in the app's own look (cards with the generic generated art per kind, name, address, distance, a tap opens the place in Apple Maps), each tile at least 44 pt, the strip scrolls horizontally inside the list row without taking the vertical scroll (lesson: nothing pinned over the list, images decorative with hit-testing off, no clipped outlines; scroll before asserting in UI tests); the title screen keeps its layout (the gear row, the shelf scene, the pills) and the UI tests that measure the gap on top and the scene height keep their assertions; no "Sponsored" label and no logos; nothing affects any rating or ranking. VoiceOver labels; 44 pt targets; contrast pairings pinned; an empty state; a state while searching; an error state (offline, throttled).

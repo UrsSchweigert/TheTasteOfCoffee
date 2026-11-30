@@ -26,7 +26,7 @@ Not defined yet: roasters (they come from the Open Food Facts brand, ADR 0006), 
 
 ## Vocabulary v2
 
-Published on 2026-11-25 after the owner approved it with the amendments of ADR 0011, and locked by `vocabulary/v2.lock.json`. Do not edit any file in `vocabulary/v2/`. The API allows `vocabulary_version` 1 to 3, the backend loads all three, and the iOS app bundles v3.
+Published on 2026-11-25 after the owner approved it with the amendments of ADR 0011, and locked by `vocabulary/v2.lock.json`. Do not edit any file in `vocabulary/v2/`. The API allows `vocabulary_version` 1 to 4, the backend loads all four, and the iOS app bundles v4.
 
 v2 is v1 with three lists added to `bean.json` (ADR 0006, ADR 0011). Every other file is v1 byte for byte except `version` and `status`.
 
@@ -40,7 +40,7 @@ v2 is v1 with three lists added to `bean.json` (ADR 0006, ADR 0011). Every other
 
 ## Vocabulary v3
 
-Tasks M2-T2 and M2-T4, D13, ADR 0021 and ADR 0029. Published on 2026-11-26 after the owner approved the draft as it stood (the grinder list and scales, the three grinders without a scale, the 0.5 step for `df64`, the `sage_` ids and the method field rules), and locked by `vocabulary/v3.lock.json`. Do not edit any file in `vocabulary/v3/`. It is the latest published version: the API allows `vocabulary_version` 1 to 3 (`openapi.yaml` 0.8.0), the backend loads all three, and the iOS app bundles v3.
+Tasks M2-T2 and M2-T4, D13, ADR 0021 and ADR 0029. Published on 2026-11-26 after the owner approved the draft as it stood (the grinder list and scales, the three grinders without a scale, the 0.5 step for `df64`, the `sage_` ids and the method field rules), and locked by `vocabulary/v3.lock.json`. Do not edit any file in `vocabulary/v3/`. v4 is now the latest published version (see below): the API allows `vocabulary_version` 1 to 4 (`openapi.yaml` 0.9.0), the backend loads all four, and the iOS app bundles v4.
 
 v3 is v2 with two additions to `brew.json`, and two ids in `bean.json`: `processes` gains `unknown` and `species` gains `other` (ADR 0029); `roast_levels` stays a scale without either. Every other file is v2 byte for byte except `version` and `status`.
 
@@ -144,7 +144,7 @@ A published version is never edited. To change any list, value or range:
 5. Follow the version in the API, in the same pull request (`npm test` fails until you do): add the new ids to their enums, bind every new list (`vocabulary list <name> is not used by any schema` names the ones missing), and raise `VocabularyVersion.maximum` to the new version. Then run `npm run generate` in `backend/`, and `node scripts/generate-ios-vocabulary.mjs` with the Xcode project's folder reference moved to the new `vocabulary/v<N>` (its `--check` fails until both match).
 6. Run `npm test` here, and the checks of `backend/` and `scripts/`.
 
-For v2, step 5 was: the `Origin` (`x-vocabulary: origins`), `Species` (`x-vocabulary: species`) and `Variety` (`x-vocabulary: varieties`) enums in `components.schemas`, optional `origin`, `species` and `variety` in `BeanAttributes`, and `VocabularyVersion.maximum: 2`. A request that sends any of them must say `vocabulary_version: 2` (or later); the server checks each value against the version sent (ADR 0004), so the same attributes with version 1 are rejected. The tests that use an unpublished version now send 4 (3 until v3 was published).
+For v2, step 5 was: the `Origin` (`x-vocabulary: origins`), `Species` (`x-vocabulary: species`) and `Variety` (`x-vocabulary: varieties`) enums in `components.schemas`, optional `origin`, `species` and `variety` in `BeanAttributes`, and `VocabularyVersion.maximum: 2`. A request that sends any of them must say `vocabulary_version: 2` (or later); the server checks each value against the version sent (ADR 0004), so the same attributes with version 1 are rejected. The tests that use an unpublished version now send 5 (4 until v4 was published).
 
 Never regenerate, edit or delete an existing lock file. If a test reports `changed in a published version`, undo the edit and make it in a new version instead.
 
