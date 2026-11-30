@@ -181,7 +181,9 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // amber bean glyph on its opaque disc per appearance (M2-T56b).
   // M2-T79b adds the cream settings badge (since M2-T79c on opaque espresso: two) and the amber statistics glyph on its disc (two).
   // M2-T79c adds the cream brew badges and the cream gallery glyph (two each, on opaque espresso) and the amber bean badge (two).
-  assert.equal(pairings.length, 44);
+  // M2-T78 adds the default bag's star on its plate over the lightest bag-art and marble pixels (four).
+  assert.equal(pairings.length, 48);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream default-bag star')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream brew badge icons')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean badge')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 2);

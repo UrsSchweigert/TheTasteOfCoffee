@@ -6877,6 +6877,42 @@
         }
       }
     },
+    "shelf.entry.order.header" : {
+      "comment" : "Header of the bag screen's section with Move up and Move down (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reihenfolge im Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order on the shelf"
+          }
+        }
+      }
+    },
+    "shelf.entry.order.hint" : {
+      "comment" : "VoiceOver hint of Move up and Move down on the bag screen (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändert die Reihenfolge der Packungen im Regal. Mit der ersten Packung öffnet „Brew hinzufügen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the order of the bags on the shelf. Add Brew opens with the first bag."
+          }
+        }
+      }
+    },
     "shelf.entry.price_band" : {
       "comment" : "Pick list of the price band of a bag.",
       "extractionState" : "manual",
@@ -9271,6 +9307,24 @@
         }
       }
     },
+    "home.bag_tile.default_hint" : {
+      "comment" : "VoiceOver hint of the first bag tile on the shelf carousel: it is the default bag for Add Brew (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardpackung für „Brew hinzufügen“. Öffnet diese Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The default bag for Add Brew. Opens this bag."
+          }
+        }
+      }
+    },
     "home.bag_tile.hint" : {
       "comment" : "VoiceOver hint of a bag tile on the shelf carousel.",
       "extractionState" : "manual",
@@ -9285,6 +9339,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens this bag."
+          }
+        }
+      }
+    },
+    "home.bag_tile.move_down" : {
+      "comment" : "Accessibility action of a bag tile on the shelf carousel and button of the bag screen: moves the bag one place later in the order (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach hinten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move down"
+          }
+        }
+      }
+    },
+    "home.bag_tile.move_up" : {
+      "comment" : "Accessibility action of a bag tile on the shelf carousel and button of the bag screen: moves the bag one place earlier in the order; the first bag is the default for Add Brew (M2-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach vorne"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move up"
           }
         }
       }
