@@ -130,7 +130,7 @@ struct PickListRowLabel<Content: View>: View {
     var body: some View {
         HStack {
             content()
-                .foregroundStyle(.primary)
+                .foregroundStyle(Theme.textPrimary)
                 .padding(.leading, isRegion ? 20 : 0)
             Spacer(minLength: 8)
             if isSelected {

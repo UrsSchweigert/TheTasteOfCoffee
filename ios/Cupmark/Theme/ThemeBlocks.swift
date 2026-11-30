@@ -91,7 +91,7 @@ extension View {
     }
 }
 
-/// The header picture of a screen on the marble: the bean glyph (or another art icon) on an espresso plate. Decorative:
+/// The header picture of a screen on the marble: the bean glyph (or another art icon) on an opaque espresso plate. Decorative:
 /// hidden from VoiceOver, no touches.
 struct ThemeBeanBadge: View {
     /// A name of `Theme.Art`: the amber bean by default, the cream gear on Settings (M2-T79b).
@@ -106,19 +106,30 @@ struct ThemeBeanBadge: View {
             .frame(width: side, height: side)
             .allowsHitTesting(false)
             .padding(ThemeBlockMetrics.glyphPadding)
-            .marblePlate(cornerRadius: ThemeBlockMetrics.glyphCornerRadius)
+            // Opaque espresso, not the translucent plate (M2-T79c): the amber bean on the plate over the
+            // lightest marble pixel is only 4.5:1, on espresso 7.0:1; the cream icons are 13.4:1.
+            .background(Theme.espresso, in: RoundedRectangle(cornerRadius: ThemeBlockMetrics.glyphCornerRadius, style: .continuous))
             .accessibilityHidden(true)
     }
+}
+
+/// The picture at the top of a `ThemeMessageCard`: an SF Symbol where the art set has no equivalent,
+/// or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
+/// on `Surface`).
+enum ThemeCardSymbol: Equatable {
+    case system(String)
+    case art(String)
 }
 
 /// A full-screen state as a card on the marble (not configured, no vocabulary, sign in again, the
 /// scanner's fallback, a lookup that found nothing): a symbol, a title, a message and the
 /// buttons, which are title pills. Scrolls when the text is too large to fit.
 struct ThemeMessageCard<Message: View, Actions: View>: View {
-    let systemImage: String
+    let symbol: ThemeCardSymbol
     let title: LocalizedStringKey
     private let message: Message
     private let actions: Actions
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledArt: CGFloat = 40
 
     init(
         systemImage: String,
@@ -126,7 +137,29 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
         @ViewBuilder message: () -> Message,
         @ViewBuilder actions: () -> Actions
     ) {
-        self.systemImage = systemImage
+        self.symbol = .system(systemImage)
+        self.title = title
+        self.message = message()
+        self.actions = actions()
+    }
+
+    /// The same card with a picture of `Theme.Art` at the top (M2-T79c).
+    init(
+        icon: String,
+        title: LocalizedStringKey,
+        @ViewBuilder message: () -> Message,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.init(symbol: .art(icon), title: title, message: message, actions: actions)
+    }
+
+    init(
+        symbol: ThemeCardSymbol,
+        title: LocalizedStringKey,
+        @ViewBuilder message: () -> Message,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.symbol = symbol
         self.title = title
         self.message = message()
         self.actions = actions()
@@ -144,10 +177,7 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
 
     private var card: some View {
         VStack(spacing: ThemeBlockMetrics.messageSpacing) {
-            Image(systemName: systemImage)
-                .font(.largeTitle)
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
+            symbolView
             Text(title)
                 .font(Theme.titleFont(.title2))
                 .foregroundStyle(Theme.textPrimary)
@@ -169,10 +199,39 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
     }
 }
 
+extension ThemeMessageCard {
+    @ViewBuilder
+    fileprivate var symbolView: some View {
+        switch symbol {
+        case .system(let name):
+            Image(systemName: name)
+                .font(.largeTitle)
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
+        case .art(let name):
+            let side = min(scaledArt, 72)
+            Image(decorative: name)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .foregroundStyle(Theme.accent)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
 extension ThemeMessageCard where Actions == EmptyView {
     /// A card with no buttons.
     init(systemImage: String, title: LocalizedStringKey, @ViewBuilder message: () -> Message) {
         self.init(systemImage: systemImage, title: title, message: message) {
+            EmptyView()
+        }
+    }
+
+    /// A card with no buttons and a picture of `Theme.Art` (M2-T79c).
+    init(icon: String, title: LocalizedStringKey, @ViewBuilder message: () -> Message) {
+        self.init(icon: icon, title: title, message: message) {
             EmptyView()
         }
     }
@@ -186,13 +245,17 @@ extension ThemeMessageCard where Actions == EmptyView {
 struct ThemePillLabel: View {
     let kind: TitlePillKind
     let icon: String?
+    /// An SF Symbol where the art set has no picture (M2-T79c: play, stop, reset, the list), drawn
+    /// in the pill's text colour.
+    let systemImage: String?
     let title: LocalizedStringKey
     let showsProgress: Bool
     @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
 
-    init(kind: TitlePillKind, icon: String? = nil, title: LocalizedStringKey, showsProgress: Bool = false) {
+    init(kind: TitlePillKind, icon: String? = nil, systemImage: String? = nil, title: LocalizedStringKey, showsProgress: Bool = false) {
         self.kind = kind
         self.icon = icon
+        self.systemImage = systemImage
         self.title = title
         self.showsProgress = showsProgress
     }
@@ -213,6 +276,11 @@ struct ThemePillLabel: View {
                     .frame(width: side, height: side)
                     .foregroundStyle(kind.contentColour)
                     .allowsHitTesting(false)
+            } else if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.headline)
+                    .foregroundStyle(kind.contentColour)
+                    .accessibilityHidden(true)
             }
             Text(title)
                 .font(.headline)

@@ -180,7 +180,10 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // plate per appearance, the header plate over each plain background (M2-T56a: form, list, card) and the
   // amber bean glyph on its opaque disc per appearance (M2-T56b).
   // M2-T79b adds the cream settings badge on the plate (four, like the gear) and the amber statistics glyph on its disc (two).
-  assert.equal(pairings.length, 40);
+  // M2-T79c adds the cream brew badges on the plate (four) and the amber bean badge on its opaque plate (two).
+  assert.equal(pairings.length, 46);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream brew badge icons')).length, 4);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean badge')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber statistics glyph')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean glyph')).length, 2);

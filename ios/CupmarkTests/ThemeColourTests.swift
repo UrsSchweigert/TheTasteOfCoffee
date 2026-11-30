@@ -318,6 +318,29 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The header badges of the brew list and the recipe list (M2-T79c): the cream cup shot and brew pictures on the
+    /// marble plate at both extreme marble pixels; the amber bean badge (`ThemeBeanBadge`'s default) is on an opaque
+    /// `Espresso` plate. The badges sit on the marble, not inside a card.
+    func testTheBrewSideBadgesOnTheirMarblePlatePass() throws {
+        let sets = try Self.loadAll()
+        let marble = [RGB(red: 29.0 / 255, green: 7.0 / 255, blue: 0), RGB(red: 210.0 / 255, green: 142.0 / 255, blue: 90.0 / 255)]
+        let amber = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
+        for appearance in Appearance.allCases {
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(amber, espresso), Self.minimumContrast, "amber bean badge on its opaque plate (\(appearance))")
+            let opacity = Theme.marblePlateOpacity
+            for pixel in marble {
+                let plate = RGB(
+                    red: espresso.red * opacity + pixel.red * (1 - opacity),
+                    green: espresso.green * opacity + pixel.green * (1 - opacity),
+                    blue: espresso.blue * opacity + pixel.blue * (1 - opacity)
+                )
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, plate), Self.minimumContrast, "cream brew badge on its plate (\(appearance))")
+            }
+        }
+    }
+
     /// The unflattened amber pill (darkest edge pixel [166, 68, 3], measured before M2-T59) failed:
     /// the check is able to see it.
     func testTheUnflattenedAmberPillWouldHaveFailed() throws {

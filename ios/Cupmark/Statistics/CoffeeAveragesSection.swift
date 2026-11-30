@@ -58,7 +58,7 @@ struct CoffeeAveragesSection: View {
                 }
             }
         } header: {
-            ThemeFormHeader(title: L10n.coffeeAveragesHeader)
+            ThemeBeanFormHeader(title: L10n.coffeeAveragesHeader, icon: Theme.Art.iconStatistics)
         } footer: {
             if !averages.isEmpty, shown.ratedBrews == 1 {
                 Text(L10n.coffeeAveragesFooterSingle)

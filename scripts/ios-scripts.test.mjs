@@ -2192,7 +2192,7 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   }
   assert.doesNotMatch(read('RootView.swift'), /ContentUnavailableView/);
   for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'BeanEntry/BeanEntryScreen.swift', 'LabelPhoto/LabelPhotoSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
-    assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: section headers use the header style`);
+    assert.match(read(file), /Theme(Bean)?FormHeader\(title:/, `${file}: section headers use the header style`);
   }
   for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
     assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
@@ -2767,5 +2767,88 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.doesNotMatch(progressPart.slice(progressPart.indexOf('VStack(spacing: 20) {'), cardAt), /ThemeBeanBadge/, 'no badge inside the card');
   for (const rel of ['Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
     assert.match(sources[rel], /ThemeBeanBadge\([^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/, `${rel}: the badge is a marble row, not a card`);
+  }
+});
+
+// ---- The title screen's iconography and brown on the brew-side screens (M2-T79c) ----
+
+test('the brew-side screens use the art icons, pills and brown tokens, not system buttons or colours (M2-T79c)', () => {
+  const sources = iosCupmarkSources();
+  const files = [
+    'Shelf/ShelfEntryEditorScreen.swift',
+    'Statistics/CoffeeAveragesSection.swift',
+    'Brew/BrewFormScreen.swift',
+    'Brew/BrewTimerRow.swift',
+    'Brew/BrewBagChoiceScreen.swift',
+    'Brew/BrewListScreen.swift',
+    'Brew/RecipeViews.swift',
+    'Brew/StartingPointViews.swift',
+    'Brew/RecipeDetail.swift',
+    'Rating/RatingScreen.swift',
+    'Rating/FlavourNoteLists.swift',
+    'BrewPhoto/BrewPhotoGalleryScreen.swift',
+    'BrewPhoto/BrewPhotoViewerScreen.swift',
+    'BeanEntry/BeanEntryScreen.swift',
+    'BeanEntry/PickListViews.swift',
+    'Lookup/LookupScreen.swift',
+    'Lookup/BeanDetailView.swift',
+    'Lookup/OpenFoodFactsViews.swift',
+    'Scanner/ScannerScreen.swift',
+    'Shelf/AddToShelf.swift',
+  ];
+  for (const rel of files) {
+    assert.ok(sources[rel], `${rel}: file not found`);
+    const source = stripSwiftComments(sources[rel]);
+    assert.doesNotMatch(source, /\.buttonStyle\(\s*\.(bordered|borderedProminent|prominent)\s*\)/, `${rel}: a system or flat button style; use .titlePill`);
+    assert.doesNotMatch(source, /\.(tint|foregroundStyle)\(\s*\.(primary|secondary|red|white|black)\s*\)/, `${rel}: a system colour; use the Theme tokens (the destructive role keeps the system red)`);
+    assert.doesNotMatch(source, /Material\(|\.regularMaterial\s*,\s*in:/, `${rel}: a material card; use themeCard()`);
+  }
+  // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
+  const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
+  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconAddBrew, title: L10n\.brewStart\)/);
+  expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
+  expectIcon('Brew/BrewListScreen.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconCupShot\)/);
+  expectIcon('Brew/RecipeViews.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconAddBrew\)/);
+  expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
+  expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconScan/);
+  expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Art\.iconBeanAmber\)/);
+  expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconBeanAmber/);
+  for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift']) {
+    expectIcon(rel, /ThemeBeanBadge\(\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
+  }
+  // A badge is a marble row, never inside a card (amber on the plate over a cream `Surface` is 3.2:1).
+  for (const rel of ['Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
+    expectIcon(rel, /ThemeBeanBadge\(icon: [^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
+  }
+  // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
+  const timer = sources['Brew/BrewTimerRow.swift'];
+  assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
+  expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "list\.bullet"/);
+  // Headers carry the bean glyph on the brew-side form screens.
+  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
+    expectIcon(rel, /ThemeBeanFormHeader\(title:/);
+  }
+  // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
+  const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');
+  assert.match(controls, /selectedSegmentTintColor = UIColor\(accent\)/);
+  assert.match(controls, /\[\.foregroundColor: UIColor\(onAccent\)\], for: \.selected/);
+  assert.match(controls, /\[\.foregroundColor: UIColor\(textPrimary\)\], for: \.normal/);
+  assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'), /Theme\.applyControlAppearance\(\)/);
+  for (const [rel, source] of Object.entries(sources)) {
+    if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
+      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
+    }
+  }
+  // Every toggle is tinted with the accent.
+  for (const rel of ['Brew/BrewFormScreen.swift', 'Shelf/ShelfEntryEditorScreen.swift']) {
+    const toggles = (sources[rel].match(/Toggle\(isOn:/g) ?? []).length;
+    const tinted = (sources[rel].match(/\.tint\(Theme\.accent\)/g) ?? []).length;
+    assert.ok(tinted >= toggles, `${rel}: ${toggles} toggles, ${tinted} tinted`);
+  }
+  // The art icons exist in the catalogue.
+  for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBeanAmber', 'IconStatistics']) {
+    assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
 });

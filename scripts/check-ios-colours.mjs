@@ -209,6 +209,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       // The cream gear picture (IconSettings) as the header badge of Settings (ThemeBeanBadge, M2-T79b) sits on the same plate.
       out.push({ label: `Cream settings badge icon on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      // M2-T79c: the cup shot and brew pictures (IconCupShot, IconAddBrew, cream like the gear) are the header badges of the
+      // brew list and the recipe list, on the same plate over the marble, never inside a card.
+      out.push({ label: `Cream brew badge icons on their marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
@@ -219,6 +222,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
     // The bean glyph in the header of a brew form section (ThemeBeanFormHeader, M2-T56b) sits on a disc of
     // opaque Espresso of its own, not on the translucent plate (amber on that plate over cream is 3.2:1).
     out.push({ label: `Amber bean glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
+    // The amber bean as a badge (ThemeBeanBadge's default; sign in, bean entry, bean detail) is on an opaque Espresso plate
+    // of its own since M2-T79c: the same pairing as the disc.
+    out.push({ label: `Amber bean badge on its opaque espresso plate (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
     // The statistics glyph in the header of the Statistics screen (ThemeBeanFormHeader with icon, M2-T79b), on the same disc.
     out.push({ label: `Amber statistics glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.statisticsAmber.darkest), sets.Espresso[mode]) });
     // The header of a form or list section (ThemeFormHeader, M2-T56a): the same plate over the plain

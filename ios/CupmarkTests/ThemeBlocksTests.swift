@@ -122,6 +122,25 @@ final class ThemeBlocksTests: XCTestCase {
         XCTAssertEqual(ThemeBlockMetrics.maximumHeaderGlyphSide, 44)
     }
 
+    /// The brew-side blocks of M2-T79c build: a message card with an art icon, a pill label with an SF Symbol
+    /// and the segmented control's colours (set once at launch; setting them twice is harmless).
+    func testTheBrewSideBlocksBuild() {
+        _ = ThemeMessageCard(icon: Theme.Art.iconScan, title: L10n.scannerScannedTitle) {
+            Text(L10n.scannerHint)
+        }
+        _ = ThemeMessageCard(symbol: .system("hourglass"), title: L10n.lookupLimitTitle) {
+            Text(L10n.lookupLimitMessage)
+        } actions: {
+            EmptyView()
+        }
+        XCTAssertEqual(LookupFallbackView.symbol(for: .noProduct), .art(Theme.Art.iconBeanAmber))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .failed), .system("exclamationmark.triangle"))
+        _ = ThemePillLabel(kind: .amber, systemImage: "play.fill", title: L10n.brewTimerStart)
+        _ = ThemePillLabel(kind: .dark, icon: Theme.Art.iconAddBrew, title: L10n.brewStart)
+        Theme.applyControlAppearance()
+        Theme.applyControlAppearance()
+    }
+
     /// The summary card and the chips build at every size, with and without a roast date or averages.
     func testTheSummaryCardAndTheChipsBuild() {
         let empty = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])

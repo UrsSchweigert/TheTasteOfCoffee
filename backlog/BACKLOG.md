@@ -1488,7 +1488,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: in-progress (parent, never taken by /next-task; M2-T79a done in code and merged, M2-T79b needs-mac-verification, M2-T79c todo; done when all three are done)
+- status: in-progress (parent, never taken by /next-task; M2-T79a done in code and merged, M2-T79b merged and needs-mac-verification, M2-T79c needs-mac-verification (in code on 2026-11-30); done when all three are done and the owner's device check passes)
 - owner: ios-engineer
 - depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1524,13 +1524,16 @@ Planning notes (planned 2026-11-25):
 - screenshots: the repo has no screenshot artifact path for these screens (the UI tests attach nothing of Settings, Statistics, Export, deletion, sync issues, onboarding or sign in); adding one is a CI change and needs the lead's approval, so none was added.
 
 ### M2-T79c Marble: brew-side screens, icons, screenshots and the device check
-- status: todo
+- status: needs-mac-verification (in code on 2026-11-30; no CI screenshot path exists, so the screens are checked at the owner's device check)
 - owner: ios-engineer
 - depends: M2-T79b
 - implements: M2-T79 (owner feedback of 2026-11-30)
 - acceptance:
-  - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b.
-  - Screenshots of every screen of the app (T79b and T79c) are attached; the pairing checks pass; identifiers unchanged. `needs-mac-verification`, then the owner's device check.
+  - Bag screen and averages, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail and the scanner states get the same iconography and brown as T79b: `Theme.Art` icons where the set has one, dark and amber pills for the main actions, the system's segmented controls in the espresso and amber tokens, no system button style or colour left.
+  - Every new pairing is in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (4.5:1, both appearances); Dynamic Type, VoiceOver and 44-point targets hold; identifiers unchanged.
+  - Each of these screens is checked at the owner's device check (no CI screenshot path exists; adding one is a CI change that needs the lead's approval, so none was added; this replaces the "screenshots attached" wording of the parent). `needs-mac-verification`.
+- done in code: see `docs/design/title-screen-look.md`, "Icons and pills on the brew-side screens (M2-T79c)": the bag screen's Brew pill and bean headers, the timer's three pills, the rating's headers and "use last" pill, badge rows on the brew list, recipes, bean entry and bean detail, art icons on the scanner, gallery, lookup and viewer links, the amber "Add to Shelf" pill, `Theme.applyControlAppearance()` for the segmented controls, `ThemeBeanBadge` on opaque espresso. The guard test in `scripts/ios-scripts.test.mjs` pins it (no system button styles or colours, the expected icons and pills).
+- art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
 
 ## M3 Aggregation
 
