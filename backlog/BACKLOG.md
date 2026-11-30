@@ -1391,7 +1391,7 @@ Planning notes (planned 2026-11-25):
   - `contracts/openapi.yaml` 0.8.0 (minor, not breaking): an optional integer `position` (minimum 0, maximum 9999) on the shelf entry values; no vocabulary change, no free text; the export column `position` after `finished` (the contract lint requires every shelf field to be a column; an entry without a position exports an empty cell); the regenerated zod and Swift types are committed (`npm run check:generated` in `backend/`, `scripts/generate-ios-api.mjs`); contract tests accept 0 and 9999 and reject -1, 10000, 1.5, a string and null; docs/04, docs/05 and ADR 0041 mention it.
 
 ### M2-T77 Bag order: backend passes position through
-- status: todo
+- status: in-review (done after CI: the DynamoDB Local suites need Docker and were skipped locally)
 - owner: backend-engineer
 - depends: M2-T71a
 - implements: ADR 0041

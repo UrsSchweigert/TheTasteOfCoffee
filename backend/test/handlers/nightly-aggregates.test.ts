@@ -101,6 +101,20 @@ describe('success', () => {
     expect(aggregates(plain).length).toBeGreaterThan(0);
   });
 
+  it('shelf entries with a position (M2-T77, ADR 0041) change nothing: the same items are written as without it', async () => {
+    const plain = crowdTable();
+    const ordered = crowdTable();
+    [...ordered.items.values()].filter((item) => item.type === 'SHELF').forEach((item, i) => {
+      ordered.put({ ...item, values: { ...(item.values as Record<string, unknown>), position: i % 5 } });
+    });
+    expect(JSON.stringify([...ordered.items.values()])).toContain('"position":');
+    await harness(plain).run();
+    await harness(ordered).run();
+    const aggregates = (table: FakeTable): unknown[] => [...table.items.values()].filter((item) => item.type !== 'SHELF' && item.type !== 'BREW');
+    expect(aggregates(ordered)).toEqual(aggregates(plain));
+    expect(aggregates(plain).length).toBeGreaterThan(0);
+  });
+
   it('reads the wall clock once', async () => {
     const h = harness(crowdTable());
     await h.run();
