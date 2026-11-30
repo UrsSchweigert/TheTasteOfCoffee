@@ -217,6 +217,18 @@
       "from_60_to_80": "60 to 80 € per kg",
       "from_80": "80 € per kg or more"
     },
+    "roaster_radii": {
+      "km_10": "10 km",
+      "km_25": "25 km",
+      "km_50": "50 km",
+      "km_100": "100 km"
+    },
+    "coffee_shop_radii": {
+      "m_250": "250 m",
+      "m_500": "500 m",
+      "m_1000": "1 km",
+      "m_2000": "2 km"
+    },
     "flavour_categories": {
       "fruity": "Fruity",
       "citrus": "Citrus",

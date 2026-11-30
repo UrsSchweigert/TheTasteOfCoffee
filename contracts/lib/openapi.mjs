@@ -76,6 +76,8 @@ export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, HE
  */
 export const UNBOUND_LISTS = {
   flavour_categories: 'groups the flavour notes for display; the API carries the notes only',
+  roaster_radii: 'device-local Settings choice for the nearby search (M2-T73); never sent to the API',
+  coffee_shop_radii: 'device-local Settings choice for the nearby search (M2-T73); never sent to the API',
 };
 
 /**

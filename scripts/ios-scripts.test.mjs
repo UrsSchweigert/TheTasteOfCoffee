@@ -69,6 +69,7 @@ test('names: snake_case to Swift', () => {
   assert.equal(singular('varieties'), 'variety');
   assert.equal(singular('species'), 'species');
   assert.equal(singular('origins'), 'origin');
+  assert.equal(singular('roaster_radii'), 'roaster_radius');
   assert.equal(swiftMember('default'), '`default`');
   assert.throws(() => swiftMember('raw_value'), /reserved/);
   assert.equal(swiftString('a"b\\c\n'), '"a\\"b\\\\c\\n"');
@@ -145,7 +146,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
   const version = latestPublishedVersion();
-  assert.equal(version, 3);
+  assert.equal(version, 4);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -155,6 +156,13 @@ test('the real vocabulary: Origin.country, Species and Variety, and java in two 
   assert.match(swift, /case arabicaRobustaBlend = "arabica_robusta_blend"/);
   assert.match(swift, /enum Variety: String, CaseIterable, Codable, Sendable, VocabularyItem \{/);
   assert.match(swift, /case ethiopia74110 = "ethiopia_74110"/);
+  // v4 (M2-T73a): the two radius lists, with meters and the default as typed members.
+  assert.match(swift, /enum RoasterRadius: String, CaseIterable, Codable, Sendable, VocabularyItem \{/);
+  assert.match(swift, /enum CoffeeShopRadius: String, CaseIterable, Codable, Sendable, VocabularyItem \{/);
+  assert.match(swift, /case km50 = "km_50"/);
+  assert.match(swift, /case m1000 = "m_1000"/);
+  assert.match(swift, /case \.km50: return true/);
+  assert.match(swift, /case \.m1000: return true/);
   const javaCases = swift.match(/^\s*case java = "java"$/gm) ?? [];
   assert.equal(javaCases.length, 2, 'Origin.java and Variety.java');
   assert.doesNotMatch(swift, /case robusta = "robusta"[\s\S]*enum Variety[\s\S]*case robusta/, 'robusta is a species only');

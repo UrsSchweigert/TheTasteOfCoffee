@@ -2,6 +2,16 @@
 
 A published version is immutable. Every change to a list goes into the next `v<N>/` directory and is recorded here. Removing or renaming an id is a breaking change and needs an ADR in `docs/decisions/`.
 
+## 2026-11-30: v4 published
+
+Task M2-T73a (owner request of 2026-11-29: nearby roasters and coffee shops, both radii configurable in Settings). Published directly: the new lists are small, the owner gave the values in the task, and every other file is v3 byte for byte except `version`. `v4.lock.json` locks all five files; v4 is now immutable.
+
+- New list `roaster_radii` in `shelf.json`, 4 ids: `km_10`, `km_25`, `km_50` (default), `km_100`. New list `coffee_shop_radii`, 4 ids: `m_250`, `m_500`, `m_1000` (default), `m_2000`. Each entry has `meters` (the numeric meaning, an integer) and `is_default` (exactly one per list). The id carries the number in its natural unit, as `g_250` and `g_1000` do in `bag_sizes`; 1 km is `m_1000` and 2 km is `m_2000`, because the shop list is in metres. Labels in en and de: "10 km", "25 km", "50 km", "100 km", "250 m", "500 m", "1 km", "2 km".
+- `schema/shelf.schema.json` requires both lists from version 4 on and forbids them before. `checkSemantics` checks that `meters` ascend strictly and that each list has exactly one default.
+- The lists are device-local Settings choices and are never sent to the API, so no schema binds them: both are in `UNBOUND_LISTS` (`lib/openapi.mjs`). The API follows only by `VocabularyVersion.maximum: 4` and `info.version: 0.9.0`, so a v4 app can send `vocabulary_version` 4; the backend loads and accepts versions 1 to 4. No route or schema changed. The generated Swift gets `Vocabulary.RoasterRadius` and `Vocabulary.CoffeeShopRadius` (`meters`, `isDefault`); the generator now singularises `radii` to `radius`.
+- The reference recipe set (`contracts/reference/recipes.v1.json`, ADR 0034) is stamped `vocabulary_version` 4: its parameters sit on ranges and field rules that v4 repeats from v3 unchanged, and the app test requires the set to match the bundled version.
+- Not breaking: no id was removed or renamed. The flavour notes did not change (v3 as approved).
+
 ## 2026-11-26: v3 published
 
 - The owner approved the v3 draft as it stands (in chat, 2026-11-26), including the grinder list, the grinder scales (the uncertain scales below, the three grinders without a scale, `df64` at the step the draft has (1), the `sage_` ids) and the method field rules. All five files went from `draft` to `published`, and `v3.lock.json` locks them. v3 is now immutable.

@@ -1,0 +1,11 @@
+{
+  "version": 4,
+  "algorithm": "sha256",
+  "files": {
+    "bean.json": "2dfe91ac8b8edf67f576738cff6596e4edf47690a0b53665b35661c9bf1ac774",
+    "brew.json": "b7352c23fa7f1d4647edba0f63a6ec003d5f31e6503ca72c94119299157267eb",
+    "criteria.json": "dbae189d027605aa3ba3c8018aa146cfcb21bc670c17c72abc7e8b2e3fcbd2d7",
+    "flavour_notes.json": "010f05f85fda3981a54c627fe7718f1b98c46626ec709116a20f6c89c6732cf0",
+    "shelf.json": "380267d4a976043184f4aeb8a6a12836a0097711f84da4120fa215a8aff4e8ac"
+  }
+}

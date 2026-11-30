@@ -607,3 +607,55 @@ test('label check fails: a grinder without a label in one language', () => {
   delete de.labels.grinders.pre_ground;
   assert.deepEqual(checkI18n('de', de, lists), ['de: missing label grinders.pre_ground']);
 });
+
+// ---- Vocabulary v4: the nearby search radii (task M2-T73a) ----
+
+const v4 = () => clone(loadVocabulary(4));
+
+test('v4 is published in every file and is v3 plus the two radius lists in shelf.json, and nothing else changed', () => {
+  const v3files = loadVocabulary(3);
+  for (const [name, file] of Object.entries(loadVocabulary(4))) {
+    assert.equal(file.version, 4, `${name}.json`);
+    assert.equal(file.status, 'published', `${name}.json`);
+    const { roaster_radii, coffee_shop_radii, ...rest } = file;
+    assert.deepEqual(rest, { ...v3files[name], version: 4 }, `${name}.json`);
+    assert.equal(name === 'shelf', roaster_radii !== undefined && coffee_shop_radii !== undefined, name);
+  }
+});
+
+test('v4 radii: the owner lists, in order, with the defaults 50 km and 1 km', () => {
+  const { shelf } = loadVocabulary(4);
+  assert.deepEqual(shelf.roaster_radii.map((r) => [r.id, r.meters, r.is_default]), [
+    ['km_10', 10000, false], ['km_25', 25000, false], ['km_50', 50000, true], ['km_100', 100000, false],
+  ]);
+  assert.deepEqual(shelf.coffee_shop_radii.map((r) => [r.id, r.meters, r.is_default]), [
+    ['m_250', 250, false], ['m_500', 500, false], ['m_1000', 1000, true], ['m_2000', 2000, false],
+  ]);
+});
+
+test('radius lists exist from v4 on and in no earlier version', () => {
+  for (const version of versions) {
+    const { shelf } = loadVocabulary(version);
+    assert.equal('roaster_radii' in shelf, version >= 4, `v${version}`);
+    assert.equal('coffee_shop_radii' in shelf, version >= 4, `v${version}`);
+  }
+  const files = clone(loadVocabulary(3));
+  files.shelf.roaster_radii = clone(loadVocabulary(4).shelf.roaster_radii);
+  assert.notDeepEqual(validateVocabulary(files, schemas, 3), []);
+  const missing = v4();
+  delete missing.shelf.coffee_shop_radii;
+  assert.notDeepEqual(validateVocabulary(missing, schemas, 4), []);
+});
+
+test('semantic check fails: radii out of order, a missing or a second default', () => {
+  const files = v4();
+  files.shelf.roaster_radii[1].meters = 5000;
+  files.shelf.coffee_shop_radii[0].is_default = true;
+  assert.deepEqual(checkSemantics(files), [
+    'roaster_radii: meters must be strictly ascending',
+    'coffee_shop_radii: exactly one entry must be the default, found 2',
+  ]);
+  const none = v4();
+  none.shelf.roaster_radii[2].is_default = false;
+  assert.deepEqual(checkSemantics(none), ['roaster_radii: exactly one entry must be the default, found 0']);
+});

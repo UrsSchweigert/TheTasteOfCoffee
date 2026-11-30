@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { GRIND_WORDS, buildDataset, convert, methodOf, parseCsv } from './reference-recipes/convert.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const brew = JSON.parse(readFileSync(join(root, 'contracts', 'vocabulary', 'v3', 'brew.json'), 'utf8'));
+const brew = JSON.parse(readFileSync(join(root, 'contracts', 'vocabulary', 'v4', 'brew.json'), 'utf8'));
 const methodIds = brew.methods.map((m) => m.id);
 
 const HEADER = ['recipe_id', 'recipe_name', 'method', 'brewer', 'author', 'coffee_g_source', 'water_g_source', 'grind', 'total_recipe_time_s', 'water_temperature_start_c', 'quality_flags', 'source_url'];
@@ -166,9 +166,9 @@ test('typical ranges describe the published recipes and are not ratings', () => 
 
 const committed = JSON.parse(readFileSync(join(root, 'contracts', 'reference', 'recipes.v1.json'), 'utf8'));
 
-test('the committed set is on vocabulary v3 and inside its ranges and field rules', () => {
+test('the committed set is on vocabulary v4 and inside its ranges and field rules', () => {
   assert.equal(committed.kind, 'reference_recipes');
-  assert.equal(committed.vocabulary_version, 3);
+  assert.equal(committed.vocabulary_version, 4);
   assert.ok(committed.recipes.length >= 100);
   const ids = new Set();
   for (const { id, parameters: p, inferred } of committed.recipes) {

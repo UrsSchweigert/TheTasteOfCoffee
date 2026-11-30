@@ -74,7 +74,7 @@ export function upperCamel(snake) {
 /**
  * Singular of a namespace's last word, for the Swift type name:
  * `methods` -> `method`, `flavour_categories` -> `flavour_category`,
- * `processes` -> `process`, `criteria` -> `criterion`, `species` -> `species`.
+ * `processes` -> `process`, `criteria` -> `criterion`, `radii` -> `radius`, `species` -> `species`.
  * A name that does not end in a known plural stays as it is
  * (`water_temp_special`).
  */
@@ -84,6 +84,7 @@ export function singular(snake) {
   let one = last;
   if (INVARIANT_PLURALS.has(last)) one = last;
   else if (last === 'criteria') one = 'criterion';
+  else if (last === 'radii') one = 'radius';
   else if (last.endsWith('ies')) one = `${last.slice(0, -3)}y`;
   else if (last.endsWith('sses') || last.endsWith('shes') || last.endsWith('ches') || last.endsWith('xes')) one = last.slice(0, -2);
   else if (last.endsWith('s') && !last.endsWith('ss')) one = last.slice(0, -1);
