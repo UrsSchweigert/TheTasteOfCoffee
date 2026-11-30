@@ -187,7 +187,7 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     });
 
     it('stores position (M2-T77): create 3, replace with it omitted drops it, an item without it reads as absent', async () => {
-      const user = verifiedUserId('88888888-8888-4888-8888-888888888888');
+      const user = verifiedUserId('7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a');
       const created = await repo.createShelfEntry(user, shelfInput({ position: 3 }));
       expect(created.values.position).toBe(3);
       const key = shelfEntryKey(user, created.shelf_entry_id);
