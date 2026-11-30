@@ -30,3 +30,12 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 
 - Contract 0.8.0: `position` is an optional integer, minimum 0, maximum 9999, on the shelf entry values (request and response). No vocabulary change; the export gains the column `position` after `finished` (the contract lint requires every shelf field to be a column; an entry without a position exports an empty cell).
 - Absent means no position. A PUT is a full replace, so a client always sends the current `position` (an older app build that omits it clears it when it edits the bag).
+
+## Store and sync notes (2026-11-30, M2-T78)
+
+- The local store's schema version 6 adds `position` (optional) to the shelf entry; entries of older stores have none and keep the shelf's existing order.
+- Reading order: a position first, lower first; a tie and the bags without a position follow the shelf's existing order (latest purchase date, then latest made on the device, then the local id). The purchase date comes before the creation time so that a store that was never ordered shows the scene exactly as before, and the order is total. Nothing is written to repair a duplicate or a gap; the next move renumbers.
+- A new bag takes one below the lowest position (0 when no current bag has one), so a new bag usually writes only itself; when the lowest is already 0 (always after a move) the other current bags are renumbered behind it, each queued as an update in the same save. Only the bag form puts a new bag in front; the pull stores a bag made on another device with the position it has.
+- A bag put back takes one more than the highest position; when a current bag has none, or the highest is 9999, all current bags are renumbered with it last.
+- The body always carries the current `position` (none is left out, which a full replace stores as none). The value comparison of the pull and of the adoption match compares it as it is: absent means none on both sides, so no helper rule like `finished`'s is needed.
+- Add Brew uses the default bag while no bag is selected in the scene (the scan tile, as at every launch); a bag the user scrolled to stays the one Add Brew uses (M2-T70's rule). Besides drag and drop and the accessibility actions, each bag's context menu (long press) offers "Move up" and "Move down", a visible way that needs no drag.

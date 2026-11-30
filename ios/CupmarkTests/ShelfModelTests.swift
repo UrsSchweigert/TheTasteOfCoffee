@@ -71,7 +71,10 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(entry.syncState, .pendingCreate)
         XCTAssertEqual(entry.bean?.serverID, bean.beanId)
         XCTAssertEqual(entry.bean?.syncState, .synced, "the catalogue bean is a cached copy, never created again")
-        XCTAssertEqual(try entry.apiInput(), model.draft.input(beanID: bean.beanId))
+        // The draft's values, and the place at the front of the shelf (M2-T78: the only bag, 0).
+        var expected = try XCTUnwrap(model.draft.input(beanID: bean.beanId))
+        expected.position = 0
+        XCTAssertEqual(try entry.apiInput(), expected)
         XCTAssertEqual(try queue(store), ["create shelf_entry"])
         XCTAssertNil(model.failure)
     }

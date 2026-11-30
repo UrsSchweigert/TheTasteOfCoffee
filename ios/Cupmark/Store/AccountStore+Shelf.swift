@@ -48,6 +48,10 @@ extension AccountStore {
     /// entries with brews (D14) does not apply, and brews are not touched: a finished bag keeps
     /// them, and a 409 on the `PUT` reverts only the bean as before.
     ///
+    /// The order of the current bags (M2-T78, ADR 0041) follows in the same save: a finished bag
+    /// leaves it (its position is removed), a bag put back joins it at the end (`placeAtEnd`, which
+    /// may renumber the other current bags and queue them too).
+    ///
     /// Returns false and writes nothing when the entry already has the value or is removed on the
     /// device (`pendingDelete`). On failure nothing is changed (`write`).
     @discardableResult
@@ -57,6 +61,11 @@ extension AccountStore {
         }
         try write {
             entry.finished = finished
+            if finished {
+                entry.position = nil
+            } else {
+                try placeAtEnd(entry)
+            }
             try markUpdated(entry)
         }
         return true

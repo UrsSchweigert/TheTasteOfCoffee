@@ -87,7 +87,8 @@ final class ShelfEntryEditorModel {
         now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current,
         addEntry: @escaping (AccountStore, StoredShelfEntry, StoredBean) throws -> Void = { store, entry, bean in
-            try store.addShelfEntry(entry, bean: bean)
+            // A new bag joins the order of the shelf at the front (M2-T78, ADR 0041).
+            try store.addShelfEntry(entry, bean: bean, inFront: true)
         }
     ) {
         self.mode = mode

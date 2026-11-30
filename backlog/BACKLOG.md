@@ -1399,7 +1399,7 @@ Planning notes (planned 2026-11-25):
   - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
 
 ### M2-T78 Bag order: store, sync and screens
-- status: todo
+- status: needs-mac-verification (part 1, store and sync: schema 6 with its migration test, `ShelfOrderTests`; the screens follow in part 2, branch `task/m2-t78b-bag-order-screens`, to keep each pull request under about 1,000 lines)
 - owner: ios-engineer (model: opus for the store and sync)
 - depends: M2-T77
 - implements: ADR 0041
@@ -1407,7 +1407,7 @@ Planning notes (planned 2026-11-25):
   - The store (new schema version, migration test), sync (always send the current `position`, absent read as none; conflict rules of ADR 0025) and the screens of M2-T71 below: the order in the shelf scene by drag and drop and by "Move up" / "Move down", the default bag for Add Brew, new bags at the front, finished bags leave the order. Mac: the `ios` job.
 
 ### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
-- status: todo (umbrella: the contract is M2-T71a, the backend M2-T77, the app M2-T78; this task is done when M2-T78 is)
+- status: todo (umbrella: the contract is M2-T71a and the backend M2-T77 are done; the app is M2-T78, in two pull requests (store and sync, then the screens), waiting for the macOS `ios` job; this task is done when M2-T78 is, after the owner's device check)
 - adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
 - depends: M2-T78
