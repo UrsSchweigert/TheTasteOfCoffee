@@ -18,6 +18,8 @@ extension Theme {
         segmented.backgroundColor = named("FormBackground", fallback: formBackground)
         segmented.setTitleTextAttributes([.foregroundColor: named("OnAccent", fallback: onAccent)], for: .selected)
         segmented.setTitleTextAttributes([.foregroundColor: named("TextPrimary", fallback: textPrimary)], for: .normal)
+        // The date picker's popover is UIKit and may ignore SwiftUI's `.tint` (M2-T81): colours only.
+        UIDatePicker.appearance().tintColor = named("AccentColor", fallback: accent)
     }
 
     @MainActor private static var controlAppearanceApplied = false

@@ -640,10 +640,10 @@ struct IntensityPicker: View {
                             selection = nil
                         } label: {
                             Text(L10n.beanEntryClear)
-                                .foregroundStyle(Theme.accent)
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingIntensityClear))
                         .accessibilityValue(Text(verbatim: title))
                     }
@@ -695,10 +695,10 @@ struct BuyAgainPicker: View {
                             selection = nil
                         } label: {
                             Text(L10n.beanEntryClear)
-                                .foregroundStyle(Theme.accent)
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingBuyAgainClear))
                     }
                 }
