@@ -1491,11 +1491,33 @@ Planning notes (planned 2026-11-25):
 - owner: ios-engineer (CI only; the lead decides when, only after the next stall)
 - depends: M2-T69
 - implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
-- note (2026-11-30): the watchdog test "a command that exits inside the last poll keeps its exit code, no retry" (`scripts/ci/xcodebuild-watchdog.test.mjs`) failed once on a docs-only pull request (run 46371503674, job `contracts`) and passed on the re-run: it is timing dependent. Make it deterministic (no wall-clock race) as part of this task, or earlier if it fails again.
+- note (2026-11-30, second sighting): the same watchdog test failed again on `main` (run 46407178884, the T80 merge; a timing race: `sleep 2.5` against a 3 s limit on a loaded runner) and the `Available simulators` step (`xcrun simctl list devices available`) hung for 2 minutes on `main` (run 46414511153, the T81 merge, no build had started); both passed on one re-run. Fix the test's timing margin and look at the simulator-list stall here. Earlier note: the watchdog test "a command that exits inside the last poll keeps its exit code, no retry" (`scripts/ci/xcodebuild-watchdog.test.mjs`) failed once on a docs-only pull request (run 46371503674, job `contracts`) and passed on the re-run: it is timing dependent. Make it deterministic (no wall-clock race) as part of this task, or earlier if it fails again.
 - acceptance:
   - Before the unit and UI steps, boot the pinned simulator explicitly and wait for it (`xcrun simctl bootstatus <udid> -b`, with a timeout of its own), so the boot time is not part of the 300 s silence window and a boot that does not finish fails early with a clear message.
   - The watchdog runs a diagnostics command (an env var `WATCHDOG_DIAGNOSE`, same style as `WATCHDOG_RECOVER`) before it kills anything: `ps` of xcodebuild, the simulator and the test processes, `simctl list devices booted`, a short `log show`, the newest crash reports; its output goes into the step log. Tests with fake commands; macOS bash 3.2 rules.
   - Only if it stalls again: record in ios/README.md what the stall looks like and which step catches it. No change to the pin or the retry count without a new owner decision.
+
+### M2-T83 The failed-write rollback crashes on the newest iOS (SwiftData)
+- status: todo (investigation first: the owner's Mac runs the probe below)
+- owner: ios-engineer (opus: it changes the store), `reviewer` (opus); ADR 0025 addendum
+- depends: M2-T78
+- implements: owner's Mac run of 2026-11-30 (Xcode 27.2, iOS 27.2 simulator; CI is Xcode 16.4, iOS 18.6 and passes): 714 unit tests, 1 failure and 3 crashes of the test app, all in the failed-save rollback. The owner's phone runs iOS 26.7.3 (whether iOS 26 is affected is not yet known).
+- evidence: `FailedWriteTests.testABrewAddedInsideAFailedWriteLeavesTheOuterChangesAsTheyWere` and `testAShelfEntryAddedInsideAFailedWriteLeavesTheBeanAndTheOuterChangesAsTheyWere` crash: SwiftData fails to cast `DefaultStoreSnapshotValueFuture` to `Array<StoredBrew>` / `Array<StoredShelfEntry>` in the `StoredShelfEntry.brews` / `StoredBean.shelfEntries` getter, called from `repairAfterRollback` (`AccountStore+Write.swift:240-256`, `:651-696`). The third crash is probably `testABrewAddWhoseStagedStepThrowsLeavesNothingBehind` (:616). `RecipeTests.testAFailedBrewSaveKeepsNoRecipeEither` (`RecipeTests.swift:325`) fails on `hasChanges`.
+- hypotheses (static analysis, Fable): H1 (most likely) the explicit to-many assignment before `rollback()` (`AccountStore+Write.swift:256`) comes back as an unresolved snapshot value on the new OS; H2 attribute-dirty plus inverse-dirty on the same model, independent of the assignment; H3 any to-many read after a rollback (unlikely: it would crash far more tests). ADR 0025 (line 92) records that on iOS 18 `rollback()` did not restore changed properties at all, so the workaround never met a restored value before.
+- risk: a failed save (disk full, SQLite I/O error, a file unreadable while the device is locked) could crash the app instead of showing "save failed" on the newest iOS; low likelihood, no corruption (the failed write was not stored). In production `capturePendingSave` lists the inverse-dirty owner without an attribute change, so a plain failed "add brew" is exposed under H1.
+- acceptance:
+  - Step 1, the probe (owner's Mac, nothing committed): five temporary tests E1 to E5 (inverse only, attribute plus inverse, assignment only, attribute plus assignment, refetch first) say which hypothesis holds, and whether an iOS 26 simulator runtime also crashes (install one on the Mac).
+  - Step 2, the fix: under H1, do not assign to-many relationships before `rollback()` on the affected OS (gate with `#available`, the older path stays byte for byte as CI verified it); under H2, re-fault the models after `rollback()`. Failed-write tests pass on iOS 18.6 (CI) and on the newest simulator (Mac); assertions on `hasChanges` are relaxed only where ADR 0025 allows a change equal to disk. ADR 0025 addendum. Own pull request (store change).
+  - Mac verification on the newest simulator is part of done, not only the CI run.
+
+### M2-T84 A non-blocking CI job on the newest Xcode and iOS
+- status: todo
+- owner: infra-engineer (CI only) with ios-engineer, the lead decides when (after M2-T83)
+- depends: M2-T69
+- implements: owner question of 2026-11-30 ("why do you require the tests on such an old version of Xcode?"): CI is pinned to Xcode 16.4 and iOS 18.6 because runs on `OS=latest` (iOS 26.2) stalled twice (M2-T69); the pin hides problems the owner's phone (iOS 26.7.3) can meet, as M2-T83 shows.
+- acceptance:
+  - A second job `ios-newest` runs the unit tests only (not the UI tests) on the newest Xcode and iOS simulator of the runner image, on `main` and nightly (not on pull requests), with its own step timeouts and the watchdog; it is not part of `ci-ok`, so a stall or a failure never blocks a merge; its result is read by the lead after every main merge and nightly (failures become backlog tasks, not silent).
+  - Document in `ios/README.md` which runtime each job uses and why; a guard test keeps the two destinations explicit. No change to the blocking pin without a new owner decision.
 
 ### M2-T76 More UI test merges
 - status: todo
