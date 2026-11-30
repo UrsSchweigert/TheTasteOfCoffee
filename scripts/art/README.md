@@ -32,7 +32,7 @@ mkdir -p $ART_DIR && python3 -c "from PIL import Image; Image.open('docs/design/
 # 5. python3 scripts/art/crops.py docs/design/title-screen-mockup.webp $ART_DIR   # icon references
 #    (run before the two icon calls), then python3 scripts/art/icons.py $ART_DIR
 # 6. python3 scripts/art/sheet.py $ART_DIR         # contact sheet for review
-# 7. python3 scripts/art/catalogue.py $ART_DIR     # writes the 19 image sets
+# 7. python3 scripts/art/catalogue.py $ART_DIR     # writes the 19 image sets (and the 21 function icons of M2-T80 when their files exist)
 # 8. python3 scripts/art/flatten_amber.py <generated pill-amber.png> ios/Cupmark/Assets.xcassets/TitlePillAmber.imageset/title-pill-amber.png   (M2-T59: the amber pill must be flattened)
 # 9. python3 scripts/art/measure.py                 # worst pixels for scripts/check-ios-colours.mjs and ThemeColourTests
 ```
@@ -76,6 +76,43 @@ rejected pills, and the two icons), 4 rembg calls and 4 flux/dev calls: 20.
 The unshipped candidates were reviewed on a contact sheet (not committed; the final one is `docs/design/title-screen-art-preview.png`) and the owner chose marble B, bag
 set A, shelf B, the mid dark pill and the first amber pill.
 
+## M2-T80: the function icons
+
+21 one-colour (cream) icons for the controls that kept an SF Symbol (`ThemeGlyph`, the pill icons, `ThemeMessageCard(icon:)`). The
+app draws them as templates, in the colour of the control they sit on. Steps (`$ART_DIR` as above; the reference sheet is made from the
+shipped gear, bean, gallery and bars, so the new icons share their cream line style):
+
+```
+python3 scripts/art/style80.py $ART_DIR          # style.png: the four existing icons on #2A1810, 1024x1024
+# the six calls below (each: scripts/art/run.sh fal-ai/flux-pro/kontext sheetN-a 0.04 style.png <seed> "<prompt>" '{"aspect_ratio":"1:1"}')
+python3 scripts/art/icons80.py $ART_DIR          # cuts the model icons out of the sheets, draws the geometric ones, writes final2/icons80/
+python3 scripts/art/catalogue.py $ART_DIR        # writes the image sets (a work directory without the title screen files writes only these)
+python3 scripts/art/sheet80.py docs/design/icons-t80-preview.png   # the contact sheet (from the catalogue)
+```
+
+Every prompt starts with the same stem: "Using the same flat line icon style as this image (thin cream #F3E3C8 rounded outline strokes of one
+uniform width on a plain flat dark brown #2A1810 background, no shading, no gradient, no text), replace the four icons with four new ones
+in a 2 by 2 grid, each centered in its own quarter with generous margin: " and ends with "Same stroke width and rounded line ends for all
+four. No text, no letters, no digits." (the first call has a shorter ending without "no letters, no digits"). The middle part:
+
+| # | Output | Seed | The four icons asked for (top left, top right, bottom left, bottom right) | Cost (list) | Result |
+| --- | --- | --- | --- | --- | --- |
+| 19 | sheet1-a | 9101 | share (open box with an arrow out of it), padlock, warning triangle with an exclamation mark, trash can with a lid | 0.04 USD | lock, warning, trash shipped; the share was a 3D box and was drawn by script instead |
+| 20 | sheet2-a | 9201 | sign out (open door with an arrow), delete account (person with a small cross), group (three people), list (three bulleted lines) | 0.04 USD | group shipped; the person's outline is the base of "delete account"; the door had no arrow, the person no cross, the list was a card with a stray circle: not used |
+| 21 | sheet3-a | 9301 | star, bookmark, cloud with an exclamation mark, clock with a history arrow | 0.04 USD | star (and the filled star, derived by filling it) and the clock shipped; the bookmark had a stray dot, the cloud a tail: not used |
+| 22 | sheet4-a | 9401 | verified seal, hourglass, raised hand, cloud with a slash | 0.04 USD | hourglass, hand and the slashed cloud shipped; the seal came out as a gear with a check (it would read as Settings): redrawn in call 23 |
+| 23 | sheet5-a | 9501 | share (tray with an arrow), sign out (bracket with an arrow), delete account (person with a cross badge), verified badge (medal with ribbon tails) | 0.04 USD | the medal shipped as the seal; share and sign out were wrong again (a bowl, a book), the person was half filled: those three are drawn by script |
+| 24 | sheet6-a | 9601 | bookmark (V notch), list (dots and lines), cloud with an exclamation mark, cloud with a slash | 0.04 USD | the filled bookmark and the framed list shipped; the cloud became a speech bubble: the cloud with an issue is drawn by script |
+
+Six Kontext calls, 0.24 USD at the list price of 0.04 USD an image (about 0.22 EUR); no call was wasted on a lost download (the proxy
+worked at once). With the title screen's 20 calls (about 0.6 EUR) the whole art set is about 0.8 EUR; this task's cap was 5 EUR.
+
+Where a model icon came out wrong, a second sheet was not rendered for every case: a plain geometric shape (arrows, brackets, a
+tray, a cloud outline, a triangle, a square, a cross in a circle) is more exact drawn with Pillow at 4x like the gear and the bars of the
+title set, so the share, sign out, the cloud with an issue, play, stop, reset and the clear cross are `icons80.py` drawings, and the
+"delete account" icon is the model's person with a cross badge drawn by script (the model's second try was half filled). Stroke 40 px at
+1024, scaled to 256.
+
 ## Pillow steps (no API)
 
 - `post.py`: marbles to 1290x2796 JPEG, shelves defringed to 1200 px, bags split at the gaps of the
@@ -93,6 +130,7 @@ set A, shelf B, the mid dark pill and the first amber pill.
   out of their flat background by colour distance.
 - `flatten_amber.py` (M2-T59): blends the amber pill 50 % towards `#FABE5A`, keeping its alpha, so dark espresso text (`#2A1810`) is at least 5.2:1 on every opaque pixel (it was 2.4:1 on the darkest edge). Run it on the pill `catalogue.py` writes.
 - `measure.py` (M2-T59): prints the darkest and lightest pixels of the marble, the pills' text zones and the bag labels, and the worst contrast with the text colour; the numbers go (one step on the safe side) into `IMAGES` of `scripts/check-ios-colours.mjs` and `ThemeColourTests`.
+- `icons80.py`, `sheet80.py`, `style80.py` (M2-T80): see the section above.
 - `sheet.py`: the contact sheet. Its placeholder words are drawn by the script for the preview only.
 - `catalogue.py`: copies the shipped files into the image sets and writes each `Contents.json`.
 
