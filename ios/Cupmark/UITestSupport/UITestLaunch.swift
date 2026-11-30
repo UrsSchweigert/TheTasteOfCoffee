@@ -18,6 +18,11 @@ struct UITestLaunch: Equatable, Sendable {
     /// settle before the next query. Without it the app animates as always.
     static let disableAnimationsArgument = "-CupmarkUITestDisableAnimations"
 
+    /// Optional third argument (M2-T73b): `-CupmarkUITestNearby <mode>` shows the nearby section with a fixed
+    /// position and a fixed search (`UITestNearbyMode`). Without it the section is switched off, so every other
+    /// UI test sees the title screen as it was.
+    static let nearbyArgument = "-CupmarkUITestNearby"
+
     /// The screens the UI tests audit (M2-T33 acceptance) and the other start states.
     enum Screen: String, CaseIterable, Sendable {
         /// Signed out: the sign-in screen, through `RootView` and `AuthGate`.
@@ -51,6 +56,8 @@ struct UITestLaunch: Equatable, Sendable {
     let screen: Screen
     /// Whether the launch asked for no animations (`disableAnimationsArgument`).
     let animationsDisabled: Bool
+    /// The nearby mode of the launch (`nearbyArgument`), nil for none.
+    let nearby: UITestNearbyMode?
 
     /// The launch of `arguments` (`ProcessInfo.processInfo.arguments`), nil without the
     /// argument or with a value that names no screen; the app then starts as it always does.
@@ -64,6 +71,11 @@ struct UITestLaunch: Equatable, Sendable {
         }
         self.screen = screen
         self.animationsDisabled = arguments.contains(UITestLaunch.disableAnimationsArgument)
+        if let nearbyIndex = arguments.firstIndex(of: UITestLaunch.nearbyArgument), nearbyIndex + 1 < arguments.endIndex {
+            self.nearby = UITestNearbyMode(rawValue: arguments[nearbyIndex + 1])
+        } else {
+            self.nearby = nil
+        }
     }
 
     /// Turns the UIKit animations off when the launch asked for it (the SwiftUI ones are turned

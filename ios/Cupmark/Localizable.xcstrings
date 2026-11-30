@@ -9810,6 +9810,366 @@
           }
         }
       }
+    },
+    "nearby.roasters.header" : {
+      "comment" : "Heading of the roaster strip on the title screen (M2-T73b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien in der Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters nearby"
+          }
+        }
+      }
+    },
+    "nearby.coffee_shops.header" : {
+      "comment" : "Heading of the coffee shop strip on the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés in der Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee shops nearby"
+          }
+        }
+      }
+    },
+    "nearby.searching" : {
+      "comment" : "Shown in a strip while the places are searched.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche läuft …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching…"
+          }
+        }
+      }
+    },
+    "nearby.empty.roasters" : {
+      "comment" : "Empty roaster strip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Röstereien in dieser Entfernung gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No roasters found within this distance."
+          }
+        }
+      }
+    },
+    "nearby.empty.coffee_shops" : {
+      "comment" : "Empty coffee shop strip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Cafés in dieser Entfernung gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coffee shops found within this distance."
+          }
+        }
+      }
+    },
+    "nearby.failed.offline" : {
+      "comment" : "Strip error: offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Verbindung. Orte in deiner Nähe brauchen das Internet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Places near you need the internet."
+          }
+        }
+      }
+    },
+    "nearby.failed.throttled" : {
+      "comment" : "Strip error: the map service asked to slow down.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Karten ist gerade ausgelastet. Versuche es gleich noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps is busy. Try again in a moment."
+          }
+        }
+      }
+    },
+    "nearby.failed.unavailable" : {
+      "comment" : "Strip error: anything else, including no position.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Orte konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The places could not be loaded."
+          }
+        }
+      }
+    },
+    "nearby.retry" : {
+      "comment" : "Button of a strip error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "nearby.permission.message" : {
+      "comment" : "Text of the tile shown while location is not allowed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark kann Röstereien und Cafés in deiner Nähe zeigen. Die Suche läuft mit Apple Karten, solange die App geöffnet ist; deine Position wird nicht gespeichert und nicht an Cupmark gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark can show roasters and coffee shops near you. The search runs with Apple Maps while the app is open; your position is not saved and not sent to Cupmark."
+          }
+        }
+      }
+    },
+    "nearby.permission.button" : {
+      "comment" : "Button of that tile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in meiner Nähe zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show places near me"
+          }
+        }
+      }
+    },
+    "nearby.permission.hint_ask" : {
+      "comment" : "VoiceOver hint of the button while the status is not determined.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt, ob dein Standort genutzt werden darf, solange die App geöffnet ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asks to use your location while the app is open."
+          }
+        }
+      }
+    },
+    "nearby.permission.hint_settings" : {
+      "comment" : "VoiceOver hint of the button after a refusal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Einstellungen, in denen du den Standort für Cupmark erlauben kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the Settings app, where you can allow your location for Cupmark."
+          }
+        }
+      }
+    },
+    "nearby.tile.hint" : {
+      "comment" : "VoiceOver hint of a place tile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Ort in Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the place in Apple Maps."
+          }
+        }
+      }
+    },
+    "nearby.roaster_phrase" : {
+      "comment" : "The fixed search phrase for roasters, never typed by the user.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffeerösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "coffee roaster"
+          }
+        }
+      }
+    },
+    "settings.nearby.header" : {
+      "comment" : "Settings section header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in der Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby places"
+          }
+        }
+      }
+    },
+    "settings.nearby.toggle" : {
+      "comment" : "Switch that hides the nearby section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in der Nähe auf dem Startbildschirm zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show nearby places on the title screen"
+          }
+        }
+      }
+    },
+    "settings.nearby.roaster_radius" : {
+      "comment" : "Label of the roaster radius picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien im Umkreis von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters within"
+          }
+        }
+      }
+    },
+    "settings.nearby.coffee_shop_radius" : {
+      "comment" : "Label of the coffee shop radius picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés im Umkreis von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee shops within"
+          }
+        }
+      }
+    },
+    "settings.nearby.footer" : {
+      "comment" : "Footer of the nearby settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien und Cafés werden mit Apple Karten gesucht, solange die App geöffnet ist, anhand deiner Position. Nichts wird gespeichert oder an Cupmark gesendet. Diese Auswahl bleibt auf diesem Gerät."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters and coffee shops are looked up with Apple Maps while the app is open, using your position. Nothing is saved or sent to Cupmark. These choices stay on this phone."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

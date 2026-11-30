@@ -1,0 +1,163 @@
+#if DEBUG
+import MapKit
+import XCTest
+@testable import Cupmark
+
+/// The nearby section's state machine with the fake position and the fake search (M2-T73b): searching, empty,
+/// error, denied, allowed; the prompt once; the radii; the switch.
+@MainActor
+final class NearbyModelTests: XCTestCase {
+    private let suiteName = "cupmark-tests-nearby-model"
+
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() {
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    private func settings() throws -> NearbySettingsModel {
+        NearbySettingsModel(settings: NearbySettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suiteName))))
+    }
+
+    private func model(
+        _ settings: NearbySettingsModel,
+        _ location: FakeNearbyLocation,
+        _ search: FakeNearbySearch = .fixture
+    ) -> NearbyModel {
+        NearbyModel(settings: settings, location: location, search: search)
+    }
+
+    /// Lets the search task run until `condition` holds.
+    private func wait(_ condition: () -> Bool) async {
+        for _ in 0..<200 where !condition() {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func testAllowedSearchesAndSortsBothStrips() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed))
+        nearby.screenAppeared()
+        XCTAssertEqual(nearby.section, .strips)
+        XCTAssertEqual(nearby.roasters, .searching, "a state while searching")
+        await wait { nearby.roasters != .searching && nearby.coffeeShops != .searching }
+        guard case .places(let roasters) = nearby.roasters, case .places(let shops) = nearby.coffeeShops else {
+            return XCTFail("no places: \(nearby.roasters) \(nearby.coffeeShops)")
+        }
+        XCTAssertEqual(roasters.map(\.name), ["Fixture Roastery A", "Fixture Roastery C", "Fixture Roastery B"])
+        XCTAssertEqual(shops.map(\.name), ["Fixture Cafe A", "Fixture Cafe C", "Fixture Cafe B"])
+    }
+
+    func testTheRadiusDecidesWhatIsListed() async throws {
+        let choices = try settings()
+        choices.selectRoasterRadius(.km10)
+        choices.selectCoffeeShopRadius(.m250)
+        let nearby = model(choices, FakeNearbyLocation(authorization: .allowed))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching && nearby.coffeeShops != .searching }
+        guard case .places(let roasters) = nearby.roasters, case .places(let shops) = nearby.coffeeShops else {
+            return XCTFail("no places")
+        }
+        XCTAssertEqual(roasters.map(\.name), ["Fixture Roastery A", "Fixture Roastery C"], "20 km is outside 10 km")
+        XCTAssertEqual(shops.map(\.name), ["Fixture Cafe A"], "only 150 m is within 250 m")
+    }
+
+    func testNothingFoundIsAnEmptyStrip() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed), FakeNearbySearch(places: [:], error: nil))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching }
+        XCTAssertEqual(nearby.roasters, .empty)
+        XCTAssertEqual(nearby.coffeeShops, .empty)
+    }
+
+    func testASearchErrorIsAnErrorStripAndIsTriedAgain() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed), FakeNearbySearch(places: [:], error: .failure(.throttled)))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching }
+        XCTAssertEqual(nearby.roasters, .failed(.throttled))
+        XCTAssertEqual(nearby.coffeeShops, .failed(.throttled))
+        nearby.screenAppeared()
+        XCTAssertEqual(nearby.roasters, .searching, "a failed search is made again when asked")
+        await wait { nearby.roasters != .searching }
+    }
+
+    func testNoPositionIsAnErrorStrip() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed, coordinate: nil))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching }
+        XCTAssertEqual(nearby.roasters, .failed(.unavailable))
+    }
+
+    func testDeniedShowsThePermissionTileAndNeverAsksOrSearches() throws {
+        let location = FakeNearbyLocation(authorization: .denied)
+        let nearby = model(try settings(), location)
+        nearby.screenAppeared()
+        XCTAssertEqual(nearby.section, .needsPermission(.denied))
+        XCTAssertEqual(location.requestCount, 0)
+        XCTAssertEqual(nearby.roasters, .searching, "no search was made")
+    }
+
+    func testThePromptIsAskedOnceAtTheFirstDisplayAndTheAnswerStartsTheSearch() async throws {
+        let choices = try settings()
+        let location = FakeNearbyLocation(authorization: .notDetermined, grantsOnRequest: true)
+        let nearby = model(choices, location)
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 1)
+        XCTAssertTrue(choices.hasAskedForLocation)
+        XCTAssertEqual(nearby.section, .strips, "the answer came at once")
+        await wait { nearby.roasters != .searching }
+        XCTAssertNotEqual(nearby.roasters, .searching)
+    }
+
+    func testAnUndeterminedStatusIsNotAskedAgainAfterTheFirstTime() throws {
+        let choices = try settings()
+        choices.hasAskedForLocation = true
+        let location = FakeNearbyLocation(authorization: .notDetermined)
+        let nearby = model(choices, location)
+        nearby.screenAppeared()
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 0, "no nagging")
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
+        nearby.requestAuthorization()
+        XCTAssertEqual(location.requestCount, 1, "only the button asks")
+    }
+
+    func testSwitchedOffShowsNothingAndNeverAsks() throws {
+        let choices = try settings()
+        choices.setShown(false)
+        let location = FakeNearbyLocation(authorization: .notDetermined)
+        let nearby = model(choices, location)
+        nearby.screenAppeared()
+        XCTAssertEqual(nearby.section, .hidden)
+        XCTAssertEqual(location.requestCount, 0)
+        XCTAssertFalse(choices.hasAskedForLocation)
+        choices.setShown(true)
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 1)
+    }
+
+    func testAChangedRadiusSearchesAgainAndAnUnchangedScreenDoesNot() async throws {
+        let choices = try settings()
+        let nearby = model(choices, FakeNearbyLocation(authorization: .allowed))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching }
+        nearby.screenAppeared()
+        XCTAssertNotEqual(nearby.roasters, .searching, "same choices, recent search: nothing to do")
+        choices.selectRoasterRadius(.km10)
+        nearby.screenAppeared()
+        XCTAssertEqual(nearby.roasters, .searching)
+        await wait { nearby.roasters != .searching }
+    }
+
+    func testTheFailureMapOfMapKit() {
+        XCTAssertNil(MapKitNearbySearch.mapped(MKError(.placemarkNotFound)))
+        XCTAssertEqual(MapKitNearbySearch.mapped(MKError(.loadingThrottled)), .failure(.throttled))
+        XCTAssertEqual(MapKitNearbySearch.mapped(URLError(.notConnectedToInternet)), .failure(.offline))
+        XCTAssertEqual(MapKitNearbySearch.mapped(MKError(.serverFailure)), .failure(.unavailable))
+    }
+}
+#endif

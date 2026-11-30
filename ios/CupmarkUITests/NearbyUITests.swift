@@ -1,0 +1,146 @@
+import XCTest
+
+/// The nearby roasters and coffee shops on the title screen (M2-T73b), with the fixed position and search of the
+/// `-CupmarkUITestNearby` launch (no real location, no MapKit). The tiles are found by their label, and their
+/// order by their position on screen, not by the order of a query. Nothing is typed (invariant 1).
+final class NearbyUITests: XCTestCase {
+    private static let minimumTarget: CGFloat = 44 - 0.01
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func launch(_ mode: String?) -> XCUIApplication {
+        UITestKit.launch(screen: "shelf", extraArguments: mode.map { ["-CupmarkUITestNearby", $0] } ?? [])
+    }
+
+    @MainActor
+    private func tile(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    @MainActor
+    func testWithoutTheArgumentTheSectionIsOff() throws {
+        let app = launch(nil)
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists)
+        XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
+    }
+
+    @MainActor
+    func testTheStripsListPlacesNearestFirstAndSitAboveTheBags() throws {
+        let app = launch("places")
+        let roasterHeader = UITestKit.element("nearby-roasters-header", in: app)
+        XCTAssertTrue(roasterHeader.waitForExistence(timeout: 30), "the roaster strip did not appear")
+        let first = tile("Fixture Roastery A", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app), "the nearest roaster is not in reach")
+        let second = tile("Fixture Roastery C", in: app)
+        let third = tile("Fixture Roastery B", in: app)
+        XCTAssertTrue(second.exists && third.exists)
+        XCTAssertLessThan(first.frame.minX, second.frame.minX, "sorted by distance")
+        XCTAssertLessThan(second.frame.minX, third.frame.minX, "sorted by distance")
+        XCTAssertGreaterThanOrEqual(first.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(first.frame.width, Self.minimumTarget)
+        // The launch is en_US, so 1,200 m is "0.7 mi" (the metric text is unit-tested).
+        XCTAssertTrue(first.label.contains("0.7"), "the distance is in the label: \(first.label)")
+
+        // The coffee shops are the strip under the roasters.
+        let shop = tile("Fixture Cafe A", in: app)
+        XCTAssertTrue(shop.waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(shop, in: app))
+        XCTAssertLessThan(tile("Fixture Cafe A", in: app).frame.minX, tile("Fixture Cafe C", in: app).frame.minX)
+        XCTAssertLessThan(tile("Fixture Cafe C", in: app).frame.minX, tile("Fixture Cafe B", in: app).frame.minX)
+
+        // Above the bag sections: with the bags header in reach, the coffee shop strip's heading is above it and
+        // the roaster strip's heading above that (the list builds only the rows near the window).
+        let bags = app.buttons["shelf-bags-header"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "the bag section header is not in reach")
+        let shopHeader = UITestKit.element("nearby-coffee-shops-header", in: app)
+        XCTAssertTrue(shopHeader.exists, "the coffee shop heading is not near the bags header")
+        XCTAssertLessThan(shopHeader.frame.minY, bags.frame.minY)
+        if roasterHeader.exists {
+            XCTAssertLessThan(roasterHeader.frame.minY, shopHeader.frame.minY)
+        }
+    }
+
+    @MainActor
+    func testTheStripScrollsHorizontallyWithoutTakingTheVerticalScroll() throws {
+        let app = launch("places")
+        let last = tile("Fixture Roastery B", in: app)
+        XCTAssertTrue(last.waitForExistence(timeout: 30))
+        let first = tile("Fixture Roastery A", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app))
+        // A vertical swipe that starts on a tile moves the list, not the strip.
+        let before = first.frame.minX
+        first.swipeUp()
+        XCTAssertEqual(first.frame.minX, before, accuracy: 1, "a vertical swipe on a tile does not move the strip sideways")
+    }
+
+    @MainActor
+    func testNothingFoundShowsAnEmptyNotePerStrip() throws {
+        let app = launch("empty")
+        let note = app.staticTexts["No roasters found within this distance."]
+        XCTAssertTrue(note.waitForExistence(timeout: 30), "the empty roaster strip has no note")
+        XCTAssertTrue(app.staticTexts["No coffee shops found within this distance."].waitForExistence(timeout: 10))
+        XCTAssertFalse(tile("Fixture", in: app).exists)
+    }
+
+    @MainActor
+    func testAFailedSearchShowsAnErrorAndARetryButton() throws {
+        let app = launch("error")
+        let retry = app.buttons.matching(identifier: "nearby-retry").firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "no retry button on the error strip")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(retry, in: app))
+        XCTAssertGreaterThanOrEqual(retry.frame.height, Self.minimumTarget)
+        XCTAssertTrue(app.staticTexts["No connection. Places near you need the internet."].exists)
+    }
+
+    @MainActor
+    func testRefusedLocationShowsOneTileWithAButton() throws {
+        let app = launch("denied")
+        let button = app.buttons["nearby-permission-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
+        XCTAssertEqual(button.label, "Show places near me")
+        XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTarget)
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips without permission")
+    }
+
+    @MainActor
+    func testTheFirstShowingAsksOnceAndTheButtonOfAnUndeterminedStatusGrantsIt() throws {
+        // The fake asks at the first showing and its prompt answers "allow" at once, as the real one does after a tap.
+        let app = launch("undetermined")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30), "the strips did not appear after the first prompt")
+        XCTAssertTrue(tile("Fixture Roastery A", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
+    }
+
+    @MainActor
+    func testTheSettingsSwitchHidesTheSectionAndThePickersAreThere() throws {
+        let app = launch("places")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30))
+        let gear = app.buttons["shelf-settings"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(gear, in: app))
+        gear.tap()
+
+        let toggle = app.switches["settings-nearby-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the switch is not in Settings")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app))
+        XCTAssertEqual(toggle.value as? String, "1", "on by default")
+        let roasterPicker = UITestKit.element("settings-nearby-roaster-radius", in: app)
+        let shopPicker = UITestKit.element("settings-nearby-coffee-shop-radius", in: app)
+        XCTAssertTrue(roasterPicker.exists && shopPicker.exists)
+        XCTAssertGreaterThanOrEqual(roasterPicker.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(shopPicker.frame.height, Self.minimumTarget)
+
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the switch hides the section")
+    }
+}
