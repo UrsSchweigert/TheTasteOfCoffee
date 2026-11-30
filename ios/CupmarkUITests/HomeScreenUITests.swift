@@ -15,8 +15,10 @@ final class HomeScreenUITests: XCTestCase {
 
     @MainActor
     private func requireShelf() -> XCUIApplication {
-        // A page is as many tiles as fit on the screen (M2-T85), so the two seeded bags would fit on
-        // one page and show no arrows; two tiles per page (the scan tile and the first bag, then the second bag) keeps the arrows and dots on this shelf; tiles of another page are hidden from the accessibility tree.
+        // A page is as many tiles as fit on the screen (M2-T85), so the two seeded bags fit on one
+        // page and show no arrows. Two tiles per page (the scan tile and the first bag, then the
+        // second bag) keep the arrows and dots on this shelf; tiles of another page are hidden
+        // from the accessibility tree.
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "2"])
         XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         return app

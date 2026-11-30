@@ -212,10 +212,11 @@ final class HomeCarouselModelTests: XCTestCase {
 
     func testTilesPerPageComesFromTheWidthAndIsAtLeastOne() {
         let phone = HomeSceneLayout(width: 393, screenHeight: 852)
-        // The width without the leading margin holds whole tiles with their gap: the last tile's own
-        // trailing gap counts, so a tile that only just fits is not counted.
-        XCTAssertEqual(phone.tilesPerPage, 3)
-        XCTAssertEqual(HomeSceneLayout(width: 375, screenHeight: 667).tilesPerPage, 3)
+        // The width without the leading margin holds whole tiles with a gap between them; the gap
+        // after the last tile is not needed, so the 4th tile (scan tile and three bags), drawn whole
+        // at 950 to 1200 of the 1200-unit scene, counts.
+        XCTAssertEqual(phone.tilesPerPage, 4)
+        XCTAssertEqual(HomeSceneLayout(width: 375, screenHeight: 667).tilesPerPage, 4)
         XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 1)
     }
 }

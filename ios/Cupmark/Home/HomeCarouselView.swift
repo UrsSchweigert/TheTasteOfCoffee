@@ -188,6 +188,7 @@ struct HomeCarouselView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.selectedIndex)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .clipped()
+        .contentShape(Rectangle())
         // A tick when a long press made a bag the default.
         .sensoryFeedback(.impact, trigger: madeDefaultCount)
     }

@@ -106,7 +106,9 @@ struct HomeSceneLayout: Equatable, Sendable {
         guard step > 0 else {
             return 1
         }
-        return max(1, Int(((width - leadingMargin) / step).rounded(.down)))
+        // The gap after the last tile is not needed to draw it, so a tile that fits exactly counts
+        // (the epsilon keeps a float rounding from dropping it).
+        return max(1, Int(((width - leadingMargin + tileGap) / step + 0.0001).rounded(.down)))
     }
 
 
