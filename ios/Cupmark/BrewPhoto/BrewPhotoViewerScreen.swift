@@ -190,6 +190,7 @@ struct BrewPhotoViewerScreen: View {
         HStack(spacing: 12) {
             ThemeRowIcon(icon: icon)
             Text(title)
+                .foregroundStyle(Theme.textPrimary)
         }
         .minimumTapTarget()
     }

@@ -75,8 +75,11 @@ struct ShelfEntryEditorScreen: View {
                     NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
                         Label {
                             Text(L10n.brewListTitle)
+                                .foregroundStyle(Theme.textPrimary)
                         } icon: {
+                            // Explicit, not the inherited tint (M2-T81): the icon is an accent value on the card.
                             ThemeGlyph(Theme.Art.iconList)
+                                .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
                         .minimumTapTarget()
@@ -141,6 +144,7 @@ struct ShelfEntryEditorScreen: View {
                     } label: {
                         Text(L10n.shelfEntryCancel)
                     }
+                    .tint(Theme.accent)
                     .accessibilityIdentifier("shelf-entry-cancel")
                 }
             }
@@ -150,6 +154,7 @@ struct ShelfEntryEditorScreen: View {
                 } label: {
                     Text(L10n.shelfEntrySave)
                 }
+                .tint(Theme.accent)
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("shelf-entry-save")
             }

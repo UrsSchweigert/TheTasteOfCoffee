@@ -96,10 +96,6 @@ struct BeanEntryScreen: View {
 
     private var form: some View {
         Form {
-            // The bean glyph as a header on the marble (M2-T79c).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if let barcode = model.barcode {
                 Section {
                     LabeledContent {

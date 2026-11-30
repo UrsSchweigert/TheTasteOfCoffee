@@ -22,10 +22,6 @@ struct SyncIssuesScreen: View {
 
     var body: some View {
         List {
-            // The bean glyph header on the marble (M2-T79b); the failure note has the warning picture (M2-T80).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if let failure = model.failure {
                 Section {
                     Label {

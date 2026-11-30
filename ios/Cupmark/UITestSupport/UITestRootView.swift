@@ -25,6 +25,11 @@ struct UITestRootView: View {
         }
         // M2-T72: dark in both system appearances, as the app (ADR 0040).
         .preferredColorScheme(.dark)
+        // M2-T81: the app root's accent and control appearance, so the UI tests' screens look the same.
+        .tint(Theme.accent)
+        .onAppear {
+            Theme.applyControlAppearanceOnce()
+        }
         // M2-T54: with `-CupmarkUITestDisableAnimations` no SwiftUI animation runs either.
         .transaction { transaction in
             if launch.animationsDisabled {

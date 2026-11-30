@@ -112,8 +112,10 @@ struct BrewPhotosSection: View {
                     Text(L10n.brewPhotosTake)
                 } icon: {
                     Image(systemName: "camera")
+                        .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
+                .foregroundStyle(Theme.textPrimary)
             }
             .disabled(!model.canAdd)
             .accessibilityHint(addHint)
@@ -130,8 +132,10 @@ struct BrewPhotosSection: View {
                         Text(L10n.scannerOpenSettings)
                     } icon: {
                         Image(systemName: "gear")
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                 }
                 .accessibilityIdentifier("brew-photo-settings")
             }
@@ -184,8 +188,10 @@ struct BrewPhotosSection: View {
             Text(L10n.brewPhotosPick)
         } icon: {
             Image(systemName: "photo.on.rectangle")
+                .foregroundStyle(Theme.accent)
                 .accessibilityHidden(true)
         }
+        .foregroundStyle(Theme.textPrimary)
     }
 
     /// Says why an add control is dimmed.

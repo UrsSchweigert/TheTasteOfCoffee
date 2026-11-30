@@ -66,6 +66,7 @@ struct RootView: View {
                             Text(L10n.rootScanBag)
                         } icon: {
                             Image(systemName: "barcode.viewfinder")
+                                .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
                     }

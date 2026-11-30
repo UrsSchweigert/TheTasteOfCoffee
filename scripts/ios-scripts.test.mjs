@@ -2760,15 +2760,15 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
     if (rel !== 'Settings/SettingsScreen.swift') assert.doesNotMatch(source, /\.foregroundStyle\(\s*\.(red|primary|secondary)\s*\)/, `${rel}: a system colour; use the Theme tokens`);
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
-  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanBadge\(icon: Theme\.Art\.iconSettings\)/);
+  // M2-T81: Settings has the gear as the end icon of its first section's header, not a lone badge row.
+  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.settingsTitle, icon: Theme\.Art\.iconSettings\)/);
   assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
   assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
-  for (const rel of ['Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift', 'Auth/SignInView.swift']) {
-    assert.match(sources[rel], /ThemeBeanBadge\(\)/, `${rel}: the bean glyph header`);
-  }
+  assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
+  assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle\)/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
@@ -2787,8 +2787,11 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.ok(badgeAt >= 0 && cardAt > badgeAt, 'the progress screen badge comes before the card');
   assert.match(progressPart.slice(badgeAt, cardAt), /VStack\(spacing: 20\) \{/, 'the card content starts after the badge');
   assert.doesNotMatch(progressPart.slice(progressPart.indexOf('VStack(spacing: 20) {'), cardAt), /ThemeBeanBadge/, 'no badge inside the card');
-  for (const rel of ['Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
-    assert.match(sources[rel], /ThemeBeanBadge\([^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/, `${rel}: the badge is a marble row, not a card`);
+  // M2-T81: a lone badge row looked like a button, so it is gone from every list and form: only sign in, onboarding and the
+  // deletion progress screen keep the badge, above a title (the progress screen's is asserted above).
+  for (const [rel, source] of Object.entries(sources)) {
+    if (['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Theme/ThemeBlocks.swift'].includes(rel)) continue;
+    assert.doesNotMatch(stripSwiftComments(source), /ThemeBeanBadge\(/, `${rel}: no lone badge row (it looks like a button); use a header with text`);
   }
 });
 
@@ -2829,19 +2832,14 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
   expectIcon('Shelf/ShelfEntryEditorScreen.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconAddBrew, title: L10n\.brewStart\)/);
   expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
-  expectIcon('Brew/BrewListScreen.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconCupShot\)/);
-  expectIcon('Brew/RecipeViews.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconAddBrew\)/);
   expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
   expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);
   expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconScan/);
   expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Art\.iconBeanAmber\)/);
   expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconBeanAmber/);
-  for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift']) {
-    expectIcon(rel, /ThemeBeanBadge\(\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
-  }
-  // A badge is a marble row, never inside a card (amber on the plate over a cream `Surface` is 3.2:1).
-  for (const rel of ['Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
-    expectIcon(rel, /ThemeBeanBadge\(icon: [^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
+  // M2-T81: no lone badge row on the bean, brew and recipe screens (it looked like a button); their sections have headers with text.
+  for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift', 'Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
+    assert.doesNotMatch(sources[rel], /ThemeBeanBadge\(/, `${rel}: no lone badge row`);
   }
   // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
   const timer = sources['Brew/BrewTimerRow.swift'];
@@ -2866,7 +2864,10 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.match(controls, /selectedSegmentTintColor = named\("AccentColor"/);
   assert.match(controls, /\[\.foregroundColor: named\("OnAccent", fallback: onAccent\)\], for: \.selected/);
   assert.match(controls, /\[\.foregroundColor: named\("TextPrimary", fallback: textPrimary\)\], for: \.normal/);
-  assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'), /Theme\.applyControlAppearance\(\)/);
+  // M2-T81: the appearance is set once after launch from the root view, not in App.init (UIKit has not started there).
+  const appSource = stripSwiftComments(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'));
+  assert.match(appSource, /Theme\.applyControlAppearanceOnce\(\)/);
+  assert.doesNotMatch(appSource.slice(appSource.indexOf('init() {'), appSource.indexOf('var body: some Scene')), /applyControlAppearance/, 'not in App.init');
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
       assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
@@ -2913,4 +2914,44 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   const glyph = blocks.slice(blocks.indexOf('struct ThemeGlyph'));
   assert.match(glyph, /Image\(decorative: icon\)\s*\n\s*\.renderingMode\(\.template\)/);
   assert.match(glyph, /\.allowsHitTesting\(false\)/);
+});
+
+// ---- The tint is explicit (M2-T81) ----
+
+test('the app root sets the accent tint, and links, buttons and icons name their colour (M2-T81)', () => {
+  const sources = iosCupmarkSources();
+  // The root: `.tint(Theme.accent)` after the colour scheme, in the app and in the UI-test root.
+  for (const rel of ['CupmarkApp.swift', 'UITestSupport/UITestRootView.swift']) {
+    const source = stripSwiftComments(sources[rel] ?? readFileSync(join(repoRoot, 'ios/Cupmark', rel), 'utf8'));
+    assert.match(source, /\.preferredColorScheme\(\.dark\)\s*\n\s*\.tint\(Theme\.accent\)/, `${rel}: the root has .tint(Theme.accent)`);
+  }
+  const summary = stripSwiftComments(sources['Brew/RecipeViews.swift']);
+  const summaryView = summary.slice(summary.indexOf('struct BrewSummaryView'));
+  assert.match(summaryView, /Text\(title\)\s*\n\s*\.font\(\.headline\)\s*\n\s*\.foregroundStyle\(Theme\.textPrimary\)/, 'the summary title is TextPrimary');
+  assert.match(summaryView, /methodText\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.textPrimary\)/, 'the method text is TextPrimary');
+  // Best effort, by text: in the screens below, every `Label` inside a Button, NavigationLink or ShareLink, and every
+  // `ThemeGlyph` or SF Symbol in a Label's icon, has a `.foregroundStyle`, `.accentText()`, `.secondaryText()` or `.tint(`
+  // within the Label block and the three lines after it, or sits in a destructive Button (the system's red). Limit: this
+  // is a text window, not a parse; it does not follow a Label built in a helper, and it cannot see an inherited style.
+  const screens = [
+    'Shelf/ShelfEntryEditorScreen.swift', 'Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Brew/RecipeViews.swift',
+    'Brew/BrewFormScreen.swift', 'Rating/RatingScreen.swift', 'BrewPhoto/BrewPhotosSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift',
+    'RootView.swift',
+  ];
+  const explicit = /\.foregroundStyle\(|ThemeRowIcon\(|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
+  for (const rel of screens) {
+    const lines = stripSwiftComments(sources[rel]).split('\n');
+    lines.forEach((line, index) => {
+      if (!/\bLabel \{/.test(line)) return;
+      const before = lines.slice(Math.max(0, index - 6), index).join('\n');
+      const lastOpener = [...before.matchAll(/(Button\b[^\n]*|NavigationLink\b[^\n]*|ShareLink\b[^\n]*|PhotosPicker\b[^\n]*)\{/g)].pop();
+      if (!lastOpener) return;
+      if (/role: \.destructive/.test(lastOpener[0])) return;
+      const indent = line.match(/^\s*/)[0].length;
+      let end = index + 1;
+      while (end < lines.length && !(lines[end].trim().startsWith('}') && lines[end].match(/^\s*/)[0].length <= indent && !lines[end].includes('icon:'))) end += 1;
+      const block = lines.slice(index, Math.min(lines.length, end + 4)).join('\n');
+      assert.match(block, explicit, `${rel}:${index + 1}: a Label in a button or link without an explicit foreground`);
+    });
+  }
 });
