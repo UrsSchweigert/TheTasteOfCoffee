@@ -159,6 +159,17 @@ final class ShelfModel {
         return outcome { try store.moveShelfEntry(rowID, to: index) }
     }
 
+    /// Makes a bag of the scene the default for Add Brew: moves it to the first place (M2-T85, a
+    /// long press on its tile), written at once through the store. The first bag, a finished bag
+    /// and an unknown id write nothing.
+    @discardableResult
+    func makeDefault(_ rowID: UUID) -> MoveOutcome {
+        guard sceneRows.contains(where: { $0.id == rowID }) else {
+            return .nothingToMove
+        }
+        return outcome { try store.moveShelfEntry(rowID, to: 0) }
+    }
+
     private func outcome(_ move: () throws -> Bool) -> MoveOutcome {
         do {
             return try move() ? .moved : .nothingToMove

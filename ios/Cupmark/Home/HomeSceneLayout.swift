@@ -99,9 +99,18 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The scan tile is a card a little lower than a bag; it stands on the same line.
     var scanHeight: CGFloat { bagHeight * 0.88 }
 
-    /// Empty space after the last tile, so each tile, the last ones too, can be scrolled to the
-    /// leading edge: the scroll view's width without the leading margin, minus a tile and a gap.
-    var trailingSpace: CGFloat { max(0, width - leadingMargin - bagWidth - tileGap) }
+    /// How many tiles fit on the screen at once (the scan tile counts as one), at least 1: a page of
+    /// the carousel (M2-T85).
+    var tilesPerPage: Int {
+        let step = bagWidth + tileGap
+        guard step > 0 else {
+            return 1
+        }
+        // The gap after the last tile is not needed to draw it, so a tile that fits exactly counts
+        // (the epsilon keeps a float rounding from dropping it).
+        return max(1, Int(((width - leadingMargin + tileGap) / step + 0.0001).rounded(.down)))
+    }
+
 
     /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
     static let scanIconMaxFraction: CGFloat = 0.40

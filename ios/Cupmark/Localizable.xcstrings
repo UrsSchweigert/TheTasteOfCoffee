@@ -9397,6 +9397,24 @@
         }
       }
     },
+    "home.bag_tile.make_default" : {
+      "comment" : "Accessibility action of a bag tile on the shelf carousel: makes the bag the default for Add Brew and moves it to the first place; a long press does the same (M2-T85).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Standardpackung machen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make default bag"
+          }
+        }
+      }
+    },
     "home.bag_tile.move_down" : {
       "comment" : "Accessibility action of a bag tile on the shelf carousel and button of the bag screen: moves the bag one place later in the order (M2-T78).",
       "extractionState" : "manual",

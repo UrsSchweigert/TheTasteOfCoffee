@@ -15,7 +15,11 @@ final class HomeScreenUITests: XCTestCase {
 
     @MainActor
     private func requireShelf() -> XCUIApplication {
-        let app = UITestKit.launch(screen: "shelf")
+        // A page is as many tiles as fit on the screen (M2-T85), so the two seeded bags fit on one
+        // page and show no arrows. Two tiles per page (the scan tile and the first bag, then the
+        // second bag) keep the arrows and dots on this shelf; tiles of another page are hidden
+        // from the accessibility tree.
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "2"])
         XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         return app
@@ -69,10 +73,11 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-bag-tile"].firstMatch.exists, "a bag tile is there after the scan tile")
     }
 
-    /// Swiping reaches every tile, the last ones too: the page value follows what is seen, and
-    /// the last bag ends at the leading side of the carousel instead of being stuck at the right.
+    /// The next arrow reaches every tile, the last ones too (the carousel does not swipe, M2-T85):
+    /// the page value follows what is seen, and the last bag ends at the leading side of the
+    /// carousel instead of being stuck at the right.
     @MainActor
-    func testSwipingReachesTheLastBagAndThePageValueFollows() throws {
+    func testTheNextArrowReachesTheLastBagAndThePageValueFollows() throws {
         let app = requireShelf()
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10))
@@ -86,12 +91,20 @@ final class HomeScreenUITests: XCTestCase {
             if (pages.value as? String ?? "") == "\(total) of \(total)" {
                 break
             }
-            // The carousel itself, not a tile that may already have scrolled out of view.
-            app.scrollViews.containing(.button, identifier: "home-bag-tile").firstMatch.swipeLeft()
+            let next = app.buttons["home-carousel-next"]
+            let before = pages.value as? String ?? ""
+            XCTAssertTrue(next.isEnabled, "the next arrow stops before the last page: \(before)")
+            next.tap()
+            let moved = expectation(for: NSPredicate(format: "value != %@", before), evaluatedWith: pages)
+            XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 10), .completed, "the next arrow did not move the page from \(before)")
+            print("PAGES", before, "->", pages.value as? String ?? "none")
         }
         let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
-        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "swiping did not reach the last tile: \(pages.value as? String ?? "none")")
-        let last = bags.element(boundBy: total - 2)
+        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "the arrows did not reach the last tile: \(pages.value as? String ?? "none")")
+        // Two pages: the last page shows the second bag only (the first one is on the page before).
+        // Ordered by position (the query's order is not the visual one).
+        let visible = bags.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+        let last = try XCTUnwrap(visible.last, "no bag tile on the last page")
         XCTAssertTrue(last.isHittable, "the last bag is in view")
         // At the leading side of the shelf (the margin before the first tile, the list's margin and a
         // tolerance), which is what the selection reports: in the left third of the window.
