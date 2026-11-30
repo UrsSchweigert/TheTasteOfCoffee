@@ -9,6 +9,13 @@ private struct CarouselRowWidthKey: PreferenceKey {
     }
 }
 
+/// What a bag drag holds while the finger is down: the lifted bag and how far the finger has moved
+/// sideways since the lift (screen points, right is positive).
+private struct BagDrag: Equatable {
+    let id: UUID
+    let dx: CGFloat
+}
+
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -26,12 +33,16 @@ private struct CarouselRowWidthKey: PreferenceKey {
 ///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
-/// - The order of the bags (M2-T78, ADR 0041): a long press lifts a bag, and dropping it on
-///   another bag puts it at that bag's place. The same moves, one place at a time, are the
-///   "Move up" and "Move down" actions of each bag, for VoiceOver and Full Keyboard Access, and the
-///   buttons of the bag screen (`ShelfEntryEditorScreen`), so no move needs a drag. No context
-///   menu: next to the drag it was not reliable (ADR 0041). The first bag is the default for Add
-///   Brew: it carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
+/// - The order of the bags (M2-T78, ADR 0041): a long press (0.35 s) lifts a bag, which then
+///   follows the finger sideways while the bags between make room; lifting the finger puts it at
+///   the place it is over (`BagReorder` holds the arithmetic; one store write through `onDrop`).
+///   The scroll is off while a bag is lifted. This is a gesture of the carousel itself: the
+///   system drag and drop (`draggable`, `dropDestination`) is not used, because on a tile inside a
+///   `List` row the list cell became the drag source and lifted the whole row. The same moves, one
+///   place at a time, are the "Move up" and "Move down" actions of each bag, for VoiceOver and Full
+///   Keyboard Access, and the buttons of the bag screen (`ShelfEntryEditorScreen`), so no move
+///   needs a drag. No context menu (ADR 0041). The first bag is the default for Add Brew: it
+///   carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
 /// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
@@ -47,13 +58,17 @@ struct HomeCarouselView: View {
     let onScan: () -> Void
     /// Moves the bag one place earlier (-1) or later (+1).
     let onMove: (UUID, Int) -> Void
-    /// Moves the dragged bag (first) to the place of the bag it was dropped on (second).
+    /// Moves the lifted bag (first) to the place of the bag it was dropped over (second).
     let onDrop: (UUID, UUID) -> Void
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
+    /// The lifted bag and its sideways movement; back to nil when the finger lifts or the gesture
+    /// is cancelled.
+    @GestureState private var drag: BagDrag? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
@@ -130,10 +145,15 @@ struct HomeCarouselView: View {
                 HStack(alignment: .bottom, spacing: layout.tileGap) {
                     ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                         tile(item)
+                            // The lifted bag follows the finger, a little larger; the bags it
+                            // passes move one step aside.
+                            .scaleEffect(isLifted(item) ? 1.05 : 1, anchor: .bottom)
+                            .offset(x: reorderOffset(of: item))
+                            .animation(isLifted(item) || reduceMotion ? nil : .easeOut(duration: 0.15), value: reorderOffset(of: item))
                             .id(item)
                             // An earlier tile is drawn over the next one's shadow, which reaches
-                            // a little to the left of its bag.
-                            .zIndex(Double(model.items.count - index))
+                            // a little to the left of its bag; the lifted one is over all.
+                            .zIndex(isLifted(item) ? Double(model.items.count + 1) : Double(model.items.count - index))
                     }
                 }
                 .scrollTargetLayout()
@@ -149,6 +169,10 @@ struct HomeCarouselView: View {
         .contentMargins(.leading, layout.leadingMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $model.selection)
+        .scrollDisabled(drag != nil)
+        // A tick when a bag is lifted and when it is put down, and one for each place it passes.
+        .sensoryFeedback(.impact, trigger: drag?.id)
+        .sensoryFeedback(.selection, trigger: liftedTarget)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
@@ -188,17 +212,8 @@ struct HomeCarouselView: View {
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            // The payload is the bag's local id; a drop of anything else (text from another app,
-            // a bag that is gone) is refused and nothing is stored.
-            .draggable(id.uuidString)
-            .dropDestination(for: String.self) { items, _ in
-                guard let dragged = items.first.flatMap(UUID.init(uuidString:)), dragged != id,
-                      rows.contains(where: { $0.id == dragged }) else {
-                    return false
-                }
-                onDrop(dragged, id)
-                return true
-            }
+            // Long press, then drag: lifts the bag (a quick tap still opens it).
+            .gesture(reorderGesture(for: id))
             // Last, so they label the tile with its drag (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
@@ -210,6 +225,75 @@ struct HomeCarouselView: View {
                 shadow
             }
         }
+    }
+
+    // MARK: - Reordering
+
+    /// Left to right: the width of a tile plus the gap, the distance between two places.
+    private var reorderStep: CGFloat {
+        layout.bagWidth + layout.tileGap
+    }
+
+    private var isRightToLeft: Bool {
+        layoutDirection == .rightToLeft
+    }
+
+    private var bagIDs: [UUID] {
+        rows.map(\.id)
+    }
+
+    private func isLifted(_ item: HomeCarouselItem) -> Bool {
+        if case .bag(let id) = item {
+            return drag?.id == id
+        }
+        return false
+    }
+
+    /// The place the lifted bag is over now, nil when no bag is lifted.
+    private var liftedTarget: Int? {
+        guard let drag, let from = bagIDs.firstIndex(of: drag.id) else {
+            return nil
+        }
+        return BagReorder.targetIndex(from: from, count: bagIDs.count, translation: drag.dx, step: reorderStep, isRightToLeft: isRightToLeft)
+    }
+
+    /// How far a tile is moved sideways now: the lifted bag by the finger's movement (held to the
+    /// shelf), the bags it passes by one step; the others not at all.
+    private func reorderOffset(of item: HomeCarouselItem) -> CGFloat {
+        guard let drag, case .bag(let id) = item, let from = bagIDs.firstIndex(of: drag.id),
+              let index = bagIDs.firstIndex(of: id), let target = liftedTarget else {
+            return 0
+        }
+        if id == drag.id {
+            return BagReorder.clampedTranslation(drag.dx, from: from, count: bagIDs.count, step: reorderStep, isRightToLeft: isRightToLeft)
+        }
+        return BagReorder.shift(forIndex: index, dragged: from, target: target, step: reorderStep, isRightToLeft: isRightToLeft)
+    }
+
+    /// Long press (0.35 s), then drag. The drag is measured on the screen, because the tile moves
+    /// with the finger. On the end the bag is moved to the place it is over; a cancelled gesture
+    /// stores nothing.
+    private func reorderGesture(for id: UUID) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35, maximumDistance: 8)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($drag) { value, state, _ in
+                switch value {
+                case .second(true, let dragValue):
+                    state = BagDrag(id: id, dx: dragValue?.translation.width ?? 0)
+                default:
+                    break
+                }
+            }
+            .onEnded { value in
+                guard case .second(true, let dragValue?) = value,
+                      let from = bagIDs.firstIndex(of: id) else {
+                    return
+                }
+                let target = BagReorder.targetIndex(from: from, count: bagIDs.count, translation: dragValue.translation.width, step: reorderStep, isRightToLeft: isRightToLeft)
+                if target != from {
+                    onDrop(id, bagIDs[target])
+                }
+            }
     }
 
     /// "Move up" and "Move down" for one bag: its accessibility actions.
