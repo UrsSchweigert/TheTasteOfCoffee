@@ -1487,6 +1487,18 @@ Planning notes (planned 2026-11-25):
   - Optional, a launch screen that opens the gallery or the viewer directly (the follow-up named in M2-T54).
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
+### M2-T79 The marble look behind every screen
+- status: todo
+- owner: ios-engineer
+- depends: M2-T63
+- implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
+- note: M2-T56a/b/c built the shared blocks and put cards, pills, headers and the bean glyph on the other screens, but kept forms and long lists on the plain `FormBackground`/`ListBackground` colours ("the marble goes behind the screen, not behind dense text", `docs/design/title-screen-look.md`). In code `marbleBackground()` is used only by the title screen, so the owner sees no marble, no brown and little iconography anywhere else. The owner's feedback overrides that rule: every screen gets the marble and the title screen's brown look. The decision costs nothing in the cloud (lead, ADR 0014; record it in a short ADR that supersedes the "forms stay plain" rule).
+- acceptance:
+  - Every screen of the app (sign in, onboarding, scanner states, lookup, bean entry, bag screen, brew form, rating, brew list, recipes, gallery, viewer, statistics, settings, export, deletion, sync issues, the not-configured and error states) has `TitleMarble` behind it (`marbleBackground()` or `marbleScreen()`), with Reduce Transparency flat `Espresso`. Forms and lists keep readable text: rows and cards stay `themeCard()`/`cardRow()` plates on the marble (cream text only on `marblePlate()`), never text on bare marble; the same contrast rule as before (`scripts/check-ios-colours.mjs`, 4.5:1, both appearances, worst pixel), rerun for every new pairing.
+  - The brown palette and the title screen's iconography reach every screen: navigation bars, section headers, rows, toggles, pickers and buttons use the same espresso/cream/amber tokens and the `Theme.Art` icons (bean glyph, gear and the pill art) where the title screen has an equivalent; no screen keeps the system's plain white or grey grouped look. Dynamic Type, VoiceOver order and labels, 44-point targets and every accessibility identifier stay.
+  - The list of screens is checked against the code by a test (no screen file is left on `formBackground()` or `listBackground()` without a recorded reason) and the screenshots of every screen are attached to the pull request.
+  - Split into at most three serialized pull requests (one macOS run each), screens grouped as in M2-T56a/b/c; each sub-task `needs-mac-verification`, then the owner's device check.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
