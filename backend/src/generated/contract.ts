@@ -402,6 +402,7 @@ export const ShelfEntryInputSchema = z.strictObject({
   bag_size: BagSizeSchema.optional(),
   price_band: PriceBandSchema.optional(),
   finished: z.boolean().optional(),
+  position: z.int().min(0).max(9999).optional(),
 });
 export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 

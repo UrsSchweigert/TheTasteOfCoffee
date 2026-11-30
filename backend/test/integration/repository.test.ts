@@ -186,6 +186,20 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       expect(read).not.toHaveProperty('finished');
     });
 
+    it('stores position (M2-T77): create 3, replace with it omitted drops it, an item without it reads as absent', async () => {
+      const user = verifiedUserId('7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a');
+      const created = await repo.createShelfEntry(user, shelfInput({ position: 3 }));
+      expect(created.values.position).toBe(3);
+      const key = shelfEntryKey(user, created.shelf_entry_id);
+      expect((await raw(key))?.values).toMatchObject({ position: 3 });
+      expect((await repo.getShelfEntry(user, created.shelf_entry_id))?.values.position).toBe(3);
+      expect((await repo.listShelfEntries(user)).items.map((i) => i.values.position)).toEqual([3]);
+      const replaced = await repo.replaceShelfEntry(user, created.shelf_entry_id, shelfInput());
+      expect(replaced.values.position).toBeUndefined();
+      expect((await raw(key))?.values).not.toHaveProperty('position');
+      await repo.deleteShelfEntry(user, created.shelf_entry_id);
+    });
+
     it('keeps two purchases of the same bean on the same day apart (ADR 0010)', async () => {
       const user = verifiedUserId('44444444-4444-4444-8444-444444444444');
       const a = await repo.createShelfEntry(user, shelfInput());

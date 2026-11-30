@@ -172,7 +172,25 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: 'true' }) })).status).toBe(400);
     const csv = await api(apiEvent('GET', '/export', { sub }));
     expect(csv.statusCode).toBe(200);
-    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","brew_id"');
+    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","position","brew_id"');
+  });
+
+  it('position (M2-T77): returned as given (absent stays absent), set by create and PUT, a PUT without it removes it, 400 out of range', async () => {
+    const sub = 'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2';
+    const made = ShelfEntrySchema.parse((await call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId, position: 2 }) })).body);
+    expect(made.values.position).toBe(2);
+    const path = `/shelf/${made.shelf_entry_id}`;
+    const set = await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, position: 0 }) });
+    expect(ShelfEntrySchema.parse(set.body).values.position).toBe(0);
+    expect(ShelfEntrySchema.parse((await call('GET', path, { sub })).body).values.position).toBe(0);
+    expect(ShelfEntryPageSchema.parse((await call('GET', '/shelf', { sub })).body).items.map((i) => i.values.position)).toEqual([0]);
+    const reset = await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId }) });
+    expect(ShelfEntrySchema.parse(reset.body).values).not.toHaveProperty('position');
+    expect(ShelfEntrySchema.parse((await call('GET', path, { sub })).body).values).not.toHaveProperty('position');
+    for (const bad of [-1, 10000, 1.5]) {
+      expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, position: bad }) })).status).toBe(400);
+      expect((await call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId, position: bad }) })).status).toBe(400);
+    }
   });
 
   it('a rejected bean: 404 on a new shelf entry or a switch to it; an entry already on it keeps working (M1-T11)', async () => {
