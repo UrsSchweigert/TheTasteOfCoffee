@@ -214,7 +214,7 @@ struct BrewPhotoViewerScreen: View {
                     Text(L10n.viewerDeleteFailed)
                         .font(.footnote)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconWarning)
+                    ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)

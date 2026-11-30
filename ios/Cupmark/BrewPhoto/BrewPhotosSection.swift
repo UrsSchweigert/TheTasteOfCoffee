@@ -84,7 +84,7 @@ struct BrewPhotosSection: View {
                 Text(BrewPhotosSection.message(for: failure))
                     .font(.footnote)
             } icon: {
-                ThemeGlyph(Theme.Art.iconWarning)
+                ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Theme.errorText)
