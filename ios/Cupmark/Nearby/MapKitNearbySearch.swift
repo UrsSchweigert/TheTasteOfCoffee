@@ -63,6 +63,10 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
     /// The failure for an error of the search, or nil when it only means that nothing was found.
     static func mapped(_ error: Error) -> NearbySearchError? {
         if let mapError = error as? MKError {
+            if let underlying = (mapError as NSError).userInfo[NSUnderlyingErrorKey] as? URLError,
+               underlying.code == .notConnectedToInternet || underlying.code == .networkConnectionLost {
+                return .failure(.offline)
+            }
             switch mapError.code {
             case .placemarkNotFound:
                 return nil
@@ -72,7 +76,9 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
                 return .failure(.unavailable)
             }
         }
-        if let urlError = error as? URLError, urlError.code == .notConnectedToInternet || urlError.code == .networkConnectionLost {
+        // MapKit may wrap the network error as the underlying error of its own.
+        let urlError = (error as? URLError) ?? ((error as NSError).userInfo[NSUnderlyingErrorKey] as? URLError)
+        if let urlError, urlError.code == .notConnectedToInternet || urlError.code == .networkConnectionLost {
             return .failure(.offline)
         }
         return .failure(.unavailable)

@@ -188,6 +188,7 @@ struct NearbyTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(verbatim: NearbyRules.accessibilityLabel(place, locale: locale)))
         .accessibilityHint(Text(L10n.nearbyTileHint))
         .accessibilityIdentifier("nearby-tile")

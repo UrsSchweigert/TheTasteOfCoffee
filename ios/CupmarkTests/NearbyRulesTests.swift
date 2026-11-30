@@ -37,6 +37,18 @@ final class NearbyRulesTests: XCTestCase {
         XCTAssertEqual(NearbyRules.arranged(many, radiusMeters: 1000, limit: 0).count, 0)
     }
 
+    func testADuplicatePlaceIsListedOnce() {
+        let result = NearbyRules.arranged([place("A", 100, id: "same"), place("A", 100, id: "same"), place("B", 200)], radiusMeters: 1000)
+        XCTAssertEqual(result.map(\.name), ["A", "B"])
+    }
+
+    func testTheRoundingNeverShowsAThousandMetres() {
+        let nbsp = "\u{00A0}"
+        XCTAssertEqual(NearbyRules.distanceText(meters: 999, locale: Locale(identifier: "de_DE")), "1,0\(nbsp)km")
+        XCTAssertEqual(NearbyRules.distanceText(meters: 994, locale: Locale(identifier: "de_DE")), "990\(nbsp)m")
+        XCTAssertEqual(NearbyRules.distanceText(meters: 161, locale: Locale(identifier: "en_US")), "0.1\(nbsp)mi", "529 ft is a tenth of a mile, not 530 ft")
+    }
+
     func testDistanceTextInMetricAndImperial() {
         let nbsp = "\u{00A0}"
         let german = Locale(identifier: "de_DE")

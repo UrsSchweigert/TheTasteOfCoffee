@@ -28,7 +28,7 @@ final class NearbyModelTests: XCTestCase {
         _ location: FakeNearbyLocation,
         _ search: FakeNearbySearch = .fixture
     ) -> NearbyModel {
-        NearbyModel(settings: settings, location: location, search: search)
+        NearbyModel(settings: settings, makeLocation: { location }, search: search)
     }
 
     /// Lets the search task run until `condition` holds.
@@ -153,11 +153,27 @@ final class NearbyModelTests: XCTestCase {
         await wait { nearby.roasters != .searching }
     }
 
+    func testAStatusReportedBeforeTheScreenAppearedDoesNotAskOrSearch() throws {
+        // The onboarding gate builds the title screen (and so its model) before it is shown; a status that
+        // is reported then must not show the prompt over onboarding.
+        let choices = try settings()
+        let location = FakeNearbyLocation(authorization: .notDetermined)
+        let nearby = model(choices, location)
+        location.onAuthorizationChange?(.notDetermined)
+        XCTAssertEqual(location.requestCount, 0)
+        XCTAssertFalse(choices.hasAskedForLocation)
+        XCTAssertEqual(nearby.section, .hidden)
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 1, "asked at the first showing")
+    }
+
     func testTheFailureMapOfMapKit() {
         XCTAssertNil(MapKitNearbySearch.mapped(MKError(.placemarkNotFound)))
         XCTAssertEqual(MapKitNearbySearch.mapped(MKError(.loadingThrottled)), .failure(.throttled))
         XCTAssertEqual(MapKitNearbySearch.mapped(URLError(.notConnectedToInternet)), .failure(.offline))
         XCTAssertEqual(MapKitNearbySearch.mapped(MKError(.serverFailure)), .failure(.unavailable))
+        let wrapped = NSError(domain: MKErrorDomain, code: Int(MKError.Code.serverFailure.rawValue), userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)])
+        XCTAssertEqual(MapKitNearbySearch.mapped(wrapped), .failure(.offline), "the network error under MapKit's own")
     }
 }
 #endif

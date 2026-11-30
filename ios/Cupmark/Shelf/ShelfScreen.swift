@@ -84,7 +84,7 @@ struct ShelfScreen: View {
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
         let services = services ?? NearbyServices.live()
-        _nearby = State(initialValue: NearbyModel(settings: services.settings, location: services.makeLocation(), search: services.search))
+        _nearby = State(initialValue: NearbyModel(settings: services.settings, makeLocation: services.makeLocation, search: services.search))
         self.store = store
         self.vocabulary = vocabulary
         self.language = language

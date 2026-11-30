@@ -24,8 +24,9 @@ enum NearbyRules {
     /// The places within `radiusMeters`, nearest first (ties by name, then id, so the order is
     /// stable), at most `limit`. A place without a name is left out.
     static func arranged(_ places: [NearbyPlace], radiusMeters: Int, limit: Int = maximumPlaces) -> [NearbyPlace] {
+        var seen = Set<String>()
         let kept = places.filter { place in
-            place.distanceMeters <= Double(radiusMeters) && !place.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            seen.insert(place.id).inserted && place.distanceMeters <= Double(radiusMeters) && !place.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         let sorted = kept.sorted { left, right in
             if left.distanceMeters != right.distanceMeters {
@@ -53,16 +54,18 @@ enum NearbyRules {
         }
         let metres = max(meters, 0)
         if locale.measurementSystem == .metric {
-            if metres < 1000 {
-                // To 10 m: a position is never more exact than that.
-                return number((metres / 10).rounded() * 10, decimals: 0) + nonBreaking + "m"
+            // To 10 m: a position is never more exact than that. Rounded first, so 999 m is "1 km", not "1,000 m".
+            let rounded = (metres / 10).rounded() * 10
+            if rounded < 1000 {
+                return number(rounded, decimals: 0) + nonBreaking + "m"
             }
             let km = metres / 1000
             return number(km, decimals: km < 10 ? 1 : 0) + nonBreaking + "km"
         }
         let feet = metres * 3.280_839_895
-        if feet < 528 {
-            return number((feet / 10).rounded() * 10, decimals: 0) + nonBreaking + "ft"
+        let roundedFeet = (feet / 10).rounded() * 10
+        if roundedFeet < 530 {
+            return number(roundedFeet, decimals: 0) + nonBreaking + "ft"
         }
         let miles = metres / 1609.344
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"

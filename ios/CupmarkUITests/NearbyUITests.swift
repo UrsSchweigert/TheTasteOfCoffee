@@ -72,10 +72,13 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(last.waitForExistence(timeout: 30))
         let first = tile("Fixture Roastery A", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app))
-        // A vertical swipe that starts on a tile moves the list, not the strip.
+        // A vertical swipe that starts on a tile moves the list, not the strip: the tile stays at the same
+        // place across (x) and, if it is still built, never moved sideways.
         let before = first.frame.minX
         first.swipeUp()
-        XCTAssertEqual(first.frame.minX, before, accuracy: 1, "a vertical swipe on a tile does not move the strip sideways")
+        if first.exists {
+            XCTAssertEqual(first.frame.minX, before, accuracy: 1, "a vertical swipe on a tile does not move the strip sideways")
+        }
     }
 
     @MainActor
@@ -109,11 +112,23 @@ final class NearbyUITests: XCTestCase {
     }
 
     @MainActor
-    func testTheFirstShowingAsksOnceAndTheButtonOfAnUndeterminedStatusGrantsIt() throws {
-        // The fake asks at the first showing and its prompt answers "allow" at once, as the real one does after a tap.
+    func testTheFirstShowingAsksAndAnAllowShowsTheStrips() throws {
+        // The fake asks at the first showing and its prompt answers "allow" at once, as the real one does.
         let app = launch("undetermined")
         XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30), "the strips did not appear after the first prompt")
         XCTAssertTrue(tile("Fixture Roastery A", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
+    }
+
+    @MainActor
+    func testAnUndeterminedStatusAfterTheAskShowsTheTileAndItsButtonAsksAgain() throws {
+        let app = launch("undetermined-asked")
+        let button = app.buttons["nearby-permission-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips yet, and no prompt on its own")
+        button.tap()
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 15), "the strips did not appear after the button")
         XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
     }
 
@@ -127,16 +142,19 @@ final class NearbyUITests: XCTestCase {
 
         let toggle = app.switches["settings-nearby-toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the switch is not in Settings")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app))
+        XCTAssertTrue(UITestKit.scrollToMiddle(toggle, in: app), "the switch is not in reach")
         XCTAssertEqual(toggle.value as? String, "1", "on by default")
         let roasterPicker = UITestKit.element("settings-nearby-roaster-radius", in: app)
         let shopPicker = UITestKit.element("settings-nearby-coffee-shop-radius", in: app)
-        XCTAssertTrue(roasterPicker.exists && shopPicker.exists)
+        XCTAssertTrue(roasterPicker.waitForExistence(timeout: 5), "the roaster radius picker is missing")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(shopPicker, in: app), "the coffee shop radius picker is not in reach")
         XCTAssertGreaterThanOrEqual(roasterPicker.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(shopPicker.frame.height, Self.minimumTarget)
 
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the switch is not in reach again")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "0")
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: toggle)
+        XCTAssertEqual(XCTWaiter().wait(for: [off], timeout: 5), .completed, "the switch did not turn off")
         app.navigationBars.buttons.firstMatch.tap()
 
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15))

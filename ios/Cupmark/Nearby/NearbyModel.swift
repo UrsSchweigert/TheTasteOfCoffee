@@ -12,7 +12,12 @@ final class NearbyModel {
     private(set) var coffeeShops: NearbyStripContent = .searching
 
     let settings: NearbySettingsModel
-    @ObservationIgnored private let location: NearbyLocationProviding
+    @ObservationIgnored private let makeLocation: @MainActor () -> NearbyLocationProviding
+    /// Made at the first `screenAppeared()`, never earlier: a `ShelfScreen` that is only built (the onboarding
+    /// gate evaluates its content) must not make a `CLLocationManager`, whose creation reports the status and
+    /// would show the prompt over onboarding.
+    @ObservationIgnored private var locationProvider: NearbyLocationProviding?
+    @ObservationIgnored private var hasAppeared = false
     @ObservationIgnored private let searcher: NearbyPlaceSearching
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -24,22 +29,33 @@ final class NearbyModel {
 
     init(
         settings: NearbySettingsModel,
-        location: NearbyLocationProviding,
+        makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
         search: NearbyPlaceSearching,
         now: @escaping () -> Date = Date.init
     ) {
         self.settings = settings
-        self.location = location
+        self.makeLocation = makeLocation
         self.searcher = search
         self.now = now
-        location.onAuthorizationChange = { [weak self] _ in
-            self?.update()
+    }
+
+    private var location: NearbyLocationProviding {
+        if let locationProvider {
+            return locationProvider
         }
+        let made = makeLocation()
+        made.onAuthorizationChange = { [weak self] _ in
+            guard let self, self.hasAppeared else { return }
+            self.update()
+        }
+        locationProvider = made
+        return made
     }
 
     /// The title screen is shown (or shown again): applies the choices, asks for the position the
     /// first time, and searches when needed.
     func screenAppeared() {
+        hasAppeared = true
         update()
     }
 
@@ -83,7 +99,7 @@ final class NearbyModel {
         searched = (roasterRadius, shopRadius, now())
         roasters = .searching
         coffeeShops = .searching
-        let location = location
+        let location = self.location
         let searcher = searcher
         task = Task { [weak self] in
             let position: NearbyCoordinate

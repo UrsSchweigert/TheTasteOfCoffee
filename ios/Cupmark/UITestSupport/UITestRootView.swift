@@ -194,7 +194,8 @@ final class UITestHarness {
                     store: seeded.store,
                     backup: UITestFixtures.photoBackupSetting,
                     folders: nil,
-                    nearby: nearby.settings,
+                    // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
+                    nearby: launch.nearby == nil ? nil : nearby.settings,
                     vocabulary: vocabulary,
                     language: language
                 )
