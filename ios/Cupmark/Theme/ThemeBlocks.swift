@@ -91,14 +91,16 @@ extension View {
     }
 }
 
-/// The header picture of a screen on the marble: the bean glyph on an espresso plate. Decorative:
+/// The header picture of a screen on the marble: the bean glyph (or another art icon) on an espresso plate. Decorative:
 /// hidden from VoiceOver, no touches.
 struct ThemeBeanBadge: View {
+    /// A name of `Theme.Art`: the amber bean by default, the cream gear on Settings (M2-T79b).
+    var icon: String = Theme.Art.iconBeanAmber
     @ScaledMetric(relativeTo: .title) private var scaledSide: CGFloat = 56
 
     var body: some View {
         let side = ThemeBlockMetrics.glyphSide(scaled: scaledSide)
-        Image(decorative: Theme.Art.iconBeanAmber)
+        Image(decorative: icon)
             .resizable()
             .scaledToFit()
             .frame(width: side, height: side)
@@ -355,12 +357,15 @@ struct ThemeChipButton<Content: View>: View {
 /// `ThemeFormHeader`'s style plus the amber bean, decorative and without touches.
 struct ThemeBeanFormHeader: View {
     let title: LocalizedStringKey
+    /// An amber picture of `Theme.Art` (the bean, or the statistics glyph, M2-T79b): both are the one
+    /// flat colour the contrast check measured on the espresso disc.
+    var icon: String = Theme.Art.iconBeanAmber
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
         ThemeSectionHeader(title: title) {
             let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
-            Image(decorative: Theme.Art.iconBeanAmber)
+            Image(decorative: icon)
                 .resizable()
                 .scaledToFit()
                 .frame(width: side, height: side)
@@ -373,5 +378,23 @@ struct ThemeBeanFormHeader: View {
         }
         .textCase(nil)
         .padding(.vertical, 4)
+    }
+}
+
+/// A one-colour art icon in the accent colour, for the leading icon of a row on a `Surface` card
+/// (M2-T79b): the amber of the art is too pale on a light card, so it is drawn as a template in
+/// `Accent` (8.2:1 light, 8.4:1 dark on `Surface`, ADR 0032). Decorative, no touches.
+struct ThemeRowIcon: View {
+    let icon: String
+    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 24
+
+    var body: some View {
+        Image(decorative: icon)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: scaledSide, height: scaledSide)
+            .foregroundStyle(Theme.accent)
+            .allowsHitTesting(false)
     }
 }

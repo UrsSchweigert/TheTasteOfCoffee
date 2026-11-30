@@ -22,6 +22,11 @@ struct SyncIssuesScreen: View {
 
     var body: some View {
         List {
+            // The bean glyph header on the marble (M2-T79b); the set has no warning picture, so the
+            // failure note keeps its SF Symbol (recorded gap in the backlog).
+            ThemeBeanBadge()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marbleRow()
             if let failure = model.failure {
                 Section {
                     Label {

@@ -1391,7 +1391,7 @@ Planning notes (planned 2026-11-25):
   - `contracts/openapi.yaml` 0.8.0 (minor, not breaking): an optional integer `position` (minimum 0, maximum 9999) on the shelf entry values; no vocabulary change, no free text; the export column `position` after `finished` (the contract lint requires every shelf field to be a column; an entry without a position exports an empty cell); the regenerated zod and Swift types are committed (`npm run check:generated` in `backend/`, `scripts/generate-ios-api.mjs`); contract tests accept 0 and 9999 and reject -1, 10000, 1.5, a string and null; docs/04, docs/05 and ADR 0041 mention it.
 
 ### M2-T77 Bag order: backend passes position through
-- status: in-review (done after CI: the DynamoDB Local suites need Docker and were skipped locally)
+- status: done (CI passed: the DynamoDB Local cases ran green in #163)
 - owner: backend-engineer
 - depends: M2-T71a
 - implements: ADR 0041
@@ -1511,7 +1511,7 @@ Planning notes (planned 2026-11-25):
   - The guard test lists every screen file and fails on a plain background or a missing marble without a recorded reason; the colour checks pass; identifiers unchanged. `needs-mac-verification` until the `ios` job passes.
 
 ### M2-T79b Marble: account-side and entry screens, icons and brown
-- status: todo
+- status: needs-mac-verification (in code on 2026-11-30; the screenshots are taken on the Mac run, see the note)
 - owner: ios-engineer
 - depends: M2-T79a
 - implements: M2-T79 (owner feedback of 2026-11-30)
@@ -1519,6 +1519,9 @@ Planning notes (planned 2026-11-25):
   - Settings, Statistics, Export, Account deletion (list and progress), Sync issues, Onboarding and Sign in use the `Theme.Art` icons instead of SF Symbols where the set has one, the amber bean glyph in headers, dark and amber pills for main actions, and toggles and pickers in the espresso/amber tokens; no plain white or grey grouped look remains.
   - Every new pairing is in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (4.5:1, both appearances); Dynamic Type, VoiceOver and 44-point targets hold; identifiers unchanged.
   - Screenshots of each of these screens are attached to the pull request. `needs-mac-verification`.
+- done in code: `ThemeBeanBadge(icon:)` and `ThemeBeanFormHeader(icon:)` take any art icon, `ThemeRowIcon` draws an art icon in `Accent` on a card; Settings (gear badge, privacy header with the bean, Statistics row icon, the delete row keeps the system red by M2-T56c's standing rule), Statistics (header with the statistics glyph), Export, Sync issues (bean badge), Account deletion (art icons for data and photos, dark pill for Continue, the progress screen's buttons are title pills, bean badge) and Onboarding (cup shot picture on page 1, Skip is a dark pill). Sign in and sign-in again already had the bean badge and pills. New pairings in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (40 image pairings).
+- art gaps (no picture in the `Theme.Art` set, so the SF Symbol stays; generating art costs money and is the owner's call): export/share, sign out, delete account (the person with a cross), warning triangle, lock (onboarding page 2), group (onboarding page 3), Apple's own button (stays by Apple's rules).
+- screenshots: the repo has no screenshot artifact path for these screens (the UI tests attach nothing of Settings, Statistics, Export, deletion, sync issues, onboarding or sign in); adding one is a CI change and needs the lead's approval, so none was added.
 
 ### M2-T79c Marble: brew-side screens, icons, screenshots and the device check
 - status: todo

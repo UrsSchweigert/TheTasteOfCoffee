@@ -47,6 +47,7 @@ struct OnboardingGate<Content: View>: View {
 /// with consent false. No control takes typed text.
 struct OnboardingScreen: View {
     @Bindable var model: OnboardingModel
+    @ScaledMetric(relativeTo: .largeTitle) private var pageIconSide: CGFloat = 44
 
     var body: some View {
         ScrollView {
@@ -63,10 +64,7 @@ struct OnboardingScreen: View {
                 }
                 // One card per step.
                 VStack(alignment: .leading, spacing: 20) {
-                    Image(systemName: symbol(for: model.page))
-                        .font(.largeTitle)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
+                    pageIcon
                     Text(title(for: model.page))
                         .themeTitle(.title2)
                         .accessibilityAddTraits(.isHeader)
@@ -128,13 +126,11 @@ struct OnboardingScreen: View {
             Button {
                 model.skip()
             } label: {
-                // A borderless button: at least 44 points high to tap (M2-T33).
-                Text(L10n.onboardingSkip)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-                    // The accent colour on the bar's material fails the contrast audit.
-                    .foregroundStyle(.primary)
+                // The dark title pill (M2-T79b), at least 56 points high; it was a bare text button in
+                // the system's primary colour.
+                ThemePillLabel(kind: .dark, title: L10n.onboardingSkip)
             }
+            .buttonStyle(.titlePill(.dark))
             .accessibilityHint(Text(L10n.onboardingSkipHint))
             .accessibilityIdentifier("onboarding-skip")
         }
@@ -151,11 +147,30 @@ struct OnboardingScreen: View {
         }
     }
 
-    private func symbol(for page: OnboardingPage) -> String {
-        switch page {
-        case .log: return "cup.and.saucer"
-        case .privateLog: return "lock.iphone"
-        case .consent: return "person.3"
+    /// The art picture of the first page (a cup shot); the set has no lock or group picture, so the
+    /// other two pages keep their SF Symbols (recorded gap in the backlog). Decorative.
+    @ViewBuilder
+    private var pageIcon: some View {
+        switch model.page {
+        case .log:
+            Image(decorative: Theme.Art.iconCupShot)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: pageIconSide, height: pageIconSide)
+                .foregroundStyle(Theme.accent)
+                .allowsHitTesting(false)
+        case .privateLog:
+            symbolIcon("lock.iphone")
+        case .consent:
+            symbolIcon("person.3")
         }
+    }
+
+    private func symbolIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.largeTitle)
+            .foregroundStyle(Theme.accent)
+            .accessibilityHidden(true)
     }
 }

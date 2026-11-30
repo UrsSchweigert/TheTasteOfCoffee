@@ -31,11 +31,12 @@ struct AccountDeletionScreen: View {
     var body: some View {
         List {
             Section {
-                AccountDeletionItem(text: L10n.accountDeletionWhatData, systemImage: "cup.and.saucer")
-                AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, systemImage: "camera")
-                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, systemImage: "person.crop.circle.badge.xmark")
+                AccountDeletionItem(text: L10n.accountDeletionWhatData, icon: .art(Theme.Art.iconBeanAmber))
+                AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, icon: .art(Theme.Art.iconCupShot))
+                // No sign-in picture in the art set (recorded gap): the SF Symbol stays.
+                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, icon: .symbol("person.crop.circle.badge.xmark"))
             } header: {
-                ThemeFormHeader(title: L10n.accountDeletionWhatHeader)
+                ThemeBeanFormHeader(title: L10n.accountDeletionWhatHeader)
             } footer: {
                 Text(L10n.accountDeletionWhatFooter)
                     .sectionNotePlate()
@@ -45,8 +46,9 @@ struct AccountDeletionScreen: View {
                 Button(role: .destructive) {
                     isConfirming = true
                 } label: {
-                    Text(L10n.accountDeletionContinue)
+                    ThemePillLabel(kind: .dark, title: L10n.accountDeletionContinue)
                 }
+                .buttonStyle(.titlePill(.dark))
                 .disabled(model.isActive)
                 .accessibilityHint(Text(L10n.accountDeletionContinueHint))
                 .accessibilityIdentifier("account-deletion-continue")
@@ -85,15 +87,26 @@ struct AccountDeletionScreen: View {
 
 /// One thing that is deleted, with its icon.
 private struct AccountDeletionItem: View {
+    /// An art picture (drawn in the accent colour) or, where the art set has none, an SF Symbol.
+    enum Icon {
+        case art(String)
+        case symbol(String)
+    }
+
     let text: LocalizedStringKey
-    let systemImage: String
+    let icon: Icon
 
     var body: some View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: systemImage)
-                .accessibilityHidden(true)
+            switch icon {
+            case .art(let name):
+                ThemeRowIcon(icon: name)
+            case .symbol(let name):
+                Image(systemName: name)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }
@@ -111,11 +124,7 @@ struct AccountDeletionProgressView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Image(systemName: "person.crop.circle.badge.xmark")
-                    .font(.largeTitle)
-                    .imageScale(.large)
-                    .secondaryText()
-                    .accessibilityHidden(true)
+                ThemeBeanBadge()
                 Text(L10n.accountDeletionProgressTitle)
                     .themeTitle(.title2)
                     .multilineTextAlignment(.center)
@@ -145,9 +154,9 @@ struct AccountDeletionProgressView: View {
             Button {
                 model.resume()
             } label: {
-                Text(L10n.accountDeletionRetryNow)
+                ThemePillLabel(kind: .dark, title: L10n.accountDeletionRetryNow)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("account-deletion-retry")
         case .signInRequired:
             message(L10n.accountDeletionSignInRequired)
@@ -165,9 +174,9 @@ struct AccountDeletionProgressView: View {
                     await model.signInAgain()
                 }
             } label: {
-                Text(L10n.accountDeletionSignInAgain)
+                ThemePillLabel(kind: .amber, title: L10n.accountDeletionSignInAgain, showsProgress: auth?.isSigningInAgain ?? false)
             }
-            .buttonStyle(.prominent)
+            .buttonStyle(.titlePill(.amber))
             .disabled(auth?.isSigningInAgain ?? false)
             .accessibilityIdentifier("account-deletion-sign-in-again")
         case .confirmDifferentAccount, .confirmUnreadableRecord:
@@ -182,9 +191,9 @@ struct AccountDeletionProgressView: View {
             Button(role: .destructive) {
                 model.deleteSignedInAccount()
             } label: {
-                Text(L10n.accountDeletionDeleteThisAccount)
+                ThemePillLabel(kind: .dark, title: L10n.accountDeletionDeleteThisAccount)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.titlePill(.dark))
             .accessibilityHint(Text(L10n.accountDeletionDeleteThisAccountHint))
             .accessibilityIdentifier("account-deletion-delete-this-account")
             Button {
@@ -192,9 +201,9 @@ struct AccountDeletionProgressView: View {
                     await model.signOutOfSignedInAccount()
                 }
             } label: {
-                Text(L10n.accountDeletionSignOutInstead)
+                ThemePillLabel(kind: .amber, title: L10n.accountDeletionSignOutInstead)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.titlePill(.amber))
             .accessibilityHint(Text(L10n.accountDeletionSignOutInsteadHint))
             .accessibilityIdentifier("account-deletion-sign-out-instead")
         case .cleanupFailed:
@@ -202,9 +211,9 @@ struct AccountDeletionProgressView: View {
             Button {
                 model.resume()
             } label: {
-                Text(L10n.accountDeletionRetryNow)
+                ThemePillLabel(kind: .dark, title: L10n.accountDeletionRetryNow)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("account-deletion-retry")
         }
     }
