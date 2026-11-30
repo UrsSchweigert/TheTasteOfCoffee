@@ -3023,7 +3023,7 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
   // Two header buttons with their identifiers; the cards are built only when open.
   assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfHeader,\s*isExpanded: bagsGroup\.isExpanded,[^)]*identifier: "shelf-bags-header"/);
-  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfFinishedHeader,\s*isExpanded: finishedGroup\.isExpanded,\s*identifier: "shelf-finished-header"/);
+  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3,\s*isExpanded: finishedGroup\.isExpanded,\s*identifier: "shelf-finished-header"/);
   assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
   assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
   // The empty and error notes sit outside both groups.
@@ -3039,8 +3039,17 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   const value = (key, lang) => catalog[key].localizations[lang].stringUnit.value;
   assert.equal(value('shelf.header', 'de'), 'Deine Packungen');
   assert.equal(value('shelf.header', 'en'), 'Your bags');
-  assert.equal(value('home.photos.header', 'de'), 'Deine Tassen');
-  assert.equal(value('home.photos.header', 'en'), 'Your cups');
+  assert.equal(value('home.photos.header', 'de'), 'Deine Cup Shots');
+  assert.equal(value('home.photos.header', 'en'), 'Your Cup Shots');
+  // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
+  const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
+  assert.match(themeSrc, /\.lineLimit\(stacked \? 2 : 1\)\s*\n\s*\.minimumScaleFactor\(0\.7\)\s*\n\s*\.layoutPriority\(1\)/);
+  assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
+  assert.match(shelf, /title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3/);
+  const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
+  assert.match(homeViews, /Image\(decorative: Theme\.Art\.iconCupShot\)/);
+  assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);
+  assert.match(homeViews, /ThemeSectionHeader\(title: L10n\.homePhotosHeader\)/);
   for (const [rel, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos/, `${rel}: an old section name`);
   }

@@ -209,6 +209,7 @@ struct ShelfScreen: View {
                     Section {
                         CollapsibleSectionHeader(
                             title: L10n.shelfFinishedHeader,
+                            titleStyle: .title3,
                             isExpanded: finishedGroup.isExpanded,
                             identifier: "shelf-finished-header"
                         ) {

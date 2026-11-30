@@ -341,14 +341,18 @@ extension View {
 /// A section header of the title screen: the title in the rounded heading font, a thin rule and
 /// a trailing view (the bean icon, or the gallery link), on an espresso plate over the marble. The
 /// title is the heading for VoiceOver; the rule is decorative. At accessibility text sizes the
-/// trailing view moves under the title and the rule is left out.
+/// trailing view moves under the title and the rule is left out. The title is one line at normal
+/// text sizes (M2-T86: it shrinks to 70 % before it would wrap, and the rule gives way first); at
+/// accessibility sizes it may take two lines. `titleStyle` is `.title2` unless a header asks for less.
 struct ThemeSectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
+    let titleStyle: Font.TextStyle
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
+        self.titleStyle = titleStyle
         self.trailing = trailing()
     }
 
@@ -359,10 +363,11 @@ struct ThemeSectionHeader<Trailing: View>: View {
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
             Text(title)
-                .font(Theme.titleFont(.title2))
+                .font(Theme.titleFont(titleStyle))
                 .foregroundStyle(Theme.cream)
-                .lineLimit(2)
+                .lineLimit(stacked ? 2 : 1)
                 .minimumScaleFactor(0.7)
+                .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !stacked {
@@ -381,8 +386,8 @@ struct ThemeSectionHeader<Trailing: View>: View {
 }
 
 extension ThemeSectionHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey) {
-        self.init(title: title) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2) {
+        self.init(title: title, titleStyle: titleStyle) {
             EmptyView()
         }
     }

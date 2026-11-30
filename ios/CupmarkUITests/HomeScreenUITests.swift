@@ -329,7 +329,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
         XCTAssertEqual(link.label, "Photo Gallery")
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
-        XCTAssertTrue(app.staticTexts["Your cups"].exists, "the section header")
+        XCTAssertTrue(app.staticTexts["Your Cup Shots"].exists, "the section header")
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
     }

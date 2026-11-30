@@ -231,7 +231,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
     // recipes; M2-T79b, M2-T79c) sit on an opaque Espresso plate since M2-T79c, not on the translucent marble plate.
     out.push({ label: `Cream settings badge icon on its opaque espresso plate (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
     out.push({ label: `Cream brew badge icons on their opaque espresso plate (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
-    // The gallery picture (cream) in the header disc of the photo viewer's details (ThemeBeanFormHeader with icon, M2-T79c).
+    // The cream cup shot picture in the photo section header (HomePhotosHeader, M2-T86) is on the plate: the same cream pairing. The gallery picture (cream) in the header disc of the photo viewer's details (ThemeBeanFormHeader with icon, M2-T79c).
     out.push({ label: `Cream gallery glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
     // The amber bean as a badge (ThemeBeanBadge's default; sign in, bean entry, bean detail) is on an opaque Espresso plate
     // of its own since M2-T79c: the same pairing as the disc.

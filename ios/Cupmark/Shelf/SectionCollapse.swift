@@ -18,6 +18,8 @@ struct SectionCollapse: Equatable {
 /// implicit tint); the art set has no chevron.
 struct CollapsibleSectionHeader: View {
     let title: LocalizedStringKey
+    /// The title's text style (M2-T86): `.title2` by default, `.title3` for the finished bags.
+    var titleStyle: Font.TextStyle = .title2
     let isExpanded: Bool
     /// An art icon shown before the chevron, or nil.
     var icon: String?
@@ -26,7 +28,7 @@ struct CollapsibleSectionHeader: View {
 
     var body: some View {
         Button(action: action) {
-            ThemeSectionHeader(title: title) {
+            ThemeSectionHeader(title: title, titleStyle: titleStyle) {
                 HStack(spacing: 8) {
                     if let icon {
                         Image(decorative: icon)

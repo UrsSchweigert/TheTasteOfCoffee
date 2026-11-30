@@ -1519,6 +1519,18 @@ Planning notes (planned 2026-11-25):
   - A second job `ios-newest` runs the unit tests only (not the UI tests) on the newest Xcode and iOS simulator of the runner image, on `main` and nightly (not on pull requests), with its own step timeouts and the watchdog; it is not part of `ci-ok`, so a stall or a failure never blocks a merge; its result is read by the lead after every main merge and nightly (failures become backlog tasks, not silent).
   - Document in `ios/README.md` which runtime each job uses and why; a guard test keeps the two destinations explicit. No change to the blocking pin without a new owner decision.
 
+### M2-T86 Calmer section headers
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T82
+- implements: owner request of 2026-11-30 (device check of M2-T82): "The calm title screen looks almost good. Make it even more calm: 1) the headers 'Deine Packungen', 'Aufgebraucht' and 'Deine Tassen' ('Deine Cup Shots') one line only; also make the Aufgebraucht font a tad smaller. 2) Use the cup icon rather than the photos icon at the Deine Cup Shots section."
+- acceptance:
+  - `ThemeSectionHeader` titles are one line at normal text sizes (`lineLimit(1)`, `minimumScaleFactor(0.7)`, `layoutPriority(1)`; the rule shrinks first); at accessibility sizes up to two lines. The header height does not grow; the collapsible headers keep their 44 pt target.
+  - `ThemeSectionHeader` takes an optional `titleStyle` (default `.title2`); the finished bags header ("Aufgebraucht") uses `.title3`.
+  - `home.photos.header` is "Deine Cup Shots" (en "Your Cup Shots"); the gallery link in that header shows `IconCupShot` (24 pt) instead of `IconGallery`; the word "Galerie", the label and `shelf-photo-gallery` are unchanged. `IconGallery` stays elsewhere.
+  - Tests and docs updated; guard tests in `scripts/ios-scripts.test.mjs`.
+  - Device check: headers one line at the normal size and at the largest non-accessibility size; Aufgebraucht smaller; the Cup Shots header has the cup icon and the new name. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
+
 ### M2-T76 More UI test merges
 - status: todo
 - owner: ios-engineer
@@ -1615,7 +1627,7 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - The bag section header "Dein Regal" (`shelf.header`, en "Your shelf") is renamed "Deine Packungen" (en "Your bags"; the lead's wording, the owner may change it). The section is collapsible: the header is a button (44 pt, VoiceOver "expanded"/"collapsed" state, a chevron icon from the art set or a template glyph in the accent colour) that shows or hides the current bag cards; collapsed by default at every launch of the title screen; the state is per launch (not stored, nothing synced).
   - The finished bags group ("shelf.finished.header") is collapsible the same way and collapsed by default; it keeps its dimmed cards and navigation when expanded. Both groups stay reachable by VoiceOver and the UI tests (expand first, then assert).
-  - The photos section "Letzte Photos" (`home.photos.header`) is renamed "Deine Tassen" (en "Your cups"); its gallery link and tiles are unchanged.
+  - The photos section "Letzte Photos" (`home.photos.header`) is renamed "Deine Tassen" (en "Your cups"; M2-T86 renamed it again to "Deine Cup Shots" / "Your Cup Shots"); its gallery link and tiles are unchanged.
   - The carousel, the pills and the other sections do not move; empty and error states ("shelf is empty", store error) still show when collapsed or are not hidden by the collapse (the lead's choice: the empty and error notes are always visible). Strings in en and de through the catalogue; tests: a unit test for the collapse state (default collapsed, toggles), UI tests expand before they look at bag rows (existing UI tests that read bag rows need the expand step), guard tests updated. Mac: the `ios` job, `needs-mac-verification`, then the owner's device check.
   - Result (2026-11-30): "Deine Packungen" and "Deine Tassen" (was "Letzte Fotos") renamed; both bag groups are `CollapsibleSectionHeader` buttons (`SectionCollapse`, collapsed by default, `@State`, template chevron in Accent) with ids `shelf-bags-header` / `shelf-finished-header`; empty and error notes stay visible; UI tests call `UITestKit.expandBags` / `expandFinished` first, plus one collapse/expand UI test. Unverified: no Xcode here; the `ios` job and the owner's device check remain.
 

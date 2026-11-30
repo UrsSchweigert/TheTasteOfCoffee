@@ -9458,13 +9458,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Tassen"
+            "value" : "Deine Cup Shots"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your cups"
+            "value" : "Your Cup Shots"
           }
         }
       }
