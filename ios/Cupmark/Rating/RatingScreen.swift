@@ -122,6 +122,7 @@ struct RatingScreen: View {
                     } label: {
                         Text(L10n.ratingLater)
                     }
+                    .tint(Theme.accent)
                     .accessibilityIdentifier("rating-later")
                 }
             }
@@ -131,6 +132,7 @@ struct RatingScreen: View {
                 } label: {
                     Text(L10n.ratingSave)
                 }
+                .tint(Theme.accent)
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("rating-save")
             }
@@ -641,6 +643,7 @@ struct IntensityPicker: View {
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingIntensityClear))
                         .accessibilityValue(Text(verbatim: title))
                     }
@@ -695,6 +698,7 @@ struct BuyAgainPicker: View {
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingBuyAgainClear))
                     }
                 }

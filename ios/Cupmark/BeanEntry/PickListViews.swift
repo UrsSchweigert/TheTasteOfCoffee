@@ -213,6 +213,7 @@ struct RoastLevelPicker: View {
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.beanEntryRoastLevelClear))
                     }
                 }

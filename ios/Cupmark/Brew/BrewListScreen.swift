@@ -19,10 +19,6 @@ struct BrewListScreen: View {
 
     var body: some View {
         List {
-            // The cup picture as a header on the marble, like the other list screens (M2-T79c).
-            ThemeBeanBadge(icon: Theme.Art.iconCupShot)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if model.loadFailed {
                 Section {
                     Text(L10n.shelfStoreErrorTitle)

@@ -115,6 +115,7 @@ struct BrewPhotosSection: View {
                         .accessibilityHidden(true)
                 }
             }
+            // No fixed colours on this label: the root tint gives the accent and keeps the dimmed look at the limit (M2-T81).
             .disabled(!model.canAdd)
             .accessibilityHint(addHint)
             .accessibilityIdentifier("brew-photo-take")
@@ -130,8 +131,10 @@ struct BrewPhotosSection: View {
                         Text(L10n.scannerOpenSettings)
                     } icon: {
                         Image(systemName: "gear")
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                 }
                 .accessibilityIdentifier("brew-photo-settings")
             }
