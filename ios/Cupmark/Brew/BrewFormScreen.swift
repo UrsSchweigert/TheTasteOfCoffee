@@ -106,6 +106,7 @@ struct BrewFormScreen: View {
                 } label: {
                     Text(L10n.brewCancel)
                 }
+                .tint(Theme.accent)
                 .accessibilityIdentifier("brew-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -114,6 +115,7 @@ struct BrewFormScreen: View {
                 } label: {
                     Text(L10n.brewSave)
                 }
+                .tint(Theme.accent)
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brew-save")
             }

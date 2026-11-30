@@ -1570,6 +1570,19 @@ Planning notes (planned 2026-11-25):
   - Every icon is checked at 24 pt, in both appearances, against the plate it sits on (`scripts/check-ios-colours.mjs` and `ThemeColourTests`, 4.5:1); `Image(decorative:)` with the same accessibility labels as before; the screens use the new icons (no changed identifier, label or tap target); the guard tests that list expected icons are updated.
   - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
 
+### M2-T81 Blue tint and tappable-looking badges
+- status: needs-mac-verification
+- result (2026-11-30, Linux, nothing compiled): `.tint(Theme.accent)` at the app root and the UI-test root; `Theme.applyControlAppearance()` moved out of `App.init` into `Theme.applyControlAppearanceOnce()`, called from the root view's `onAppear`; the implicit tint made explicit (BrewSummaryView title and method text `TextPrimary`; the Zubereitungen link icon, the export, share, sign-out, scan, photo and label-photo Label icons `Accent`; toolbar buttons `.tint(Theme.accent)`; the "Clear" buttons `Accent`); the lone badge rows are gone (Settings and Export have a `ThemeBeanFormHeader` with text on their first section; Sync Issues, Bean Entry, Bean Detail, Recipe list and Brew list lost the badge, their navigation title and existing section headers name them; sign in, onboarding and the deletion progress screen keep it above a title); guard tests in `scripts/ios-scripts.test.mjs` updated and a new one added.
+- owner: ios-engineer
+- depends: M2-T80
+- implements: owner report of 2026-11-30, from the phone: "blue text and icons have started appearing; it breaks the visual language"; on the Bag screen the method text of the "Letzte Zubereitung wiederholen" row and the icon of the "Zubereitungen" link were system blue; the cup-shot badge on the "Zubereitungen" screen looked tappable and inactive, with no text.
+- note: investigation hypothesis (unproven): both rows relied on the inherited tint (a default-style Button in a Form row, a Label icon in a NavigationLink) and the root had no `.tint`, so the only source was `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME=AccentColor`; if that accent does not reach SwiftUI on the phone, those render system blue. Candidate causes: `Theme.applyControlAppearance()` ran in `App.init` before UIKit started, or the accent was lost with the always-dark change (#154). The fix does not depend on which.
+- acceptance:
+  - The root has `.tint(Theme.accent)`; text and icons that took the inherited tint name a Theme token (TextPrimary for row text, Accent for icons, values and deliberate actions); the system destructive roles and the red cue stay; identifiers, labels and 44 pt targets unchanged.
+  - No list or form starts with a lone badge row; a header with text replaces it, or the row is gone.
+  - A guard test pins the root tint, the summary text colours, no lone badge outside sign in, onboarding and the deletion progress, and an explicit foreground on the Labels in buttons and links of the listed screens (best effort, text window).
+  - `needs-mac-verification`, then the owner's device check. Check these elements, which still rely on the tint only: the toolbar buttons Sichern and Abbrechen, the date picker, "Ändern" on the brew form's bag row, "Clear" beside the segmented pickers, the photo picker label, the export share row, alerts and confirmation dialogs. If any is still blue, the tint is lost at a different layer: tell the lead.
+
 ### M2-T82 A calmer title screen: collapsible bag sections, new section names
 - status: todo
 - owner: ios-engineer
