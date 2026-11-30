@@ -3060,7 +3060,7 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   assert.equal(value('home.photos.header', 'en'), 'Your Brew Shots');
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
-  assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)\s*\n\s*\.layoutPriority\(singleLine \? 1 : 0\)/);
+  assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)[\s\S]*?\.layoutPriority\(singleLine \? 1 : 0\)[\s\S]*?\.layoutPriority\(singleLine \? -1 : 0\)/);
   assert.match(themeSrc, /singleLine: Bool = false, @ViewBuilder/);
   assert.match(themeSrc, /singleLine: Bool = false\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
@@ -3069,7 +3069,7 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
   assert.match(homeViews, /Image\(decorative: Theme\.Art\.iconCupShot\)/);
   assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);
-  assert.match(homeViews, /ThemeSectionHeader\(title: L10n\.homePhotosHeader, singleLine: true\)/);
+  assert.match(homeViews, /ThemeSectionHeader\(title: L10n\.homePhotosHeader, titleStyle: \.title3, singleLine: true\)/);
   for (const [rel, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos|Deine Tassen|Your cups/, `${rel}: an old section name`);
   }

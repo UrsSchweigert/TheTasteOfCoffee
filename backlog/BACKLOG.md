@@ -1555,6 +1555,15 @@ Planning notes (planned 2026-11-25):
   - Tests: `HomeScreenTests.testOnlyAChangeOfOrderCountsAsAReorder`; the UI tests that read tile geometry are unchanged (0.3 s is far inside their polling). `ios/README.md` (shelf scene) updated.
   - Device check: long press a tile: the bag slides to the front, the others shift right, no jump; with Reduce Motion on it jumps without animation. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
 
+### M2-T88 Title-screen headers: written out in full, one size
+- status: needs-mac-verification
+- owner: lead (small change; the owner's screenshot of 2026-11-30 21:21)
+- depends: M2-T86
+- implements: owner request: the section headers showed "Deine Packun..." and "Deine Brew..." (cut off); they must be written out, one line, and all three the same size ("Deine Packungen", "Aufgebraucht", "Deine Brew Shots" all `.title3`).
+- acceptance:
+  - `ThemeSectionHeader`: the title's `layoutPriority` is the last modifier (a wrapper above it hid the priority from the stack, so the title got only half of the width and the rule beside it stayed wide) and the rule has `layoutPriority(-1)` in singleLine headers, so the rule gives way first. The three headers use `.title3`.
+  - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
+
 ### M2-T76 More UI test merges
 - status: todo
 - owner: ios-engineer

@@ -343,7 +343,7 @@ extension View {
 /// title is the heading for VoiceOver; the rule is decorative. At accessibility text sizes the
 /// trailing view moves under the title and the rule is left out. The title is one line at normal
 /// text sizes when `singleLine` is set (opt-in, M2-T86; the other headers wrap to two lines): it shrinks to 70 % before it would wrap, and the rule gives way first; at
-/// accessibility sizes it may take two lines. `titleStyle` is `.title2` unless a header asks for less.
+/// accessibility sizes it may take two lines. `titleStyle` is `.title2` unless a header asks for less (M2-T88: the three title-screen headers are all `.title3`).
 struct ThemeSectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     let titleStyle: Font.TextStyle
@@ -369,14 +369,18 @@ struct ThemeSectionHeader<Trailing: View>: View {
                 .foregroundStyle(Theme.cream)
                 .lineLimit(singleLine && !stacked ? 1 : 2)
                 .minimumScaleFactor(0.7)
-                .layoutPriority(singleLine ? 1 : 0)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                // Last, so no wrapper above it can hide the priority from the stack (M2-T88: the title was cut
+                // to "Deine Packun..." although the rule beside it was wide).
+                .layoutPriority(singleLine ? 1 : 0)
             if !stacked {
                 Rectangle()
                     .fill(Theme.cream.opacity(0.5))
                     .frame(height: 1)
                     .accessibilityHidden(true)
+                    // The rule gives way first: it gets what is left after the title and the trailing view.
+                    .layoutPriority(singleLine ? -1 : 0)
             }
             trailing
         }
