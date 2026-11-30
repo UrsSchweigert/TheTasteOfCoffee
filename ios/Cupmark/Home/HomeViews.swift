@@ -239,7 +239,7 @@ struct HomePhotosHeader: View {
     let openGallery: () -> Void
 
     var body: some View {
-        ThemeSectionHeader(title: L10n.homePhotosHeader) {
+        ThemeSectionHeader(title: L10n.homePhotosHeader, singleLine: true) {
             Button {
                 openGallery()
             } label: {
@@ -253,7 +253,7 @@ struct HomePhotosHeader: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.cream)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .fixedSize()
                 }
                 .minimumTapTarget()
             }

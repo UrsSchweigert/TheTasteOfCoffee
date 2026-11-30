@@ -28,7 +28,7 @@ struct CollapsibleSectionHeader: View {
 
     var body: some View {
         Button(action: action) {
-            ThemeSectionHeader(title: title, titleStyle: titleStyle) {
+            ThemeSectionHeader(title: title, titleStyle: titleStyle, singleLine: true) {
                 HStack(spacing: 8) {
                     if let icon {
                         Image(decorative: icon)

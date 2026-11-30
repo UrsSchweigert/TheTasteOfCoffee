@@ -1525,11 +1525,11 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T82
 - implements: owner request of 2026-11-30 (device check of M2-T82): "The calm title screen looks almost good. Make it even more calm: 1) the headers 'Deine Packungen', 'Aufgebraucht' and 'Deine Tassen' ('Deine Cup Shots') one line only; also make the Aufgebraucht font a tad smaller. 2) Use the cup icon rather than the photos icon at the Deine Cup Shots section."
 - acceptance:
-  - `ThemeSectionHeader` titles are one line at normal text sizes (`lineLimit(1)`, `minimumScaleFactor(0.7)`, `layoutPriority(1)`; the rule shrinks first); at accessibility sizes up to two lines. The header height does not grow; the collapsible headers keep their 44 pt target.
+  - `ThemeSectionHeader` titles are one line at normal text sizes where `singleLine: true` is passed (opt-in: both collapsible headers and the photos header; every other header keeps wrapping to two lines) (`lineLimit(1)`, `minimumScaleFactor(0.7)`, `layoutPriority(1)`; the rule shrinks first); at accessibility sizes up to two lines. The header height does not grow; the collapsible headers keep their 44 pt target.
   - `ThemeSectionHeader` takes an optional `titleStyle` (default `.title2`); the finished bags header ("Aufgebraucht") uses `.title3`.
   - `home.photos.header` is "Deine Cup Shots" (en "Your Cup Shots"); the gallery link in that header shows `IconCupShot` (24 pt) instead of `IconGallery`; the word "Galerie", the label and `shelf-photo-gallery` are unchanged. `IconGallery` stays elsewhere.
   - Tests and docs updated; guard tests in `scripts/ios-scripts.test.mjs`.
-  - Device check: headers one line at the normal size and at the largest non-accessibility size; Aufgebraucht smaller; the Cup Shots header has the cup icon and the new name. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
+  - Device check: headers one line at the normal size and at the largest non-accessibility size; Aufgebraucht smaller; the Cup Shots header has the cup icon and the new name; largest non-accessibility size: the Cup Shots header with the Galerie link stays on one line and the link word is not cut off; other screens' headers still wrap. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
 
 ### M2-T76 More UI test merges
 - status: todo
