@@ -71,7 +71,7 @@ struct OpenFoodFactsSection: View {
             ThemeFormHeader(title: L10n.openFoodFactsHeader)
         } footer: {
             Text(L10n.openFoodFactsAttribution)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -134,7 +134,7 @@ struct OpenFoodFactsConfirmView: View {
             .surfaceRow()
             .disabled(isSaving)
         }
-        .formBackground()
+        .marbleScreen()
         .safeAreaInset(edge: .bottom) {
             actions
         }

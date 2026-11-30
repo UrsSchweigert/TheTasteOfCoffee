@@ -2210,7 +2210,7 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
 
 // ---- The mockup look: bag screen, brew form, rating and brew list (M2-T56b) ----
 
-test('the bag screen, brew form, rating and brew list use the shared blocks and keep their plain backgrounds', () => {
+test('the bag screen, brew form, rating and brew list use the shared blocks and are on the marble (M2-T79)', () => {
   const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
   const averages = read('Statistics/CoffeeAveragesSection.swift');
   assert.match(averages, /ThemeChipFlow\(/, 'the method switcher is a row of chips');
@@ -2220,14 +2220,14 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   const form = read('Brew/BrewFormScreen.swift');
   assert.match(form, /ThemeBeanFormHeader\(title:/, 'the brew form headers carry the bean glyph');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
-  assert.match(form, /\.formBackground\(\)/);
+  assert.match(form, /\.marbleScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
-  assert.match(read('Rating/RatingScreen.swift'), /\.formBackground\(\)/);
+  assert.match(read('Rating/RatingScreen.swift'), /\.marbleScreen\(\)/);
   const list = read('Brew/BrewListScreen.swift');
   assert.match(list, /\.cardRow\(\)/, 'a card per brew');
-  assert.match(list, /\.listBackground\(\)/);
+  assert.match(list, /\.marbleScreen\(\)/);
   assert.match(list, /brew-list-delete-confirm/, 'the delete confirmation of M2-T57 stays');
-  assert.match(read('Shelf/ShelfEntryEditorScreen.swift'), /\.formBackground\(\)/);
+  assert.match(read('Shelf/ShelfEntryEditorScreen.swift'), /\.marbleScreen\(\)/);
   // Nothing typed and no second copy of the chip or header style in these screens.
   for (const file of ['Statistics/CoffeeAveragesSection.swift', 'Brew/BrewFormScreen.swift', 'Brew/BrewTimerRow.swift', 'Rating/RatingScreen.swift', 'Brew/BrewListScreen.swift', 'Shelf/ShelfEntryEditorScreen.swift', 'BrewPhoto/BrewPhotosSection.swift']) {
     assert.doesNotMatch(read(file), /TextField|TextEditor|SecureField|searchable/, file);
@@ -2345,7 +2345,7 @@ test('recipes, statistics, settings and sync issues use the shared blocks (M2-T5
   for (const file of ['Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift', 'Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
     const source = read(file);
     assert.match(source, /\.cardRow\(\)/, `${file}: cards`);
-    assert.match(source, /\.listBackground\(\)/, `${file}: stays on the list background`);
+    assert.match(source, /\.marbleScreen\(\)/, `${file}: is on the marble (M2-T79)`);
   }
   for (const file of ['Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Brew/RecipeViews.swift']) {
     assert.match(read(file), /ThemeFormHeader\(title:/, `${file}: headers use the shared style`);
@@ -2492,5 +2492,65 @@ test('the art README states the rights and the open licence check, and scripts/a
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
     assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
     assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);
+  }
+});
+
+// ---- The marble behind every screen (M2-T79, ADR 0042) ----
+
+// Files that hold a screen (a View a user sees as a whole) and do not call `marbleScreen()`
+// themselves, each with the recorded reason. A new screen file must either call `marbleScreen()` (or
+// build on `ThemeMessageCard`, which does) or be added here with a reason.
+const MARBLE_EXEMPT = {
+  'Shelf/ShelfScreen.swift': 'the title screen: marbleBackground() with the bar hidden (M2-T59/T60)',
+  'Scanner/ScannerScreen.swift': 'the camera is full screen; its states are ThemeMessageCards',
+  'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; SignInView is on the marble',
+  'Lookup/PendingBeanConfirmation.swift': 'wraps screens that carry the marble (the entry form and ThemeMessageCard)',
+  'UITestSupport/UITestRootView.swift': 'test support, not a screen',
+};
+
+test('every screen file is on the marble or has a recorded reason (M2-T79)', () => {
+  const root = join(repoRoot, 'ios/Cupmark');
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.swift')) files.push(full);
+    }
+  };
+  walk(root);
+  const plain = /\.(formBackground|listBackground|screenBackground)\(\)/; // a solid .background(Theme.listBackground) bar is allowed
+  const screens = files.filter((file) => /\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/.test(readFileSync(file, 'utf8')));
+  assert.ok(screens.length >= 15, `found the screen files (${screens.length})`);
+  for (const file of files) {
+    const rel = file.slice(root.length + 1);
+    assert.doesNotMatch(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''), plain, `${rel}: a plain background; use marbleScreen() (ADR 0042)`);
+  }
+  for (const file of screens) {
+    const rel = file.slice(root.length + 1);
+    if (rel.startsWith('Theme/') || MARBLE_EXEMPT[rel]) continue;
+    assert.match(readFileSync(file, 'utf8'), /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/, `${rel}: no marble behind this screen, and no reason recorded in MARBLE_EXEMPT`);
+  }
+  for (const rel of Object.keys(MARBLE_EXEMPT)) {
+    assert.ok(files.some((file) => file.endsWith(rel)), `${rel}: exempt file no longer exists; remove it`);
+  }
+});
+
+test('section headers and footers carry cream text on a plate, never TextSecondary on the bare marble (M2-T79)', () => {
+  const root = join(repoRoot, 'ios/Cupmark');
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+  for (const file of walk(root).filter((f) => f.endsWith('.swift') && !f.includes('/Theme/'))) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\b(header|footer): \{/g)) {
+      let depth = 1;
+      let index = match.index + match[0].length;
+      while (depth > 0 && index < source.length) {
+        if (source[index] === '{') depth += 1;
+        if (source[index] === '}') depth -= 1;
+        index += 1;
+      }
+      const body = source.slice(match.index, index);
+      assert.doesNotMatch(body, /\.secondaryText\(\)/, `${file.slice(root.length + 1)}: a header or footer uses sectionNotePlate()`);
+    }
   }
 });

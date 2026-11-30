@@ -115,9 +115,12 @@ Notes for the owner's device check (M2-T56c): headers use `ThemeFormHeader` exce
 
 ## Every screen and what changes (M2-T56)
 
-The marble goes behind a screen only where it holds large controls or short text. Forms and long
-lists keep `formBackground()`/`listBackground()` and `Surface` rows (readable); they take the new
-header typography, pill buttons for primary actions and cards for grouped summaries. Since M2-T59 the
+**Since M2-T79 (ADR 0042) the marble is behind every screen** (`marbleScreen()`; the old rule "forms and
+long lists stay plain" is superseded, and `formBackground()`, `listBackground()` and `screenBackground()`
+are gone). Forms and long lists keep `Surface` rows (`surfaceRow()`/`cardRow()`), so their text sits on a
+card, never on the veins; the text of a section header or footer is cream on a plate (`ThemeFormHeader`,
+`sectionNotePlate()`); the navigation bar is solid `ListBackground`. Rows in the table below that say
+"stays plain" or "on `listBackground()`" now mean "on the marble". Since M2-T59 the
 building blocks are: `marbleBackground()` (dark marble, no tint), cream text only on `marblePlate()`
 or a solid `Espresso` bar (never on the bare marble), `.titlePill(.dark / .amber)` with
 `TitlePillLabel` for pill buttons (the old `cremaPill` is gone), `ThemeSectionHeader(title:) { trailing }`
@@ -162,3 +165,7 @@ honoured.
 ## Pushed screens and the navigation bar (M2-T56b)
 
 The title screen hides its bar (M2-T60) and the root content had lost its `.inline` title with it (`RootView` sets it again), so every pushed screen says its own `navigationBarTitleDisplayMode(.inline)` where the old inline look matters: Settings, Statistics, Export and Account deletion were the four that did not (a static test in `scripts/ios-scripts.test.mjs` requires it). The root content (sign in, onboarding, not configured) sets `.inline` again.
+
+## The marble behind every screen (M2-T79, ADR 0042)
+
+Owner, 2026-11-30: no screen but the title screen had the marble, the brown or the iconography. `marbleScreen()` (marble plus a solid `ListBackground` navigation bar) is now the only background modifier of a screen; `scripts/ios-scripts.test.mjs` fails when a screen file has none and no recorded reason (`MARBLE_EXEMPT`: the title screen, the camera, the restoring spinner, test support). Text never sits on the bare marble: rows are `Surface` cards, headers `ThemeFormHeader`, footers and plain headers `sectionNotePlate()` (cream on the marble plate, 8.7:1 worst pixel, pinned in `check-ios-colours.mjs` and `ThemeColourTests`), the store-error and lookup states cards. The A to Z index of a pick list is cream on a plate. Split of the work: T79a this shared change and every screen that inherits it; T79b and T79c add the Theme.Art icons and hand work (backlog).

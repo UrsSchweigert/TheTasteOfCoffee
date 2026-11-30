@@ -155,7 +155,7 @@ struct BeanEntryScreen: View {
                 ThemeFormHeader(title: L10n.beanEntryPicksHeader)
             } footer: {
                 Text(L10n.beanEntryPicksFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .surfaceRow()
             .disabled(!model.isEditable)
@@ -182,7 +182,7 @@ struct BeanEntryScreen: View {
                 .surfaceRow()
             }
         }
-        .formBackground()
+        .marbleScreen()
         .safeAreaInset(edge: .bottom) {
             saveBar
         }

@@ -29,7 +29,7 @@ struct FlavourCategoryList: View {
             }
             .surfaceRow()
         }
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.ratingNotesHeader))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -70,7 +70,7 @@ struct FlavourNoteList: View {
             }
             .surfaceRow()
         }
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(verbatim: VocabularyLabels.label(for: category, in: vocabulary, language: language)))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -98,7 +98,7 @@ struct FlavourNoteCountSection: View {
             if !draft.canPickMoreNotes {
                 Text(L10n.ratingNotesFull)
                     .accessibilityIdentifier("rating-notes-full")
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()

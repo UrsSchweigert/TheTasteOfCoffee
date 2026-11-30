@@ -26,7 +26,7 @@ struct LabelPhotoSection: View {
                 ThemeFormHeader(title: L10n.labelPhotoHeader)
             } footer: {
                 Text(L10n.labelPhotoFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .surfaceRow()
             .fullScreenCover(isPresented: $isCapturing) {

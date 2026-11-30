@@ -13,9 +13,10 @@ enum Theme {
     static let accent = Color("AccentColor")
     /// Text and icons on a filled accent button.
     static let onAccent = Color("OnAccent")
-    /// Behind forms (cream; dark roast in dark mode).
+    /// Colour behind forms; since M2-T79 only the plain tone of placeholders and the pairings of the
+    /// contrast checks (the marble is behind every screen).
     static let formBackground = Color("FormBackground")
-    /// Behind lists and plain screens.
+    /// The solid navigation bar (and the bottom bars) of a marble screen.
     static let listBackground = Color("ListBackground")
     /// Rows and cards on those backgrounds.
     static let surface = Color("Surface")
@@ -59,24 +60,6 @@ enum Theme {
 }
 
 extension View {
-    /// A form: the system's grey is hidden and cream (dark roast in dark mode) shows instead.
-    /// Add `surfaceRow()` to its rows.
-    func formBackground() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Theme.formBackground, ignoresSafeAreaEdges: .all)
-    }
-
-    /// A list.
-    func listBackground() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Theme.listBackground, ignoresSafeAreaEdges: .all)
-    }
-
-    /// A plain screen that is not a scroll view (sign-in, onboarding, fallbacks).
-    func screenBackground() -> some View {
-        background(Theme.listBackground, ignoresSafeAreaEdges: .all)
-    }
-
     /// A row of a form or list on `Surface`.
     func surfaceRow() -> some View {
         listRowBackground(Theme.surface)
@@ -175,8 +158,8 @@ private struct MarblePlate: ViewModifier {
 }
 
 extension View {
-    /// A scrolling screen on the marble (the title screen). Forms and long lists keep
-    /// `formBackground()` and `listBackground()`.
+    /// The marble behind a scrolling or plain view. Since M2-T79 (ADR 0042) every screen is on the
+    /// marble through `marbleScreen()`, which adds the solid navigation bar to this.
     func marbleBackground() -> some View {
         scrollContentBackground(.hidden)
             .background {
@@ -196,6 +179,19 @@ extension View {
     /// A plate for cream text that sits on the marble.
     func marblePlate(cornerRadius: CGFloat = 22) -> some View {
         modifier(MarblePlate(cornerRadius: cornerRadius))
+    }
+
+    /// A note, a footer or a plain header of a form or list section (M2-T79): small cream text on a
+    /// marble plate, never `TextSecondary` on the bare marble. For the text inside a `Section`'s
+    /// `header:` or `footer:` closure.
+    func sectionNotePlate() -> some View {
+        font(.footnote)
+            .foregroundStyle(Theme.cream)
+            .textCase(nil)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .marblePlate(cornerRadius: 12)
     }
 }
 

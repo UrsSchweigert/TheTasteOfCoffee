@@ -38,7 +38,7 @@ struct BrewPhotosSection: View {
                 ThemeFormHeader(title: L10n.brewPhotosHeader)
             } footer: {
                 Text(L10n.brewPhotosFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .surfaceRow()
         }

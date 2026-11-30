@@ -111,7 +111,7 @@ struct RecipeDetailScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.recipeDetailTitle))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $brewing) { route in

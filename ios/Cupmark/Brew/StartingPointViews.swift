@@ -44,7 +44,7 @@ struct StartingPointsSection: View {
                 ThemeFormHeader(title: L10n.startingPointsTitle)
             } footer: {
                 Text(L10n.startingPointsFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
         }
@@ -73,12 +73,12 @@ struct StartingPointGroupScreen: View {
                 }
             } footer: {
                 Text(L10n.startingPointsFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(verbatim: VocabularyLabels.label(for: group.method, in: vocabulary, language: language)))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -109,7 +109,7 @@ struct StartingPointScreen: View {
                 }
             } header: {
                 Text(verbatim: VocabularyLabels.label(for: model.recipe.method, in: vocabulary, language: language))
-                    .secondaryText()
+                    .sectionNotePlate()
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.startingPointFooter)
@@ -117,13 +117,13 @@ struct StartingPointScreen: View {
                         Text(L10n.startingPointInferredFooter)
                     }
                 }
-                .secondaryText()
+                .sectionNotePlate()
             }
             .cardRow()
             copySection
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.startingPointTitle))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

@@ -47,7 +47,7 @@ struct IndexedPickList<Item: VocabularyItem>: View {
                         }
                     } header: {
                         Text(L10n.pickListRecent)
-                            .secondaryText()
+                            .sectionNotePlate()
                     }
                     .surfaceRow()
                 }
@@ -66,12 +66,12 @@ struct IndexedPickList<Item: VocabularyItem>: View {
                         }
                     } header: {
                         Text(verbatim: section.letter)
-                            .secondaryText()
+                            .sectionNotePlate()
                     }
                     .surfaceRow()
                 }
             }
-            .listBackground()
+            .marbleScreen()
             .safeAreaInset(edge: .trailing, spacing: 0) {
                 // At accessibility text sizes the letters would not fit; the section headers
                 // remain, and VoiceOver users move between them with the headings rotor.
@@ -101,12 +101,16 @@ struct IndexedPickList<Item: VocabularyItem>: View {
                 } label: {
                     Text(verbatim: section.letter)
                         .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.cream)
                         .frame(minWidth: 20)
                 }
                 .buttonStyle(.borderless)
             }
         }
+        // Cream on a plate (M2-T79): the letters sit on the marble beside the list, never bare.
         .padding(.horizontal, 2)
+        .padding(.vertical, 6)
+        .marblePlate(cornerRadius: 10)
         .frame(maxHeight: .infinity)
         .accessibilityHidden(true)
     }

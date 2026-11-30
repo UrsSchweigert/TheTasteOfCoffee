@@ -1464,7 +1464,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: todo
+- status: needs-mac-verification (T79a in code on 2026-11-30; T79b and T79c todo)
 - owner: ios-engineer
 - depends: M2-T63
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1474,6 +1474,10 @@ Planning notes (planned 2026-11-25):
   - The brown palette and the title screen's iconography reach every screen: navigation bars, section headers, rows, toggles, pickers and buttons use the same espresso/cream/amber tokens and the `Theme.Art` icons (bean glyph, gear and the pill art) where the title screen has an equivalent; no screen keeps the system's plain white or grey grouped look. Dynamic Type, VoiceOver order and labels, 44-point targets and every accessibility identifier stay.
   - The list of screens is checked against the code by a test (no screen file is left on `formBackground()` or `listBackground()` without a recorded reason) and the screenshots of every screen are attached to the pull request.
   - Split into at most three serialized pull requests (one macOS run each), screens grouped as in M2-T56a/b/c; each sub-task `needs-mac-verification`, then the owner's device check.
+- split (decided 2026-11-30, serialized, one macOS run each; ADR 0042):
+  - **T79a (done in code, `needs-mac-verification`):** ADR 0042 and the design note; `marbleScreen()` is the only background modifier (the three plain ones removed); every screen inherits it: sign in, onboarding, scanner states, lookup, confirm, bean detail, bean entry and pick lists, bag screen, brew form, rating, brew list, bag choice, recipes, starting points, recipe detail, gallery, viewer, statistics, settings, export, account deletion (list and progress), sync issues, not configured and error states. Footers and plain headers are `sectionNotePlate()`; the A to Z index sits on a plate; the store-error state of the shelf and the lookup spinner are cards; the guard test and the colour checks (38 image pairings) are in.
+  - **T79b (todo):** iconography and brown on the account side and entry screens: Settings, Statistics, Export, Account deletion, Sync issues, Onboarding, Sign in (Theme.Art icons in place of SF Symbols where the set has one, the amber bean glyph in headers, dark and amber pills for every main action, toggles and pickers in the espresso/amber tokens), plus the screenshots of these screens.
+  - **T79c (todo):** the same for the brew side: bag screen and averages, brew form, rating, brew list, recipes, starting points, recipe detail, gallery, viewer, bean entry and pick lists, lookup, bean detail, scanner states; then the screenshots of every screen attached to the pull request and the owner's device check.
 
 ## M3 Aggregation
 

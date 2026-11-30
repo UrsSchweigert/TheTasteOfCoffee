@@ -55,14 +55,14 @@ struct BrewStartSection: View {
             }
         } header: {
             Text(L10n.brewRepeatHeader)
-                .secondaryText()
+                .sectionNotePlate()
         } footer: {
             if model.lastBrew == nil && model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
-                    .secondaryText()
+                    .sectionNotePlate()
             } else {
                 Text(L10n.brewRepeatFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()
@@ -120,10 +120,10 @@ struct RecipeListScreen: View {
                 } footer: {
                     if model.deleteFailed {
                         Text(L10n.recipeDeleteFailed)
-                            .secondaryText()
+                            .sectionNotePlate()
                     } else {
                         Text(L10n.brewRepeatFooter)
-                            .secondaryText()
+                            .sectionNotePlate()
                     }
                 }
                 .cardRow()
@@ -133,7 +133,7 @@ struct RecipeListScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.recipeListTitle))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $brewing) { route in

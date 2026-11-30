@@ -96,7 +96,7 @@ struct BrewFormScreen: View {
                 .surfaceRow()
             }
         }
-        .formBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.brewTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -199,7 +199,7 @@ struct BrewFormScreen: View {
                 .accessibilityHidden(true)
         } footer: {
             Text(L10n.brewMethodFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -254,7 +254,7 @@ struct BrewFormScreen: View {
             ThemeBeanFormHeader(title: L10n.brewTimerHeader)
         } footer: {
             Text(L10n.brewTimerFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         // The timer is a card (M2-T56b): its own roomy row on `Surface`.
         .cardRow()
@@ -324,7 +324,7 @@ struct BrewFormScreen: View {
             ThemeBeanFormHeader(title: L10n.brewMoreHeader)
         } footer: {
             Text(L10n.brewOfflineNote)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -346,10 +346,10 @@ struct BrewFormScreen: View {
                 // Keeping them keeps that recipe; two equal recipes are never made (ADR 0028).
                 Text(L10n.brewRecipeAlreadyKept)
                     .accessibilityIdentifier("brew-recipe-already-kept")
-                    .secondaryText()
+                    .sectionNotePlate()
             } else {
                 Text(L10n.recipeFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
         }
         .surfaceRow()

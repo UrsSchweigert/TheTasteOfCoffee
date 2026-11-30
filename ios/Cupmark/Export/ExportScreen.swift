@@ -32,7 +32,7 @@ struct ExportScreen: View {
                 }
             } footer: {
                 Text(L10n.exportFooter)
-                    .secondaryText()
+                    .sectionNotePlate()
             }
             .cardRow()
             switch model.state {
@@ -57,7 +57,7 @@ struct ExportScreen: View {
                 } footer: {
                     if file.hasPendingChanges {
                         Text(L10n.exportPendingChanges)
-                            .secondaryText()
+                            .sectionNotePlate()
                     }
                 }
                 .cardRow()
@@ -72,7 +72,7 @@ struct ExportScreen: View {
             }
         }
         .listSectionSpacing(.compact)
-        .listBackground()
+        .marbleScreen()
         .navigationTitle(Text(L10n.exportTitle))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {

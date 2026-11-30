@@ -100,7 +100,7 @@ struct RatingScreen: View {
                 .surfaceRow()
             }
         }
-        .formBackground()
+        .marbleScreen()
         .brewPhotoPresentations(photos)
         .confirmationDialog(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(role: .destructive) {
@@ -227,7 +227,7 @@ struct RatingScreen: View {
             .accessibilityIdentifier("rating-use-last")
         } footer: {
             Text(L10n.ratingUseLastFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -272,7 +272,7 @@ struct RatingScreen: View {
             ThemeFormHeader(title: L10n.ratingScoresHeader)
         } footer: {
             Text(L10n.ratingScoresFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -292,7 +292,7 @@ struct RatingScreen: View {
             ThemeFormHeader(title: L10n.ratingIntensityHeader)
         } footer: {
             Text(L10n.ratingIntensityFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -330,7 +330,7 @@ struct RatingScreen: View {
             ThemeFormHeader(title: L10n.ratingNotesHeader)
         } footer: {
             Text(L10n.ratingNotesFooter)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -341,7 +341,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-buy-again")
         } footer: {
             Text(L10n.brewOfflineNote)
-                .secondaryText()
+                .sectionNotePlate()
         }
         .surfaceRow()
     }

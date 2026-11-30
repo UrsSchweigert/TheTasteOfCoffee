@@ -179,7 +179,9 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque
   // plate per appearance, the header plate over each plain background (M2-T56a: form, list, card) and the
   // amber bean glyph on its opaque disc per appearance (M2-T56b).
-  assert.equal(pairings.length, 34);
+  assert.equal(pairings.length, 38);
+  // M2-T79: the section note plate adds one pairing per extreme marble pixel and appearance.
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream section note on its marble plate')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean glyph')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream gear on its marble plate')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the header plate')).length, 6);
