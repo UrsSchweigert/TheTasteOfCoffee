@@ -15,6 +15,7 @@ export const EXPORT_CSV_COLUMNS = [
   'bag_size',
   'price_band',
   'finished',
+  'position',
   'brew_id',
   'brewed_at',
   'method',

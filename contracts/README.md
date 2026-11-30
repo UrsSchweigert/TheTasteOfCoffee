@@ -40,7 +40,7 @@ v2 is v1 with three lists added to `bean.json` (ADR 0006, ADR 0011). Every other
 
 ## Vocabulary v3
 
-Tasks M2-T2 and M2-T4, D13, ADR 0021 and ADR 0029. Published on 2026-11-26 after the owner approved the draft as it stood (the grinder list and scales, the three grinders without a scale, the 0.5 step for `df64`, the `sage_` ids and the method field rules), and locked by `vocabulary/v3.lock.json`. Do not edit any file in `vocabulary/v3/`. It is the latest published version: the API allows `vocabulary_version` 1 to 3 (`openapi.yaml` 0.7.0), the backend loads all three, and the iOS app bundles v3.
+Tasks M2-T2 and M2-T4, D13, ADR 0021 and ADR 0029. Published on 2026-11-26 after the owner approved the draft as it stood (the grinder list and scales, the three grinders without a scale, the 0.5 step for `df64`, the `sage_` ids and the method field rules), and locked by `vocabulary/v3.lock.json`. Do not edit any file in `vocabulary/v3/`. It is the latest published version: the API allows `vocabulary_version` 1 to 3 (`openapi.yaml` 0.8.0), the backend loads all three, and the iOS app bundles v3.
 
 v3 is v2 with two additions to `brew.json`, and two ids in `bean.json`: `processes` gains `unknown` and `species` gains `other` (ADR 0029); `roast_levels` stays a scale without either. Every other file is v2 byte for byte except `version` and `status`.
 

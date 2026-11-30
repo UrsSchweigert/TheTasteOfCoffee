@@ -25,3 +25,8 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - Needs a contract minor version, a backend pass-through, a store schema version and sync changes; these go in separate pull requests (contract and backend, then the app on the stronger model).
 - No new cost, no new vocabulary, no free text (invariant 1 holds: one integer on an existing item).
 - Revisit if a user can have hundreds of bags.
+
+## Contract note (2026-11-30, M2-T71a)
+
+- Contract 0.8.0: `position` is an optional integer, minimum 0, maximum 9999, on the shelf entry values (request and response). No vocabulary change and and the export column `position` after `finished` (the contract lint requires every shelf field to be a column; an entry without a position exports an empty cell).
+- Absent means no position. A PUT is a full replace, so a client always sends the current `position` (an older app build that omits it clears it when it edits the bag).
