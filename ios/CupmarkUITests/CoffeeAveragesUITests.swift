@@ -3,8 +3,8 @@ import XCTest
 /// "My brews of this coffee" on the shelf entry screen (M2-T44). The app is started on the
 /// shelf with the Debug-only launch argument (`UITestLaunch`); its fixture store holds one bag
 /// with three rated brews (one per method) and one unrated brew, and a second bag without
-/// brews. The test opens the bag with brews and reads the dimension rows and the number of
-/// rated brews; a second test opens the bag without brews and reads the empty state. Nothing
+/// brews. One test (one launch) opens the bag with brews and reads the dimension rows and the
+/// number of rated brews, goes back, then opens the bag without brews and reads the empty state. Nothing
 /// is typed (invariant 1). The unit tests (`CoffeeAveragesTests`) check the values; this
 /// checks that the section is on the screen, read by VoiceOver as "label, x of 10".
 final class CoffeeAveragesUITests: XCTestCase {
@@ -86,9 +86,24 @@ final class CoffeeAveragesUITests: XCTestCase {
         return nil
     }
 
+    /// One launch for both bags (M2-T63; two launches before): the bag with rated brews, back to
+    /// the shelf, then the bag without. Each part keeps its assertions; a failure stops the rest.
     @MainActor
-    func testABagWithRatedBrewsShowsTheDimensionRowsAndTheCount() throws {
+    func testTheRatedBagShowsTheDimensionRowsAndTheCountAndTheEmptyBagShowsTheEmptyState() throws {
         let app = launchShelf()
+        try XCTContext.runActivity(named: "a bag with rated brews: the dimension rows and the count") { _ in
+            try checkRatedBag(app)
+        }
+        // Back to the shelf, where the next bag is opened.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 10), "back did not show the shelf")
+        XCTContext.runActivity(named: "a bag without rated brews: the empty state and no values") { _ in
+            checkEmptyBag(app)
+        }
+    }
+
+    @MainActor
+    private func checkRatedBag(_ app: XCUIApplication) throws {
         guard let count = openBag(showing: "coffee-averages-count", in: app) else {
             return
         }
@@ -131,8 +146,7 @@ final class CoffeeAveragesUITests: XCTestCase {
     }
 
     @MainActor
-    func testABagWithoutRatedBrewsShowsTheEmptyStateAndNoValues() throws {
-        let app = launchShelf()
+    private func checkEmptyBag(_ app: XCUIApplication) {
         guard let empty = openBag(showing: "coffee-averages-empty", in: app) else {
             return
         }

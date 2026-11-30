@@ -2,9 +2,9 @@ import XCTest
 
 /// The brew photo viewer (M2-T43b). The app is started on the shelf with the Debug-only launch
 /// argument (`UITestLaunch`); its fixture store holds three brew photos on rated brews, and a
-/// saved recipe with the same parameters as each of the first brews. Each test opens the gallery
+/// saved recipe with the same parameters as each of the first brews. One test opens the gallery
 /// from the link of the shelf's photo section and the first photo (the newest, on the brew of the first method),
-/// then follows one link or deletes. Nothing is typed (invariant 1): links and buttons only.
+/// then follows each link in turn and deletes last (M2-T63). Nothing is typed (invariant 1): links and buttons only.
 final class BrewPhotoViewerUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -106,111 +106,132 @@ final class BrewPhotoViewerUITests: XCTestCase {
         UITestKit.dialogButton(title, in: app)
     }
 
-    // MARK: - Tests
-
+    /// Goes back with the navigation bar's Back button until the viewer is shown again (each link
+    /// pushes one screen; the brew sheet of "Brew from This Recipe" is closed before, not by Back).
     @MainActor
-    func testTheViewerShowsThePhotoWithTheGridLabelAndTheBrewsDetails() throws {
-        let app = launchShelf()
-        let label = openViewer(app)
-
+    private func backToViewer(_ app: XCUIApplication, from what: String) {
         let photo = element("gallery-viewer-photo", in: app)
-        XCTAssertEqual(photo.label, label, "the viewer's image has the label of the grid's cell")
-
-        // Method, dose, ratio and grind are set on the fixture brews; the brew is rated.
-        for field in ["method", "dose", "ratio", "grind"] {
-            let row = element("viewer-detail-\(field)", in: app)
-            if !row.exists {
-                _ = scrollToMiddle(row, in: app)
+        for _ in 0..<4 where !photo.exists {
+            let back = app.navigationBars.buttons.firstMatch
+            guard back.waitForExistence(timeout: 5) else {
+                break
             }
-            requireExists(row, "the \(field) detail", in: app, timeout: 5)
-            XCTAssertFalse(row.label.isEmpty, "the \(field) detail has a label")
-            XCTAssertFalse((row.value as? String ?? "").isEmpty, "the \(field) detail has a value")
+            back.tap()
+            _ = photo.waitForExistence(timeout: 3)
         }
-        let score = element("viewer-detail-score", in: app)
-        _ = scrollToMiddle(score, in: app)
-        requireExists(score, "the overall score", in: app, timeout: 5)
-        XCTAssertTrue((score.value as? String ?? "").hasSuffix(" of 10"), "the score is read on its scale: \(score.value as? String ?? "none")")
-
-        // The links and delete have labels.
-        XCTAssertTrue(element("viewer-link-brew", in: app).exists || scrollToMiddle(element("viewer-link-brew", in: app), in: app))
-        let delete = element("viewer-delete", in: app)
-        _ = scrollToMiddle(delete, in: app)
-        XCTAssertEqual(delete.label, "Delete this photo")
-        XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "the delete button is at least 44 points high")
-    }
-
-    @MainActor
-    func testTheBrewLinkOpensTheRatingOfTheBrew() throws {
-        let app = launchShelf()
-        _ = openViewer(app)
-
-        let link = element("viewer-link-brew", in: app)
-        let rating = element("rating-save", in: app)
-        tap(link, "the brew link", in: app) { rating.waitForExistence(timeout: 10) }
-        XCTAssertTrue(element("brew-photos-summary", in: app).waitForExistence(timeout: 5) || scrollToMiddle(element("brew-photos-summary", in: app), in: app), "the rating screen has the photos section")
-    }
-
-    @MainActor
-    func testTheBagLinkOpensTheBagsScreen() throws {
-        let app = launchShelf()
-        _ = openViewer(app)
-
-        let link = element("viewer-link-bag", in: app)
-        let bag = element("shelf-entry-brews", in: app)
-        tap(link, "the bag link", in: app) { bag.waitForExistence(timeout: 10) }
-    }
-
-    @MainActor
-    func testTheRecipeLinkShowsTheMatchingRecipeAndOffersABrew() throws {
-        let app = launchShelf()
-        _ = openViewer(app)
-
-        let link = element("viewer-link-recipe", in: app)
-        let values = element("recipe-detail-values", in: app)
-        tap(link, "the recipe link", in: app) { values.waitForExistence(timeout: 10) }
-        XCTAssertFalse(values.label.isEmpty, "the recipe's values are read")
-
-        // "Brew from This Recipe" opens the brew form, prefilled.
-        let brew = element("recipe-detail-brew", in: app)
-        let save = element("brew-save", in: app)
-        tap(brew, "Brew from This Recipe", in: app) { save.waitForExistence(timeout: 10) }
-    }
-
-    @MainActor
-    func testDeletingAfterAConfirmationReturnsToTheGalleryAndTheGridUpdates() throws {
-        let app = launchShelf()
-        _ = openViewer(app)
-
-        let delete = element("viewer-delete", in: app)
-        XCTAssertTrue(scrollToMiddle(delete, in: app), "the delete button is not in view")
-        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-
-        // Asking deletes nothing; Cancel keeps the photo.
-        let confirm = dialogButton("Delete Photo", in: app)
-        requireExists(confirm, "the confirmation", in: app, timeout: 5)
-        XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "asking deleted the photo")
-        let cancel = dialogButton("Cancel", in: app)
-        requireExists(cancel, "Cancel", in: app, timeout: 5)
-        cancel.tap()
-        waitUntilGone(confirm)
-        XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "Cancel deleted the photo")
-
-        // Confirm: the viewer closes, the gallery shows one photo fewer.
-        XCTAssertTrue(scrollToMiddle(delete, in: app), "the delete button is not in view the second time")
-        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let again = dialogButton("Delete Photo", in: app)
-        requireExists(again, "the confirmation the second time", in: app, timeout: 5)
-        again.tap()
-        waitUntilGone(again)
-        waitUntilGone(element("gallery-viewer-photo", in: app))
-
-        let count = element("gallery-count", in: app)
-        requireExists(count, "the gallery after the delete", in: app)
-        let reached = expectation(for: NSPredicate(format: "value == '2'"), evaluatedWith: count)
-        if XCTWaiter().wait(for: [reached], timeout: 10) != .completed {
-            attachDiagnostics(app, "count after delete")
-            XCTFail("the count's value is '\(count.value as? String ?? "none")', expected 2")
+        if !photo.exists {
+            attachDiagnostics(app, "back from \(what) did not show the viewer")
+            XCTFail("back from \(what) did not show the viewer")
         }
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "gallery-photo").count, 2)
+    }
+
+    // MARK: - Test
+
+    /// One launch and one walk to the viewer (M2-T63; five launches before). The steps run in
+    /// this order and the delete is last, because it removes the photo the others use. Each step
+    /// is a named activity with its own assertions: the report names the step that failed, and
+    /// a failure stops the later steps (`continueAfterFailure` is off).
+    @MainActor
+    func testTheViewerShowsTheBrewsDetailsItsLinksWorkAndDeletingAsksFirst() throws {
+        let app = launchShelf()
+        var label = ""
+        XCTContext.runActivity(named: "open the gallery and the newest photo") { _ in
+            label = openViewer(app)
+        }
+
+        XCTContext.runActivity(named: "step 1: the photo has the grid label and the brew's details") { _ in
+            let photo = element("gallery-viewer-photo", in: app)
+            XCTAssertEqual(photo.label, label, "step 1: the viewer's image has the label of the grid's cell")
+
+            // Method, dose, ratio and grind are set on the fixture brews; the brew is rated.
+            for field in ["method", "dose", "ratio", "grind"] {
+                let row = element("viewer-detail-\(field)", in: app)
+                if !row.exists {
+                    _ = scrollToMiddle(row, in: app)
+                }
+                requireExists(row, "step 1: the \(field) detail", in: app, timeout: 5)
+                XCTAssertFalse(row.label.isEmpty, "step 1: the \(field) detail has a label")
+                XCTAssertFalse((row.value as? String ?? "").isEmpty, "step 1: the \(field) detail has a value")
+            }
+            let score = element("viewer-detail-score", in: app)
+            _ = scrollToMiddle(score, in: app)
+            requireExists(score, "step 1: the overall score", in: app, timeout: 5)
+            XCTAssertTrue((score.value as? String ?? "").hasSuffix(" of 10"), "step 1: the score is read on its scale: \(score.value as? String ?? "none")")
+
+            // The links and delete have labels.
+            XCTAssertTrue(element("viewer-link-brew", in: app).exists || scrollToMiddle(element("viewer-link-brew", in: app), in: app), "step 1: the brew link is not in view")
+            let delete = element("viewer-delete", in: app)
+            _ = scrollToMiddle(delete, in: app)
+            XCTAssertEqual(delete.label, "Delete this photo", "step 1: the delete button's label")
+            XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "step 1: the delete button is at least 44 points high")
+        }
+
+        XCTContext.runActivity(named: "step 2: the brew link opens the rating of the brew") { _ in
+            let link = element("viewer-link-brew", in: app)
+            let rating = element("rating-save", in: app)
+            tap(link, "the brew link", in: app) { rating.waitForExistence(timeout: 10) }
+            XCTAssertTrue(element("brew-photos-summary", in: app).waitForExistence(timeout: 5) || scrollToMiddle(element("brew-photos-summary", in: app), in: app), "step 2: the rating screen has the photos section")
+            backToViewer(app, from: "the rating")
+        }
+
+        XCTContext.runActivity(named: "step 3: the bag link opens the bag's screen") { _ in
+            let link = element("viewer-link-bag", in: app)
+            let bag = element("shelf-entry-brews", in: app)
+            tap(link, "the bag link", in: app) { bag.waitForExistence(timeout: 10) }
+            backToViewer(app, from: "the bag")
+        }
+
+        XCTContext.runActivity(named: "step 4: the recipe link shows the matching recipe and offers a brew") { _ in
+            let link = element("viewer-link-recipe", in: app)
+            let values = element("recipe-detail-values", in: app)
+            tap(link, "the recipe link", in: app) { values.waitForExistence(timeout: 10) }
+            XCTAssertFalse(values.label.isEmpty, "step 4: the recipe's values are read")
+
+            // "Brew from This Recipe" opens the brew form, prefilled.
+            let brew = element("recipe-detail-brew", in: app)
+            let save = element("brew-save", in: app)
+            tap(brew, "Brew from This Recipe", in: app) { save.waitForExistence(timeout: 10) }
+            // The brew form is a sheet with its own navigation stack: close it, then go Back.
+            let cancel = element("brew-cancel", in: app)
+            requireExists(cancel, "step 4: the brew sheet's Cancel", in: app, timeout: 5)
+            cancel.tap()
+            waitUntilGone(save)
+            backToViewer(app, from: "the recipe")
+        }
+
+        // Last: it removes the photo the steps above use.
+        XCTContext.runActivity(named: "step 5: deleting asks first, Cancel keeps the photo, confirming returns to the gallery and the grid updates") { _ in
+            let delete = element("viewer-delete", in: app)
+            XCTAssertTrue(scrollToMiddle(delete, in: app), "step 5: the delete button is not in view")
+            delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+            // Asking deletes nothing; Cancel keeps the photo.
+            let confirm = dialogButton("Delete Photo", in: app)
+            requireExists(confirm, "step 5: the confirmation", in: app, timeout: 5)
+            XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "step 5: asking deleted the photo")
+            let cancel = dialogButton("Cancel", in: app)
+            requireExists(cancel, "step 5: Cancel", in: app, timeout: 5)
+            cancel.tap()
+            waitUntilGone(confirm)
+            XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "step 5: Cancel deleted the photo")
+
+            // Confirm: the viewer closes, the gallery shows one photo fewer.
+            XCTAssertTrue(scrollToMiddle(delete, in: app), "step 5: the delete button is not in view the second time")
+            delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let again = dialogButton("Delete Photo", in: app)
+            requireExists(again, "step 5: the confirmation the second time", in: app, timeout: 5)
+            again.tap()
+            waitUntilGone(again)
+            waitUntilGone(element("gallery-viewer-photo", in: app))
+
+            let count = element("gallery-count", in: app)
+            requireExists(count, "step 5: the gallery after the delete", in: app)
+            let reached = expectation(for: NSPredicate(format: "value == '2'"), evaluatedWith: count)
+            if XCTWaiter().wait(for: [reached], timeout: 10) != .completed {
+                attachDiagnostics(app, "count after delete")
+                XCTFail("step 5: the count's value is '\(count.value as? String ?? "none")', expected 2")
+            }
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "gallery-photo").count, 2, "step 5: the grid shows two photos")
+        }
     }
 }
