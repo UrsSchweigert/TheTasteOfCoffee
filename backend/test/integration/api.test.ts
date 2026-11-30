@@ -177,8 +177,8 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
 
   it('position (M2-T77): returned as given (absent stays absent), set by create and PUT, a PUT without it removes it, 400 out of range', async () => {
     const sub = 'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2';
-    const made = ShelfEntrySchema.parse((await call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId }) })).body);
-    expect(made.values).not.toHaveProperty('position');
+    const made = ShelfEntrySchema.parse((await call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId, position: 2 }) })).body);
+    expect(made.values.position).toBe(2);
     const path = `/shelf/${made.shelf_entry_id}`;
     const set = await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, position: 0 }) });
     expect(ShelfEntrySchema.parse(set.body).values.position).toBe(0);
