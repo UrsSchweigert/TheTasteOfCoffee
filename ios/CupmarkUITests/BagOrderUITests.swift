@@ -122,6 +122,8 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
         secondTile.press(forDuration: 1.0)
         XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the long press did not make the bag the first one")
+        // The release of the press must not open the bag (wait for a push that would be late).
+        Thread.sleep(forTimeInterval: 2)
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the long press opened the bag")
         let afterPress = bagAddBrewOpensWith(app)
         XCTAssertTrue(afterPress.contains(second), "Add Brew opens with the long-pressed bag: \(afterPress) vs \(second)")
@@ -132,5 +134,22 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
         firstTile.tap()
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap did not open the bag")
+    }
+
+    /// A press held for 3 s on the second bag makes it first and never opens it, however long the
+    /// finger stays down.
+    @MainActor
+    func testALongHoldNeverOpensTheBag() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
+        let second = name(tiles.element(boundBy: 1).label)
+        let secondTile = tiles.element(boundBy: 1)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
+        secondTile.press(forDuration: 3.0)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "a long hold opened the bag")
+        XCTAssertTrue(waitFor("label BEGINSWITH %@", second, on: tiles.element(boundBy: 0), timeout: 15), "the long hold did not make the bag the first one")
     }
 }

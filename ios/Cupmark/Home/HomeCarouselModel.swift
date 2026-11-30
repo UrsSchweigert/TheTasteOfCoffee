@@ -39,10 +39,11 @@ final class HomeCarouselModel {
             if tilesPerPage < 1 {
                 tilesPerPage = 1
             }
+            alignToPage()
         }
     }
     /// The tile in view; the first tile of the selected page. Set by `select(page:)` and
-    /// `select(index:)`; the carousel does not swipe.
+    /// `select(index:)` and `update(bagIDs:)`; the carousel does not swipe.
     var selection: HomeCarouselItem? = .scan
 
     init(bagIDs: [UUID] = []) {
@@ -56,6 +57,7 @@ final class HomeCarouselModel {
     func update(bagIDs: [UUID]) {
         let updated = [HomeCarouselItem.scan] + bagIDs.map { HomeCarouselItem.bag($0) }
         guard updated != items else {
+            alignToPage()
             return
         }
         let previousIndex = selectedIndex
@@ -63,6 +65,14 @@ final class HomeCarouselModel {
         if let selection, !updated.contains(selection) {
             self.selection = updated[min(previousIndex, updated.count - 1)]
         }
+        alignToPage()
+    }
+
+    /// Keeps the selection on the first tile of a page that exists (after the tiles, their order
+    /// or the page size changed), so no bag is hidden between two pages and a shrunk shelf does
+    /// not stay on a page that is gone (with one page: the scan tile).
+    private func alignToPage() {
+        select(page: min(selectedPage, pageCount - 1))
     }
 
     // MARK: - Reading

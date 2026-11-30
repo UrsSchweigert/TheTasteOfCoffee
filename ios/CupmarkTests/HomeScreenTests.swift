@@ -187,10 +187,35 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.brewTargetBagID, ids[0])
     }
 
+    func testAShrunkShelfAndAReorderKeepTheSelectionOnAPageStart() {
+        let ids = (0..<3).map { _ in UUID() }
+        let model = HomeCarouselModel(bagIDs: ids + [UUID()])
+        model.tilesPerPage = 3
+        XCTAssertEqual(model.pageCount, 2)
+        model.goNext()
+        XCTAssertEqual(model.selectedPage, 1)
+        model.update(bagIDs: ids)
+        XCTAssertEqual(model.selection, .scan)
+        XCTAssertFalse(model.isPaged)
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew goes back to the default bag")
+
+        // [S, b1, b2, b3, b4] with two per page, on page 2 (starts at b2); b4 made the default.
+        let bags = (0..<4).map { _ in UUID() }
+        let reorder = HomeCarouselModel(bagIDs: bags)
+        reorder.tilesPerPage = 2
+        reorder.select(page: 1)
+        XCTAssertEqual(reorder.selection, .bag(bags[1]))
+        reorder.update(bagIDs: [bags[3], bags[0], bags[1], bags[2]])
+        XCTAssertEqual(reorder.selectedIndex % reorder.tilesPerPage, 0)
+        XCTAssertTrue(reorder.selectedPage < reorder.pageCount)
+    }
+
     func testTilesPerPageComesFromTheWidthAndIsAtLeastOne() {
         let phone = HomeSceneLayout(width: 393, screenHeight: 852)
-        XCTAssertGreaterThanOrEqual(phone.tilesPerPage, 1)
-        XCTAssertEqual(phone.tilesPerPage, max(1, Int(((phone.width - phone.leadingMargin) / (phone.bagWidth + phone.tileGap)).rounded(.down))))
+        // The width without the leading margin holds whole tiles with their gap: the last tile's own
+        // trailing gap counts, so a tile that only just fits is not counted.
+        XCTAssertEqual(phone.tilesPerPage, 3)
+        XCTAssertEqual(HomeSceneLayout(width: 375, screenHeight: 667).tilesPerPage, 3)
         XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 1)
     }
 }
@@ -818,14 +843,6 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertGreaterThan(layout.labelOrigin.y, 0)
         XCTAssertLessThanOrEqual(layout.labelOrigin.x + layout.labelSize.width, layout.bagWidth)
         XCTAssertLessThanOrEqual(layout.labelOrigin.y + layout.labelSize.height, layout.bagHeight)
-    }
-
-    /// The last tiles can be scrolled to the leading edge: the empty space after them is the width of
-    /// the scroll view without the margin, minus a tile and a gap.
-    func testTheTrailingSpaceLetsTheLastTileReachTheLeadingEdge() {
-        let layout = HomeSceneLayout(width: 393, screenHeight: 852)
-        XCTAssertEqual(layout.trailingSpace, layout.width - layout.leadingMargin - layout.bagWidth - layout.tileGap, accuracy: 0.001)
-        XCTAssertGreaterThan(layout.trailingSpace, 0)
     }
 
     /// Owner, M2-T59: the scan icon is at most about 40 % of the tile's width, and Dynamic Type scales it

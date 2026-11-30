@@ -16,8 +16,8 @@ final class HomeScreenUITests: XCTestCase {
     @MainActor
     private func requireShelf() -> XCUIApplication {
         // A page is as many tiles as fit on the screen (M2-T85), so the two seeded bags would fit on
-        // one page and show no arrows; one tile per page keeps the arrows and dots on this shelf.
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "1"])
+        // one page and show no arrows; two tiles per page (the scan tile and the first bag, then the second bag) keeps the arrows and dots on this shelf; tiles of another page are hidden from the accessibility tree.
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "2"])
         XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         return app
     }
@@ -71,6 +71,7 @@ final class HomeScreenUITests: XCTestCase {
         }
         let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
         XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "the arrows did not reach the last tile: \(pages.value as? String ?? "none")")
+        // Two pages: the last page shows the second bag only (the first one is on the page before).
         let last = bags.element(boundBy: total - 2)
         XCTAssertTrue(last.isHittable, "the last bag is in view")
         // At the leading side of the shelf (the margin before the first tile, the list's margin and a

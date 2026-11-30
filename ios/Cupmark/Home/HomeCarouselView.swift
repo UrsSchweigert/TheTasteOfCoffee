@@ -9,6 +9,22 @@ private struct CarouselRowWidthKey: PreferenceKey {
     }
 }
 
+/// The look and gestures of a bag tile (M2-T85): plain (no tint), a tap triggers the button, a long
+/// press (0.5 s) calls `onLongPress` and then never taps. `Button`'s own tap would also fire on the
+/// release of a long press; a primitive style decides itself, so there is no flag and no timer.
+private struct BagTileButtonStyle: PrimitiveButtonStyle {
+    let onLongPress: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .onTapGesture {
+                configuration.trigger()
+            }
+            .onLongPressGesture(minimumDuration: 0.5, perform: onLongPress)
+    }
+}
+
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -17,8 +33,8 @@ private struct CarouselRowWidthKey: PreferenceKey {
 ///   shadow under it), the shelf's front lip. The back and front layers stay where they are; the
 ///   tiles scroll between them. All sizes come from `HomeSceneLayout`, which reads the screen's
 ///   height, so the scene never takes more than a fifth of it.
-/// - The carousel does not swipe (owner decision, M2-T85: `scrollDisabled(true)`, which stops only
-///   the finger; paging through `scrollPosition(id:)` still works); the arrows move one page (a page is as many tiles as fit on the screen,
+/// - The carousel does not swipe (owner decision, M2-T85): the tiles are a row clipped to the
+///   scene and moved by pages, with no scroll view; the arrows move one page (a page is as many tiles as fit on the screen,
 ///   `HomeSceneLayout.tilesPerPage`; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
@@ -30,8 +46,8 @@ private struct CarouselRowWidthKey: PreferenceKey {
 /// - The default bag (M2-T78, ADR 0041; the drag was replaced by a long press, M2-T85): a long
 ///   press (0.5 s) on a bag that is not first makes it the default (the star) and moves it to the
 ///   first place (`onMakeDefault`, one store write). The tile is a `Button` (its action opens the
-///   bag through `onOpen`) with a simultaneous long press gesture, so the carousel's own scroll
-///   pan keeps working; a press that fired the long press does not also open the bag. No drag,
+///   bag through `onOpen`) in a `BagTileButtonStyle`, which tells a tap from a long press itself, so a
+///   press that fired the long press never also opens the bag. No drag,
 ///   no sorting by gesture, no system drag and drop, no context menu (ADR 0041). The same moves,
 ///   one place at a time, are the "Move up", "Move down" and "Make default bag" actions of each
 ///   bag, for VoiceOver and Full Keyboard Access, and the buttons of the bag screen
@@ -59,16 +75,11 @@ struct HomeCarouselView: View {
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
-    /// True from the moment a long press fired until the finger's release has been seen by the tiles'
-    /// button (which then does not open the bag); reset after a delay too (1.5 s: longer than a press that is held a little past the long press, which still ends in the button's action), so a flag that
-    /// stayed set can never block the next tap.
-    @State private var longPressFired = false
-    /// Bumped on every long press; the delayed reset only clears the flag of its own press.
-    @State private var longPressCount = 0
     /// Counts the long presses that made a bag the default, for the haptic.
     @State private var madeDefaultCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
@@ -78,16 +89,16 @@ struct HomeCarouselView: View {
     /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
     private static let scoreSize: CGFloat = 11
 
-    /// UI tests only: the launch argument `-CupmarkTilesPerPage 1`  makes a
-    /// page one tile, so the few seeded bags still need the arrows and show the dots.
-    private static var tilesPerPageOverride: Int? {
+    /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
+    /// page two tiles, so the few seeded bags still need the arrows and show the dots.
+    private static let tilesPerPageOverride: Int? = {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-CupmarkTilesPerPage"), index + 1 < arguments.count,
               let value = Int(arguments[index + 1]), value > 0 else {
             return nil
         }
         return value
-    }
+    }()
 
     /// The scene's sizes: the measured width of the row and the height of the screen.
     private var layout: HomeSceneLayout {
@@ -150,41 +161,35 @@ struct HomeCarouselView: View {
 
     // MARK: - Tiles
 
-    /// Every tile can be swiped to the leading edge, the last ones too: after the last tile there
-    /// is empty space (`HomeSceneLayout.trailingSpace`), so the view aligned scrolling (and
-    /// `scrollPosition(id:)`, which reports the leading tile) reaches each tile, and the
-    /// selection, the dots and "Add Brew" agree with what is seen.
+    /// The tiles stand in one row, clipped to the scene's width, and the row is moved by whole
+    /// pages (`model.selectedIndex` tiles to the leading side): there is no scroll view, because the
+    /// carousel does not swipe (M2-T85) and paging a disabled scroll view could not be verified. The
+    /// selection, the dots and "Add Brew" agree with what is seen. A tile that is not on the shown
+    /// page is hidden from VoiceOver, so its focus cannot land on a clipped tile; the page dots and
+    /// the arrows page.
     private var tiles: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: layout.tileGap) {
-                HStack(alignment: .bottom, spacing: layout.tileGap) {
-                    ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
-                        tile(item)
-                            .id(item)
-                            // An earlier tile is drawn over the next one's shadow, which reaches
-                            // a little to the left of its bag.
-                            .zIndex(Double(model.items.count - index))
-                    }
-                }
-                .scrollTargetLayout()
-                Color.clear
-                    .frame(width: layout.trailingSpace, height: 1)
-                    .accessibilityHidden(true)
+        let step = layout.bagWidth + layout.tileGap
+        let shown = model.selectedIndex ..< model.selectedIndex + model.tilesPerPage
+        let direction: CGFloat = layoutDirection == .rightToLeft ? 1 : -1
+        return HStack(alignment: .bottom, spacing: layout.tileGap) {
+            ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
+                tile(item)
+                    .accessibilityHidden(!shown.contains(index))
+                    // An earlier tile is drawn over the next one's shadow, which reaches
+                    // a little to the left of its bag.
+                    .zIndex(Double(model.items.count - index))
             }
-            // The content is pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0): a
-            // scroll view centres content that is shorter than itself, which would sink every bag
-            // behind the front lip of the shelf.
-            .frame(height: layout.height, alignment: .top)
         }
-        .contentMargins(.leading, layout.leadingMargin, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $model.selection)
-        // No swiping on the shelf (owner, M2-T85): the arrows page it, and a long press on a tile
-        // cannot clash with a scroll. Only the finger is off; the arrows' paging still scrolls.
-        .scrollDisabled(true)
+        // Pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0), so no bag sinks behind the
+        // front lip of the shelf.
+        .padding(.leading, layout.leadingMargin)
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .offset(x: direction * CGFloat(model.selectedIndex) * step)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.selectedIndex)
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .clipped()
         // A tick when a long press made a bag the default.
         .sensoryFeedback(.impact, trigger: madeDefaultCount)
-        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
     @ViewBuilder
@@ -211,12 +216,11 @@ struct HomeCarouselView: View {
             let isDefault = place.isFirst
             let canMoveUp = place.canMoveUp
             let canMoveDown = place.canMoveDown
-            // A plain button that opens the bag through the root path (`ShelfScreen.onOpen`), so a
-            // long press can be told apart from a tap: with a `NavigationLink` the link fires on the
-            // release of a long press as well. The long press is simultaneous, so the carousel's own
-            // scroll pan keeps working (the carousel does not swipe, M2-T85).
+            // A button (VoiceOver and keyboard access) in a style that tells a tap from a long press
+            // itself (`BagTileButtonStyle`): after a recognised long press it never taps, however
+            // long the finger stays down, so the bag opens only on a tap.
             Button {
-                openOrSkip(id)
+                onOpen(id)
             } label: {
                 bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
                     .overlay(alignment: .topTrailing) {
@@ -226,12 +230,9 @@ struct HomeCarouselView: View {
                     }
                     .minimumTapTarget()
             }
-            .buttonStyle(.plain)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.5).onEnded { _ in
-                    longPressEnded(on: id, isDefault: isDefault)
-                }
-            )
+            .buttonStyle(BagTileButtonStyle {
+                longPressEnded(on: id, isDefault: isDefault)
+            })
             // Last, so they label the tile (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
@@ -247,31 +248,13 @@ struct HomeCarouselView: View {
 
     // MARK: - The default bag
 
-    /// The long press fired (0.5 s, finger still down): the bag becomes the default. The first bag
-    /// stays as it is. The flag stops the button's action, which runs on the release.
+    /// The long press fired (0.5 s, finger still down): the bag becomes the default, with a haptic.
+    /// The first bag stays as it is.
     private func longPressEnded(on id: UUID, isDefault: Bool) {
-        longPressFired = true
-        longPressCount += 1
-        let press = longPressCount
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if longPressCount == press {
-                longPressFired = false
-            }
-        }
         if !isDefault {
             madeDefaultCount += 1
             onMakeDefault(id)
         }
-    }
-
-    /// The button's action: a tap opens the bag; the release of a long press does not.
-    private func openOrSkip(_ id: UUID) {
-        if longPressFired {
-            longPressFired = false
-            return
-        }
-        onOpen(id)
     }
 
     /// "Make default bag", "Move up" and "Move down" for one bag: its accessibility actions.

@@ -2164,7 +2164,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(carousel, /\.lineLimit\(score == nil \? 4 : 2\)/);
   assert.match(carousel, /\.minimumScaleFactor\(score == nil \? 0\.7 : 0\.6\)/);
   assert.match(carousel, /HomeBagScore\.text/);
-  assert.match(carousel, /\.frame\(height: layout\.height, alignment: \.top\)/);
+  assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
@@ -2909,8 +2909,11 @@ test('the bag screen offers Move up and Move down through the move path of the s
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
   assert.doesNotMatch(carousel, /\.contextMenu\b/, 'no long-press menu on the tiles: unreliable next to the drag (ADR 0041)');
-  assert.match(carousel, /\.simultaneousGesture\(\s*LongPressGesture\(minimumDuration: 0\.5\)/, 'a long press, simultaneous: a plain .gesture on the tiles stopped the carousel swipe (macOS run, HomeScreenUITests)');
-  assert.match(carousel, /\.scrollDisabled\(true\)/, 'no swiping on the shelf (owner, M2-T85): the arrows page it');
+  assert.match(carousel, /struct BagTileButtonStyle: PrimitiveButtonStyle/, 'the style tells a tap from a long press itself');
+  assert.match(carousel, /\.onLongPressGesture\(minimumDuration: 0\.5/, 'a long press of 0.5 s');
+  assert.doesNotMatch(carousel, /longPressFired|simultaneousGesture|ScrollView|scrollPosition|scrollTargetBehavior/, 'no flag, no timer, no scroll view (M2-T85)');
+  assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
+  assert.match(carousel, /\.accessibilityHidden\(!shown\.contains\(index\)\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /isEnabled: model\.canGoPrevious/);
   assert.match(carousel, /isEnabled: model\.canGoNext/);
   assert.match(carousel, /model\.tilesPerPage = /, 'a page is as many tiles as fit (HomeSceneLayout.tilesPerPage)');

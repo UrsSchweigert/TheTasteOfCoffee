@@ -109,9 +109,6 @@ struct HomeSceneLayout: Equatable, Sendable {
         return max(1, Int(((width - leadingMargin) / step).rounded(.down)))
     }
 
-    /// Empty space after the last tile, so each tile, the last ones too, can be scrolled to the
-    /// leading edge: the scroll view's width without the leading margin, minus a tile and a gap.
-    var trailingSpace: CGFloat { max(0, width - leadingMargin - bagWidth - tileGap) }
 
     /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
     static let scanIconMaxFraction: CGFloat = 0.40
