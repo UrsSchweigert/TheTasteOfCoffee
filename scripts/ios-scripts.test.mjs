@@ -2102,7 +2102,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 4/);
   // The bags and the photo tiles are value links inside a horizontal scroll view (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
-  assert.match(masked(`${dir}/HomeCarouselView.swift`), /NavigationLink\(value: ShelfEntryRoute\(localID: id\)\)/);
+  assert.match(masked(`${dir}/HomeCarouselView.swift`), /onOpen\(id\)/);
+  assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
   assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
@@ -2163,7 +2164,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(carousel, /\.lineLimit\(score == nil \? 4 : 2\)/);
   assert.match(carousel, /\.minimumScaleFactor\(score == nil \? 0\.7 : 0\.6\)/);
   assert.match(carousel, /HomeBagScore\.text/);
-  assert.match(carousel, /\.frame\(height: layout\.height, alignment: \.top\)/);
+  assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
@@ -2908,11 +2909,24 @@ test('the bag screen offers Move up and Move down through the move path of the s
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
   assert.doesNotMatch(carousel, /\.contextMenu\b/, 'no long-press menu on the tiles: unreliable next to the drag (ADR 0041)');
-  assert.match(carousel, /LongPressGesture\(minimumDuration: 0\.35, maximumDistance: 8\)/, 'the in-carousel reorder gesture');
-  assert.match(carousel, /\.sequenced\(before: DragGesture\(/, 'long press, then drag');
-  assert.match(carousel, /\.scrollDisabled\(drag != nil\)/, 'no scroll while a bag is lifted');
-  assert.match(carousel, /\.simultaneousGesture\(reorderGesture\(for: id\)\)/, 'simultaneous: a plain .gesture on the tiles stopped the carousel swipe (macOS run, HomeScreenUITests)');
+  assert.match(carousel, /struct BagTileButtonStyle: PrimitiveButtonStyle/, 'the style tells a tap from a long press itself');
+  assert.match(carousel, /\.onLongPressGesture\(minimumDuration: 0\.5/, 'a long press of 0.5 s');
+  assert.doesNotMatch(carousel, /longPressFired|simultaneousGesture|ScrollView|scrollPosition|scrollTargetBehavior/, 'no flag, no timer, no scroll view (M2-T85)');
+  assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
+  assert.match(carousel, /\.accessibilityHidden\(!shown\.contains\(index\)\)/, 'tiles of another page are hidden from VoiceOver');
+  assert.match(carousel, /isEnabled: model\.canGoPrevious/);
+  assert.match(carousel, /isEnabled: model\.canGoNext/);
+  assert.match(carousel, /model\.tilesPerPage = /, 'a page is as many tiles as fit (HomeSceneLayout.tilesPerPage)');
+  assert.match(carousel, /model\.pageCount/, 'the page value counts pages');
+  assert.match(carousel, /onMakeDefault\(id\)/, 'the long press makes the bag the default');
+  assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
+  assert.doesNotMatch(carousel, /NavigationLink/, 'a link would fire on the release of a long press');
+  assert.doesNotMatch(carousel, /DragGesture|\.sequenced\(|GestureState|onDrop/, 'no drag, no sorting by gesture (M2-T85)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
+  assert.ok(!existsSync(join(repoRoot, 'ios/Cupmark/Home/BagReorder.swift')), 'the drag arithmetic is gone');
+  assert.match(carousel, /homeBagMakeDefault/, 'Make default bag is an accessibility action');
+  assert.match(carousel, /homeBagMoveUp/);
+  assert.match(carousel, /homeBagMoveDown/);
   assert.match(carousel, /\.accessibilityActions \{\s*moveButtons\(id/, 'Move up and Move down stay as accessibility actions');
 });
 

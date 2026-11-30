@@ -257,6 +257,23 @@ final class ShelfOrderTests: XCTestCase {
 
     // MARK: - The default bag for Add Brew
 
+    func testMakeDefaultMovesTheBagToTheFirstPlaceAndTheOthersWriteNothing() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1, 2], in: store)
+        let model = ShelfModel(store: store)
+        model.reload()
+
+        XCTAssertEqual(model.makeDefault(e[2].localID), .moved)
+        model.reload()
+        XCTAssertEqual(model.sceneRows.map(\.id), [e[2], e[0], e[1]].map(\.localID))
+        XCTAssertEqual(model.defaultBagID, e[2].localID)
+
+        XCTAssertEqual(model.makeDefault(e[2].localID), .nothingToMove, "already first")
+        XCTAssertEqual(model.makeDefault(UUID()), .nothingToMove, "unknown bag")
+        model.reload()
+        XCTAssertEqual(model.sceneRows.map(\.id), [e[2], e[0], e[1]].map(\.localID))
+    }
+
     func testTheDefaultBagIsTheFirstOfTheOrderAndTheListKeepsItsOwnOrder() throws {
         let store = try AccountStore.inMemory()
         let e = try shelf([1, 0, nil], in: store)

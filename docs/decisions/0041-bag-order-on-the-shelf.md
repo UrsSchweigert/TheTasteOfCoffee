@@ -14,7 +14,7 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - A finished bag (ADR 0038) leaves the order: its position is removed. When it is put back it joins at the end.
 - A move rewrites the positions of the current bags as 0, 1, 2 ... in one store write, so two devices rarely collide; with a conflict the existing last-write-wins rule of the sync applies per entry, and a duplicate or gap is repaired by sorting on (position, creation time, id) when reading.
 - The order does not change the shelf section list; it only drives the carousel and the default bag.
-- The controls are drag and drop plus "Move up" and "Move down" accessibility actions (no drag-only control).
+- (Superseded by M2-T85, see the last section: no drag.) The controls are drag and drop plus "Move up" and "Move down" accessibility actions (no drag-only control).
 
 ## Alternatives
 - Local order only: no contract change, but the order is lost on a new device. Rejected, a bag order is cheap to sync.
@@ -42,6 +42,10 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - The bag screen's "Move up" / "Move down" buttons (a section "Order on the shelf" on a stored, current bag with another current bag) were added after the macOS job showed that the long-press context menu of a bag tile cannot be relied on; they are the reliable way, and the long-press menu and drag and drop stay as extras (lead, ADR 0014; no cloud cost).
 - The long-press context menu of a bag tile was dropped after three macOS runs showed it unreliable next to the drag gesture; the tiles keep drag and drop and the "Move up" / "Move down" accessibility actions, and the bag screen's buttons are the visible path for touch (lead, ADR 0014; no cloud cost).
 
-## Drag gesture note (2026-11-30, M2-T78)
+## Drag gesture note (2026-11-30, M2-T78; superseded by M2-T85, see the last section)
 
 - System drag and drop replaced by an in-carousel gesture: on the owner's device a long press on a bag tile lifted the whole shelf list row (the tile sits inside a `List` row, so the UIKit list cell became the drag source, and the order could not be changed). The tiles no longer use `draggable` or `dropDestination`; a long press (0.35 s) followed by a drag lifts the bag, the bags it passes make room, and lifting the finger commits one move through the same store path as "Move up" / "Move down" (lead, ADR 0014; no cloud cost). The arithmetic is `BagReorder`, unit tested. The accessibility actions and the bag screen's buttons are unchanged.
+
+## Long press replaces the drag (2026-11-30, M2-T85)
+
+- The in-carousel drag (long press, then drag, M2-T78) did not work on the owner's device after three attempts (system drag and drop, the context menu, the in-carousel gesture). Owner decision, after device tests: no drag and no sorting by gesture. A long press (0.5 s) on a bag tile makes that bag the default (the star) and moves it to the first place, through the same store path as "Move up" (`ShelfModel.makeDefault`, `moveShelfEntry(_:to: 0)`); on the bag that is first it does nothing. The tile is a `Button` (opens the bag through the root path) with a button style that tells a tap from a long press itself, so a long press never also opens the bag. The carousel no longer swipes either: its tiles are a row clipped to the scene and moved by pages with the arrows, and the arrows and dots work in pages of the tiles that fit on the screen. "Move up", "Move down" and the new "Make default bag" stay as accessibility actions, and the bag screen's buttons are unchanged (lead, ADR 0014; no cloud cost). `BagReorder` and its tests are removed.
