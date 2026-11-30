@@ -11,7 +11,7 @@ enum HomeCarouselItem: Hashable, Identifiable, Sendable {
     var id: HomeCarouselItem { self }
 }
 
-/// One page dot: the item's index and whether it is the selected one.
+/// One page dot: the page's index and whether it is the selected one.
 struct HomeCarouselDot: Equatable, Identifiable, Sendable {
     let index: Int
     let isSelected: Bool
@@ -19,7 +19,7 @@ struct HomeCarouselDot: Equatable, Identifiable, Sendable {
     var id: Int { index }
 }
 
-/// The state of the shelf carousel: its tiles, the selected one, and what the arrows, the page
+/// The state of the shelf carousel: its tiles in pages, the selected one, and what the arrows, the page
 /// dots and VoiceOver's adjustable action do. Pure state, no UI, so it is tested without a view.
 ///
 /// The selection is the tile the user last scrolled to; "Add Brew" brews on the selected bag, or
@@ -32,7 +32,17 @@ final class HomeCarouselModel {
     static let maxDots = 7
 
     private(set) var items: [HomeCarouselItem] = [.scan]
-    /// The tile in view; set by the scroll view and by `select(_:)`.
+    /// How many tiles fit on the screen at once (`HomeSceneLayout.tilesPerPage`, set by the view;
+    /// the scan tile counts as one): a page is that many tiles (M2-T85). At least 1.
+    var tilesPerPage: Int = 1 {
+        didSet {
+            if tilesPerPage < 1 {
+                tilesPerPage = 1
+            }
+        }
+    }
+    /// The tile in view; the first tile of the selected page. Set by `select(page:)` and
+    /// `select(index:)`; the carousel does not swipe.
     var selection: HomeCarouselItem? = .scan
 
     init(bagIDs: [UUID] = []) {
@@ -58,8 +68,10 @@ final class HomeCarouselModel {
     // MARK: - Reading
 
     var count: Int { items.count }
-    /// There is more than the scan tile: the arrows and the dots are offered.
-    var isPaged: Bool { items.count > 1 }
+    /// The number of pages: the tiles in groups of `tilesPerPage`.
+    var pageCount: Int { (items.count + tilesPerPage - 1) / tilesPerPage }
+    /// There is more than one page: the arrows and the dots are offered.
+    var isPaged: Bool { pageCount > 1 }
 
     /// The selected tile's index, 0 for the scan tile.
     var selectedIndex: Int {
@@ -69,11 +81,15 @@ final class HomeCarouselModel {
         return index
     }
 
-    var canGoPrevious: Bool { selectedIndex > 0 }
-    var canGoNext: Bool { selectedIndex < items.count - 1 }
+    /// The page the selected tile is on, 0 for the first page.
+    var selectedPage: Int { selectedIndex / tilesPerPage }
+
+    var canGoPrevious: Bool { selectedPage > 0 }
+    var canGoNext: Bool { selectedPage < pageCount - 1 }
 
     /// The bag "Add Brew" is for: the selected bag, else the default bag (the first bag of the
-    /// scene, M2-T78), nil without bags.
+    /// scene, M2-T78), nil without bags. A selected page starts with its first tile: the scan
+    /// tile on the first page (the default bag), else a bag.
     var brewTargetBagID: UUID? {
         if let selection, case .bag(let id) = selection {
             return id
@@ -86,14 +102,14 @@ final class HomeCarouselModel {
         return nil
     }
 
-    /// The dots to draw: one per tile, or at most `maxDots` around the selection.
+    /// The dots to draw: one per page, or at most `maxDots` around the selected page.
     var dots: [HomeCarouselDot] {
-        let total = items.count
+        let total = pageCount
         guard total > 1 else {
             return []
         }
         let shown = min(total, Self.maxDots)
-        let selected = selectedIndex
+        let selected = selectedPage
         var first = selected - shown / 2
         first = max(0, min(first, total - shown))
         return (first..<(first + shown)).map { index in
@@ -103,12 +119,22 @@ final class HomeCarouselModel {
 
     // MARK: - Moving
 
+    /// One page back: the first tile of the previous page.
     func goPrevious() {
-        select(index: selectedIndex - 1)
+        select(page: selectedPage - 1)
     }
 
+    /// One page on: the first tile of the next page.
     func goNext() {
-        select(index: selectedIndex + 1)
+        select(page: selectedPage + 1)
+    }
+
+    /// Selects the first tile of `page`; a page outside the pages changes nothing.
+    func select(page: Int) {
+        guard page >= 0, page < pageCount else {
+            return
+        }
+        select(index: page * tilesPerPage)
     }
 
     /// Selects the tile at `index`; an index outside the tiles changes nothing.

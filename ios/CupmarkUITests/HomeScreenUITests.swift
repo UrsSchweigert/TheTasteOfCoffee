@@ -43,10 +43,11 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-bag-tile"].firstMatch.exists, "a bag tile is there after the scan tile")
     }
 
-    /// Swiping reaches every tile, the last ones too: the page value follows what is seen, and
-    /// the last bag ends at the leading side of the carousel instead of being stuck at the right.
+    /// The next arrow reaches every tile, the last ones too (the carousel does not swipe, M2-T85):
+    /// the page value follows what is seen, and the last bag ends at the leading side of the
+    /// carousel instead of being stuck at the right.
     @MainActor
-    func testSwipingReachesTheLastBagAndThePageValueFollows() throws {
+    func testTheNextArrowReachesTheLastBagAndThePageValueFollows() throws {
         let app = requireShelf()
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10))
@@ -60,11 +61,14 @@ final class HomeScreenUITests: XCTestCase {
             if (pages.value as? String ?? "") == "\(total) of \(total)" {
                 break
             }
-            // The carousel itself, not a tile that may already have scrolled out of view.
-            app.scrollViews.containing(.button, identifier: "home-bag-tile").firstMatch.swipeLeft()
+            let next = app.buttons["home-carousel-next"]
+            XCTAssertTrue(next.isEnabled, "the next arrow stops before the last page: \(pages.value as? String ?? "none")")
+            next.tap()
+            let moved = expectation(for: NSPredicate(format: "value != %@", pages.value as? String ?? ""), evaluatedWith: pages)
+            XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 10), .completed, "the next arrow did not move the page")
         }
         let reached = expectation(for: NSPredicate(format: "value == %@", "\(total) of \(total)"), evaluatedWith: pages)
-        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "swiping did not reach the last tile: \(pages.value as? String ?? "none")")
+        XCTAssertEqual(XCTWaiter().wait(for: [reached], timeout: 10), .completed, "the arrows did not reach the last tile: \(pages.value as? String ?? "none")")
         let last = bags.element(boundBy: total - 2)
         XCTAssertTrue(last.isHittable, "the last bag is in view")
         // At the leading side of the shelf (the margin before the first tile, the list's margin and a

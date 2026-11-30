@@ -592,6 +592,7 @@ enum L10n {
     static var homeBagTileDefaultHint: LocalizedStringKey { "home.bag_tile.default_hint" }
     static var homeBagMoveUp: LocalizedStringKey { "home.bag_tile.move_up" }
     static var homeBagMoveDown: LocalizedStringKey { "home.bag_tile.move_down" }
+    static var homeBagMakeDefault: LocalizedStringKey { "home.bag_tile.make_default" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }

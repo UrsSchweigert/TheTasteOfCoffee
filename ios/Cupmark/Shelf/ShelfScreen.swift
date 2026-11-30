@@ -155,7 +155,10 @@ struct ShelfScreen: View {
                     onScan: { isScanning = true },
                     // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
                     onMove: { id, offset in _ = model.moveBag(id, by: offset) },
-                    onDrop: { dragged, target in _ = model.moveBag(dragged, to: target) }
+                    // A long press on a bag (M2-T85): the default bag, first in the order.
+                    onMakeDefault: { id in _ = model.makeDefault(id) },
+                    // The tile is a button; the entry route is registered at the stack root.
+                    onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) }
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }

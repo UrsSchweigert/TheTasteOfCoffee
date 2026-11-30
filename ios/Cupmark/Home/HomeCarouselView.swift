@@ -9,13 +9,6 @@ private struct CarouselRowWidthKey: PreferenceKey {
     }
 }
 
-/// What a bag drag holds while the finger is down: the lifted bag and how far the finger has moved
-/// sideways since the lift (screen points, right is positive).
-private struct BagDrag: Equatable {
-    let id: UUID
-    let dx: CGFloat
-}
-
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -24,8 +17,9 @@ private struct BagDrag: Equatable {
 ///   shadow under it), the shelf's front lip. The back and front layers stay where they are; the
 ///   tiles scroll between them. All sizes come from `HomeSceneLayout`, which reads the screen's
 ///   height, so the scene never takes more than a fifth of it.
-/// - Swipe scrolls and snaps to a tile (`scrollTargetBehavior(.viewAligned)`); the arrows move one
-///   tile; neither is required. For VoiceOver the page dots are one adjustable element
+/// - The carousel does not swipe (owner decision, M2-T85: `scrollDisabled(true)`, which stops only
+///   the finger; paging through `scrollPosition(id:)` still works); the arrows move one page (a page is as many tiles as fit on the screen,
+///   `HomeSceneLayout.tilesPerPage`; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
 /// - Reduce Motion: the arrows and the adjustable action change the page without animation.
@@ -33,16 +27,16 @@ private struct BagDrag: Equatable {
 ///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
-/// - The order of the bags (M2-T78, ADR 0041): a long press (0.35 s) lifts a bag, which then
-///   follows the finger sideways while the bags between make room; lifting the finger puts it at
-///   the place it is over (`BagReorder` holds the arithmetic; one store write through `onDrop`).
-///   The scroll is off while a bag is lifted. This is a gesture of the carousel itself: the
-///   system drag and drop (`draggable`, `dropDestination`) is not used, because on a tile inside a
-///   `List` row the list cell became the drag source and lifted the whole row. The same moves, one
-///   place at a time, are the "Move up" and "Move down" actions of each bag, for VoiceOver and Full
-///   Keyboard Access, and the buttons of the bag screen (`ShelfEntryEditorScreen`), so no move
-///   needs a drag. No context menu (ADR 0041). The first bag is the default for Add Brew: it
-///   carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
+/// - The default bag (M2-T78, ADR 0041; the drag was replaced by a long press, M2-T85): a long
+///   press (0.5 s) on a bag that is not first makes it the default (the star) and moves it to the
+///   first place (`onMakeDefault`, one store write). The tile is a `Button` (its action opens the
+///   bag through `onOpen`) with a simultaneous long press gesture, so the carousel's own scroll
+///   pan keeps working; a press that fired the long press does not also open the bag. No drag,
+///   no sorting by gesture, no system drag and drop, no context menu (ADR 0041). The same moves,
+///   one place at a time, are the "Move up", "Move down" and "Make default bag" actions of each
+///   bag, for VoiceOver and Full Keyboard Access, and the buttons of the bag screen
+///   (`ShelfEntryEditorScreen`). The first bag is the default for Add Brew: it carries a small
+///   mark, and its VoiceOver hint says so. `rows` come in that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
 /// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
@@ -58,17 +52,23 @@ struct HomeCarouselView: View {
     let onScan: () -> Void
     /// Moves the bag one place earlier (-1) or later (+1).
     let onMove: (UUID, Int) -> Void
-    /// Moves the lifted bag (first) to the place of the bag it was dropped over (second).
-    let onDrop: (UUID, UUID) -> Void
+    /// Makes the bag the default (the first one): a long press on it, or its accessibility action.
+    let onMakeDefault: (UUID) -> Void
+    /// Opens the bag's screen (the tap on its tile).
+    let onOpen: (UUID) -> Void
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
-    /// The lifted bag and its sideways movement; back to nil when the finger lifts or the gesture
-    /// is cancelled.
-    @GestureState private var drag: BagDrag? = nil
+    /// True from the moment a long press fired until the finger's release has been seen by the tiles'
+    /// button (which then does not open the bag); reset after a delay too (1.5 s: longer than a press that is held a little past the long press, which still ends in the button's action), so a flag that
+    /// stayed set can never block the next tap.
+    @State private var longPressFired = false
+    /// Bumped on every long press; the delayed reset only clears the flag of its own press.
+    @State private var longPressCount = 0
+    /// Counts the long presses that made a bag the default, for the haptic.
+    @State private var madeDefaultCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
@@ -102,6 +102,10 @@ struct HomeCarouselView: View {
             .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
+        // A page is as many tiles as fit on the screen (M2-T85).
+        .onChange(of: layout.tilesPerPage, initial: true) { _, perPage in
+            model.tilesPerPage = perPage
+        }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate
             // (a Task would delay it by a frame).
@@ -145,15 +149,10 @@ struct HomeCarouselView: View {
                 HStack(alignment: .bottom, spacing: layout.tileGap) {
                     ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                         tile(item)
-                            // The lifted bag follows the finger, a little larger; the bags it
-                            // passes move one step aside.
-                            .scaleEffect(isLifted(item) ? 1.05 : 1, anchor: .bottom)
-                            .offset(x: reorderOffset(of: item))
-                            .animation(isLifted(item) || reduceMotion ? nil : .easeOut(duration: 0.15), value: reorderOffset(of: item))
                             .id(item)
                             // An earlier tile is drawn over the next one's shadow, which reaches
-                            // a little to the left of its bag; the lifted one is over all.
-                            .zIndex(isLifted(item) ? Double(model.items.count + 1) : Double(model.items.count - index))
+                            // a little to the left of its bag.
+                            .zIndex(Double(model.items.count - index))
                     }
                 }
                 .scrollTargetLayout()
@@ -169,10 +168,11 @@ struct HomeCarouselView: View {
         .contentMargins(.leading, layout.leadingMargin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $model.selection)
-        .scrollDisabled(drag != nil)
-        // A tick when a bag is lifted and when it is put down, and one for each place it passes.
-        .sensoryFeedback(.impact, trigger: drag?.id)
-        .sensoryFeedback(.selection, trigger: liftedTarget)
+        // No swiping on the shelf (owner, M2-T85): the arrows page it, and a long press on a tile
+        // cannot clash with a scroll. Only the finger is off; the arrows' paging still scrolls.
+        .scrollDisabled(true)
+        // A tick when a long press made a bag the default.
+        .sensoryFeedback(.impact, trigger: madeDefaultCount)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
 
@@ -200,9 +200,13 @@ struct HomeCarouselView: View {
             let isDefault = place.isFirst
             let canMoveUp = place.canMoveUp
             let canMoveDown = place.canMoveDown
-            // A value link to the entry screen (registered at the stack root in `ShelfScreen`),
-            // plain so it takes no tint and no chevron.
-            NavigationLink(value: ShelfEntryRoute(localID: id)) {
+            // A plain button that opens the bag through the root path (`ShelfScreen.onOpen`), so a
+            // long press can be told apart from a tap: with a `NavigationLink` the link fires on the
+            // release of a long press as well. The long press is simultaneous, so the carousel's own
+            // scroll pan keeps working (the carousel does not swipe, M2-T85).
+            Button {
+                openOrSkip(id)
+            } label: {
                 bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
@@ -212,17 +216,17 @@ struct HomeCarouselView: View {
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            // Long press, then drag: lifts the bag (a quick tap still opens it). Simultaneous, so the
-            // carousel's own scroll pan keeps working (the macOS run showed a plain `.gesture` on the
-            // tiles stopped the swipe); the link is off while a bag is lifted.
-            .simultaneousGesture(reorderGesture(for: id))
-            .disabled(drag != nil)
-            // Last, so they label the tile with its drag (the identifier stays).
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    longPressEnded(on: id, isDefault: isDefault)
+                }
+            )
+            // Last, so they label the tile (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
             .accessibilityActions {
-                moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown)
+                moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown, canMakeDefault: !isDefault)
             }
             .background(alignment: .topLeading) {
                 shadow
@@ -230,78 +234,49 @@ struct HomeCarouselView: View {
         }
     }
 
-    // MARK: - Reordering
+    // MARK: - The default bag
 
-    /// Left to right: the width of a tile plus the gap, the distance between two places.
-    private var reorderStep: CGFloat {
-        layout.bagWidth + layout.tileGap
-    }
-
-    private var isRightToLeft: Bool {
-        layoutDirection == .rightToLeft
-    }
-
-    private var bagIDs: [UUID] {
-        rows.map(\.id)
-    }
-
-    private func isLifted(_ item: HomeCarouselItem) -> Bool {
-        if case .bag(let id) = item {
-            return drag?.id == id
-        }
-        return false
-    }
-
-    /// The place the lifted bag is over now, nil when no bag is lifted.
-    private var liftedTarget: Int? {
-        guard let drag, let from = bagIDs.firstIndex(of: drag.id) else {
-            return nil
-        }
-        return BagReorder.targetIndex(from: from, count: bagIDs.count, translation: drag.dx, step: reorderStep, isRightToLeft: isRightToLeft)
-    }
-
-    /// How far a tile is moved sideways now: the lifted bag by the finger's movement (held to the
-    /// shelf), the bags it passes by one step; the others not at all.
-    private func reorderOffset(of item: HomeCarouselItem) -> CGFloat {
-        guard let drag, case .bag(let id) = item, let from = bagIDs.firstIndex(of: drag.id),
-              let index = bagIDs.firstIndex(of: id), let target = liftedTarget else {
-            return 0
-        }
-        if id == drag.id {
-            return BagReorder.clampedTranslation(drag.dx, from: from, count: bagIDs.count, step: reorderStep, isRightToLeft: isRightToLeft)
-        }
-        return BagReorder.shift(forIndex: index, dragged: from, target: target, step: reorderStep, isRightToLeft: isRightToLeft)
-    }
-
-    /// Long press (0.35 s), then drag. The drag is measured on the screen, because the tile moves
-    /// with the finger. On the end the bag is moved to the place it is over; a cancelled gesture
-    /// stores nothing.
-    private func reorderGesture(for id: UUID) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35, maximumDistance: 8)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .updating($drag) { value, state, _ in
-                switch value {
-                case .second(true, let dragValue):
-                    state = BagDrag(id: id, dx: dragValue?.translation.width ?? 0)
-                default:
-                    break
-                }
+    /// The long press fired (0.5 s, finger still down): the bag becomes the default. The first bag
+    /// stays as it is. The flag stops the button's action, which runs on the release.
+    private func longPressEnded(on id: UUID, isDefault: Bool) {
+        longPressFired = true
+        longPressCount += 1
+        let press = longPressCount
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if longPressCount == press {
+                longPressFired = false
             }
-            .onEnded { value in
-                guard case .second(true, let dragValue?) = value,
-                      let from = bagIDs.firstIndex(of: id) else {
-                    return
-                }
-                let target = BagReorder.targetIndex(from: from, count: bagIDs.count, translation: dragValue.translation.width, step: reorderStep, isRightToLeft: isRightToLeft)
-                if target != from {
-                    onDrop(id, bagIDs[target])
-                }
-            }
+        }
+        if !isDefault {
+            madeDefaultCount += 1
+            onMakeDefault(id)
+        }
     }
 
-    /// "Move up" and "Move down" for one bag: its accessibility actions.
+    /// The button's action: a tap opens the bag; the release of a long press does not.
+    private func openOrSkip(_ id: UUID) {
+        if longPressFired {
+            longPressFired = false
+            return
+        }
+        onOpen(id)
+    }
+
+    /// "Make default bag", "Move up" and "Move down" for one bag: its accessibility actions.
     @ViewBuilder
-    private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool) -> some View {
+    private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool, canMakeDefault: Bool) -> some View {
+        if canMakeDefault {
+            Button {
+                onMakeDefault(id)
+            } label: {
+                Label {
+                    Text(L10n.homeBagMakeDefault)
+                } icon: {
+                    Image(systemName: "arrow.backward.to.line")
+                }
+            }
+        }
         if canMoveUp {
             Button {
                 onMove(id, -1)
@@ -483,7 +458,7 @@ struct HomeCarouselView: View {
         // One element that VoiceOver adjusts: swipe up for the next page, down for the previous.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(L10n.homeCarouselPages))
-        .accessibilityValue(Text(verbatim: L10n.homeCarouselPosition((model.selectedIndex + 1).formatted(), of: model.count.formatted())))
+        .accessibilityValue(Text(verbatim: L10n.homeCarouselPosition((model.selectedPage + 1).formatted(), of: model.pageCount.formatted())))
         .accessibilityHint(Text(L10n.homeCarouselAdjustHint))
         .accessibilityAdjustableAction { direction in
             switch direction {

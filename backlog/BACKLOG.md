@@ -1497,6 +1497,17 @@ Planning notes (planned 2026-11-25):
   - The watchdog runs a diagnostics command (an env var `WATCHDOG_DIAGNOSE`, same style as `WATCHDOG_RECOVER`) before it kills anything: `ps` of xcodebuild, the simulator and the test processes, `simctl list devices booted`, a short `log show`, the newest crash reports; its output goes into the step log. Tests with fake commands; macOS bash 3.2 rules.
   - Only if it stalls again: record in ios/README.md what the stall looks like and which step catches it. No change to the pin or the retry count without a new owner decision.
 
+### M2-T85 Long press makes the bag the default
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T78
+- implements: owner request 2026-11-30 (the drag of the bags did not work on the device: a long press makes the bag the default instead)
+- acceptance:
+  - The drag gesture, `BagReorder` and `BagReorderTests` are removed; a long press (0.5 s) on a bag tile that is not first calls `onMakeDefault`, which `ShelfModel.makeDefault` writes through `moveShelfEntry(_:to: 0)` (same `MoveOutcome`; first bag and unknown id: `nothingToMove`); the bag gets the star, moves first and a haptic is given. On the first bag a long press does nothing.
+  - The tile is a `Button` (same label, identifiers, hint, 44 pt) that opens the bag through `onOpen` (the root path); the long press is a simultaneous gesture, a flag keeps the release of a long press from opening the bag; the carousel does not swipe (owner decision 2026-11-30: `scrollDisabled(true)`, the arrows page it, VoiceOver users page with the arrows, the page dots and the actions; HomeScreenUITests pages with the next arrow); "Move up", "Move down" and "Make default bag" (en and de) are accessibility actions.
+  - Tests: `ShelfOrderTests` (makeDefault), UI test `BagOrderUITests` (long press makes the second bag first without opening it, a tap opens), the guard test in `ios-scripts.test.mjs`, ADR 0041 note.
+  - Device check: long press a tile, it gets the star and moves first; a swipe on the carousel does nothing, the arrows page it; a tap still opens the bag; a long press held a long time and released does not open the bag.
+
 ### M2-T76 More UI test merges
 - status: todo
 - owner: ios-engineer
