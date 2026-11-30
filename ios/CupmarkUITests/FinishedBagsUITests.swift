@@ -11,6 +11,7 @@ final class FinishedBagsUITests: XCTestCase {
     @MainActor
     private func requireShelf() -> XCUIApplication {
         let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         return app
     }
@@ -66,6 +67,8 @@ final class FinishedBagsUITests: XCTestCase {
         // The swipe action on a card.
         XCTAssertTrue(swipeAndTap("Mark as finished", on: rows.element(boundBy: 0), in: app), "no swipe action on the bag card")
         XCTAssertTrue(waitForCount(tiles, bagCount - 1), "the bag did not leave the scene")
+        // The group "Finished" starts collapsed (M2-T82): open it before looking at its cards.
+        XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
         XCTAssertTrue(UITestKit.element("home-add-brew", in: app).isEnabled, "the other bag is still there for Add Brew")
 
@@ -97,6 +100,7 @@ final class FinishedBagsUITests: XCTestCase {
         XCTAssertTrue(isOn, "the switch did not turn on: \(finished.value as? String ?? "none")")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
+        XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
     }
 

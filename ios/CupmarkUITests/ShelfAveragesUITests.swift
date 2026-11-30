@@ -18,6 +18,8 @@ final class ShelfAveragesUITests: XCTestCase {
             "-AppleLocale", "en_US",
         ]
         app.launch()
+        // "Your bags" starts collapsed (M2-T82).
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         // The carousel and the pills now sit above the cards, and a list builds only the rows near

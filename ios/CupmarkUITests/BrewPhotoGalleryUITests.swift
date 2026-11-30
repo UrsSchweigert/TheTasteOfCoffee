@@ -92,6 +92,8 @@ final class BrewPhotoGalleryUITests: XCTestCase {
     @MainActor
     func testTheGalleryFromTheShelfIsFilteredByMethodAndTheCountChanges() throws {
         let app = launchShelf()
+        // "Your bags" starts collapsed (M2-T82): the shelf is shown once its bag cards are.
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
 
         // Open the gallery from the link in the header of the photo section, at the bottom of the

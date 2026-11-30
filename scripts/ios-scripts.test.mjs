@@ -3008,3 +3008,44 @@ test('the app root sets the accent tint, and links, buttons and icons name their
   }
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8'), /UIDatePicker\.appearance\(\)\.tintColor = named\("AccentColor"/);
 });
+
+// ---- A calmer title screen (M2-T82) ----
+
+test('the bag groups of the title screen are collapsible, collapsed by default, and the notes stay visible (M2-T82)', () => {
+  const sources = iosCupmarkSources();
+  const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
+  const collapse = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
+  // The pure state: collapsed when made, one toggle.
+  assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*mutating func toggle\(\)/);
+  // Per screen instance, never stored or synced.
+  assert.match(shelf, /@State private var bagsGroup = SectionCollapse\(\)/);
+  assert.match(shelf, /@State private var finishedGroup = SectionCollapse\(\)/);
+  assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
+  // Two header buttons with their identifiers; the cards are built only when open.
+  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfHeader,\s*isExpanded: bagsGroup\.isExpanded,[^)]*identifier: "shelf-bags-header"/);
+  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfFinishedHeader,\s*isExpanded: finishedGroup\.isExpanded,\s*identifier: "shelf-finished-header"/);
+  assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
+  assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
+  // The empty and error notes sit outside both groups.
+  assert.match(shelf, /if model\.loadFailed \{\s*Section \{\s*Text\(L10n\.shelfStoreErrorTitle\)/);
+  assert.match(shelf, /else if model\.rows\.isEmpty \{\s*Section \{\s*Text\(L10n\.shelfEmpty\)/);
+  // The header: a 44 pt button, the chevron a template symbol with an explicit accent colour (no implicit tint), a value for VoiceOver.
+  assert.match(collapse, /Image\(systemName: "chevron\.down"\)\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.accent\)/);
+  assert.match(collapse, /\.accessibilityHidden\(true\)/);
+  assert.match(collapse, /\.minimumTapTarget\(\)/);
+  assert.match(collapse, /\.accessibilityValue\(Text\(isExpanded \? L10n\.shelfSectionExpanded : L10n\.shelfSectionCollapsed\)\)/);
+  // The names (catalogue values, en and de).
+  const catalog = JSON.parse(readFileSync(join(repoRoot, 'ios/Cupmark/Localizable.xcstrings'), 'utf8')).strings;
+  const value = (key, lang) => catalog[key].localizations[lang].stringUnit.value;
+  assert.equal(value('shelf.header', 'de'), 'Deine Packungen');
+  assert.equal(value('shelf.header', 'en'), 'Your bags');
+  assert.equal(value('home.photos.header', 'de'), 'Deine Tassen');
+  assert.equal(value('home.photos.header', 'en'), 'Your cups');
+  for (const [rel, source] of Object.entries(sources)) {
+    assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos/, `${rel}: an old section name`);
+  }
+  // The UI tests open the group before they look at the cards.
+  const kit = readFileSync(join(repoRoot, 'ios/CupmarkUITests/UITestKit.swift'), 'utf8');
+  assert.match(kit, /static func expandBags\(/);
+  assert.match(kit, /static func expandFinished\(/);
+});
