@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M3 are broken into tasks. M4 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before.
 
 ---
 
@@ -1940,7 +1940,24 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 ## M4 Paid tier
 
-Goal: subscribers see Explore; free users see the give-to-get teaser. Not yet planned.
+Goal: subscribers see Explore; free users see the give-to-get teaser. Planned 2026-11-30 into M4-T1 to M4-T42 below (the owner's cost decisions come first); the first free tasks are T1 to T9.
+
+### Decisions for the owner (M4 planning, 2026-11-30)
+
+Each item likely adds cloud cost or touches a real account, so it is the owner's (CLAUDE.md, "Stop and ask the human"). Estimates are the planner's reasoning at the sizes of docs/06 (hundreds of users), not measured; every figure is an ESTIMATE until the first dev bill. None of these is a fixed monthly fee (invariant 5). The tasks that depend on an answer are marked `blocked` and say which item they wait for. Everything not listed here is free and can be built now.
+
+1. **Admin page hosting.** Recommendation: a static page in a private S3 bucket behind CloudFront with origin access control, on the CloudFront default domain (no Route 53 zone, no custom domain), all resources `cupmark-` prefixed and tagged. Pay per use. Cost: about 0 to 1 EUR a month at one operator (S3 storage in cents, CloudFront within its free monthly allowance). Alternative: serve the page from the API Gateway the app already uses (no extra service, slightly mixes the operator page with the public API). Decides: M4-T33, T38, T39, T40.
+2. **Operator login.** Recommendation: a second Cognito user pool `cupmark-<stage>-operator` with exactly one operator user, TOTP multi-factor (no SMS, which costs per message), sign-in separate from the app's users. Cost: 0 EUR at one user (inside the Cognito free allowance; to be checked against the current Cognito price table). Alternative: a group in the app's pool (no new pool, weaker separation). Decides: T33, T38.
+3. **Audit store and retention.** Recommendation: audit records and counters as items in the existing on-demand table, audit retention 24 months with a TTL attribute, feedback retention 12 months (ADR 0043 default). Cost: a few cents a month of on-demand writes and storage. Decides: T33, T35, T15.
+4. **A small model for bean validation (on demand).** Recommendation: build rules-only validation first (free, deterministic, listed on the admin page) and make the model a later, optional step (T41) that only proposes decisions, runs only when the owner presses a button, and has a per-run item cap. If wanted: a small Claude model on Amazon Bedrock, region eu-central-1 or an EU-only inference profile (invariant 6: the owner confirms an EU profile counts as "no data leaves the EU"), no third-party SDK (the AWS SDK call, invariant 7). Cost: per token only, roughly 1 to 5 EUR for a run over a thousand beans at a small-model price; model access in the AWS console is an owner action. Decides: T41 only; T33 to T40 do not need it.
+5. **New aggregate read routes and the notification route.** Recommendation: add them to the existing API (Lambda and API Gateway, pay per request; no provisioned concurrency, no WAF, no NAT). Cost: reads at DynamoDB on-demand prices, cents a month at launch scale; the full estimate is re-run in T17's note against docs/06. Decides: T17, T31 (the deploy).
+6. **Prices.** ADR 0039 (owner, 2026-11-29): 19.99 EUR a year and 2.99 EUR a month. docs/08 suggests 29.99 and 3.99. Recommendation: keep ADR 0039 for the launch build (changing a price later is possible in App Store Connect; the code reads no price). No cloud cost; confirm so T30 creates the right products. Decides: T30.
+7. **Trial overlap.** ADR 0039's app-side 30-day trial is recommended unchanged (no App Store introductory offer, so no card is asked). Free to build. Confirm only that you do not want the introductory offer as well.
+8. **Placements and counters.** Recommendation: build the anonymous counters and the batcher now (cents a month), and plan the placement shelf itself after launch, as docs/08 sequences it ("after at least one region has enough ratings"). Decides: whether a placement shelf belongs in M4 at all (see "Proposed additions").
+
+Total new run cost expected after M4 at launch scale: about 1 to 3 EUR a month (admin hosting, audit and counter writes, extra reads), plus 1 to 5 EUR a run if the optional model is chosen. A subscriber nets about 1.19 EUR a month at 19.99 a year [docs/08, ESTIMATE].
+
+Pull-request batches (at most 3 per PR, contract, store and sync tasks alone): {T1, T4}; {T2}; {T3}; {T5}; {T6, T7}; {T8, T9}; {T10}; {T11, T12}; {T13}; {T14, T15}; {T16, T17}; {T18}; {T19}; {T20}; {T21}; {T22}; {T23, T24}; {T25, T26}; {T27, T28}; {T29}; the human tasks T30 to T32 are not PRs; admin tasks T33 onwards each in their own PR, T35 to T37 may share one.
 
 Plan to follow (owner, 2026-11-27): [docs/08-monetization-strategy.md](../docs/08-monetization-strategy.md). When M4 is planned, the planner reads it first and turns its recommendation into tasks. Before any price, tier or revenue line is built: check the claims marked REPORTED, ESTIMATE or ASSUMPTION, record each decision as an ADR (cost-adding ones go to the owner, ADR 0014), and keep the invariants (StoreKit 2 only, no analytics or ad SDKs, aggregates only with 5 raters, no fixed monthly AWS fee). Open owner-side items from the document: price points (it suggests 29.99 a year and 3.99 a month; docs/03 and issue #39 have 19.99 and 2.99), legal and tax checks.
 
@@ -1974,6 +1991,472 @@ Owner request for M4 (2026-11-30): **an admin interface to manage and administer
 Owner request for M4 (2026-11-30, later): **(a) monitor the clicks on affiliate and placed entries (stores, roasters, popular roasts), and (b) a way for users to give feedback and wishes in the app.** Decided in ADR 0043: (a) anonymous counters per placement id and day (shown, tapped, opened in store), one id-only batched write from the app, one line in the consent text, no third-party SDK; per-user counts only if the owner asks (opt-in, new privacy answers). (b) typed feedback is allowed as the one exception to invariant 1 (the owner: the text is not shown to other users): one screen, one write-only API field with a length limit, topic and satisfaction as pick lists, rate limit, retention (default 12 months), part of the user's export and deleted with the account, readable by the owner on the admin page. Tasks for the planner: contract (routes, vocabulary ids, the marked free-text field and its lint rule), `scripts/check-no-free-text.sh` allowing the typed-text control in the feedback file only, backend (write-only routes, rate limit, retention, export, deletion), the iOS feedback screen and placement event batching, privacy and consent texts and App Privacy answers (feedback text, linked to the account), admin page views for counters and feedback. No fixed monthly fee; on-demand writes only.
 
 Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Users may type notes, for themselves only, on a recipe, a brew or a location; the notes are shared with no one and stay on the local machine. Decided in ADR 0044: a second exception to invariant 1 (the note editor, a `TextEditor` in `ios/Cupmark/Notes/`), notes in the local store only (a new schema version, no sync field, no API, not in the CSV export), at most 2,000 characters, one note per recipe, brew or place (a place is kept only by the identifier Apple allows to store, never its name or address); deleted by "Remove local data" and account deletion, kept on sign-out; an expired subscription keeps reading and deleting but not adding or editing; paid-tier entitlement checked on the device (M4). Tasks for the planner: the entitlement, the store model and migration with tests (stronger model), the editor and note rows on the recipe, brew and place screens, the check-script allowance for the two named files, the privacy and companion texts, deletion tests. No cloud cost, no contract change, no backend work. Confirmed by the owner (2026-11-30): "location" means a roaster or coffee shop (of the nearby list, M2-T73).
+
+### M4-T1 ADR: the paid tier design
+- status: todo
+- owner: planner (the lead writes it under ADR 0014; no item in it adds cloud cost, those are the owner decisions above)
+- depends: none
+- implements: docs/08-monetization-strategy.md; ADR 0039; docs/04-specification.md F4; docs/05-system-design.md, Subscriptions
+- acceptance:
+  - One ADR (`docs/decisions/0046-...`) records: the entitlement states (`trial`, `subscribed`, `expired`, `free`) and how each is computed (server time only; `subscribed` from a verified transaction, `trial` while account age < 30 days, ADR 0039); the free and paid matrix of ADR 0039 and docs/08 (free: log, export, give-to-get overall for beans the user rated; paid: community numbers for every bean, per-criterion markers, method breakdown, rankings, reference ranges, notes); that a lapsed subscriber loses paid features only and nothing free.
+  - It answers the open points of the owner requests of 2026-11-27: (a) the bag screen and confirm screen are paid (ADR 0039 point 2), free users see the give-to-get teaser; (b) whether a user-added (unverified) bean gets community numbers (recommendation: yes, labelled "not verified", the 5-rater rule is the only gate); (c) the confirm screen reads by bean id through the same route; and whether the rating form keeps "markers only after the user set their own score" (recommendation: keep it on the rating form, show them at once on the bag screen).
+  - It records the give-to-get rule: one rated brew of the bean in the user's own log (derived on the server from the user's own shelf and brews, never a client claim, never tied to consent) plus 5 distinct raters.
+  - It states that paid reads go only through `readAggregate` (invariant 4), return rounded means, spreads and shares only (never sums or counts), and what a paid response says for "not enough ratings yet" and for a withheld part.
+  - It records the subscription flow without a third-party SDK (invariant 7): the app sends the signed transaction; the backend verifies the JWS chain against Apple's root certificate with the platform crypto library; notifications version 2 on an unauthenticated route that accepts only payloads with a valid signature; replay and ordering rules (notification uuid and `signedDate`, newest wins); sandbox and production environments are separate values.
+  - It lists alternatives rejected (a third-party subscription service; Family Sharing at launch; lifetime and tip jar, later) and the revisit points.
+  - No code, no contract change in this task.
+
+### M4-T2 Contract: entitlement and subscription routes
+- status: todo
+- owner: contract-keeper
+- depends: M4-T1
+- implements: ADR 0046 (T1); docs/05-system-design.md, Subscriptions
+- acceptance:
+  - `contracts/openapi.yaml`: `Profile` gains a read-only `entitlement` object (`state` enum `trial`, `subscribed`, `expired`, `free`; `trial_ends_on` and `expires_on` as `date` format, optional); `PUT /profile` ignores it (a test: the request schema has no entitlement field, so a client cannot set it; invariant 3 and ADR 0046).
+  - `POST /subscription/transactions` (authenticated; body: the signed transaction as one string with a `pattern` for the compact JWS form and a `maxLength`; response: the new `entitlement`). `POST /apple/notifications` (no authentication, security `[]` like `/health`; body: the signed payload with the same `pattern` and `maxLength`; 200 with an empty body). Error responses use the existing error schema; a bad signature is 400 and never echoes the input.
+  - The API lint passes with no new exception: the signed strings are bounded by pattern and length, not free text; a test lists them as the only new string fields.
+  - Backend and Swift types regenerate; `npm run check:generated` and the iOS generator check pass; `scripts/check-no-free-text.sh` passes.
+  - Stands alone (contract).
+
+### M4-T3 Contract: community and Explore read routes
+- status: todo
+- owner: contract-keeper
+- depends: M4-T1, M4-T2
+- implements: docs/04-specification.md F4 (bean page, method breakdown, rankings); ADR 0035; ADR 0046
+- acceptance:
+  - `GET /beans/{bean_id}/community`: per criterion the rounded mean and spread, the overall mean, the rater count, the buy-again share, the intensity means, the most-picked flavour notes (ids) and the per-method overall (the method breakdown); every optional part is optional in the schema because it can be withheld (below 5 raters for that part). A bean with fewer than 5 raters returns a typed "not enough ratings" body with no number.
+  - `GET /rankings`: query parameters are vocabulary ids only (origin country, process, roast level, method, price band); response items hold a bean id and the overall mean, in rank order, paged by the existing cursor.
+  - Numbers are decimals with `minimum` and `maximum`, never counts or sums of a criterion; a test fails if any response schema has a property named `sum`, `count`, `weighted_count` or `sum_squares` (rater count excepted by name).
+  - Responses carry an `entitlement_required` error (403) for a free user, except the overall for a bean the user rated (give-to-get), which returns only the overall and the rater count.
+  - Generated types updated; lint, `check-no-free-text.sh` pass. Stands alone (contract).
+
+### M4-T4 ADR: top recipes from the community
+- status: todo
+- owner: planner (the lead writes it under ADR 0014)
+- depends: M4-T1
+- implements: docs/04-specification.md F4 (Top recipes, deferred to M4); ADR 0035 point 14
+- acceptance:
+  - An ADR settles the design the specification defers: M3 keeps bucket counts of recipe parameters over all counted cups, which cannot give the parameter ranges of the top-scoring quarter. The ADR chooses how the nightly rebuild also keeps buckets for high-scoring cups (for example a second histogram per parameter for cups at or above a fixed overall threshold, in vocabulary-defined buckets), the weights (the daily one-vote weight of ADR 0035), ties, the minimum number of distinct raters for the part (5, per part), the shape of the answer (a range from bucket edges, never a single user's value), and the extra storage and compute of the rebuild (expected: a few more items per bean, no new resource).
+  - It states how this interacts with the reference ranges (ADR 0034): reference ranges per method come from published recipes and are shown labelled "reference" until the community range for that method and bean exists, then both are labelled; they never mix.
+  - No code. If the design needs a new vocabulary or aggregate item shape, T5 and T13 carry it.
+
+### M4-T5 Contract: top recipes route and aggregate item shape
+- status: todo
+- owner: contract-keeper
+- depends: M4-T3, M4-T4
+- implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
+- acceptance:
+  - `GET /beans/{bean_id}/recipes/top?method=<id>`: ranges (low and high from bucket edges) for ratio, temperature, grind and time, each optional because each is its own part with its own rater minimum; "not enough ratings" typed body like T3.
+  - `contracts/README.md` documents the new aggregate item parts (if the ADR adds high-score histograms) and the bucket definitions stay in `contracts/` (invariant 2); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - Lint, generation checks and `check-no-free-text.sh` pass. Stands alone (contract).
+
+### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
+- status: todo
+- owner: contract-keeper
+- depends: M4-T1
+- implements: ADR 0043; CLAUDE.md invariant 1
+- acceptance:
+  - A new vocabulary version v5 is added and locked (v1 to v4 untouched): `feedback_topics` (`wish`, `problem`, `praise`, `other`), `feedback_satisfaction` (1 to 5, optional), `placement_events` (`shown`, `tapped`, `opened_in_store`); labels in en and de; the lists are in the API only as ids; `VocabularyVersion.maximum` is 5 and the backend accepts versions 1 to 5 (the deploy order note of M2-T73a applies: backend before app).
+  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement-events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
+  - The API lint (`contracts/bin/lint-openapi.mjs`) accepts a free string only with `x-free-text: feedback` and only in that one request field; it fails if the marked field appears in any response schema, in the export schema of another user's data, or if a second field carries the marker (tests for each).
+  - Generated types updated (backend and Swift); `check-no-free-text.sh` still passes (the iOS allowance is T7). Stands alone (contract).
+
+### M4-T7 Check script: typed text only in the two named files
+- status: todo
+- owner: contract-keeper
+- depends: M4-T6
+- implements: ADR 0043, ADR 0044; CLAUDE.md invariant 1 (already names both exceptions)
+- acceptance:
+  - `scripts/check-no-free-text.sh` allows a typed-text control (`TextEditor`, `TextField`) only in exactly `ios/Cupmark/Feedback/FeedbackScreen.swift` and `ios/Cupmark/Notes/NoteEditor.swift`; it fails for any other file and for a second control type or a search field in those two files; the exception paths are listed in one place in the script.
+  - A node test (next to `scripts/*.test.mjs`) builds a temporary iOS tree and checks: a `TextEditor` in each allowed file passes, in any other file fails, `.searchable(` fails everywhere, a `SecureField` in an allowed file fails.
+  - No iOS code is added by this task (the two files come with T19 and T27).
+
+### M4-T8 Backend: entitlement computation and paid-route guard
+- status: todo
+- owner: backend-engineer
+- depends: M4-T2
+- implements: ADR 0046, ADR 0039; docs/05-system-design.md, Subscriptions ("Paid endpoints read the entitlement from the profile on each call")
+- acceptance:
+  - A pure function computes the entitlement from the profile's stored subscription fields, the account creation time and an injected `now`: `trial` while `now - created < 30 days` (tests at 29 days 23 h, 30 days, a clock before creation), `subscribed` while an expiry is in the future, `expired` after a lapsed subscription, otherwise `free`; subscribed wins over trial. The creation time is server-set once on the first profile write and never accepted from a request; if the account already has no stored creation time, the first write after deploy sets it from the identity pool's value or the first profile write time (decision recorded in the task note).
+  - `GET /profile` returns the computed `entitlement`; `PUT /profile` keeps the subscription fields (an update that does not overwrite them; a test with a profile that has an active subscription).
+  - A guard (`requirePaid(userId, now)`) returns 403 `entitlement_required` with no data for `expired` and `free`; the user id comes from the token (invariant 3; a test that a body or query user id is ignored).
+  - Account deletion removes the subscription fields (existing deletion test extended).
+  - `npm test` in `backend/`, lint and `check:generated` pass.
+- note: no cloud cost; reads a value the profile read already returns.
+
+### M4-T9 Backend: Apple signed-data verification (no SDK)
+- status: todo
+- owner: backend-engineer
+- depends: M4-T1
+- implements: ADR 0046; docs/05-system-design.md, Subscriptions; CLAUDE.md invariants 7 and 8
+- acceptance:
+  - A pure module verifies an App Store signed transaction or notification (JWS, ES256) with `node:crypto` only: it checks the `x5c` chain up to Apple's root certificate (the public Apple Root CA G3 certificate is embedded as a test-and-runtime constant with its SHA-256 fingerprint checked; no secret), the signature, the leaf's Apple marker extensions, the `bundleId` equal to `app.cupmark.Cupmark`, and the `environment` (`Sandbox` or `Production`) against the stage's configured value.
+  - Tests use a throwaway chain generated in the test (root, intermediate, leaf) and sign payloads with it: a valid one passes; a wrong root, an expired leaf, a tampered payload, an `alg` other than ES256, `alg: none`, a missing chain, a wrong bundle id and a wrong environment each fail with a typed error that carries nothing of the input.
+  - It decodes the fields the backend needs (original transaction id, product id, expires date, revocation date, type and subtype, notification uuid, signed date) into a typed object with zod; unknown fields are ignored; no field is logged.
+  - No new dependency (no third-party SDK); the licence check passes.
+
+### M4-T10 Backend: subscription routes
+- status: todo
+- owner: backend-engineer
+- depends: M4-T2, M4-T8, M4-T9
+- implements: ADR 0046; docs/05-system-design.md, Subscriptions
+- acceptance:
+  - `POST /subscription/transactions`: verifies the signed transaction (T9), maps the product id to a plan from a stage configuration value (the product ids are owner-chosen in T30; a placeholder is used until then), writes `subscription` (plan, expiry, original transaction id, environment) on the caller's profile and returns the computed entitlement. A transaction of another environment, an unknown product id or an already revoked one is 400 or 409 with no change. An original transaction id already tied to another user is 409 (one subscription, one account).
+  - `POST /apple/notifications`: unauthenticated, accepts only a payload that verifies (T9); finds the profile by the original transaction id (an index item written by the route above); applies renewal, expiry, refund and revoke by `signedDate` (an older notification never overwrites a newer state, tested with out-of-order and duplicate uuids); an unknown transaction is 200 with no write (so Apple stops retrying) and no data in the log; a bad signature is 400.
+  - A consumed-notification marker with a TTL makes replays no-ops.
+  - `npm test` passes with the fixtures of T9; no real Apple call is made.
+- note: the notification URL is registered in App Store Connect by the owner after the dev deploy (T30, T31).
+
+### M4-T11 Backend: community read for one bean, with give-to-get
+- status: todo
+- owner: backend-engineer
+- depends: M4-T3, M4-T8
+- implements: docs/04-specification.md F4 (bean page, give-to-get); ADR 0035 (single read path); ADR 0046; CLAUDE.md invariant 4
+- acceptance:
+  - `GET /beans/{bean_id}/community` calls `readAggregate` only (a test fails if the handler imports the table layer for aggregate keys). Output is rounded (one decimal) means and spreads, shares and note ids; never a sum, count or weighted count.
+  - Boundaries: a bean with 4 distinct raters returns the "not enough ratings" body with no number; 5 returns the overall; each optional part is withheld below 5 raters for that part (tests at 4 and 5 per part, with 5 overall raters and 1 for a part); an item older than `MAX_AGE_DAYS` is "not available".
+  - Entitled users (trial or subscribed) get everything the item allows. A free user gets the overall mean and rater count only when the user has at least one rated, not removed brew of that bean in their own log (derived server side from the user's own shelf and brews; a client claim is not read; consent is not read); otherwise 403 `entitlement_required`. Tests: free and rated, free and unrated, free and only an unrated brew, expired, trial.
+  - An unverified bean follows the ADR 0046 answer; the response says whether the bean is verified (a boolean).
+  - The 404 for an unknown bean and the "not enough ratings" body have the same timing-insensitive shape as other routes (no oracle on how many raters a bean has below the threshold).
+  - `CorruptItemError` maps to a generic 500 that carries nothing about the bean (note of M3-T7).
+
+### M4-T12 Backend: method breakdown and rankings
+- status: todo
+- owner: backend-engineer
+- depends: M4-T3, M4-T8, M4-T11
+- implements: docs/04-specification.md F4 (method breakdown, rankings); ADR 0035 point (ranking items)
+- acceptance:
+  - The method breakdown is part of T11's response (per-method overall, each method withheld below 5 raters for that method). `GET /rankings` reads the precomputed ranking items through the one read path, entitled users only; free and expired users get 403 `entitlement_required`.
+  - Facets: origin by country, process, roast level (only operator-verified beans for these three, as F4), method, price band; every facet value is a vocabulary id and an unknown id is 400. Paging uses the existing cursor; a bean below 5 raters is never listed.
+  - Tests with 4 and 5 raters at each facet, an empty facet, paging across the cursor, a stale item (not listed).
+
+### M4-T13 Backend: top recipes (rebuild extension and route)
+- status: todo
+- owner: backend-engineer
+- depends: M4-T5, M4-T11
+- implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); ADR 0035
+- acceptance:
+  - The nightly rebuild also builds the high-score histograms of ADR 0047 under the same plausibility rules, weights and fail-closed arithmetic; the oracle fixture and property tests of M3-T6 are extended (the extension agrees with a straightforward reference implementation on the same fixtures).
+  - `GET /beans/{bean_id}/recipes/top` serves ranges from bucket edges through `readAggregate` only; each parameter is a part with its own 5-rater minimum (tests at 4 and 5); entitled users only (give-to-get does not cover recipes).
+  - Old aggregate items without the new parts still read (a part missing is withheld, not an error); the rebuild's runtime stays inside the budget of M3-T10 (replay test on the load fixture; the result is noted).
+  - Stands alone (changes the aggregate store shape).
+- note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
+
+### M4-T14 Backend: feedback route, write-only, rate limited
+- status: todo
+- owner: backend-engineer
+- depends: M4-T6
+- implements: ADR 0043; docs/05-system-design.md
+- acceptance:
+  - `POST /feedback` stores one item per message under the user (user id from the token), with a server timestamp, the app version, the topic id, the optional satisfaction and the message; the message is length-checked (1 to 1,000 characters, trimmed; control characters other than newline refused; 400 otherwise) and never logged (a test over the logger's captured output).
+  - No route returns a message to a user; no aggregate, ranking or placement reads feedback items (a test greps the repository layer: only the admin read of T36 and the user's export read them).
+  - Rate limit per user per day (default 5, a stage configuration value; the 6th is 429 with a retry-after in whole days, tested with an injected clock across the UTC day boundary); the counter is an atomic conditional write, so two parallel requests cannot pass the limit.
+  - A TTL attribute (retention, default 12 months from the timestamp) is set on each item (the deletion itself is T15 and infra T17).
+  - No device id is stored.
+
+### M4-T15 Backend: feedback in the export, deletion and retention
+- status: todo
+- owner: backend-engineer
+- depends: M4-T14
+- implements: ADR 0043 (export, deletion, retention); ADR 0017
+- acceptance:
+  - The user's CSV export includes the user's own feedback (timestamp, topic, satisfaction, message) as its own file or section, escaped like other text so a leading `=`, `+`, `-` or `@` cannot run as a spreadsheet formula (tests); other users' feedback never appears.
+  - Account deletion deletes the user's feedback items and the rate-limit counters (tests extend the deletion test; a failure part way is retried, as ADR 0017); the deletion log still holds no message.
+  - Retention: items past the retention are removed by the table's TTL; a test checks that every feedback item written has the TTL attribute and that the read paths ignore an item whose TTL has passed but which is not yet physically removed.
+  - Docs: docs/05 and docs/04 list the new data and routes.
+
+### M4-T16 Backend: anonymous placement counters
+- status: todo
+- owner: backend-engineer
+- depends: M4-T6
+- implements: ADR 0043 (placement counters)
+- acceptance:
+  - `POST /placement-events` adds the counts of a batch to one item per placement id and UTC day with an atomic add (tests: two parallel batches sum correctly); the item holds the placement id, the day and one counter per event id and nothing else: no user id, no device id, no time finer than the day (a test asserts the stored attribute names).
+  - A batch over 20 items, an unknown event id or a malformed placement id is 400; a placement id the operator has not registered is accepted silently with no write (so a client cannot create items); the registry is read from one configuration item (the admin page's placement view, T36, edits it later).
+  - A per-user daily cap on events is enforced without storing the user in the counter item (the cap counter is a separate, TTL-limited item keyed by user and day, deleted with the account); tests at the cap.
+  - Counter items are deleted after the retention in ADR 0046 (default 24 months) by TTL.
+  - Nothing returns counters to an app user; only the admin read (T36) does.
+
+### M4-T17 Infra: routes, permissions and TTL for the M4 backend
+- status: todo
+- owner: infra-engineer
+- depends: M4-T10, M4-T11, M4-T14, M4-T16
+- implements: docs/05-system-design.md; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - The CDK app wires the new routes to the API function (or new `cupmark-` prefixed functions with the same boundary), `/apple/notifications` with no authorizer and a throttle, the others with the Cognito authorizer; the Lambda role gets only the actions the new code needs (table items, the stage's parameter for the environment value); the TTL attribute is enabled on the existing table if it is not yet (no cost).
+  - `npm test` in `infra/` (assertions on the template: no resource from the invariant 5 list, no provisioned concurrency, every resource named `cupmark-` and tagged `project=cupmark`, no `fromLookup`) and `cdk synth` pass.
+  - A short cost note in the task: the new routes are pay per request; the estimate of docs/06 is re-run for the paid reads and the result is written in the PR.
+  - Nothing is deployed by this task (T31 is the owner's).
+
+### M4-T18 iOS: entitlement on the device
+- status: todo
+- owner: ios-engineer
+- depends: M4-T2
+- implements: ADR 0046, ADR 0044 (entitlement checked on the device); docs/05-system-design.md, Subscriptions
+- acceptance:
+  - An `Entitlement` value (trial, subscribed, expired, free, with trial end and expiry dates) and an `EntitlementProvider` protocol with two implementations: the real one reads `GET /profile`'s `entitlement` (server time, so a changed device clock cannot extend a trial) and caches the last answer with its fetch time; a fixed fake for tests and UI tests. Offline: the cached value is used; an expired cached value past its own expiry date counts as the lesser state (a test with an injected clock), never a more generous one.
+  - The "can add or edit paid content" rule (trial or subscribed) and the "can read or delete what exists" rule (always) are two separate functions with tests for all four states; features ask the functions, not the state.
+  - No store or sync change; no network call except the existing profile read; nothing is stored beyond the cached value in the app's defaults.
+  - Mac: the `ios` job. `needs-mac-verification` until it passes.
+
+### M4-T19 iOS: private notes, store and migration
+- status: todo
+- owner: ios-engineer (the stronger model, as store tasks are)
+- depends: M2-T73b, M4-T18
+- implements: ADR 0044; ADR 0027 addendum; docs/04-specification.md
+- acceptance:
+  - A new local schema version (the next after the current one; a migration test from the previous version with data in it) adds a `PrivateNote` model: kind (recipe, brew or place), the subject's key (a recipe or brew local id, or the place's `MKMapItem.Identifier` raw value), the text (at most 2,000 characters, enforced in the model; longer input is refused, never truncated silently), created and updated times. It has no sync fields, no `SyncState`, and is not referenced by the outbox, the puller or any API type (a test fails if `PrivateNote` appears in the sync, Networking or Export sources).
+  - One note per subject (a second write updates it; tested for each kind). A place stores the identifier only: a test asserts that no property holds a name, address or coordinate.
+  - "Remove local data" and account deletion delete all notes; sign-out keeps them (three tests). Deleting a brew or recipe deletes its note. An expired state reads and deletes but does not add or edit (uses T18's two functions; test).
+  - The CSV export (server side) and the sync payloads contain no note (a test over a built export request and the outbox).
+  - Mac: the `ios` job. Stands alone (store).
+
+### M4-T20 iOS: note editor and note rows
+- status: todo
+- owner: ios-engineer
+- depends: M4-T7, M4-T19
+- implements: ADR 0044; docs/04-specification.md
+- acceptance:
+  - `ios/Cupmark/Notes/NoteEditor.swift` holds the only `TextEditor` of the notes feature (T7's allowance); a note row sits on the recipe screen, the brew screen and the place screen of M2-T73b, on a card, showing the note or "Add a note"; the text is shown as typed, everything else through the catalogue (en and de, orphaned keys removed).
+  - Limit 2,000 characters with a visible counter; Save and Delete with a confirmation for delete; for an expired subscription the row reads and deletes but the add and edit actions are replaced by the existing upgrade entry point (T22) (a unit test of the model for the four entitlement states).
+  - Accessibility: 44-point targets, VoiceOver label and value for the row and the counter, Dynamic Type, theme colours, keyboard dismissal; a UI test adds, edits and deletes a note with the fake entitlement.
+  - The settings text says the notes follow the device backup and are never sent anywhere (one sentence, en and de).
+  - `scripts/check-no-free-text.sh` passes; Mac: the `ios` job.
+
+### M4-T21 iOS: StoreKit 2 purchase layer
+- status: todo
+- owner: ios-engineer
+- depends: M4-T10, M4-T18
+- implements: docs/05-system-design.md, Subscriptions; CLAUDE.md invariant 7
+- acceptance:
+  - A `SubscriptionStore` behind a protocol: loads the two products by id (configuration values; a local `.storekit` file defines test products for the simulator and tests), purchase, restore (`AppStore.sync`), `Transaction.updates` listener started at launch, finishes a transaction only after the API accepted it (`POST /subscription/transactions` with the signed transaction string); a failed send is retried at next launch and never lost (a test with a failing client).
+  - Verification result `unverified` from StoreKit is never treated as paid; a pending (ask to buy) purchase leaves the state unchanged; a user cancel is silent.
+  - Only Apple's `StoreKit` framework is added: no third-party package (the licence and dependency checks pass; the privacy manifest entry for purchase history is T29).
+  - Unit tests with `StoreKitTest` (or the protocol's fake where `StoreKitTest` is not available to the runner): purchase, renewal, expiry, refund through `Transaction.updates`, restore.
+  - Real products need App Store Connect (T30); until then only the local test configuration works. Mac: the `ios` job.
+
+### M4-T22 iOS: paywall, trial banner and the subscription settings
+- status: todo
+- owner: ios-engineer
+- depends: M4-T21
+- implements: ADR 0039 (trial, honest wording); docs/08 (paywall placement: contextual, never at onboarding, never in the logging flow)
+- acceptance:
+  - A paywall sheet shows both plans with the prices from StoreKit (never hard-coded), the renewal and cancellation terms, Restore Purchases, a link to the terms and to the privacy policy (the pages themselves are T29), and "Not now"; it is opened only from a paid feature's locked state (never at launch or onboarding, a UI test).
+  - A trial banner shows the days left from the server entitlement; near the end (last 5 days) it offers the choice between staying free and subscribing; after the trial a free user sees the give-to-get teaser (T23) and the locked states, never a number.
+  - Settings gains a "Subscription" row: state, expiry, "Manage subscription" (`AppStore.showManageSubscriptions` or the `itms-apps` link), restore.
+  - All strings through the catalogue (en and de); VoiceOver, Dynamic Type, 44-point targets; no analytics or purchase event is sent anywhere but the transaction to the API.
+  - Mac: the `ios` job.
+
+### M4-T23 iOS: community numbers next to the user's own averages
+- status: todo
+- owner: ios-engineer
+- depends: M4-T11, M4-T18, M4-T22, M2-T44, M2-T48
+- implements: docs/04-specification.md ("My brews of this coffee", "Averages in context"); ADR 0046; the M3 note "M4 reads, M3 never serves"
+- acceptance:
+  - The optional community value of the row model (mean and number of raters) is filled from `GET /beans/{bean_id}/community` and shown as "This bean, all raters" next to the user's "This bag" value; it stays hidden while nil. The numbers are for the bean, the user's own are for the bag (labelled so, en and de).
+  - Entitled users see every criterion the server returned; a free user sees the overall only for a bean they rated (give-to-get, T11) and the locked state with the paywall entry otherwise; "not enough ratings yet" shows for a bean under 5 raters, never a number.
+  - The second marker on the rating sliders appears only after the user has set that slider (the M2-T48 rule, kept by ADR 0046), with its own VoiceOver text ("Community average 7.4 of 10, from 12 raters").
+  - Offline or a failed read: the community values stay hidden, the screen still works; a successful read is cached for the session only (nothing community is stored in the local store).
+  - Tests: row model for nil, free, entitled, withheld part, 4-rater body; UI test with a fixed fake client; Mac: the `ios` job.
+
+### M4-T24 iOS: community rating on the bag screen and the confirm screen
+- status: todo
+- owner: ios-engineer
+- depends: M4-T23
+- implements: owner requests of 2026-11-27 (1) and (2); ADR 0039 point 2; ADR 0046
+- acceptance:
+  - The bag screen shows the community markers and averages before the user has rated or brewed anything, for entitled users; free users see the give-to-get teaser (rate a brew of this bean to see the overall).
+  - The confirm-a-bag screen shows the bean's community overall mean and number of raters by bean id before the bean is on the shelf (entitled users); a bean with fewer than 5 raters says "not enough ratings yet"; an unverified bean is labelled as ADR 0046 decides.
+  - The rating form keeps the after-own-score rule for its markers.
+  - Nothing community is written to the local store or the outbox; tests for entitled, free, trial, expired, 4 and 5 raters, offline; Mac: the `ios` job.
+
+### M4-T25 iOS: Explore, the bean page, the method breakdown and rankings
+- status: todo
+- owner: ios-engineer
+- depends: M4-T12, M4-T22, M4-T23
+- implements: docs/04-specification.md F4
+- acceptance:
+  - An Explore entry (paid) with: the bean page (rater count, mean and spread per criterion, most-picked flavour notes, buy-again share, each shown only if the server returned it), the method breakdown, and rankings with the facet pickers built from the vocabulary (origin country, process, roast level, method, price band; no typed search).
+  - Each part the server withheld is simply absent, with one line "Shown when at least 5 people rated" for the whole screen; the number of rated brews or raters is the server's, never computed on the device.
+  - A free or expired user sees the locked state with the paywall entry and, where F4 allows, the give-to-get overall.
+  - A ranking never reorders or marks a placement; no placement code exists in this task.
+  - Strings in en and de, VoiceOver ("Rank 1, Ethiopia Guji, overall 8.4"), Dynamic Type, 44-point targets; a UI test with the fake client; Mac: the `ios` job.
+
+### M4-T26 iOS: Explore, top recipes and reference ranges per method
+- status: todo
+- owner: ios-engineer
+- depends: M4-T13, M4-T25, M2-T47
+- implements: docs/04-specification.md F4 (Top recipes); ADR 0034 point 8; ADR 0047
+- acceptance:
+  - The bean page's recipe section shows the community ranges (T13) for the parameters the server returned, labelled "Community, from N raters".
+  - Reference ranges per method come from the bundled `typical_ranges` of `contracts/reference/recipes.v1.json` and are shown labelled "reference" (published recipes, never community data, never counted as raters), for paid users on the method breakdown and the recipe section; a method without ranges (cold brew has none, ADR 0034) shows nothing.
+  - When both exist for the same method and bean, both are shown with their own labels and never merged; a unit test over the display model.
+  - Free users do not see reference ranges here (they keep the M2-T47 starting points); the paywall entry is shown.
+  - Mac: the `ios` job.
+
+### M4-T27 iOS: feedback screen
+- status: todo
+- owner: ios-engineer
+- depends: M4-T7, M4-T14
+- implements: ADR 0043; CLAUDE.md invariant 1 (first exception)
+- acceptance:
+  - `ios/Cupmark/Feedback/FeedbackScreen.swift` is reached from Settings, holds the only typed-text control of this feature (one `TextEditor`, limit 1,000 characters with a counter), the topic pick list and the optional satisfaction control from vocabulary v5, the notice "Do not write personal data you do not want me to read" (en and de) and the statement that the operator reads the message.
+  - Send is disabled for an empty message; success and the daily-limit answer (429) have their own messages; an offline send is refused with a retry message (feedback is never queued in the sync outbox, so the text is not kept in the store); the typed text is cleared after a successful send; nothing is logged.
+  - The model has tests for validation, limit, the 429 mapping and offline; a UI test with a fixed fake client; accessibility as elsewhere; `check-no-free-text.sh` passes.
+  - Mac: the `ios` job.
+
+### M4-T28 iOS: placement event batching
+- status: todo
+- owner: ios-engineer
+- depends: M4-T16
+- implements: ADR 0043 (placement counters)
+- acceptance:
+  - A `PlacementEventBatcher` collects id-only events (placement id, event id from vocabulary v5), de-duplicates per placement and event per day, and sends one batch of at most 20 items at most once a day, on the next foreground, through the API client; failures keep the events for the next day, with a cap on what is held (older than 7 days dropped).
+  - No user id, device id or timestamp is part of the event; the held events are in memory plus one defaults key (not the SwiftData store, so they are not part of backup of the log or the export); removed by "Remove local data" and account deletion.
+  - Consent: the batcher sends nothing until the consent text of T29 has been accepted (a state of the onboarding consent, tested).
+  - No placement surface is built here (see "Proposed additions"); the batcher is tested with a fake client and a fake clock.
+  - Mac: the `ios` job.
+
+### M4-T29 Texts: privacy policy, consent, companion page, terms and the privacy manifest
+- status: todo
+- owner: ios-engineer (app strings, `PrivacyInfo.xcprivacy`, the consent screen) with the docs; the policy wording is the owner's lawyer's (offline work stream)
+- depends: M4-T20, M4-T21, M4-T27
+- implements: ADR 0043, ADR 0044, ADR 0039, ADR 0035 (withdrawal sentence); docs/08; the review of #84
+- acceptance:
+  - `PrivacyInfo.xcprivacy` gains the purchase-history entry for StoreKit 2 (collected: no, or linked to the account as the check of the real data flow says; the choice is recorded in the PR); a test (`scripts/check-ios-*` or a plist test) fails if an App Privacy data type is declared that the code does not use.
+  - The consent text gains one line: taps on placed entries are counted anonymously; the feedback screen text and the notes sentence of T20 are present in en and de; the companion page and `docs/` list: the paid tier and its trial honestly (30 days, no card), notes (device only), feedback (collected, linked to the account, read by the operator, 12 months), counters (anonymous), and the nightly-withdrawal sentence of M3.
+  - A draft list of the App Privacy answers is added to `docs/` for the owner to enter in App Store Connect (T30); no claim in the draft that code does not support.
+  - The terms and privacy URLs used by the paywall (T22) are settings values; the pages are the owner's.
+  - Mac: the `ios` job for the manifest and strings.
+
+### M4-T30 Human: App Store Connect subscription products, agreements and App Privacy answers
+- status: blocked (owner action; issue #39)
+- owner: human
+- needs: human. Create one subscription group "Cupmark Explore" in App Store Connect with two auto-renewing products at the prices the owner confirms in decision 6 (default 19.99 EUR a year and 2.99 EUR a month, ADR 0039), with localisations in en and de and the review screenshot and notes Apple asks for; choose the product ids and write them on the issue so the stage configuration of T10 and T21 can use them; accept the Paid Apps agreement and enter tax and bank details; join the Small Business Program (15% commission; docs/07); create sandbox tester accounts; enter the App Privacy answers from T29's draft (feedback text linked to the account, purchase history as decided). Do not enable Family Sharing (it cannot be undone). Expected cost: no cloud cost; Apple's 15% commission on sales under the Small Business Program; the developer programme fee is already paid.
+- depends: M4-T29 (answers); the rest can start at once
+- acceptance:
+  - The owner reports the two product ids and that the products are "Ready to Submit" (or approved with the first build); the Paid Apps agreement is active; the Small Business Program enrolment is confirmed; sandbox testers exist.
+- note: App Store Server Notifications version 2 URLs (sandbox and production) are set after the dev deploy of T31; they point at the API's `/apple/notifications`.
+
+### M4-T31 Human: deploy the M4 backend to dev
+- status: blocked (owner approval of the cost in decision 5; waits for T10, T13, T14, T16, T17)
+- owner: human
+- needs: human. Approve and run the dev deploy of the merge commit that contains T17 (`cdk deploy` through the existing pipeline of M1-T7 and M1-T9, as for earlier deploys); confirm `cdk diff` shows no resource outside `cupmark-` and no resource with a fixed monthly fee; deploy order: backend before any app build that uses vocabulary v5. Then register the dev notification URL in App Store Connect (T30). Expected cost: pay per request, about 0 to 1 EUR a month at dev volume.
+- depends: M4-T17, M4-T30 (for the product ids)
+- acceptance:
+  - The owner reports the deploy result and the post-deploy checks of M3-T13 style pass; `GET /health` and an unauthenticated `POST /apple/notifications` with a bad body answer 400.
+
+### M4-T32 Human: sandbox purchase check on a device
+- status: blocked (owner action; waits for T21, T22, T31, T30)
+- owner: human
+- needs: human. On the owner's phone with a TestFlight build: buy the monthly product with a sandbox tester, check that the entitlement turns to subscribed, that the dev notification route receives the renewal (sandbox renewals come every few minutes), that a refund or cancel is applied, that Restore works on a second install, that the trial banner counts days from the account, that a free account sees only the give-to-get overall and the paywall, and that notes and the feedback screen behave as the acceptance texts say. Report what failed. Expected cost: none (sandbox).
+- depends: M4-T21, M4-T22, M4-T24, M4-T31
+- acceptance:
+  - The owner's list of checks above reported pass or a fix task for each failure.
+
+### M4-T33 ADR: the admin page, its login, hosting, audit records and the validation model
+- status: blocked (owner approval of the cost of decisions 1 to 4)
+- owner: planner (the lead writes it under ADR 0014 after the owner's answers)
+- needs: human. Answer decisions 1 to 4 at the top of this section (hosting, operator login, audit store and retention, model or rules only). The ADR is not started until the owner approves the cost; nothing in T34 onwards is built or deployed before that.
+- depends: M4-T1
+- implements: owner request of 2026-11-30 (admin interface); ADR 0043; CLAUDE.md invariants 1, 5, 6, 7, 9
+- acceptance:
+  - The ADR records the owner's answers, the resources (every one `cupmark-` prefixed, tagged `project=cupmark`, no new Route 53 zone, nothing of DerSchweigert touched), a cost line per resource, the operator login and how it is separated from the app's users, what an automated process may decide alone and what it only proposes, the audit record shape (ids only: what ran, on what, decision id, reason id, rule or model version, time, and who overrode it), the retention, and what the page shows for the four scopes (placements, subscriptions and trials, users and data requests, aggregates and moderation).
+  - It states that user requests (deletion, export, consent withdrawal) stay automatic and the page only shows them; every write on the page has a confirmation and an audit record; the owner can override any automated decision, and the override is itself an audit record.
+  - It states that a user lookup is by opaque user id (no email, no name), and that feedback text is shown to the operator only on the feedback view.
+
+### M4-T34 Contract: admin API and audit record vocabulary
+- status: blocked (waits for T33)
+- owner: contract-keeper
+- depends: M4-T33
+- implements: ADR 0048 (T33)
+- acceptance:
+  - A separate `contracts/admin.openapi.yaml` (the operator API, never part of the app's contract, a separate Swift generation is not needed) and the closed lists as a vocabulary version if a new one is needed (audit process ids, decision ids, reason ids; rule or model version as pattern-bounded strings), so the audit records hold ids only. The API lint runs on it, with the feedback message as the one marked field, read-only.
+  - Routes (read first): counters per placement and day, feedback list (topic, satisfaction, timestamp, message), subscription and trial state per user id, data request status, nightly rebuild status and health, audit log, moderation lists; writes: hide or block a bean, override an automated decision, plausibility thresholds within the bounds of `backend/src/aggregation/config.ts`, placement registry edits. Every write requires a `confirmation_id` returned by a preceding dry-run call (tests in the lint: no write route without it).
+  - Stands alone (contract).
+
+### M4-T35 Backend: audit log and visibility of automated steps
+- status: blocked (waits for T33, T34)
+- owner: backend-engineer
+- depends: M4-T34
+- implements: ADR 0048; owner request of 2026-11-30 ("every automated step visible")
+- acceptance:
+  - A small audit writer (one function) records process id, subject id, decision id, reason id, rule version and time as ids only; called from the nightly rebuild (run, outcome, plausibility counts as numbers), account deletion, export, consent withdrawal and the subscription routes, without changing their behaviour (their existing tests pass unchanged; a failing audit write never fails the user's request but raises the existing alerts topic's metric).
+  - A test asserts no audit item holds a string outside the vocabulary or a server-generated id; no message, name, email or free text.
+  - Items expire by TTL after the ADR's retention.
+
+### M4-T36 Backend: admin read routes
+- status: blocked (waits for T33, T34, T35)
+- owner: backend-engineer
+- depends: M4-T35, M4-T14, M4-T16
+- implements: ADR 0048
+- acceptance:
+  - Read routes of T34 behind the operator authorizer (T38): counters per placement id and day, feedback (paged, newest first; the only place a message is returned), per-user subscription, trial and data-request state by user id, nightly rebuild status from the audit log, audit log paging, moderation lists. No aggregate below 5 raters is returned even to the operator (they read through `readAggregate`).
+  - A request without the operator claim is 403 for every route (table test); the app's pool tokens never pass (a test with an app-pool token).
+  - No write exists in this task.
+
+### M4-T37 Backend: admin write routes with confirmation and audit
+- status: blocked (waits for T36)
+- owner: backend-engineer
+- depends: M4-T36
+- implements: ADR 0048
+- acceptance:
+  - Dry-run then confirm for each write (hide or block a bean, override a decision, change a threshold inside its bounds, edit the placement registry); every confirmed write writes an audit record naming the operator action; a replayed or expired `confirmation_id` is refused; an out-of-bound threshold is 400.
+  - Hiding a bean removes it from rankings and community reads at the next read, without deleting user data; tests.
+  - User-facing behaviour of the app's routes does not change for a bean not hidden.
+
+### M4-T38 Infra: operator login and admin API authorizer
+- status: blocked (owner approval, decisions 2 and 3; waits for T33)
+- owner: infra-engineer
+- needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
+- depends: M4-T33
+- implements: ADR 0048
+- acceptance:
+  - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, one admin-created user, TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
+
+### M4-T39 Infra: admin page hosting
+- status: blocked (owner approval, decision 1; waits for T33)
+- owner: infra-engineer
+- needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
+- depends: M4-T33, M4-T38
+- implements: ADR 0048
+- acceptance:
+  - A private S3 bucket and a CloudFront distribution with origin access control on the default CloudFront domain, response headers for a strict content security policy (no inline script from other origins), no WAF, no custom domain, no Route 53; bucket and distribution `cupmark-` prefixed and tagged; template tests assert no WAF, no fixed-fee resource and that the bucket is not public.
+  - Deploys the files of T40 from `admin/` through the existing pipeline's rules (no new deploy role; if one is needed it is an owner action, ADR 0009).
+
+### M4-T40 Admin web page
+- status: blocked (waits for T36, T39)
+- owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
+- depends: M4-T36, M4-T37, M4-T39
+- implements: ADR 0048; owner request of 2026-11-30
+- acceptance:
+  - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, aggregates and moderation, nightly health, the audit log; every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
+  - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
+  - Not deployed by this task.
+
+### M4-T41 On-demand bean validation (rules first, optional model)
+- status: blocked (owner approval, decision 4)
+- owner: backend-engineer
+- needs: human. If the owner wants the model: enable model access in the AWS console for the chosen model in the EU region, confirm the EU inference profile counts as inside the EU, set the per-run item cap and the monthly cost ceiling. The rules part needs no approval and can be built first.
+- depends: M4-T35, M4-T37
+- implements: owner request of 2026-11-30 (validation by a small model started on demand); ADR 0048
+- acceptance:
+  - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
+  - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
+
+### M4-T42 Research: engagement channels and roasters (document, no build)
+- status: todo
+- owner: planner
+- depends: M4-T1
+- implements: the note of 2026-11-27 ("agent-driven ways to engage"); docs/08 section on roaster-driven onboarding
+- acceptance:
+  - A short document (`docs/09-engagement-research.md`) lists, for communities and for roasters, what agents could do, which channels exist, what each platform's rules allow, how each fits the invariants (no SDK, data stays in the EU, nothing posted or sent in the owner's name without the owner's approval), and the cost; each claim is marked as docs/08 marks them (V, R, E, A). No account is touched and nothing is posted.
+  - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
+
+### M4 Proposed additions (not in the queue; the owner or lead decides)
+- **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.
+- **Family Sharing, lifetime purchase and a tip jar** are deferred by docs/08; not planned.
+- **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
 ## M5 Hardening
 
