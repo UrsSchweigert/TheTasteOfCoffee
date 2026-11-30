@@ -21,7 +21,7 @@ Generated from the owner's mockup and finished by script (`scripts/art/README.md
 | Bags | `TitleBagKraft`, `TitleBagBlack`, `TitleBagCream` | 250x340 each | the label area is plain: the app draws the name |
 | Bag shadow | `TitleBagShadow` | 340x70 | under each bag |
 | Pills | `TitlePillDark` (mid), `TitlePillAmber` | 700x180 | cream text on the dark pill, dark espresso text on the amber pill; the amber one is flattened (below) |
-| Icons | `IconSettings`, `IconStatistics`, `IconStatisticsCream`, `IconScan`, `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew` | 256x256 | replace the SF Symbols (chevrons and the few functional symbols stay system symbols). Used: gear (`IconSettings`), Statistics row of Settings (`IconStatistics`, drawn as a template in `AccentColor`), scan tile (`IconScanDark` on the light card, `IconScan` on the dark one), "Dein Regal" header (`IconBeanAmber`), gallery link (`IconGallery`), pills (`IconCupShot`, `IconAddBrew`, as templates in the pill's text colour). `IconStatisticsCream` and `IconBeanCream` are not used yet. |
+| Icons | `IconSettings`, `IconStatistics`, `IconStatisticsCream`, `IconScan`, `IconScanDark`, `IconBeanAmber`, `IconBeanCream`, `IconGallery`, `IconCupShot`, `IconAddBrew`, and the 21 function icons of M2-T80 (`IconShare`, `IconSignOut`, `IconDeleteAccount`, `IconWarning`, `IconLock`, `IconGroup`, `IconPlay`, `IconStop`, `IconReset`, `IconList`, `IconStar`, `IconStarFill`, `IconBookmarkFill`, `IconTrash`, `IconCloudIssue`, `IconCloudSlash`, `IconClock`, `IconSeal`, `IconHourglass`, `IconHand`, `IconClear`) | 256x256 | replace the SF Symbols (chevrons and the few functional symbols stay system symbols, see "Icons that stay system symbols (M2-T80)" below). Used: gear (`IconSettings`), Statistics row of Settings (`IconStatistics`, drawn as a template in `AccentColor`), scan tile (`IconScanDark` on the light card, `IconScan` on the dark one), "Dein Regal" header (`IconBeanAmber`), gallery link (`IconGallery`), pills (`IconCupShot`, `IconAddBrew`, as templates in the pill's text colour). `IconStatisticsCream` and `IconBeanCream` are not used yet. |
 
 ## Layers and layout of the title screen (M2-T59)
 
@@ -180,7 +180,7 @@ Owner, 2026-11-30: no screen but the title screen had the marble, the brown or t
 
 ## Icons and pills on the account-side screens (M2-T79b)
 
-`ThemeBeanBadge(icon:)` (default the amber bean; the cream gear on Settings), `ThemeBeanFormHeader(icon:)` (the amber bean, or the amber statistics glyph on the Statistics header) and `ThemeRowIcon` (a one-colour art icon in `Accent` on a `Surface` row, 8.2:1 light and 8.4:1 dark; the amber of the art is too pale on cream) bring the title screen's pictures to Settings, Statistics, Export, Account deletion (list and progress), Sync issues, Onboarding and Sign in. Main actions are title pills (amber for the main or safe action, dark for the others, including Skip and "Continue to Deletion"); the progress screen of a deletion has no system `.bordered` buttons left. New pairings (both in `check-ios-colours.mjs` and `ThemeColourTests`): the cream settings badge on the marble plate (same plate as the gear, 8.7:1) and the amber statistics glyph on its opaque espresso disc (7.0:1). Art gaps, where the SF Symbol stays: export/share, sign out, delete account, warning, lock and group.
+`ThemeBeanBadge(icon:)` (default the amber bean; the cream gear on Settings), `ThemeBeanFormHeader(icon:)` (the amber bean, or the amber statistics glyph on the Statistics header) and `ThemeRowIcon` (a one-colour art icon in `Accent` on a `Surface` row, 8.2:1 light and 8.4:1 dark; the amber of the art is too pale on cream) bring the title screen's pictures to Settings, Statistics, Export, Account deletion (list and progress), Sync issues, Onboarding and Sign in. Main actions are title pills (amber for the main or safe action, dark for the others, including Skip and "Continue to Deletion"); the progress screen of a deletion has no system `.bordered` buttons left. New pairings (both in `check-ios-colours.mjs` and `ThemeColourTests`): the cream settings badge on the marble plate (same plate as the gear, 8.7:1) and the amber statistics glyph on its opaque espresso disc (7.0:1). Art gaps of T79b (export/share, sign out, delete account, warning, lock and group) were closed by M2-T80.
 
 Notes for the owner's device check (M2-T79b): the Skip pill of onboarding is 56 pt or more high, so check the bottom bar at accessibility sizes on a small phone; the badge rows at the top of Settings, Export and Sync issues are decorative and hidden from VoiceOver, so they look empty to it (the screen title comes first); the destructive actions of the deletion screens are dark pills while Settings keeps the system red for Delete Account, and the owner decides whether to unify them. The bean badge of the deletion progress screen sits on the marble above the card, not inside it (amber on the plate over the cream card is 3.2:1).
 
@@ -198,10 +198,56 @@ The brew-side screens get the same treatment as T79b. What changed, by area:
 - Segmented controls (intensity, buy again, roast level) have no SwiftUI colour hook: `Theme.applyControlAppearance()` (`Theme/ThemeControls.swift`, called once from `CupmarkApp.init`) sets the chosen segment to `Accent` with `OnAccent` text and the others to `TextPrimary` on `FormBackground`, all existing pairings (8.2 and 9.5, 13.8 and 15.4). The check is by reading only; the look of the UIKit control is for the device check.
 - `ThemeBeanBadge` is now an opaque `Espresso` rounded square, not the translucent plate: the amber bean on the plate over the lightest marble pixel was 4.53:1 (under the 5:1 margin the colour test asks for), on `Espresso` it is 7.0:1 (the same pairing as the header disc). The cream badges are 13.4:1.
 
-Icon gaps (no picture in the `Theme.Art` set, so the SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry (`list.bullet`), the star of a rated brew, the bookmark (recipe), the trash, the warning triangle, the cloud-with-issue marks, the checkmarks of a chosen row, the clock of a bean saved offline, the verified seal, the hourglass, the raised hand and the cloud-slash of the lookup reasons, the camera, photo and photo-picker symbols of the brew and label photo sections, the sliders' clear cross. The Settings, Statistics, export, sign-out and onboarding gaps of T79b stay.
+Icon gaps of T79c: closed by M2-T80 (next section), except the symbols named there as kept.
 
 Notes for the owner's device check (M2-T79c): the brew form's timer row is a card with two pills side by side (stacked at accessibility sizes), check that Start, Stop and Reset are separate taps in the row; the segmented controls (rating intensity, buy again, bean entry roast level) take their colours from UIKit's appearance, check both appearances; the badge rows at the top of the brew list, recipes, bean entry and bean detail push the first card down by about 90 pt, check the first row is in view on a small phone; the camera bar over the live picture (opaque card). Screenshots: no CI path exists, the owner's device check replaces them.
 
 Screenshots (decided by the lead, 2026-11-30): no CI screenshot path exists, and adding one is a CI change that needs the owner's approval, so the owner's device check replaces the screenshots for M2-T79; a CI screenshot path stays an option the owner may ask for.
+
+## The function icons (M2-T80)
+
+Owner, 2026-11-30: "if you need art rendered, use fal.ai". 21 more icons in the same cream line style (six Kontext sheets cut out with
+Pillow, and the geometric ones drawn by script; prompts, seeds and costs in `scripts/art/README.md`, contact sheet
+`docs/design/icons-t80-preview.png`). They are always templates: `ThemeGlyph(_:side:relativeTo:)` (22 pt at body size, at most twice that
+with Dynamic Type, decorative, no touches) takes the colour of the control it sits in, so one picture serves the dark pill (cream),
+the amber pill (espresso) and the cards (accent, secondary text or error text on `Surface`). Contrast: each tint on its plate is pinned
+in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (the pairings called "function icon", at least 4.5:1 in both appearances).
+No identifier, accessibility label, tap target or string changed; each was an `Image(systemName:)` that is now a `ThemeGlyph`, a
+`ThemePillLabel(icon:)` or a `ThemeCardSymbol.art`.
+
+| Icon | Where it replaced an SF Symbol |
+| --- | --- |
+| `IconShare` | Settings export row, the export share link |
+| `IconSignOut`, `IconDeleteAccount` | Settings sign out and delete account rows; the "sign-in goes" row of the deletion list |
+| `IconWarning` | every error line (forms, rating, photos, settings, statistics, sync issues, onboarding), the vocabulary error card, the gallery's store error, the lookup card "failed", the bean entry's rejected error, the deletion progress warning |
+| `IconLock` | the rating's read-only line; onboarding page 2 |
+| `IconGroup` | onboarding page 3 |
+| `IconPlay`, `IconStop`, `IconReset` | the brew timer's three pills |
+| `IconList` | the scanner's "pick from list" pill, the bag screen's brew list link |
+| `IconStar`, `IconStarFill` | rated and not rated line of a brew in the list |
+| `IconBookmarkFill` | the "recipe" line of a brew in the list |
+| `IconTrash` | delete buttons of the label photo, the brew photos, the viewer, the rating and "forget other accounts" |
+| `IconCloudIssue` | the sync issue lines (shelf rows, brew list, recipes, the shelf's issue link) |
+| `IconCloudSlash`, `IconHand`, `IconHourglass` | the lookup reasons "unavailable", "rejected" and "limit reached"; the cloud also in the bean entry's offline error |
+| `IconClock` | a bean saved offline (card, shelf row), the label photo daily limit |
+| `IconSeal` | the verified bean on the detail |
+| `IconClear` | the clear cross of the rating sliders and of the brew form's optional fields |
+
+### Icons that stay system symbols (M2-T80)
+
+Decided per icon; the pull request lists the same.
+
+| Symbol | Where | Reason |
+| --- | --- | --- |
+| `checkmark`, `checkmark.circle` | a chosen row, a chip, "no more photos", "all answered" | a two-stroke mark that must match the text weight and size at 12 to 17 pt; a rendered 256 px picture would be one weight; the selected state is the trait, the mark is only a cue |
+| `camera`, `photo`, `photo.on.rectangle`, `info.circle` | the brew and label photo sections | they sit beside the system camera and photo picker, whose own symbols these are; a second drawing of the camera would suggest a different control |
+| `bookmark`, `trash` in the brew list's swipe actions | `Brew/BrewListScreen.swift` | a swipe action draws only a system image (a picture of the art set is not resized there, device-only behaviour); the outline bookmark was therefore not shipped |
+| `arrow.clockwise`, `arrow.uturn.backward` | the retry buttons, "use last rating" and the finished toggle | a retry and an undo, not the reset arrow; the art reset is a counterclockwise arrow for the timer |
+| `questionmark.circle` | "asks the user" on a pending bean, the unverified bean | not rendered (a question mark is clearest as the system draws it at this size); a plain circle with a question mark is clearest as the system's |
+| `chevron.left`, `chevron.right`, `chevron.up.chevron.down`, `chevron.down` | carousel arrows, menus | chevrons stay system symbols (title screen rule) |
+| `barcode.viewfinder`, `cup.and.saucer`, `apple.logo`, `wrench.and.screwdriver`, `externaldrive.badge.exclamationmark`, `person.crop.circle.badge.exclamationmark`, `gear` | the scanner button, empty list, Apple's button, three message cards, the photo settings link | not on the gap lists; the scan and cup pictures of the title set could replace the first two later |
+
+The contact sheet shows every icon large and at 24 pt in the three tints; the weakest at 24 pt are the seal (fine ribbon edge) and the
+group (three outlines), both still readable; the reset arrow's head is the least refined drawing.
 
 Bottom bars that keep `.regularMaterial` (a gap, M2-T79c): the "Add to Shelf" bar (`Shelf/AddToShelf.swift`), the bean entry's save bar (`BeanEntry/BeanEntryScreen.swift`) and the Open Food Facts confirmation's bar (`Lookup/OpenFoodFactsViews.swift`) are still a translucent system material behind an amber or dark pill. The pills carry the colour; the owner decides whether the bars should be an espresso plate.

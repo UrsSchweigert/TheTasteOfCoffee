@@ -1558,7 +1558,8 @@ Planning notes (planned 2026-11-25):
 - art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
 
 ### M2-T80 The missing icons, rendered with fal.ai
-- status: todo
+- status: needs-mac-verification
+- result (2026-11-30, Linux, nothing compiled): 21 icons rendered or drawn and wired (list in `docs/design/title-screen-look.md`, "The function icons (M2-T80)"; contact sheet `docs/design/icons-t80-preview.png`). Six fal.ai Kontext calls, 0.24 USD at list price (about 0.22 EUR) in total, 0.04 USD each, logged in `scripts/art/README.md`; the cap was 5 EUR. Kept as SF Symbols with the reason: check marks, camera and photo symbols, the swipe actions' bookmark and trash, retry and undo arrows, question marks, chevrons (same document). Pairings added to `scripts/check-ios-colours.mjs` (44 to 60) and `ThemeColourTests`; the guard tests are updated; the Swift was re-read, not built. To run on a Mac: `ThemeArtTests`, `ThemeBlocksTests`, `ThemeColourTests`, then the owner's device check of the icons at 24 pt.
 - owner: ios-engineer (art generation with `scripts/art/`), reviewer for the result
 - depends: M2-T79c
 - implements: owner decision of 2026-11-30 ("if you need art rendered, use fal.ai"); the icon gaps recorded by M2-T79b and M2-T79c

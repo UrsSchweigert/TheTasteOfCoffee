@@ -298,6 +298,37 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The function icons (M2-T80, `ThemeGlyph` and the pill icons) are templates drawn in the colour of their control, at
+    /// least 4.5:1 in both appearances: cream on the dark pill and espresso on the amber pill at their worst pixels, and the
+    /// accent, the secondary text and the error text colour on the opaque `Surface`, the error colour also on the form background.
+    func testTheFunctionIconsOnTheirPlatesPass() throws {
+        let sets = try Self.loadAll()
+        func pixel(_ red: Double, _ green: Double, _ blue: Double) -> RGB {
+            RGB(red: red / 255, green: green / 255, blue: blue / 255)
+        }
+        let darkPill = [pixel(48, 26, 16), pixel(68, 41, 28)]
+        let amberPill = [pixel(201, 124, 45), pixel(252, 212, 99)]
+        for appearance in Appearance.allCases {
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            let accent = try XCTUnwrap(sets["AccentColor"]?[appearance])
+            let secondary = try XCTUnwrap(sets["TextSecondary"]?[appearance])
+            let error = try XCTUnwrap(sets["ErrorText"]?[appearance])
+            let surface = try XCTUnwrap(sets["Surface"]?[appearance])
+            let form = try XCTUnwrap(sets["FormBackground"]?[appearance])
+            for image in darkPill {
+                XCTAssertGreaterThanOrEqual(Self.contrast(cream, image), Self.minimumContrast, "cream function icon on the dark pill (\(appearance))")
+            }
+            for image in amberPill {
+                XCTAssertGreaterThanOrEqual(Self.contrast(espresso, image), Self.minimumContrast, "espresso function icon on the amber pill (\(appearance))")
+            }
+            XCTAssertGreaterThanOrEqual(Self.contrast(accent, surface), Self.minimumContrast, "accent function icon on Surface (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(secondary, surface), Self.minimumContrast, "secondary function icon on Surface (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(error, surface), Self.minimumContrast, "error function icon on Surface (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(error, form), Self.minimumContrast, "error function icon on the form background (\(appearance))")
+        }
+    }
+
     /// The header badges (`ThemeBeanBadge`, M2-T79b and M2-T79c) sit on an opaque `Espresso` plate: the cream gear,
     /// cup shot and brew pictures, and the amber bean. The cream gallery glyph is on the opaque `Espresso` disc of
     /// `ThemeBeanFormHeader`. The cream ones also pass on the translucent marble plate at both extreme marble
