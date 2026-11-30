@@ -326,8 +326,11 @@ struct HomeCarouselView: View {
     /// The mark of the default bag for Add Brew: a small star on a marble plate at the bag's top
     /// corner. Decorative (the tile's hint says it), no touches.
     private var defaultMark: some View {
-        Image(systemName: "star.fill")
-            .font(.system(size: 10, weight: .bold))
+        Image(decorative: Theme.Art.iconStarFill)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 12, height: 12)
             .foregroundStyle(Theme.cream)
             .frame(width: 20, height: 20)
             .marblePlate(cornerRadius: 10)

@@ -94,10 +94,6 @@ struct RecipeListScreen: View {
 
     var body: some View {
         List {
-            // The brew picture as a header on the marble (M2-T79c).
-            ThemeBeanBadge(icon: Theme.Art.iconAddBrew)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
@@ -171,7 +167,7 @@ private struct RecipeButton: View {
                     Label {
                         Text(L10n.shelfRowIssue)
                     } icon: {
-                        Image(systemName: "exclamationmark.icloud")
+                        ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
                             .foregroundStyle(Theme.errorText)
                             .accessibilityHidden(true)
                     }
@@ -201,9 +197,12 @@ struct BrewSummaryView: View {
             if let title {
                 Text(title)
                     .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
             }
+            // Explicit: the summary sits in a Button, whose label would otherwise take the tint (M2-T81).
             methodText
                 .font(title == nil ? .headline : .subheadline)
+                .foregroundStyle(Theme.textPrimary)
             let line = summary.detailLine(locale: locale) { special in
                 VocabularyLabels.label(for: special, in: vocabulary, language: language)
             }

@@ -19,10 +19,6 @@ struct BrewListScreen: View {
 
     var body: some View {
         List {
-            // The cup picture as a header on the marble, like the other list screens (M2-T79c).
-            ThemeBeanBadge(icon: Theme.Art.iconCupShot)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if model.loadFailed {
                 Section {
                     Text(L10n.shelfStoreErrorTitle)
@@ -64,6 +60,7 @@ struct BrewListScreen: View {
                                     Label {
                                         Text(L10n.brewListSaveAsRecipe)
                                     } icon: {
+                                        // Swipe actions draw only a system image (M2-T80: a picture of the art set is not resized there).
                                         Image(systemName: "bookmark")
                                     }
                                 }
@@ -165,7 +162,7 @@ struct BrewListRowView: View {
             Label {
                 Text(row.isRated ? L10n.brewListRated : L10n.brewListNotRated)
             } icon: {
-                Image(systemName: row.isRated ? "star.fill" : "star")
+                ThemeGlyph(row.isRated ? Theme.Art.iconStarFill : Theme.Art.iconStar, side: 18, relativeTo: .subheadline)
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -177,7 +174,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.brewListIsRecipe)
                 } icon: {
-                    Image(systemName: "bookmark.fill")
+                    ThemeGlyph(Theme.Art.iconBookmarkFill, side: 18, relativeTo: .subheadline)
                         .accessibilityHidden(true)
                 }
                 .font(.subheadline)
@@ -187,7 +184,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.shelfRowIssue)
                 } icon: {
-                    Image(systemName: "exclamationmark.icloud")
+                    ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
                         .foregroundStyle(Theme.errorText)
                         .accessibilityHidden(true)
                 }

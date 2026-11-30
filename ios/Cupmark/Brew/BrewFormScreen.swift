@@ -88,7 +88,7 @@ struct BrewFormScreen: View {
                     Label {
                         Text(BrewFormScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("brew-error")
@@ -106,6 +106,7 @@ struct BrewFormScreen: View {
                 } label: {
                     Text(L10n.brewCancel)
                 }
+                .tint(Theme.accent)
                 .accessibilityIdentifier("brew-cancel")
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -114,6 +115,7 @@ struct BrewFormScreen: View {
                 } label: {
                     Text(L10n.brewSave)
                 }
+                .tint(Theme.accent)
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brew-save")
             }
@@ -507,7 +509,7 @@ struct BrewStepperRow: View {
                 Button {
                     onClear()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    ThemeGlyph(Theme.Art.iconClear)
                         .secondaryText()
                         .minimumTapTarget()
                 }

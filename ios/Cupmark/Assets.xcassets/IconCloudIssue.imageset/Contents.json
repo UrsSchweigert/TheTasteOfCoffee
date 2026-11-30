@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "icon-cloud-issue.png",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

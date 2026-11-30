@@ -73,7 +73,7 @@ struct BeanEntryScreen: View {
             }
         } else if case .savedOffline(let beanID) = model.state {
             // Saved on the device while offline (M2-T25): the outbox creates it later.
-            ThemeMessageCard(systemImage: "clock.arrow.circlepath", title: L10n.beanEntrySavedOfflineTitle) {
+            ThemeMessageCard(icon: Theme.Art.iconClock, title: L10n.beanEntrySavedOfflineTitle) {
                 VStack(spacing: 8) {
                     Text(L10n.beanEntrySavedOfflineMessage)
                     if model.picksNotKept {
@@ -96,10 +96,6 @@ struct BeanEntryScreen: View {
 
     private var form: some View {
         Form {
-            // The bean glyph as a header on the marble (M2-T79c).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             if let barcode = model.barcode {
                 Section {
                     LabeledContent {
@@ -177,7 +173,7 @@ struct BeanEntryScreen: View {
                                 .font(.footnote)
                         }
                     } icon: {
-                        Image(systemName: failure == .rejected || failure == .noStore ? "exclamationmark.triangle" : "icloud.slash")
+                        ThemeGlyph(failure == .rejected || failure == .noStore ? Theme.Art.iconWarning : Theme.Art.iconCloudSlash)
                             .accessibilityHidden(true)
                     }
                     .accessibilityElement(children: .combine)

@@ -1559,7 +1559,8 @@ Planning notes (planned 2026-11-25):
 - art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
 
 ### M2-T80 The missing icons, rendered with fal.ai
-- status: todo
+- status: needs-mac-verification
+- result (2026-11-30, Linux, nothing compiled): 21 icons rendered or drawn and wired (list in `docs/design/title-screen-look.md`, "The function icons (M2-T80)"; contact sheet `docs/design/icons-t80-preview.png`). Six fal.ai Kontext calls, 0.24 USD at list price (about 0.22 EUR) in total, 0.04 USD each, logged in `scripts/art/README.md`; the cap was 5 EUR. Kept as SF Symbols with the reason: check marks, camera and photo symbols, the swipe actions' bookmark and trash, retry and undo arrows, question marks, chevrons (same document). Pairings added to `scripts/check-ios-colours.mjs` (44 to 52: accent, secondary and error colours on cards) and `ThemeColourTests`, all 4.5:1; exception: the delete icons keep the system red on `Surface` (3.44:1 light, 4.75:1 dark), held only to a documented 3:1 lower bound for non-text graphics, not pinned at 4.5; the guard tests are updated; the Swift was re-read, not built. To run on a Mac: `ThemeArtTests`, `ThemeBlocksTests`, `ThemeColourTests`, then the owner's device check of the icons at 24 pt.
 - owner: ios-engineer (art generation with `scripts/art/`), reviewer for the result
 - depends: M2-T79c
 - implements: owner decision of 2026-11-30 ("if you need art rendered, use fal.ai"); the icon gaps recorded by M2-T79b and M2-T79c
@@ -1569,6 +1570,31 @@ Planning notes (planned 2026-11-25):
   - Cost: the owner approved fal.ai on 2026-11-30 without a cap; the lead keeps the total at most 5 EUR (the title screen set cost about 0.6 EUR for 20 calls) and says the real total in the pull request. Functional symbols where a system symbol is the right thing (check marks, play and stop, the clear cross, the camera glyph in the system's photo picker) stay SF Symbols if the generated picture is unclear at 24 pt; the pull request lists each icon replaced and each kept, with the reason.
   - Every icon is checked at 24 pt, in both appearances, against the plate it sits on (`scripts/check-ios-colours.mjs` and `ThemeColourTests`, 4.5:1); `Image(decorative:)` with the same accessibility labels as before; the screens use the new icons (no changed identifier, label or tap target); the guard tests that list expected icons are updated.
   - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
+
+### M2-T81 Blue tint and tappable-looking badges
+- status: needs-mac-verification
+- result (2026-11-30, Linux, nothing compiled): `.tint(Theme.accent)` at the app root and the UI-test root; `Theme.applyControlAppearance()` moved out of `App.init` (a precaution, not a proven cause) into `Theme.applyControlAppearanceOnce()`, called from the root view's `onAppear`; the implicit tint made explicit (BrewSummaryView title and method text `TextPrimary`; the Zubereitungen link icon, the export, share, sign-out, scan, photo and label-photo Label icons `Accent`; toolbar buttons `.tint(Theme.accent)`; the "Clear" buttons `Accent`); the lone badge rows are gone (Settings and Export have a `ThemeBeanFormHeader` with text on their first section; Sync Issues, Bean Entry, Bean Detail, Recipe list and Brew list lost the badge, their navigation title and existing section headers name them; sign in, onboarding and the deletion progress screen keep it above a title); guard tests in `scripts/ios-scripts.test.mjs` updated and a new one added.
+- owner: ios-engineer
+- depends: M2-T80
+- implements: owner report of 2026-11-30, from the phone: "blue text and icons have started appearing; it breaks the visual language"; on the Bag screen the method text of the "Letzte Zubereitung wiederholen" row and the icon of the "Zubereitungen" link were system blue; the cup-shot badge on the "Zubereitungen" screen looked tappable and inactive, with no text.
+- note: investigation hypothesis (unproven): both rows relied on the inherited tint (a default-style Button in a Form row, a Label icon in a NavigationLink) and the root had no `.tint`, so the only source was `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME=AccentColor`; if that accent does not reach SwiftUI on the phone, those render system blue. Candidate causes: `Theme.applyControlAppearance()` ran in `App.init` before UIKit started, or the accent was lost with the always-dark change (#154). The fix does not depend on which.
+- acceptance:
+  - The root has `.tint(Theme.accent)`; text and icons that took the inherited tint name a Theme token (TextPrimary for row text, Accent for icons, values and deliberate actions); the system destructive roles and the red cue stay; identifiers, labels and 44 pt targets unchanged.
+  - No list or form starts with a lone badge row; a header with text replaces it, or the row is gone.
+  - A guard test pins the root tint, the summary text colours, no lone badge outside sign in, onboarding and the deletion progress, and an explicit foreground on the Labels in buttons and links of the listed screens (best effort, text window).
+  - `needs-mac-verification`, then the owner's device check. Check these elements, which still rely on the tint only: the toolbar buttons Sichern and Abbrechen, the date picker, "Ändern" on the brew form's bag row, "Clear" beside the segmented pickers, the photo picker label, the export share row, alerts and confirmation dialogs. If any is still blue, the tint is lost at a different layer: tell the lead.
+  - Owner's observations on the build without this fix: Save and Cancel are cream (fine); the date picker text is cream until tapped, then the opened calendar is blue (the two DatePickers now have `.tint(Theme.accent)`, plus `UIDatePicker.appearance().tintColor` as the UIKit fallback); the unverified icon and "Ändern" are light brown (fine); the photo picker label is cream and small (fine); blue were the icons of "Meine Daten exportieren", of remove-local-data and of sign out in Settings (now explicit: Accent, system red dimmed when nothing can be removed, Accent). Check these again, and the opened calendar.
+
+### M2-T82 A calmer title screen: collapsible bag sections, new section names
+- status: todo
+- owner: ios-engineer
+- depends: M2-T80, M2-T81 (same screens; avoids conflicts)
+- implements: owner request of 2026-11-30 (device check: "the title screen is too cluttered")
+- acceptance:
+  - The bag section header "Dein Regal" (`shelf.header`, en "Your shelf") is renamed "Deine Packungen" (en "Your bags"; the lead's wording, the owner may change it). The section is collapsible: the header is a button (44 pt, VoiceOver "expanded"/"collapsed" state, a chevron icon from the art set or a template glyph in the accent colour) that shows or hides the current bag cards; collapsed by default at every launch of the title screen; the state is per launch (not stored, nothing synced).
+  - The finished bags group ("shelf.finished.header") is collapsible the same way and collapsed by default; it keeps its dimmed cards and navigation when expanded. Both groups stay reachable by VoiceOver and the UI tests (expand first, then assert).
+  - The photos section "Letzte Photos" (`home.photos.header`) is renamed "Deine Tassen" (en "Your cups"); its gallery link and tiles are unchanged.
+  - The carousel, the pills and the other sections do not move; empty and error states ("shelf is empty", store error) still show when collapsed or are not hidden by the collapse (the lead's choice: the empty and error notes are always visible). Strings in en and de through the catalogue; tests: a unit test for the collapse state (default collapsed, toggles), UI tests expand before they look at bag rows (existing UI tests that read bag rows need the expand step), guard tests updated. Mac: the `ios` job, `needs-mac-verification`, then the owner's device check.
 
 ## M3 Aggregation
 
@@ -1592,6 +1618,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - **Order.** ADR and contract first (T1, T2), then the pure core (T3 to T6), persistence and handler (T7, T8), infra (T9), load test (T10), the weekly export (T11), docs (T12), post-deploy checks (T13), then the human steps (T14, T15). The critical path is T1, T2, T3, T4, T5, T6, T7, T8, T9, T14, T13, T15. T10, T11 and T12 run beside it.
 - **M4 reads, M3 never serves.** No route returns aggregates in M3. The one read function (T7) exists so M4's paid routes have exactly one path to aggregate keys.
 
+- follow-up found by the reviewer (not in this task): the carousel arrows (`ios/Cupmark/Home/HomeCarouselView.swift` ~279-290) draw a fixed `Theme.textPrimary` while the button can be `.disabled(!isEnabled)`, so a disabled arrow does not dim (since #149). Fix it with the next change to the title screen.
 ### M3-T1 ADR: nightly rebuild replaces the incremental aggregator
 - status: done
 - owner: planner (the lead writes it under ADR 0014; the owner already decided the four points below, so it is recorded, not re-decided)

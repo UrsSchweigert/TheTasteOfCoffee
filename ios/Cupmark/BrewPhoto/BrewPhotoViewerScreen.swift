@@ -190,6 +190,7 @@ struct BrewPhotoViewerScreen: View {
         HStack(spacing: 12) {
             ThemeRowIcon(icon: icon)
             Text(title)
+                .foregroundStyle(Theme.textPrimary)
         }
         .minimumTapTarget()
     }
@@ -202,7 +203,7 @@ struct BrewPhotoViewerScreen: View {
                 Label {
                     Text(L10n.brewPhotosDeleteShort)
                 } icon: {
-                    Image(systemName: "trash")
+                    ThemeGlyph(Theme.Art.iconTrash)
                         .accessibilityHidden(true)
                 }
                 .minimumTapTarget()
@@ -214,7 +215,7 @@ struct BrewPhotoViewerScreen: View {
                     Text(L10n.viewerDeleteFailed)
                         .font(.footnote)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)

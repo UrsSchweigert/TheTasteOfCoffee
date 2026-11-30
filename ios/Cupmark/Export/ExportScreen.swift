@@ -11,11 +11,8 @@ struct ExportScreen: View {
 
     var body: some View {
         List {
-            // The bean glyph header on the marble (M2-T79b); the set has no export picture, so the
-            // share symbol stays an SF Symbol (recorded gap in the backlog).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
+            // A header with text on the first section, not a lone badge row that looked like a button (M2-T81);
+            // the share link has the share picture (M2-T80).
             Section {
                 Button {
                     Task {
@@ -35,6 +32,10 @@ struct ExportScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            } header: {
+                ThemeBeanFormHeader(title: L10n.exportTitle)
+                // The navigation title says it; VoiceOver does not read it twice (M2-T81).
+                .accessibilityHidden(true)
             } footer: {
                 Text(L10n.exportFooter)
                     .sectionNotePlate()
@@ -47,9 +48,11 @@ struct ExportScreen: View {
                         Label {
                             Text(L10n.exportShare)
                         } icon: {
-                            Image(systemName: "square.and.arrow.up")
+                            ThemeGlyph(Theme.Art.iconShare)
+                                .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
+                        .foregroundStyle(Theme.textPrimary)
                     }
                     .accessibilityIdentifier("export-share")
                     Button {

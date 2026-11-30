@@ -69,7 +69,7 @@ struct BrewPhotoGalleryScreen: View {
     @ViewBuilder
     private var content: some View {
         if model.loadFailed {
-            ThemeMessageCard(systemImage: "exclamationmark.triangle", title: L10n.shelfStoreErrorTitle) {
+            ThemeMessageCard(icon: Theme.Art.iconWarning, title: L10n.shelfStoreErrorTitle) {
                 EmptyView()
             }
         } else if model.hasNoPhotos {

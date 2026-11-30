@@ -66,6 +66,7 @@ struct RootView: View {
                             Text(L10n.rootScanBag)
                         } icon: {
                             Image(systemName: "barcode.viewfinder")
+                                .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
                     }
@@ -84,7 +85,7 @@ struct RootView: View {
             }
             .marbleScreen()
         case .failed:
-            ThemeMessageCard(systemImage: "exclamationmark.triangle", title: L10n.rootVocabularyErrorTitle) {
+            ThemeMessageCard(icon: Theme.Art.iconWarning, title: L10n.rootVocabularyErrorTitle) {
                 Text(L10n.rootVocabularyErrorMessage)
             }
         }

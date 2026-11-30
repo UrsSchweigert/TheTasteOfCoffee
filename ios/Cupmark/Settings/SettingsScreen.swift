@@ -39,10 +39,6 @@ struct SettingsScreen: View {
 
     var body: some View {
         List {
-            // The gear's picture as a header on the marble, like the bean glyph of sign in (M2-T79b).
-            ThemeBeanBadge(icon: Theme.Art.iconSettings)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
             statisticsSection
             privacySection
             brewPhotoBackupSection
@@ -91,6 +87,11 @@ struct SettingsScreen: View {
                 }
             }
             .accessibilityIdentifier("shelf-statistics")
+        } header: {
+            // The screen's name on the plate with the gear at its end, in the place of a lone badge row that
+            // looked like a button (M2-T81).
+            ThemeBeanFormHeader(title: L10n.settingsTitle, icon: Theme.Art.iconSettings)
+                .accessibilityHidden(true)
         }
         .cardRow()
     }
@@ -116,7 +117,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsConsentSaveFailed)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -150,7 +151,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsPhotoBackupApplyFailed)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -173,9 +174,11 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.exportTitle)
                 } icon: {
-                    Image(systemName: "square.and.arrow.up")
+                    ThemeGlyph(Theme.Art.iconShare)
+                        .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
+                .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
         }
@@ -194,9 +197,11 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.accountSignOut)
                     } icon: {
-                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                        ThemeGlyph(Theme.Art.iconSignOut)
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                 }
                 .minimumTapTarget()
                 .accessibilityIdentifier("settings-sign-out")
@@ -216,7 +221,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.accountDeletionTitle)
                 } icon: {
-                    Image(systemName: "person.crop.circle.badge.xmark")
+                    ThemeGlyph(Theme.Art.iconDeleteAccount)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(.red)
@@ -240,9 +245,11 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.localDataRemove)
                     } icon: {
-                        Image(systemName: "trash")
+                        ThemeGlyph(Theme.Art.iconTrash)
                             .accessibilityHidden(true)
                     }
+                    // A destructive row: the system red, named, not the inherited tint; dimmed when nothing can be removed (M2-T81).
+                    .foregroundStyle(localData.otherAccountCount == 0 ? Theme.textSecondary : Color.red)
                 }
                 .disabled(localData.otherAccountCount == 0)
                 .accessibilityIdentifier("settings-remove-local-data")

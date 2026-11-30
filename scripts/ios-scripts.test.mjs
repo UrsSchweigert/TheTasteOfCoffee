@@ -2405,6 +2405,28 @@ const ART_SETS = {
   IconGallery: ['icon-gallery.png', 256, 256],
   IconCupShot: ['icon-cup-shot.png', 256, 256],
   IconAddBrew: ['icon-add-brew.png', 256, 256],
+  // M2-T80: the function icons, drawn as templates (`ThemeGlyph`).
+  IconShare: ['icon-share.png', 256, 256],
+  IconSignOut: ['icon-sign-out.png', 256, 256],
+  IconDeleteAccount: ['icon-delete-account.png', 256, 256],
+  IconWarning: ['icon-warning.png', 256, 256],
+  IconLock: ['icon-lock.png', 256, 256],
+  IconGroup: ['icon-group.png', 256, 256],
+  IconPlay: ['icon-play.png', 256, 256],
+  IconStop: ['icon-stop.png', 256, 256],
+  IconReset: ['icon-reset.png', 256, 256],
+  IconList: ['icon-list.png', 256, 256],
+  IconStar: ['icon-star.png', 256, 256],
+  IconStarFill: ['icon-star-fill.png', 256, 256],
+  IconBookmarkFill: ['icon-bookmark-fill.png', 256, 256],
+  IconTrash: ['icon-trash.png', 256, 256],
+  IconCloudIssue: ['icon-cloud-issue.png', 256, 256],
+  IconCloudSlash: ['icon-cloud-slash.png', 256, 256],
+  IconClock: ['icon-clock.png', 256, 256],
+  IconSeal: ['icon-seal.png', 256, 256],
+  IconHourglass: ['icon-hourglass.png', 256, 256],
+  IconHand: ['icon-hand.png', 256, 256],
+  IconClear: ['icon-clear.png', 256, 256],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2746,15 +2768,15 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
     if (rel !== 'Settings/SettingsScreen.swift') assert.doesNotMatch(source, /\.foregroundStyle\(\s*\.(red|primary|secondary)\s*\)/, `${rel}: a system colour; use the Theme tokens`);
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
-  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanBadge\(icon: Theme\.Art\.iconSettings\)/);
+  // M2-T81: Settings has the gear as the end icon of its first section's header, not a lone badge row.
+  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.settingsTitle, icon: Theme\.Art\.iconSettings\)/);
   assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
   assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
-  for (const rel of ['Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift', 'Auth/SignInView.swift']) {
-    assert.match(sources[rel], /ThemeBeanBadge\(\)/, `${rel}: the bean glyph header`);
-  }
+  assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
+  assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle\)/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
@@ -2773,8 +2795,11 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.ok(badgeAt >= 0 && cardAt > badgeAt, 'the progress screen badge comes before the card');
   assert.match(progressPart.slice(badgeAt, cardAt), /VStack\(spacing: 20\) \{/, 'the card content starts after the badge');
   assert.doesNotMatch(progressPart.slice(progressPart.indexOf('VStack(spacing: 20) {'), cardAt), /ThemeBeanBadge/, 'no badge inside the card');
-  for (const rel of ['Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Shelf/SyncIssuesScreen.swift']) {
-    assert.match(sources[rel], /ThemeBeanBadge\([^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/, `${rel}: the badge is a marble row, not a card`);
+  // M2-T81: a lone badge row looked like a button, so it is gone from every list and form: only sign in, onboarding and the
+  // deletion progress screen keep the badge, above a title (the progress screen's is asserted above).
+  for (const [rel, source] of Object.entries(sources)) {
+    if (['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Theme/ThemeBlocks.swift'].includes(rel)) continue;
+    assert.doesNotMatch(stripSwiftComments(source), /ThemeBeanBadge\(/, `${rel}: no lone badge row (it looks like a button); use a header with text`);
   }
 });
 
@@ -2815,25 +2840,21 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
   expectIcon('Shelf/ShelfEntryEditorScreen.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconAddBrew, title: L10n\.brewStart\)/);
   expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
-  expectIcon('Brew/BrewListScreen.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconCupShot\)/);
-  expectIcon('Brew/RecipeViews.swift', /ThemeBeanBadge\(icon: Theme\.Art\.iconAddBrew\)/);
   expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
   expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);
   expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconScan/);
   expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Art\.iconBeanAmber\)/);
   expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconBeanAmber/);
-  for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift']) {
-    expectIcon(rel, /ThemeBeanBadge\(\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
-  }
-  // A badge is a marble row, never inside a card (amber on the plate over a cream `Surface` is 3.2:1).
-  for (const rel of ['Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
-    expectIcon(rel, /ThemeBeanBadge\(icon: [^)]*\)\s*\n\s*\.frame\(maxWidth: \.infinity, alignment: \.leading\)\s*\n\s*\.marbleRow\(\)/);
+  // M2-T81: no lone badge row on the bean, brew and recipe screens (it looked like a button); their sections have headers with text.
+  for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift', 'Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
+    assert.doesNotMatch(sources[rel], /ThemeBeanBadge\(/, `${rel}: no lone badge row`);
   }
   // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
   const timer = sources['Brew/BrewTimerRow.swift'];
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
+  for (const icon of ['iconReset', 'iconStop', 'iconPlay']) assert.match(timer, new RegExp(`icon: Theme\\.Art\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "list\.bullet"/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, icon: Theme\.Art\.iconList/);
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
@@ -2851,7 +2872,10 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.match(controls, /selectedSegmentTintColor = named\("AccentColor"/);
   assert.match(controls, /\[\.foregroundColor: named\("OnAccent", fallback: onAccent\)\], for: \.selected/);
   assert.match(controls, /\[\.foregroundColor: named\("TextPrimary", fallback: textPrimary\)\], for: \.normal/);
-  assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'), /Theme\.applyControlAppearance\(\)/);
+  // M2-T81: the appearance is set once after launch from the root view, not in App.init (UIKit has not started there).
+  const appSource = stripSwiftComments(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'));
+  assert.match(appSource, /Theme\.applyControlAppearanceOnce\(\)/);
+  assert.doesNotMatch(appSource.slice(appSource.indexOf('init() {'), appSource.indexOf('var body: some Scene')), /applyControlAppearance/, 'not in App.init');
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
       assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
@@ -2891,3 +2915,95 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.accessibilityActions \{\s*moveButtons\(id/, 'Move up and Move down stay as accessibility actions');
 });
 
+// ---- The function icons (M2-T80) ----
+
+test('the function icons replace the SF Symbols the gap lists named, each icon is used, and the kept symbols are the listed ones (M2-T80)', () => {
+  const sources = iosCupmarkSources();
+  const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const functionIcons = [...swift.slice(swift.indexOf('static let functionIcons')).matchAll(/^\s+(icon\w+),?$/gm)].map((m) => m[1]);
+  assert.equal(functionIcons.length, 21);
+  for (const icon of functionIcons) {
+    assert.ok(all.some(([, source]) => new RegExp(`Theme\\.Art\\.${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
+  }
+  // The replaced symbols are gone from the screens (they may stay where recorded: swipe actions, the system's photo and camera symbols).
+  const replaced = ['exclamationmark.triangle', 'exclamationmark.icloud', 'icloud.slash', 'xmark.circle.fill', 'square.and.arrow.up', 'rectangle.portrait.and.arrow.right',
+    'person.crop.circle.badge.xmark', 'lock', 'lock.iphone', 'person.3', 'star', 'star.fill', 'bookmark.fill', 'clock', 'clock.arrow.circlepath', 'hourglass', 'hand.raised',
+    'play.fill', 'stop.fill', 'arrow.counterclockwise', 'list.bullet', 'checkmark.seal.fill'];
+  for (const [rel, source] of all) {
+    const code = stripSwiftComments(source);
+    for (const name of replaced) {
+      assert.doesNotMatch(code, new RegExp(`(systemName|systemImage): [^\\n]*"${name.replace(/\./g, '\\.')}"|\\.system\\("${name.replace(/\./g, '\\.')}"\\)`), `${rel}: the SF Symbol ${name} was replaced by an art icon`);
+    }
+  }
+  // The symbols that stay, with the reason, are listed in docs/design/title-screen-look.md.
+  const look = readFileSync(join(repoRoot, 'docs/design/title-screen-look.md'), 'utf8');
+  assert.match(look, /Icons that stay system symbols \(M2-T80\)/);
+  // The glyph is a template, decorative, without touches.
+  const blocks = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeBlocks.swift'), 'utf8');
+  const glyph = blocks.slice(blocks.indexOf('struct ThemeGlyph'));
+  assert.match(glyph, /Image\(decorative: icon\)\s*\n\s*\.renderingMode\(\.template\)/);
+  assert.match(glyph, /\.allowsHitTesting\(false\)/);
+});
+
+// ---- The tint is explicit (M2-T81) ----
+
+test('the app root sets the accent tint, and links, buttons and icons name their colour (M2-T81)', () => {
+  const sources = iosCupmarkSources();
+  // The root: `.tint(Theme.accent)` after the colour scheme, in the app and in the UI-test root.
+  for (const rel of ['CupmarkApp.swift', 'UITestSupport/UITestRootView.swift']) {
+    const source = stripSwiftComments(sources[rel] ?? readFileSync(join(repoRoot, 'ios/Cupmark', rel), 'utf8'));
+    assert.match(source, /\.preferredColorScheme\(\.dark\)\s*\n\s*\.tint\(Theme\.accent\)/, `${rel}: the root has .tint(Theme.accent)`);
+  }
+  const summary = stripSwiftComments(sources['Brew/RecipeViews.swift']);
+  const summaryView = summary.slice(summary.indexOf('struct BrewSummaryView'));
+  assert.match(summaryView, /Text\(title\)\s*\n\s*\.font\(\.headline\)\s*\n\s*\.foregroundStyle\(Theme\.textPrimary\)/, 'the summary title is TextPrimary');
+  assert.match(summaryView, /methodText\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.textPrimary\)/, 'the method text is TextPrimary');
+  // Best effort, by text: in the screens below, every `Label` inside a Button, NavigationLink or ShareLink, and every
+  // `ThemeGlyph` or SF Symbol in a Label's icon, has a `.foregroundStyle`, `.accentText()`, `.secondaryText()` or `.tint(`
+  // from its `icon:` closure to the three lines after the Label (a colour on the text alone does not count), or sits in a destructive
+  // Button outside Settings, the deletion screens and Export, or in a Button with `.disabled(` after it (no fixed colour there, so it
+  // dims). Limit: a text window, not a parse; any `.foregroundStyle` in that window counts, even one on a sibling; it does not
+  // follow a Label built in a helper, and it cannot see an inherited style. These three Settings rows were already explicit in
+  // the first M2-T81 commit; a Label without it fails here (the first version of the guard failed on the statistics row).
+  const screens = [
+    'Shelf/ShelfEntryEditorScreen.swift', 'Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Brew/RecipeViews.swift',
+    'Brew/BrewFormScreen.swift', 'Rating/RatingScreen.swift', 'BrewPhoto/BrewPhotosSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift',
+    'RootView.swift', 'AccountDeletion/AccountDeletionScreen.swift',
+  ];
+  const explicit = /\.foregroundStyle\(|ThemeRowIcon\(|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
+  for (const rel of screens) {
+    const lines = stripSwiftComments(sources[rel]).split('\n');
+    lines.forEach((line, index) => {
+      if (!/\bLabel \{/.test(line)) return;
+      const before = lines.slice(Math.max(0, index - 6), index).join('\n');
+      const strict = ['Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Export/ExportScreen.swift'].includes(rel);
+      const lastOpener = strict ? ['Label {'] : [...before.matchAll(/(Button\b[^\n]*|NavigationLink\b[^\n]*|ShareLink\b[^\n]*|PhotosPicker\b[^\n]*)\{/g)].pop();
+      if (!lastOpener) return;
+      // Settings, the deletion screens and Export: every Label, destructive or not (the destructive row names `.red`).
+      if (!strict && /role: \.destructive/.test(lastOpener[0])) return;
+      const indent = line.match(/^\s*/)[0].length;
+      let end = index + 1;
+      while (end < lines.length && !(lines[end].trim().startsWith('}') && lines[end].match(/^\s*/)[0].length <= indent && !lines[end].includes('icon:'))) end += 1;
+      const whole = lines.slice(index, Math.min(lines.length, end + 4)).join('\n');
+      // A button that can be disabled keeps the tint's dimmed look: no fixed colour on its label (M2-T81).
+      if (!strict && /\.disabled\(/.test(lines.slice(end, end + 4).join('\n'))) {
+        assert.doesNotMatch(whole, /\.foregroundStyle\(/, `${rel}:${index + 1}: a Label in a button that can be disabled has a fixed colour, which keeps it at full strength when disabled`);
+        return;
+      }
+      // Only the icon's closure and what follows the Label count, not a colour on the Label's text.
+      const iconAt = whole.indexOf('} icon:');
+      const block = iconAt >= 0 ? whole.slice(iconAt) : whole;
+      assert.match(block, explicit, `${rel}:${index + 1}: a Label in a button or link without an explicit foreground`);
+    });
+  }
+  // Every DatePicker names the accent (its popover is blue otherwise), and the UIKit fallback is set.
+  for (const [rel, source] of Object.entries(sources)) {
+    const code = stripSwiftComments(source);
+    const pickers = (code.match(/DatePicker\(/g) ?? []).length;
+    if (pickers === 0) continue;
+    const tinted = (code.match(/DatePicker\([\s\S]*?\n\s*\}\s*\n\s*\.tint\(Theme\.accent\)/g) ?? []).length;
+    assert.equal(tinted, pickers, `${rel}: ${pickers} DatePickers, ${tinted} tinted`);
+  }
+  assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8'), /UIDatePicker\.appearance\(\)\.tintColor = named\("AccentColor"/);
+});

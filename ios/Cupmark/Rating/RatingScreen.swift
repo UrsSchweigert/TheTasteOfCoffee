@@ -63,7 +63,7 @@ struct RatingScreen: View {
                     Label {
                         Text(L10n.ratingReadOnly)
                     } icon: {
-                        Image(systemName: "lock")
+                        ThemeGlyph(Theme.Art.iconLock)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-read-only")
@@ -92,7 +92,7 @@ struct RatingScreen: View {
                     Label {
                         Text(RatingScreen.message(for: failure))
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-error")
@@ -122,6 +122,7 @@ struct RatingScreen: View {
                     } label: {
                         Text(L10n.ratingLater)
                     }
+                    .tint(Theme.accent)
                     .accessibilityIdentifier("rating-later")
                 }
             }
@@ -131,6 +132,7 @@ struct RatingScreen: View {
                 } label: {
                     Text(L10n.ratingSave)
                 }
+                .tint(Theme.accent)
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("rating-save")
             }
@@ -313,7 +315,7 @@ struct RatingScreen: View {
                     HStack {
                         Text(verbatim: VocabularyLabels.label(for: note, in: vocabulary, language: language))
                         Spacer()
-                        Image(systemName: "xmark.circle.fill")
+                        ThemeGlyph(Theme.Art.iconClear)
                             .secondaryText()
                             .accessibilityHidden(true)
                     }
@@ -353,7 +355,7 @@ struct RatingScreen: View {
                 Label {
                     Text(L10n.brewListDelete)
                 } icon: {
-                    Image(systemName: "trash")
+                    ThemeGlyph(Theme.Art.iconTrash)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
@@ -641,6 +643,7 @@ struct IntensityPicker: View {
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingIntensityClear))
                         .accessibilityValue(Text(verbatim: title))
                     }
@@ -695,6 +698,7 @@ struct BuyAgainPicker: View {
                                 .minimumTapTarget()
                         }
                         .buttonStyle(.borderless)
+                        .tint(Theme.accent)
                         .accessibilityLabel(Text(L10n.ratingBuyAgainClear))
                     }
                 }

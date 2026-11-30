@@ -33,8 +33,7 @@ struct AccountDeletionScreen: View {
             Section {
                 AccountDeletionItem(text: L10n.accountDeletionWhatData, icon: .art(Theme.Art.iconBeanAmber))
                 AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, icon: .art(Theme.Art.iconCupShot))
-                // No sign-in picture in the art set (recorded gap): the SF Symbol stays.
-                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, icon: .symbol("person.crop.circle.badge.xmark"))
+                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, icon: .art(Theme.Art.iconDeleteAccount))
             } header: {
                 ThemeBeanFormHeader(title: L10n.accountDeletionWhatHeader)
             } footer: {
@@ -56,7 +55,7 @@ struct AccountDeletionScreen: View {
                     Label {
                         Text(L10n.accountDeletionCouldNotStart)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning)
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(Theme.errorText)
@@ -87,10 +86,9 @@ struct AccountDeletionScreen: View {
 
 /// One thing that is deleted, with its icon.
 private struct AccountDeletionItem: View {
-    /// An art picture (drawn in the accent colour) or, where the art set has none, an SF Symbol.
+    /// An art picture, drawn in the accent colour.
     enum Icon {
         case art(String)
-        case symbol(String)
     }
 
     let text: LocalizedStringKey
@@ -103,9 +101,6 @@ private struct AccountDeletionItem: View {
             switch icon {
             case .art(let name):
                 ThemeRowIcon(icon: name)
-            case .symbol(let name):
-                Image(systemName: name)
-                    .accessibilityHidden(true)
             }
         }
     }
@@ -184,8 +179,7 @@ struct AccountDeletionProgressView: View {
             .disabled(auth?.isSigningInAgain ?? false)
             .accessibilityIdentifier("account-deletion-sign-in-again")
         case .confirmDifferentAccount, .confirmUnreadableRecord:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.title)
+            ThemeGlyph(Theme.Art.iconWarning, side: 36, relativeTo: .title)
                 .foregroundStyle(Theme.errorText)
                 .accessibilityHidden(true)
             Text(model.state == .confirmDifferentAccount ? L10n.accountDeletionDifferentAccountMessage : L10n.accountDeletionUnreadableRecordMessage)

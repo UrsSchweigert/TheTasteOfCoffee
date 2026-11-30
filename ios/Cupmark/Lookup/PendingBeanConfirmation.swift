@@ -115,6 +115,7 @@ struct PendingBeansScreen: View {
                     } label: {
                         Text(model.current == nil ? L10n.pendingBeansDone : L10n.pendingBeansLater)
                     }
+                    .tint(Theme.accent)
                     .accessibilityIdentifier("pending-beans-close")
                 }
                 if model.current?.kind == .describe {
@@ -125,6 +126,7 @@ struct PendingBeansScreen: View {
                         } label: {
                             Text(L10n.pendingBeansSkip)
                         }
+                        .tint(Theme.accent)
                         .accessibilityHint(Text(L10n.pendingBeansSkipHint))
                         .accessibilityIdentifier("pending-beans-skip")
                     }
@@ -135,7 +137,7 @@ struct PendingBeansScreen: View {
                     Label {
                         Text(L10n.pendingBeansSaveFailed)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle")
+                        ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                             .accessibilityHidden(true)
                     }
                     .font(.footnote)

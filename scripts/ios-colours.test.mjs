@@ -182,8 +182,15 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // M2-T79b adds the cream settings badge (since M2-T79c on opaque espresso: two) and the amber statistics glyph on its disc (two).
   // M2-T79c adds the cream brew badges and the cream gallery glyph (two each, on opaque espresso) and the amber bean badge (two).
   // M2-T78 adds the default bag's star on its plate over the lightest bag-art and marble pixels (four).
-  assert.equal(pairings.length, 48);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream default-bag star')).length, 4);
+  // M2-T80 adds the function icons: on the cards (the pill icons share the text pairings), and the accent, the secondary and the
+  // error colours on the cards and the form background (two each per appearance, the error colour on two plates).
+  assert.equal(pairings.length, 56);
+  // (the icons on the two pills are the pill text pairings: no second entry)
+  assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Accent function icon')).length, 2);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('TextSecondary function icon')).length, 2);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('ErrorText function icon')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream brew badge icons')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean badge')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 2);
@@ -246,4 +253,13 @@ test('the dimmed group Finished of the shelf list is TextSecondary on Surface, n
   const low = structuredClone(sets);
   low.TextSecondary.dark = low.Surface.dark;
   assert.ok(colours.finishedGroupProblems(low, source).some((p) => p.includes('(dark)')));
+});
+
+test('the delete icons keep the system red: a documented 3:1 lower bound for graphics, not a 4.5:1 pairing (M2-T80)', () => {
+  const sets = colours.readColourSets();
+  const [light, dark] = colours.systemRedGraphics(sets);
+  assert.ok(light.ratio >= 3 && light.ratio < colours.MIN_CONTRAST, `light ${light.ratio}`);
+  assert.ok(Math.abs(light.ratio - 3.44) < 0.05 && Math.abs(dark.ratio - 4.75) < 0.05, `${light.ratio} ${dark.ratio}`);
+  assert.deepEqual(colours.graphicsProblems(sets), []);
+  assert.ok(!colours.imagePairings(sets).some(({ label }) => label.includes('System red')), 'not counted as a 4.5 pairing');
 });

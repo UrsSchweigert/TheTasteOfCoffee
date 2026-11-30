@@ -36,18 +36,20 @@ struct BeanDetailView: View {
 
     var body: some View {
         List {
-            // The bean glyph as a header on the marble (M2-T79c), then the bean's card: its verified
-            // state first (M2-T56a).
-            ThemeBeanBadge()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .marbleRow()
+            // The bean's card: its verified state first (M2-T56a). No lone badge row above it (M2-T81): it
+            // looked like a button; the attributes section below has the bean header.
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Label {
                         Text(bean.verified ? L10n.beanVerified : L10n.beanUnverified)
                     } icon: {
-                        Image(systemName: bean.verified ? "checkmark.seal.fill" : "questionmark.circle")
-                            .accessibilityHidden(true)
+                        if bean.verified {
+                            ThemeGlyph(Theme.Art.iconSeal)
+                                .accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "questionmark.circle")
+                                .accessibilityHidden(true)
+                        }
                     }
                     .font(.headline)
                     Text(bean.verified ? L10n.beanVerifiedMessage : L10n.beanUnverifiedMessage)

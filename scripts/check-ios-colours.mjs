@@ -213,6 +213,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
+      // The function icons on the pills (M2-T80) are drawn in the pill's text colour, so they are the pairings above (no second entry).
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
       // The score under a bag's name (HomeCarouselView, M2-T65) is the same Espresso on the same plain label area.
       out.push({ label: `Espresso bag score on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
@@ -237,6 +238,13 @@ export function imagePairings(sets, opacities = readOpacities()) {
     out.push({ label: `Amber bean badge on its opaque espresso plate (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
     // The statistics glyph in the header of the Statistics screen (ThemeBeanFormHeader with icon, M2-T79b), on the same disc.
     out.push({ label: `Amber statistics glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.statisticsAmber.darkest), sets.Espresso[mode]) });
+    // The function icons on the cards and form rows (M2-T80): the accent (star of a rated brew, the row and card pictures), the
+    // secondary text colour (an unrated star, the recipe mark) and the error text colour (warning, cloud with an issue) on the
+    // opaque Surface, and the error colour on the form background.
+    out.push({ label: `Accent function icon on Surface (${mode})`, ratio: contrastRatio(sets.AccentColor[mode], sets.Surface[mode]) });
+    out.push({ label: `TextSecondary function icon on Surface (${mode})`, ratio: contrastRatio(sets.TextSecondary[mode], sets.Surface[mode]) });
+    out.push({ label: `ErrorText function icon on Surface (${mode})`, ratio: contrastRatio(sets.ErrorText[mode], sets.Surface[mode]) });
+    out.push({ label: `ErrorText function icon on FormBackground (${mode})`, ratio: contrastRatio(sets.ErrorText[mode], sets.FormBackground[mode]) });
     // The header of a form or list section (ThemeFormHeader, M2-T56a): the same plate over the plain
     // backgrounds, which are opaque colour sets, so the plate is the colour mixed with them.
     for (const background of FORM_BACKGROUNDS) {
@@ -247,6 +255,21 @@ export function imagePairings(sets, opacities = readOpacities()) {
     }
   }
   return out;
+}
+
+/**
+ * Documented exception (M2-T80): the delete icons (IconTrash in destructive buttons, IconDeleteAccount under
+ * `.foregroundStyle(.red)`) keep the system red on Surface, like the buttons' own words and like the SF Symbols before them.
+ * Not a 4.5:1 pairing: a lower bound of 3:1 for non-text graphics (WCAG 1.4.11); the real numbers are about 3.44:1 light
+ * (#FF3B30) and 4.75:1 dark (#FF453A). The words next to the icon are below 4.5:1 in light too; that is the system's colour.
+ */
+export const SYSTEM_RED = { light: [255, 59, 48], dark: [255, 69, 58] };
+export const NON_TEXT_MIN_CONTRAST = 3;
+export function systemRedGraphics(sets) {
+  return APPEARANCES.map((mode) => ({ label: `System red delete icon on Surface (${mode}), non-text lower bound`, ratio: contrastRatio(unit(SYSTEM_RED[mode]), sets.Surface[mode]) }));
+}
+export function graphicsProblems(sets) {
+  return systemRedGraphics(sets).filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
 }
 
 /** Image pairings below 4.5:1, as printable lines. */
@@ -338,6 +361,7 @@ export function checkRepository() {
     const sets = readColourSets();
     problems.push(...contrastProblems(sets));
     problems.push(...imageProblems(sets));
+    problems.push(...graphicsProblems(sets));
     problems.push(...finishedGroupProblems(sets, readFileSync(join(APP_DIR, 'Shelf', 'ShelfViews.swift'), 'utf8')));
   } catch (error) {
     problems.push(`Assets.xcassets: ${error.message}`);

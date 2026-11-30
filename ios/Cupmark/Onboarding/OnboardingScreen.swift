@@ -111,7 +111,7 @@ struct OnboardingScreen: View {
                 Label {
                     Text(L10n.onboardingSaveFailed)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle")
+                    ThemeGlyph(Theme.Art.iconWarning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -147,30 +147,22 @@ struct OnboardingScreen: View {
         }
     }
 
-    /// The art picture of the first page (a cup shot); the set has no lock or group picture, so the
-    /// other two pages keep their SF Symbols (recorded gap in the backlog). Decorative.
-    @ViewBuilder
+    /// The art picture of each page: the cup shot, the lock and the group (M2-T80). Decorative.
     private var pageIcon: some View {
-        switch model.page {
-        case .log:
-            Image(decorative: Theme.Art.iconCupShot)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: pageIconSide, height: pageIconSide)
-                .foregroundStyle(Theme.accent)
-                .allowsHitTesting(false)
-        case .privateLog:
-            symbolIcon("lock.iphone")
-        case .consent:
-            symbolIcon("person.3")
-        }
+        Image(decorative: pageIconName)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: pageIconSide, height: pageIconSide)
+            .foregroundStyle(Theme.accent)
+            .allowsHitTesting(false)
     }
 
-    private func symbolIcon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.largeTitle)
-            .foregroundStyle(Theme.accent)
-            .accessibilityHidden(true)
+    private var pageIconName: String {
+        switch model.page {
+        case .log: Theme.Art.iconCupShot
+        case .privateLog: Theme.Art.iconLock
+        case .consent: Theme.Art.iconGroup
+        }
     }
 }

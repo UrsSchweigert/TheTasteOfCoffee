@@ -21,10 +21,8 @@ struct CupmarkApp: App {
     #endif
 
     init() {
-        // The segmented controls in the espresso and amber tokens (M2-T79c); also for the UI tests' screens.
-        MainActor.assumeIsolated {
-            Theme.applyControlAppearance()
-        }
+        // The control appearance is not set here (M2-T81): a precaution, not a proven cause of the blue: `init` runs
+        // before UIKit has started, so the appearance proxy might be lost. The root view sets it in its first `onAppear`.
         #if DEBUG
         if let launch = UITestLaunch(arguments: ProcessInfo.processInfo.arguments) {
             uiTestLaunch = launch
@@ -84,6 +82,12 @@ struct CupmarkApp: App {
     private var root: some View {
         RootView(state: vocabulary, stage: stage)
             .preferredColorScheme(.dark)
+            // The accent is set explicitly at the root (M2-T81), so a control that takes the inherited tint does
+            // not depend on the asset catalogue's global accent reaching SwiftUI.
+            .tint(Theme.accent)
+            .onAppear {
+                Theme.applyControlAppearanceOnce()
+            }
             .environment(auth)
             .environment(\.apiClient, apiClient)
             .environment(sync)

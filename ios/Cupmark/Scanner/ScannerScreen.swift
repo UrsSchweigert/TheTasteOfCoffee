@@ -96,13 +96,13 @@ struct ScannerScreen: View {
         }
     }
 
-    /// The pick-list entry in the camera's bar: the dark pill (the art set has no list picture, so
-    /// the SF Symbol stays, recorded gap). The fallback card has the amber pill.
+    /// The pick-list entry in the camera's bar: the dark pill with the list picture (M2-T80).
+    /// The fallback card has the amber pill.
     private var pickListButton: some View {
         Button {
             onPickListEntry()
         } label: {
-            ThemePillLabel(kind: .dark, systemImage: "list.bullet", title: L10n.scannerPickListEntry)
+            ThemePillLabel(kind: .dark, icon: Theme.Art.iconList, title: L10n.scannerPickListEntry)
         }
         .buttonStyle(.titlePill(.dark))
         .accessibilityIdentifier("scanner-pick-list")

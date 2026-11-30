@@ -84,7 +84,7 @@ struct BrewPhotosSection: View {
                 Text(BrewPhotosSection.message(for: failure))
                     .font(.footnote)
             } icon: {
-                Image(systemName: "exclamationmark.triangle")
+                ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Theme.errorText)
@@ -115,6 +115,7 @@ struct BrewPhotosSection: View {
                         .accessibilityHidden(true)
                 }
             }
+            // No fixed colours on this label: the root tint gives the accent and keeps the dimmed look at the limit (M2-T81).
             .disabled(!model.canAdd)
             .accessibilityHint(addHint)
             .accessibilityIdentifier("brew-photo-take")
@@ -130,8 +131,10 @@ struct BrewPhotosSection: View {
                         Text(L10n.scannerOpenSettings)
                     } icon: {
                         Image(systemName: "gear")
+                            .foregroundStyle(Theme.accent)
                             .accessibilityHidden(true)
                     }
+                    .foregroundStyle(Theme.textPrimary)
                 }
                 .accessibilityIdentifier("brew-photo-settings")
             }
@@ -299,7 +302,7 @@ private struct BrewPhotoRow: View {
                 Label {
                     Text(L10n.brewPhotosDeleteShort)
                 } icon: {
-                    Image(systemName: "trash")
+                    ThemeGlyph(Theme.Art.iconTrash)
                         .accessibilityHidden(true)
                 }
                 .minimumTapTarget()

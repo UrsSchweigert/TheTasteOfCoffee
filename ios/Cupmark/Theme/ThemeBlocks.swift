@@ -113,8 +113,7 @@ struct ThemeBeanBadge: View {
     }
 }
 
-/// The picture at the top of a `ThemeMessageCard`: an SF Symbol where the art set has no equivalent,
-/// or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
+/// The picture at the top of a `ThemeMessageCard`: an SF Symbol (a few cards keep one, see the design doc) or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
 /// on `Surface`).
 enum ThemeCardSymbol: Equatable {
     case system(String)
@@ -245,8 +244,7 @@ extension ThemeMessageCard where Actions == EmptyView {
 struct ThemePillLabel: View {
     let kind: TitlePillKind
     let icon: String?
-    /// An SF Symbol where the art set has no picture (M2-T79c: play, stop, reset, the list), drawn
-    /// in the pill's text colour.
+    /// An SF Symbol for the few pills that keep one (the rating's undo arrow), drawn in the pill's text colour.
     let systemImage: String?
     let title: LocalizedStringKey
     let showsProgress: Bool
@@ -463,6 +461,34 @@ struct ThemeRowIcon: View {
             .scaledToFit()
             .frame(width: scaledSide, height: scaledSide)
             .foregroundStyle(Theme.accent)
+            .allowsHitTesting(false)
+    }
+}
+
+/// A function icon of `Theme.Art` (M2-T80: share, trash, warning, lock, star, clock and the others) in the place of an
+/// SF Symbol. It is a template: it takes the colour of the `foregroundStyle` of the control it sits in (cream on the dark
+/// pill, espresso on the amber pill, `Accent` on a `Surface` card), so it follows the plate under it and the pairings
+/// are the ones of the text there. Decorative and without touches: the control around it has the accessibility label.
+/// Its side grows with Dynamic Type up to twice its base size.
+struct ThemeGlyph: View {
+    let icon: String
+    @ScaledMetric private var scaledSide: CGFloat
+
+    init(_ icon: String, side: CGFloat = 22, relativeTo style: Font.TextStyle = .body) {
+        self.icon = icon
+        _scaledSide = ScaledMetric(wrappedValue: side, relativeTo: style)
+        baseSide = side
+    }
+
+    private let baseSide: CGFloat
+
+    var body: some View {
+        let side = min(scaledSide, baseSide * 2)
+        Image(decorative: icon)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: side, height: side)
             .allowsHitTesting(false)
     }
 }
