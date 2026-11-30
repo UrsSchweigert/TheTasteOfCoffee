@@ -86,14 +86,16 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.brewTargetBagID, second)
     }
 
-    func testUpdateKeepsASelectionThatIsStillThereAndFallsBackToScanOtherwise() {
+    func testUpdateKeepsASelectionThatIsStillThereAndMovesToAValidTileOtherwise() {
         let model = HomeCarouselModel(bagIDs: [first, second])
         model.select(index: 2)
         model.update(bagIDs: [third, first, second])
         XCTAssertEqual(model.selection, .bag(second), "the selection follows its bag, not its index")
         XCTAssertEqual(model.selectedIndex, 3)
         model.update(bagIDs: [third])
-        XCTAssertEqual(model.selection, .scan, "the selected bag is gone")
+        XCTAssertEqual(model.selection, .bag(third), "the selected bag is gone: the bag at its place (M2-T68)")
+        model.update(bagIDs: [])
+        XCTAssertEqual(model.selection, .scan, "no bag is left")
     }
 
     func testDotsAreOnePerTileAndAWindowWithManyTiles() {

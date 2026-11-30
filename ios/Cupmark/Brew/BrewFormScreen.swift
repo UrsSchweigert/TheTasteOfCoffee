@@ -137,8 +137,7 @@ struct BrewFormScreen: View {
                 }
                 .accessibilityIdentifier("brew-started-from")
             }
-            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("brew-bean")
+            bagRow
             if let days = model.daysSinceRoast {
                 LabeledContent {
                     Text(days, format: .number)
@@ -152,6 +151,33 @@ struct BrewFormScreen: View {
             ThemeBeanFormHeader(title: L10n.brewBeanHeader)
         }
         .surfaceRow()
+    }
+
+    /// The bag the brew is on (M2-T70). With another bag on the shelf, tapping it opens the list of the
+    /// current bags (`BrewBagChoiceScreen`): one tap on a card changes the bag and comes back here.
+    /// With none, it is the plain summary as before. The identifier `brew-bean` stays on it.
+    @ViewBuilder
+    private var bagRow: some View {
+        if model.canChangeBag {
+            NavigationLink {
+                BrewBagChoiceScreen(model: model, vocabulary: vocabulary, language: language)
+            } label: {
+                HStack(spacing: 12) {
+                    BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(L10n.brewBagChange)
+                        .font(.subheadline)
+                        .accentText()
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel(Text(verbatim: L10n.brewBagChangeLabel(model.bean.title(vocabulary: vocabulary, language: language))))
+            .accessibilityHint(Text(L10n.brewBagChangeHint))
+            .accessibilityIdentifier("brew-bean")
+        } else {
+            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("brew-bean")
+        }
     }
 
     private var methodSection: some View {

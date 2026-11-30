@@ -9145,6 +9145,24 @@
         }
       }
     },
+    "home.add_brew.all_finished" : {
+      "comment" : "Hint of the dimmed Add Brew when every bag is finished.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege eine Packung zurück ins Regal oder scanne eine neue."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put a bag back on the shelf or scan a new one."
+          }
+        }
+      }
+    },
     "home.add_brew.no_bag" : {
       "comment" : "Hint of Add Brew while the shelf has no bag.",
       "extractionState" : "manual",
@@ -9375,6 +9393,186 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Logs a brew of %@."
+          }
+        }
+      }
+    },
+    "shelf.finished.header" : {
+      "comment" : "Header of the group of finished bags in the shelf list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgebraucht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished"
+          }
+        }
+      }
+    },
+    "shelf.entry.finished" : {
+      "comment" : "Switch on the bag screen: the bag is finished.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgebraucht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finished"
+          }
+        }
+      }
+    },
+    "shelf.entry.finished.footer" : {
+      "comment" : "Footer of the finished switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Ihre Zubereitungen und Durchschnitte bleiben erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A finished bag leaves the shelf scene of the title screen. Its brews and averages stay."
+          }
+        }
+      }
+    },
+    "shelf.finished.mark" : {
+      "comment" : "Swipe action on a bag card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als aufgebraucht markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as finished"
+          }
+        }
+      }
+    },
+    "shelf.finished.put_back" : {
+      "comment" : "Swipe action on a finished bag card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück ins Regal legen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put back on the shelf"
+          }
+        }
+      }
+    },
+    "brew.bag.change" : {
+      "comment" : "Visible hint on the bag row of the brew form: the bag can be changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "brew.bag.change.label %@" : {
+      "comment" : "VoiceOver label of the bag row of the brew form; %@ is the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bag: %@"
+          }
+        }
+      }
+    },
+    "brew.bag.change.hint" : {
+      "comment" : "VoiceOver hint of the bag row of the brew form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Packung. Öffnet die Liste deiner aktuellen Packungen, um eine andere zu wählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected bag. Opens the list of your current bags to pick another."
+          }
+        }
+      }
+    },
+    "brew.bag.choose_title" : {
+      "comment" : "Title of the list of bags for a brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a Bag"
+          }
+        }
+      }
+    },
+    "brew.bag.choose_hint" : {
+      "comment" : "Hint of a bag card in the list of bags for a brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zubereitung kommt auf diese Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew goes on this bag."
           }
         }
       }

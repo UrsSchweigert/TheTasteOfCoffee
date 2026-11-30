@@ -63,6 +63,10 @@ final class ShelfEntryEditorModel {
     /// of it or no rated brew (M2-T49, the same rule as the shelf list).
     private(set) var productAverage: OverallAverage?
     private(set) var issue: SyncIssue?
+    /// The bag is finished (M2-T68, ADR 0038). Not part of `draft`: the switch writes through
+    /// `AccountStore.setFinished` at once, so a pull or the swipe action that changed it while
+    /// the editor is open is never written back by a later save of another field.
+    private(set) var isFinished = false
     private(set) var failure: Failure?
     /// True once this editor removed the entry: the screen is closing, so a read on the
     /// store's save notification must not report the entry as gone.
@@ -121,6 +125,7 @@ final class ShelfEntryEditorModel {
                 averages = ShelfEntryEditorModel.averages(of: entry)
                 productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
                 issue = entry.syncIssue
+                isFinished = entry.finished
             } else {
                 draft = ShelfEntryDraft(purchaseDate: nil)
                 bean = ShelfBeanSummary(nil)
@@ -317,6 +322,44 @@ final class ShelfEntryEditorModel {
         averages = ShelfEntryEditorModel.averages(of: entry)
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
         issue = entry.syncIssue
+        takeFinished(from: entry)
+    }
+
+    /// Takes the stored flag into `isFinished` and into the draft and its saved copy, so the draft
+    /// never holds an old value that `apply(to:)` would write back, and `hasChanges` is not
+    /// raised by the flag (it is written at once, not saved with the draft).
+    private func takeFinished(from entry: StoredShelfEntry) {
+        isFinished = entry.finished
+        draft.finished = entry.finished
+        savedDraft.finished = entry.finished
+    }
+
+    /// The switch "Finished" is shown for a stored entry that still exists.
+    var canSetFinished: Bool {
+        !isAdding && failure != .notFound && !didDelete
+    }
+
+    /// Marks the bag finished or puts it back, written at once through `AccountStore.setFinished`
+    /// (one save, one queued update), not through the draft. `isFinished` is the stored value
+    /// afterwards, so a failed write leaves the switch where it was and says so.
+    func setFinished(_ finished: Bool) {
+        guard case .edit(let entryID) = mode, canSetFinished else {
+            return
+        }
+        do {
+            guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+                failure = .notFound
+                return
+            }
+            try store.setFinished(finished, for: entry)
+            takeFinished(from: entry)
+            if failure == .saveFailed {
+                failure = nil
+            }
+        } catch {
+            // `setFinished` already put back what it changed (`AccountStore.write`).
+            failure = .saveFailed
+        }
     }
 
     /// The product line of `entry` (`StatisticsRules.shelfAverages`): reads only.
@@ -375,6 +418,9 @@ final class ShelfEntryEditorModel {
                 try store.dropPendingBean(orphanedScan)
             }
         }
+        // The flag is written by `setFinished` only: the stored value stays whatever the draft held.
+        draft.finished = entry.finished
+        savedDraft.finished = entry.finished
         draft.apply(to: entry)
         try store.markUpdated(entry)
         return entry.localID

@@ -60,6 +60,9 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
     let pendingBean: PendingBeanState?
     /// The bag's and the product's mean overall score (M2-T49); `.none` without a rated brew.
     let averages: ShelfAverages
+    /// The bag is finished (M2-T68, ADR 0038): not on the title screen's shelf scene, listed in the
+    /// group "Finished".
+    let isFinished: Bool
 
     init(_ entry: StoredShelfEntry, now: Date, calendar: Calendar, pendingBean: PendingBeanState? = nil, averages: ShelfAverages = .none) {
         id = entry.localID
@@ -71,6 +74,19 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
         issue = entry.syncIssue
         self.pendingBean = pendingBean
         self.averages = averages
+        isFinished = entry.finished
+    }
+}
+
+/// The split of the shelf into the bags on the shelf now and the finished ones (M2-T68): both keep
+/// the order they come in. Pure, so it is tested without a store.
+enum ShelfSplit {
+    static func current(_ rows: [ShelfRow]) -> [ShelfRow] {
+        rows.filter { !$0.isFinished }
+    }
+
+    static func finished(_ rows: [ShelfRow]) -> [ShelfRow] {
+        rows.filter(\.isFinished)
     }
 }
 
@@ -81,6 +97,7 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 final class ShelfModel {
+    /// Every bag, in the store's order (latest purchase first).
     private(set) var rows: [ShelfRow] = []
     /// How many items have a sync issue (`AccountStore.syncIssues()`).
     private(set) var issueCount = 0
@@ -92,6 +109,32 @@ final class ShelfModel {
     /// Whether the device has a brew that "Repeat Last Brew" can copy onto any bag (M2-T27,
     /// `AccountStore.lastBrewToRepeat(for:)`: the bag's newest brew, else the device's).
     private(set) var canRepeatLastBrew = false
+
+    /// The bags on the shelf now (not finished), in the store's order: the title screen's scene,
+    /// Add Brew's bag choice and the first group of the list (M2-T68).
+    var currentRows: [ShelfRow] {
+        ShelfSplit.current(rows)
+    }
+
+    /// The finished bags, in the store's order: the second, dimmed group of the list.
+    var finishedRows: [ShelfRow] {
+        ShelfSplit.finished(rows)
+    }
+
+    /// Marks the bag finished or puts it back (the swipe action). Writes through the store at
+    /// once; the screen reads the list again on the store's save notification. False when
+    /// nothing was written.
+    @discardableResult
+    func setFinished(_ finished: Bool, rowID: UUID) -> Bool {
+        do {
+            guard let entry = try store.shelfEntry(localID: rowID) else {
+                return false
+            }
+            return try store.setFinished(finished, for: entry)
+        } catch {
+            return false
+        }
+    }
 
     let store: AccountStore
     private let now: () -> Date

@@ -94,6 +94,9 @@ struct ShelfEntryEditorScreen: View {
                 CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language)
             }
             beanSection
+            if model.canSetFinished {
+                finishedSection
+            }
             datesSection
             bagSection
             if let issue = model.issue {
@@ -242,6 +245,23 @@ struct ShelfEntryEditorScreen: View {
         .surfaceRow()
     }
 
+    /// The switch "Finished" (M2-T68): a stored bag only. It writes at once, not with "Save"
+    /// (the footer says what it does), and has a 44 pt row like every switch of the form.
+    private var finishedSection: some View {
+        Section {
+            Toggle(isOn: isFinished) {
+                Text(L10n.shelfEntryFinished)
+            }
+            .tint(Theme.accent)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("shelf-entry-finished")
+        } footer: {
+            Text(L10n.shelfEntryFinishedFooter)
+                .secondaryText()
+        }
+        .surfaceRow()
+    }
+
     private var deleteSection: some View {
         Section {
             Button(role: .destructive) {
@@ -274,6 +294,13 @@ struct ShelfEntryEditorScreen: View {
         Binding(
             get: { model.purchaseDateValue },
             set: { date in model.setPurchaseDate(date) }
+        )
+    }
+
+    private var isFinished: Binding<Bool> {
+        Binding(
+            get: { model.isFinished },
+            set: { isOn in model.setFinished(isOn) }
         )
     }
 

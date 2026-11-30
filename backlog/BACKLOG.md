@@ -1359,7 +1359,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job.
 
 ### M2-T68 A bag can be finished: the screens
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T67
 - implements: ADR 0038; owner request of 2026-11-29
@@ -1371,7 +1371,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ### M2-T70 Add Brew: change the bag before the brew starts
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T68
 - implements: owner request of 2026-11-29 ("when i tap add brew i want to be able to change the package selection")
@@ -1438,6 +1438,16 @@ Planning notes (planned 2026-11-25):
   - Guard tests: every entry names a class or method that exists in `ios/CupmarkUITests` (a rename or a typo fails the Linux check instead of silently running or skipping the wrong test); the file has no duplicates; `check-workflows.test.mjs` pins that the skip applies only to `pull_request`, and that the `main` push runs without any `-skip-testing` for these entries; the heavy tests are not added to ios-audits.yml's weekly run unless it already runs them.
   - Docs: `ios/README.md` (CI section) says what a pull request skips, why (the unit tests cover the numbers and rules; the heavy UI tests only show the screen wiring), that the post-merge run on `main` is the full suite, and that a failure there is a regression to fix at once. ADR 0037's wording is updated if it says every run is the full suite.
   - Mac: the `ios` job on the pull request (lighter) and the run on `main` after the merge (full, first time with the list); `needs-mac-verification` until the post-merge run has passed.
+
+### M2-T75 CI: boot the simulator before the tests, and capture diagnostics inside the watchdog
+- status: todo
+- owner: ios-engineer (CI only; the lead decides when, only after the next stall)
+- depends: M2-T69
+- implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
+- acceptance:
+  - Before the unit and UI steps, boot the pinned simulator explicitly and wait for it (`xcrun simctl bootstatus <udid> -b`, with a timeout of its own), so the boot time is not part of the 300 s silence window and a boot that does not finish fails early with a clear message.
+  - The watchdog runs a diagnostics command (an env var `WATCHDOG_DIAGNOSE`, same style as `WATCHDOG_RECOVER`) before it kills anything: `ps` of xcodebuild, the simulator and the test processes, `simctl list devices booted`, a short `log show`, the newest crash reports; its output goes into the step log. Tests with fake commands; macOS bash 3.2 rules.
+  - Only if it stalls again: record in ios/README.md what the stall looks like and which step catches it. No change to the pin or the retry count without a new owner decision.
 
 ## M3 Aggregation
 

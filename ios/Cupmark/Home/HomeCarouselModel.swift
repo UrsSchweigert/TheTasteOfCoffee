@@ -38,16 +38,19 @@ final class HomeCarouselModel {
         update(bagIDs: bagIDs)
     }
 
-    /// Replaces the bag tiles. The selection stays on its tile when that is still there, and
-    /// goes back to the scan tile when it is not.
+    /// Replaces the bag tiles (the bags that are not finished, M2-T68). The selection stays on its
+    /// tile when that is still there. When the selected bag is gone (finished, or removed), it
+    /// moves to a valid tile: the bag that now stands at the same place, else the last bag, else
+    /// the scan tile when no bag is left. A selected scan tile stays on it.
     func update(bagIDs: [UUID]) {
         let updated = [HomeCarouselItem.scan] + bagIDs.map { HomeCarouselItem.bag($0) }
         guard updated != items else {
             return
         }
+        let previousIndex = selectedIndex
         items = updated
         if let selection, !updated.contains(selection) {
-            self.selection = .scan
+            self.selection = updated[min(previousIndex, updated.count - 1)]
         }
     }
 

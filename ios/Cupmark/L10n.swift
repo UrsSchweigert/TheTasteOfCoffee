@@ -121,6 +121,18 @@ enum L10n {
     // Shelf, shelf entries and sync issues (M2-T18).
     static var shelfHeader: LocalizedStringKey { "shelf.header" }
     static var shelfEmpty: LocalizedStringKey { "shelf.empty" }
+    // A bag can be finished (M2-T68, ADR 0038).
+    static var shelfFinishedHeader: LocalizedStringKey { "shelf.finished.header" }
+    static var shelfEntryFinished: LocalizedStringKey { "shelf.entry.finished" }
+    static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
+    static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
+    static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
+    // Change the bag of a brew before it starts (M2-T70).
+    static var brewBagChange: LocalizedStringKey { "brew.bag.change" }
+    static var brewBagChangeHint: LocalizedStringKey { "brew.bag.change.hint" }
+    static var brewBagChooseTitle: LocalizedStringKey { "brew.bag.choose_title" }
+    static var brewBagChooseHint: LocalizedStringKey { "brew.bag.choose_hint" }
+    static func brewBagChangeLabel(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "brew.bag.change.label \(bag)", bundle: bundle) }
     static var shelfLoading: LocalizedStringKey { "shelf.loading" }
     static var shelfStoreErrorTitle: LocalizedStringKey { "shelf.store_error.title" }
     static var shelfStoreErrorMessage: LocalizedStringKey { "shelf.store_error.message" }
@@ -563,6 +575,7 @@ enum L10n {
     static var homeCupShotNoBrew: LocalizedStringKey { "home.cup_shot.no_brew" }
     static var homeCupShotNoCamera: LocalizedStringKey { "home.cup_shot.no_camera" }
     static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
+    static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
     /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
     static var homeCupShotChooseTitle: LocalizedStringKey { "home.cup_shot.choose_title" }

@@ -287,6 +287,27 @@ export function contrastProblems(sets) {
   return problems;
 }
 
+/**
+ * The dimmed group "Finished" of the shelf list (M2-T68, ios/Cupmark/Shelf/ShelfViews.swift): a finished
+ * bag's row is drawn in TextSecondary on Surface (the `TextSecondary` on `Surface` pairing above, 7.99:1
+ * light and 7.52:1 dark, at least MIN_CONTRAST), never by lowering the opacity, which would let the text
+ * fall below 4.5:1 on the card. This fails when the pairing is below the minimum, when `ShelfRowView`
+ * does not take `Theme.textSecondary` for a finished row, or when it dims with `.opacity(`.
+ */
+export const FINISHED_GROUP_PAIRING = ['TextSecondary', 'Surface'];
+export function finishedGroupProblems(sets, shelfViewsSource) {
+  const problems = [];
+  const [fg, bg] = FINISHED_GROUP_PAIRING;
+  for (const mode of APPEARANCES) {
+    const ratio = contrastRatio(sets[fg][mode], sets[bg][mode]);
+    if (ratio < MIN_CONTRAST) problems.push(`finished group: ${fg} on ${bg} (${mode}) is ${ratio.toFixed(2)}:1, below ${MIN_CONTRAST}:1`);
+  }
+  const row = /struct ShelfRowView[\s\S]*?\n}\n/.exec(shelfViewsSource)?.[0] ?? '';
+  if (!/row\.isFinished\s*\?\s*Theme\.textSecondary/.test(row)) problems.push('finished group: ShelfRowView does not dim a finished row with Theme.textSecondary');
+  if (/\.opacity\s*\(/.test(row)) problems.push('finished group: ShelfRowView dims with .opacity(, which is not contrast-checked; use Theme.textSecondary');
+  return problems;
+}
+
 /** Every finding in the committed sources, as printable lines. */
 export function checkRepository() {
   const problems = [];
@@ -294,6 +315,7 @@ export function checkRepository() {
     const sets = readColourSets();
     problems.push(...contrastProblems(sets));
     problems.push(...imageProblems(sets));
+    problems.push(...finishedGroupProblems(sets, readFileSync(join(APP_DIR, 'Shelf', 'ShelfViews.swift'), 'utf8')));
   } catch (error) {
     problems.push(`Assets.xcassets: ${error.message}`);
   }
