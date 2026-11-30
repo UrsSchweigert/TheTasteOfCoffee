@@ -1570,6 +1570,17 @@ Planning notes (planned 2026-11-25):
   - Every icon is checked at 24 pt, in both appearances, against the plate it sits on (`scripts/check-ios-colours.mjs` and `ThemeColourTests`, 4.5:1); `Image(decorative:)` with the same accessibility labels as before; the screens use the new icons (no changed identifier, label or tap target); the guard tests that list expected icons are updated.
   - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
 
+### M2-T82 A calmer title screen: collapsible bag sections, new section names
+- status: todo
+- owner: ios-engineer
+- depends: M2-T80, M2-T81 (same screens; avoids conflicts)
+- implements: owner request of 2026-11-30 (device check: "the title screen is too cluttered")
+- acceptance:
+  - The bag section header "Dein Regal" (`shelf.header`, en "Your shelf") is renamed "Deine Packungen" (en "Your bags"; the lead's wording, the owner may change it). The section is collapsible: the header is a button (44 pt, VoiceOver "expanded"/"collapsed" state, a chevron icon from the art set or a template glyph in the accent colour) that shows or hides the current bag cards; collapsed by default at every launch of the title screen; the state is per launch (not stored, nothing synced).
+  - The finished bags group ("shelf.finished.header") is collapsible the same way and collapsed by default; it keeps its dimmed cards and navigation when expanded. Both groups stay reachable by VoiceOver and the UI tests (expand first, then assert).
+  - The photos section "Letzte Photos" (`home.photos.header`) is renamed "Deine Tassen" (en "Your cups"); its gallery link and tiles are unchanged.
+  - The carousel, the pills and the other sections do not move; empty and error states ("shelf is empty", store error) still show when collapsed or are not hidden by the collapse (the lead's choice: the empty and error notes are always visible). Strings in en and de through the catalogue; tests: a unit test for the collapse state (default collapsed, toggles), UI tests expand before they look at bag rows (existing UI tests that read bag rows need the expand step), guard tests updated. Mac: the `ios` job, `needs-mac-verification`, then the owner's device check.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
