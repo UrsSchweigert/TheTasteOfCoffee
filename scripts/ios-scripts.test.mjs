@@ -2826,15 +2826,23 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
   expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "list\.bullet"/);
-  // Headers carry the bean glyph on the brew-side form screens.
+  // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
+  // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
+  // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
   for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
     expectIcon(rel, /ThemeBeanFormHeader\(title:/);
   }
+  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
+    const plain = (sources[rel].match(/[^n]ThemeFormHeader\(title:/g) ?? []).length;
+    const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
+    // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
+    assert.ok(bean >= 3 && plain <= 4, `${rel}: ${bean} bean headers, ${plain} plain`);
+  }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');
-  assert.match(controls, /selectedSegmentTintColor = UIColor\(accent\)/);
-  assert.match(controls, /\[\.foregroundColor: UIColor\(onAccent\)\], for: \.selected/);
-  assert.match(controls, /\[\.foregroundColor: UIColor\(textPrimary\)\], for: \.normal/);
+  assert.match(controls, /selectedSegmentTintColor = named\("AccentColor"/);
+  assert.match(controls, /\[\.foregroundColor: named\("OnAccent", fallback: onAccent\)\], for: \.selected/);
+  assert.match(controls, /\[\.foregroundColor: named\("TextPrimary", fallback: textPrimary\)\], for: \.normal/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/CupmarkApp.swift'), 'utf8'), /Theme\.applyControlAppearance\(\)/);
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {

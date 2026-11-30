@@ -10,9 +10,13 @@ extension Theme {
     @MainActor
     static func applyControlAppearance() {
         let segmented = UISegmentedControl.appearance()
-        segmented.selectedSegmentTintColor = UIColor(accent)
-        segmented.backgroundColor = UIColor(formBackground)
-        segmented.setTitleTextAttributes([.foregroundColor: UIColor(onAccent)], for: .selected)
-        segmented.setTitleTextAttributes([.foregroundColor: UIColor(textPrimary)], for: .normal)
+        // The colour sets by name: the dynamic colours follow light and dark mode without a trait lookup.
+        func named(_ name: String, fallback: Color) -> UIColor {
+            UIColor(named: name) ?? UIColor(fallback)
+        }
+        segmented.selectedSegmentTintColor = named("AccentColor", fallback: accent)
+        segmented.backgroundColor = named("FormBackground", fallback: formBackground)
+        segmented.setTitleTextAttributes([.foregroundColor: named("OnAccent", fallback: onAccent)], for: .selected)
+        segmented.setTitleTextAttributes([.foregroundColor: named("TextPrimary", fallback: textPrimary)], for: .normal)
     }
 }

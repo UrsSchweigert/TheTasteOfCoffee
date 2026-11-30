@@ -425,8 +425,8 @@ struct ThemeChipButton<Content: View>: View {
 /// `ThemeFormHeader`'s style plus the amber bean, decorative and without touches.
 struct ThemeBeanFormHeader: View {
     let title: LocalizedStringKey
-    /// An amber picture of `Theme.Art` (the bean, or the statistics glyph, M2-T79b): both are the one
-    /// flat colour the contrast check measured on the espresso disc.
+    /// A picture of `Theme.Art`: amber (the bean, the statistics glyph, M2-T79b) or cream (the gallery
+    /// glyph, M2-T79c). Each is one flat colour, and the contrast check measured both on the espresso disc.
     var icon: String = Theme.Art.iconBeanAmber
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
