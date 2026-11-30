@@ -2731,8 +2731,8 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
     'Auth/SignInView.swift',
   ];
   for (const rel of files) {
+    assert.ok(sources[rel], `${rel}: file not found`);
     const source = stripSwiftComments(sources[rel]);
-    assert.ok(source, rel);
     assert.doesNotMatch(source, /\.buttonStyle\(\s*\.(bordered|borderedProminent|borderless|plain)\s*\)/, `${rel}: a system button style; use .titlePill`);
     // Settings keeps the destructive row's system red (M2-T56c, asserted above).
     if (rel !== 'Settings/SettingsScreen.swift') assert.doesNotMatch(source, /\.foregroundStyle\(\s*\.(red|primary|secondary)\s*\)/, `${rel}: a system colour; use the Theme tokens`);
