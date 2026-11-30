@@ -34,6 +34,8 @@ struct ExportScreen: View {
                 }
             } header: {
                 ThemeBeanFormHeader(title: L10n.exportTitle)
+                // The navigation title says it; VoiceOver does not read it twice (M2-T81).
+                .accessibilityHidden(true)
             } footer: {
                 Text(L10n.exportFooter)
                     .sectionNotePlate()
@@ -50,6 +52,7 @@ struct ExportScreen: View {
                                 .foregroundStyle(Theme.accent)
                                 .accessibilityHidden(true)
                         }
+                        .foregroundStyle(Theme.textPrimary)
                     }
                     .accessibilityIdentifier("export-share")
                     Button {

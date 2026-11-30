@@ -2958,12 +2958,15 @@ test('the app root sets the accent tint, and links, buttons and icons name their
   assert.match(summaryView, /methodText\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.textPrimary\)/, 'the method text is TextPrimary');
   // Best effort, by text: in the screens below, every `Label` inside a Button, NavigationLink or ShareLink, and every
   // `ThemeGlyph` or SF Symbol in a Label's icon, has a `.foregroundStyle`, `.accentText()`, `.secondaryText()` or `.tint(`
-  // within the Label block and the three lines after it, or sits in a destructive Button (the system's red). Limit: this
-  // is a text window, not a parse; it does not follow a Label built in a helper, and it cannot see an inherited style.
+  // from its `icon:` closure to the three lines after the Label (a colour on the text alone does not count), or sits in a destructive
+  // Button outside Settings, the deletion screens and Export, or in a Button with `.disabled(` after it (no fixed colour there, so it
+  // dims). Limit: a text window, not a parse; any `.foregroundStyle` in that window counts, even one on a sibling; it does not
+  // follow a Label built in a helper, and it cannot see an inherited style. These three Settings rows were already explicit in
+  // the first M2-T81 commit; a Label without it fails here (the first version of the guard failed on the statistics row).
   const screens = [
     'Shelf/ShelfEntryEditorScreen.swift', 'Settings/SettingsScreen.swift', 'Export/ExportScreen.swift', 'Brew/RecipeViews.swift',
     'Brew/BrewFormScreen.swift', 'Rating/RatingScreen.swift', 'BrewPhoto/BrewPhotosSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift',
-    'RootView.swift',
+    'RootView.swift', 'AccountDeletion/AccountDeletionScreen.swift',
   ];
   const explicit = /\.foregroundStyle\(|ThemeRowIcon\(|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
   for (const rel of screens) {
@@ -2971,14 +2974,30 @@ test('the app root sets the accent tint, and links, buttons and icons name their
     lines.forEach((line, index) => {
       if (!/\bLabel \{/.test(line)) return;
       const before = lines.slice(Math.max(0, index - 6), index).join('\n');
-      const lastOpener = [...before.matchAll(/(Button\b[^\n]*|NavigationLink\b[^\n]*|ShareLink\b[^\n]*|PhotosPicker\b[^\n]*)\{/g)].pop();
+      const strict = ['Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Export/ExportScreen.swift'].includes(rel);
+      const lastOpener = strict ? ['Label {'] : [...before.matchAll(/(Button\b[^\n]*|NavigationLink\b[^\n]*|ShareLink\b[^\n]*|PhotosPicker\b[^\n]*)\{/g)].pop();
       if (!lastOpener) return;
-      if (/role: \.destructive/.test(lastOpener[0])) return;
+      // Settings, the deletion screens and Export: every Label, destructive or not (the destructive row names `.red`).
+      if (!strict && /role: \.destructive/.test(lastOpener[0])) return;
       const indent = line.match(/^\s*/)[0].length;
       let end = index + 1;
       while (end < lines.length && !(lines[end].trim().startsWith('}') && lines[end].match(/^\s*/)[0].length <= indent && !lines[end].includes('icon:'))) end += 1;
-      const block = lines.slice(index, Math.min(lines.length, end + 4)).join('\n');
+      const whole = lines.slice(index, Math.min(lines.length, end + 4)).join('\n');
+      // A button that can be disabled keeps the tint's dimmed look: no fixed colour on its label (M2-T81).
+      if (!strict && /\.disabled\(/.test(lines.slice(end, end + 4).join('\n'))) return;
+      // Only the icon's closure and what follows the Label count, not a colour on the Label's text.
+      const iconAt = whole.indexOf('} icon:');
+      const block = iconAt >= 0 ? whole.slice(iconAt) : whole;
       assert.match(block, explicit, `${rel}:${index + 1}: a Label in a button or link without an explicit foreground`);
     });
   }
+  // Every DatePicker names the accent (its popover is blue otherwise), and the UIKit fallback is set.
+  for (const [rel, source] of Object.entries(sources)) {
+    const code = stripSwiftComments(source);
+    const pickers = (code.match(/DatePicker\(/g) ?? []).length;
+    if (pickers === 0) continue;
+    const tinted = (code.match(/DatePicker\([\s\S]*?\n\s*\}\s*\n\s*\.tint\(Theme\.accent\)/g) ?? []).length;
+    assert.equal(tinted, pickers, `${rel}: ${pickers} DatePickers, ${tinted} tinted`);
+  }
+  assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8'), /UIDatePicker\.appearance\(\)\.tintColor = named\("AccentColor"/);
 });
