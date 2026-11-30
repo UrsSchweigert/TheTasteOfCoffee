@@ -1,7 +1,7 @@
 {
   "kind": "reference_recipes",
   "version": 1,
-  "vocabulary_version": 3,
+  "vocabulary_version": 4,
   "note": "Published brew recipes reduced to numbers. Not ratings, not community data.",
   "recipes": [
     {

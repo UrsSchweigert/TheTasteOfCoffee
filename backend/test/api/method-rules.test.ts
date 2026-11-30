@@ -55,7 +55,7 @@ async function status(verb: 'POST' | 'PUT', route: 'brews' | 'recipes', paramete
 
 describe('methodRulesFor reads the generated vocabulary', () => {
   it('has no rule for versions 1 and 2, nor for an unknown version', () => {
-    for (const version of [1, 2, 0, 4, -1, 2.5]) expect(methodRulesFor(version), String(version)).toEqual([]);
+    for (const version of [1, 2, 0, 5, -1, 2.5]) expect(methodRulesFor(version), String(version)).toEqual([]);
   });
 
   it('has the rules of v3 brew.json, field_rules, and nothing else', () => {

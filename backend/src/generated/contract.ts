@@ -19,7 +19,7 @@ export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 export const TimestampSchema = z.string().refine(isDateTime, { error: 'Invalid date-time' });
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(3);
+export const VocabularyVersionSchema = z.int().min(1).max(4);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const HealthStatusSchema = z.strictObject({

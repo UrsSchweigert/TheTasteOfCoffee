@@ -408,7 +408,7 @@ export function checkI18n(lang, i18n, lists) {
 
 /**
  * Checks that go beyond shape: ranges are consistent with their step,
- * bag sizes are distinct, price bands tile the axis without gap or overlap,
+ * bag sizes are distinct, nearby radii ascend with one default, price bands tile the axis without gap or overlap,
  * and all files of one version share one status (draft or published).
  */
 export function checkSemantics(files) {
@@ -426,6 +426,16 @@ export function checkSemantics(files) {
 
   const grams = (files.shelf?.bag_sizes ?? []).map((size) => size.grams);
   if (new Set(grams).size !== grams.length) problems.push('bag_sizes: duplicate grams value');
+
+  // Nearby search radii (vocabulary v4): ascending distinct meters, exactly one default each.
+  for (const name of ['roaster_radii', 'coffee_shop_radii']) {
+    const radii = files.shelf?.[name];
+    if (radii === undefined) continue;
+    const meters = radii.map((radius) => radius.meters);
+    if (meters.some((value, index) => index > 0 && value <= meters[index - 1])) problems.push(`${name}: meters must be strictly ascending`);
+    const defaults = radii.filter((radius) => radius.is_default === true).length;
+    if (defaults !== 1) problems.push(`${name}: exactly one entry must be the default, found ${defaults}`);
+  }
 
   const bands = files.shelf?.price_bands ?? [];
   bands.forEach((band, index) => {

@@ -59,6 +59,10 @@ The rules in v3 (the D13 decision):
 
 A field that a method does not allow must be absent; the server answers 400 (M2-T5). `grinder` and `grind_setting` are new `BrewParameters` fields (`Grinder`, `GrindSetting`). `grind_setting` is a number from 0 to 240 in steps of 0.5, the widest scale, with `dependentRequired: { grind_setting: [grinder] }`; the server checks it against the scale of the grinder sent (M2-T5). A request that sends `grinder` must say `vocabulary_version` 3 or later. Both are export columns, after `grind_normalised`.
 
+## Vocabulary v4
+
+Task M2-T73a. Published on 2026-11-30 and locked by `vocabulary/v4.lock.json`. Do not edit any file in `vocabulary/v4/`. v4 is v3 plus two lists in `shelf.json`: `roaster_radii` (10, 25, 50, 100 km; default 50) and `coffee_shop_radii` (250 m, 500 m, 1 km, 2 km; default 1 km), each entry `{ id, meters, is_default }`. They are device-local Settings choices, never in the API (`UNBOUND_LISTS`). The API allows `vocabulary_version` 1 to 4, the backend loads all four, and the iOS app bundles v4.
+
 ## Aggregation contract (M3-T2, ADR 0035)
 
 `aggregation/v1/` holds what the nightly rebuild and its readers agree on besides the vocabulary. It sits outside `vocabulary/v<N>/` on purpose: it adds no vocabulary list, so no vocabulary version changes and no published version is edited. The backend (M3-T4 and later) loads `reasons.json` and `histogram_buckets.json` at runtime, or uses types generated from them (M3-T3 decided: types and data are generated into `backend/src/generated/aggregation.ts` by `npm run generate`, and `check:generated` fails on drift); it does not import `REASON_IDS` or the scale map from `contracts/lib`, which exist for the checks only. One runtime source, and it never writes the ids or edges again. Not in `openapi.yaml`: no route returns aggregates in M3.
