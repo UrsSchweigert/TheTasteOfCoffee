@@ -2957,7 +2957,10 @@ test('the app root sets the accent tint, and links, buttons and icons name their
       while (end < lines.length && !(lines[end].trim().startsWith('}') && lines[end].match(/^\s*/)[0].length <= indent && !lines[end].includes('icon:'))) end += 1;
       const whole = lines.slice(index, Math.min(lines.length, end + 4)).join('\n');
       // A button that can be disabled keeps the tint's dimmed look: no fixed colour on its label (M2-T81).
-      if (!strict && /\.disabled\(/.test(lines.slice(end, end + 4).join('\n'))) return;
+      if (!strict && /\.disabled\(/.test(lines.slice(end, end + 4).join('\n'))) {
+        assert.doesNotMatch(whole, /\.foregroundStyle\(/, `${rel}:${index + 1}: a Label in a button that can be disabled has a fixed colour, which keeps it at full strength when disabled`);
+        return;
+      }
       // Only the icon's closure and what follows the Label count, not a colour on the Label's text.
       const iconAt = whole.indexOf('} icon:');
       const block = iconAt >= 0 ? whole.slice(iconAt) : whole;
