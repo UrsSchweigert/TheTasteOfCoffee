@@ -24,11 +24,38 @@ SETS = {
     'IconGallery': ('final2/icons/gallery.png', 'icon-gallery.png'),
     'IconCupShot': ('final2/icons/cup-shot.png', 'icon-cup-shot.png'),
     'IconAddBrew': ('final2/icons/add-brew.png', 'icon-add-brew.png'),
+    # M2-T80: the function icons, one colour (cream), drawn as templates in the colour of the control (scripts/art/icons80.py)
+    'IconShare': ('final2/icons80/share.png', 'icon-share.png'),
+    'IconSignOut': ('final2/icons80/sign-out.png', 'icon-sign-out.png'),
+    'IconDeleteAccount': ('final2/icons80/delete-account.png', 'icon-delete-account.png'),
+    'IconWarning': ('final2/icons80/warning.png', 'icon-warning.png'),
+    'IconLock': ('final2/icons80/lock.png', 'icon-lock.png'),
+    'IconGroup': ('final2/icons80/group.png', 'icon-group.png'),
+    'IconPlay': ('final2/icons80/play.png', 'icon-play.png'),
+    'IconStop': ('final2/icons80/stop.png', 'icon-stop.png'),
+    'IconReset': ('final2/icons80/reset.png', 'icon-reset.png'),
+    'IconList': ('final2/icons80/list.png', 'icon-list.png'),
+    'IconStar': ('final2/icons80/star.png', 'icon-star.png'),
+    'IconStarFill': ('final2/icons80/star-fill.png', 'icon-star-fill.png'),
+    'IconBookmark': ('final2/icons80/bookmark.png', 'icon-bookmark.png'),
+    'IconBookmarkFill': ('final2/icons80/bookmark-fill.png', 'icon-bookmark-fill.png'),
+    'IconTrash': ('final2/icons80/trash.png', 'icon-trash.png'),
+    'IconCloudIssue': ('final2/icons80/cloud-issue.png', 'icon-cloud-issue.png'),
+    'IconCloudSlash': ('final2/icons80/cloud-slash.png', 'icon-cloud-slash.png'),
+    'IconClock': ('final2/icons80/clock.png', 'icon-clock.png'),
+    'IconSeal': ('final2/icons80/seal.png', 'icon-seal.png'),
+    'IconHourglass': ('final2/icons80/hourglass.png', 'icon-hourglass.png'),
+    'IconHand': ('final2/icons80/hand.png', 'icon-hand.png'),
+    'IconClear': ('final2/icons80/clear.png', 'icon-clear.png'),
 }
 CONTENTS = '{\n  "images" : [\n    {\n      "filename" : "%s",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n'
+count = 0
 for name, (src, dst) in SETS.items():
+    if not os.path.exists(os.path.join(work, src)):
+        continue  # a work directory that holds only the M2-T80 icons (or only the title screen) writes only those sets
+    count += 1
     d = os.path.join(cat, name + '.imageset')
     os.makedirs(d, exist_ok=True)
     shutil.copy(os.path.join(work, src), os.path.join(d, dst))
     open(os.path.join(d, 'Contents.json'), 'w').write(CONTENTS % dst)
-print(len(SETS), 'image sets written')
+print(count, 'image sets written')
