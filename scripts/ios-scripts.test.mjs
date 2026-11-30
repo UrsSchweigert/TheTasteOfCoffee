@@ -2911,6 +2911,7 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /LongPressGesture\(minimumDuration: 0\.35, maximumDistance: 8\)/, 'the in-carousel reorder gesture');
   assert.match(carousel, /\.sequenced\(before: DragGesture\(/, 'long press, then drag');
   assert.match(carousel, /\.scrollDisabled\(drag != nil\)/, 'no scroll while a bag is lifted');
+  assert.match(carousel, /\.simultaneousGesture\(reorderGesture\(for: id\)\)/, 'simultaneous: a plain .gesture on the tiles stopped the carousel swipe (macOS run, HomeScreenUITests)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
   assert.match(carousel, /\.accessibilityActions \{\s*moveButtons\(id/, 'Move up and Move down stay as accessibility actions');
 });

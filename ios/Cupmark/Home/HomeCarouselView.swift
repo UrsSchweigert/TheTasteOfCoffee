@@ -212,8 +212,11 @@ struct HomeCarouselView: View {
                     .minimumTapTarget()
             }
             .buttonStyle(.plain)
-            // Long press, then drag: lifts the bag (a quick tap still opens it).
-            .gesture(reorderGesture(for: id))
+            // Long press, then drag: lifts the bag (a quick tap still opens it). Simultaneous, so the
+            // carousel's own scroll pan keeps working (the macOS run showed a plain `.gesture` on the
+            // tiles stopped the swipe); the link is off while a bag is lifted.
+            .simultaneousGesture(reorderGesture(for: id))
+            .disabled(drag != nil)
             // Last, so they label the tile with its drag (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
