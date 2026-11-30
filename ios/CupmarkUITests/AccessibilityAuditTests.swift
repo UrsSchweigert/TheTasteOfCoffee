@@ -104,7 +104,7 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     @MainActor
     func testShelfPassesTheAudit() throws {
         // The bag cards are audited too: "Your bags" starts collapsed (M2-T82).
-        try auditAtBothSizes(.shelf, prepare: { app in UITestKit.expandBags(in: app) }) { app in app.buttons["shelf-scan"] }
+        try auditAtBothSizes(.shelf, prepare: { app in _ = UITestKit.expandBags(in: app) }) { app in app.buttons["shelf-scan"] }
     }
 
     @MainActor
