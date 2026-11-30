@@ -172,7 +172,7 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: 'true' }) })).status).toBe(400);
     const csv = await api(apiEvent('GET', '/export', { sub }));
     expect(csv.statusCode).toBe(200);
-    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","brew_id"');
+    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","position","brew_id"');
   });
 
   it('a rejected bean: 404 on a new shelf entry or a switch to it; an entry already on it keeps working (M1-T11)', async () => {

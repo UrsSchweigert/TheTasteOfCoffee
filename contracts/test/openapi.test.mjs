@@ -264,7 +264,7 @@ test('openapi.yaml: the export returns CSV only', () => {
 // deliberate edit of the contract, the description and this test.
 const EXPORT_COLUMNS = [
   'item_type', 'locale', 'contribute_to_aggregates', 'shelf_entry_id', 'vocabulary_version', 'bean_id',
-  'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'brew_id', 'brewed_at',
+  'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position', 'brew_id', 'brewed_at',
   'method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk',
   'scores_aroma', 'scores_flavour', 'scores_aftertaste', 'scores_acidity', 'scores_body', 'scores_sweetness', 'scores_balance', 'scores_overall',
   'intensities_acidity', 'intensities_body', 'intensities_bitterness', 'flavour_notes', 'buy_again', 'recipe_id', 'photo_id',
@@ -432,6 +432,11 @@ test('schemas accept valid payloads', () => {
   assert.deepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', roast_date: '2026-11-10', bag_size: 'g_250', price_band: 'from_30_to_45' }), []);
   assert.deepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', finished: true }), []);
   assert.notDeepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', finished: 'true' }), []);
+  assert.deepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', position: 0 }), []);
+  assert.deepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', position: 9999 }), []);
+  for (const bad of [-1, 10000, 1.5, '1', null]) {
+    assert.notDeepEqual(validate('ShelfEntryInput', { vocabulary_version: 1, bean_id: ID, purchase_date: '2026-11-20', position: bad }), [], `position ${JSON.stringify(bad)}`);
+  }
   assert.deepEqual(validate('BeanCreate', { vocabulary_version: 1, barcode: '4006381333931', open_food_facts_confirmed: true, attributes: {} }), []);
   assert.deepEqual(validate('BeanCreate', { vocabulary_version: 1, attributes: { process: 'washed', roast_level: 'medium_light' } }), []);
   assert.deepEqual(validate('Profile', { locale: 'de', consent: { contribute_to_aggregates: false } }), []);

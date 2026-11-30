@@ -1382,11 +1382,35 @@ Planning notes (planned 2026-11-25):
   - Strings in en and de; 44 pt targets; VoiceOver says which bag is selected and that it can be changed; contrast pinned in `scripts/check-ios-colours.mjs` if a new pairing is used.
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
-### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
+### M2-T71a Bag order: the contract (position on the shelf entry)
+- status: in-review
+- owner: contract-keeper
+- depends: M2-T68
+- implements: ADR 0041 (contract step of M2-T71)
+- acceptance:
+  - `contracts/openapi.yaml` 0.8.0 (minor, not breaking): an optional integer `position` (minimum 0, maximum 9999) on the shelf entry values; no vocabulary change, no free text; the export column `position` after `finished` (the contract lint requires every shelf field to be a column; an entry without a position exports an empty cell); the regenerated zod and Swift types are committed (`npm run check:generated` in `backend/`, `scripts/generate-ios-api.mjs`); contract tests accept 0 and 9999 and reject -1, 10000, 1.5, a string and null; docs/04, docs/05 and ADR 0041 mention it.
+
+### M2-T77 Bag order: backend passes position through
 - status: todo
+- owner: backend-engineer
+- depends: M2-T71a
+- implements: ADR 0041
+- acceptance:
+  - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
+
+### M2-T78 Bag order: store, sync and screens
+- status: todo
+- owner: ios-engineer (model: opus for the store and sync)
+- depends: M2-T77
+- implements: ADR 0041
+- acceptance:
+  - The store (new schema version, migration test), sync (always send the current `position`, absent read as none; conflict rules of ADR 0025) and the screens of M2-T71 below: the order in the shelf scene by drag and drop and by "Move up" / "Move down", the default bag for Add Brew, new bags at the front, finished bags leave the order. Mac: the `ios` job.
+
+### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
+- status: todo (umbrella: the contract is M2-T71a, the backend M2-T77, the app M2-T78; this task is done when M2-T78 is)
 - adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
-- depends: M2-T68
+- depends: M2-T78
 - implements: owner request of 2026-11-29 ("tap/drag/change the order of bags on my shelf in order to set the default brew selected when the button is pressed")
 - acceptance:
   - The user can change the order of the current bags in the shelf scene by drag and drop (long press, then drag) and by a VoiceOver and keyboard alternative (a "Move up" / "Move down" action; no drag-only control); the first bag is the default bag that Add Brew uses (M2-T70 lets the user change it for one brew). The default is visible on the title screen (the first bag in the scene carries a small mark, with a VoiceOver hint) and the order has no effect on the shelf section list unless the lead decides otherwise in the ADR.

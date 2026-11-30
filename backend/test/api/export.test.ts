@@ -46,7 +46,7 @@ const ORACLE: Record<string, Record<string, string>> = {
   profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates' },
   shelf_entry: {
     shelf_entry_id: 'shelf_entry_id',
-    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished'].map((f) => [f, `values.${f}`])),
+    ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position'].map((f) => [f, `values.${f}`])),
   },
   brew: {
     brew_id: 'brew_id',
