@@ -2397,6 +2397,28 @@ const ART_SETS = {
   IconGallery: ['icon-gallery.png', 256, 256],
   IconCupShot: ['icon-cup-shot.png', 256, 256],
   IconAddBrew: ['icon-add-brew.png', 256, 256],
+  // M2-T80: the function icons, drawn as templates (`ThemeGlyph`).
+  IconShare: ['icon-share.png', 256, 256],
+  IconSignOut: ['icon-sign-out.png', 256, 256],
+  IconDeleteAccount: ['icon-delete-account.png', 256, 256],
+  IconWarning: ['icon-warning.png', 256, 256],
+  IconLock: ['icon-lock.png', 256, 256],
+  IconGroup: ['icon-group.png', 256, 256],
+  IconPlay: ['icon-play.png', 256, 256],
+  IconStop: ['icon-stop.png', 256, 256],
+  IconReset: ['icon-reset.png', 256, 256],
+  IconList: ['icon-list.png', 256, 256],
+  IconStar: ['icon-star.png', 256, 256],
+  IconStarFill: ['icon-star-fill.png', 256, 256],
+  IconBookmarkFill: ['icon-bookmark-fill.png', 256, 256],
+  IconTrash: ['icon-trash.png', 256, 256],
+  IconCloudIssue: ['icon-cloud-issue.png', 256, 256],
+  IconCloudSlash: ['icon-cloud-slash.png', 256, 256],
+  IconClock: ['icon-clock.png', 256, 256],
+  IconSeal: ['icon-seal.png', 256, 256],
+  IconHourglass: ['icon-hourglass.png', 256, 256],
+  IconHand: ['icon-hand.png', 256, 256],
+  IconClear: ['icon-clear.png', 256, 256],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2824,8 +2846,9 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
   const timer = sources['Brew/BrewTimerRow.swift'];
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
+  for (const icon of ['iconReset', 'iconStop', 'iconPlay']) assert.match(timer, new RegExp(`icon: Theme\\.Art\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "list\.bullet"/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, icon: Theme\.Art\.iconList/);
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
@@ -2859,4 +2882,35 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBeanAmber', 'IconStatistics']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
+});
+
+// ---- The function icons (M2-T80) ----
+
+test('the function icons replace the SF Symbols the gap lists named, each icon is used, and the kept symbols are the listed ones (M2-T80)', () => {
+  const sources = iosCupmarkSources();
+  const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const functionIcons = [...swift.slice(swift.indexOf('static let functionIcons')).matchAll(/^\s+(icon\w+),?$/gm)].map((m) => m[1]);
+  assert.equal(functionIcons.length, 21);
+  for (const icon of functionIcons) {
+    assert.ok(all.some(([, source]) => new RegExp(`Theme\\.Art\\.${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
+  }
+  // The replaced symbols are gone from the screens (they may stay where recorded: swipe actions, the system's photo and camera symbols).
+  const replaced = ['exclamationmark.triangle', 'exclamationmark.icloud', 'icloud.slash', 'xmark.circle.fill', 'square.and.arrow.up', 'rectangle.portrait.and.arrow.right',
+    'person.crop.circle.badge.xmark', 'lock', 'lock.iphone', 'person.3', 'star', 'star.fill', 'bookmark.fill', 'clock', 'clock.arrow.circlepath', 'hourglass', 'hand.raised',
+    'play.fill', 'stop.fill', 'arrow.counterclockwise', 'list.bullet', 'checkmark.seal.fill'];
+  for (const [rel, source] of all) {
+    const code = stripSwiftComments(source);
+    for (const name of replaced) {
+      assert.doesNotMatch(code, new RegExp(`(systemName|systemImage): [^\\n]*"${name.replace(/\./g, '\\.')}"|\\.system\\("${name.replace(/\./g, '\\.')}"\\)`), `${rel}: the SF Symbol ${name} was replaced by an art icon`);
+    }
+  }
+  // The symbols that stay, with the reason, are listed in docs/design/title-screen-look.md.
+  const look = readFileSync(join(repoRoot, 'docs/design/title-screen-look.md'), 'utf8');
+  assert.match(look, /Icons that stay system symbols \(M2-T80\)/);
+  // The glyph is a template, decorative, without touches.
+  const blocks = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeBlocks.swift'), 'utf8');
+  const glyph = blocks.slice(blocks.indexOf('struct ThemeGlyph'));
+  assert.match(glyph, /Image\(decorative: icon\)\s*\n\s*\.renderingMode\(\.template\)/);
+  assert.match(glyph, /\.allowsHitTesting\(false\)/);
 });

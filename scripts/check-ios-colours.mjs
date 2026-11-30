@@ -209,6 +209,10 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
+      // The function icons (M2-T80, ThemeGlyph and the pill icons) are templates drawn in the colour of their control, so they
+      // sit on the pill's text zone in the pill's text colour: the same worst pixels as the words.
+      out.push({ label: `Cream function icon on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
+      out.push({ label: `Espresso function icon on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
       // The score under a bag's name (HomeCarouselView, M2-T65) is the same Espresso on the same plain label area.
       out.push({ label: `Espresso bag score on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
@@ -228,6 +232,13 @@ export function imagePairings(sets, opacities = readOpacities()) {
     out.push({ label: `Amber bean badge on its opaque espresso plate (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
     // The statistics glyph in the header of the Statistics screen (ThemeBeanFormHeader with icon, M2-T79b), on the same disc.
     out.push({ label: `Amber statistics glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.statisticsAmber.darkest), sets.Espresso[mode]) });
+    // The function icons on the cards and form rows (M2-T80): the accent (star of a rated brew, the row and card pictures), the
+    // secondary text colour (an unrated star, the recipe mark) and the error text colour (warning, cloud with an issue) on the
+    // opaque Surface, and the error colour on the form background.
+    out.push({ label: `Accent function icon on Surface (${mode})`, ratio: contrastRatio(sets.AccentColor[mode], sets.Surface[mode]) });
+    out.push({ label: `TextSecondary function icon on Surface (${mode})`, ratio: contrastRatio(sets.TextSecondary[mode], sets.Surface[mode]) });
+    out.push({ label: `ErrorText function icon on Surface (${mode})`, ratio: contrastRatio(sets.ErrorText[mode], sets.Surface[mode]) });
+    out.push({ label: `ErrorText function icon on FormBackground (${mode})`, ratio: contrastRatio(sets.ErrorText[mode], sets.FormBackground[mode]) });
     // The header of a form or list section (ThemeFormHeader, M2-T56a): the same plate over the plain
     // backgrounds, which are opaque colour sets, so the plate is the colour mixed with them.
     for (const background of FORM_BACKGROUNDS) {

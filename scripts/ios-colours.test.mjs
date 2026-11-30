@@ -181,7 +181,14 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // amber bean glyph on its opaque disc per appearance (M2-T56b).
   // M2-T79b adds the cream settings badge (since M2-T79c on opaque espresso: two) and the amber statistics glyph on its disc (two).
   // M2-T79c adds the cream brew badges and the cream gallery glyph (two each, on opaque espresso) and the amber bean badge (two).
-  assert.equal(pairings.length, 44);
+  // M2-T80 adds the function icons: on the two pills at both extreme pixels (four each), and the accent, the secondary and the
+  // error colours on the cards and the form background (two each per appearance, the error colour on two plates).
+  assert.equal(pairings.length, 60);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream function icon on the dark pill')).length, 4);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Espresso function icon on the amber pill')).length, 4);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Accent function icon')).length, 2);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('TextSecondary function icon')).length, 2);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('ErrorText function icon')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream brew badge icons')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean badge')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 2);
