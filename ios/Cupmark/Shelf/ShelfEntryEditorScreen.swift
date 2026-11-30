@@ -76,7 +76,6 @@ struct ShelfEntryEditorScreen: View {
                         Label {
                             Text(L10n.brewListTitle)
                         } icon: {
-                            // The art set has no list picture: the SF Symbol stays (recorded gap).
                             ThemeGlyph(Theme.Art.iconList)
                                 .accessibilityHidden(true)
                         }

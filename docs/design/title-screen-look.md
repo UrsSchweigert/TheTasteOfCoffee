@@ -210,8 +210,12 @@ Owner, 2026-11-30: "if you need art rendered, use fal.ai". 21 more icons in the 
 Pillow, and the geometric ones drawn by script; prompts, seeds and costs in `scripts/art/README.md`, contact sheet
 `docs/design/icons-t80-preview.png`). They are always templates: `ThemeGlyph(_:side:relativeTo:)` (22 pt at body size, at most twice that
 with Dynamic Type, decorative, no touches) takes the colour of the control it sits in, so one picture serves the dark pill (cream),
-the amber pill (espresso) and the cards (accent, secondary text or error text on `Surface`). Contrast: each tint on its plate is pinned
-in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (the pairings called "function icon", at least 4.5:1 in both appearances).
+the amber pill (espresso) and the cards (accent, secondary text or error text on `Surface`). Contrast: the accent, secondary and error text colours on `Surface` and the error colour on the form background are pinned
+in `scripts/check-ios-colours.mjs` and `ThemeColourTests` (the pairings called "function icon", at least 4.5:1 in both appearances); on the pills
+the icon is the pill's text colour, so the existing pill pairings apply. **Exception, not pinned at 4.5:1:** the delete icons (`IconTrash` in the
+destructive buttons of the rating, viewer, brew photos, label photos and Settings, and `IconDeleteAccount` under `.foregroundStyle(.red)`)
+keep the system red on `Surface`, as the SF Symbols and the buttons' words did: 3.44:1 light (`#FF3B30`), 4.75:1 dark (`#FF453A`). The checks hold them to a documented lower
+bound of 3:1 for non-text graphics, nothing more. The red is the destructive cue the owner wants kept; the owner can change it.
 No identifier, accessibility label, tap target or string changed; each was an `Image(systemName:)` that is now a `ThemeGlyph`, a
 `ThemePillLabel(icon:)` or a `ThemeCardSymbol.art`.
 
@@ -246,6 +250,8 @@ Decided per icon; the pull request lists the same.
 | `questionmark.circle` | "asks the user" on a pending bean, the unverified bean | not rendered (a question mark is clearest as the system draws it at this size); a plain circle with a question mark is clearest as the system's |
 | `chevron.left`, `chevron.right`, `chevron.up.chevron.down`, `chevron.down` | carousel arrows, menus | chevrons stay system symbols (title screen rule) |
 | `barcode.viewfinder`, `cup.and.saucer`, `apple.logo`, `wrench.and.screwdriver`, `externaldrive.badge.exclamationmark`, `person.crop.circle.badge.exclamationmark`, `gear` | the scanner button, empty list, Apple's button, three message cards, the photo settings link | not on the gap lists; the scan and cup pictures of the title set could replace the first two later |
+
+Dynamic Type: `ThemeGlyph` scales with the text style of its place (body by default, `.subheadline` and `.footnote` in the brew list, shelf rows, notes and the label photo notice). The tiny hole inside the palm of `IconHand` is a flaw of the model drawing, invisible at 24 pt, to look at in the device check.
 
 The contact sheet shows every icon large and at 24 pt in the three tints; the weakest at 24 pt are the seal (fine ribbon edge) and the
 group (three outlines), both still readable; the reset arrow's head is the least refined drawing.

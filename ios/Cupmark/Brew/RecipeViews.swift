@@ -171,7 +171,7 @@ private struct RecipeButton: View {
                     Label {
                         Text(L10n.shelfRowIssue)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconCloudIssue)
+                        ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
                             .foregroundStyle(Theme.errorText)
                             .accessibilityHidden(true)
                     }

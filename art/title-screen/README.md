@@ -24,9 +24,9 @@ Models, all on fal.ai:
 ## Calls added by M2-T80
 
 Six more `fal-ai/flux-pro/kontext` calls (the reference image is a sheet of four of the shipped icons, no person and no third-party
-work in it), 0.24 USD at the list price, about 0.22 EUR; the prompts and seeds are in `scripts/art/README.md`. The model, the rights
-statement and the open licence check below are unchanged: the owner's statement of 2026-11-29 covers these images too, and fal.ai
-was approved for new art on 2026-11-30.
+work in it), 0.24 USD at the list price, about 0.22 EUR; the prompts and seeds are in `scripts/art/README.md`. The model and the rights
+statement below are unchanged. The same statement applies to these images by the task (owner approval of fal.ai, 2026-11-30); D17 names
+the M2-T58 set; the licence section still says the terms are unverified.
 
 ## Licence status: owner's statement, not verified by the project
 

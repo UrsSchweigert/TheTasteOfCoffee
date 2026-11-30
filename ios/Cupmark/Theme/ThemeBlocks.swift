@@ -113,8 +113,7 @@ struct ThemeBeanBadge: View {
     }
 }
 
-/// The picture at the top of a `ThemeMessageCard`: an SF Symbol where the art set has no equivalent,
-/// or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
+/// The picture at the top of a `ThemeMessageCard`: an SF Symbol (a few cards keep one, see the design doc) or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
 /// on `Surface`).
 enum ThemeCardSymbol: Equatable {
     case system(String)
@@ -245,8 +244,7 @@ extension ThemeMessageCard where Actions == EmptyView {
 struct ThemePillLabel: View {
     let kind: TitlePillKind
     let icon: String?
-    /// An SF Symbol where the art set has no picture (M2-T79c: play, stop, reset, the list), drawn
-    /// in the pill's text colour.
+    /// An SF Symbol for the few pills that keep one (the rating's undo arrow), drawn in the pill's text colour.
     let systemImage: String?
     let title: LocalizedStringKey
     let showsProgress: Bool

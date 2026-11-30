@@ -166,7 +166,7 @@ struct BrewListRowView: View {
             Label {
                 Text(row.isRated ? L10n.brewListRated : L10n.brewListNotRated)
             } icon: {
-                ThemeGlyph(row.isRated ? Theme.Art.iconStarFill : Theme.Art.iconStar)
+                ThemeGlyph(row.isRated ? Theme.Art.iconStarFill : Theme.Art.iconStar, side: 18, relativeTo: .subheadline)
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -178,7 +178,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.brewListIsRecipe)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconBookmarkFill)
+                    ThemeGlyph(Theme.Art.iconBookmarkFill, side: 18, relativeTo: .subheadline)
                         .accessibilityHidden(true)
                 }
                 .font(.subheadline)
@@ -188,7 +188,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.shelfRowIssue)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconCloudIssue)
+                    ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
                         .foregroundStyle(Theme.errorText)
                         .accessibilityHidden(true)
                 }
