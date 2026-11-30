@@ -2507,44 +2507,130 @@ const MARBLE_EXEMPT = {
   'UITestSupport/UITestRootView.swift': 'test support, not a screen',
 };
 
-test('every screen file is on the marble or has a recorded reason (M2-T79)', () => {
+const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;
+// A plain colour as the screen's own background: a Theme colour or a Color.
+const MARBLE_PLAIN_COLOUR = /Theme\.(formBackground|listBackground|surface|espresso)\b|\bColor[.(]/;
+const MARBLE_CALL = /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/;
+const SCREEN_MARKERS = /\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/;
+const STRUCT_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*struct \w+[^\n]*:[^\n{]*\bView\b)/m;
+
+/** Source with the comments dropped, so a marble call that is only written in a comment does not count. */
+export function stripSwiftComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/\s.*$/gm, '');
+}
+
+/**
+ * The modifier chain around each marble call of a screen view: the lines at the same indent as the
+ * call that start with `.`, with the deeper lines under them. Stops at a `}` or any other line at the
+ * chain's indent or less. Returns the blocks of the `.background` modifiers in it.
+ */
+export function marbleChainBackgrounds(part) {
+  const lines = part.split('\n');
+  const blocks = [];
+  lines.forEach((line, index) => {
+    if (!/^\s*\.(marbleScreen|marbleBackground)\(\)/.test(line)) return;
+    const indent = line.length - line.trimStart().length;
+    const indentOf = (l) => l.length - l.trimStart().length;
+    let start = index;
+    // Walking up: a `}` at the chain's indent belongs to the chain when the line that opened it is a modifier
+    // (`.background {`), and ends it when it closes the view (`List {`).
+    const opener = (closeIndex) => {
+      for (let k = closeIndex - 1; k >= 0; k -= 1) {
+        if (lines[k].trim() !== '' && indentOf(lines[k]) === indent) return k;
+      }
+      return -1;
+    };
+    while (start > 0) {
+      const above = lines[start - 1];
+      if (above.trim() === '' || indentOf(above) > indent || (indentOf(above) === indent && above.trimStart().startsWith('.'))) {
+        start -= 1;
+      } else if (indentOf(above) === indent && /^\s*\}/.test(above) && opener(start - 1) >= 0 && lines[opener(start - 1)].trimStart().startsWith('.')) {
+        start -= 1;
+      } else {
+        break;
+      }
+    }
+    let end = index;
+    while (end + 1 < lines.length && (lines[end + 1].trim() === '' || indentOf(lines[end + 1]) > indent || (indentOf(lines[end + 1]) === indent && lines[end + 1].trimStart().startsWith('.')))) end += 1;
+    for (let i = start; i <= end; i += 1) {
+      if (indentOf(lines[i]) !== indent || !/^\s*\.background\b/.test(lines[i])) continue;
+      let j = i + 1;
+      while (j <= end && (lines[j].trim() === '' || indentOf(lines[j]) > indent)) j += 1;
+      blocks.push(lines.slice(i, j).join('\n'));
+    }
+  });
+  return blocks;
+}
+
+/** The problems of a set of screen sources (path relative to ios/Cupmark -> text), as printable lines. */
+export function marbleProblems(sources, exempt) {
+  const problems = [];
+  for (const [rel, raw] of Object.entries(sources)) {
+    if (rel.startsWith('Theme/')) continue;
+    const source = stripSwiftComments(raw);
+    if (MARBLE_PLAIN_MODIFIERS.test(source)) problems.push(`${rel}: a removed plain background modifier; use marbleScreen() (ADR 0042)`);
+    if (!SCREEN_MARKERS.test(source) || exempt[rel]) continue;
+    const parts = source.split(STRUCT_START).filter((part) => /\bstruct \w+/.test(part.split('\n')[0]) && SCREEN_MARKERS.test(part));
+    if (parts.length === 0) problems.push(`${rel}: a screen file with no screen view found by the guard`);
+    for (const part of parts) {
+      const name = /struct (\w+)/.exec(part)[1];
+      if (!MARBLE_CALL.test(part)) problems.push(`${rel}: ${name} has no marble behind it, and no reason is recorded in MARBLE_EXEMPT`);
+      for (const block of marbleChainBackgrounds(part)) {
+        if (MARBLE_PLAIN_COLOUR.test(block)) problems.push(`${rel}: ${name} has a plain background in front of the marble; use marbleScreen() (ADR 0042)`);
+      }
+    }
+  }
+  return problems;
+}
+
+function iosCupmarkSources() {
   const root = join(repoRoot, 'ios/Cupmark');
-  const files = [];
+  const out = {};
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.swift')) files.push(full);
+      else if (entry.name.endsWith('.swift')) out[full.slice(root.length + 1)] = readFileSync(full, 'utf8');
     }
   };
   walk(root);
-  // The removed modifiers, or any plain Theme background drawn as a screen background.
-  const plain = /\.(formBackground|listBackground|screenBackground)\(\)|\.background\(\s*Theme\.(formBackground|listBackground)\b/;
-  // A solid bar of a marble screen may use a plain colour (never the screen itself): recorded here.
-  const SOLID_BAR = new Set(['Onboarding/OnboardingScreen.swift']);
-  // The shelf loading spinner (ShelfScreen's wrapper) and the AuthGate restoring spinner briefly show the system background.
-  const screens = files.filter((file) => /\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/.test(readFileSync(file, 'utf8')));
+  return out;
+}
+
+test('every screen file is on the marble or has a recorded reason (M2-T79)', () => {
+  const sources = iosCupmarkSources();
+  const screens = Object.keys(sources).filter((rel) => SCREEN_MARKERS.test(sources[rel]));
   assert.ok(screens.length >= 15, `found the screen files (${screens.length})`);
-  for (const file of files) {
-    const rel = file.slice(root.length + 1);
-    if (rel.startsWith('Theme/') || SOLID_BAR.has(rel)) continue;
-    assert.doesNotMatch(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''), plain, `${rel}: a plain background in front of the marble; use marbleScreen() (ADR 0042)`);
-  }
-  // Per screen view: each top-level struct that holds a List, a Form or a navigation title needs the marble itself.
-  for (const file of screens) {
-    const rel = file.slice(root.length + 1);
-    if (rel.startsWith('Theme/') || MARBLE_EXEMPT[rel]) continue;
-    const source = readFileSync(file, 'utf8');
-    const parts = source.split(/^(?=(?:private |fileprivate )?struct \w+[^\n]*: View\b)/m).filter((part) => /^(?:private |fileprivate )?struct /.test(part));
-    for (const part of parts) {
-      if (!/\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/.test(part)) continue;
-      const name = /struct (\w+)/.exec(part)[1];
-      assert.match(part, /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/, `${rel}: ${name} has no marble behind it, and no reason is recorded in MARBLE_EXEMPT`);
-    }
-  }
+  // The shelf loading spinner (ShelfScreen's wrapper) and the AuthGate restoring spinner briefly show the system background.
+  assert.deepEqual(marbleProblems(sources, MARBLE_EXEMPT), []);
   for (const rel of Object.keys(MARBLE_EXEMPT)) {
-    assert.ok(files.some((file) => file.endsWith(rel)), `${rel}: exempt file no longer exists; remove it`);
+    assert.ok(rel in sources, `${rel}: exempt file no longer exists; remove it`);
   }
+});
+
+test('the marble guard catches a plain background in front, a marble only in a comment and a struct with attributes (M2-T79)', () => {
+  const real = readFileSync(join(repoRoot, 'ios/Cupmark/Export/ExportScreen.swift'), 'utf8');
+  const line = /^(\s*)\.marbleScreen\(\)$/m.exec(real);
+  assert.ok(line, 'ExportScreen has a marbleScreen() line');
+  const indent = line[1];
+  const sourcesOf = (text) => ({ 'Export/ExportScreen.swift': text });
+  assert.deepEqual(marbleProblems(sourcesOf(real), {}), [], 'the real file is clean');
+  const withBefore = (insert) => real.replace(line[0], `${insert}\n${line[0]}`);
+  // (a) a trailing-closure background
+  const closure = withBefore(`${indent}.background {\n${indent}    Theme.listBackground.ignoresSafeArea()\n${indent}}`);
+  assert.equal(marbleProblems(sourcesOf(closure), {}).length, 1, 'a closure background');
+  // (b) a plain surface or colour background
+  assert.equal(marbleProblems(sourcesOf(withBefore(`${indent}.background(Theme.surface, ignoresSafeAreaEdges: .all)`)), {}).length, 1, 'a surface background');
+  assert.equal(marbleProblems(sourcesOf(withBefore(`${indent}.background(Color.black)`)), {}).length, 1, 'a colour background');
+  // the removed modifiers
+  assert.equal(marbleProblems(sourcesOf(real.replace(line[0], `${indent}.listBackground()`)), {}).length >= 1, true, 'a removed modifier');
+  // (c) the marble only in a comment
+  const commented = real.replace(line[0], `${indent}// .marbleScreen()`);
+  assert.equal(marbleProblems(sourcesOf(commented), {}).some((p) => p.includes('no marble behind it')), true, 'a commented marble');
+  // (d) attributes and modifiers on the struct line do not hide the view
+  const attributed = real.replace(/^struct (\w+)/m, '@MainActor struct $1').replace(line[0], '');
+  assert.equal(marbleProblems(sourcesOf(attributed), {}).some((p) => p.includes('no marble behind it')), true, 'a struct with an attribute is still checked');
+  assert.equal(marbleProblems(sourcesOf(real.replace(/^struct (\w+)/m, 'public final struct $1').replace(line[0], '')), {}).length >= 1, true, 'modifiers before struct');
 });
 
 test('section headers and footers carry cream text on a plate, never TextSecondary on the bare marble (M2-T79)', () => {

@@ -1464,9 +1464,9 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: todo (parent; done when M2-T79a, M2-T79b and M2-T79c are done)
+- status: in-progress (parent, never taken by /next-task; M2-T79a in code, M2-T79b and M2-T79c todo; done when all three are done)
 - owner: ios-engineer
-- depends: M2-T63
+- depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
 - note: M2-T56a/b/c built the shared blocks and put cards, pills, headers and the bean glyph on the other screens, but kept forms and long lists on the plain `FormBackground`/`ListBackground` colours ("the marble goes behind the screen, not behind dense text", `docs/design/title-screen-look.md`). In code `marbleBackground()` is used only by the title screen, so the owner sees no marble, no brown and little iconography anywhere else. The owner's feedback overrides that rule: every screen gets the marble and the title screen's brown look. The decision costs nothing in the cloud (lead, ADR 0014; record it in a short ADR that supersedes the "forms stay plain" rule).
 - acceptance:
