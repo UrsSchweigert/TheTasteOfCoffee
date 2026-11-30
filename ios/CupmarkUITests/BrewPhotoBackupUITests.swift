@@ -78,6 +78,11 @@ final class BrewPhotoBackupUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Include brew photos in the device backup")
         XCTAssertEqual(toggle.value as? String, "0", "the default is off")
         let offFooter = app.staticTexts["Brew photos stay on this phone only. If the phone is replaced, they are not restored from a backup."]
+        // M2-T79b put a badge row above the list, so the switch is now hittable at the bottom edge and
+        // the footer under it is not built yet: scroll to the footer itself (same assertion below).
+        if !offFooter.exists {
+            _ = UITestKit.scrollUntilHittable(offFooter, in: app)
+        }
         XCTAssertTrue(offFooter.waitForExistence(timeout: 5), "the footer explains the off state")
 
         flip(toggle, to: "1", in: app)
