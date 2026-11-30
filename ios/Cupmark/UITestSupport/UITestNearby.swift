@@ -16,7 +16,7 @@ enum UITestNearbyMode: String, CaseIterable, Sendable {
     case undetermined
     /// Location still not determined after the app asked once (for example the prompt was dismissed): the
     /// permission tile, whose button shows the prompt, which answers "allow".
-    case undeterminedAsked
+    case undeterminedAsked = "undetermined-asked"
 }
 
 /// A fixed position (`NearbyLocationProviding`). `grantsOnRequest` makes the prompt answer "allow" at once.
