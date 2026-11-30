@@ -1383,7 +1383,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
 
 ### M2-T71a Bag order: the contract (position on the shelf entry)
-- status: in-review
+- status: done (merged in #162; the macOS `ios` job passed on the third run)
 - owner: contract-keeper
 - depends: M2-T68
 - implements: ADR 0041 (contract step of M2-T71)
