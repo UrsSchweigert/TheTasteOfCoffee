@@ -1383,6 +1383,7 @@ Planning notes (planned 2026-11-25):
 
 ### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
 - status: todo
+- adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
 - depends: M2-T68
 - implements: owner request of 2026-11-29 ("tap/drag/change the order of bags on my shelf in order to set the default brew selected when the button is pressed")
