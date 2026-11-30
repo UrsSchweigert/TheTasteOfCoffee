@@ -37,6 +37,7 @@ You are the lead. You coordinate; the specialist agents do the work. Argument: a
 
 - Set the task status: `done`, or `needs-mac-verification` for iOS work that could not be built here.
 - Commit with a message that says what changed and why. Push the branch and open a pull request whose body lists: the task id, the acceptance criteria with how each was verified, the reviewer verdict, and anything a human must do.
+- The pull request description is never left empty or generic (owner request, 2026-11-30). It is written in plain words for the owner and has these parts: **Task** (id, and what comes next in the same chain); **What changed** (in plain language, grouped by area or screen, not a file list; why it was done); **Verification** (which checks ran and passed, the reviewer verdict and rounds, what only the macOS run or the owner's device can show); **For the owner** (decisions, policy changes, open risks, icon or art gaps, what to check on the phone). Keep it true: when review rounds or later commits change what the pull request does, update the description before merging (`update_pull_request`), and say the same in the final report.
 - Merge the pull request yourself (squash) when the work needs it to progress, as the owner decided on 2026-11-25. Merge only when all of these hold:
   - `reviewer` approved with no open blocking findings;
   - every CI check on the head commit is green, and `ci-ok` concluded `success`. A skipped `ci-ok` means the run was cancelled: wait for a full run;
