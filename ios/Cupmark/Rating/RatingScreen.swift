@@ -207,7 +207,7 @@ struct RatingScreen: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            ThemeFormHeader(title: L10n.ratingBrewHeader)
+            ThemeBeanFormHeader(title: L10n.ratingBrewHeader)
         }
         .surfaceRow()
     }
@@ -217,19 +217,16 @@ struct RatingScreen: View {
             Button {
                 model.useLastRating()
             } label: {
-                Label {
-                    Text(lastRatingTitle)
-                } icon: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .accessibilityHidden(true)
-                }
+                // The dark pill with the arrow-back symbol (the art set has no such picture, M2-T79c).
+                ThemePillLabel(kind: .dark, systemImage: "arrow.uturn.backward", title: lastRatingTitle)
             }
+            .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("rating-use-last")
         } footer: {
             Text(L10n.ratingUseLastFooter)
                 .sectionNotePlate()
         }
-        .surfaceRow()
+        .themePillRow()
     }
 
     /// The offer says where its rating comes from (ADR 0026, Addendum M2-T27).
@@ -269,7 +266,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-scores-missing")
             }
         } header: {
-            ThemeFormHeader(title: L10n.ratingScoresHeader)
+            ThemeBeanFormHeader(title: L10n.ratingScoresHeader)
         } footer: {
             Text(L10n.ratingScoresFooter)
                 .sectionNotePlate()
@@ -289,7 +286,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-intensity-\(dimension.rawValue)")
             }
         } header: {
-            ThemeFormHeader(title: L10n.ratingIntensityHeader)
+            ThemeBeanFormHeader(title: L10n.ratingIntensityHeader)
         } footer: {
             Text(L10n.ratingIntensityFooter)
                 .sectionNotePlate()
@@ -327,7 +324,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-picked-note")
             }
         } header: {
-            ThemeFormHeader(title: L10n.ratingNotesHeader)
+            ThemeBeanFormHeader(title: L10n.ratingNotesHeader)
         } footer: {
             Text(L10n.ratingNotesFooter)
                 .sectionNotePlate()

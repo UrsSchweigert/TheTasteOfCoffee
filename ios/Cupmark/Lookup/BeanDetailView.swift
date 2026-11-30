@@ -36,7 +36,11 @@ struct BeanDetailView: View {
 
     var body: some View {
         List {
-            // The bean's card: its verified state first (M2-T56a).
+            // The bean glyph as a header on the marble (M2-T79c), then the bean's card: its verified
+            // state first (M2-T56a).
+            ThemeBeanBadge()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .marbleRow()
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Label {
@@ -81,7 +85,7 @@ struct BeanDetailView: View {
                     }
                 }
             } header: {
-                ThemeFormHeader(title: L10n.beanAttributesHeader)
+                ThemeBeanFormHeader(title: L10n.beanAttributesHeader)
             }
             .surfaceRow()
 

@@ -68,7 +68,7 @@ struct OpenFoodFactsSection: View {
                 }
             }
         } header: {
-            ThemeFormHeader(title: L10n.openFoodFactsHeader)
+            ThemeBeanFormHeader(title: L10n.openFoodFactsHeader)
         } footer: {
             Text(L10n.openFoodFactsAttribution)
                 .sectionNotePlate()
@@ -120,7 +120,7 @@ struct OpenFoodFactsConfirmView: View {
             Section {
                 Text(L10n.lookupConfirmMessage)
             } header: {
-                ThemeFormHeader(title: L10n.lookupConfirmTitle)
+                ThemeBeanFormHeader(title: L10n.lookupConfirmTitle)
             }
             .surfaceRow()
             OpenFoodFactsSection(product: product, loadImage: loadImage)
@@ -129,7 +129,7 @@ struct OpenFoodFactsConfirmView: View {
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 OptionalVocabularyPicker(title: BeanAttributeField.roastLevel.title, selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
             } header: {
-                ThemeFormHeader(title: L10n.lookupPicksHeader)
+                ThemeBeanFormHeader(title: L10n.lookupPicksHeader)
             }
             .surfaceRow()
             .disabled(isSaving)

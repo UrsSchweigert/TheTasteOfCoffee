@@ -21,6 +21,10 @@ struct CupmarkApp: App {
     #endif
 
     init() {
+        // The segmented controls in the espresso and amber tokens (M2-T79c); also for the UI tests' screens.
+        MainActor.assumeIsolated {
+            Theme.applyControlAppearance()
+        }
         #if DEBUG
         if let launch = UITestLaunch(arguments: ProcessInfo.processInfo.arguments) {
             uiTestLaunch = launch
