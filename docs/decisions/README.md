@@ -67,3 +67,4 @@ What this costs, what it rules out, when to revisit.
 - [0039 Paid tier: the owner's answers of 2026-11-29 and a first-month trial](0039-paid-tier-owner-decisions-and-a-first-month-trial.md)
 - [0040 The app is always dark](0040-the-app-is-always-dark.md)
 - [0041 The order of the bags on the shelf](0041-bag-order-on-the-shelf.md)
+- [0043 Typed feedback (a narrow exception to invariant 1) and placement counters](0043-feedback-text-and-placement-counters.md)
