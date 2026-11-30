@@ -2505,14 +2505,47 @@ const MARBLE_EXEMPT = {
   'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; it briefly shows the system background, SignInView is on the marble',
   'Lookup/PendingBeanConfirmation.swift': 'wraps screens that carry the marble (the entry form and ThemeMessageCard)',
   'UITestSupport/UITestRootView.swift': 'test support, not a screen',
+  'Brew/BrewSheet.swift': 'a sheet that wraps the brew form, which is on the marble',
+  'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
+  'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
+  'Shelf/AddToShelf.swift': 'a bottom bar over a marble screen',
 };
 
 const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;
-// A plain colour as the screen's own background: a Theme colour or a Color.
-const MARBLE_PLAIN_COLOUR = /Theme\.(formBackground|listBackground|surface|espresso)\b|\bColor[.(]/;
-const MARBLE_CALL = /\.marbleScreen\(\)|\.marbleBackground\(\)|ThemeMessageCard/;
-const SCREEN_MARKERS = /\.navigationTitle\(|\bForm \{|\bList \{|\bList\(/;
-const STRUCT_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*struct \w+[^\n]*:[^\n{]*\bView\b)/m;
+// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not.
+const MARBLE_CALL = /\.(marbleScreen|marbleBackground)\(\)/;
+// A file that looks like a screen: a body with a navigation stack, a link or a navigation title.
+const SCREEN_FILE_MARKERS = /NavigationStack|NavigationLink|\.navigationTitle\(/;
+const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*(?:struct|enum|extension|class|protocol) \w+)/m;
+
+// Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
+const SCREEN_STRUCTS = {
+  'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
+  'Auth/SignInView.swift': ['SignInView'],
+  'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
+  'BeanEntry/PickListViews.swift': ['IndexedPickList'],
+  'Brew/BrewBagChoiceScreen.swift': ['BrewBagChoiceScreen'],
+  'Brew/BrewFormScreen.swift': ['BrewFormScreen'],
+  'Brew/BrewListScreen.swift': ['BrewListScreen'],
+  'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
+  'Brew/RecipeViews.swift': ['RecipeListScreen'],
+  'Brew/StartingPointViews.swift': ['StartingPointGroupScreen', 'StartingPointScreen'],
+  'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
+  'BrewPhoto/BrewPhotoViewerScreen.swift': ['BrewPhotoViewerScreen'],
+  'Export/ExportScreen.swift': ['ExportScreen'],
+  'Lookup/BeanDetailView.swift': ['BeanDetailView'],
+  'Lookup/LookupScreen.swift': ['LookupScreen'],
+  'Lookup/OpenFoodFactsViews.swift': ['OpenFoodFactsConfirmView'],
+  'Onboarding/OnboardingScreen.swift': ['OnboardingScreen'],
+  'Rating/FlavourNoteLists.swift': ['FlavourCategoryList', 'FlavourNoteList'],
+  'Rating/RatingScreen.swift': ['RatingScreen'],
+  'RootView.swift': ['RootView'],
+  'Settings/SettingsScreen.swift': ['SettingsScreen'],
+  'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
+  'Shelf/ShelfScreen.swift': ['ShelfScreen'],
+  'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
+  'Statistics/StatisticsScreen.swift': ['StatisticsScreen'],
+};
 
 /** Source with the comments dropped, so a marble call that is only written in a comment does not count. */
 export function stripSwiftComments(source) {
@@ -2562,22 +2595,34 @@ export function marbleChainBackgrounds(part) {
   return blocks;
 }
 
-/** The problems of a set of screen sources (path relative to ios/Cupmark -> text), as printable lines. */
-export function marbleProblems(sources, exempt) {
+/** The `.scrollContentBackground(.visible)` lines of the same chain. */
+function marbleChainVisibleScroll(part) {
+  return /\.scrollContentBackground\(\s*\.visible\s*\)/.test(part);
+}
+
+/** The problems of a set of sources (path relative to ios/Cupmark -> text), as printable lines. */
+export function marbleProblems(sources, screens, exempt) {
   const problems = [];
   for (const [rel, raw] of Object.entries(sources)) {
     if (rel.startsWith('Theme/')) continue;
     const source = stripSwiftComments(raw);
     if (MARBLE_PLAIN_MODIFIERS.test(source)) problems.push(`${rel}: a removed plain background modifier; use marbleScreen() (ADR 0042)`);
-    if (!SCREEN_MARKERS.test(source) || exempt[rel]) continue;
-    const parts = source.split(STRUCT_START).filter((part) => /\bstruct \w+/.test(part.split('\n')[0]) && SCREEN_MARKERS.test(part));
-    if (parts.length === 0) problems.push(`${rel}: a screen file with no screen view found by the guard`);
-    for (const part of parts) {
-      const name = /struct (\w+)/.exec(part)[1];
-      if (!MARBLE_CALL.test(part)) problems.push(`${rel}: ${name} has no marble behind it, and no reason is recorded in MARBLE_EXEMPT`);
-      for (const block of marbleChainBackgrounds(part)) {
-        if (MARBLE_PLAIN_COLOUR.test(block)) problems.push(`${rel}: ${name} has a plain background in front of the marble; use marbleScreen() (ADR 0042)`);
+    if (screens[rel]) {
+      const parts = source.split(DECLARATION_START);
+      for (const name of screens[rel]) {
+        const part = parts.find((candidate) => new RegExp(`^(?:@\\w+(?:\\([^)]*\\))?\\s+|(?:private|fileprivate|public|internal|final)\\s+)*struct ${name}\\b`).test(candidate));
+        if (!part) {
+          problems.push(`${rel}: screen ${name} not found; update SCREEN_STRUCTS`);
+          continue;
+        }
+        if (!MARBLE_CALL.test(part)) problems.push(`${rel}: ${name} has no marbleScreen() or marbleBackground() (a ThemeMessageCard does not count)`);
+        for (const block of marbleChainBackgrounds(part)) {
+          problems.push(`${rel}: ${name} has a background modifier in front of the marble (${block.split('\n')[0].trim()}); use marbleScreen() (ADR 0042)`);
+        }
+        if (marbleChainVisibleScroll(part)) problems.push(`${rel}: ${name} shows the system scroll background (.scrollContentBackground(.visible))`);
       }
+    } else if (!exempt[rel] && /\bvar body\b/.test(source) && SCREEN_FILE_MARKERS.test(source)) {
+      problems.push(`${rel}: looks like a screen (a body with navigation) but is in neither SCREEN_STRUCTS nor MARBLE_EXEMPT; add it with the marble or a reason`);
     }
   }
   return problems;
@@ -2599,38 +2644,58 @@ function iosCupmarkSources() {
 
 test('every screen file is on the marble or has a recorded reason (M2-T79)', () => {
   const sources = iosCupmarkSources();
-  const screens = Object.keys(sources).filter((rel) => SCREEN_MARKERS.test(sources[rel]));
-  assert.ok(screens.length >= 15, `found the screen files (${screens.length})`);
+  assert.ok(Object.keys(SCREEN_STRUCTS).length >= 20);
   // The shelf loading spinner (ShelfScreen's wrapper) and the AuthGate restoring spinner briefly show the system background.
-  assert.deepEqual(marbleProblems(sources, MARBLE_EXEMPT), []);
-  for (const rel of Object.keys(MARBLE_EXEMPT)) {
-    assert.ok(rel in sources, `${rel}: exempt file no longer exists; remove it`);
+  assert.deepEqual(marbleProblems(sources, SCREEN_STRUCTS, MARBLE_EXEMPT), []);
+  for (const rel of [...Object.keys(MARBLE_EXEMPT), ...Object.keys(SCREEN_STRUCTS)]) {
+    assert.ok(rel in sources, `${rel}: listed file no longer exists; remove it`);
   }
 });
 
-test('the marble guard catches a plain background in front, a marble only in a comment and a struct with attributes (M2-T79)', () => {
-  const real = readFileSync(join(repoRoot, 'ios/Cupmark/Export/ExportScreen.swift'), 'utf8');
-  const line = /^(\s*)\.marbleScreen\(\)$/m.exec(real);
-  assert.ok(line, 'ExportScreen has a marbleScreen() line');
+test('the marble guard fails on real screens that lose the marble or gain a plain background (M2-T79)', () => {
+  const sources = iosCupmarkSources();
+  const sourcesWith = (rel, text) => ({ [rel]: text });
+  const only = (rel) => ({ [rel]: SCREEN_STRUCTS[rel] });
+  // Unmodified real files pass.
+  for (const rel of ['Export/ExportScreen.swift', 'BrewPhoto/BrewPhotoGalleryScreen.swift', 'Auth/SignInView.swift', 'AccountDeletion/AccountDeletionScreen.swift']) {
+    assert.deepEqual(marbleProblems(sourcesWith(rel, sources[rel]), only(rel), {}), [], rel);
+  }
+  // A removed marble fails, even where a ThemeMessageCard stays in the file (the gallery) and for ScrollView screens.
+  for (const rel of ['BrewPhoto/BrewPhotoGalleryScreen.swift', 'Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift', 'RootView.swift']) {
+    const stripped = sources[rel].replace(/\.marbleScreen\(\)/g, '');
+    const problems = marbleProblems(sourcesWith(rel, stripped), only(rel), {});
+    assert.ok(problems.some((p) => p.includes('has no marbleScreen()')), `${rel}: ${problems.join('; ')}`);
+  }
+  const accountDeletion = sources['AccountDeletion/AccountDeletionScreen.swift'];
+  const progressStripped = accountDeletion.replace(/(struct AccountDeletionProgressView[\s\S]*?)\.marbleScreen\(\)/, '$1');
+  assert.ok(marbleProblems(sourcesWith('AccountDeletion/AccountDeletionScreen.swift', progressStripped), only('AccountDeletion/AccountDeletionScreen.swift'), {}).some((p) => p.includes('AccountDeletionProgressView')));
+  // A marble only in a comment fails.
+  const commented = sources['Export/ExportScreen.swift'].replace(/^(\s*)\.marbleScreen\(\)$/m, '$1// .marbleScreen()');
+  assert.ok(marbleProblems(sourcesWith('Export/ExportScreen.swift', commented), only('Export/ExportScreen.swift'), {}).length >= 1);
+  // Plain backgrounds in front of the marble fail, in every form.
+  const rel = 'Export/ExportScreen.swift';
+  const line = /^(\s*)\.marbleScreen\(\)$/m.exec(sources[rel]);
   const indent = line[1];
-  const sourcesOf = (text) => ({ 'Export/ExportScreen.swift': text });
-  assert.deepEqual(marbleProblems(sourcesOf(real), {}), [], 'the real file is clean');
-  const withBefore = (insert) => real.replace(line[0], `${insert}\n${line[0]}`);
-  // (a) a trailing-closure background
-  const closure = withBefore(`${indent}.background {\n${indent}    Theme.listBackground.ignoresSafeArea()\n${indent}}`);
-  assert.equal(marbleProblems(sourcesOf(closure), {}).length, 1, 'a closure background');
-  // (b) a plain surface or colour background
-  assert.equal(marbleProblems(sourcesOf(withBefore(`${indent}.background(Theme.surface, ignoresSafeAreaEdges: .all)`)), {}).length, 1, 'a surface background');
-  assert.equal(marbleProblems(sourcesOf(withBefore(`${indent}.background(Color.black)`)), {}).length, 1, 'a colour background');
-  // the removed modifiers
-  assert.equal(marbleProblems(sourcesOf(real.replace(line[0], `${indent}.listBackground()`)), {}).length >= 1, true, 'a removed modifier');
-  // (c) the marble only in a comment
-  const commented = real.replace(line[0], `${indent}// .marbleScreen()`);
-  assert.equal(marbleProblems(sourcesOf(commented), {}).some((p) => p.includes('no marble behind it')), true, 'a commented marble');
-  // (d) attributes and modifiers on the struct line do not hide the view
-  const attributed = real.replace(/^struct (\w+)/m, '@MainActor struct $1').replace(line[0], '');
-  assert.equal(marbleProblems(sourcesOf(attributed), {}).some((p) => p.includes('no marble behind it')), true, 'a struct with an attribute is still checked');
-  assert.equal(marbleProblems(sourcesOf(real.replace(/^struct (\w+)/m, 'public final struct $1').replace(line[0], '')), {}).length >= 1, true, 'modifiers before struct');
+  const before = (insert) => sources[rel].replace(line[0], `${insert}\n${line[0]}`);
+  for (const insert of [
+    `${indent}.background {\n${indent}    Theme.listBackground.ignoresSafeArea()\n${indent}}`,
+    `${indent}.background(Theme.surface, ignoresSafeAreaEdges: .all)`,
+    `${indent}.background(Color.black)`,
+    `${indent}.background(.white)`,
+    `${indent}.background(.background)`,
+    `${indent}.scrollContentBackground(.visible)`,
+  ]) {
+    assert.equal(marbleProblems(sourcesWith(rel, before(insert)), only(rel), {}).length, 1, insert);
+  }
+  assert.ok(marbleProblems(sourcesWith(rel, sources[rel].replace(line[0], `${indent}.listBackground()`)), only(rel), {}).length >= 1, 'a removed modifier');
+  // A struct with attributes is still found; a missing one is reported.
+  const attributed = sources[rel].replace(/^struct (\w+)/m, '@MainActor struct $1').replace(line[0], '');
+  assert.ok(marbleProblems(sourcesWith(rel, attributed), only(rel), {}).some((p) => p.includes('has no marbleScreen()')));
+  assert.ok(marbleProblems(sourcesWith(rel, sources[rel].replace('struct ExportScreen', 'struct Other')), only(rel), {}).some((p) => p.includes('not found')));
+  // A new screen file in neither list fails with a message to add it.
+  const fresh = 'import SwiftUI\nstruct NewScreen: View {\n    var body: some View {\n        List { Text("x") }\n            .navigationTitle("x")\n    }\n}\n';
+  assert.ok(marbleProblems({ 'New/NewScreen.swift': fresh }, {}, {}).some((p) => p.includes('add it')));
+  assert.deepEqual(marbleProblems({ 'New/NewScreen.swift': fresh }, {}, { 'New/NewScreen.swift': 'reason' }), []);
 });
 
 test('section headers and footers carry cream text on a plate, never TextSecondary on the bare marble (M2-T79)', () => {
