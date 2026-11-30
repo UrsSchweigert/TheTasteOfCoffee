@@ -1470,6 +1470,7 @@ Planning notes (planned 2026-11-25):
 - owner: ios-engineer (CI only; the lead decides when, only after the next stall)
 - depends: M2-T69
 - implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
+- note (2026-11-30): the watchdog test "a command that exits inside the last poll keeps its exit code, no retry" (`scripts/ci/xcodebuild-watchdog.test.mjs`) failed once on a docs-only pull request (run 46371503674, job `contracts`) and passed on the re-run: it is timing dependent. Make it deterministic (no wall-clock race) as part of this task, or earlier if it fails again.
 - acceptance:
   - Before the unit and UI steps, boot the pinned simulator explicitly and wait for it (`xcrun simctl bootstatus <udid> -b`, with a timeout of its own), so the boot time is not part of the 300 s silence window and a boot that does not finish fails early with a clear message.
   - The watchdog runs a diagnostics command (an env var `WATCHDOG_DIAGNOSE`, same style as `WATCHDOG_RECOVER`) before it kills anything: `ps` of xcodebuild, the simulator and the test processes, `simctl list devices booted`, a short `log show`, the newest crash reports; its output goes into the step log. Tests with fake commands; macOS bash 3.2 rules.
@@ -1488,7 +1489,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
 
 ### M2-T79 The marble look behind every screen
-- status: in-progress (parent, never taken by /next-task; M2-T79a done in code and merged, M2-T79b needs-mac-verification, M2-T79c todo; done when all three are done)
+- status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is reviewed and waits for the macOS slot, then the owner checks it; done when all three are done)
 - owner: ios-engineer
 - depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1501,7 +1502,7 @@ Planning notes (planned 2026-11-25):
 - sub-tasks: M2-T79a (shared modifiers, every screen inherits the marble), M2-T79b (account-side screens and iconography), M2-T79c (brew-side screens and iconography, screenshots, device check). Serialized, one macOS run each; ADR 0042. Take the sub-tasks, not this parent.
 
 ### M2-T79a Marble: shared modifiers and the screens that inherit them
-- status: needs-mac-verification (in code on 2026-11-30)
+- status: done (merged in #164; the owner checked it on a phone on 2026-11-30: the background and the icons are consistent across all screens)
 - owner: ios-engineer
 - depends: M2-T63
 - implements: M2-T79 (ADR 0042)
@@ -1511,7 +1512,7 @@ Planning notes (planned 2026-11-25):
   - The guard test lists every screen file and fails on a plain background or a missing marble without a recorded reason; the colour checks pass; identifiers unchanged. `needs-mac-verification` until the `ios` job passes.
 
 ### M2-T79b Marble: account-side and entry screens, icons and brown
-- status: needs-mac-verification (in code on 2026-11-30; no CI screenshot path exists, so the screens are checked at the owner's device check)
+- status: done (merged in #166; the owner checked it on a phone on 2026-11-30: the background and the icons are consistent across all screens; no CI screenshot path exists, so the device check is the visual check)
 - owner: ios-engineer
 - depends: M2-T79a
 - implements: M2-T79 (owner feedback of 2026-11-30)
