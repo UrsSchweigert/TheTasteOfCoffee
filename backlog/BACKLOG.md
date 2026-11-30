@@ -1617,6 +1617,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - **Order.** ADR and contract first (T1, T2), then the pure core (T3 to T6), persistence and handler (T7, T8), infra (T9), load test (T10), the weekly export (T11), docs (T12), post-deploy checks (T13), then the human steps (T14, T15). The critical path is T1, T2, T3, T4, T5, T6, T7, T8, T9, T14, T13, T15. T10, T11 and T12 run beside it.
 - **M4 reads, M3 never serves.** No route returns aggregates in M3. The one read function (T7) exists so M4's paid routes have exactly one path to aggregate keys.
 
+- follow-up found by the reviewer (not in this task): the carousel arrows (`ios/Cupmark/Home/HomeCarouselView.swift` ~279-290) draw a fixed `Theme.textPrimary` while the button can be `.disabled(!isEnabled)`, so a disabled arrow does not dim (since #149). Fix it with the next change to the title screen.
 ### M3-T1 ADR: nightly rebuild replaces the incremental aggregator
 - status: done
 - owner: planner (the lead writes it under ADR 0014; the owner already decided the four points below, so it is recorded, not re-decided)
