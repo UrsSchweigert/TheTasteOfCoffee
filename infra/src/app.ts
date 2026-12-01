@@ -4,6 +4,9 @@ import {
   DEPLOY_CONTEXT_KEY,
   OFF_CONTACT_CONTEXT_KEY,
   OFF_LOOKUP_CAP_CONTEXT_KEY,
+  FEEDBACK_DAILY_LIMIT_CONTEXT_KEY,
+  PLACEMENT_DAILY_CAP_CONTEXT_KEY,
+  SUBSCRIPTION_PRODUCTS_CONTEXT_KEY,
   STAGE_CONTEXT_KEY,
   STAGES,
   accountContextKey,
@@ -14,7 +17,7 @@ import {
 import type { StageName } from './config.ts';
 import { CupmarkGitHubOidcStack, githubOidcImportMode, githubOidcProviderMode } from './github-oidc.ts';
 import { CupmarkStage } from './stage.ts';
-import type { OpenFoodFactsSettings } from './api.ts';
+import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 
 export interface BuildAppOptions {
   /** Passed to `new App()`. Tests set `context` and `outdir` here. */
@@ -89,6 +92,47 @@ export function openFoodFactsSettings(app: App): OpenFoodFactsSettings {
 }
 
 /**
+ * Shape only: `<apple product id>=<snake_case plan>`. The plan ids are defined once, in
+ * the contract (API_ENUMS.subscription_product); the backend validates them (a bad one
+ * makes the subscription routes 503), so infra keeps no copy of the list.
+ */
+const PRODUCT_ENTRY = /^[A-Za-z0-9._-]{1,100}=[a-z][a-z_]{0,40}$/;
+
+function plainInteger(value: unknown, maxDigits: number, max: number): string | undefined {
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !new RegExp(`^(?:0|[1-9][0-9]{0,${String(maxDigits - 1)}})$`).test(text)) return undefined;
+  return Number(text) <= max ? text : undefined;
+}
+
+/**
+ * The M4 settings of the API function from context. Given values must be valid, or the
+ * synth fails (the backend would answer 503 for the route); missing ones are left out.
+ */
+export function backendSettings(app: App): BackendSettings {
+  const products = contextString(app, SUBSCRIPTION_PRODUCTS_CONTEXT_KEY);
+  if (products !== undefined) {
+    const entries = typeof products === 'string' ? products.split(',') : [];
+    const ids = entries.map((e) => e.split('=')[0]);
+    if (entries.length === 0 || !entries.every((e) => PRODUCT_ENTRY.test(e)) || new Set(ids).size !== ids.length) {
+      throw new Error(
+        `Context "${SUBSCRIPTION_PRODUCTS_CONTEXT_KEY}" must be <apple product id>=<plan id>, comma-separated, without duplicates`,
+      );
+    }
+  }
+  const capValue = contextString(app, PLACEMENT_DAILY_CAP_CONTEXT_KEY);
+  const placementDailyCap = capValue === undefined ? undefined : plainInteger(capValue, 5, 10_000);
+  if (capValue !== undefined && placementDailyCap === undefined) {
+    throw new Error(`Context "${PLACEMENT_DAILY_CAP_CONTEXT_KEY}" must be an integer from 0 to 10000`);
+  }
+  const limitValue = contextString(app, FEEDBACK_DAILY_LIMIT_CONTEXT_KEY);
+  const feedbackDailyLimit = limitValue === undefined ? undefined : plainInteger(limitValue, 4, 1_000);
+  if (limitValue !== undefined && feedbackDailyLimit === undefined) {
+    throw new Error(`Context "${FEEDBACK_DAILY_LIMIT_CONTEXT_KEY}" must be an integer from 0 to 1000`);
+  }
+  return { subscriptionProducts: products as string | undefined, placementDailyCap, feedbackDailyLimit };
+}
+
+/**
  * Deploy mode (`-c cupmark:deploy=<stage>`, ADR 0019). Undefined when not set. When set,
  * the synth is for a deploy of exactly that stage, so everything a deploy needs must be
  * there: the same `-c stage=`, the account from context, and a valid contact.
@@ -119,8 +163,9 @@ export function buildApp(options: BuildAppOptions = {}): CupmarkApp {
   const env = options.env ?? process.env;
   const openFoodFacts = openFoodFactsSettings(app);
   checkDeployMode(app, openFoodFacts);
+  const backend = backendSettings(app);
   const stages = selectedStages(app).map(
-    (stage) => new CupmarkStage(app, { stage, account: stageAccount(app, stage, env), openFoodFacts }),
+    (stage) => new CupmarkStage(app, { stage, account: stageAccount(app, stage, env), openFoodFacts, backend }),
   );
   const githubOidc =
     app.node.tryGetContext(STAGE_CONTEXT_KEY) === undefined

@@ -4,6 +4,8 @@ AWS costs stay in single-digit USD a month up to 10,000 monthly active users, th
 
 The nightly job adds a table Scan (about 3 USD a month at 50,000 users, an order-of-magnitude figure accepted by the owner; re-run it in the Pricing Calculator) and one write per changed aggregate item plus one write and one delete per ranking item each night. That rewrite is bounded by the number of aggregate items (beans and methods) and rankings, not by the number of brews; the `AGG#` items are written only when changed (or to refresh their stamp), the ranking items are new every night. The Scan is included in the DynamoDB line below: the earlier figure of about 3 USD for requests and storage at 50,000 users did not contain it, so the line is raised by the Scan to about 6 USD (3 + 3), and the total from about 235 to about 238 (about 235 + 3). Both are estimates. The two failure alarms and their topic cost 0 USD while the flag `failureAlarms.enabled` is false (the default) and about 0.20 USD per stage per month as an estimate once it is on (ADR 0035, Addendum 2); they are not in the table.
 
+The paid reads of M4 (community, rankings, top recipes; ADR 0046 point 7) are pay per request and add about 2 USD a month at 50,000 users (re-run in M4-T17; the DynamoDB line above and the total are raised by it, from about 238 to about 240). Basis: 10 to 20 percent of users paid (5,000 to 10,000), each reading 30 bean pages a month (up to 13 aggregate reads, eventually consistent at 0.5 read unit, plus the bean and the profile strongly consistent at 1 unit each: up to 8.5 units a page) and 10 ranking pages (the profile, one Query and up to 100 aggregates: about 51 units), so about 765 read units per paid user, 3.8 to 7.7 million units a month at about 0.16 USD per million (Frankfurt list price from memory, not re-checked, items assumed under 4 KB) is 0.6 to 1.2 USD, doubled for items above 4 KB. The 40 extra API requests per paid user add 0.2 to 0.4 million requests: under 0.5 USD in API Gateway and Lambda (inside the "about 4" and "about 1" lines). At 10,000 users (1,000 to 2,000 paid) the same arithmetic is under 0.5 USD. The TTL attribute and the new routes have no fixed fee.
+
 Assumptions: each active user makes 60 API calls and logs 8 brews a month; a brew causes about four write units in one transaction (the brew, its pointer and the shelf entry count; ADR 0010, ADR 0012) and no aggregate writes, because community aggregates are rebuilt by the nightly job (ADR 0035); label photos average 300 KB.
 
 | Line item | 1,000 users | 10,000 users | 50,000 users |
@@ -11,11 +13,11 @@ Assumptions: each active user makes 60 API calls and logs 8 brews a month; a bre
 | Cognito, Lite tier | 0 | 0 | about 220 |
 | API Gateway HTTP API | under 0.10 | under 1 | about 4 |
 | Lambda | 0 | 0 | about 1 |
-| DynamoDB requests and storage, including the nightly Scan | under 0.10 | under 1 to about 2 | about 6 |
+| DynamoDB requests and storage, including the nightly Scan | under 0.10 | under 1 to about 2 | about 8 |
 | Point-in-time recovery and exports | under 0.10 | under 0.50 | about 2 |
 | S3 photos and backups | under 0.10 | under 0.50 | about 2 |
 | CloudWatch logs and alarms | under 0.50 | about 1 | about 4 |
-| **Total** | **about 1** | **about 3 to 6** | **about 238** |
+| **Total** | **about 1** | **about 3 to 6** | **about 240** |
 
 ## How the figures were derived
 
