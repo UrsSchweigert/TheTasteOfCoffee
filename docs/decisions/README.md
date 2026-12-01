@@ -73,3 +73,4 @@ What this costs, what it rules out, when to revisit.
 - [0046 The paid tier: entitlement states, the free and paid matrix, give-to-get and the subscription flow](0046-paid-tier-entitlement-and-subscription-design.md)
 - [0048 The admin page: hosting, operator login, audit records, what automation decides, and bean validation](0048-admin-page-login-hosting-audit-and-validation.md)
 - [0049 Protocol lists and the notification route in the contract](0049-protocol-lists-and-the-notification-route-in-the-contract.md)
+- [0050 Taste reference data for scanned bags: CQI cupping statistics and roast tendencies](0050-taste-reference-from-cupping-data-and-roast-tendencies.md)

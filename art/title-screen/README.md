@@ -28,6 +28,15 @@ work in it), 0.24 USD at the list price, about 0.22 EUR; the prompts and seeds a
 statement below are unchanged. The same statement applies to these images by the task (owner approval of fal.ai, 2026-11-30); D17 names
 the M2-T58 set; the licence section still says the terms are unverified.
 
+## Calls added by M2-T89
+
+55 more `fal-ai/flux/dev` calls (no reference image, no person and no third-party work in the input), 1.375 USD at the list price, about
+1.27 EUR, for the 50 roast backgrounds `NearbyRoast01` to `NearbyRoast50` (640x320 JPEG, 1,017,516 bytes in all, 13.9 to 28.8 KB each). The
+prompts and seeds are in `scripts/art/README.md`; the contact sheet is `docs/design/nearby-roast-backgrounds-preview.png`. Each picture
+was viewed: none shows a person, readable text or a logo (five were re-rolled for that or for being near duplicates). The model and the
+rights statement are unchanged, and the same statement applies to these images (owner approval of fal.ai, 2026-11-30; the licence
+section below still says the terms are unverified).
+
 ## Licence status: owner's statement, not verified by the project
 
 **The owner stated on 2026-11-29 that the art allows commercial use.** The project has NOT
@@ -84,6 +93,7 @@ Sizes are pixels and bytes. Total of the image files: 723,352 bytes (about 706 K
 | `IconHourglass` | `icon-hourglass.png` | 256x256 | 10,485 | Hourglass (limit reached), cream, drawn as a template in the control's colour |
 | `IconHand` | `icon-hand.png` | 256x256 | 7,998 | Raised hand (rejected), cream, drawn as a template in the control's colour |
 | `IconClear` | `icon-clear.png` | 256x256 | 10,983 | Cross in a circle (clear a slider), cream, drawn as a template in the control's colour |
+| `NearbyRoast01` to `NearbyRoast50` | `nearby-roast-01.jpg` to `nearby-roast-50.jpg` | 640x320 | 1,017,516 in all (13,927 to 28,812 each) | Tile backgrounds, 50 different roasting close-ups, dark warm tone for a scrim (M2-T89) |
 
 `TitlePillAmber` was changed after generation (M2-T59): `scripts/art/flatten_amber.py` blends every pixel 50 % towards `#FABE5A` (alpha untouched), because dark espresso text on the generated pill was only 2.4:1 on its darkest edge pixel; after it the worst pixel is 5.2:1. The generated original is not kept; run the script on a regenerated pill. `scripts/art/measure.py` prints the worst-pixel numbers the contrast check is written from.
 

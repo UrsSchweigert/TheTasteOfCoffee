@@ -2113,14 +2113,18 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // Cup Shot goes through the brew photos flow, the photos row reads the store.
   assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
-  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 4/);
-  // The bags and the photo tiles are value links inside a horizontal scroll view (a link straight in a list row
+  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
+  // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /onOpen\(id\)/);
   assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
   assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles\)/);
+  // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
+  // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
+  assert.match(masked(`${dir}/HomeViews.swift`), /Button \{\s*open\(tile\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles, fallbackWidth: screenWidth\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   // The only inset is the top row with the gear (M2-T60); none at the bottom.
@@ -2175,8 +2179,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(score == nil \? 4 : 2\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(score == nil \? 0\.7 : 0\.6\)/);
+  assert.match(carousel, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
+  assert.match(carousel, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
   assert.match(carousel, /HomeBagScore\.text/);
   assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
@@ -2494,6 +2498,23 @@ test('every title screen art image set has its Contents.json, its file and the e
   // M2-T59 replaced the multiplied cream marble and the crema texture.
   assert.ok(!existsSync(join(catalogue, 'Marble.imageset')));
   assert.ok(!existsSync(join(catalogue, 'Crema.imageset')));
+});
+
+test('the 50 nearby roast photos exist as image sets NearbyRoast01 to NearbyRoast50 (M2-T89)', () => {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  // The photos are made apart from the code; this test fails until they are merged (the names are fixed: index 0 is NearbyRoast01).
+  for (let number = 1; number <= 50; number += 1) {
+    const name = `NearbyRoast${String(number).padStart(2, '0')}`;
+    const directory = join(catalogue, `${name}.imageset`);
+    assert.ok(existsSync(directory), `${name}.imageset is missing`);
+    const contents = JSON.parse(readFileSync(join(directory, 'Contents.json'), 'utf8'));
+    assert.equal(contents.images.length, 1, `${name}: one image`);
+    assert.ok(contents.images[0].filename, `${name}: names its file`);
+    assert.ok(existsSync(join(directory, contents.images[0].filename)), `${name}: the file is there`);
+  }
+  // The Swift side builds the names the same way.
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  assert.ok(swift.includes('"NearbyRoast%02d"') && swift.includes('nearbyRoastCount = 50'));
 });
 
 test('the title screen art stays within 1.5 MB and no file name suggests embedded text', () => {

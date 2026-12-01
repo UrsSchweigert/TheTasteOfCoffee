@@ -151,53 +151,115 @@ struct HomeActionsView: View {
     }
 }
 
-/// The strip of the last brew photos (M2-T55, M2-T59): up to four tiles, newest first, nothing
-/// when there are none. It is part of the title screen's list, at the bottom of it, under the
-/// header "Your Brew Shots" (`HomePhotosHeader`): nothing floats over the cards. Each tile is a card
-/// with the thumbnail and a short caption under it, the method and the day (`Tile.caption`, from
-/// the gallery's label). A tile is an ordinary `NavigationLink` to the viewer's value route
-/// (`BrewPhotoRoute`, registered at the stack root like the gallery's own cells), in a horizontal
-/// scroll view like the carousel's tiles (a link straight in a list row would make the whole row
-/// the link). At accessibility text sizes `ShelfScreen` shows `HomeRecentPhotoRow` instead, a
-/// vertical list. The VoiceOver label of a tile is the gallery's, "Espresso, Ethiopia washed bag,
-/// 12 Nov 2026".
+/// How many tiles of the last brew photos the title screen shows (M2-T90): at most two rows. The tiles
+/// are a grid whose column count is what fits the row's width at the tile's (scaled) side, so the
+/// number shown follows the width and the text size and is no number tied to one device. Pure, so it
+/// is tested.
+enum HomeRecentPhotosLayout {
+    /// The rows of the grid at normal text sizes, and the photos at accessibility sizes (one row each).
+    static let rows = 2
+    static let spacing: CGFloat = 6
+    /// The padding around a tile's thumbnail inside its card.
+    static let tilePadding: CGFloat = 4
+    /// The list's margin on each side, to estimate the row's width before it is measured.
+    static let listMargin: CGFloat = 16
+
+    /// The width of one tile's card for a thumbnail `side`.
+    static func tileWidth(side: CGFloat) -> CGFloat {
+        side + 2 * tilePadding
+    }
+
+    /// How many tiles fit side by side in `width`; at least one.
+    static func columns(width: CGFloat, side: CGFloat) -> Int {
+        let step = tileWidth(side: side) + spacing
+        guard step > 0, width > 0 else {
+            return 1
+        }
+        return max(1, Int(((width + spacing) / step + 0.0001).rounded(.down)))
+    }
+
+    /// The most tiles shown: two rows of `columns`.
+    static func capacity(width: CGFloat, side: CGFloat) -> Int {
+        columns(width: width, side: side) * rows
+    }
+
+    /// The tiles shown at an accessibility text size: one row per photo, at most two.
+    static func accessibilityCapacity() -> Int {
+        rows
+    }
+}
+
+/// The last brew photos (M2-T55, M2-T59, M2-T90): a grid of at most two rows of tiles, newest first,
+/// nothing when there are none. It is part of the title screen's list, under the header "Your Brew
+/// Shots" (`HomePhotosHeader`): nothing floats over the cards. More photos are in the gallery, which the
+/// header's link opens. Each tile is a card with the thumbnail and a short caption under it, the method
+/// and the day (`Tile.caption`, from the gallery's label). A tile is an ordinary `NavigationLink` to
+/// the viewer's value route (`BrewPhotoRoute`, registered at the stack root like the gallery's own
+/// cells). At accessibility text sizes `ShelfScreen` shows `HomeRecentPhotoRow` instead, a vertical
+/// list of at most two. The VoiceOver label of a tile is the gallery's, "Espresso, Ethiopia washed
+/// bag, 12 Nov 2026".
 struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
+    /// The screen's width, for the first pass before the row is measured.
+    let fallbackWidth: CGFloat
+    /// Opens a photo's viewer. A tile is a button that pushes the value route onto the root path, not a
+    /// `NavigationLink`: several links in one list row make the whole row the link (the macOS run of M2-T90
+    /// opened the wrong photo), which the old horizontal scroll view had hidden.
+    let open: (RecentPhotosModel.Tile) -> Void
     @ScaledMetric(relativeTo: .caption) private var scaledSide: CGFloat = 70
-    /// Four tiles must fit a small phone's width: 70 points, at most 84.
+    @State private var measuredWidth: CGFloat = 0
+    /// The thumbnail's side: 70 points scaled with the text, at most 84 (the grid has as many columns as fit).
     private var side: CGFloat { min(scaledSide, 84) }
 
+    private var width: CGFloat {
+        measuredWidth > 0 ? measuredWidth : max(fallbackWidth - 2 * HomeRecentPhotosLayout.listMargin, 0)
+    }
+
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 6) {
-                ForEach(tiles) { tile in
-                    NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
-                        VStack(spacing: 4) {
-                            // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
-                            // `GeometryReader` overlay), so its whole square is the link's hit area.
-                            BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
-                                .frame(width: side, height: side)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .allowsHitTesting(false)
-                            Text(verbatim: tile.caption)
-                                .font(.caption2)
-                                .foregroundStyle(Theme.textPrimary)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.7)
-                                .frame(width: side)
-                        }
-                        .padding(4)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        let columnCount = HomeRecentPhotosLayout.columns(width: width, side: side)
+        let shown = tiles.prefix(columnCount * HomeRecentPhotosLayout.rows)
+        let columns = Array(
+            repeating: GridItem(.fixed(HomeRecentPhotosLayout.tileWidth(side: side)), spacing: HomeRecentPhotosLayout.spacing, alignment: .top),
+            count: columnCount
+        )
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: HomeRecentPhotosLayout.spacing) {
+            ForEach(Array(shown)) { tile in
+                Button {
+                    open(tile)
+                } label: {
+                    VStack(spacing: 4) {
+                        // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
+                        // `GeometryReader` overlay), so its whole square is the link's hit area.
+                        BrewPhotoGalleryThumbnail(url: tile.fileURL, side: side)
+                            .frame(width: side, height: side)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .allowsHitTesting(false)
+                        Text(verbatim: tile.caption)
+                            .font(.caption2)
+                            .foregroundStyle(Theme.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: side)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
-                    .accessibilityHint(Text(L10n.homePhotoHint))
-                    .accessibilityIdentifier("home-recent-photo")
+                    .padding(HomeRecentPhotosLayout.tilePadding)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: tile.accessibilityLabel))
+                .accessibilityHint(Text(L10n.homePhotoHint))
+                .accessibilityIdentifier("home-recent-photo")
             }
-            .padding(.vertical, 2)
+        }
+        .padding(.vertical, 2)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { measuredWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, newWidth in measuredWidth = newWidth }
+            }
         }
     }
 }

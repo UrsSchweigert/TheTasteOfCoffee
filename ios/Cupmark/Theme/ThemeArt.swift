@@ -100,6 +100,18 @@ extension Theme {
             (iconAddBrew, 256, 256)
         ]
 
+        /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting
+        /// process, chosen from a place's name by `NearbyRules.backgroundIndex` (index 0 is `NearbyRoast01`). Not in `sizes`:
+        /// they are 640x320 photographs, checked by `ThemeArtTests` to load and by `scripts/ios-scripts.test.mjs`
+        /// to exist.
+        static let nearbyRoastCount = 50
+
+        /// The image set name of a roast photo; an index outside 0 to 49 is brought into range.
+        static func nearbyRoast(_ index: Int) -> String {
+            let wrapped = ((index % nearbyRoastCount) + nearbyRoastCount) % nearbyRoastCount
+            return String(format: "NearbyRoast%02d", wrapped + 1)
+        }
+
         /// Every name with the pixel size of its image, the title screen set and the function icons.
         static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + functionIcons.map { (name: $0, width: 256, height: 256) }
 

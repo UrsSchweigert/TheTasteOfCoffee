@@ -1575,6 +1575,60 @@ Planning notes (planned 2026-11-25):
   - `ThemeSectionHeader`: the title's `layoutPriority` is the last modifier (a wrapper above it hid the priority from the stack, so the title got only half of the width and the rule beside it stayed wide) and the rule has `layoutPriority(-1)` in singleLine headers, so the rule gives way first. The three headers use `.title3`.
   - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
 
+### M2-T89 Nearby tiles: name and city, 50 roast backgrounds
+- status: needs-mac-verification (code written on Linux 2026-12-01; the 50 photos (fal.ai flux/dev, 1.375 USD, contact sheet `docs/design/nearby-roast-backgrounds-preview.png`) are in the same pull request; the scrim runs 72 % to 90 % espresso: the project rule needs 5:1 on the worst pixel, which is 0.70 (4.998) at the very least, and 17 of the 50 photos have pure white pixels under the text, so 0.72, since 17 of the 50 photos have pure white pixels under the text)
+- owner: ios-engineer
+- depends: M2-T73b
+- implements: owner request of 2026-12-01; ADR 0045 addendum
+- acceptance:
+  - The tile shows only the place name and the city (two lines; one line when the city is empty) next to the amber bean icon (`IconBeanAmber`, roasters and coffee shops); no distance and no address on the tile; the VoiceOver label and hint keep name, city, address and distance. `NearbyPlace.city` is the MapKit placemark's locality, display-only untrusted text (`Text(verbatim:)`), never stored or sent. 44 pt minimum, Dynamic Type, identifier `nearby-tile`, no new literal strings.
+  - Background: one of 50 close-up roast photos (`NearbyRoast01` to `NearbyRoast50` in `Assets.xcassets`, index 0 is `NearbyRoast01`) chosen from the name by `NearbyRules.backgroundIndex`: normalised name (trim, fold diacritics and case, lower case, collapse white space), FNV-1a 64 over the UTF-8 bytes, modulo 50; fixed expected indices in `NearbyRulesTests` (computed with an independent Python implementation), variants of one name map to one index, an empty name does not crash, the index is in range for random names. The photo fills the tile (`scaledToFill`, clipped, no effect on its size) under an espresso scrim (`Theme.nearbyScrimOpacity` 0.72 to 0.9) with cream text above 4.5:1 on any photo (pinned in `check-ios-colours.mjs`); Reduce Transparency: a solid espresso plate, no photo.
+  - Duplicates: places with the same normalised name are listed once; the closer one stays, across both strips together, the roaster on an exact tie; the limit of 25 applies after that (`NearbyRules.arranged`, `arrangedStrips`, unit-tested).
+  - Empty strips: a strip whose search worked and found nothing is not shown (no heading, no `nearby-empty` card); both empty: the section shows nothing; searching, error with Retry, the permission tile stay (`NearbyModel.showsRoasters`, `showsCoffeeShops`, `showsStrips`; `NearbyModelTests`, `NearbyUITests` by identifier).
+  - Guard: all 50 image sets exist (`scripts/ios-scripts.test.mjs`); `ThemeArtTests` loads them on a Mac.
+  - Mac: the `ios` job; `needs-mac-verification`.
+  - Device check: a tile shows name and city and a roast background that stays the same for the same name after a relaunch; two tiles with the same name appear once; a strip with no places is gone; VoiceOver reads name, city and distance; Reduce Transparency shows a plain plate.
+
+### M2-T90 Title screen: Finished below the cup shots, two rows of cup shots, bigger bag labels
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- owner: ios-engineer
+- depends: M2-T88
+- implements: owner request of 2026-12-01 (title screen).
+- acceptance:
+  - Order: nearby strips, "Your bags", the cup shots section, then "Finished" (`shelf-finished-header`, collapsed by default, only while a bag is finished) at the bottom.
+  - The cup shots section shows at most two rows of tiles: a grid whose columns are what fit the row's width (4 columns, 8 tiles on a 393 pt phone at the default size), and at accessibility sizes at most two photo rows. More photos only through the gallery link; the empty note stays. `RecentPhotosModel.limit` is now 32 (the most any width needs); the view shows the first ones.
+  - The name on the shelf-scene bags is 12 pt (was 10), cap 16 pt (was 14), still scaled by Dynamic Type with the same shrink and line limits and colour (`HomeSceneLayout.bagNameSize`); the bag lists' rows are unchanged.
+  - Tests: `HomeRecentPhotosLayoutTests`, the bag name size test, the model's `limit` parameter; UI tests `testTheFinishedSectionIsBelowTheBrewShots`, `testWithManyPhotosTheTitleScreenShowsTwoRowsOfTilesAtMost`, `testAtTheLargestTextSizeAtMostTwoPhotoRowsShow` (fixture launch arguments `-CupmarkUITestFinishedBag`, `-CupmarkUITestManyPhotos`).
+  - `testAtTheLargestTextSizeAtMostTwoPhotoRowsShow` is intentionally not in the PR skip list (one more launch on pull requests). The dependency M2-T88 is `needs-mac-verification`; accepted, because this is an owner request. The bag name's minimum scale is 0.6 at both line limits (16 x 0.6 = 9.6 pt, not below the old floor), pinned by `testFourLinesOfTheShrunkBagNameFitTheLabel`.
+  - Device check: the order; two rows at most with many photos, at the default and at the largest text size; the gallery link still opens the gallery; the bag labels are bigger and not clipped at the largest sizes; VoiceOver unchanged; a long name (for example "Ethiopia Yirgacheffe Kochere") on a bag with no score at xxxLarge and at AX5 is not cut off.
+
+### M2-T91 Taste reference data (CQI ranges and roast tendencies)
+- status: done (2026-12-01; Node only)
+- owner: backend-engineer (data and script work, no Swift, no backend code)
+- depends: none
+- needs: human before a release (the owner confirms the rights to publish the CQI-derived numbers, as in ADR 0034 point 3; the owner or an expert reviews the roast tendency table)
+- implements: owner request 2026-12-01; ADR 0050
+- acceptance:
+  - `scripts/reference-taste/convert.mjs <arabica.csv> <robusta.csv>` maps CQI rows to vocabulary v4 ids (country and process maps documented and checked against the vocabulary; unmapped countries listed and dropped), drops missing or implausible scores, and writes per group n and p10, median, p90 per criterion to one decimal, for groups of at least 15 rows only. No raw row, text, minimum or maximum is committed.
+  - `contracts/reference/taste.v1.json` holds the group table (most specific first), the hand authored `roast_tendencies` (all 5 roast levels x 3 dimensions, robusta override, `status: estimate_pending_expert_review`) and the `roast_scale`, ids and numbers only.
+  - `scripts/reference-taste.test.mjs` runs in CI (converter rules on synthetic rows; the committed file against vocabulary v4).
+
+### M2-T92 Reference card and roast scale on the bag and confirm screens
+- status: todo
+- owner: ios-engineer
+- depends: M2-T91
+- implements: ADR 0050
+- acceptance:
+  - The app bundles `contracts/reference/taste.v1.json` (defensive decoding as in ADR 0034's addendum).
+  - A roast colour scale bar with the bag's roast level marked; intensity tendency rows for acidity and bitterness only (body is roast independent: skip any tendency entry flagged `roast_independent`, Münchow et al. 2020; the CQI quality range for body still shows), with the robusta override for acidity and bitterness.
+  - Criteria range bars (p10 to p90 with a median tick), 7 criteria (aroma, flavour, aftertaste, acidity, body, balance, overall), no sweetness (ADR 0050), for the matching group, using the fallback order (species, origin, process), (species, origin), (species, process), (species). The bars use a zoomed axis (for example 5 to 10), because the CQI ranges sit between about 7.0 and 8.0 on the 0 to 10 scale and a full-scale bar would show a sliver; the card says the axis is zoomed or labels its ends.
+  - CQI scores are quality scores, not intensity (ADR 0050): the wording is "graders scored coffees like this 7.0 to 8.0 for acidity", never "this coffee has 7.6 acidity", and the range bars sit visibly apart from the intensity tendency rows (low, medium, high).
+  - The robusta group (n 28) is marked "few samples"; the robusta tendency override applies in the same card. Bags whose origin is an Indonesian island id (sumatra, java, sulawesi, bali, flores) have no origin match and fall back to the species-level group; the card must not imply an Indonesian match.
+  - A "Reference, not ratings" label (and the estimate label on the tendencies); hidden when nothing matches; no roast level: no tendency rows and no marker, the ranges still show.
+  - English and German strings; VoiceOver text for the bars and the scale.
+  - Replaced per dimension by community numbers when they exist (hook only, no API work); free tier.
+  - A UI test with a fixture bag.
+
 ### M2-T76 More UI test merges
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
 - owner: ios-engineer

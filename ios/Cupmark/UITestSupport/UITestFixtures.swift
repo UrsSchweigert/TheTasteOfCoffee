@@ -109,6 +109,12 @@ enum UITestFixtures {
             try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar),
             serverID: secondShelfEntryID
         )
+        // With `-CupmarkUITestFinishedBag` (M2-T90) the second bag is finished, so the title screen shows
+        // the "Finished" header. Off by default: other tests count the fixture's two current bags.
+        if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestFinishedBag") {
+            second.finished = true
+            second.position = nil
+        }
         try store.addShelfEntry(second, bean: described, syncState: .synced)
 
         let methods = Array(Vocabulary.Method.allCases.prefix(3))
@@ -126,6 +132,18 @@ enum UITestFixtures {
         let photo = try BrewPhotoEncoder.encode(UITestBrewPhotoPicker.fixtureJPEG())
         for (position, brew) in photoBrews(of: ratedBrews).enumerated() {
             try store.addBrewPhoto(to: brew, jpeg: photo, createdAt: now.addingTimeInterval(TimeInterval(-60 * position)))
+        }
+        // With `-CupmarkUITestManyPhotos` (M2-T90) every rated brew is filled up to the limit of photos per
+        // brew (`BrewPhotoLimits.maxPerBrew`, six), 18 photos for three brews, so the title screen has more
+        // tiles than two rows hold. Off by default: the gallery tests count the fixture's three photos.
+        if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestManyPhotos") {
+            for (brewIndex, brew) in ratedBrews.enumerated() {
+                let existing = try store.brewPhotos(of: brew).count
+                for extra in 0..<max(0, BrewPhotoLimits.maxPerBrew - existing) {
+                    let minutes = 100 * (brewIndex + 1) + extra
+                    try store.addBrewPhoto(to: brew, jpeg: photo, createdAt: now.addingTimeInterval(TimeInterval(-60 * minutes)))
+                }
+            }
         }
         // With `-CupmarkUITestSecondRatedBrew` (M2-T52) the first method has a second rated brew,
         // so the bag's averages offer it in the method switcher. Off by default: other tests

@@ -608,14 +608,15 @@ final class RecentPhotosModelTests: XCTestCase {
         return try AccountStore.inMemory(brewPhotoFiles: files)
     }
 
-    private func makeModel(_ store: AccountStore) throws -> RecentPhotosModel {
+    private func makeModel(_ store: AccountStore, limit: Int = RecentPhotosModel.limit) throws -> RecentPhotosModel {
         RecentPhotosModel(
             store: store,
             vocabulary: try VocabularyStore.load(from: appBundle),
             language: .en,
             locale: Locale(identifier: "en_US"),
             calendar: try StoreFixtures.calendar("Europe/Berlin"),
-            bundle: appBundle
+            bundle: appBundle,
+            limit: limit
         )
     }
 
@@ -643,15 +644,15 @@ final class RecentPhotosModelTests: XCTestCase {
         XCTAssertEqual(model.tiles.count, 2)
     }
 
-    func testOnlyTheNewestFourAreShownNewestFirst() throws {
+    func testOnlyTheNewestUpToTheLimitAreReadNewestFirst() throws {
         let store = try makeStore()
         let first = try BrewPhotoFixtures.brew(in: store)
         let second = try BrewPhotoFixtures.brew(in: store, entry: first.shelfEntry, serverID: nil)
         let firstIDs = try addPhotos(3, to: first, in: store, from: 0)
         let newest = try addPhotos(3, to: second, in: store, from: 10)
-        let model = try makeModel(store)
+        let model = try makeModel(store, limit: 4)
         model.reload()
-        XCTAssertEqual(model.tiles.count, RecentPhotosModel.limit)
+        XCTAssertEqual(model.tiles.count, 4)
         XCTAssertEqual(model.tiles.map(\.id), newest.reversed() + [try XCTUnwrap(firstIDs.last)])
         XCTAssertTrue(model.tiles.allSatisfy { $0.fileURL != nil })
     }
@@ -669,6 +670,11 @@ final class RecentPhotosModelTests: XCTestCase {
         let model = try makeModel(store)
         model.reload()
         XCTAssertEqual(model.tiles.map(\.id), keptPhotos)
+    }
+
+    /// M2-T90: the model reads more tiles than two rows show at any width (the view shows the first ones).
+    func testTheModelLimitIsAtLeastTwoRowsOfTheWidestGrid() {
+        XCTAssertGreaterThanOrEqual(RecentPhotosModel.limit, HomeRecentPhotosLayout.capacity(width: 1400, side: 70))
     }
 
     func testATileIsLabelledLikeTheGalleryCell() throws {
@@ -875,6 +881,25 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(HomeSceneLayout.scanIconSide(scaled: 500, tileWidth: tile), tile * 0.4 + 0.001)
     }
 
+    /// M2-T90: the name on a bag is two points larger than before (it was 10 pt, capped at 14), still capped.
+    func testTheBagNameIsTwoPointsLargerAndStillCapped() {
+        XCTAssertEqual(HomeSceneLayout.bagNameBaseSize, 10 + 2)
+        XCTAssertEqual(HomeSceneLayout.bagNameLargestSize, 14 + 2)
+        XCTAssertEqual(HomeSceneLayout.bagNameSize(scaled: 12), 12, accuracy: 0.001, "the default size is the base")
+        XCTAssertGreaterThan(HomeSceneLayout.bagNameSize(scaled: 14), HomeSceneLayout.bagNameSize(scaled: 12), "it scales up")
+        XCTAssertEqual(HomeSceneLayout.bagNameSize(scaled: 12 * 5), HomeSceneLayout.bagNameLargestSize, accuracy: 0.001, "capped at the largest")
+    }
+
+    /// M2-T90: at the largest size the name shrinks to 16 x 0.6 pt, and four lines of that still fit the label
+    /// (the label is about 39.7 by 46.9 pt on a 393 pt phone, a 361 pt row), so a long name without a score is not cut off.
+    func testFourLinesOfTheShrunkBagNameFitTheLabel() {
+        let label = HomeSceneLayout(width: 361, screenHeight: 852).labelSize
+        let shrunk = HomeSceneLayout.bagNameLargestSize * HomeSceneLayout.bagNameMinimumScale
+        let needed = shrunk * HomeSceneLayout.bagNameLineHeightFactor * CGFloat(HomeSceneLayout.bagNameLinesWithoutScore)
+        XCTAssertLessThanOrEqual(needed, label.height, "four shrunk lines (\(needed) pt) fit the label (\(label.height) pt)")
+        XCTAssertGreaterThanOrEqual(shrunk, 14 * 0.7 - 0.25, "no lower than the old floor")
+    }
+
     func testABagKeepsItsPictureAndEveryPictureIsUsed() {
         let id = UUID()
         XCTAssertEqual(HomeBagArt.name(for: id), HomeBagArt.name(for: id))
@@ -914,3 +939,38 @@ final class TitlePillMetricsTests: XCTestCase {
     }
 }
 
+
+/// The grid of the last brew photos (M2-T90): at most two rows, as many columns as fit the width.
+final class HomeRecentPhotosLayoutTests: XCTestCase {
+    func testAnIphoneWidthFitsFourColumnsAndShowsEightTiles() {
+        // 393 pt wide, 16 pt list margins: 361 pt; a tile is 70 + 8 = 78 pt wide with 6 pt between: 4 columns.
+        let width: CGFloat = 393 - 32
+        XCTAssertEqual(HomeRecentPhotosLayout.columns(width: width, side: 70), 4)
+        XCTAssertEqual(HomeRecentPhotosLayout.capacity(width: width, side: 70), 8)
+    }
+
+    func testALargerSideFitsFewerColumnsAndAWiderRowMore() {
+        let width: CGFloat = 361
+        XCTAssertLessThanOrEqual(HomeRecentPhotosLayout.columns(width: width, side: 84), HomeRecentPhotosLayout.columns(width: width, side: 70))
+        XCTAssertGreaterThan(HomeRecentPhotosLayout.columns(width: 700, side: 70), HomeRecentPhotosLayout.columns(width: width, side: 70))
+    }
+
+    func testTheTilesAlwaysFitTheWidthAndAreAtLeastOneColumn() {
+        for width in stride(from: CGFloat(100), through: 1200, by: 37) {
+            for side in [CGFloat(70), 77, 84] {
+                let columns = HomeRecentPhotosLayout.columns(width: width, side: side)
+                XCTAssertGreaterThanOrEqual(columns, 1)
+                let used = CGFloat(columns) * HomeRecentPhotosLayout.tileWidth(side: side) + CGFloat(columns - 1) * HomeRecentPhotosLayout.spacing
+                if columns > 1 {
+                    XCTAssertLessThanOrEqual(used, width + 0.01, "width \(width), side \(side)")
+                }
+                XCTAssertEqual(HomeRecentPhotosLayout.capacity(width: width, side: side), columns * 2)
+            }
+        }
+        XCTAssertEqual(HomeRecentPhotosLayout.columns(width: 0, side: 70), 1)
+    }
+
+    func testAtAccessibilitySizesAtMostTwoPhotosShow() {
+        XCTAssertEqual(HomeRecentPhotosLayout.accessibilityCapacity(), 2)
+    }
+}

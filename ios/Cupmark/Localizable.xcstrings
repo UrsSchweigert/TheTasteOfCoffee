@@ -9865,42 +9865,6 @@
         }
       }
     },
-    "nearby.empty.roasters" : {
-      "comment" : "Empty roaster strip.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Röstereien in dieser Entfernung gefunden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No roasters found within this distance."
-          }
-        }
-      }
-    },
-    "nearby.empty.coffee_shops" : {
-      "comment" : "Empty coffee shop strip.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Cafés in dieser Entfernung gefunden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No coffee shops found within this distance."
-          }
-        }
-      }
-    },
     "nearby.failed.offline" : {
       "comment" : "Strip error: offline.",
       "extractionState" : "manual",

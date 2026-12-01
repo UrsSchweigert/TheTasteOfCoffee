@@ -36,7 +36,10 @@ enum UITestKit {
     @discardableResult
     static func expandSection(_ identifier: String, in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
         let header = app.buttons[identifier]
-        guard header.waitForExistence(timeout: timeout), scrollUntilHittable(header, in: app) else {
+        // The title screen first (the list is built from its top), then scroll down to the header: since M2-T90
+        // "Finished" is the last section, far below, and a lazy list builds its cells only near the window.
+        _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false
         }
         if (header.value as? String) == "Collapsed" {
@@ -117,6 +120,17 @@ enum UITestKit {
                 return
             }
             app.swipeDown()
+        }
+    }
+
+    /// Swipes up until the list moves no more (its end), at most `swipes` times (M2-T90). At the end of the
+    /// title screen the last rows are all in the window, which is what the order checks compare.
+    @MainActor
+    static func scrollToEnd(_ app: XCUIApplication, swipes: Int = 25) {
+        for _ in 0..<swipes {
+            if !swipeUpIfPossible(app) {
+                return
+            }
         }
     }
 

@@ -6,8 +6,12 @@ import Foundation
 enum UITestNearbyMode: String, CaseIterable, Sendable {
     /// Location allowed; three roasters and three coffee shops.
     case places
-    /// Location allowed; the searches find nothing.
+    /// Location allowed; the searches find nothing: both strips are gone and the section shows nothing.
     case empty
+    /// Location allowed; only roasters are found: the coffee shop strip is gone.
+    case roastersOnly = "roasters-only"
+    /// Location allowed; one name is in both strips (in another case): it stays once, where it is closer.
+    case duplicates
     /// Location allowed; the searches fail (offline).
     case error
     /// Location refused: the permission tile.
@@ -81,12 +85,33 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         ],
     ], error: nil)
 
-    private static func place(_ kind: NearbyKind, _ name: String, _ distance: Double) -> NearbyPlace {
+    /// Only roasters: the coffee shop search finds nothing.
+    static let roastersOnly = FakeNearbySearch(places: [
+        .roaster: [place(.roaster, "Fixture Roastery A", 1_200)],
+    ], error: nil)
+
+    /// "Twin Place" is a roaster at 500 m and "twin place" a coffee shop at 300 m (the coffee shop stays); "Tie Place"
+    /// is at 600 m in both (the roaster stays). "Solo Roastery" and "Solo Cafe" are alone.
+    static let duplicates = FakeNearbySearch(places: [
+        .roaster: [
+            place(.roaster, "Twin Place", 500),
+            place(.roaster, "Tie Place", 600),
+            place(.roaster, "Solo Roastery", 800),
+        ],
+        .coffeeShop: [
+            place(.coffeeShop, "twin place", 300),
+            place(.coffeeShop, "TIE PLACE", 600),
+            place(.coffeeShop, "Solo Cafe", 100),
+        ],
+    ], error: nil)
+
+    fileprivate static func place(_ kind: NearbyKind, _ name: String, _ distance: Double, city: String = "Fixture City") -> NearbyPlace {
         NearbyPlace(
             id: name,
             kind: kind,
             name: name,
-            address: "Fixture Street 1, Fixture City",
+            address: "Fixture Street 1",
+            city: city,
             coordinate: NearbyCoordinate(latitude: 52.52, longitude: 13.405),
             distanceMeters: distance
         )
@@ -106,6 +131,12 @@ extension NearbyServices {
             authorization = .allowed
         case .empty:
             search = FakeNearbySearch(places: [:], error: nil)
+            authorization = .allowed
+        case .roastersOnly:
+            search = .roastersOnly
+            authorization = .allowed
+        case .duplicates:
+            search = .duplicates
             authorization = .allowed
         case .error:
             search = FakeNearbySearch(places: [:], error: .failure(.offline))

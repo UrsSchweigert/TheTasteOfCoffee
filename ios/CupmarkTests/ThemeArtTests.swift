@@ -22,6 +22,17 @@ final class ThemeArtTests: XCTestCase {
         }
     }
 
+    /// M2-T89: the 50 roast photos behind the nearby tiles load by the names the background rule gives.
+    func testTheFiftyNearbyRoastPhotosLoad() throws {
+        XCTAssertEqual(Theme.Art.nearbyRoastCount, 50)
+        for index in 0..<Theme.Art.nearbyRoastCount {
+            let name = Theme.Art.nearbyRoast(index)
+            let size = try pixelSize(name)
+            XCTAssertGreaterThan(size.width, 0, name)
+            XCTAssertGreaterThan(size.height, 0, name)
+        }
+    }
+
     func testTheThreeBagsAndTheTwoPillsShareOneSize() throws {
         let bags = try [Theme.Art.bagKraft, Theme.Art.bagBlack, Theme.Art.bagCream].map(pixelSize)
         XCTAssertEqual(Set(bags.map { "\($0.width)x\($0.height)" }).count, 1)

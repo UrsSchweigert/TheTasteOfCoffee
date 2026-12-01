@@ -52,6 +52,12 @@ enum Theme {
     /// `scripts/check-ios-colours.mjs` recomputes it from the committed picture.
     static let marblePlateOpacity = 0.75
 
+    /// The espresso scrim over a nearby tile's roast photo (M2-T89), at its weakest end. Cream text on a pure
+    /// white pixel under it is above 5:1 and the amber bean above 3:1; `scripts/check-ios-colours.mjs` recomputes both.
+    static let nearbyScrimOpacity = 0.72
+    /// The scrim's stronger end (the trailing edge of the tile).
+    static let nearbyScrimEndOpacity = 0.9
+
     /// A title or large heading: system font, rounded design, heavier weight. A text style, not
     /// a size, so Dynamic Type scales it.
     static func titleFont(_ style: Font.TextStyle = .largeTitle) -> Font {
@@ -154,6 +160,23 @@ private struct MarblePlate: ViewModifier {
             Theme.espresso.opacity(reduceTransparency ? 1 : Theme.marblePlateOpacity),
             in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         )
+    }
+}
+
+/// The espresso scrim over a nearby tile's roast photo (M2-T89): `Theme.nearbyScrimOpacity` at the leading edge, where
+/// the text starts, to `Theme.nearbyScrimEndOpacity` at the trailing edge. Here, not in the tile, because colours and
+/// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
+struct NearbyScrim: View {
+    var body: some View {
+        LinearGradient(
+            colors: [
+                Theme.espresso.opacity(Theme.nearbyScrimOpacity),
+                Theme.espresso.opacity(Theme.nearbyScrimEndOpacity)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        .allowsHitTesting(false)
     }
 }
 
