@@ -91,8 +91,12 @@ export function openFoodFactsSettings(app: App): OpenFoodFactsSettings {
   return { contact, lookupCap };
 }
 
-/** Same shapes as the backend's APPLE_PRODUCT_ID and plan names (backend/src/api/subscription.ts). */
-const PRODUCT_ENTRY = /^[A-Za-z0-9._-]{1,100}=(?:explore_annual|explore_monthly)$/;
+/**
+ * Shape only: `<apple product id>=<snake_case plan>`. The plan ids are defined once, in
+ * the contract (API_ENUMS.subscription_product); the backend validates them (a bad one
+ * makes the subscription routes 503), so infra keeps no copy of the list.
+ */
+const PRODUCT_ENTRY = /^[A-Za-z0-9._-]{1,100}=[a-z][a-z_]{0,40}$/;
 
 function plainInteger(value: unknown, maxDigits: number, max: number): string | undefined {
   const text = typeof value === 'number' ? String(value) : value;
@@ -111,7 +115,7 @@ export function backendSettings(app: App): BackendSettings {
     const ids = entries.map((e) => e.split('=')[0]);
     if (entries.length === 0 || !entries.every((e) => PRODUCT_ENTRY.test(e)) || new Set(ids).size !== ids.length) {
       throw new Error(
-        `Context "${SUBSCRIPTION_PRODUCTS_CONTEXT_KEY}" must be <apple product id>=<explore_annual|explore_monthly>, comma-separated, without duplicates`,
+        `Context "${SUBSCRIPTION_PRODUCTS_CONTEXT_KEY}" must be <apple product id>=<plan id>, comma-separated, without duplicates`,
       );
     }
   }

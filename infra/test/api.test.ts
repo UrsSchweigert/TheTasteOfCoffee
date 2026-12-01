@@ -176,6 +176,15 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(Object.keys(s.Properties.RouteSettings as object)).not.toContain('POST /subscription/transactions');
     });
 
+    it('creates the stage after the notifications route its RouteSettings name', () => {
+      const [, s] = only(template, 'AWS::ApiGatewayV2::Stage');
+      const [routeId] = resources(template, 'AWS::ApiGatewayV2::Route').find(
+        ([, r]) => r.Properties.RouteKey === 'POST /apple/notifications',
+      ) ?? [undefined];
+      expect(routeId).toBeDefined();
+      expect(s.DependsOn as string[]).toContain(routeId);
+    });
+
     it('has a JWT authorizer for the stage pool and app client', () => {
       expect(authorizer.Properties).toEqual({
         ApiId: { Ref: apiId },
@@ -478,7 +487,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('rejects invalid M4 context values', () => {
     for (const bad of [
-      { 'cupmark:subscriptionProducts': 'x=gold' },
+      { 'cupmark:subscriptionProducts': 'x=Gold Plan' },
       { 'cupmark:subscriptionProducts': 'a=explore_annual,a=explore_monthly' },
       { 'cupmark:placementDailyCap': '10001' },
       { 'cupmark:feedbackDailyLimit': '1001' },

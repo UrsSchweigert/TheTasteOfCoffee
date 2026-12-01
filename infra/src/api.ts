@@ -291,14 +291,19 @@ export class CupmarkApi extends Construct {
       }),
     };
 
+    let notificationsRoute: apigwv2.HttpRoute | undefined;
     for (const route of API_ROUTES) {
-      new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
+      const created = new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
         httpApi: this.httpApi,
         routeKey: apigwv2.HttpRouteKey.with(route.path, apigwv2.HttpMethod[route.method]),
         integration: integrations[route.target],
         authorizer: route.auth === 'jwt' ? authorizer : new apigwv2.HttpNoneAuthorizer(),
       });
+      if (routeKey(route) === NOTIFICATIONS_ROUTE) notificationsRoute = created;
     }
+    // RouteSettings name a route by key: the route must exist before the stage settings.
+    if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);
+    cfnStage.addDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
 
     const apiUrl = new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint, description: 'HTTP API base URL ($default stage)' });
     apiUrl.overrideLogicalId(API_URL_OUTPUT);

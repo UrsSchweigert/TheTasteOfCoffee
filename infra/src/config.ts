@@ -129,8 +129,8 @@ export const ERRORS_ALARM_PERIOD_SECONDS = 86_400;
  * backend default applies):
  * `-c cupmark:subscriptionProducts=<apple product id>=<plan>,...` (SUBSCRIPTION_PRODUCTS;
  * the default is the placeholder ids until the owner creates the products, M4-T30),
- * `-c cupmark:placementDailyCap=<0..99999>` (PLACEMENT_DAILY_CAP) and
- * `-c cupmark:feedbackDailyLimit=<0..9999>` (FEEDBACK_DAILY_LIMIT).
+ * `-c cupmark:placementDailyCap=<0..10000>` (PLACEMENT_DAILY_CAP) and
+ * `-c cupmark:feedbackDailyLimit=<0..1000>` (FEEDBACK_DAILY_LIMIT).
  */
 export const SUBSCRIPTION_PRODUCTS_CONTEXT_KEY = 'cupmark:subscriptionProducts';
 export const PLACEMENT_DAILY_CAP_CONTEXT_KEY = 'cupmark:placementDailyCap';

@@ -2626,6 +2626,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The owner reports the two product ids and that the products are "Ready to Submit" (or approved with the first build); the Paid Apps agreement is active; the Small Business Program enrolment is confirmed; sandbox testers exist.
 - note: App Store Server Notifications version 2 URLs (sandbox and production) are set after the dev deploy of T31; they point at the API's `/apple/notifications`.
 
+- note (M4-T17 review): once the App Store products exist, make `cupmark:subscriptionProducts` required in deploy mode for prod (`checkDeployMode` in `infra/src/app.ts`); until then the placeholder ids apply.
+
 ### M4-T31 Human: deploy the M4 backend to dev
 - status: blocked (the owner approved decision 5 on 2026-12-01; waits for T10, T13, T14, T16, T17; the deploy run still needs the owner's approval)
 - owner: human
