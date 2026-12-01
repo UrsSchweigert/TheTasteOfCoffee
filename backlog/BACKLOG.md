@@ -1764,6 +1764,27 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
+### M2-T100 Shelf scene: the scan-bag tile further left so four bags fit
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: none
+- implements: owner request of 2026-12-01 (screenshot of the title screen on an iPhone with a 750 pt wide screen): "move the scan bag tile more to the left so that 4 bags fit onto the shelf".
+- acceptance:
+  - The scan tile on the shelf scene sits further left (its left edge at the shelf's left edge or the smallest margin that keeps the shelf scene's look), so that on the 4.7 inch class (375 pt) and larger iPhones the first page shows the scan tile and four whole bags without the fourth being cut off; the bags keep their size and spacing. The page arrows and dots, the page count and the bag order logic (M2-T85) stay as they are (the first page holds four bags, adjust the paging constants if the page size is derived from the layout); smaller widths may show fewer bags but never a cut-off bag.
+  - A test pins the geometry (the tile's left edge and that four bag frames fit inside the shelf at 375 pt and at the widest phone), and the existing title-screen UI tests still pass (identifiers unchanged).
+- Done note (2026-12-01): `Scene.endInset` 110 -> 55 art pixels (ios/Cupmark/Theme/ThemeArt.swift), so the first tile (the scan tile) starts at about 16 pt on a 343 pt row instead of 31 pt. Bag size (250) and gap (30) unchanged. Geometry: scan tile plus four bags cannot fit a 1200 px shelf without shrinking bags (5 x 250 + 4 x 30 = 1370 px); "four bags" is read as the four tiles of a page (scan tile and three bags, `tilesPerPage` = 4 at every width, formula unchanged), which now end 55 px before the shelf's right end instead of flush with it. New pure `HomeSceneLayout.tileFrame(index:)` and `testTheFirstPageTilesLieWholeInsideTheShelf` pin it at 343, 375, 393 and 430 pt; the old margin assertion is updated. Arrows, dots, page count and bag order untouched; identifiers unchanged. Unverified: not compiled (Linux); needs the macOS CI run and an owner look. Open point (lead, 2026-12-01): the owner's screenshot shows the scan tile and four bags with the fourth cut by a few pixels, and the bags there measure about 120 px at about 118 px spacing, which the code's numbers (142 px, 159 px) do not explain; this change moves every tile about 16 pt left, which should make that fourth bag whole if the screenshot is right. Device check: the fourth bag on the first page is whole and nothing is flush at the shelf's right end; if it is still cut, send a screenshot and the build, and the engineer logs the `home-bag-tile` frames at 375 pt (a UI test or debug dump) before changing any size.
+
+### M2-T101 One flow to add a bag: describe with swatches, one confirm screen, a particle effect on save
+- status: todo (the lead reads the current flow first and writes down the screens before and after; no decision is open)
+- owner: ios-engineer
+- depends: M2-T97 (the swatch picker), M2-T100 (the shelf)
+- implements: owner request of 2026-12-01: "i want to be able to click the add package/bean; if i need to describe the bean i want the swatches; then one more screen only (not two) to confirm and make adjustments/enrichments; when i save i want the bag to appear with a particle effect."
+- acceptance:
+  - Entry: the scan/add tile of the shelf scene starts the flow. A found bag (barcode hit) goes to ONE screen that confirms the bean and lets the user adjust and enrich it (species, origin, process, roast level on the swatches, the reference card, purchase date, price band, finished, as the add-bag screen has today); no second screen after it. A bag that is not found (or when the user chooses to describe it) first shows the describe screen with the swatches, then the same one confirm screen. Count the screens and taps before and after in the PR (rule: tap counts), and a UI test follows the whole flow and fails if a third screen appears.
+  - Save: the bag appears on the shelf with a real particle effect (an emitter with many small particles, for example coffee beans and sparkles bursting from the new bag's place on the shelf and falling or fading, about one to two seconds; built on Apple's own frameworks: `CAEmitterLayer` in a `UIViewRepresentable`, or SpriteKit `SKEmitterNode`/`SKView`, or a SwiftUI `Canvas` with `TimelineView` if that looks as good; no third-party SDK (invariant 7); particle images from the existing art or drawn shapes, no art generation without the owner's OK). Reduce Motion: no particles, a plain fade or highlight. VoiceOver: the new bag is announced ("Bag added, <name>") and focus moves to it. The effect never blocks input and is skipped in UI tests (a launch argument) so tests stay stable.
+  - The characteristics sit below the bean picker (the layout half of M2-T96). Editing them after the bean exists is NOT part of this task (it needs the contract and store change of M2-T96).
+  - Stands alone if it touches the add flow's models or the store; no contract change.
+
 ### M2-T96 Bag screen: characteristics below the bean picker, editable while brews exist
 - status: superseded by ADR 0052 and M2-T102 to T104 (the layout half is in M2-T101)
 - owner: ios-engineer

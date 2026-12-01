@@ -239,6 +239,27 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 4)
         XCTAssertEqual(HomeSceneLayout(width: 0, screenHeight: 0).tilesPerPage, 1)
     }
+
+    /// M2-T100: the scan tile starts 55 art pixels from the shelf's left end, and the tiles of the first
+    /// page (the scan tile and three bags, `tilesPerPage`) lie whole inside the shelf with room
+    /// to spare, at 375 pt, 393 pt and the widest phone. Bag size and gap are unchanged.
+    func testTheFirstPageTilesLieWholeInsideTheShelf() {
+        for (width, height) in [(375.0, 667.0), (343.0, 667.0), (393.0, 852.0), (430.0, 932.0)] {
+            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
+            XCTAssertEqual(layout.tilesPerPage, 4)
+            XCTAssertEqual(layout.tileFrame(index: 0).minX, 55 * layout.scale, accuracy: 0.001)
+            XCTAssertEqual(layout.bagWidth, 250 * layout.scale, accuracy: 0.001)
+            XCTAssertEqual(layout.tileGap, 30 * layout.scale, accuracy: 0.001)
+            let shelf = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
+            for index in 0 ..< layout.tilesPerPage {
+                let frame = layout.tileFrame(index: index)
+                XCTAssertTrue(shelf.contains(frame), "tile \(index) at \(width) pt")
+                XCTAssertLessThan(frame.maxX, layout.width - 40 * layout.scale, "the last tile is not flush with the end")
+            }
+            // A fifth tile would not fit whole: the page size is not larger.
+            XCTAssertFalse(shelf.contains(layout.tileFrame(index: 4)))
+        }
+    }
 }
 
 /// A clock the tests move.
@@ -843,8 +864,8 @@ final class HomeSceneLayoutTests: XCTestCase {
             XCTAssertEqual(layout.shadowTop - layout.shelfBackTop, CGFloat(Scene.shadowTop) * scale, accuracy: 0.001)
             XCTAssertEqual(layout.shadowOffsetX + layout.shadowWidth / 2, layout.bagWidth / 2, accuracy: 0.001)
             XCTAssertLessThan(layout.shadowOffsetX, 0)
-            // The first bag's base is at least 110 pixels from the end of the shelf.
-            XCTAssertGreaterThanOrEqual(layout.leadingMargin, CGFloat(Scene.endInset) * scale - 0.001)
+            // The first tile starts 55 pixels from the end of the shelf (M2-T100).
+            XCTAssertEqual(layout.leadingMargin, 55 * scale, accuracy: 0.001)
             // The shadow stays inside the scene.
             XCTAssertLessThanOrEqual(layout.shadowTop + layout.shadowHeight, layout.height + 0.001)
             // The scan card is lower than a bag, so it stands on the same line.

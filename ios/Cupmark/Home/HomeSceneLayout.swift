@@ -96,6 +96,12 @@ struct HomeSceneLayout: Equatable, Sendable {
     var tileGap: CGFloat { points(Scene.tileGap) }
     /// The space before the first tile: a tile's base stays this far from the end of the shelf.
     var leadingMargin: CGFloat { points(Scene.endInset) }
+    /// The frame of tile `index` (0 is the scan tile) on the first page, from the scene's top leading
+    /// corner, without paging. Pure, so a test pins that whole tiles fit (M2-T100).
+    func tileFrame(index: Int) -> CGRect {
+        CGRect(x: leadingMargin + CGFloat(index) * (bagWidth + tileGap), y: tilesTop, width: bagWidth, height: bagHeight)
+    }
+
     /// The scan tile is a card a little lower than a bag; it stands on the same line.
     var scanHeight: CGFloat { bagHeight * 0.88 }
 
