@@ -1,10 +1,10 @@
 // An in-memory DynamoDB document client for the aggregate repository tests:
-// Scan (Limit, ExclusiveStartKey, key order), BatchWriteItem (25 request limit,
+// Scan (Limit, ExclusiveStartKey, key order), Query (one partition key, ScanIndexForward, Limit), BatchWriteItem (25 request limit,
 // no repeated key in one batch, optional unprocessed items) and GetItem. Only
-// these three commands exist; any other throws, so a test notices a new access
+// these commands exist; any other throws, so a test notices a new access
 // pattern. Items are copied in and out, so nothing is shared by reference.
 // DynamoDB Local runs the same scenarios in test/integration/aggregates.test.ts.
-import { BatchWriteCommand, GetCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, GetCommand, QueryCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Item = Record<string, unknown>;
@@ -17,6 +17,7 @@ export class FakeTable {
   public readonly scanLimits: (number | undefined)[] = [];
   public scanCalls = 0;
   public getCalls = 0;
+  public queryCalls = 0;
   /** Put and delete requests that reached the table, in order. */
   public readonly writes: { op: 'put' | 'delete'; pk: string; sk: string }[] = [];
   public batchCalls = 0;
@@ -83,6 +84,14 @@ export class FakeTable {
       const last = page[page.length - 1];
       const more = after + 1 + page.length < all.length;
       return { Items: page.map((i) => structuredClone(i)), ...(more && last !== undefined ? { LastEvaluatedKey: { pk: last.pk, sk: last.sk } } : {}) };
+    }
+    if (command instanceof QueryCommand) {
+      this.queryCalls += 1;
+      const { ExpressionAttributeValues, ScanIndexForward, Limit } = command.input;
+      const pk = String(ExpressionAttributeValues?.[':pk']);
+      const inPartition = this.#inKeyOrder().filter((i) => i.pk === pk);
+      const ordered = ScanIndexForward === false ? inPartition.reverse() : inPartition;
+      return { Items: ordered.slice(0, Limit ?? ordered.length).map((i) => structuredClone(i)) };
     }
     if (command instanceof GetCommand) {
       this.getCalls += 1;
