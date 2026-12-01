@@ -47,6 +47,7 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
                     kind: kind,
                     name: name,
                     address: MapKitNearbySearch.addressLine(item.placemark),
+                    city: item.placemark.locality ?? "",
                     coordinate: coordinate,
                     distanceMeters: NearbyRules.distance(from: around, to: coordinate)
                 )
@@ -84,10 +85,9 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
         return .failure(.unavailable)
     }
 
-    /// "Street 5, City", from what the placemark has.
+    /// "Street 5", from what the placemark has (the city is its own field since M2-T89).
     private static func addressLine(_ placemark: MKPlacemark) -> String {
-        let street = [placemark.thoroughfare, placemark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
-        return [street, placemark.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        [placemark.thoroughfare, placemark.subThoroughfare].compactMap { $0 }.joined(separator: " ")
     }
 }
 

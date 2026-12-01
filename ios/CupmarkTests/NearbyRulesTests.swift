@@ -6,7 +6,7 @@ import XCTest
 final class NearbyRulesTests: XCTestCase {
     private func place(_ name: String, _ distance: Double, id: String? = nil, kind: NearbyKind = .coffeeShop) -> NearbyPlace {
         NearbyPlace(
-            id: id ?? name, kind: kind, name: name, address: "", coordinate: NearbyCoordinate(latitude: 0, longitude: 0), distanceMeters: distance
+            id: id ?? name, kind: kind, name: name, address: "", city: "", coordinate: NearbyCoordinate(latitude: 0, longitude: 0), distanceMeters: distance
         )
     }
 
@@ -64,8 +64,156 @@ final class NearbyRulesTests: XCTestCase {
 
     func testTheAccessibilityLabelHasNameAddressAndDistance() {
         var tile = place("Fixture Cafe", 150)
-        tile = NearbyPlace(id: tile.id, kind: .coffeeShop, name: "Fixture Cafe", address: "Street 1", coordinate: tile.coordinate, distanceMeters: 150)
-        XCTAssertEqual(NearbyRules.accessibilityLabel(tile, locale: Locale(identifier: "de_DE")), "Fixture Cafe, Street 1, 150\u{00A0}m")
+        tile = NearbyPlace(id: tile.id, kind: .coffeeShop, name: "Fixture Cafe", address: "Street 1", city: "Berlin", coordinate: tile.coordinate, distanceMeters: 150)
+        XCTAssertEqual(NearbyRules.accessibilityLabel(tile, locale: Locale(identifier: "de_DE")), "Fixture Cafe, Berlin, Street 1, 150\u{00A0}m")
+        // The tile shows name and city only, but VoiceOver keeps the distance; an empty city or address is left out.
+        let bare = NearbyPlace(id: "x", kind: .roaster, name: "Bare", address: "", city: "", coordinate: tile.coordinate, distanceMeters: 150)
+        XCTAssertEqual(NearbyRules.accessibilityLabel(bare, locale: Locale(identifier: "de_DE")), "Bare, 150\u{00A0}m")
+    }
+
+    // MARK: Background of a tile (M2-T89)
+
+    /// Expected values computed by an independent implementation (Python: NFD without combining marks, lower case, split and
+    /// join on white space, FNV-1a 64 with offset 14695981039346656037 and prime 1099511628211, modulo 50).
+    func testTheBackgroundIndexIsTheFnvHashOfTheNormalisedNameModuloFifty() {
+        let expected: [(String, Int)] = [
+            ("Café Müller", 43),
+            ("The Barn", 15),
+            ("Bonanza Coffee Roasters", 13),
+            ("Five Elephant", 2),
+            ("Röststätte Berlin", 42),
+            ("Mokka", 30),
+            ("a", 46),
+            ("Fixture Roastery A", 22),
+            ("Fixture Cafe A", 30),
+        ]
+        for (name, index) in expected {
+            XCTAssertEqual(NearbyRules.backgroundIndex(forName: name), index, name)
+        }
+        // FNV-1a 64 of "a" is the published value 0xaf63dc4c8601ec8c, and of nothing the offset basis.
+        XCTAssertEqual(NearbyRules.fnv1a64("a"), 0xaf63_dc4c_8601_ec8c)
+        XCTAssertEqual(NearbyRules.fnv1a64(""), 14_695_981_039_346_656_037)
+    }
+
+    func testCaseDiacriticsAndWhiteSpaceDoNotChangeTheBackground() {
+        let variants = ["Café Müller", "cafe muller", "CAFÉ   MÜLLER ", "\tcafé\nmüller", "Cafe\u{0301} Mu\u{0308}ller", "  CAFE MULLER"]
+        for name in variants {
+            XCTAssertEqual(NearbyRules.normalizedName(name), "cafe muller", name)
+            XCTAssertEqual(NearbyRules.backgroundIndex(forName: name), 43, name)
+        }
+        XCTAssertNotEqual(NearbyRules.backgroundIndex(forName: "Cafe Muller 2"), 43, "another name, another photo (here)")
+    }
+
+    func testAnEmptyNameHasABackgroundAndDoesNotCrash() {
+        XCTAssertEqual(NearbyRules.normalizedName("   \n"), "")
+        XCTAssertEqual(NearbyRules.backgroundIndex(forName: ""), 37)
+        XCTAssertEqual(NearbyRules.backgroundIndex(forName: "   "), 37)
+    }
+
+    func testTheBackgroundIndexIsAlwaysInRange() {
+        var generator = SystemRandomNumberGenerator()
+        let alphabet = Array("abcdefghijklmnopqrstuvwxyzäöüéèñ ÄÖÜÉ0123456789-'&")
+        for _ in 0..<2000 {
+            let length = Int.random(in: 0...40, using: &generator)
+            let name = String((0..<length).map { _ in alphabet[Int.random(in: 0..<alphabet.count, using: &generator)] })
+            let index = NearbyRules.backgroundIndex(forName: name)
+            XCTAssertTrue((0..<50).contains(index), "\(name) gave \(index)")
+            XCTAssertEqual(index, NearbyRules.backgroundIndex(forName: name), "the same name, the same photo")
+        }
+        XCTAssertEqual(NearbyRules.backgroundCount, Theme.Art.nearbyRoastCount)
+    }
+
+    func testTheImageNamesAreNearbyRoast01To50() {
+        XCTAssertEqual(Theme.Art.nearbyRoast(0), "NearbyRoast01")
+        XCTAssertEqual(Theme.Art.nearbyRoast(9), "NearbyRoast10")
+        XCTAssertEqual(Theme.Art.nearbyRoast(49), "NearbyRoast50")
+        XCTAssertEqual(Theme.Art.nearbyRoast(50), "NearbyRoast01", "brought into range")
+        XCTAssertEqual(Theme.Art.nearbyRoast(-1), "NearbyRoast50", "brought into range")
+        XCTAssertEqual(Set((0..<50).map(Theme.Art.nearbyRoast)).count, 50)
+    }
+
+    // MARK: Duplicate names (M2-T89)
+
+    func testTheSameNameInAnotherCaseIsListedOnceAndTheCloserOneStays() {
+        let result = NearbyRules.arranged([place("Café Müller", 400), place("CAFE MULLER", 200, id: "b"), place("Other", 300)], radiusMeters: 1000)
+        XCTAssertEqual(result.map(\.name), ["CAFE MULLER", "Other"])
+    }
+
+    func testThreeDuplicatesLeaveTheClosest() {
+        let result = NearbyRules.arranged(
+            [place("Twin", 300, id: "1"), place("twin ", 100, id: "2"), place("TWIN", 200, id: "3"), place("Solo", 150)],
+            radiusMeters: 1000
+        )
+        XCTAssertEqual(result.map(\.id), ["2", "Solo"])
+    }
+
+    func testDistinctNamesAreUntouchedAndTheOrderByDistanceIsKept() {
+        let result = NearbyRules.arranged([place("C", 30), place("A", 10), place("B", 20), place("a b", 40), place("ab", 50)], radiusMeters: 1000)
+        XCTAssertEqual(result.map(\.name), ["A", "B", "C", "a b", "ab"])
+    }
+
+    func testTheLimitIsAppliedAfterTheDuplicatesAreRemoved() {
+        // 40 places, every name twice (a farther copy in upper case): 20 names are left, so a limit of 25 is not reached.
+        let places = (0..<20).flatMap { [place("Name \($0)", Double($0 * 2), id: "n\($0)"), place("NAME \($0)", Double($0 * 2 + 1), id: "u\($0)")] }
+        XCTAssertEqual(NearbyRules.arranged(places, radiusMeters: 1000).count, 20)
+        XCTAssertEqual(NearbyRules.arranged(places, radiusMeters: 1000, limit: 5).map(\.name), ["Name 0", "Name 1", "Name 2", "Name 3", "Name 4"])
+        // 30 names, each twice: exactly the limit of 25 distinct names.
+        let more = (0..<30).flatMap { [place("N\($0)", Double($0 * 2), id: "n\($0)"), place("n\($0)", Double($0 * 2 + 1), id: "u\($0)")] }
+        let limited = NearbyRules.arranged(more, radiusMeters: 1000)
+        XCTAssertEqual(limited.count, NearbyRules.maximumPlaces)
+        XCTAssertEqual(Set(limited.map { NearbyRules.normalizedName($0.name) }).count, NearbyRules.maximumPlaces)
+    }
+
+    func testAPlaceInBothStripsStaysWhereItIsCloserAndARoasterWinsATie() {
+        let roasters = [
+            place("Twin", 500, id: "r1", kind: .roaster),
+            place("Tie", 600, id: "r2", kind: .roaster),
+            place("Rost Only", 700, id: "r3", kind: .roaster),
+        ]
+        let shops = [
+            place("TWIN", 300, id: "s1"),
+            place("tie", 600, id: "s2"),
+            place("Cafe Only", 100, id: "s3"),
+        ]
+        let strips = NearbyRules.arrangedStrips(roasters: roasters, roasterRadiusMeters: 1000, coffeeShops: shops, coffeeShopRadiusMeters: 1000)
+        XCTAssertEqual(strips.roasters.map(\.id), ["r2", "r3"], "the tie stays with the roaster, the twin goes to the closer coffee shop")
+        XCTAssertEqual(strips.coffeeShops.map(\.id), ["s3", "s1"])
+        // The other way round: the roaster is closer.
+        let swapped = NearbyRules.arrangedStrips(
+            roasters: [place("Twin", 100, id: "r1", kind: .roaster)], roasterRadiusMeters: 1000,
+            coffeeShops: [place("twin", 200, id: "s1")], coffeeShopRadiusMeters: 1000
+        )
+        XCTAssertEqual(swapped.roasters.map(\.id), ["r1"])
+        XCTAssertEqual(swapped.coffeeShops, [])
+    }
+
+    func testTheLimitOfEachStripIsAppliedAfterTheDuplicatesAcrossStripsAreRemoved() {
+        let roasters = (0..<30).map { place("Name \($0)", Double($0), id: "r\($0)", kind: .roaster) }
+        // The 10 nearest coffee shops share a name with a closer roaster: they go, and 25 others fill the strip.
+        let shops = (0..<10).map { place("name \($0)", Double($0) + 0.5, id: "s\($0)") } + (0..<30).map { place("Cafe \($0)", 100 + Double($0), id: "c\($0)") }
+        let strips = NearbyRules.arrangedStrips(roasters: roasters, roasterRadiusMeters: 1000, coffeeShops: shops, coffeeShopRadiusMeters: 1000)
+        XCTAssertEqual(strips.roasters.count, 25)
+        XCTAssertEqual(strips.coffeeShops.count, 25)
+        XCTAssertEqual(strips.coffeeShops.first?.id, "c0")
+    }
+
+    func testTheTwoStripsFromTwoResultsAndAFailureTakesNoPart() {
+        let roasters: Result<[NearbyPlace], NearbySearchError> = .success([place("Both", 100, id: "r", kind: .roaster)])
+        let shops: Result<[NearbyPlace], NearbySearchError> = .success([place("both", 200, id: "s")])
+        let pair = NearbyStripContent.makePair(roasters: roasters, roasterRadiusMeters: 1000, coffeeShops: shops, coffeeShopRadiusMeters: 1000)
+        XCTAssertEqual(pair.roasters, .places([place("Both", 100, id: "r", kind: .roaster)]))
+        XCTAssertEqual(pair.coffeeShops, .empty, "only the duplicate was found, so the strip is empty and not shown")
+        let failed: Result<[NearbyPlace], NearbySearchError> = .failure(.failure(.offline))
+        let mixed = NearbyStripContent.makePair(roasters: failed, roasterRadiusMeters: 1000, coffeeShops: shops, coffeeShopRadiusMeters: 1000)
+        XCTAssertEqual(mixed.roasters, .failed(.offline))
+        XCTAssertEqual(mixed.coffeeShops, .places([place("both", 200, id: "s")]))
+    }
+
+    func testOnlyAnEmptyStripIsHidden() {
+        XCTAssertFalse(NearbyStripContent.empty.isShown)
+        XCTAssertTrue(NearbyStripContent.searching.isShown)
+        XCTAssertTrue(NearbyStripContent.failed(.offline).isShown, "an error keeps its card and the retry button")
+        XCTAssertTrue(NearbyStripContent.places([place("A", 1)]).isShown)
     }
 
     func testTheSectionStates() {

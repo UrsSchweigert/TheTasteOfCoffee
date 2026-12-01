@@ -608,8 +608,6 @@ enum L10n {
     static var nearbyRoastersHeader: LocalizedStringKey { "nearby.roasters.header" }
     static var nearbyCoffeeShopsHeader: LocalizedStringKey { "nearby.coffee_shops.header" }
     static var nearbySearching: LocalizedStringKey { "nearby.searching" }
-    static var nearbyEmptyRoasters: LocalizedStringKey { "nearby.empty.roasters" }
-    static var nearbyEmptyCoffeeShops: LocalizedStringKey { "nearby.empty.coffee_shops" }
     static var nearbyFailedOffline: LocalizedStringKey { "nearby.failed.offline" }
     static var nearbyFailedThrottled: LocalizedStringKey { "nearby.failed.throttled" }
     static var nearbyFailedUnavailable: LocalizedStringKey { "nearby.failed.unavailable" }

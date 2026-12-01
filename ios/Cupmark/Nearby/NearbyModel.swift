@@ -11,6 +11,13 @@ final class NearbyModel {
     private(set) var roasters: NearbyStripContent = .searching
     private(set) var coffeeShops: NearbyStripContent = .searching
 
+    /// Whether the roaster strip is on the screen: not once a search worked and found no roaster (M2-T89).
+    var showsRoasters: Bool { section == .strips && roasters.isShown }
+    /// Whether the coffee shop strip is on the screen: the same.
+    var showsCoffeeShops: Bool { section == .strips && coffeeShops.isShown }
+    /// Whether the nearby section shows anything: not when both strips are empty (M2-T89).
+    var showsStrips: Bool { showsRoasters || showsCoffeeShops }
+
     let settings: NearbySettingsModel
     @ObservationIgnored private let makeLocation: @MainActor () -> NearbyLocationProviding
     /// Made at the first `screenAppeared()`, never earlier: a `ShelfScreen` that is only built (the onboarding
@@ -115,10 +122,13 @@ final class NearbyModel {
             async let shopResult = NearbyModel.run(searcher, .coffeeShop, position, shopRadius.meters)
             let (roasterAnswer, shopAnswer) = await (roasterResult, shopResult)
             if Task.isCancelled { return }
-            self?.finish(
-                roasters: NearbyStripContent.make(roasterAnswer, radiusMeters: roasterRadius.meters),
-                coffeeShops: NearbyStripContent.make(shopAnswer, radiusMeters: shopRadius.meters)
+            let strips = NearbyStripContent.makePair(
+                roasters: roasterAnswer,
+                roasterRadiusMeters: roasterRadius.meters,
+                coffeeShops: shopAnswer,
+                coffeeShopRadiusMeters: shopRadius.meters
             )
+            self?.finish(roasters: strips.roasters, coffeeShops: strips.coffeeShops)
         }
     }
 

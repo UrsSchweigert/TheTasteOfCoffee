@@ -182,7 +182,7 @@ export const IMAGES = {
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
 /** The opacities `Theme.swift` declares, by constant name. */
-export const OPACITY_NAMES = ['marblePlateOpacity'];
+export const OPACITY_NAMES = ['marblePlateOpacity', 'nearbyScrimOpacity'];
 
 /** The numbers of the opacity constants in Theme.swift, `{ name: value }`. */
 export function readOpacities(source = readFileSync(join(THEME_DIR, 'Theme.swift'), 'utf8')) {
@@ -254,6 +254,10 @@ export function imagePairings(sets, opacities = readOpacities()) {
         ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], sets[background][mode], opacities.marblePlateOpacity)),
       });
     }
+    // The nearby tile (M2-T89): cream name and city on the espresso scrim over a photo. The photo is not measured; the
+    // worst case is a pure white pixel under the scrim's weakest end, so any photo passes. The amber bean beside the text
+    // sits on an opaque espresso plate (the pairing of the amber bean badge above).
+    out.push({ label: `Cream on the nearby tile scrim over a white pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], [1, 1, 1], opacities.nearbyScrimOpacity)) });
   }
   return out;
 }
