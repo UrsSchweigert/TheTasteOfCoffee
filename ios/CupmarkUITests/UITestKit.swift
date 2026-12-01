@@ -308,7 +308,7 @@ enum UITestKit {
                 return candidate
             }
         }
-        let behind: Set<String> = ["rating-delete", "brew-list-delete"]
+        let behind: Set<String> = ["rating-delete", "brew-list-delete", "note-editor-delete"]
         let matches = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
         if let last = matches.last(where: { $0.exists && $0.isHittable && !behind.contains($0.identifier) }) {
             return last

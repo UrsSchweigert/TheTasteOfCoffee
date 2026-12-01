@@ -667,6 +667,7 @@ enum L10n {
     static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
     static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }
     static var nearbyTileHint: LocalizedStringKey { "nearby.tile.hint" }
+    static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
     static var settingsNearbyHeader: LocalizedStringKey { "settings.nearby.header" }

@@ -10592,13 +10592,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet den Ort."
+            "value" : "Öffnet den Ort in Apple Karten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the place."
+            "value" : "Opens the place in Apple Maps."
           }
         }
       }
@@ -10844,7 +10844,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notizen hinzufügen oder ändern erfordert ein Abo."
+            "value" : "Zum Hinzufügen oder Ändern von Notizen brauchst du ein Abo."
           }
         },
         "en" : {
@@ -11144,19 +11144,19 @@
       }
     },
     "note.too_long %@" : {
-      "comment" : "Shown under the counter when the text is over the limit; %@ is how many characters too many.",
+      "comment" : "Shown under the counter when the text is over the limit; %@ is by how many characters. Worded so that one and many read the same (no plural form).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Zeichen zu viel. Kürze die Notiz, um sie zu speichern."
+            "value" : "Um %@ über dem Limit. Kürze die Notiz, um sie zu speichern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ characters too many. Shorten the note to save it."
+            "value" : "Over the limit by %@. Shorten the note to save it."
           }
         }
       }
@@ -11186,13 +11186,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Notizen bleiben auf diesem iPhone, folgen dem Geräte-Backup und werden nirgendwohin gesendet."
+            "value" : "Deine Notizen bleiben auf diesem iPhone, sind in deinem Geräte-Backup enthalten und werden nirgendwohin gesendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your notes stay on this iPhone, follow the device backup and are never sent anywhere."
+            "value" : "Your notes stay on this iPhone, are included in your device backup and are never sent anywhere."
           }
         }
       }
@@ -11247,6 +11247,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "nearby.tile.hint_sheet" : {
+      "comment" : "VoiceOver hint of a nearby tile whose tap opens the place sheet with the user's private note (M4-T20).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Ort mit deiner Notiz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the place with your note."
           }
         }
       }

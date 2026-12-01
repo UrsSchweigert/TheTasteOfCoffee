@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -158,14 +159,17 @@ struct NearbyTiles: View {
     /// row; one without opens Apple Maps as before.
     @State private var selected: NearbyPlace?
     @Environment(\.noteStore) private var noteStore
+    @Environment(\.entitlementProvider) private var entitlementProvider
+    /// The ids of the places whose tap opens the sheet, not Apple Maps (`PlaceNoteSubject.opensSheet`).
+    @State private var sheetPlaces: Set<String> = []
 
     var body: some View {
         let width = min(scaledWidth, 240)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(places) { place in
-                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest) {
-                        if noteStore != nil, PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier) != nil {
+                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest, opensSheet: sheetPlaces.contains(place.id)) {
+                        if sheetPlaces.contains(place.id), noteStore != nil {
                             selected = place
                         } else {
                             NearbyMaps.open(place)
@@ -184,6 +188,19 @@ struct NearbyTiles: View {
                 }
             }
         }
+        .task(id: places) {
+            await updateSheetPlaces()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                await updateSheetPlaces()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
+            Task {
+                await updateSheetPlaces()
+            }
+        }
         .sheet(item: $selected) { place in
             if let store = noteStore {
                 PlaceSheet(place: place, store: store)
@@ -195,12 +212,39 @@ struct NearbyTiles: View {
 /// One place as a card (M2-T89): the amber bean, the name and the city, on one of 50 roast photos chosen from the name,
 /// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
+extension NearbyTiles {
+    /// Works out which tiles open the sheet: the user may write notes, or the place already has a note.
+    @MainActor
+    fileprivate func updateSheetPlaces() async {
+        var entitlement = Entitlement.free
+        if let entitlementProvider {
+            entitlement = await entitlementProvider.current()
+        }
+        var result: Set<String> = []
+        for place in places {
+            guard let subject = PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier), let noteStore else {
+                continue
+            }
+            let note = try? noteStore.privateNote(for: subject, entitlement: entitlement)
+            let hasNote = note != nil
+            if PlaceNoteSubject.opensSheet(mapItemIdentifier: place.mapItemIdentifier, entitlement: entitlement, hasNote: hasNote) {
+                result.insert(place.id)
+            }
+        }
+        if result != sheetPlaces {
+            sheetPlaces = result
+        }
+    }
+}
+
 struct NearbyTile: View {
     let place: NearbyPlace
     let width: CGFloat
     let locale: Locale
     /// The height of the tallest tile of the strip, 0 until it is measured (M2-T99).
     var equalHeight: CGFloat = 0
+    /// The tap opens the place sheet (a note to write or read), not Apple Maps (M4-T20): the hint says which.
+    var opensSheet = false
     /// What a tap does: opens the place's sheet, or Apple Maps (M4-T20).
     let open: @MainActor () -> Void
     @ScaledMetric(relativeTo: .footnote) private var beanSide: CGFloat = 28
@@ -254,7 +298,7 @@ struct NearbyTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(verbatim: NearbyRules.accessibilityLabel(place, locale: locale)))
-        .accessibilityHint(Text(L10n.nearbyTileHint))
+        .accessibilityHint(Text(opensSheet ? L10n.nearbyTileHintSheet : L10n.nearbyTileHint))
         .accessibilityIdentifier("nearby-tile")
     }
 }

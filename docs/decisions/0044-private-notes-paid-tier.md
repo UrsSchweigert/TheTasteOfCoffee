@@ -34,3 +34,11 @@ After the feedback exception (ADR 0043) the owner asked for a paid-tier feature:
 - **Entitlement.** The store's add and edit ask "can add or edit paid content", read and delete ask "can read or delete what exists" (ADR 0046); the caller passes the entitlement it has.
 - **Removal.** Every path that removes a brew or a recipe from the device (the user's delete, also while it waits as `pendingDelete`, and every removal by sync) removes its note in the same save. A place note stays until the user deletes it. Sign-out keeps the notes; account deletion and "Remove Data of Other Accounts" delete the store file with them.
 - **Entitlement cache.** Every sign-out and account deletion's cleanup forget the cached entitlement (M4-T18 left it unwired).
+
+## Addendum M4-T20: the editor, the rows and the place sheet (lead, ADR 0014)
+
+- **Editor.** One sheet with the only `TextEditor` of the feature, a visible counter, Save, and Delete behind a confirmation. A text over 2,000 characters is not cut: Save stays off and the counter says by how much. A blank text is never saved; the user deletes instead.
+- **Entitlement on the device.** The entitlement reaches the rows through the app's environment, fed by the pull's own `GET /profile` (no second request) and, for a new user whose profile does not exist at the first pull, by one read after onboarding saved it. The rows follow every change of the cached value.
+- **Place sheet (changes M2-T73b's tap, owner-specified: "a tap opens the place in Apple Maps, no separate screen").** The place screen the notes need did not exist. A nearby tile now opens a small sheet (name, city, "Open in Apple Maps", the note row) only where the sheet has a purpose: the place has a `MKMapItem` identifier (iOS 18 and later) and the user either may write notes (trial, subscribed) or already has a note for the place. In every other case (free or expired without a note, iOS 17, no identifier) the tap opens Apple Maps directly, as before, and the tile's VoiceOver hint says which of the two the tap does. The owner should confirm the sheet on a device (a device-check item).
+- **Settings.** One sentence: the notes stay on this iPhone, are included in the device backup and are never sent anywhere.
+

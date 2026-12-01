@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// What one pull did (M2-T17). Holds counts only, never a value or an id.
+/// What one pull did (M2-T17). Holds counts only, never a value or an id (and, since M4-T20, the paid state).
 struct PullReport: Equatable, Sendable {
     /// Server items with no local item, now stored (shelf entries, brews, recipes, the profile).
     var inserted = 0
@@ -20,6 +20,9 @@ struct PullReport: Equatable, Sendable {
     var unresolvedItems = 0
     /// False when `GET /profile` answered 404: there is no profile yet.
     var profileFound = false
+    /// The entitlement of the profile the pull read (M4-T20), so the device needs no second `GET /profile`; nil
+    /// when there was no profile or it did not decode. The paid state, not a value of the user's content.
+    var entitlement: Entitlement?
 
     /// Everything the pull left out. A later screen shows a note when this is above 0.
     var skippedItems: Int { undecodableItems + unresolvedItems }
@@ -423,6 +426,7 @@ final class Puller {
         // profile stays as it is.
         report.profileFound = fetched.profileFound
         if let server = fetched.profile {
+            report.entitlement = Entitlement(server.entitlement)
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1

@@ -71,8 +71,10 @@ final class NoteEditorUITests: XCTestCase {
             app.buttons["note-editor-keyboard-done"].tap()
         }
         app.buttons["note-editor-delete"].tap()
-        let confirm = app.buttons["note-editor-delete-confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "deleting asks for a confirmation")
+        guard let confirm = UITestKit.confirmationButton("Delete Note", confirmIdentifier: "note-editor-delete-confirm", in: app) else {
+            XCTFail("deleting asks for a confirmation")
+            return
+        }
         confirm.tap()
         XCTAssertTrue(element("note-add", in: app).waitForExistence(timeout: 10), "the note is gone and the row offers \"Add a note\" again")
         XCTAssertFalse(element("note-row", in: app).exists)
@@ -93,10 +95,13 @@ final class NoteEditorUITests: XCTestCase {
             app.buttons["note-editor-keyboard-done"].tap()
         }
         app.buttons["note-editor-delete"].tap()
-        XCTAssertTrue(app.buttons["note-editor-delete-confirm"].waitForExistence(timeout: 10))
-        // The dialog's own Cancel button.
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertFalse(app.buttons["note-editor-delete-confirm"].waitForExistence(timeout: 2))
+        guard let cancel = UITestKit.confirmationButton("Cancel", in: app) else {
+            XCTFail("deleting asks for a confirmation")
+            return
+        }
+        // The dialog's own Cancel button, not the editor's (`note-editor-cancel`).
+        cancel.tap()
+        XCTAssertTrue(app.buttons["note-editor-cancel"].waitForExistence(timeout: 10), "the editor is still open")
         app.buttons["note-editor-cancel"].tap()
         XCTAssertEqual(reach("note-row", in: app).value as? String, "Keep me")
     }
@@ -110,5 +115,19 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")
             app.terminate()
         }
+    }
+
+    /// A nearby tile with an identifier opens the place sheet with the note row when the user may write notes
+    /// (a trial here); the fixture places have identifiers.
+    @MainActor
+    func testATileOpensThePlaceSheetWithTheNoteRowForATrialUser() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", entitlementArgument, "trial"])
+        let tile = app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", "Fixture Roastery A")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the tile did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(tile, in: app), "the tile is not in reach")
+        tile.tap()
+        XCTAssertTrue(element("place-sheet", in: app).waitForExistence(timeout: 10), "the place sheet did not open")
+        XCTAssertTrue(app.buttons["place-open-maps"].exists)
+        XCTAssertTrue(element("note-add", in: app).waitForExistence(timeout: 10), "the note row is on the sheet")
     }
 }

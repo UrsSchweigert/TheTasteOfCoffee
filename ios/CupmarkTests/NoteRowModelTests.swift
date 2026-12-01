@@ -159,3 +159,64 @@ final class NoteRowModelTests: XCTestCase {
         XCTAssertEqual(try store.allPrivateNotes(entitlement: entitlement(.free)).map(\.subjectKey), ["I6FD7682FD36BB3BE"])
     }
 }
+
+// MARK: - The entitlement arriving later, and the place tile's choice (M4-T20 review)
+
+@MainActor
+final class NoteEntitlementArrivalTests: XCTestCase {
+    private var suiteName = ""
+    private var defaults = UserDefaults.standard
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "cupmark-note-entitlement-tests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName) ?? .standard
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    private func makeRecipe(in store: AccountStore) throws -> UUID {
+        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
+        try store.addRecipe(recipe, syncState: .pendingCreate)
+        return recipe.localID
+    }
+
+    /// A new user: the first read is free (no profile yet), then the pull or the refresh after onboarding
+    /// brings the trial, and the same row becomes writable without a new model.
+    func testARowBecomesWritableWhenTheTrialArrivesInTheCache() async throws {
+        let store = try AccountStore.inMemory()
+        let model = NoteRowModel(store: store, subject: .recipe(try makeRecipe(in: store)))
+        let provider = ServerEntitlementProvider(account: AccountID(subject: "note-arrival-subject"), defaults: defaults, fetchProfile: {
+            throw APIError.notFound
+        })
+        provider.record(.free)
+        await model.reload(using: provider)
+        XCTAssertFalse(model.actions.canWrite)
+        XCTAssertFalse(model.save("Too early"))
+
+        let changed = expectation(forNotification: ServerEntitlementProvider.didChangeNotification, object: nil)
+        provider.record(Entitlement(state: .trial))
+        await fulfillment(of: [changed], timeout: 5)
+        await model.reload(using: provider)
+        XCTAssertTrue(model.actions.canWrite)
+        XCTAssertTrue(model.save("Now it works"))
+        XCTAssertEqual(model.text, "Now it works")
+    }
+
+    func testAPlaceTileOpensTheSheetOnlyWhereItHasAPurpose() {
+        let id = "I6FD7682FD36BB3BE"
+        for state in [API.EntitlementState.trial, .subscribed] {
+            XCTAssertTrue(PlaceNoteSubject.opensSheet(mapItemIdentifier: id, entitlement: Entitlement(state: state), hasNote: false), "\(state)")
+        }
+        for state in [API.EntitlementState.free, .expired] {
+            XCTAssertFalse(PlaceNoteSubject.opensSheet(mapItemIdentifier: id, entitlement: Entitlement(state: state), hasNote: false), "Apple Maps directly: \(state)")
+            XCTAssertTrue(PlaceNoteSubject.opensSheet(mapItemIdentifier: id, entitlement: Entitlement(state: state), hasNote: true), "a note to read or delete: \(state)")
+        }
+        // No identifier (iOS 17) or one that is not identifier-shaped: always Apple Maps.
+        XCTAssertFalse(PlaceNoteSubject.opensSheet(mapItemIdentifier: nil, entitlement: Entitlement(state: .trial), hasNote: true))
+        XCTAssertFalse(PlaceNoteSubject.opensSheet(mapItemIdentifier: "Cafe Central", entitlement: Entitlement(state: .trial), hasNote: false))
+    }
+}

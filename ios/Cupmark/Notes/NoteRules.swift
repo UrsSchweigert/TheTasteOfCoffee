@@ -61,3 +61,16 @@ enum PlaceNoteSubject {
         return .place(identifier)
     }
 }
+
+extension PlaceNoteSubject {
+    /// Whether a nearby tile opens the place sheet (M4-T20, owner-specified tap: Apple Maps). The sheet exists for
+    /// the note, so it opens only when the place has an identifier and the user may write notes or already has a
+    /// note for the place (to read or delete it). Otherwise (free or expired without a note, iOS 17, no
+    /// identifier) the tap opens Apple Maps directly, as before.
+    static func opensSheet(mapItemIdentifier: String?, entitlement: Entitlement, hasNote: Bool) -> Bool {
+        guard subject(forMapItemIdentifier: mapItemIdentifier) != nil else {
+            return false
+        }
+        return entitlement.canAddOrEditPaidContent() || hasNote
+    }
+}

@@ -134,6 +134,7 @@ struct NoteEditor: View {
     /// The one `TextEditor` of the notes feature.
     private var editor: some View {
         TextEditor(text: $draft.text)
+            .privacySensitive()
             .focused($isFocused)
             .font(.body)
             .foregroundStyle(Theme.textPrimary)
@@ -176,6 +177,7 @@ struct NoteEditor: View {
     /// The note as plain text, for an entitlement that may read and delete but not edit.
     private var readOnlyText: some View {
         Text(verbatim: storedText)
+            .privacySensitive()
             .font(.body)
             .foregroundStyle(Theme.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)

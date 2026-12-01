@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// The note row of a recipe, a brew or a place (M4-T20, ADR 0044): a section with one card that
@@ -37,7 +38,7 @@ struct NoteRowCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.hasLoaded {
+            if model.hasLoaded, model.failure != .loadFailed {
                 content
             }
             if model.failure == .loadFailed {
@@ -54,6 +55,12 @@ struct NoteRowCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             model.reloadStored()
+        }
+        // The entitlement was read again (a pull, a refresh after onboarding, a sign-out): the row follows it.
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                await model.reload(using: provider)
+            }
         }
         .sheet(isPresented: $isEditing) {
             NoteEditor(model: model)
@@ -72,6 +79,7 @@ struct NoteRowCard: View {
                     .font(.body)
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(4)
+                    .privacySensitive()
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .minimumTapTarget()
