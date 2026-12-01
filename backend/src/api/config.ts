@@ -33,6 +33,12 @@
 // - PLACEMENT_DAILY_CAP: placement events per user and UTC day, default 100
 //   (placementCapFromEnv in placement-events.ts; a bad value makes POST
 //   /placement_events 503).
+// - APPLE_ENVIRONMENTS: the App Store environments the stage accepts, `Sandbox` or
+//   `Sandbox,Production` (environmentsFromEnv in subscription.ts; default Sandbox only;
+//   a bad value makes both subscription routes 503). SUBSCRIPTION_PRODUCTS: Apple product
+//   id to plan, `<product id>=explore_annual,<product id>=explore_monthly` (productsFromEnv;
+//   default the placeholder ids until the owner creates the products, M4-T30; a bad value
+//   makes both routes 503). Plain configuration, no secret.
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
@@ -51,6 +57,8 @@ export const ENV = {
   userPoolId: 'USER_POOL_ID',
   feedbackDailyLimit: 'FEEDBACK_DAILY_LIMIT',
   placementDailyCap: 'PLACEMENT_DAILY_CAP',
+  appleEnvironments: 'APPLE_ENVIRONMENTS',
+  subscriptionProducts: 'SUBSCRIPTION_PRODUCTS',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */

@@ -349,7 +349,9 @@ function state(store: FakeStore): string {
 
 describe('the tombstone guard: every write of a deleted account is 401, and nothing is written', () => {
   it('covers every route that writes, and only DELETE /account is exempt', () => {
-    const writes = ROUTES.filter((route) => route.method !== 'GET' || route.operation === 'lookupOpenFoodFacts').map((route) => route.operation);
+    // postSubscriptionTransaction writes through SubscriptionRepository, with the same tombstone check as its last
+    // transaction item; test/api/subscription.test.ts pins its 401.
+    const writes = ROUTES.filter((route) => (route.method !== 'GET' || route.operation === 'lookupOpenFoodFacts') && route.operation !== 'postSubscriptionTransaction').map((route) => route.operation);
     expect([...writes, 'putProfile'].filter((op, i, all) => all.indexOf(op) === i).sort()).toEqual([...WRITE_CASES.map((c) => c.operation), 'deleteAccount'].sort());
   });
 

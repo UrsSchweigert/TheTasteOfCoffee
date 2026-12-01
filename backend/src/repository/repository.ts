@@ -108,6 +108,7 @@ import {
   pendingLabelPhotoKey,
   brewRefKey,
   brewSortKey,
+  appleOwnerKey,
   feedbackDailyKey,
   feedbackKey,
   placementCapKey,
@@ -117,6 +118,7 @@ import {
   parseRecipeSortKey,
   parseReviewQueueSortKey,
   parseShelfSortKey,
+  parseUserAppleTransactionSortKey,
   profileKey,
   recipeKey,
   reviewQueueKey,
@@ -1768,6 +1770,27 @@ export class Repository {
       if (!parsed.success || parsed.data.pk !== pk) throw new CorruptItemError('stored item is outside the expected partition');
       return { pk: parsed.data.pk, sk: parsed.data.sk };
     });
+    // The Apple owner items live outside the partition (M4-T10): they go first, while the
+    // caller's side (`APPLE_TX#`) still names them, so a retry finds them. Each delete is
+    // conditional on the item naming this user.
+    for (const { sk } of keys) {
+      const originalId = parseUserAppleTransactionSortKey(sk);
+      if (originalId === undefined) continue;
+      try {
+        await this.#client.send(
+          new DeleteCommand({
+            TableName: this.#table,
+            Key: appleOwnerKey(originalId),
+            ConditionExpression: '#owner = :owner',
+            ExpressionAttributeNames: { '#owner': 'sub' },
+            ExpressionAttributeValues: { ':owner': user.value },
+          }),
+        );
+      } catch (error) {
+        // Not there, or owned by another account: nothing of this user's to remove.
+        if (!(error instanceof ConditionalCheckFailedException)) throw error;
+      }
+    }
     const pages: Key[][] = [];
     for (let index = 0; index < keys.length; index += BATCH_WRITE_SIZE) pages.push(keys.slice(index, index + BATCH_WRITE_SIZE));
     let next = 0;
