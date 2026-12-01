@@ -262,13 +262,22 @@ export interface AccountPhotos {
   readonly pendingPhotoIds: readonly string[];
 }
 
-/** Every exported item of a caller (GET /export), each kind sorted by ascending id. */
+/** One of the caller's own feedback messages as the export needs it (the app version is not exported). */
+export interface ExportFeedback {
+  readonly createdAt: string;
+  readonly topic: string;
+  readonly satisfaction?: number;
+  readonly message: string;
+}
+
+/** Every exported item of a caller (GET /export), each kind sorted by ascending id (feedback by ascending creation time, then storage order). */
 export interface ExportItems {
   readonly profile?: Profile;
   readonly shelfEntries: readonly ShelfEntry[];
   readonly brews: readonly Brew[];
   readonly recipes: readonly Recipe[];
   readonly labelPhotos: readonly LabelPhoto[];
+  readonly feedback: readonly ExportFeedback[];
 }
 
 /** Completed label photos per user and bean (docs/04 F1 step 4; ADR 0016). */
@@ -345,6 +354,21 @@ const OpenFoodFactsCacheItem = z.discriminatedUnion('result', [
 ]);
 const PendingLabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string(), expires_at: EpochSeconds });
 const LabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string() });
+/**
+ * A stored feedback message (M4-T14); read only by the caller's own export
+ * (M4-T15). Loose on purpose: the contract's strictness (topic ids, message
+ * rules) applies when a message is written. A later vocabulary version that
+ * drops a topic, or a tighter message rule, must not make the whole export
+ * fail, so only the shape and types are checked here.
+ */
+const FeedbackItem = KeyAttributes.extend({
+  feedbackId: IdSchema,
+  topic: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  satisfaction: z.number().int().optional(),
+  message: z.string(),
+  createdAt: z.string(),
+  expires_at: EpochSeconds,
+});
 const LabelPhotoCountItem = KeyAttributes.extend({ beanId: IdSchema, photos: z.number().int().nonnegative() });
 const PlacementRegistryItem = KeyAttributes.extend({ placementIds: z.array(PlacementIdSchema) });
 const LastKey = z.object({ pk: z.string(), sk: z.string(), gsi1sk: z.string().optional() });
@@ -1570,7 +1594,8 @@ export class Repository {
         if (!isSortKey(sk)) throw new CorruptItemError('stored item does not match its sort key prefix');
         return map(item);
       });
-    const [profile, shelfEntries, brews, recipes, labelPhotos] = await Promise.all([
+    const nowSeconds = epochSeconds(this.#now());
+    const [profile, shelfEntries, brews, recipes, labelPhotos, feedback] = await Promise.all([
       this.getProfile(user),
       of(PREFIX.shelf, (sk) => parseShelfSortKey(sk) !== undefined, (item) => {
         const stored = storedItem(ShelfItem, item, pk, 'shelf entry');
@@ -1588,6 +1613,8 @@ export class Repository {
         const stored = storedItem(LabelPhotoItem, item, pk, 'label photo');
         return { photoId: stored.photoId, beanId: stored.beanId };
       }),
+      // An item past its TTL may still be in the table until DynamoDB removes it: it is retention-expired, so not read out.
+      of(PREFIX.feedback, (sk) => IdSchema.safeParse(sk.slice(PREFIX.feedback.length)).success, (item) => storedItem(FeedbackItem, item, pk, 'feedback')),
     ]);
     return {
       ...(profile === undefined ? {} : { profile }),
@@ -1595,6 +1622,16 @@ export class Repository {
       brews: brews.sort(byId((brew) => brew.brew_id)),
       recipes: recipes.sort(byId((recipe) => recipe.recipe_id)),
       labelPhotos: labelPhotos.sort(byId((photo) => photo.photoId)),
+      // Ascending creation time; the feedback id (a ULID) is the storage order for equal times.
+      feedback: feedback
+        .filter((stored) => stored.expires_at > nowSeconds)
+        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.feedbackId < b.feedbackId ? -1 : a.feedbackId > b.feedbackId ? 1 : 0))
+        .map((stored) => ({
+          createdAt: stored.createdAt,
+          topic: stored.topic,
+          ...(stored.satisfaction === undefined ? {} : { satisfaction: stored.satisfaction }),
+          message: stored.message,
+        })),
     };
   }
 

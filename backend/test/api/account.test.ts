@@ -127,6 +127,10 @@ function world(options: { config?: Partial<Record<keyof AccountDeletionConfig, n
   });
 }
 
+const ALICE_FEEDBACK = 'Alice secret wish zq81';
+const BOB_FEEDBACK = 'Bob feedback must stay';
+const feedbackBody = (message: string): Record<string, unknown> => ({ vocabulary_version: 5, topic: 'wish', app_version: '1.0', message });
+
 /** Alice with a bit of everything: profile, shelf, brew, recipe, label photos of three bean states, a pending upload, counters. */
 async function populate(w: World): Promise<void> {
   expect((await w.call('PUT', '/profile', { json: PROFILE })).status).toBe(200);
@@ -152,8 +156,11 @@ async function populate(w: World): Promise<void> {
   s.pendingPhotos.set(id(pendingLabelPhotoKey(ALICE, PHOTO_PENDING)), { beanId: BEAN, expiresAt: 2_000_000_000 });
   w.photos.put(`uploads/${PHOTO_PENDING}.jpg`, 'raw');
   s.lookupCounters.set(id(lookupCounterKey(ALICE, '2026-11-25')), 4);
+  // Two feedback messages (and the daily counter) of Alice: account deletion must remove them (M4-T15).
+  for (const message of [ALICE_FEEDBACK, `${ALICE_FEEDBACK} two`]) expect((await w.call('POST', '/feedback', { json: feedbackBody(message) })).status).toBe(204);
   // Bob, who must be untouched.
   expect((await w.call('POST', '/recipes', { sub: BOB_SUB, json: recipeBody() })).status).toBe(201);
+  expect((await w.call('POST', '/feedback', { sub: BOB_SUB, json: feedbackBody(BOB_FEEDBACK) })).status).toBe(204);
   s.userPhotos.set(id(labelPhotoKey(BOB, PHOTO_BOB)), { beanId: BEAN, createdAt: 'x' });
   s.beanPhotos.set(id(beanLabelPhotoKey(BEAN, PHOTO_BOB)), { createdAt: 'x' });
   w.photos.put(`labels/${PHOTO_BOB}.jpg`, 'bob');
@@ -417,6 +424,12 @@ describe('DELETE /account', () => {
     const tombstone = w.store.tombstones.get(userPk(ALICE));
     expect(tombstone?.expiresAt).toBe(Math.floor(w.store.now.getTime() / 1000) + TOMBSTONE_TTL_SECONDS);
     expect(TOMBSTONE_TTL_SECONDS).toBe(7200);
+    // Her feedback items and its daily counter are gone; Bob's feedback stays (M4-T15).
+    expect([...w.store.feedbackItems.values()].map((item) => item.message)).toEqual([BOB_FEEDBACK]);
+    expect([...w.store.feedbackCounters.keys()].every((key) => key.startsWith(`${userPk(BOB)}|`))).toBe(true);
+    expect(w.store.feedbackCounters.size).toBe(1);
+    // The deletion log holds no message.
+    expect(JSON.stringify(entries) + w.log.keys().map((key) => w.log.objects.get(key)?.map((v) => v.body).join('')).join('')).not.toContain('secret wish');
     // Bob is untouched.
     expect(w.store.partitionIsEmpty(BOB)).toBe(false);
     expect((await w.call('GET', '/recipes', { sub: BOB_SUB })).body).toMatchObject({ items: [{}] });
@@ -498,6 +511,10 @@ describe('DELETE /account', () => {
       // The photo ids survive a first attempt that already deleted the user-side items: they are on the tombstone.
       expect(entries[0]?.photo_ids).toEqual([PHOTO_UNVERIFIED, PHOTO_REJECTED, PHOTO_PENDING].sort());
       expect(w.pool.users.has(USERNAME)).toBe(false);
+      // The feedback of the user is gone after the retry, Bob's is not, and no log entry holds a message (M4-T15).
+      expect([...w.store.feedbackItems.values()].map((item) => item.message)).toEqual([BOB_FEEDBACK]);
+      expect(w.store.feedbackCounters.size).toBe(1);
+      expect(w.log.keys().map((key) => w.log.objects.get(key)?.map((v) => v.body).join('')).join('')).not.toContain(ALICE_FEEDBACK);
     });
 
     it('a photo recorded by the first attempt is deleted in full on retry even if its bean was verified in between', async () => {
@@ -599,6 +616,8 @@ describe('DELETE /account', () => {
     await w.call('PUT', '/profile', { json: PROFILE });
     const text = JSON.stringify(w.logs);
     for (const leaked of [
+      ALICE_FEEDBACK,
+      BOB_FEEDBACK,
       ALICE_SUB,
       BOB_SUB,
       USERNAME,

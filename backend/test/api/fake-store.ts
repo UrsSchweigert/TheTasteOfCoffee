@@ -538,8 +538,18 @@ export class FakeStore implements ApiStore {
         brews: sorted([...p.brews.values()], (brew) => brew.brew_id),
         recipes: sorted([...p.recipes.values()], (recipe) => recipe.recipe_id),
         labelPhotos: sorted(this.#userPhotosOf(user), (photo) => photo.photoId),
+        feedback: this.#feedbackOf(user),
       }),
     );
+  }
+
+  /** The caller's own feedback for the export: not past its TTL, ascending creation time, then key (storage order). */
+  #feedbackOf(user: UserId): ExportItems['feedback'] {
+    const prefix = `${userPk(user)}|FEEDBACK#`;
+    return [...this.feedbackItems]
+      .filter(([id, item]) => id.startsWith(prefix) && item.expiresAt > this.#seconds())
+      .sort(([ka, a], [kb, b]) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : ka < kb ? -1 : ka > kb ? 1 : 0))
+      .map(([, item]) => ({ createdAt: item.createdAt, topic: item.topic, ...(item.satisfaction === undefined ? {} : { satisfaction: item.satisfaction }), message: item.message }));
   }
 
   public isAccountDeleted(user: UserId): Promise<boolean> {

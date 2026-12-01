@@ -97,6 +97,7 @@ describe('position on the shelf', () => {
       brews: [],
       recipes: [],
       labelPhotos: [],
+      feedback: [],
     });
     const rows = csv.split('\r\n').filter((l) => l !== '').map((l) => l.split(',').map((c) => c.replace(/^"|"$/g, '')));
     const col = (rows[0] ?? []).indexOf('position');

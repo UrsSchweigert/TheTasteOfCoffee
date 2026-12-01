@@ -149,10 +149,13 @@ describe('POST /feedback', () => {
     const h = harness();
     await h.call('POST', '/feedback', { json: body() });
     for (const method of ['GET', 'PUT', 'DELETE', 'PATCH']) expect((await h.call(method, '/feedback')).status).toBe(404);
-    for (const path of ['/export', '/profile', '/shelf', '/brews', '/recipes']) {
+    // No JSON route returns it, to the author or to anyone else; the author's own CSV export does (M4-T15), nobody else's.
+    for (const path of ['/profile', '/shelf', '/brews', '/recipes']) {
       const response = await h.call('GET', path);
       expect(JSON.stringify(response.result)).not.toContain(SECRET);
     }
+    expect(JSON.stringify((await h.call('GET', '/export')).result)).toContain(SECRET);
+    expect(JSON.stringify((await h.call('GET', '/export', { sub: BOB_SUB })).result)).not.toContain(SECRET);
   });
 });
 
