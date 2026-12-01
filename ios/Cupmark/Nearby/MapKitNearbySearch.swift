@@ -49,7 +49,8 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
                     address: MapKitNearbySearch.addressLine(item.placemark),
                     city: item.placemark.locality ?? "",
                     coordinate: coordinate,
-                    distanceMeters: NearbyRules.distance(from: around, to: coordinate)
+                    distanceMeters: NearbyRules.distance(from: around, to: coordinate),
+                    mapItemIdentifier: MapKitNearbySearch.identifier(of: item)
                 )
             }
         } catch {
@@ -59,6 +60,15 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
             // "Nothing found" is an error of MapKit, and an empty list for the screen.
             return []
         }
+    }
+
+    /// The raw value of the item's `MKMapItem.Identifier`, nothing else of it. The identifier exists from iOS 18;
+    /// before that a place has none and so no private note.
+    private static func identifier(of item: MKMapItem) -> String? {
+        if #available(iOS 18.0, *) {
+            return item.identifier?.rawValue
+        }
+        return nil
     }
 
     /// The failure for an error of the search, or nil when it only means that nothing was found.

@@ -2639,6 +2639,8 @@ const SCREEN_STRUCTS = {
   'Onboarding/OnboardingScreen.swift': ['OnboardingScreen'],
   'Rating/FlavourNoteLists.swift': ['FlavourCategoryList', 'FlavourNoteList'],
   'Rating/RatingScreen.swift': ['RatingScreen'],
+  'Notes/NoteEditor.swift': ['NoteEditor'],
+  'Notes/PlaceSheet.swift': ['PlaceSheet'],
   'RootView.swift': ['RootView'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],

@@ -128,7 +128,9 @@ struct FakeNearbySearch: NearbyPlaceSearching {
             address: "Fixture Street 1",
             city: city,
             coordinate: NearbyCoordinate(latitude: 52.52, longitude: 13.405),
-            distanceMeters: distance
+            distanceMeters: distance,
+            // A raw `MKMapItem.Identifier`-shaped value, so the tile opens its sheet with the note row (M4-T20).
+            mapItemIdentifier: "FIXTURE" + name.filter { character in character.isLetter || character.isNumber }
         )
     }
 }

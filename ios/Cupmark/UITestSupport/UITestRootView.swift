@@ -159,6 +159,7 @@ final class UITestHarness {
                     .environment(auth)
                     .environment(\.apiClient, client)
                     .environment(\.nearbyServices, nearby)
+                    .environment(\.entitlementProvider, launch.entitlementProvider)
                     .environment(sync)
                     .syncHost(sync, auth: auth)
             } else {
@@ -168,6 +169,8 @@ final class UITestHarness {
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
+                    // The fixed entitlement of the launch, so the private notes row is testable (M4-T20).
+                    .environment(\.entitlementProvider, launch.entitlementProvider)
                     // The system photo picker cannot be driven here: a fixture photo stands in (M2-T42b).
                     .environment(\.uiTestBrewPhotoPicker, UITestBrewPhotoPicker())
             } else {

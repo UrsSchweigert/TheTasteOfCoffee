@@ -15,8 +15,72 @@ struct ShelfRoot: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     /// The nearby section's settings, position and search; the real ones unless a UI-test launch set others (M2-T73b).
     @Environment(\.nearbyServices) private var nearbyServices
+    /// A provider a UI-test launch set; without one the real provider of the account is made (M4-T20).
+    @Environment(\.entitlementProvider) private var injectedEntitlement
+    @Environment(\.apiClient) private var apiClient
+
+    /// The real provider of the account, kept across body evaluations (M4-T20).
+    @State private var providers = EntitlementProviderCache()
+    /// The pull found no profile (a new user): once onboarding's profile is saved, the entitlement is read again.
+    @State private var awaitingProfile = false
 
     var body: some View {
+        let provider = entitlementProvider()
+        content
+            .environment(\.entitlementProvider, provider)
+            // The entitlement comes from the pull's `GET /profile` (no second request), so the private notes know
+            // whether they may be added or edited (M4-T20). It follows every completed pull.
+            .task(id: sync?.lastPull) {
+                feed(from: sync?.lastPull)
+            }
+            // A new user: the pull found no profile, onboarding creates it, and its trial starts then. When the
+            // profile is saved, the entitlement is read once with the existing `GET /profile`.
+            .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
+                refreshAfterOnboarding()
+            }
+    }
+
+    /// The real provider, or the one a UI-test launch set; nil without an API client.
+    private func entitlementProvider() -> (any EntitlementProvider)? {
+        if let injectedEntitlement {
+            return injectedEntitlement
+        }
+        return serverProvider()
+    }
+
+    private func serverProvider() -> ServerEntitlementProvider? {
+        guard injectedEntitlement == nil, let apiClient else {
+            return nil
+        }
+        return providers.provider(for: account, client: apiClient)
+    }
+
+    private func feed(from report: PullReport?) {
+        guard let report, let server = serverProvider() else {
+            return
+        }
+        if let entitlement = report.entitlement {
+            server.record(entitlement)
+            awaitingProfile = false
+        } else if !report.profileFound {
+            server.record(.free)
+            awaitingProfile = true
+        }
+    }
+
+    private func refreshAfterOnboarding() {
+        guard awaitingProfile, let server = serverProvider(), let store = sync?.store,
+              let profile = try? store.profile(), profile.syncState == .synced else {
+            return
+        }
+        awaitingProfile = false
+        Task {
+            _ = await server.refresh()
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let sync {
             // `account` is observed; the store is set in the same step as it (SyncHost.switchTo).
             if sync.account == account {
@@ -24,6 +88,7 @@ struct ShelfRoot: View {
                     // Onboarding first while the account has no profile (M2-T29).
                     OnboardingGate(store: store, sync: sync) {
                         ShelfScreen(store: store, vocabulary: vocabulary, language: language, nearby: nearbyServices)
+                            .environment(\.noteStore, store)
                     }
                     .id(ObjectIdentifier(store))
                 } else {
@@ -572,5 +637,22 @@ struct ShelfScreen: View {
             askedForConfirmation = true
             isConfirmingBeans = true
         }
+    }
+}
+
+/// Keeps one `ServerEntitlementProvider` for the account while the shelf is on screen (M4-T20).
+@MainActor
+final class EntitlementProviderCache {
+    private var account: AccountID?
+    private var provider: ServerEntitlementProvider?
+
+    func provider(for account: AccountID, client: APIClient) -> ServerEntitlementProvider {
+        if let provider, self.account == account {
+            return provider
+        }
+        let made = ServerEntitlementProvider(account: account, client: client)
+        self.account = account
+        provider = made
+        return made
     }
 }

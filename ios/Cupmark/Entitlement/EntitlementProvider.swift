@@ -44,6 +44,10 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
     /// The defaults key of the cached answer.
     static let cacheKey = "entitlementCache"
 
+    /// Posted (on any thread) whenever the cached answer is written or forgotten, so a screen that shows what
+    /// the entitlement allows, such as a private note row, reads it again (M4-T20).
+    static let didChangeNotification = Notification.Name("app.cupmark.ServerEntitlementProvider.didChange")
+
     /// What is kept: the account, the answer and when it was fetched.
     struct Cached: Codable, Equatable, Sendable {
         var account: String
@@ -86,10 +90,18 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
             profile = try await fetchProfile()
         } catch APIError.notFound {
             // No profile yet (onboarding): no trial clock, so free (ADR 0046, point 1).
+            if Task.isCancelled {
+                return cachedNow()
+            }
             store(.free)
             return .free
         } catch {
             // Offline, signed out, throttled, cancelled or a broken answer: the cache decides.
+            return cachedNow()
+        }
+        // A sign-out or an account deletion cancels the task and forgets the cache; a late answer must not write
+        // it back (M4-T20).
+        if Task.isCancelled {
             return cachedNow()
         }
         record(profile)
@@ -102,9 +114,16 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
         store(Entitlement(profile.entitlement))
     }
 
+    /// Keeps an entitlement read elsewhere, as the pull's `GET /profile` gives it (M4-T20), so the pull needs no
+    /// second request.
+    func record(_ entitlement: Entitlement) {
+        store(entitlement)
+    }
+
     /// Forgets the cached answer (sign-out of this account, account deletion).
     func forget() {
         ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
+        NotificationCenter.default.post(name: ServerEntitlementProvider.didChangeNotification, object: nil)
     }
 
     /// Forgets the cached answer of whichever account it belongs to, without a provider: called
@@ -133,6 +152,7 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
             return
         }
         defaults.set(data, forKey: ServerEntitlementProvider.cacheKey)
+        NotificationCenter.default.post(name: ServerEntitlementProvider.didChangeNotification, object: nil)
     }
 
     /// The cached answer on today's UTC date, or `free` without one. "Today" is never before

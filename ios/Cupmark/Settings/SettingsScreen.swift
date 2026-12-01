@@ -53,6 +53,7 @@ struct SettingsScreen: View {
             privacySection
             nearbySection
             brewPhotoBackupSection
+            notesSection
             exportSection
             localDataSection
             accountSection
@@ -138,6 +139,18 @@ struct SettingsScreen: View {
         } footer: {
             Text(L10n.settingsConsentFooter)
                 .sectionNotePlate()
+        }
+        .cardRow()
+    }
+
+    /// Where private notes live (M4-T20, ADR 0044): one sentence, no control.
+    private var notesSection: some View {
+        Section {
+            Text(L10n.settingsNotesFooter)
+                .secondaryText()
+                .accessibilityIdentifier("settings-notes-note")
+        } header: {
+            ThemeBeanFormHeader(title: L10n.settingsNotesHeader)
         }
         .cardRow()
     }
