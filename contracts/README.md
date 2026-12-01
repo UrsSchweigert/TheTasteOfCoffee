@@ -235,6 +235,7 @@ The columns are derived from the component schemas named in `CSV_EXPORT` (`Profi
 - An array of vocabulary ids is one column, with its ids joined by `;`.
 - The wrapper objects `values`, `parameters`, `rating` and `consent` add their fields with no prefix.
 - An object tagged `x-vocabulary-keys` (`scores`, `intensities`) adds its fields as `<property>_<key>`.
+- An object named in `CSV_EXPORT.prefixed` (only `attribute_overrides`, ADR 0052) also adds its fields as `<property>_<field>` (`attribute_overrides_process`), so an override is never mistaken for the bean's own value. The backend's `flatten` already prefixes every object that is not a wrapper.
 - Any other nested object fails until `CSV_EXPORT` says how to flatten it.
 
 So a new field on a brew, a new criterion or a new intensity dimension fails the lint until the header gains its column. The column order is chosen by hand. Changing the header is an API change and needs a version bump.
@@ -288,6 +289,16 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - Numbers are decimals with `minimum` and `maximum` and no `multipleOf` (rounding to one decimal is the server's, and 0.1 is not exact in binary; ADR 0004): means 1 to 10, spread 0 to 5, share 0 to 1 (of the counted votes, ADR 0035 weights: buy-again, and per intensity level). Intensities are level shares, not means: the vocabulary has no numeric scale for levels, and the stored data holds weighted counts per level.
 - `findAggregateCounters` (part of `checkOpenApi`) fails any schema property named `sum`, `count`, `weighted_count`, `sum_squares`, `sum_of_squares`, `weighted_sum`, `cups`, `brews` or ending in `_count`. The rater count is `raters`, so it passes by name.
 - Until the handlers exist the routes are contract only: `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` and `CONTRACT_ONLY` in `infra/test/api.test.ts` list them until M4-T11 and M4-T12 (backend) and M4-T17 (infra).
+
+### Per-bag attribute override (M2-T102, ADR 0052; API 0.14.0)
+
+- `ShelfEntryInput.attribute_overrides` is optional and is the existing `BeanAttributes` (`process`, `roast_level`, `origin`, `species`, `variety`; vocabulary ids only, `additionalProperties: false`). It comes back in `ShelfEntry.values`, so `GET /shelf`, `GET /shelf/{shelf_entry_id}` and the answers of `POST` and `PUT` carry it, and the CSV export has the five columns `attribute_overrides_<field>` after `position`.
+- Absent means no override. A present attribute replaces the bean's value for this bag only; an absent one falls back to the bean (operator first, then picked). The shared bean is never changed. Clearing one means leaving its key out; there is no "unset".
+- Origin, species and variety need `vocabulary_version` 2 or later, as for `POST /beans` (the server checks it; M2-T103).
+- It is the owner's own data: never shown to another user and never read by the nightly rebuild, so no aggregate and no 5-rater rule is touched (invariant 4).
+- `PUT /shelf/{shelf_entry_id}` is a full replace (ADR 0025): a client must always send the current override, and a `PUT` without it clears it.
+- Additive and backward compatible: an older client neither sends nor reads it. The version is 0.14.0, not the 0.13.0 the task first named, because M4-T6 had already taken 0.13.0. No vocabulary change.
+- Tests: `contracts/test/openapi.test.mjs` (a valid override passes, an unknown key and a free string fail, the export prefix). The lint applies unchanged.
 
 ### Shapes
 

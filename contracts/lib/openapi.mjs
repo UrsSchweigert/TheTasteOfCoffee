@@ -1285,11 +1285,15 @@ export const CSV_EXPORT = {
     label_photo: { columns: ['photo_id', 'bean_id'] },
   },
   wrappers: ['values', 'parameters', 'rating', 'consent'],
+  // Nested objects whose fields take the object's name as a prefix although
+  // their keys are not a vocabulary list: the per-bag attribute override
+  // (ADR 0052) gives `attribute_overrides_process` and so on.
+  prefixed: ['attribute_overrides'],
 };
 const CSV_NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 /** The columns one component schema flattens to, in schema order. */
-export function csvColumnsOf(doc, schemaName, wrappers = CSV_EXPORT.wrappers) {
+export function csvColumnsOf(doc, schemaName, wrappers = CSV_EXPORT.wrappers, prefixed = CSV_EXPORT.prefixed) {
   const columns = [];
   const problems = [];
   const deref = (node) => {
@@ -1308,8 +1312,8 @@ export function csvColumnsOf(doc, schemaName, wrappers = CSV_EXPORT.wrappers) {
       const at = `${where}.${name}`;
       if (isMap(target) && target.type === 'object') {
         if (wrappers.includes(name)) walk(target, prefix, at);
-        else if (typeof target['x-vocabulary-keys'] === 'string') walk(target, `${prefix}${name}_`, at);
-        else problems.push(`${at}: nested object is neither a CSV wrapper (${wrappers.join(', ')}) nor keyed by x-vocabulary-keys`);
+        else if (typeof target['x-vocabulary-keys'] === 'string' || prefixed.includes(name)) walk(target, `${prefix}${name}_`, at);
+        else problems.push(`${at}: nested object is neither a CSV wrapper (${wrappers.join(', ')}), nor prefixed (${prefixed.join(', ')}), nor keyed by x-vocabulary-keys`);
         continue;
       }
       if (isMap(target) && target.type === 'array') {
@@ -1330,7 +1334,7 @@ export function csvExportColumns(doc, exportSpec = CSV_EXPORT) {
   const byType = {};
   const problems = [];
   for (const [type, source] of Object.entries(exportSpec.itemTypes)) {
-    const found = source.schema ? csvColumnsOf(doc, source.schema, exportSpec.wrappers) : { columns: [...source.columns], problems: [] };
+    const found = source.schema ? csvColumnsOf(doc, source.schema, exportSpec.wrappers, exportSpec.prefixed ?? []) : { columns: [...source.columns], problems: [] };
     problems.push(...found.problems.map((p) => `CSV item type ${type}: ${p}`));
     const columns = [CSV_ITEM_TYPE_COLUMN, ...found.columns];
     const duplicates = columns.filter((c, i) => columns.indexOf(c) !== i);

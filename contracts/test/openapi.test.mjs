@@ -274,7 +274,9 @@ test('openapi.yaml: the export returns CSV only', () => {
 // deliberate edit of the contract, the description and this test.
 const EXPORT_COLUMNS = [
   'item_type', 'locale', 'contribute_to_aggregates', 'shelf_entry_id', 'vocabulary_version', 'bean_id',
-  'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position', 'brew_id', 'brewed_at',
+  'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position',
+  'attribute_overrides_process', 'attribute_overrides_roast_level', 'attribute_overrides_origin', 'attribute_overrides_species', 'attribute_overrides_variety',
+  'brew_id', 'brewed_at',
   'method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk',
   'scores_aroma', 'scores_flavour', 'scores_aftertaste', 'scores_acidity', 'scores_body', 'scores_sweetness', 'scores_balance', 'scores_overall',
   'intensities_acidity', 'intensities_body', 'intensities_bitterness', 'flavour_notes', 'buy_again', 'recipe_id', 'photo_id',
@@ -323,6 +325,19 @@ test('CSV export check fails when a resource gains a field without a column, or 
   assertProblem(checkCsvExport(broken((d) => {
     schemas(d).Rating.properties.counts = { type: 'array', maxItems: 2, items: { type: 'integer', minimum: 1, maximum: 2 } };
   })), 'only an array of vocabulary ids can be one CSV column');
+});
+
+test('CSV export: the attribute override takes its name as a prefix, and only the listed object may (ADR 0052)', () => {
+  const { byType } = csvExportColumns(doc);
+  const shelf = byType.shelf_entry;
+  assert.deepEqual(shelf.slice(shelf.indexOf('position') + 1), [
+    'attribute_overrides_process', 'attribute_overrides_roast_level', 'attribute_overrides_origin', 'attribute_overrides_species', 'attribute_overrides_variety',
+  ]);
+  assert.deepEqual(CSV_EXPORT.prefixed, ['attribute_overrides']);
+  // Another nested object of the same shape is not flattened silently.
+  assertProblem(checkCsvExport(broken((d) => {
+    schemas(d).ShelfEntryInput.properties.bean_attributes = { $ref: '#/components/schemas/BeanAttributes' };
+  })), 'ShelfEntry.values.bean_attributes: nested object is neither a CSV wrapper');
 });
 
 test('CSV export check fails on a malformed header list or item type list', () => {
@@ -432,6 +447,39 @@ const validBrew = () => ({
     flavour_notes: ['berry', 'cocoa', 'jasmine'],
     buy_again: true,
   },
+});
+
+// ---- Per-bag attribute override (M2-T102, ADR 0052) ----
+
+test('openapi.yaml: ShelfEntryInput.attribute_overrides is an optional BeanAttributes, returned in ShelfEntry.values', () => {
+  const s = schemas(doc);
+  const field = s.ShelfEntryInput.properties.attribute_overrides;
+  assert.equal(field.$ref, '#/components/schemas/BeanAttributes');
+  assert.ok(!s.ShelfEntryInput.required.includes('attribute_overrides'));
+  assert.equal(s.ShelfEntry.properties.values.$ref, '#/components/schemas/ShelfEntryInput');
+  assert.equal(s.BeanAttributes.additionalProperties, false);
+  assert.deepEqual(Object.keys(s.BeanAttributes.properties), ['process', 'roast_level', 'origin', 'species', 'variety']);
+  for (const fragment of ['ADR 0052', 'absent means no override', 'for this bag only', 'never feeds an aggregate', 'must always send the current `attribute_overrides`']) {
+    assert.ok(field.description.includes(fragment), `description says ${fragment}`);
+  }
+  assert.equal(doc.info.version, '0.14.0');
+});
+
+test('schemas: a shelf entry with a valid attribute override passes; an unknown key or a free string fails', () => {
+  const entry = (overrides) => ({ vocabulary_version: 2, bean_id: ID, purchase_date: '2026-11-20', attribute_overrides: overrides });
+  assert.deepEqual(validate('ShelfEntryInput', entry({ process: 'washed', roast_level: 'medium_light', origin: 'costa_rica', species: 'arabica', variety: 'geisha' })), []);
+  assert.deepEqual(validate('ShelfEntryInput', entry({ roast_level: 'dark' })), []);
+  assert.deepEqual(validate('ShelfEntryInput', entry({})), []);
+  assert.deepEqual(validate('ShelfEntry', { shelf_entry_id: ID, values: entry({ species: 'robusta' }) }), []);
+  const rejects = (value, why) => assert.notDeepEqual(validate('ShelfEntryInput', value), [], why);
+  rejects(entry({ roaster: 'acme' }), 'an unknown key');
+  rejects(entry({ notes: 'tastes of cherry' }), 'no free-text key');
+  rejects(entry({ process: 'Washed, a bit fruity' }), 'a free string is not a process id');
+  rejects(entry({ origin: 'somewhere nice' }), 'a free string is not an origin id');
+  rejects(entry({ roast_level: 3 }), 'a number is not a roast level id');
+  rejects(entry('washed'), 'the override is an object, not a string');
+  rejects(entry(null), 'null is not an override');
+  assert.notDeepEqual(validate('ShelfEntry', { shelf_entry_id: ID, values: entry({ variety: 'my own' }) }), [], 'the response holds ids only too');
 });
 
 test('schemas accept valid payloads', () => {

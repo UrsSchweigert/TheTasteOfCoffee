@@ -47,6 +47,8 @@ const ORACLE: Record<string, Record<string, string>> = {
   shelf_entry: {
     shelf_entry_id: 'shelf_entry_id',
     ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position'].map((f) => [f, `values.${f}`])),
+    // The per-bag attribute override (ADR 0052, contract 0.14.0); the round trip is M2-T103.
+    ...Object.fromEntries(['process', 'roast_level', 'origin', 'species', 'variety'].map((a) => [`attribute_overrides_${a}`, `values.attribute_overrides.${a}`])),
   },
   brew: {
     brew_id: 'brew_id',

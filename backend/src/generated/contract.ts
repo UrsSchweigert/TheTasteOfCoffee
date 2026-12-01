@@ -439,6 +439,7 @@ export const ShelfEntryInputSchema = z.strictObject({
   price_band: PriceBandSchema.optional(),
   finished: z.boolean().optional(),
   position: z.int().min(0).max(9999).optional(),
+  attribute_overrides: BeanAttributesSchema.optional(),
 });
 export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 
