@@ -1858,6 +1858,17 @@ Planning notes (planned 2026-11-25):
   - The reference card and the "Assumed arabica" fallback read the effective attributes: the override, then the operator's, then the picked ones.
   - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; the effective-attributes order; the sync body with and without an override; the V6 to V7 migration; a UI test edits the roast level on a bag with a brew and sees the card change. VoiceOver and the largest text size as for M2-T97.
 
+### M2-T106 Review the rollback-crash fix (PR #234, the owner's M2-T83 branch)
+- status: done (2026-12-01: opus review of #234 head 7ebde8f approved with no blocking findings, verdict in issue #204; the pinned `ios` job needed three attempts (two runner stalls, one flake of `FinishedBagsUITests`) and passed; #234 merged as 2452e9c after `main` was merged into the owner's branch. Left to the owner: the ADR wording, the M2-T83 status and the device check)
+- owner: reviewer (opus: it changes the store)
+- depends: none
+- implements: owner request of 2026-12-01 ("there should be a PR open that addresses the crash from the issue; put its review on the backlog"). The fix is the owner's own (fetch every captured model right after `rollback()` in `AccountStore+Write.swift`, ADR 0025 addendum); the macOS `ios` job is the only CI that runs it, on iOS 18.6, and `ios-newest` (iOS 26.2) does not run on pull requests, so neither CI nor the reviewer can see iOS 27.2.
+- acceptance:
+  - The review checks the fix against all three OS versions (18.6, 26.x, 27.2), every other path that uses the same rollback and repair pattern, the guard test in `scripts/ios-scripts.test.mjs` (is it more than a string match), the ADR addendum, and interaction with M2-T104 (store schema V7).
+  - Findings go back to the owner as PR comments or issue #204; the lead does not push to the owner's branch except a merge of `main` when the branch is behind (strict branch protection).
+  - After approval and a green `ios` job the lead merges #234 (owner's wish: merge once green) before M2-T104 opens its pull request, because both change the store.
+  - Device check for the owner after the merge: the failed-write paths on the phone (iOS 26.7.3) and, if available, on the iOS 27.2 simulator.
+
 ### M2-T105 CI: the first macOS step stalls too often (`simctl list`)
 - status: todo
 - owner: infra-engineer (CI only)
