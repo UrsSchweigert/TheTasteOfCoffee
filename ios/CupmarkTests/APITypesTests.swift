@@ -95,7 +95,8 @@ final class APITypesTests: XCTestCase {
             bagSize: first(Vocabulary.BagSize.self),
             priceBand: last(Vocabulary.PriceBand.self),
             finished: true,
-            position: 3
+            position: 3,
+            attributeOverrides: makeAttributes()
         )
         return API.ShelfEntry(shelfEntryId: id(4), values: values)
     }
