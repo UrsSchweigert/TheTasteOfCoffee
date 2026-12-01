@@ -291,8 +291,12 @@ final class APIClientTests: XCTestCase {
                 XCTAssertTrue(request.body?.isEmpty ?? true, name)
                 XCTAssertNil(request.header("Content-Type"), name)
             }
-            // Invariant 3: the only query parameters are the page's cursor and limit.
-            XCTAssertTrue(Set(query(of: request).keys).isSubset(of: ["cursor", "limit"]), name)
+            // Invariant 3: the only query parameters are the page's cursor and limit, and for the
+            // rankings one vocabulary-id filter (never a user id).
+            let allowedQuery: Set<String> = route.endpoint == .listRankings
+                ? ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
+                : ["cursor", "limit"]
+            XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
         }
     }
 
