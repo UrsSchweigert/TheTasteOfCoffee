@@ -1993,7 +1993,7 @@ Owner request for M4 (2026-11-30, later): **(a) monitor the clicks on affiliate 
 Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Users may type notes, for themselves only, on a recipe, a brew or a location; the notes are shared with no one and stay on the local machine. Decided in ADR 0044: a second exception to invariant 1 (the note editor, a `TextEditor` in `ios/Cupmark/Notes/`), notes in the local store only (a new schema version, no sync field, no API, not in the CSV export), at most 2,000 characters, one note per recipe, brew or place (a place is kept only by the identifier Apple allows to store, never its name or address); deleted by "Remove local data" and account deletion, kept on sign-out; an expired subscription keeps reading and deleting but not adding or editing; paid-tier entitlement checked on the device (M4). Tasks for the planner: the entitlement, the store model and migration with tests (stronger model), the editor and note rows on the recipe, brew and place screens, the check-script allowance for the two named files, the privacy and companion texts, deletion tests. No cloud cost, no contract change, no backend work. Confirmed by the owner (2026-11-30): "location" means a roaster or coffee shop (of the nearby list, M2-T73).
 
 ### M4-T1 ADR: the paid tier design
-- status: todo
+- status: done
 - owner: planner (the lead writes it under ADR 0014; no item in it adds cloud cost, those are the owner decisions above)
 - depends: none
 - implements: docs/08-monetization-strategy.md; ADR 0039; docs/04-specification.md F4; docs/05-system-design.md, Subscriptions
