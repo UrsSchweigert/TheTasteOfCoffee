@@ -185,10 +185,10 @@ struct IndexedPickListRow<Item: VocabularyItem>: View {
 /// Roast level on the five swatches of the roast scale of the taste reference (M2-T97): a row of five swatch
 /// buttons (the colours come from the bundled reference file, the names from the vocabulary) and "Not set". The
 /// chosen swatch has a thick edge and a triangle under it, and its name is written beside the title, so the choice
-/// is never colour alone. Each swatch is a button with the level's label and the selected trait; the group is
-/// "Roast level". Without the reference file (no colours) it is the plain pick list. Nothing is typed.
-/// Not adjustable by swipe: each swatch is its own element, which VoiceOver reaches with a swipe and selects with
-/// a double tap.
+/// is never colour alone. For VoiceOver the swatch row is one adjustable element, "Roast level", whose value is the
+/// level's label or "Not set": swipe up or down to step through the five levels (from "Not set" to the first, and
+/// past the last it stays). The swatches stay buttons for touch only. "Not set" is its own button. Without the
+/// reference file (no colours) it is the plain pick list. Nothing is typed.
 struct RoastLevelPicker: View {
     @Binding var selection: Vocabulary.RoastLevel?
     let vocabulary: VocabularyStore
@@ -207,6 +207,7 @@ struct RoastLevelPicker: View {
             .accessibilityIdentifier("roast-level-picker")
         } else {
             VStack(alignment: .leading, spacing: 8) {
+                // Visible title and value; VoiceOver gets them from the swatch row below.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(BeanAttributeField.roastLevel.title)
                     Spacer(minLength: 0)
@@ -220,15 +221,21 @@ struct RoastLevelPicker: View {
                         }
                     }
                     .multilineTextAlignment(.trailing)
-                    .accessibilityHidden(true)
-                    .accessibilityIdentifier("roast-level-value")
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
                 HStack(spacing: 6) {
                     ForEach(scale, id: \.level) { step in
                         swatchButton(step)
                     }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(BeanAttributeField.roastLevel.title))
+                .accessibilityValue(selection.map { level in Text(verbatim: levelLabel(of: level)) } ?? Text(L10n.lookupPickNotSet))
+                .accessibilityAdjustableAction { direction in
+                    adjust(direction)
+                }
+                .accessibilityIdentifier("roast-swatch-row")
                 Button {
                     selection = nil
                 } label: {
@@ -238,14 +245,33 @@ struct RoastLevelPicker: View {
                 }
                 .buttonStyle(.borderless)
                 .tint(Theme.accent)
-                .accessibilityLabel(Text(L10n.beanEntryRoastLevelClear))
                 .accessibilityAddTraits(selection == nil ? .isSelected : [])
                 .accessibilityIdentifier("roast-swatch-none")
             }
             .padding(.vertical, 4)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(BeanAttributeField.roastLevel.title))
-            .accessibilityIdentifier("roast-level-picker")
+        }
+    }
+
+    /// One step through the levels for VoiceOver: up from "Not set" to the first, never past the last; down from
+    /// the first to "Not set".
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        let levels = scale.map(\.level)
+        let index = selection.flatMap { level in levels.firstIndex(of: level) }
+        switch direction {
+        case .increment:
+            if let index {
+                selection = levels[min(index + 1, levels.count - 1)]
+            } else {
+                selection = levels.first
+            }
+        case .decrement:
+            if let index, index > 0 {
+                selection = levels[index - 1]
+            } else {
+                selection = nil
+            }
+        @unknown default:
+            break
         }
     }
 

@@ -65,7 +65,7 @@ struct CoffeeAveragesSection: View {
                         .secondaryText()
                 }
                 ForEach(shown.rows) { row in
-                    CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion))
+                    CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
             }
         } header: {
@@ -235,6 +235,8 @@ struct CoffeeAverageRowView: View {
     let label: String
     /// The cupping range of the criterion for this bag, nil when there is none (sweetness, no match).
     var reference: ReferenceSpread? = nil
+    /// The band is the assumed arabica reference (no species set): VoiceOver says so.
+    var referenceAssumed = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
 
@@ -281,7 +283,7 @@ struct CoffeeAverageRowView: View {
             AverageBar(fraction: row.barFraction, reference: band)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: label))
-                .accessibilityValue(Text(verbatim: ReferenceText.spoken(band, locale: locale)))
+                .accessibilityValue(Text(verbatim: ReferenceText.spoken(band, locale: locale, assumed: referenceAssumed)))
                 .accessibilityIdentifier("reference-band-\(row.criterion.rawValue)")
         } else {
             AverageBar(fraction: row.barFraction)

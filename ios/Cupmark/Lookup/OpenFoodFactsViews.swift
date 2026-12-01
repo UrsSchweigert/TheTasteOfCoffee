@@ -138,7 +138,7 @@ struct OpenFoodFactsConfirmView: View {
             // change of the pick lists; absent while nothing matches (no species yet).
             // A bag with no species gets the arabica reference, labelled as assumed; a species with no reference
             // gets one line saying so (M2-T97).
-            TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language)
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true)
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {

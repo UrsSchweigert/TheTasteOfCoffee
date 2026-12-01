@@ -589,6 +589,8 @@ enum L10n {
     /// No species is set: the arabica reference is shown, and the card says so (M2-T97).
     static var referenceAssumedArabica: LocalizedStringKey { "reference_card.assumed_arabica" }
     static var referenceAssumedHint: LocalizedStringKey { "reference_card.assumed_hint" }
+    /// Only where the species can be set.
+    static var referenceAssumedSetHint: LocalizedStringKey { "reference_card.assumed_set_hint" }
     /// `%@` is the species' label: no reference exists for it.
     static func referenceUnavailable(species: String) -> String { String(localized: "reference_card.unavailable \(species)") }
     static var referenceStandardRobusta: LocalizedStringKey { "reference_card.standard_robusta" }
@@ -602,6 +604,8 @@ enum L10n {
     static func referenceTendencySpan(from: String, to: String) -> String { String(localized: "reference_card.tendency_span \(from) \(to)") }
     /// A range beside a criterion: "7.0 to 8.0".
     static func referenceBandRange(low: String, high: String) -> String { String(localized: "reference_band.range \(low) \(high)") }
+    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 7.0 to 8.0".
+    static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
     /// The spoken range of a criterion: "reference range 7.0 to 8.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.

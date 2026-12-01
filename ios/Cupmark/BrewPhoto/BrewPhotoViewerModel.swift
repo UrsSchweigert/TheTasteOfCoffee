@@ -28,7 +28,7 @@ struct BrewPhotoViewerContent: Equatable, Sendable {
     let fileURL: URL?
     /// The same label as the photo's cell in the gallery.
     let accessibilityLabel: String
-    /// The bag's bean as the shelf names it ("Ethiopia Yirgacheffe, Kochere"), or "Brew without a bag" (M2-T98).
+    /// The bag as the gallery names it, the bean and the purchase date, so two bags of one bean differ, or "Brew without a bag" (M2-T98).
     let title: String
     /// The photo after it: the method and the day, "Espresso, 12 Nov 2026".
     let caption: String
@@ -149,7 +149,7 @@ final class BrewPhotoViewerModel {
             createdAt: photo.createdAt,
             fileURL: url,
             accessibilityLabel: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: photo.createdAt),
-            title: bag.map { entry in texts.beanText(of: entry) } ?? L10n.viewerTitleNoBag(bundle: bundle),
+            title: bag.map { entry in texts.bagTitle(of: entry) } ?? L10n.viewerTitleNoBag(bundle: bundle),
             caption: texts.photoCaption(method: brew.method, date: photo.createdAt),
             brewLocalID: brew.localID,
             shelfEntryID: bag?.localID,

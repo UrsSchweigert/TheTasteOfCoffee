@@ -20,8 +20,11 @@ enum ReferenceText {
     }
 
     /// "reference range 7.0 to 8.0", what VoiceOver reads after the user's own value.
-    static func spoken(_ spread: ReferenceSpread, locale: Locale) -> String {
-        L10n.referenceBandSpoken(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
+    static func spoken(_ spread: ReferenceSpread, locale: Locale, assumed: Bool = false) -> String {
+        if assumed {
+            return L10n.referenceBandSpokenAssumed(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
+        }
+        return L10n.referenceBandSpoken(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
     }
 
     private static func number(_ value: Double, locale: Locale) -> String {
@@ -36,6 +39,9 @@ struct TasteReferenceCard: View {
     /// True on the confirm screen: list the ranges as rows. False on the bag screen, where the bars of
     /// the user's averages carry them.
     var showsRanges = false
+    /// True where the species can be changed on this screen (the confirm screen, the manual entry): the assumed
+    /// arabica note then says how to replace it.
+    var speciesCanBeSet = false
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -77,6 +83,11 @@ struct TasteReferenceCard: View {
                 Text(L10n.referenceAssumedHint)
                     .font(.footnote)
                     .foregroundStyle(Theme.textPrimary)
+                if speciesCanBeSet {
+                    Text(L10n.referenceAssumedSetHint)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textPrimary)
+                }
             }
             Text(verbatim: caption)
                 .font(.footnote)
@@ -130,7 +141,7 @@ struct TasteReferenceCard: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Vocabulary.Criterion.allCases) { criterion in
                 if let spread = match.range(for: criterion) {
-                    ReferenceRangeRow(criterion: criterion, label: label(criterion), spread: spread)
+                    ReferenceRangeRow(criterion: criterion, label: label(criterion), spread: spread, assumed: match.assumedArabica)
                 }
             }
         }
@@ -228,11 +239,13 @@ struct TasteReferenceSection: View {
     let query: TasteReferenceQuery
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// True on the screens where the species can be set (confirm, manual entry).
+    var speciesCanBeSet = false
 
     var body: some View {
         if let match = TasteReferenceSet.bundled.match(for: query) {
             Section {
-                TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true)
+                TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet)
             }
             .surfaceRow()
         } else if let species = TasteReferenceSet.bundled.unavailableSpecies(for: query) {
@@ -272,6 +285,8 @@ struct ReferenceRangeRow: View {
     let criterion: Vocabulary.Criterion
     let label: String
     let spread: ReferenceSpread
+    /// The reference is the assumed arabica one (no species set): VoiceOver says so.
+    var assumed = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
 
@@ -295,7 +310,7 @@ struct ReferenceRangeRow: View {
         .frame(minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))
-        .accessibilityValue(Text(verbatim: ReferenceText.spoken(spread, locale: locale)))
+        .accessibilityValue(Text(verbatim: ReferenceText.spoken(spread, locale: locale, assumed: assumed)))
         .accessibilityIdentifier("reference-band-\(criterion.rawValue)")
     }
 }

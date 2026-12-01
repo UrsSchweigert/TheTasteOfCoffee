@@ -133,7 +133,7 @@ final class TasteReferenceTests: XCTestCase {
 
     func testAnUnpublishedSpeciesGivesNothingAndAnEmptySetSaysNothing() throws {
         let set = try fullSet()
-        for species in [Vocabulary.Species.other, .unknown, .arabicaRobustaBlend, .liberica, .excelsa] {
+        for species in [Vocabulary.Species.other, .arabicaRobustaBlend, .liberica, .excelsa] {
             let query = TasteReferenceQuery(species: species, origin: .ethiopia, process: .washed, roastLevel: .light)
             XCTAssertNil(set.match(for: query), species.rawValue)
             XCTAssertEqual(set.unavailableSpecies(for: query), species, "the screen says no reference exists for \(species.rawValue)")
@@ -152,6 +152,11 @@ final class TasteReferenceTests: XCTestCase {
         XCTAssertEqual(bare.group.level, .species)
         XCTAssertFalse(bare.isStandardRobusta)
         XCTAssertNil(set.unavailableSpecies(for: TasteReferenceQuery()), "no species is not a species without a reference")
+        // The species `unknown` behaves like not set (ADR 0050 addendum of 2026-12-01).
+        let unknown = try XCTUnwrap(set.match(for: TasteReferenceQuery(species: .unknown, roastLevel: .light)))
+        XCTAssertTrue(unknown.assumedArabica)
+        XCTAssertEqual(unknown.group.species, .arabica)
+        XCTAssertNil(set.unavailableSpecies(for: TasteReferenceQuery(species: .unknown)))
         // The other attributes still narrow the assumed group.
         let narrowed = try XCTUnwrap(set.match(for: TasteReferenceQuery(origin: .ethiopia, process: .washed, roastLevel: .light)))
         XCTAssertTrue(narrowed.assumedArabica)
@@ -169,6 +174,9 @@ final class TasteReferenceTests: XCTestCase {
     }
 
     func testTheNoReferenceLineNamesTheSpecies() {
+        let spread = ReferenceSpread(p10: 7.0, median: 7.5, p90: 8.0)
+        let assumed = ReferenceText.spoken(spread, locale: Locale(identifier: "en_US"), assumed: true)
+        XCTAssertTrue(assumed.contains("assumed"), assumed)
         let english = L10n.referenceUnavailable(species: "Liberica")
         XCTAssertTrue(english.contains("Liberica"), english)
         XCTAssertFalse(english.contains("reference_card"), "the key is in the catalogue: \(english)")
@@ -424,7 +432,7 @@ final class TasteReferenceTests: XCTestCase {
         XCTAssertEqual(dark.tendencyRows.map(\.dimension), [.acidity, .bitterness])
         XCTAssertEqual(light.tendencies[.acidity]?.levels, [.high])
         XCTAssertEqual(dark.tendencies[.bitterness]?.levels, [.high])
-        for species in [Vocabulary.Species.other, .unknown, .arabicaRobustaBlend, .liberica, .excelsa] {
+        for species in [Vocabulary.Species.other, .arabicaRobustaBlend, .liberica, .excelsa] {
             XCTAssertNil(set.match(for: TasteReferenceQuery(species: species, roastLevel: .light)), species.rawValue)
         }
     }

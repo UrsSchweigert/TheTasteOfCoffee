@@ -190,11 +190,13 @@ struct TasteReferenceSet: Equatable, Sendable {
 
     /// The reference for a bag: the first published group in the fallback order (species,
     /// origin, process), (species, origin), (species, process), (species); nil when no group is
-    /// published for the species. A bag with no species gets the arabica reference, marked
+    /// published for the species. A bag with no species or the species `unknown` gets the arabica reference, marked
     /// `assumedArabica` (M2-T97). An origin or process without a group falls back to a less
     /// specific one, and `group.level` says which matched.
     func match(for query: TasteReferenceQuery) -> TasteReferenceMatch? {
-        let species = query.species ?? .arabica
+        // No species, or `unknown`, is not a species: the arabica reference is assumed.
+        let assumed = query.species == nil || query.species == .unknown
+        let species = assumed ? Vocabulary.Species.arabica : (query.species ?? .arabica)
         guard let group = bestGroup(species: species, origin: query.origin, process: query.process) else {
             return nil
         }
@@ -210,7 +212,7 @@ struct TasteReferenceSet: Equatable, Sendable {
             roastLevel: query.roastLevel,
             roastScale: roastScale,
             tendencies: tendencies,
-            assumedArabica: query.species == nil
+            assumedArabica: assumed
         )
     }
 
@@ -218,7 +220,7 @@ struct TasteReferenceSet: Equatable, Sendable {
     /// so the screen can say that no reference exists for it (M2-T97). Nil with no species, with a species
     /// that has a group, and with an empty set (a file that could not be used says nothing).
     func unavailableSpecies(for query: TasteReferenceQuery) -> Vocabulary.Species? {
-        guard !groups.isEmpty, let species = query.species else {
+        guard !groups.isEmpty, let species = query.species, species != .unknown else {
             return nil
         }
         return groups.contains { group in group.species == species } ? nil : species

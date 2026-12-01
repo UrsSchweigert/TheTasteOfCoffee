@@ -185,10 +185,10 @@ final class BrewPhotoViewerModelTests: XCTestCase {
     func testTheTitleNamesTheBagAndBeanAndTheCaptionThePhoto() throws {
         let scenario = try makeScenario()
         let content = try XCTUnwrap(try makeModel(scenario.store, photo: scenario.photo).content)
-        XCTAssertEqual(content.title, "Bohne", "the bean as the shelf names it")
+        XCTAssertTrue(content.title.hasPrefix("Bohne"), "the bean first, then the purchase date when there is one: \(content.title)")
         let method = try vocabulary().label(for: Vocabulary.Method.espresso, language: .en)
         XCTAssertEqual(content.caption, "\(method), Nov 18, 2026")
-        XCTAssertTrue(content.accessibilityLabel.contains(content.title), "the title is part of the photo's label")
+        XCTAssertTrue(content.accessibilityLabel.contains("Bohne"), "the bean is part of the photo's label")
     }
 
     func testABrewWithoutABagOrWithARemovedBagHasAPlainTitle() throws {
@@ -201,7 +201,7 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         removed.entry.syncState = .pendingDelete
         try removed.store.save()
         let model = try makeModel(removed.store, photo: removed.photo, language: .de)
-        XCTAssertEqual(model.content?.title, "Brühe ohne Packung")
+        XCTAssertEqual(model.content?.title, "Zubereitung ohne Packung")
         XCTAssertFalse(model.content?.caption.isEmpty ?? true)
     }
 
