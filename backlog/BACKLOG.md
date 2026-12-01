@@ -2466,7 +2466,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01, from M4-T3): the community and rankings routes (M4-T11, M4-T12) leave `CONTRACT_ONLY` in `infra/test/api.test.ts` here; the cost note counts up to 13 aggregate reads per bean page and up to 100 per ranking page.
 
 ### M4-T18 iOS: entitlement on the device
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M4-T2
 - implements: ADR 0046, ADR 0044 (entitlement checked on the device); docs/05-system-design.md, Subscriptions
@@ -2476,6 +2476,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No store or sync change; no network call except the existing profile read; nothing is stored beyond the cached value in the app's defaults.
   - A 403 from the paid routes (`entitlement_required`, M4-T3) gets its own `APIError` case instead of `unexpectedStatus(403)`: update `APIError(status:)`, every exhaustive switch over `APIError` (`isRetryable`, `LookupModel`, `SyncEngine`, `ExportModel`) and the tests that pin 403 (the documented-status table in `APIClientTests` and the test that asserts `APIError(status: 403)`).
   - Mac: the `ios` job. `needs-mac-verification` until it passes.
+- note (done, 2026-12-01): `ios/Cupmark/Entitlement/`: `Entitlement` (the contract's state, `trialEndsOn`, `expiresOn`; a profile without one is `free`) with `canAddOrEditPaidContent()` and `canReadOrDeleteExistingContent()`, and `asOf(_:)` for a cached value on a later UTC day (lesser state only); `EntitlementProvider` with `ServerEntitlementProvider` (reads `APIClient.getProfile` only, keeps the answer, its fetch time and account under one `UserDefaults` key, offline and on a failed read uses the cache, 404 is `free`, the device day is never before the fetch day) and `FixedEntitlementProvider` (unit tests; UI-test launches with `-CupmarkUITestEntitlement <state>`). `APIError.entitlementRequired` for 403: `APIError(status:)`, `isRetryable`, `LookupModel`, `SyncEngine.mayHaveActed` (false), `ExportModel` (unavailable) and `APIClientTests` updated. The M4-T8 review point: `SyncEngine` compares the merged profile with the server's by locale and consent only (`API.Profile.input`), the `Puller` likewise, and `APIClient.putProfile` takes `API.ProfileInput`; two `OnboardingTests` pin it. The temporary `T107 TILES` / `T107 TAP` prints are removed. No screen uses the provider yet (T19 onwards) and nothing calls `forget()` yet. Written on Linux; the `ios` job has not run.
 
 ### M4-T19 iOS: private notes, store and migration
 - status: todo

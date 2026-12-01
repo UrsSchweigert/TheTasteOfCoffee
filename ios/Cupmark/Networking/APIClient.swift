@@ -308,8 +308,10 @@ final class APIClient: Sendable {
         return try decode(API.Profile.self, from: data)
     }
 
-    /// `PUT /profile`.
-    func putProfile(_ profile: API.Profile) async throws -> API.Profile {
+    /// `PUT /profile`. The body is `ProfileInput` (locale and consent): the contract's schema is
+    /// strict and has no entitlement, which only the server computes (ADR 0046). The answer is the
+    /// stored profile, with the entitlement when the server returns one.
+    func putProfile(_ profile: API.ProfileInput) async throws -> API.Profile {
         let data = try await send(.putProfile, body: encode(profile))
         return try decode(API.Profile.self, from: data)
     }

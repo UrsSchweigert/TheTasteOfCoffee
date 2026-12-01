@@ -7,6 +7,10 @@ enum APIError: Error, Equatable, Sendable {
     case badRequest
     /// 401, also after one refresh and one retry, or no token could be had. The user signs in again.
     case unauthorized
+    /// 403 from a paid route (`entitlement_required`, ADR 0046): the caller is neither in the
+    /// trial nor subscribed. Only the paid routes list a 403; the body is not read, the status
+    /// alone means it. Never retried: the same request succeeds only after a purchase.
+    case entitlementRequired
     /// 404.
     case notFound
     /// 409.
@@ -36,6 +40,7 @@ enum APIError: Error, Equatable, Sendable {
         switch status {
         case 400: self = .badRequest
         case 401: self = .unauthorized
+        case 403: self = .entitlementRequired
         case 404: self = .notFound
         case 409: self = .conflict
         case 429: self = .tooManyRequests
@@ -54,7 +59,8 @@ enum APIError: Error, Equatable, Sendable {
             return code != .cancelled
         case .tooManyRequests, .serviceUnavailable, .server:
             return true
-        case .badRequest, .unauthorized, .notFound, .conflict, .unexpectedStatus, .undecodable, .invalidResponse, .invalidRequest:
+        case .badRequest, .unauthorized, .entitlementRequired, .notFound, .conflict, .unexpectedStatus, .undecodable,
+             .invalidResponse, .invalidRequest:
             return false
         }
     }
