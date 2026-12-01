@@ -2462,7 +2462,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review): the registry item `CONFIG#PLACEMENTS` / `META` holds `placementIds: string[]` for now; T36/T37 must migrate the reader (`Repository.registeredPlacementIds`) to ADR 0048's richer shape (id, kind, region, active flag) and drop inactive ids. A DynamoDB Local scenario for the counters (parallel batches sum, cap at the limit, like T15's) is not written yet; add it with T15's or T36's integration tests.
 
 ### M4-T17 Infra: routes, permissions and TTL for the M4 backend
-- status: todo
+- status: done (2026-12-01: infra only, nothing deployed; M4-T31 is the owner's)
 - owner: infra-engineer
 - depends: M4-T10, M4-T11, M4-T12, M4-T14, M4-T16
 - implements: docs/05-system-design.md; CLAUDE.md invariants 5 and 9
@@ -2472,6 +2472,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A short cost note in the task: the new routes are pay per request; the estimate of docs/06 is re-run for the paid reads and the result is written in the PR.
   - Nothing is deployed by this task (T31 is the owner's).
   - Note (2026-12-01, from M4-T3): the community and rankings routes (M4-T11, M4-T12) leave `CONTRACT_ONLY` in `infra/test/api.test.ts` here; the cost note counts up to 13 aggregate reads per bean page and up to 100 per ranking page.
+  - Note (2026-12-01, done): `infra/src/routes.ts` has the seven new routes; `POST /apple/notifications` is the only new route with no authorizer (`UNAUTHENTICATED_ROUTES`) and has its own route throttle (`NOTIFICATION_THROTTLE`: dev 2/5, prod 5/10 per second and burst, in `api.ts`); `POST /subscription/transactions` and the rest stay under the stage default throttle (pinned by a test). `CONTRACT_ONLY` in `infra/test/api.test.ts` is empty. All seven routes go to the one `cupmark-<stage>-api` function, so the role needed no new action: the repository uses GetItem, Query, PutItem, UpdateItem, DeleteItem, ConditionCheckItem, BatchWriteItem and (via TransactWriteItems) the per-item ones, all already in `API_TABLE_ACTIONS`; the Scan stays the nightly function's only. No new parameter is read. Environment: `APPLE_ENVIRONMENTS` fixed per stage in `STAGE_SETTINGS` (dev `Sandbox`, prod `Sandbox,Production`); `SUBSCRIPTION_PRODUCTS`, `PLACEMENT_DAILY_CAP`, `FEEDBACK_DAILY_LIMIT` only from the optional context keys `cupmark:subscriptionProducts`, `cupmark:placementDailyCap`, `cupmark:feedbackDailyLimit` (validated, the synth fails on a bad value; absent means the backend default, which for the products are the placeholder ids until M4-T30). The TTL attribute `expires_at` was already enabled on the table (M1). Cost: the new routes are pay per request, no fixed fee; docs/06 re-run for the paid reads (up to 13 aggregate reads a bean page, up to 100 a ranking page): about 2 USD a month more at 50,000 users (0.6 to 1.2 USD of read units doubled for large items, plus under 0.5 USD API Gateway and Lambda), under 0.5 USD at 10,000; the docs/06 DynamoDB line and total are updated. Owner (M4-T31): pass the products context key in the deploy workflow once the App Store products exist.
 
 ### M4-T18 iOS: entitlement on the device
 - status: needs-mac-verification
@@ -2626,6 +2627,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - The owner reports the two product ids and that the products are "Ready to Submit" (or approved with the first build); the Paid Apps agreement is active; the Small Business Program enrolment is confirmed; sandbox testers exist.
 - note: App Store Server Notifications version 2 URLs (sandbox and production) are set after the dev deploy of T31; they point at the API's `/apple/notifications`.
+
+- note (M4-T17 review): once the App Store products exist, make `cupmark:subscriptionProducts` required in deploy mode for prod (`checkDeployMode` in `infra/src/app.ts`); until then the placeholder ids apply.
 
 ### M4-T31 Human: deploy the M4 backend to dev
 - status: blocked (the owner approved decision 5 on 2026-12-01; waits for T10, T13, T14, T16, T17; the deploy run still needs the owner's approval)

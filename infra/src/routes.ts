@@ -20,11 +20,12 @@ export interface ApiRoute {
 }
 
 /**
- * The only routes without the authorizer. ADR 0007: `GET /health`. The App Store
- * notifications route (verified by Apple's signature, docs/05 Subscriptions) joins
- * this list in M4.
+ * The only routes without the authorizer. ADR 0007: `GET /health`. ADR 0049: the App
+ * Store notifications route, which carries no token and is verified by Apple's signed
+ * payload (docs/05 Subscriptions); it has its own, tighter route throttle (api.ts).
  */
-export const UNAUTHENTICATED_ROUTES: readonly string[] = ['GET /health'];
+export const NOTIFICATIONS_ROUTE = 'POST /apple/notifications';
+export const UNAUTHENTICATED_ROUTES: readonly string[] = ['GET /health', NOTIFICATIONS_ROUTE];
 
 const api = (method: RouteMethod, path: string): ApiRoute => ({ method, path, target: 'api', auth: 'jwt' });
 
@@ -53,6 +54,13 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('DELETE', '/recipes/{recipe_id}'),
   api('GET', '/profile'),
   api('PUT', '/profile'),
+  api('POST', '/subscription/transactions'),
+  { method: 'POST', path: '/apple/notifications', target: 'api', auth: 'none' },
+  api('GET', '/beans/{bean_id}/community'),
+  api('GET', '/beans/{bean_id}/recipes/top'),
+  api('GET', '/rankings'),
+  api('POST', '/feedback'),
+  api('POST', '/placement_events'),
   { method: 'GET', path: '/health', target: 'health', auth: 'none' },
   api('GET', '/export'),
   api('DELETE', '/account'),

@@ -14,12 +14,12 @@ import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
-import { NAME_PREFIX } from './config.ts';
+import { NAME_PREFIX, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
-import { API_ROUTES, routeKey } from './routes.ts';
+import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
 
 /** Prefix of every object the API may read and write in the photo bucket (ADR 0011). */
@@ -94,13 +94,40 @@ export interface OpenFoodFactsSettings {
   readonly lookupCap?: string | undefined;
 }
 
+/**
+ * Optional M4 settings of the API function, from context (validated in app.ts with the
+ * backend's own rules). A missing one is left out of the environment and the backend
+ * default applies. APPLE_ENVIRONMENTS is not here: it is fixed per stage (STAGE_SETTINGS).
+ */
+export interface BackendSettings {
+  /** `SUBSCRIPTION_PRODUCTS`: `<apple product id>=<plan>,...` (default: placeholder ids). */
+  readonly subscriptionProducts?: string | undefined;
+  /** `PLACEMENT_DAILY_CAP`: placement events per user and UTC day, decimal string. */
+  readonly placementDailyCap?: string | undefined;
+  /** `FEEDBACK_DAILY_LIMIT`: feedback messages per user and UTC day, decimal string. */
+  readonly feedbackDailyLimit?: string | undefined;
+}
+
 export interface CupmarkApiProps {
   readonly stage: StageName;
   readonly data: CupmarkData;
   readonly userPool: cognito.IUserPool;
   readonly appClient: cognito.IUserPoolClient;
   readonly openFoodFacts: OpenFoodFactsSettings;
+  readonly backend?: BackendSettings;
 }
+
+/**
+ * Route-level throttle of the unauthenticated App Store notifications route. It
+ * overrides the stage default for that route only; Apple sends one call per
+ * subscription event, so this is far above real traffic and well below the stage
+ * default. Every other route, POST /subscription/transactions included, is covered by
+ * the stage's default throttle (STAGE_LIMITS).
+ */
+export const NOTIFICATION_THROTTLE: Readonly<Record<StageName, { rate: number; burst: number }>> = {
+  dev: { rate: 2, burst: 5 },
+  prod: { rate: 5, burst: 10 },
+};
 
 
 export class CupmarkApi extends Construct {
@@ -114,6 +141,7 @@ export class CupmarkApi extends Construct {
     const { stage, data } = props;
     const limits = STAGE_LIMITS[stage];
     const stack = Stack.of(this);
+    const backend = props.backend ?? {};
 
     const cursorKeyArn = stack.formatArn({
       service: 'ssm',
@@ -141,6 +169,11 @@ export class CupmarkApi extends Construct {
         // Cognito user is deleted from this pool.
         DELETION_LOG_BUCKET: data.deletionLogBucket.bucketName,
         USER_POOL_ID: props.userPool.userPoolId,
+        // ADR 0046: the App Store environments the stage accepts (fixed per stage).
+        APPLE_ENVIRONMENTS: STAGE_SETTINGS[stage].appleEnvironments,
+        ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
+        ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
+        ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),
         // ADR 0019: from context, kept out of the repository; only when given.
         ...(props.openFoodFacts.contact === undefined ? {} : { OFF_CONTACT: props.openFoodFacts.contact }),
         ...(props.openFoodFacts.lookupCap === undefined ? {} : { OFF_LOOKUP_CAP: props.openFoodFacts.lookupCap }),
@@ -239,6 +272,16 @@ export class CupmarkApi extends Construct {
       throttle: { rateLimit: limits.throttleRate, burstLimit: limits.throttleBurst },
     });
 
+    // Route-level throttle for the one route without a token (an escape hatch: the
+    // HttpStage construct only sets the stage default).
+    const cfnStage = this.stage.node.defaultChild as apigwv2.CfnStage;
+    cfnStage.routeSettings = {
+      [NOTIFICATIONS_ROUTE]: {
+        ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
+        ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
+      },
+    };
+
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
       api: new HttpLambdaIntegration('ApiIntegration', this.apiFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
@@ -248,14 +291,19 @@ export class CupmarkApi extends Construct {
       }),
     };
 
+    let notificationsRoute: apigwv2.HttpRoute | undefined;
     for (const route of API_ROUTES) {
-      new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
+      const created = new apigwv2.HttpRoute(this, `Route ${routeKey(route)}`, {
         httpApi: this.httpApi,
         routeKey: apigwv2.HttpRouteKey.with(route.path, apigwv2.HttpMethod[route.method]),
         integration: integrations[route.target],
         authorizer: route.auth === 'jwt' ? authorizer : new apigwv2.HttpNoneAuthorizer(),
       });
+      if (routeKey(route) === NOTIFICATIONS_ROUTE) notificationsRoute = created;
     }
+    // RouteSettings name a route by key: the route must exist before the stage settings.
+    if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);
+    cfnStage.addResourceDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
 
     const apiUrl = new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint, description: 'HTTP API base URL ($default stage)' });
     apiUrl.overrideLogicalId(API_URL_OUTPUT);

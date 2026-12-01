@@ -123,6 +123,22 @@ export const MISSING_RUN_ALARM_PERIOD_HOURS = 25;
 /** Period of the errors alarm: one day, so one failed night raises it once. */
 export const ERRORS_ALARM_PERIOD_SECONDS = 86_400;
 
+/**
+ * Optional context for the M4 backend settings (all plain configuration, no secrets;
+ * each is validated here with the backend's own rule and left out when not given, so the
+ * backend default applies):
+ * `-c cupmark:subscriptionProducts=<apple product id>=<plan>,...` (SUBSCRIPTION_PRODUCTS;
+ * the default is the placeholder ids until the owner creates the products, M4-T30),
+ * `-c cupmark:placementDailyCap=<0..10000>` (PLACEMENT_DAILY_CAP) and
+ * `-c cupmark:feedbackDailyLimit=<0..1000>` (FEEDBACK_DAILY_LIMIT).
+ */
+export const SUBSCRIPTION_PRODUCTS_CONTEXT_KEY = 'cupmark:subscriptionProducts';
+export const PLACEMENT_DAILY_CAP_CONTEXT_KEY = 'cupmark:placementDailyCap';
+export const FEEDBACK_DAILY_LIMIT_CONTEXT_KEY = 'cupmark:feedbackDailyLimit';
+
+/** The backend's APPLE_ENVIRONMENTS value is `Sandbox` or `Sandbox,Production`. */
+export type AppleEnvironments = 'Sandbox' | 'Sandbox,Production';
+
 /** Settings that differ between stages and change only through a pull request. */
 export interface StageSettings {
   /**
@@ -137,9 +153,15 @@ export interface StageSettings {
    * alarm does not exist either, since it would fire every day.
    */
   readonly nightlyScheduleEnabled: boolean;
+  /**
+   * APPLE_ENVIRONMENTS: the App Store environments the stage accepts. `dev` never takes
+   * Production transactions. `prod` takes both: TestFlight and App Review purchases are
+   * Sandbox, real ones Production (docs/05 Subscriptions).
+   */
+  readonly appleEnvironments: AppleEnvironments;
 }
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production' },
 };

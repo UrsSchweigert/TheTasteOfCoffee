@@ -10,6 +10,7 @@ import {
   API_COGNITO_ACTIONS,
   API_INDEX_ACTIONS,
   CATALOGUE_IMAGE_PREFIX,
+  NOTIFICATION_THROTTLE,
   STAGE_LIMITS,
   cursorKeyParameter,
 } from '../src/api.ts';
@@ -33,11 +34,9 @@ interface ContractOperation {
 
 /** Every operation of contracts/openapi.yaml: `METHOD /path`, and whether it has `security: []`. */
 /**
- * Contract-first operations that no handler serves yet (CLAUDE.md): the routes join API_ROUTES
- * (and the notification route joins UNAUTHENTICATED_ROUTES) in the backend and infra tasks that
- * implement them: M4-T10 and M4-T17 (subscription, notification); M4-T11, M4-T12 and M4-T17 (community, rankings); M4-T14, M4-T16 and M4-T17 (feedback, placement counters). Until then API Gateway has no route for them.
+ * Contract-first operations that no handler serves yet (CLAUDE.md). Empty since M4-T17: every operation of the contract has a route. A new contract-only operation is listed here until its backend and infra tasks are done.
  */
-const CONTRACT_ONLY = ['POST /subscription/transactions', 'POST /apple/notifications', 'GET /beans/{bean_id}/community', 'GET /rankings', 'GET /beans/{bean_id}/recipes/top', 'POST /feedback', 'POST /placement_events'];
+const CONTRACT_ONLY: string[] = [];
 
 function contractOperations(): ContractOperation[] {
   const file = fileURLToPath(new URL('../../contracts/openapi.yaml', import.meta.url));
@@ -95,8 +94,8 @@ describe('the route list', () => {
     const routesOpen = API_ROUTES.filter((r) => r.auth === 'none').map(routeKey).sort();
     expect(routesOpen).toEqual(contractOpen);
     expect(routesOpen).toEqual([...UNAUTHENTICATED_ROUTES].sort());
-    // ADR 0007. The App Store notifications route joins in M4, with its ADR.
-    expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health']);
+    // ADR 0007 (health) and ADR 0049 (App Store notifications).
+    expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications']);
   });
 
   it('sends GET /health to the health function and everything else to the API function', () => {
@@ -162,6 +161,28 @@ describe.each(STAGES)('stage %s', (stage) => {
         ThrottlingRateLimit: STAGE_LIMITS[stage].throttleRate,
         ThrottlingBurstLimit: STAGE_LIMITS[stage].throttleBurst,
       });
+    });
+
+    it('throttles the notifications route on its own, and leaves POST /subscription/transactions on the stage default', () => {
+      const [, s] = only(template, 'AWS::ApiGatewayV2::Stage');
+      expect(s.Properties.RouteSettings).toEqual({
+        'POST /apple/notifications': {
+          ThrottlingRateLimit: NOTIFICATION_THROTTLE[stage].rate,
+          ThrottlingBurstLimit: NOTIFICATION_THROTTLE[stage].burst,
+        },
+      });
+      expect(NOTIFICATION_THROTTLE[stage].rate).toBeLessThan(STAGE_LIMITS[stage].throttleRate);
+      // No override for the transactions route: the stage default (above) applies to it.
+      expect(Object.keys(s.Properties.RouteSettings as object)).not.toContain('POST /subscription/transactions');
+    });
+
+    it('creates the stage after the notifications route its RouteSettings name', () => {
+      const [, s] = only(template, 'AWS::ApiGatewayV2::Stage');
+      const [routeId] = resources(template, 'AWS::ApiGatewayV2::Route').find(
+        ([, r]) => r.Properties.RouteKey === 'POST /apple/notifications',
+      ) ?? [undefined];
+      expect(routeId).toBeDefined();
+      expect(s.DependsOn as string[]).toContain(routeId);
     });
 
     it('has a JWT authorizer for the stage pool and app client', () => {
@@ -431,10 +452,49 @@ describe.each(STAGES)('stage %s', (stage) => {
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
+        APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
         NODE_OPTIONS: '--enable-source-maps',
       },
     });
     expect(cursorKeyParameter(stage)).toBe(`/cupmark/${stage}/cursor-key`);
+  });
+
+  it('sets the optional M4 variables only when given in context', () => {
+    const variables = (apiFn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
+    expect(variables).not.toHaveProperty('SUBSCRIPTION_PRODUCTS');
+    expect(variables).not.toHaveProperty('PLACEMENT_DAILY_CAP');
+    expect(variables).not.toHaveProperty('FEEDBACK_DAILY_LIMIT');
+    const { stages } = testApp({
+      context: {
+        stage,
+        'cupmark:subscriptionProducts': 'app.explore.year=explore_annual,app.explore.month=explore_monthly',
+        'cupmark:placementDailyCap': '50',
+        'cupmark:feedbackDailyLimit': 5,
+      },
+    });
+    const s = stages[0];
+    if (s === undefined) throw new Error('stage missing');
+    const fn = resources(Template.fromStack(s.core), 'AWS::Lambda::Function')
+      .map(([, r]) => r)
+      .find((r) => r.Properties.FunctionName === `cupmark-${stage}-api`);
+    if (fn === undefined) throw new Error('api function missing');
+    expect((fn.Properties.Environment as { Variables: Record<string, unknown> }).Variables).toMatchObject({
+      SUBSCRIPTION_PRODUCTS: 'app.explore.year=explore_annual,app.explore.month=explore_monthly',
+      PLACEMENT_DAILY_CAP: '50',
+      FEEDBACK_DAILY_LIMIT: '5',
+    });
+  });
+
+  it('rejects invalid M4 context values', () => {
+    for (const bad of [
+      { 'cupmark:subscriptionProducts': 'x=Gold Plan' },
+      { 'cupmark:subscriptionProducts': 'a=explore_annual,a=explore_monthly' },
+      { 'cupmark:placementDailyCap': '10001' },
+      { 'cupmark:feedbackDailyLimit': '1001' },
+      { 'cupmark:feedbackDailyLimit': '-1' },
+    ]) {
+      expect(() => testApp({ context: { stage, ...bad } }), JSON.stringify(bad)).toThrow(/Context "cupmark:/);
+    }
   });
 
   it('gives the health function no data access and no configuration', () => {
