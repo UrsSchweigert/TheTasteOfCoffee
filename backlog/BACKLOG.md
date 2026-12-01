@@ -1764,6 +1764,15 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
+### M2-T100 Shelf scene: the scan-bag tile further left so four bags fit
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner request of 2026-12-01 (screenshot of the title screen on an iPhone with a 750 pt wide screen): "move the scan bag tile more to the left so that 4 bags fit onto the shelf".
+- acceptance:
+  - The scan tile on the shelf scene sits further left (its left edge at the shelf's left edge or the smallest margin that keeps the shelf scene's look), so that on the 4.7 inch class (375 pt) and larger iPhones the first page shows the scan tile and four whole bags without the fourth being cut off; the bags keep their size and spacing. The page arrows and dots, the page count and the bag order logic (M2-T85) stay as they are (the first page holds four bags, adjust the paging constants if the page size is derived from the layout); smaller widths may show fewer bags but never a cut-off bag.
+  - A test pins the geometry (the tile's left edge and that four bag frames fit inside the shelf at 375 pt and at the widest phone), and the existing title-screen UI tests still pass (identifiers unchanged).
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
