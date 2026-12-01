@@ -371,8 +371,8 @@ struct HomeCarouselView: View {
                         .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
                         .foregroundStyle(Theme.espresso)
                         .multilineTextAlignment(.center)
-                        .lineLimit(score == nil ? 4 : 2)
-                        .minimumScaleFactor(score == nil ? 0.7 : 0.6)
+                        .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
+                        .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if let score {
                         Text(verbatim: score)

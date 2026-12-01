@@ -890,6 +890,16 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertEqual(HomeSceneLayout.bagNameSize(scaled: 12 * 5), HomeSceneLayout.bagNameLargestSize, accuracy: 0.001, "capped at the largest")
     }
 
+    /// M2-T90: at the largest size the name shrinks to 16 x 0.6 pt, and four lines of that still fit the label
+    /// (the label is about 39.7 by 46.9 pt on a 393 pt phone, a 361 pt row), so a long name without a score is not cut off.
+    func testFourLinesOfTheShrunkBagNameFitTheLabel() {
+        let label = HomeSceneLayout(width: 361, screenHeight: 852).labelSize
+        let shrunk = HomeSceneLayout.bagNameLargestSize * HomeSceneLayout.bagNameMinimumScale
+        let needed = shrunk * HomeSceneLayout.bagNameLineHeightFactor * CGFloat(HomeSceneLayout.bagNameLinesWithoutScore)
+        XCTAssertLessThanOrEqual(needed, label.height, "four shrunk lines (\(needed) pt) fit the label (\(label.height) pt)")
+        XCTAssertGreaterThanOrEqual(shrunk, 14 * 0.7 - 0.25, "no lower than the old floor")
+    }
+
     func testABagKeepsItsPictureAndEveryPictureIsUsed() {
         let id = UUID()
         XCTAssertEqual(HomeBagArt.name(for: id), HomeBagArt.name(for: id))

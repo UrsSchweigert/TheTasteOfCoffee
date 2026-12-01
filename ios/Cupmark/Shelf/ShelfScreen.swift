@@ -149,7 +149,7 @@ struct ShelfScreen: View {
                 .surfaceRow()
             }
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
-            // pill buttons, the bags as cards, and the last photos at the bottom of the list.
+            // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
             // Settings is the gear at the top right, in the top safe-area inset (there is no
             // navigation bar on this screen); Statistics is a row in Settings; the inset's 44 pt
             // are reserved, so nothing of the list is under it.
@@ -179,7 +179,7 @@ struct ShelfScreen: View {
                 .marbleRow(horizontal: 0)
             }
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
-            // sections ("Your bags", "Finished"), or one permission tile, or nothing when Settings hides it.
+            // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
             NearbySection(model: nearby, vocabulary: vocabulary, language: language)
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
@@ -219,8 +219,7 @@ struct ShelfScreen: View {
             photoSection(screenWidth: screenWidth)
             if !model.loadFailed, !model.finishedRows.isEmpty {
                 // The finished bags (M2-T68): a group of their own at the bottom of the list (M2-T90: under the
-                // cup shots), dimmed,
-                // with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
+                // cup shots), dimmed, with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
                 Section {
                     CollapsibleSectionHeader(
                         title: L10n.shelfFinishedHeader,

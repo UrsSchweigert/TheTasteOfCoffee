@@ -204,7 +204,7 @@ struct HomeRecentPhotosView: View {
     let fallbackWidth: CGFloat
     @ScaledMetric(relativeTo: .caption) private var scaledSide: CGFloat = 70
     @State private var measuredWidth: CGFloat = 0
-    /// Four tiles must fit a small phone's width: 70 points, at most 84.
+    /// The thumbnail's side: 70 points scaled with the text, at most 84 (the grid has as many columns as fit).
     private var side: CGFloat { min(scaledSide, 84) }
 
     private var width: CGFloat {
@@ -247,7 +247,7 @@ struct HomeRecentPhotosView: View {
             }
         }
         .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .background {
             GeometryReader { proxy in
                 Color.clear

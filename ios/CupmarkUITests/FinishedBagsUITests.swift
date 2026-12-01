@@ -69,6 +69,8 @@ final class FinishedBagsUITests: XCTestCase {
         XCTAssertTrue(waitForCount(tiles, bagCount - 1), "the bag did not leave the scene")
         // The group "Finished" starts collapsed (M2-T82): open it before looking at its cards.
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
+        // The card is far down the lazy list (M2-T90: under the cup shots): scroll to it before counting.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
         XCTAssertTrue(UITestKit.element("home-add-brew", in: app).isEnabled, "the other bag is still there for Add Brew")
 
@@ -101,6 +103,7 @@ final class FinishedBagsUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
     }
 

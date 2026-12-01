@@ -409,9 +409,11 @@ final class HomeScreenUITests: XCTestCase {
     func testTheFinishedSectionIsBelowTheBrewShots() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestFinishedBag"])
         let finished = app.buttons["shelf-finished-header"]
-        XCTAssertTrue(finished.waitForExistence(timeout: 30), "the finished header did not appear (the fixture finishes one bag)")
-        XCTAssertEqual(finished.value as? String, "Collapsed", "collapsed by default")
+        // The header is the last row of a lazy list, far down: build the list from the top, then go to its end.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
         UITestKit.scrollToEnd(app)
+        XCTAssertTrue(finished.waitForExistence(timeout: 10), "the finished header did not appear (the fixture finishes one bag)")
+        XCTAssertEqual(finished.value as? String, "Collapsed", "collapsed by default")
         let link = UITestKit.element("shelf-photo-gallery", in: app)
         let tile = UITestKit.element("home-recent-photo", in: app)
         XCTAssertTrue(finished.exists && link.exists && tile.exists, "the last rows are in the window; the tree:\n\(Self.treeSummary(app))")
@@ -424,7 +426,9 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app))
         finished.tap()
         XCTAssertEqual(finished.value as? String, "Expanded")
-        XCTAssertTrue(app.buttons.matching(identifier: "shelf-finished-row").firstMatch.waitForExistence(timeout: 10), "the finished bag's card")
+        // At the end of the list the header is the last row on screen, so the card under it starts off screen.
+        let card = app.buttons.matching(identifier: "shelf-finished-row").firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(card, in: app), "the finished bag's card did not come into view")
     }
 
     /// The distinct rows of the tiles: their tops, 2 points apart or more.
