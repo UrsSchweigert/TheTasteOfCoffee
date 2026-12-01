@@ -6049,6 +6049,96 @@
         }
       }
     },
+    "reference_card.assumed_arabica" : {
+      "comment" : "Reference card label when the bag has no species: the arabica reference is shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica angenommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assumed arabica"
+          }
+        }
+      }
+    },
+    "reference_card.assumed_hint" : {
+      "comment" : "Reference card note under the assumed arabica label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art nicht gesetzt: Es werden die Arabica-Werte gezeigt (die meisten Kaffees sind Arabica)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Species not set: showing the arabica values (most coffee is arabica)."
+          }
+        }
+      }
+    },
+    "reference_card.unavailable %@" : {
+      "comment" : "One line instead of the reference card when no reference exists for the species; the placeholder is the species label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ gibt es keine Referenzwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no reference values for %@."
+          }
+        }
+      }
+    },
+    "reference_card.assumed_set_hint" : {
+      "comment" : "Added to the assumed arabica note where the species can be set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege die Art fest, um sie zu ersetzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set the species to replace them."
+          }
+        }
+      }
+    },
+    "reference_band.spoken_assumed %@ %@" : {
+      "comment" : "VoiceOver value of a range when the reference is the assumed arabica one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "angenommene Arabica-Referenz, Bereich %1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "assumed arabica reference range %1$@ to %2$@"
+          }
+        }
+      }
+    },
     "reference_card.legend" : {
       "comment" : "Reference card legend for the band and tick on the bars.",
       "extractionState" : "manual",
@@ -9375,6 +9465,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go To"
+          }
+        }
+      }
+    },
+    "viewer.title.no_bag" : {
+      "comment" : "Title of the brew photo viewer when the brew has no bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zubereitung ohne Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew without a bag"
           }
         }
       }

@@ -91,6 +91,9 @@ struct BeanDetailView: View {
             }
             .surfaceRow()
 
+            // The taste reference for the bean as shown (M2-T97).
+            TasteReferenceSection(query: TasteReferenceQuery(rows: bean.attributeRows), vocabulary: vocabulary, language: language)
+
             if let labelPhotos {
                 labelPhotos
             }
