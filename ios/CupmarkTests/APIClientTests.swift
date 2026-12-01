@@ -200,6 +200,9 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .putProfile, method: "PUT", path: "/profile", query: [:], requestBody: try encoded(profile), response: try encoded(profile)) { client in
                 _ = try await client.putProfile(profile)
             },
+            Route(endpoint: .postSubscriptionTransaction, method: "POST", path: "/subscription/transactions", query: [:], requestBody: try encoded(API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")), response: try encoded(API.Entitlement(state: .free))) { client in
+                _ = try await client.postSubscriptionTransaction("aGVhZGVy.cGF5bG9hZA.c2ln")
+            },
             Route(endpoint: .exportData, method: "GET", path: "/export", query: [:], requestBody: nil, response: csv) { client in
                 _ = try await client.exportData()
             },

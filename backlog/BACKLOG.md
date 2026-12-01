@@ -2028,7 +2028,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No code, no contract change in this task.
 
 ### M4-T2 Contract: entitlement and subscription routes
-- status: todo
+- status: needs-mac-verification (2026-12-01: contract 0.10.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
 - owner: contract-keeper
 - depends: M4-T1
 - implements: ADR 0046 (T1); docs/05-system-design.md, Subscriptions
@@ -2038,6 +2038,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The API lint passes with no new exception: the signed strings are bounded by pattern and length, not free text; a test lists them as the only new string fields.
   - Backend and Swift types regenerate; `npm run check:generated` and the iOS generator check pass; `scripts/check-no-free-text.sh` passes.
   - Stands alone (contract).
+  - Note (2026-12-01): added the 409 for an original transaction owned by another account on `POST /subscription/transactions` (ADR 0046 point 7; the bullets above omit it). Other points the bullets did not say: `PUT /profile` takes the new `ProfileInput` and `Profile` carries the optional `entitlement` (also with `subscription`: product, expiry, source, environment); the closed lists are `x-api-enum` lists in `contracts/lib/openapi.mjs`, not a vocabulary version (ADR 0049); the lint gained the notification route as a second unauthenticated route (ADR 0049), so "no new exception" holds only for free text; the routes are contract only until M4-T10 and M4-T17.
 
 ### M4-T3 Contract: community and Explore read routes
 - status: todo
@@ -2103,7 +2104,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A guard (`requirePaid(userId, now)`) returns 403 `entitlement_required` with no data for `expired` and `free`; the user id comes from the token (invariant 3; a test that a body or query user id is ignored).
   - Account deletion removes the subscription fields (existing deletion test extended).
   - `npm test` in `backend/`, lint and `check:generated` pass.
-- note: no cloud cost; reads a value the profile read already returns.
+- note: no cloud cost; reads a value the profile read already returns. Found in the M4-T2 review: `SyncEngine.resolvedProfile` (`ios/Cupmark/Sync/SyncEngine.swift`, near line 1016) builds an `API.Profile` without an entitlement and the onboarding code compares it with the server's profile (`resolved == server`); once the backend returns `entitlement` that is never true and onboarding sends a redundant PUT. The iOS entitlement task (M4-T18) must compare locale and consent only and move `APIClient.putProfile` to `API.ProfileInput`.
 
 ### M4-T9 Backend: Apple signed-data verification (no SDK)
 - status: todo

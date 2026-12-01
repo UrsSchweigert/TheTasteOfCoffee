@@ -173,7 +173,22 @@ final class APITypesTests: XCTestCase {
         let recipe = try makeRecipe()
         let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4")
         let consent = API.Consent(contributeToAggregates: true)
-        let profile = try API.Profile(locale: XCTUnwrap(VocabularyLanguage.allCases.first), consent: consent)
+        let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
+        let subscription = try API.Subscription(
+            productId: XCTUnwrap(API.SubscriptionProduct.allCases.first),
+            expiresAt: timestamp("2027-01-01T00:00:00.000Z"),
+            source: .appleTransaction,
+            environment: .sandbox
+        )
+        let entitlement = try API.Entitlement(
+            state: .subscribed,
+            trialEndsOn: day("2026-12-31"),
+            expiresOn: day("2027-01-01"),
+            subscription: subscription
+        )
+        let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement)
+        let profileInput = API.ProfileInput(locale: locale, consent: consent)
+        let transaction = API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")
 
         var all: [any APIObject] = []
         all.append(attributes)
@@ -201,6 +216,10 @@ final class APITypesTests: XCTestCase {
         all.append(recipePage)
         all.append(consent)
         all.append(profile)
+        all.append(profileInput)
+        all.append(subscription)
+        all.append(entitlement)
+        all.append(transaction)
         return all
     }
 
@@ -273,7 +292,8 @@ final class APITypesTests: XCTestCase {
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,
             API.BrewInput.self, API.Brew.self, API.BrewPage.self,
             API.RecipeInput.self, API.Recipe.self, API.RecipePage.self,
-            API.Consent.self, API.Profile.self,
+            API.Consent.self, API.Profile.self, API.ProfileInput.self,
+            API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {
@@ -490,6 +510,19 @@ final class APITypesTests: XCTestCase {
         XCTAssertNil(API.Timestamp(millisecondsSince1970: API.Timestamp.validRange.upperBound + 1))
         XCTAssertNotNil(API.Timestamp(Date()))
         XCTAssertNil(API.Timestamp(Date.distantFuture.addingTimeInterval(1e12)))
+    }
+
+    // MARK: - Paid tier (M4-T2, ADR 0046)
+
+    func testTheProfileRequestHasNoEntitlementAndTheProtocolListsAreTheContractsOnes() {
+        XCTAssertEqual(API.Schemas.properties["ProfileInput"], ["consent", "locale"])
+        XCTAssertEqual(API.Schemas.properties["Profile"], ["consent", "entitlement", "locale"])
+        XCTAssertEqual(API.Endpoint.putProfile.requestSchema, "ProfileInput")
+        XCTAssertEqual(API.EntitlementState.allCases.map(\.rawValue), ["trial", "subscribed", "expired", "free"])
+        XCTAssertEqual(API.SubscriptionEnvironment.allCases.map(\.rawValue), ["sandbox", "production"])
+        XCTAssertEqual(API.SubscriptionSource.allCases.map(\.rawValue), ["apple_transaction"])
+        XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.responseSchema, "Entitlement")
+        XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.documentedErrorStatuses, [400, 401, 409, 429])
     }
 
     // MARK: - Endpoints

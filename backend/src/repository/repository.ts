@@ -45,7 +45,7 @@ import {
   BrewInputSchema,
   IdSchema,
   OpenFoodFactsProductSchema,
-  ProfileSchema,
+  ProfileInputSchema,
   RecipeInputSchema,
   ShelfEntryInputSchema,
   VocabularyVersionSchema,
@@ -58,6 +58,7 @@ import type {
   BrewInput,
   OpenFoodFactsProduct,
   Profile,
+  ProfileInput,
   Recipe,
   RecipeInput,
   ShelfEntry,
@@ -254,7 +255,7 @@ const MAX_LIMIT = 100;
 
 const KeyAttributes = z.object({ pk: z.string(), sk: z.string() });
 
-export const ProfileItem = KeyAttributes.extend({ values: ProfileSchema });
+export const ProfileItem = KeyAttributes.extend({ values: ProfileInputSchema });
 export const ShelfItem = KeyAttributes.extend({
   shelfEntryId: IdSchema,
   beanId: IdSchema,
@@ -412,12 +413,13 @@ export class Repository {
 
   /**
    * Creates or replaces consent and locale (PUT /profile). An update, not a put,
-   * so other attributes of the profile item (the entitlement, M4) are kept.
+   * so other attributes of the profile item (the subscription record, M4) are kept. The values are
+   * ProfileInput: the entitlement is computed on read, never stored from a request (ADR 0046).
    * Returns the stored values: the update sets exactly these.
    */
-  public async putProfile(user: UserId, profile: Profile): Promise<Profile> {
+  public async putProfile(user: UserId, profile: ProfileInput): Promise<ProfileInput> {
     const key = profileKey(user);
-    const values = validValues(ProfileSchema, profile, 'profile');
+    const values = validValues(ProfileInputSchema, profile, 'profile');
     const now = utcOf(this.#now());
     try {
       await this.#transactAs(user, [

@@ -156,6 +156,11 @@ describe('generator', () => {
       { A: { type: 'object', additionalProperties: false, properties: { __proto__x: plainString } } },
       /not snake_case/,
     ],
+    [
+      'a camelCase property name other than Apple\'s signedPayload',
+      { A: { type: 'object', additionalProperties: false, properties: { signedTransaction: plainString } } },
+      /not snake_case/,
+    ],
   ];
 
   it.each(rejected)('fails loudly on %s', (_name, schemas, message) => {

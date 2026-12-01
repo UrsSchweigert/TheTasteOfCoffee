@@ -57,6 +57,7 @@ const VOCABULARY_KEYWORDS = [
   'x-vocabulary-version',
   'x-i18n-languages',
   'x-health-status',
+  'x-api-enum',
   'x-free-text-from',
 ];
 

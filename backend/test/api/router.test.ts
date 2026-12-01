@@ -27,6 +27,12 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
   return ShelfEntrySchema.parse(response.body).shelf_entry_id;
 }
 
+/**
+ * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
+ * Each leaves this list in the task that implements it: M4-T10.
+ */
+const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications'];
+
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {
     const served = ROUTES.map((route) => `${route.method} ${route.segments.join('/')} ${route.operation}`).sort();
@@ -55,7 +61,8 @@ describe('routes', () => {
     }
     expect(served).toEqual(expected.sort());
     expect(served).toHaveLength(26);
-    expect(Object.keys(contract.paths).filter((path) => path !== '/health').sort()).toEqual(
+    for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
+    expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set(ROUTES.map((route) => route.segments.join('/')))].sort(),
     );
   });

@@ -152,7 +152,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ## The API
 
-`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. Paid and aggregate routes are not in it yet. Every route requires the bearer token except `GET /health` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
+`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. The entitlement and subscription routes of the paid tier are in it (M4-T2); the other paid and aggregate routes are not yet. Every route requires the bearer token except `GET /health` and `POST /apple/notifications` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
 
 ### Rules the lint enforces
 
@@ -169,7 +169,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ### Exceptions
 
-There are exactly two, both defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else. Tests show each one passing where it is allowed and failing everywhere else.
+There are exactly two kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else: response-only text, and routes without the token (`GET /health` and, since 0.10.0, `POST /apple/notifications`). Tests show each one passing where it is allowed and failing everywhere else.
 
 **Response-only text from Open Food Facts (ADR 0005).** The server fetches the product name and brand by barcode and returns them in `Bean.open_food_facts` and from `GET /barcodes/{barcode}/open_food_facts` (schema `OpenFoodFactsProduct`). A string without `enum`, `pattern` or `format` passes only if it has all of:
 
@@ -180,6 +180,8 @@ There are exactly two, both defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `UNAUTH
 And no request may reach it: `findRequestFreeText` walks every request body, parameter and callback of every operation, plus `components.requestBodies` and `components.parameters` even when unused, follows every `$ref` and looks at every nested value, not only the keywords the lint knows. A marked field reachable from any of them fails, naming the field and the request. `x-free-text-from` on anything but a string fails, and so does `readOnly` without it. The image is not free text either: `image_id` is a server-generated id (the `Id` pattern) that names the server's stored copy (ADR 0011), fetched with `GET /catalogue_images/{image_id}`. No URL is returned, and the app never contacts Open Food Facts. Invariant 1 holds as written: no client sends text.
 
 **`GET /health` without the token (ADR 0007).** The operation must declare `security: []`, take no parameters and no body, answer only `200` and `429`, and return `HealthStatus`. `HealthStatus` is exactly `{ type: object, additionalProperties: false, required: [status], properties: { status } }` (a `description` aside), and `status` is exactly `{ type: string, enum: [ok], x-health-status: true }`, so the body cannot grow a field. `/health` has `get` only: any other method there fails, even with the bearer token. `HealthStatus` may not be used anywhere else, the tag may not appear anywhere else, and the route must exist. Any other operation that overrides the top-level `security` fails, and every other operation still needs a `401` response.
+
+**`POST /apple/notifications` without the token (ADR 0046).** Apple, not a user, calls it, and Apple's signature is the check. The operation must declare `security: []`, take no parameters, answer only `200`, `400` and `429`, with an empty `200`, and take the required JSON body `AppleNotificationRequest`: exactly one property, `signedPayload` (Apple's own camelCase name; the backend zod generator allows exactly this name), a `$ref` to `SignedNotification`. `SignedNotification` (and `SignedTransaction`, the body of `POST /subscription/transactions`, which does need the token) is a string with exactly an anchored compact-JWS `pattern` (three base64url parts, each bounded) and a `maxLength` (at most `SIGNED_STRING_MAX_LENGTH`), nothing else. These two are the only signed strings (`SIGNED_STRING_SCHEMAS`); a test pins that no other schema has a JWS pattern. They are bounded by pattern and length, so they are not free text and need no free-text exception. `AppleNotificationRequest` may not be used anywhere else, and `/apple/notifications` has `POST` only. Both are `400` on a bad signature and never echo the input.
 
 The structural check covers: OpenAPI `3.1.x`, `info`, lowercase paths with `{snake_case}` parameters, unique camelCase `operationId`, path parameters that match the template, a 2xx and a 401 response on every operation, request bodies that are required and `application/json` only, responses that are `application/json`, `text/csv` or `image/jpeg` only, no body on 204, the `bearerAuth` scheme (HTTP bearer, JWT) required at the top level and never overridden, every `$ref` resolving, and no unused component schema. The component schemas are also compiled with ajv in strict mode, so a misspelt keyword fails. This is not a full OpenAPI validator; it checks what the generators and the gateway rely on.
 
@@ -224,6 +226,7 @@ Enums and ranges are written by hand in `openapi.yaml` and tagged with the vocab
 | `x-vocabulary-version: true` | integer | minimum 1, maximum the latest published version |
 | `x-free-text-from: open_food_facts` | string | see "Exceptions"; not a vocabulary tag |
 | `x-health-status: true` | string enum | see "Exceptions"; only on `HealthStatus.status` |
+| `x-api-enum: <name>` | string enum | a closed list of the paid-tier protocol (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`), equal in ids and order. Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
 
 An enum without a tag fails, so does an unknown `x-vocabulary*` keyword, a vocabulary range that no schema uses, and a list of the latest published version that no `x-vocabulary` or `x-vocabulary-keys` binds (`UNBOUND_LISTS` names the one exception, `flavour_categories`, which only groups the notes for display). Only published versions feed the enums; a list that exists only in a draft version cannot be bound until that version is published (`x-vocabulary <name> is only in draft vocabulary v<N>; bind it when v<N> is published`), because its ids may still change and no request can name it in `vocabulary_version`. Every request body that holds a vocabulary value has a required top-level `vocabulary_version`; the server validates each value against that version (task M1-T5). Where the enum spans versions it is the union of their ids, since ids are never reused.
 
@@ -232,6 +235,14 @@ When a new vocabulary version is published: add its new ids to the enums, raise 
 ### Decimal steps
 
 A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `multipleOf`. A step that is not (0.1) is sent as an integer count of that step, so no client or validator meets `0.3 / 0.1 = 2.9999999999999996`. In v1 this applies only to the dose: `dose_dg` is tenths of a gram, 50 to 1000 (5.0 to 100.0 g), tagged `x-vocabulary-scale: 10`. Scores and normalised grind stay numbers with `multipleOf: 0.5`. The lint rejects any `multipleOf` that is not a multiple of 2^-20.
+
+### Entitlement and subscription (M4-T2, ADR 0046, ADR 0049)
+
+- `Profile` is `ProfileInput` (locale, consent) plus an optional read-only `entitlement` (`state`, `trial_ends_on` and `expires_on` as dates, and the `subscription` record: `product_id`, `expires_at`, `source`, `environment`). `PUT /profile` takes `ProfileInput`, which has no entitlement field, so a client cannot set it (a body with one is 400); `GET` and `PUT` answer `Profile`. The CSV export lists the profile by `ProfileInput`. `entitlement` is optional in 0.10.0 so the backend can ship the computation later; the app treats an absent one as `free`.
+- `POST /subscription/transactions` (token): `{ signed_transaction }` in, `Entitlement` out. 400 bad signature, chain, bundle, environment or product (never echoes the input); 409 the original transaction is owned by another account (ADR 0046); 401, 429.
+- `POST /apple/notifications` (no token): see "Exceptions". 200 with an empty body.
+- Product ids are placeholders (`explore_annual`, `explore_monthly`) until the owner creates the products (M4-T30); changing them is a contract change. Environments are `sandbox` and `production` (the backend maps Apple's `Sandbox` and `Production`).
+- Until a handler exists the routes are contract only: `backend/test/api/router.test.ts` and `infra/test/api.test.ts` list them in `CONTRACT_ONLY_PATHS` / `CONTRACT_ONLY` and drop them there when M4-T10 and M4-T17 implement them.
 
 ### Shapes
 

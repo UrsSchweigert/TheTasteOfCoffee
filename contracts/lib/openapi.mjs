@@ -61,12 +61,50 @@ export const HEALTH_STATUS_KEYWORD = 'x-health-status';
 export const HEALTH_STATUS_VALUES = ['ok'];
 /** The one property of the health body. */
 export const HEALTH_STATUS_PROPERTY = 'status';
+/**
+ * Operations without the bearer token. `kind: health` is GET /health. `kind:
+ * signed_payload` is POST /apple/notifications (ADR 0046): Apple, not a user,
+ * calls it, and the signature is the check. It has a required JSON body that
+ * is exactly one property, `property`, whose schema is `bodyProperty`
+ * (a string bounded by pattern and maxLength); it answers `codes` and its 200
+ * has no body. Nothing else may be unauthenticated.
+ */
 export const UNAUTHENTICATED_ROUTES = [
-  { method: 'get', route: '/health', schema: 'HealthStatus', decision: 'docs/decisions/0007-unauthenticated-health-route.md' },
+  { method: 'get', route: '/health', kind: 'health', schema: 'HealthStatus', codes: ['200', '429'], decision: 'docs/decisions/0007-unauthenticated-health-route.md' },
+  {
+    method: 'post', route: '/apple/notifications', kind: 'signed_payload', schema: 'AppleNotificationRequest',
+    property: 'signedPayload', bodyProperty: 'SignedNotification', codes: ['200', '400', '429'],
+    decision: 'docs/decisions/0046-paid-tier-entitlement-and-subscription-design.md',
+  },
 ];
+const healthRoutes = () => UNAUTHENTICATED_ROUTES.filter((r) => r.kind === 'health');
+
+/**
+ * The closed lists that belong to the protocol of the paid tier (ADR 0046),
+ * not to the coffee vocabulary: they are never picked in a form and have no
+ * versions or labels. An enum may carry `x-api-enum: <name>` instead of
+ * `x-vocabulary` and must then equal API_ENUMS[name] (ids and order); every
+ * entry must be used by a schema. Ids are lowercase snake_case, stable, never
+ * reused. Adding an id is a contract change in this file and in
+ * openapi.yaml; removing or renaming one is breaking and needs an ADR.
+ */
+export const API_ENUM_KEYWORD = 'x-api-enum';
+export const API_ENUMS = {
+  entitlement_state: ['trial', 'subscribed', 'expired', 'free'],
+  subscription_product: ['explore_annual', 'explore_monthly'],
+  subscription_source: ['apple_transaction'],
+  subscription_environment: ['sandbox', 'production'],
+};
+
+/**
+ * The only string schemas that carry a signed App Store payload (ADR 0046):
+ * a compact JWS bounded by an anchored pattern and a maxLength, so not free
+ * text. A test pins this list: a new such string is a new decision.
+ */
+export const SIGNED_STRING_SCHEMAS = ['SignedTransaction', 'SignedNotification'];
 
 /** Every extension keyword a schema may carry. */
-export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, HEALTH_STATUS_KEYWORD];
+export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, HEALTH_STATUS_KEYWORD, API_ENUM_KEYWORD];
 
 /**
  * Lists of the vocabulary that no API schema binds, with the reason. Every
@@ -530,7 +568,9 @@ export function checkStructure(doc) {
 
   for (const open of UNAUTHENTICATED_ROUTES) {
     const ref = SCHEMAS_PREFIX + open.schema;
-    const expected = ['paths', open.route, open.method, 'responses', '200', 'content', JSON_MEDIA_TYPE, 'schema'];
+    const expected = open.kind === 'health'
+      ? ['paths', open.route, open.method, 'responses', '200', 'content', JSON_MEDIA_TYPE, 'schema']
+      : ['paths', open.route, open.method, 'requestBody', 'content', JSON_MEDIA_TYPE, 'schema'];
     for (const { ref: found, path } of allRefs(doc)) {
       if (found === ref && JSON.stringify(path) !== JSON.stringify(expected)) {
         problems.push(`${pointer(path)}: ${ref} is the body of ${open.method.toUpperCase()} ${open.route} and may not be used anywhere else`);
@@ -538,7 +578,11 @@ export function checkStructure(doc) {
     }
   }
 
-  for (const open of UNAUTHENTICATED_ROUTES) problems.push(...healthSchemaProblems(doc.components?.schemas?.[open.schema], open.schema));
+  for (const open of UNAUTHENTICATED_ROUTES) {
+    problems.push(...(open.kind === 'health'
+      ? healthSchemaProblems(doc.components?.schemas?.[open.schema], open.schema)
+      : signedPayloadSchemaProblems(doc, open)));
+  }
 
   if (!isMap(doc.paths) || Object.keys(doc.paths).length === 0) {
     problems.push('paths is empty');
@@ -588,18 +632,30 @@ export function checkStructure(doc) {
         if (!Array.isArray(op.security) || op.security.length !== 0) {
           problems.push(`${where}: must declare security: [] (${open.decision})`);
         }
-        if (op.requestBody !== undefined) problems.push(`${where}: the unauthenticated route takes no request body`);
+        if (open.kind === 'health') {
+          if (op.requestBody !== undefined) problems.push(`${where}: the unauthenticated route takes no request body`);
+        } else {
+          const reqBody = deref(op.requestBody);
+          const reqContent = isMap(reqBody?.content) ? reqBody.content : {};
+          if (Object.keys(reqContent).join() !== JSON_MEDIA_TYPE || reqContent[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + open.schema) {
+            problems.push(`${where}: the request body must be ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${open.schema}`);
+          }
+        }
         if ((item.parameters ?? []).length > 0 || (op.parameters ?? []).length > 0) {
           problems.push(`${where}: the unauthenticated route takes no parameters`);
         }
         const codes = Object.keys(isMap(op.responses) ? op.responses : {});
-        if (JSON.stringify(codes.sort()) !== JSON.stringify(['200', '429'])) {
-          problems.push(`${where}: the unauthenticated route returns 200 and 429 only, got ${codes.join(', ')}`);
+        if (JSON.stringify([...codes].sort()) !== JSON.stringify(open.codes)) {
+          problems.push(`${where}: the unauthenticated route returns ${open.codes.slice(0, -1).join(', ')} and ${open.codes[open.codes.length - 1]} only, got ${codes.join(', ')}`);
         }
         const ok = deref(op.responses?.['200']);
         const body = isMap(ok?.content) ? ok.content : {};
-        if (Object.keys(body).join() !== JSON_MEDIA_TYPE || body[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + open.schema) {
-          problems.push(`${where}: 200 must return ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${open.schema}`);
+        if (open.kind === 'health') {
+          if (Object.keys(body).join() !== JSON_MEDIA_TYPE || body[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + open.schema) {
+            problems.push(`${where}: 200 must return ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${open.schema}`);
+          }
+        } else if (Object.keys(body).length > 0) {
+          problems.push(`${where}: 200 must have an empty body`);
         }
       } else if ('security' in op && !isBearerOnly(op.security)) {
         problems.push(`${where}: overrides security; every route needs the bearer token (the only exceptions are ${UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`).join(', ')})`);
@@ -693,6 +749,48 @@ function healthSchemaProblems(schema, name) {
   }
   return problems;
 }
+
+/**
+ * The body of the unauthenticated notification route is exactly
+ * `{ type: object, additionalProperties: false, required: [<property>],
+ * properties: { <property>: { $ref: <bodyProperty> } } }`, and that
+ * property is a string bounded by an anchored pattern and a maxLength, with
+ * no enum, format or other keyword, so no free text can enter without the
+ * token.
+ */
+function signedPayloadSchemaProblems(doc, open) {
+  const where = `components.schemas.${open.schema}`;
+  const schema = doc.components?.schemas?.[open.schema];
+  if (!isMap(schema)) return [`${where}: missing`];
+  const problems = [];
+  const keysOf = (node) => Object.keys(node).filter((key) => key !== 'description').sort().join();
+  if (keysOf(schema) !== 'additionalProperties,properties,required,type' || schema.type !== 'object' || schema.additionalProperties !== false) {
+    problems.push(`${where}: must be an object with exactly type, additionalProperties: false, required and properties`);
+  }
+  if (JSON.stringify(schema.required) !== JSON.stringify([open.property])) problems.push(`${where}: required must be exactly [${open.property}]`);
+  const properties = isMap(schema.properties) ? schema.properties : {};
+  if (Object.keys(properties).join() !== open.property) problems.push(`${where}: must have exactly one property, ${open.property}`);
+  if (properties[open.property]?.$ref !== SCHEMAS_PREFIX + open.bodyProperty) {
+    problems.push(`${where}.properties.${open.property}: must be $ref ${SCHEMAS_PREFIX}${open.bodyProperty}`);
+  }
+  const signed = doc.components?.schemas?.[open.bodyProperty];
+  const signedWhere = `components.schemas.${open.bodyProperty}`;
+  if (!isMap(signed)) return [...problems, `${signedWhere}: missing`];
+  if (keysOf(signed) !== 'maxLength,pattern,type' || signed.type !== 'string') {
+    problems.push(`${signedWhere}: must be a string with exactly pattern and maxLength`);
+  }
+  if (!Number.isInteger(signed.maxLength) || signed.maxLength < 1 || signed.maxLength > SIGNED_STRING_MAX_LENGTH) {
+    problems.push(`${signedWhere}: maxLength must be an integer from 1 to ${SIGNED_STRING_MAX_LENGTH}`);
+  }
+  if (typeof signed.pattern === 'string' && signed.pattern !== compactJwsPattern(signed.maxLength)) {
+    problems.push(`${signedWhere}: pattern must be the compact JWS form ${compactJwsPattern(signed.maxLength)}`);
+  }
+  return problems;
+}
+
+export const SIGNED_STRING_MAX_LENGTH = 65536;
+/** Three base64url parts, each at most `max` long, joined by dots. */
+export const compactJwsPattern = (max) => `^[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9_-]{1,${max}}$`;
 
 /** Property and parameter names that would carry a user id. */
 export function findIdentityFields(doc) {
@@ -797,6 +895,7 @@ export function checkVocabularyBindings(doc, context) {
   const problems = [];
   const usedRanges = new Set();
   const boundLists = new Set();
+  const usedApiEnums = new Set();
 
   forEachSchema(doc, (schema, path, walkContext) => {
     if (!isMap(schema) || walkContext.inNot) return;
@@ -808,7 +907,7 @@ export function checkVocabularyBindings(doc, context) {
     }
 
     if (schema[HEALTH_STATUS_KEYWORD] !== undefined) {
-      const allowed = UNAUTHENTICATED_ROUTES.map((r) => `${SCHEMAS_PREFIX}${r.schema}/properties/status`);
+      const allowed = healthRoutes().map((r) => `${SCHEMAS_PREFIX}${r.schema}/properties/status`);
       if (schema[HEALTH_STATUS_KEYWORD] !== true) problems.push(`${where}: ${HEALTH_STATUS_KEYWORD} must be true`);
       if (!allowed.includes(where)) problems.push(`${where}: ${HEALTH_STATUS_KEYWORD} is only allowed on ${allowed.join(', ')}`);
       if (JSON.stringify(schema.enum) !== JSON.stringify(HEALTH_STATUS_VALUES)) {
@@ -833,15 +932,24 @@ export function checkVocabularyBindings(doc, context) {
             (extra.length ? `; not in vocabulary ${extra.join(', ')}` : '') +
             (!missing.length && !extra.length ? '; order differs' : ''));
         }
+      } else if (schema[API_ENUM_KEYWORD] !== undefined) {
+        const name = schema[API_ENUM_KEYWORD];
+        usedApiEnums.add(name);
+        const expected = Object.hasOwn(API_ENUMS, name) ? API_ENUMS[name] : undefined;
+        if (!expected) problems.push(`${where}: ${API_ENUM_KEYWORD} ${JSON.stringify(name)} is not one of ${Object.keys(API_ENUMS).join(', ')}`);
+        else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) {
+          problems.push(`${where}: enum differs from ${API_ENUM_KEYWORD} ${name} (${expected.join(', ')})`);
+        }
+        if (schema['x-i18n-languages'] !== undefined) problems.push(`${where}: ${API_ENUM_KEYWORD} together with x-i18n-languages`);
       } else if (schema['x-i18n-languages'] === true) {
         if (JSON.stringify([...(schema.enum ?? [])].sort()) !== JSON.stringify(context.languages)) {
           problems.push(`${where}: enum differs from the i18n languages ${context.languages.join(', ')}`);
         }
       } else {
-        problems.push(`${where}: enum without x-vocabulary; every enum must be drawn from the vocabulary`);
+        problems.push(`${where}: enum without x-vocabulary; every enum must be drawn from the vocabulary (or be an ${API_ENUM_KEYWORD} list of the paid-tier protocol)`);
       }
-    } else if (schema['x-vocabulary'] !== undefined || schema['x-i18n-languages'] !== undefined) {
-      problems.push(`${where}: x-vocabulary or x-i18n-languages without enum`);
+    } else if (schema['x-vocabulary'] !== undefined || schema['x-i18n-languages'] !== undefined || schema[API_ENUM_KEYWORD] !== undefined) {
+      problems.push(`${where}: x-vocabulary, x-i18n-languages or ${API_ENUM_KEYWORD} without enum`);
     }
 
     if (schema['x-vocabulary-range'] !== undefined) {
@@ -900,6 +1008,10 @@ export function checkVocabularyBindings(doc, context) {
       }
     }
   });
+
+  for (const name of Object.keys(API_ENUMS)) {
+    if (!usedApiEnums.has(name)) problems.push(`${API_ENUM_KEYWORD} list ${name} is not used by any schema`);
+  }
 
   // Every range is used somewhere.
   for (const { files } of context.published.slice(-1)) {
@@ -1004,7 +1116,7 @@ export const CSV_EXPORT = {
   route: '/export',
   code: '200',
   itemTypes: {
-    profile: { schema: 'Profile' },
+    profile: { schema: 'ProfileInput' },
     shelf_entry: { schema: 'ShelfEntry' },
     brew: { schema: 'Brew' },
     recipe: { schema: 'Recipe' },

@@ -196,6 +196,8 @@ describe('GET and PUT /profile', () => {
     ['no locale', { consent: { contribute_to_aggregates: false } }],
     ['consent as a string', { ...PROFILE, consent: { contribute_to_aggregates: 'yes' } }],
     ['a vocabulary version (not part of Profile)', { ...PROFILE, vocabulary_version: 1 }],
+    ['an entitlement (read-only, ADR 0046)', { ...PROFILE, entitlement: { state: 'subscribed' } }],
+    ['an entitlement that is only a state string', { ...PROFILE, entitlement: 'subscribed' }],
     ['an array', [PROFILE]],
     ['null', null],
   ])('PUT with %s is 400 and stores nothing', async (_name, body) => {

@@ -72,3 +72,4 @@ What this costs, what it rules out, when to revisit.
 - [0045 Nearby roasters and coffee shops with MapKit, on the device](0045-nearby-places-mapkit-on-device.md)
 - [0046 The paid tier: entitlement states, the free and paid matrix, give-to-get and the subscription flow](0046-paid-tier-entitlement-and-subscription-design.md)
 - [0048 The admin page: hosting, operator login, audit records, what automation decides, and bean validation](0048-admin-page-login-hosting-audit-and-validation.md)
+- [0049 Protocol lists and the notification route in the contract](0049-protocol-lists-and-the-notification-route-in-the-contract.md)

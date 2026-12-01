@@ -48,7 +48,7 @@
 import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
-import { IdSchema, ProfileSchema } from '../generated/contract.ts';
+import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
 import {
   AccountDeletedError,
   BarcodeTakenError,
@@ -416,7 +416,7 @@ const accountRoutes: Route[] = [
     parameters: {},
     operation: 'putProfile',
     handle: async ({ event, user, deps }) => {
-      const input = noQuery(event) ? parseJsonBody(event, ProfileSchema) : undefined;
+      const input = noQuery(event) ? parseJsonBody(event, ProfileInputSchema) : undefined;
       if (input === undefined) return BAD_REQUEST;
       return run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
     },

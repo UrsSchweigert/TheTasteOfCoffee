@@ -511,11 +511,62 @@ export const ConsentSchema = z.strictObject({
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
-export const ProfileSchema = z.strictObject({
+export const ProfileInputSchema = z.strictObject({
   locale: LocaleSchema,
   consent: ConsentSchema,
 });
+export type ProfileInput = z.infer<typeof ProfileInputSchema>;
+
+export const EntitlementStateSchema = z.enum(['trial', 'subscribed', 'expired', 'free']);
+export type EntitlementState = z.infer<typeof EntitlementStateSchema>;
+
+export const SubscriptionProductSchema = z.enum(['explore_annual', 'explore_monthly']);
+export type SubscriptionProduct = z.infer<typeof SubscriptionProductSchema>;
+
+export const SubscriptionSourceSchema = z.enum(['apple_transaction']);
+export type SubscriptionSource = z.infer<typeof SubscriptionSourceSchema>;
+
+export const SubscriptionEnvironmentSchema = z.enum(['sandbox', 'production']);
+export type SubscriptionEnvironment = z.infer<typeof SubscriptionEnvironmentSchema>;
+
+export const SubscriptionSchema = z.strictObject({
+  product_id: SubscriptionProductSchema,
+  expires_at: TimestampSchema,
+  source: SubscriptionSourceSchema,
+  environment: SubscriptionEnvironmentSchema,
+});
+export type Subscription = z.infer<typeof SubscriptionSchema>;
+
+export const EntitlementSchema = z.strictObject({
+  state: EntitlementStateSchema,
+  trial_ends_on: CalendarDateSchema.optional(),
+  expires_on: CalendarDateSchema.optional(),
+  subscription: SubscriptionSchema.optional(),
+});
+export type Entitlement = z.infer<typeof EntitlementSchema>;
+
+export const ProfileSchema = z.strictObject({
+  locale: LocaleSchema,
+  consent: ConsentSchema,
+  entitlement: EntitlementSchema.optional(),
+});
 export type Profile = z.infer<typeof ProfileSchema>;
+
+export const SignedTransactionSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,16384}\\.[A-Za-z0-9_-]{1,16384}\\.[A-Za-z0-9_-]{1,16384}$', 'u')).refine((value) => codePointLength(value) <= 16384, { error: 'Too long' });
+export type SignedTransaction = z.infer<typeof SignedTransactionSchema>;
+
+export const SubscriptionTransactionRequestSchema = z.strictObject({
+  signed_transaction: SignedTransactionSchema,
+});
+export type SubscriptionTransactionRequest = z.infer<typeof SubscriptionTransactionRequestSchema>;
+
+export const SignedNotificationSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,32768}\\.[A-Za-z0-9_-]{1,32768}\\.[A-Za-z0-9_-]{1,32768}$', 'u')).refine((value) => codePointLength(value) <= 32768, { error: 'Too long' });
+export type SignedNotification = z.infer<typeof SignedNotificationSchema>;
+
+export const AppleNotificationRequestSchema = z.strictObject({
+  signedPayload: SignedNotificationSchema,
+});
+export type AppleNotificationRequest = z.infer<typeof AppleNotificationRequestSchema>;
 
 /** Every component schema of contracts/openapi.yaml, by name. */
 export const componentSchemas = {
@@ -569,5 +620,16 @@ export const componentSchemas = {
   Recipe: RecipeSchema,
   RecipePage: RecipePageSchema,
   Consent: ConsentSchema,
+  ProfileInput: ProfileInputSchema,
   Profile: ProfileSchema,
+  EntitlementState: EntitlementStateSchema,
+  SubscriptionProduct: SubscriptionProductSchema,
+  SubscriptionSource: SubscriptionSourceSchema,
+  SubscriptionEnvironment: SubscriptionEnvironmentSchema,
+  Subscription: SubscriptionSchema,
+  Entitlement: EntitlementSchema,
+  SubscriptionTransactionRequest: SubscriptionTransactionRequestSchema,
+  AppleNotificationRequest: AppleNotificationRequestSchema,
+  SignedTransaction: SignedTransactionSchema,
+  SignedNotification: SignedNotificationSchema,
 } as const;
