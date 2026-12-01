@@ -73,6 +73,10 @@ describe('the full job on the in-memory table', () => {
     expect(first.stats.scanPages).toBe(Math.ceil(Number(first.log.items_scanned) / SCAN_PAGE_SIZE));
     // The handler's own per-reason counts are the oracle's.
     expect(first.log.reasons).toEqual(fixture.expected.result.counts.reasons);
+    // The top items of ADR 0047 are part of the same run (same Scan, same arithmetic): the log's counts are the oracle's, and some exist.
+    expect(first.log.top_items).toBe(fixture.expected.result.counts.top_items);
+    expect(first.log.top_skipped_tie).toBe(fixture.expected.result.counts.top_skipped_tie);
+    expect(fixture.expected.result.counts.top_items).toBeGreaterThan(0);
     // Exact: the table holds what the oracle says, and every number is a safe integer (the run's own assertion never tripped).
     const written = itemsOf(table);
     expect(dump(written, isAggregateKey)).toBe(fixture.expected.text);
@@ -113,7 +117,7 @@ describe('the full job on the in-memory table', () => {
     expect(dump(itemsOf(other), isAggregateKey)).toBe(text);
     expect(text).toBe(fixture.expected.text);
     // The counts of the two runs agree as well.
-    for (const key of ['items_scanned', 'brews_seen', 'brews_counted', 'brews_orphaned', 'users_seen', 'reasons', 'beans_with_aggregates', 'beans_ranked', 'items_written']) {
+    for (const key of ['items_scanned', 'brews_seen', 'brews_counted', 'brews_orphaned', 'users_seen', 'reasons', 'beans_with_aggregates', 'beans_ranked', 'top_items', 'top_skipped_tie', 'items_written']) {
       expect(b.log[key], key).toEqual(a.log[key]);
     }
   });

@@ -22,8 +22,8 @@ import type { DynamoDBDocumentClient, ScanCommandInput } from '@aws-sdk/lib-dyna
 import type { AggregateItem, RebuildBrew, RebuildShelfEntry } from '../aggregation/rebuild/types.ts';
 import { isCognitoSub } from '../auth/user-id.ts';
 import type { Bean } from '../generated/contract.ts';
-import { decodeStoredAggregate, decodeStoredRanking } from './aggregate-schemas.ts';
-import type { RankingBodyValue } from './aggregate-schemas.ts';
+import { decodeStoredAggregate, decodeStoredRanking, decodeStoredTop } from './aggregate-schemas.ts';
+import type { RankingBodyValue, TopBodyValue } from './aggregate-schemas.ts';
 import { CorruptItemError } from './errors.ts';
 import { ExistingAggregates, keyText } from './existing-aggregates.ts';
 import { PREFIX, SORT_KEY, parseAggregateSortKey, parseBeanPk, parseBrewSortKey, parseRankingPk, parseShelfSortKey } from './keys.ts';
@@ -76,6 +76,7 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
   const consentByUser = new Map<string, boolean>();
   const aggregates = new Map<string, { key: Key; body: AggregateItem | undefined }>();
   const rankings = new Map<string, { key: Key; body: RankingBodyValue | undefined }>();
+  const tops = new Map<string, { key: Key; body: TopBodyValue | undefined }>();
   let itemsScanned = 0;
 
   let start: Record<string, unknown> | undefined;
@@ -107,6 +108,12 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
           const stored = decode(BeanItem, item, pk, 'bean');
           if (parseBeanPk(pk) !== stored.beanId) throw new CorruptItemError('a scanned bean does not match its key');
           beans.push(beanOf(stored).bean);
+        } else if (sk.startsWith(PREFIX.aggregateTop)) {
+          const key = { pk, sk };
+          const decoded = decodeStoredTop(item);
+          const kind = parseAggregateSortKey(sk);
+          const matches = decoded !== undefined && kind?.kind === 'top' && decoded.pk === pk && decoded.sk === sk && parseBeanPk(pk) !== undefined;
+          tops.set(keyText(key), { key, body: matches ? decoded.body : undefined });
         } else if (sk.startsWith(PREFIX.aggregate)) {
           const key = { pk, sk };
           const decoded = decodeStoredAggregate(item);
@@ -133,5 +140,5 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
     start = page.LastEvaluatedKey;
   } while (start !== undefined);
 
-  return { brews, shelfEntries, beans, consentByUser, existing: new ExistingAggregates(aggregates, rankings), itemsScanned };
+  return { brews, shelfEntries, beans, consentByUser, existing: new ExistingAggregates(aggregates, rankings, tops), itemsScanned };
 }

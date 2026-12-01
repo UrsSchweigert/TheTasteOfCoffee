@@ -29,9 +29,9 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 
 /**
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
- * Each leaves this list in the task that implements it: M4-T10 (subscription, notification), M4-T13 (top recipes).
+ * Each leaves this list in the task that implements it: M4-T10 (subscription, notification).
   */
-const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications', '/beans/{bean_id}/recipes/top'];
+const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications'];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {
@@ -55,6 +55,7 @@ describe('routes', () => {
       '/export',
       '/account',
       '/beans/{bean_id}/community',
+      '/beans/{bean_id}/recipes/top',
       '/rankings',
       '/feedback',
       '/placement_events',
@@ -64,7 +65,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(30);
+    expect(served).toHaveLength(31);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set(ROUTES.map((route) => route.segments.join('/')))].sort(),

@@ -58,3 +58,12 @@ export const MAX_SUM_OF_SQUARES_PER_CUP = MAX_HALF_POINTS * MAX_HALF_POINTS * WE
  * a run; this is the figure the tests and the logs compare against.
  */
 export const MAX_EXACT_CUPS = Math.floor(Number.MAX_SAFE_INTEGER / MAX_SUM_OF_SQUARES_PER_CUP);
+
+/** The top group is the cups at or above the cut score that weigh at least this percentage of the method's weight (ADR 0047 point 2). */
+export const TOP_QUARTER_PERCENT = 25;
+
+/** A top group that weighs more than this percentage of the method's weight is a tie that swallowed the quarter: no top item (ADR 0047 point 3). */
+export const TOP_MAX_SHARE_PERCENT = 50;
+
+/** Quality floor: the top item is written only for a method item with at least this many distinct raters (ADR 0047 point 5). Not a privacy rule. */
+export const TOP_MIN_METHOD_RATERS = 20;

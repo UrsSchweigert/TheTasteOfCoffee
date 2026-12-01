@@ -11,7 +11,7 @@ import { canonical } from '../../src/repository/aggregate-schemas.ts';
 import { AggregateRepository } from '../../src/repository/index.ts';
 import { analyse } from '../aggregation/support/oracle.ts';
 import { Rng } from '../aggregation/support/rng.ts';
-import { RUN_MS, storedAggregate, storedRanking } from '../repository/aggregate-fixtures.ts';
+import { RUN_MS, storedAggregate, storedRanking, storedTop } from '../repository/aggregate-fixtures.ts';
 import type { Item } from '../repository/fake-table.ts';
 
 // ---- the stated limits (a test fails above them) ----
@@ -168,6 +168,6 @@ export function dump(items: Iterable<Item>, only: (item: Item) => boolean = () =
 /** What the oracle says the table must hold afterwards, as stored items. */
 export function expectedDump(input: RebuildInput): { text: string; result: RebuildResult } {
   const { result } = analyse(input);
-  const items: Item[] = [...result.aggregates.map((a) => storedAggregate(a)), ...result.rankings.map((r) => storedRanking(r))];
+  const items: Item[] = [...result.aggregates.map((a) => storedAggregate(a)), ...result.tops.map((t) => storedTop(t)), ...result.rankings.map((r) => storedRanking(r))];
   return { text: dump(items), result };
 }

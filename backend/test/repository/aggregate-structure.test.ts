@@ -19,7 +19,7 @@ const rel = (file: string): string => relative(SRC, file).split(sep).join('/');
 const read = (file: string): string => readFileSync(file, 'utf8');
 
 /** Anything that names an aggregate or ranking key, builder, parser or the read function. */
-const AGGREGATE_KEYS = /AGG#|RANK#|aggregateAllKey|aggregateMethodKey|rankingKey|PREFIX\.(aggregate|aggregateMethod|ranking)\b|SORT_KEY\.aggregateAll|parseRankingPk|parseAggregateSortKey|aggregate-read|aggregate-write|existing-aggregates/;
+const AGGREGATE_KEYS = /AGG#|RANK#|aggregateAllKey|aggregateMethodKey|aggregateTopKey|rankingKey|PREFIX\.(aggregate|aggregateMethod|aggregateTop|ranking)\b|SORT_KEY\.aggregateAll|parseRankingPk|parseAggregateSortKey|aggregate-read|aggregate-write|existing-aggregates/;
 
 describe('one read path for aggregates', () => {
   const all = sourceFiles(SRC);
@@ -44,7 +44,7 @@ describe('one read path for aggregates', () => {
     const readers = files
       .filter((f) => {
         const text = read(f);
-        return /\b(GetCommand|QueryCommand|BatchGetCommand|TransactGetCommand)\b/.test(text) && /aggregateAllKey|aggregateMethodKey|AGG#/.test(text);
+        return /\b(GetCommand|QueryCommand|BatchGetCommand|TransactGetCommand)\b/.test(text) && /aggregateAllKey|aggregateMethodKey|aggregateTopKey|AGG#/.test(text);
       })
       .map(rel);
     expect(readers).toEqual(['repository/aggregate-read.ts']);

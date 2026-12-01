@@ -2407,7 +2407,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01, from M4-T3): at most one filter per request, more than one is 400 (the nightly rebuild stores one ranked list per single facet, `backend/src/aggregation/rebuild/types.ts` `RankFacet`); no filter reads `RANK#ALL`. `RankingItem.overall` is the bean's all-methods overall (`AGG#ALL`), for the price band and method facets too, and the order follows the stored list; no rebuild change. Blend, other and unknown origin and other and unknown process or roast level return an empty `ok` page (ADR 0035 point 14). `RankingPage.status` is `ok` or `not_available` (a stale list). A page reads up to 100 aggregates: update docs/05 and the cost line of ADR 0046 here.
 
 ### M4-T13 Backend: top recipes (rebuild extension and route)
-- status: todo
+- status: done
 - owner: backend-engineer
 - depends: M4-T5, M4-T11
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); ADR 0035
