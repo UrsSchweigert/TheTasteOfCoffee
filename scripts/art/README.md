@@ -150,15 +150,15 @@ photorealistic, fine detail, no people, no text, no logos" with the subject from
 the number for a re-roll). Each call ran in its own work directory (`$ART_DIR/nNN`) so calls could run eight at a time.
 
 Pillow finish (one script, not committed: it is a few lines): resize 1024x512 to 640x320 (Lanczos), colour saturation x0.85, brightness
-scaled only where the mean luminance (Rec. 709, sRGB values) was outside 0.18 to 0.30, so that every file lands at 0.177 to 0.273, JPEG
+scaled only where the mean luminance (Rec. 709, sRGB values) was outside 0.18 to 0.30, so that every file lands at 0.177 to 0.282 (file 24 needed a brightness factor of 2.2, the others at most 1.6), JPEG
 quality 72 with `optimize`. The files are 13.9 to 28.8 KB (mean about 20 KB; below the 25 KB target because the pictures are soft, the
-60 KB ceiling was never needed). The 50 files are 1,021,907 bytes in all. The contact sheet with the numbers is
+60 KB ceiling was never needed). The 50 files are 1,017,516 bytes in all. The contact sheet with the numbers is
 `docs/design/nearby-roast-backgrounds-preview.png`.
 
-Cost: 54 calls (50 images and 4 re-rolls) at the list price of 0.025 USD, 1.35 USD, about 1.25 EUR (cap 3 EUR).
+Cost: 55 calls (50 images and 5 re-rolls) at the list price of 0.025 USD, 1.375 USD, about 1.27 EUR (cap 3 EUR).
 Re-rolls (reviewed on the contact sheet): 11 showed a human hand and 41 had text-like marks on a dial, so their prompts were tightened
 and they were re-rendered; 07 and 08 were near duplicates of 06 (three piles of brown beans) and were re-rendered with a different
-composition (a plate, a falling bean). The first-try prompts were: 07 "full city roast coffee beans, dark brown beans with a faint sheen, piled up", 08 "french roast coffee beans, almost black beans with glossy oily surface", 11 "the stirring arms of a coffee cooling tray sweeping through hot roasted beans", 41 "a vintage metal roaster lever and dial, dark steel, no numbers, no text, blurred background of beans" (seeds 12007, 12008, 12011, 12041); the table gives the prompt shipped.
+composition (a plate, a falling bean). The first-try prompts were: 07 "full city roast coffee beans, dark brown beans with a faint sheen, piled up", 08 "french roast coffee beans, almost black beans with glossy oily surface", 11 "the stirring arms of a coffee cooling tray sweeping through hot roasted beans", 41 "a vintage metal roaster lever and dial, dark steel, no numbers, no text, blurred background of beans" (seeds 12007, 12008, 12011, 12041); 24 was re-rolled later on the owner's decision (see its row); the table gives the prompt shipped.
 
 | # | Seed | Subject | Bytes |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ composition (a plate, a falling bean). The first-try prompts were: 07 "full city
 | 21 | 12021 | silverskin flakes, tiny papery husks mixed with green coffee beans, macro | 25,393 |
 | 22 | 12022 | a close view of the metal paddle blade of a roaster drum pushing beans | 24,551 |
 | 23 | 12023 | perforated metal cooling tray with round holes, roasted beans lying on it, macro | 18,172 |
-| 24 | 12024 | the dark cast iron surface of a roaster drum with a thin film of coffee oil, a few beans in the corner | 25,992 |
+| 24 | 13024 | a small blue and orange gas flame of a drum roaster burner glowing under the dark steel drum, hot roasted beans on the metal edge in the foreground, heat shimmer (re-roll; first try seed 12024: the dark cast iron surface of a roaster drum with a thin film of coffee oil, a few beans in the corner, which read as a murky brown liquid) | 21,601 |
 | 25 | 12025 | roasted coffee beans in a shallow copper cooling tray, warm copper reflections | 19,736 |
 | 26 | 12026 | a thin steel thermocouple probe pushed into a heap of hot roasting beans, macro | 21,897 |
 | 27 | 12027 | a heap of freshly roasted beans seen from above, top-down, glossy dark brown | 27,943 |
