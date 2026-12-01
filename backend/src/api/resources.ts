@@ -54,6 +54,7 @@ export type ApiStore = Pick<
   | 'recordDeletedPhotos'
   | 'deleteBeanLabelPhoto'
   | 'deleteUserPartition'
+  | 'createFeedback'
   | 'markDeletionLogged'
 >;
 

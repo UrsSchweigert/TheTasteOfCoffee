@@ -43,6 +43,7 @@ import {
   BarcodeSchema,
   BeanAttributesSchema,
   BrewInputSchema,
+  FeedbackRequestSchema,
   IdSchema,
   OpenFoodFactsProductSchema,
   ProfileInputSchema,
@@ -104,6 +105,8 @@ import {
   pendingLabelPhotoKey,
   brewRefKey,
   brewSortKey,
+  feedbackDailyKey,
+  feedbackKey,
   parseBrewSortKey,
   parseRecipeSortKey,
   parseReviewQueueSortKey,
@@ -172,6 +175,18 @@ export const OPEN_FOOD_FACTS_MISS_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** A daily lookup counter expires this long after the start of its UTC day (so 24 to 48 hours after its last use). */
 export const LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
 
+/** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */
+export const FEEDBACK_RETENTION_MONTHS = 12;
+
+/** What `createFeedback` stores. The message is already trimmed and checked by the API. */
+export interface NewFeedback {
+  readonly vocabularyVersion: number;
+  readonly topic: string;
+  readonly satisfaction?: number | undefined;
+  readonly appVersion: string;
+  readonly message: string;
+}
+
 /** Item types, stored in the `type` attribute so stream consumers can tell items apart. */
 export const ITEM_TYPE = {
   profile: 'PROFILE',
@@ -188,6 +203,8 @@ export const ITEM_TYPE = {
   beanLabelPhoto: 'BEAN_LABEL_PHOTO',
   labelPhotoCount: 'BEAN_PHOTOS',
   labelPhotoUploads: 'PHOTO_UPLOADS',
+  feedback: 'FEEDBACK',
+  feedbackDaily: 'FEEDBACK_DAILY',
   tombstone: 'ACCOUNT_TOMBSTONE',
 } as const;
 
@@ -1124,6 +1141,70 @@ export class Repository {
       return true;
     } catch (error) {
       if (failedConditions(error)?.includes(0)) return false;
+      throw error;
+    }
+  }
+
+  // ---- feedback (M4-T14; ADR 0043) ----
+
+  /**
+   * Stores one feedback message of the caller (`USER#<sub>` / `FEEDBACK#<id>`:
+   * the topic, the optional satisfaction, the app version, the message, a server
+   * timestamp and `expires_at` FEEDBACK_RETENTION_MONTHS ahead; no device id) and
+   * counts it against `dailyLimit` for the current UTC day
+   * (`FEEDBACK_DAILY#<day>`), in one transaction: the counter update is
+   * conditional on being below the limit, so two parallel calls cannot both pass
+   * it, and nothing is written when the limit is used up. Returns 'limit' then.
+   * Write-only: no method of this class reads a feedback item.
+   */
+  public async createFeedback(user: UserId, feedback: NewFeedback, dailyLimit: number): Promise<'stored' | 'limit'> {
+    if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 0) throw new InvalidValuesError('invalid feedback limit');
+    const parsed = FeedbackRequestSchema.safeParse({
+      vocabulary_version: feedback.vocabularyVersion,
+      topic: feedback.topic,
+      ...(feedback.satisfaction === undefined ? {} : { satisfaction: feedback.satisfaction }),
+      app_version: feedback.appVersion,
+      message: feedback.message,
+    });
+    if (!parsed.success) throw new InvalidValuesError('invalid feedback');
+    if (dailyLimit === 0) return 'limit';
+    const now = this.#now();
+    const day = utcOf(now).slice(0, 10);
+    const feedbackId = this.#newId(now);
+    const expires = new Date(now.getTime());
+    expires.setUTCMonth(expires.getUTCMonth() + FEEDBACK_RETENTION_MONTHS);
+    const item = {
+      ...feedbackKey(user, feedbackId),
+      type: ITEM_TYPE.feedback,
+      feedbackId,
+      topic: parsed.data.topic,
+      ...(parsed.data.satisfaction === undefined ? {} : { satisfaction: parsed.data.satisfaction }),
+      appVersion: parsed.data.app_version,
+      vocabularyVersion: parsed.data.vocabulary_version,
+      message: parsed.data.message,
+      createdAt: utcOf(now),
+      expires_at: epochSeconds(expires),
+    };
+    const counterExpires = epochSeconds(new Date(`${day}T00:00:00.000Z`)) + LOOKUP_COUNTER_TTL_SECONDS;
+    try {
+      await this.#transactAs(user, [
+        {
+          Update: {
+            TableName: this.#table,
+            Key: feedbackDailyKey(user, day),
+            UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #count :one',
+            ConditionExpression: 'attribute_not_exists(#count) OR #count < :limit',
+            ExpressionAttributeNames: { '#type': 'type', '#count': 'messages' },
+            ExpressionAttributeValues: { ':type': ITEM_TYPE.feedbackDaily, ':expires': counterExpires, ':one': 1, ':limit': dailyLimit },
+          },
+        },
+        { Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
+      ]);
+      return 'stored';
+    } catch (error) {
+      const failed = failedConditions(error);
+      if (failed?.includes(0)) return 'limit';
+      if (failed?.length) throw new ItemExistsError('item exists');
       throw error;
     }
   }

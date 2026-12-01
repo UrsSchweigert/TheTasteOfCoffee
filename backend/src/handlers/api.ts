@@ -17,6 +17,7 @@ import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructured
 import { s3DeletionLogStore } from '../account/deletion-log.ts';
 import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
+import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
@@ -63,6 +64,7 @@ function build(): typeof api {
       client: createOpenFoodFactsClient({ contact: process.env[ENV.openFoodFactsContact] }),
       dailyCap: lookupCapFromEnv(process.env[ENV.openFoodFactsLookupCap]),
     },
+    feedback: { dailyLimit: feedbackLimitFromEnv(process.env[ENV.feedbackDailyLimit]) },
     ...optionalImages(s3),
     accountDeletion: accountDeletion(s3),
   });
