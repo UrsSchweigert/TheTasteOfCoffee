@@ -139,6 +139,13 @@ final class ShelfEntryEditorModel {
         readShelfPlace()
     }
 
+    /// The taste reference for this bag's bean (M2-T92, ADR 0050): read from the bean's attributes
+    /// (species, origin, process and roast level, the operator's value winning over a picked one),
+    /// nil when nothing matches. Local and offline: the bundled file, no network, nothing stored.
+    var tasteReference: TasteReferenceMatch? {
+        TasteReferenceSet.bundled.match(for: TasteReferenceQuery(rows: bean.attributes))
+    }
+
     var isAdding: Bool {
         switch mode {
         case .add, .addStored, .addScanned: return true

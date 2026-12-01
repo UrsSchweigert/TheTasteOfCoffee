@@ -6013,6 +6013,240 @@
         }
       }
     },
+    "reference_band.spoken %@ %@" : {
+      "comment" : "VoiceOver value of a criterion's reference range, after the user's own value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Referenzbereich %1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reference range %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "reference_band.range %@ %@" : {
+      "comment" : "A reference range shown beside a criterion: low to high.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "reference_card.legend" : {
+      "comment" : "Reference card legend for the band and tick on the bars.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das schattierte Band zeigt, was die meisten Verkoster gaben (die mittleren 80 Prozent); der Strich ist der Median."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shaded band shows what most graders gave (the middle 80 percent); the tick is the median."
+          }
+        }
+      }
+    },
+    "reference_card.level_s %@ %@" : {
+      "comment" : "Reference card caption, group of the species only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, alle Herkünfte und Aufbereitungen (%2$@ Kaffees)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping scores of specialty coffee: %1$@, any origin and process (%2$@ coffees)."
+          }
+        }
+      }
+    },
+    "reference_card.level_so %@ %@ %@" : {
+      "comment" : "Reference card caption, group of species and origin.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@ aus %2$@, beliebige Aufbereitung (%3$@ Kaffees)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping scores of specialty coffee: %1$@ from %2$@, any process (%3$@ coffees)."
+          }
+        }
+      }
+    },
+    "reference_card.level_sop %@ %@ %@ %@" : {
+      "comment" : "Reference card caption, group of species, origin and process; the placeholders are species, origin, process and the number of coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@ aus %2$@, %3$@ (%4$@ Kaffees)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping scores of specialty coffee: %1$@ from %2$@, %3$@ (%4$@ coffees)."
+          }
+        }
+      }
+    },
+    "reference_card.level_sp %@ %@ %@" : {
+      "comment" : "Reference card caption, group of species and process.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, %2$@, beliebige Herkunft (%3$@ Kaffees)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping scores of specialty coffee: %1$@, %2$@, any origin (%3$@ coffees)."
+          }
+        }
+      }
+    },
+    "reference_card.note" : {
+      "comment" : "Reference card note: what the numbers are and are not.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualitätspunkte, die Verkoster dem Rohkaffee gaben. Keine Bewertungen, keine Intensität und nicht das, was eine Tasse zu Hause schmeckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality scores that graders gave to the green coffee. Not ratings, not intensity, and not what a home cup tastes like."
+          }
+        }
+      }
+    },
+    "reference_card.roast_label" : {
+      "comment" : "Accessibility label of the roast scale bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstgrad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roast level"
+          }
+        }
+      }
+    },
+    "reference_card.standard_robusta" : {
+      "comment" : "Label on the reference card of a robusta bag: the species-level reference, not an origin or process match.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Robusta"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard robusta"
+          }
+        }
+      }
+    },
+    "reference_card.tendency_accessibility %@" : {
+      "comment" : "VoiceOver label of a tendency row; the placeholder is Acidity or Bitterness.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, typische Tendenz, Schätzung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, typical tendency, estimate"
+          }
+        }
+      }
+    },
+    "reference_card.tendency_heading" : {
+      "comment" : "Heading of the acidity and bitterness tendency rows; they are an estimate, not data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typische Tendenz für diesen Röstgrad (Schätzung)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typical tendency for this roast (estimate)"
+          }
+        }
+      }
+    },
+    "reference_card.tendency_span %@ %@" : {
+      "comment" : "Two adjacent intensity levels, for example Medium to High.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
     "root.methods.header" : {
       "comment" : "Section header above the list of brew methods on the root screen.",
       "extractionState" : "manual",

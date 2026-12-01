@@ -21,6 +21,11 @@ enum UITestFixtures {
     /// A valid EAN-13. The stub API knows it (`UITestAPI`).
     static let barcode = "4006381333931"
 
+    /// Launch argument (M2-T92): the lookup of `barcode` finds an Open Food Facts hit instead of the catalogue bean,
+    /// so the confirm screen is on the screen, with the first species, process and the last roast level already
+    /// picked (the pick lists are driven by the unit tests; the UI test reads the reference card they give).
+    static let openFoodFactsHitArgument = "-CupmarkUITestOpenFoodFactsHit"
+
     static let catalogueBeanID = "01JD00000000000000000000B1"
     static let describedBeanID = "01JD00000000000000000000B2"
     static let shelfEntryID = "01JD00000000000000000000S1"

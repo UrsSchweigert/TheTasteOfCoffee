@@ -1,0 +1,287 @@
+import SwiftUI
+
+// The taste reference card (M2-T92, ADR 0050): one component for two screens.
+//
+// - The bag screen (`showsRanges: false`): the ranges are drawn as bands on the user's own average
+//   bars (`CoffeeAverageRowView`), so the card holds the heading, the caption, the roast scale and the
+//   tendencies.
+// - The confirm screen (`showsRanges: true`): there are no own averages, so the card also lists one
+//   plain row per criterion with the same track and band (`AverageBar` without an own value).
+//
+// The numbers are cupping scores graders gave (quality, never intensity) and are labelled so; the
+// tendencies are an estimate and sit apart under their own heading. Nothing here is a rating, a count
+// of raters, typed or sent.
+
+/// The numbers of a range as text, in the device's decimals.
+enum ReferenceText {
+    /// "7.0 to 8.0".
+    static func range(_ spread: ReferenceSpread, locale: Locale) -> String {
+        L10n.referenceBandRange(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
+    }
+
+    /// "reference range 7.0 to 8.0", what VoiceOver reads after the user's own value.
+    static func spoken(_ spread: ReferenceSpread, locale: Locale) -> String {
+        L10n.referenceBandSpoken(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
+    }
+
+    private static func number(_ value: Double, locale: Locale) -> String {
+        value.formatted(StatisticsRules.meanStyle().locale(locale))
+    }
+}
+
+struct TasteReferenceCard: View {
+    let match: TasteReferenceMatch
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+    /// True on the confirm screen: list the ranges as rows. False on the bag screen, where the bars of
+    /// the user's averages carry them.
+    var showsRanges = false
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            summary
+            if showsRanges {
+                rangeRows
+            }
+            if match.showsRoastScale {
+                roastScale
+            }
+            if !match.tendencyRows.isEmpty {
+                tendencies
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+    }
+
+    // MARK: - The summary
+
+    /// The heading, what matched, and what the numbers are: one element for VoiceOver.
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.referenceLabel)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if match.isStandardRobusta {
+                Text(L10n.referenceStandardRobusta)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            Text(verbatim: caption)
+                .font(.footnote)
+                .secondaryText()
+            Text(L10n.referenceNote)
+                .font(.footnote)
+                .secondaryText()
+            Text(L10n.referenceLegend)
+                .font(.footnote)
+                .secondaryText()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("reference-card")
+    }
+
+    /// Which group matched, by its level: it never names an origin or a process that did not match.
+    private var caption: String {
+        let group = match.group
+        let species = label(group.species)
+        let count = group.n.formatted(.number.locale(locale))
+        switch group.level {
+        case .speciesOriginProcess:
+            return L10n.referenceLevelSpeciesOriginProcess(
+                species: species,
+                origin: group.origin.map { origin in label(origin) } ?? "",
+                process: group.process.map { process in label(process) } ?? "",
+                count: count
+            )
+        case .speciesOrigin:
+            return L10n.referenceLevelSpeciesOrigin(
+                species: species,
+                origin: group.origin.map { origin in label(origin) } ?? "",
+                count: count
+            )
+        case .speciesProcess:
+            return L10n.referenceLevelSpeciesProcess(
+                species: species,
+                process: group.process.map { process in label(process) } ?? "",
+                count: count
+            )
+        case .species:
+            return L10n.referenceLevelSpecies(species: species, count: count)
+        }
+    }
+
+    // MARK: - The ranges (the confirm screen)
+
+    private var rangeRows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Vocabulary.Criterion.allCases) { criterion in
+                if let spread = match.range(for: criterion) {
+                    ReferenceRangeRow(criterion: criterion, label: label(criterion), spread: spread)
+                }
+            }
+        }
+    }
+
+    // MARK: - The roast scale
+
+    /// The five swatches in order, the bag's roast level marked by a triangle under its swatch and named
+    /// in words, so the mark is not colour alone. One element for VoiceOver: "Roast level, Medium".
+    private var roastScale: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(match.roastScale, id: \.level) { step in
+                    Theme.swatch(red: step.red, green: step.green, blue: step.blue)
+                        .frame(height: 14)
+                }
+            }
+            .clipShape(Capsule())
+            .overlay(Capsule().strokeBorder(Theme.textSecondary, lineWidth: 1))
+            HStack(spacing: 0) {
+                ForEach(match.roastScale, id: \.level) { step in
+                    Image(systemName: "arrowtriangle.up.fill")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.textPrimary)
+                        .opacity(step.level == match.roastLevel ? 1 : 0)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                }
+            }
+            HStack(spacing: 6) {
+                Text(L10n.referenceRoastLabel)
+                    .secondaryText()
+                Text(verbatim: roastName)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L10n.referenceRoastLabel))
+        .accessibilityValue(Text(verbatim: roastName))
+        .accessibilityIdentifier("reference-roast-scale")
+    }
+
+    private var roastName: String {
+        match.roastLevel.map { level in label(level) } ?? ""
+    }
+
+    // MARK: - The tendencies
+
+    /// Acidity and bitterness for the roast: an estimate, apart from the cupping ranges.
+    private var tendencies: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            Text(L10n.referenceTendencyHeading)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(match.tendencyRows) { row in
+                ReferenceTendencyRow(
+                    dimension: row.dimension,
+                    label: label(row.dimension),
+                    tendency: row.tendency,
+                    valueText: tendencyText(row.tendency)
+                )
+            }
+        }
+    }
+
+    /// "Medium", or "Medium to High" for a tendency that spans two levels.
+    private func tendencyText(_ tendency: TasteTendency) -> String {
+        let levels = tendency.levels
+        guard let first = levels.first else {
+            return ""
+        }
+        guard levels.count > 1, let last = levels.last else {
+            return label(first)
+        }
+        return L10n.referenceTendencySpan(from: label(first), to: label(last))
+    }
+
+    /// A vocabulary label from contracts/i18n, the id if the bundle has none.
+    private func label<Item: VocabularyItem>(_ item: Item) -> String {
+        (try? vocabulary.label(for: item, language: language)) ?? item.rawValue
+    }
+}
+
+/// One criterion's range on the confirm screen: its label, "7.0 to 8.0" and the track with the band
+/// and the median tick. One element for VoiceOver, "Aroma, reference range 7.0 to 8.0".
+struct ReferenceRangeRow: View {
+    let criterion: Vocabulary.Criterion
+    let label: String
+    let spread: ReferenceSpread
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Text(verbatim: label)
+                    .foregroundStyle(Theme.textPrimary)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                }
+                Text(verbatim: ReferenceText.range(spread, locale: locale))
+                    .monospacedDigit()
+                    .secondaryText()
+            }
+            AverageBar(fraction: nil, reference: spread)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityValue(Text(verbatim: ReferenceText.spoken(spread, locale: locale)))
+        .accessibilityIdentifier("reference-band-\(criterion.rawValue)")
+    }
+}
+
+/// An intensity tendency: label, the level in words, and three segments with the tendency filled
+/// (two for a span). An estimate, so VoiceOver says so.
+struct ReferenceTendencyRow: View {
+    let dimension: Vocabulary.IntensityDimension
+    let label: String
+    let tendency: TasteTendency
+    let valueText: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Text(verbatim: label)
+                    .foregroundStyle(Theme.textPrimary)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                }
+                Text(verbatim: valueText)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            HStack(spacing: 4) {
+                ForEach(Vocabulary.IntensityLevel.allCases) { level in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Theme.textSecondary.opacity(tendency.spans(level) ? 1 : 0.18))
+                        .frame(height: 8)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: L10n.referenceTendencyAccessibility(dimension: label)))
+        .accessibilityValue(Text(verbatim: valueText))
+        .accessibilityIdentifier("reference-tendency-\(dimension.rawValue)")
+    }
+}

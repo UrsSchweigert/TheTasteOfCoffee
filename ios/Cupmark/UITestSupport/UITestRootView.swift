@@ -104,7 +104,16 @@ final class UITestHarness {
             let seeded = try? UITestFixtures.seed(withProfile: true)
             self.seeded = seeded
             if let barcode, let client {
-                lookup = LookupModel(barcode: barcode, client: client)
+                let model = LookupModel(barcode: barcode, client: client)
+                if ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
+                    // The confirm screen with a bean picked so far (M2-T92).
+                    model.picks = API.BeanAttributes(
+                        process: Vocabulary.Process.allCases.first,
+                        roastLevel: Vocabulary.RoastLevel.allCases.last,
+                        species: Vocabulary.Species.allCases.first
+                    )
+                }
+                lookup = model
             } else {
                 lookup = nil
             }

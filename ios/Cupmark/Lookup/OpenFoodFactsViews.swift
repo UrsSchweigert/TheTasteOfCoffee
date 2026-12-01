@@ -133,6 +133,14 @@ struct OpenFoodFactsConfirmView: View {
             }
             .surfaceRow()
             .disabled(isSaving)
+            // The taste reference for the bean as picked so far (M2-T92): read from `picks`, so it follows each
+            // change of the pick lists; absent while nothing matches (no species yet).
+            if let reference = TasteReferenceSet.bundled.match(for: TasteReferenceQuery(attributes: picks)) {
+                Section {
+                    TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: true)
+                }
+                .surfaceRow()
+            }
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {

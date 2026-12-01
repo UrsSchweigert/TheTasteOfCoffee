@@ -10,6 +10,7 @@
 		C0FFEE00000000000000000A /* v4 in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000008 /* v4 */; };
 		C0FFEE00000000000000000B /* i18n in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000009 /* i18n */; };
 		C0FFEE00000000000000000E /* recipes.v1.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000000D /* recipes.v1.json */; };
+		C0FFEE000000000000000014 /* taste.v1.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000000F /* taste.v1.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +37,7 @@
 		C0FFEE000000000000000008 /* v4 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = v4; path = ../contracts/vocabulary/v4; sourceTree = SOURCE_ROOT; };
 		C0FFEE000000000000000009 /* i18n */ = {isa = PBXFileReference; lastKnownFileType = folder; name = i18n; path = ../contracts/i18n; sourceTree = SOURCE_ROOT; };
 		C0FFEE00000000000000000D /* recipes.v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = recipes.v1.json; path = ../contracts/reference/recipes.v1.json; sourceTree = SOURCE_ROOT; };
+		C0FFEE00000000000000000F /* taste.v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = taste.v1.json; path = ../contracts/reference/taste.v1.json; sourceTree = SOURCE_ROOT; };
 		C0FFEE000000000000000051 /* Dev.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Dev.xcconfig; path = Config/Dev.xcconfig; sourceTree = SOURCE_ROOT; };
 		C0FFEE000000000000000052 /* Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Prod.xcconfig; path = Config/Prod.xcconfig; sourceTree = SOURCE_ROOT; };
 		C0FFEE000000000000000053 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Config/Info.plist; sourceTree = SOURCE_ROOT; };
@@ -112,6 +114,7 @@
 				C0FFEE000000000000000008 /* v4 */,
 				C0FFEE000000000000000009 /* i18n */,
 				C0FFEE00000000000000000D /* recipes.v1.json */,
+				C0FFEE00000000000000000F /* taste.v1.json */,
 			);
 			name = Contracts;
 			sourceTree = "<group>";
@@ -250,6 +253,7 @@
 				C0FFEE00000000000000000A /* v4 in Resources */,
 				C0FFEE00000000000000000B /* i18n in Resources */,
 				C0FFEE00000000000000000E /* recipes.v1.json in Resources */,
+				C0FFEE000000000000000014 /* taste.v1.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
