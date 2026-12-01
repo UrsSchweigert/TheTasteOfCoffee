@@ -45,7 +45,7 @@ test('the committed ci.yml passes the strict check', () => {
 });
 
 test('every strict file is committed and passes with its own policy', () => {
-  assert.deepEqual([...STRICT_FILES.keys()].sort(), ['aws-oidc-check.yml', 'ci.yml', 'claude.yml', 'deploy.yml', 'ios-audits.yml']);
+  assert.deepEqual([...STRICT_FILES.keys()].sort(), ['aws-oidc-check.yml', 'ci.yml', 'claude.yml', 'deploy.yml', 'ios-audits.yml', 'ios-newest-report.yml']);
   for (const [name, policy] of STRICT_FILES) {
     assert.deepEqual(checkWorkflow(readWorkflow(name), { strict: true, ...policy }), [], name);
   }
@@ -763,6 +763,91 @@ test('ci.yml: ios-newest (M2-T84) is non-blocking, never on a pull request, unit
   }
   const budget = job.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= job['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
+});
+
+// M2-T93: a failure of ios-newest must be visible without reading step logs.
+const report = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readWorkflow('ios-newest-report.yml'));
+const reportStep = (name) => {
+  const step = report.jobs.report.steps.find((s) => s.name === name);
+  assert.ok(step, `report has no step "${name}"`);
+  return step;
+};
+
+test('ios-newest (M2-T93): stays non-blocking in ci.yml, and a separate workflow reports its failures', () => {
+  // Non-blocking on purpose: deploy.yml needs the CI run to conclude success.
+  assert.equal(ci.jobs['ios-newest']['continue-on-error'], true);
+  assert.equal(ci.jobs['ios-newest'].permissions, undefined, 'ci.yml grants no job permissions');
+  // The report workflow classifies by these step names.
+  stepOf('ios-newest', 'Build for testing');
+  stepOf('ios-newest', 'Unit tests');
+  // Trigger: after CI on main, push and schedule events only.
+  assert.deepEqual(report.on.workflow_run, { workflows: ['CI'], types: ['completed'], branches: ['main'] });
+  assert.equal(Object.keys(report.on).length, 1);
+  assert.equal(report.name !== ci.name, true);
+  assert.match(report.jobs.report.if, /workflow_run\.event == 'push'/);
+  assert.match(report.jobs.report.if, /workflow_run\.event == 'schedule'/);
+  assert.doesNotMatch(report.jobs.report.if, /pull_request/);
+  // Least privilege: nothing at the top, issues write and actions read on the one job.
+  assert.deepEqual(report.permissions, {});
+  assert.deepEqual(report.jobs.report.permissions, { actions: 'read', issues: 'write' });
+  assert.deepEqual(Object.keys(report.jobs), ['report']);
+  assert.deepEqual(STRICT_FILES.get('ios-newest-report.yml'), { jobWrites: { report: ['issues'] } });
+  // No checkout, no third-party action, no secrets other than the run's token.
+  const text = readWorkflow('ios-newest-report.yml');
+  assert.doesNotMatch(text, /\buses:/);
+  assert.doesNotMatch(text, /secrets\./);
+  // One issue, found by its exact title, updated while open, closed when the job passes.
+  const update = reportStep('Open, update or close the issue').run;
+  assert.match(update, /title="ios-newest failed"/);
+  assert.match(update, /gh issue create/);
+  assert.match(update, /gh issue comment/);
+  assert.match(update, /gh issue close/);
+  assert.match(update, /\$RUN_URL/);
+  // Run data reaches the shell only through env, never interpolated into the script.
+  for (const step of report.jobs.report.steps) assert.doesNotMatch(step.run, /\$\{\{/, step.name);
+});
+
+function classify({ steps, conclusion = 'success', log = '', runConclusion = 'success' }) {
+  const dir = mkdtempSync(join(tmpdir(), 'ios-newest-'));
+  try {
+    writeFileSync(join(dir, 'job.json'), JSON.stringify(conclusion === null ? {} : { id: 1, conclusion, steps: steps.map(([name, c], i) => ({ name, number: i + 1, conclusion: c })) }));
+    writeFileSync(join(dir, 'job.log'), log);
+    const r = runShell(reportStep('Classify').run, { JOB_JSON: join(dir, 'job.json'), JOB_LOG: join(dir, 'job.log'), RUN_CONCLUSION: runConclusion });
+    assert.equal(r.status, 0, r.stdout);
+    return Object.fromEntries(r.output.trim().split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const NEWEST_OK = [['Select newest Xcode and iOS simulator', 'success'], ['Build for testing', 'success'], ['Unit tests', 'success']];
+const withStep = (name, conclusion) => NEWEST_OK.map(([n, c]) => [n, n === name ? conclusion : c]);
+
+test('ios-newest report: tells a pass, a stall, a build failure, a test failure and a setup failure apart', () => {
+  assert.deepEqual(classify({ steps: NEWEST_OK }), { state: 'pass', kind: '', step: '' });
+  // The job row says success because of continue-on-error; the failed step is the truth.
+  assert.deepEqual(classify({ steps: withStep('Unit tests', 'failure'), log: 'Test case failed' }), { state: 'fail', kind: 'test failure', step: 'Unit tests' });
+  assert.deepEqual(classify({ steps: withStep('Build for testing', 'failure') }), { state: 'fail', kind: 'build failure', step: 'Build for testing' });
+  assert.deepEqual(classify({ steps: withStep('Select newest Xcode and iOS simulator', 'failure'), log: 'no iOS runtime' }), { state: 'fail', kind: 'setup failure', step: 'Select newest Xcode and iOS simulator' });
+  // The stall of nightly run 46570066087: the selection step hit its 2 minute step timeout on `simctl list`.
+  assert.deepEqual(
+    classify({ steps: withStep('Select newest Xcode and iOS simulator', 'cancelled'), log: "##[error]The action 'Select newest Xcode and iOS simulator' has timed out after 2 minutes." }),
+    { state: 'fail', kind: 'stall', step: 'Select newest Xcode and iOS simulator' },
+  );
+  assert.equal(classify({ steps: withStep('Unit tests', 'failure'), log: 'watchdog: the command stalled in all 2 attempts (no output for 300 s each); giving up' }).kind, 'stall');
+  assert.equal(classify({ steps: withStep('Build for testing', 'failure'), log: 'simctl: Operation timed out' }).kind, 'stall');
+  // A whole-job timeout leaves no failed step but is not a pass.
+  assert.deepEqual(
+    classify({ steps: NEWEST_OK, conclusion: 'cancelled', log: 'The job running on runner X has exceeded the maximum execution time of 40 minutes.' }),
+    { state: 'fail', kind: 'stall', step: '(whole job: cancelled)' },
+  );
+  // The diagnostics step is never the named cause.
+  assert.equal(classify({ steps: [...withStep('Unit tests', 'failure'), ['Diagnostics after a failed test step', 'failure']] }).step, 'Unit tests');
+});
+
+test('ios-newest report: nothing to report when the job did not run or the run was cancelled', () => {
+  assert.equal(classify({ steps: [], conclusion: null }).state, 'none');
+  assert.equal(classify({ steps: [], conclusion: 'skipped' }).state, 'none');
+  assert.equal(classify({ steps: withStep('Unit tests', 'cancelled'), conclusion: 'cancelled', runConclusion: 'cancelled' }).state, 'none');
 });
 
 test('ci-ok: passes when all succeed, or when ios is skipped because changes said ios=false', () => {

@@ -1740,13 +1740,14 @@ Planning notes (planned 2026-11-25):
   - Result (2026-11-30): "Deine Packungen" and "Deine Tassen" (was "Letzte Fotos") renamed; both bag groups are `CollapsibleSectionHeader` buttons (`SectionCollapse`, collapsed by default, `@State`, template chevron in Accent) with ids `shelf-bags-header` / `shelf-finished-header`; empty and error notes stay visible; UI tests call `UITestKit.expandBags` / `expandFinished` first, plus one collapse/expand UI test. Unverified: no Xcode here; the `ios` job and the owner's device check remain.
 
 ### M2-T93 The newest-Xcode job must not hide its failures
-- status: todo
+- status: needs-mac-verification
 - owner: infra-engineer (CI only)
 - depends: M2-T84
 - implements: CI duration assessment of 2026-12-01 (`docs/design/ci-duration-assessment-2026-12-01.md`): the nightly `ios-newest` run 46570066087 failed on a `simctl` timeout and showed as green, because the job uses `continue-on-error`; nobody was told.
 - acceptance:
   - A failure of `ios-newest` (on `main` and nightly) is visible without reading step logs: the job stays out of `ci-ok` and does not block, but its conclusion is not hidden (for example by moving it to its own workflow, or by a final step that opens or updates one GitHub issue "ios-newest failed" with the run link and closes it when it passes). A stall (a `simctl` timeout) is told apart from a test failure in the message.
   - The workflow guards in `scripts/check-workflows.test.mjs` pin the new behaviour. Mac: the `ios` job; `needs-mac-verification` until it passes.
+  - Result (2026-12-01): `ios-newest` keeps `continue-on-error` in `ci.yml` (deploy.yml deploys only after a CI run that concluded `success`, and `ci.yml` may not grant job permissions). The new strict workflow `.github/workflows/ios-newest-report.yml` runs after every CI run on `main` from a push or the nightly, reads the job's steps and log with the read-only API, and opens or comments on the one issue "ios-newest failed" (run link, commit, failed step, kind: stall, build failure, test failure or setup failure; stall = step or job timeout, `simctl` timeout, watchdog gave up) and closes it when the job passes; job permissions `actions: read` and `issues: write` only, gh CLI, no checkout, no third-party action. Guards pinned in `scripts/check-workflows.test.mjs` (including the classifier run against sample steps and logs). Unverified: the workflow_run trigger, the job-log API and the stall patterns need a real run; the first nightly or `main` run after the merge shows it (note: a `workflow_run` workflow only runs once the file is on `main`).
 
 ### M2-T94 Full regression in its own workflow (the owner's idea of 2026-12-01)
 - status: blocked (owner decision: the coverage policy; the gate rule was decided on 2026-12-01 and is in the skill)

@@ -1,0 +1,122 @@
+# Tells the owner when the non-blocking `ios-newest` job of CI fails (backlog M2-T93).
+#
+# Why a separate workflow: `ios-newest` keeps `continue-on-error: true` in ci.yml, so a failure
+# never blocks a merge or the dev deploy (deploy.yml needs the CI run to conclude `success`).
+# The price was that a failure showed as green and nobody was told (nightly run 46570066087).
+# ci.yml may not grant job-level permissions, so the reporting lives here:
+# - runs after every CI run on `main` that came from a push or the nightly schedule;
+# - reads the jobs of that run (the failed step names, the job log) with the read-only API;
+# - on a failure it opens, or comments on, the one open issue titled "ios-newest failed",
+#   with the run link and the kind of failure: a stall (a timeout, a `simctl` hang, the watchdog
+#   giving up) is told apart from a build failure, a test failure and a setup failure;
+# - when the job passes again it comments on that issue and closes it.
+# No checkout and no third-party action: gh CLI and the run's GITHUB_TOKEN only, with `issues: write`
+# and `actions: read` on the one job. Nothing from the run (branch name, step names) reaches a
+# shell as code: it all goes through env variables and files.
+name: ios-newest report
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+# One report at a time, so two runs never open two issues.
+concurrency:
+  group: ios-newest-report
+  cancel-in-progress: false
+jobs:
+  report:
+    name: report
+    if: ${{ github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Fetch the ios-newest job and its log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          case "$RUN_ID$RUN_ATTEMPT" in *[!0-9]*|"") echo "bad run id"; exit 1 ;; esac
+          gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "ios-newest")] | first // {}' > "$RUNNER_TEMP/job.json"
+          : > "$RUNNER_TEMP/job.log"
+          job_id="$(jq -r '.id // empty' "$RUNNER_TEMP/job.json")"
+          conclusion="$(jq -r '.conclusion // empty' "$RUNNER_TEMP/job.json")"
+          if [ -n "$job_id" ] && [ "$conclusion" != "skipped" ]; then
+            gh api "repos/$REPO/actions/jobs/$job_id/logs" > "$RUNNER_TEMP/job.log" || echo "no job log available"
+          fi
+      # Pure: reads the two files and the run conclusion, writes state (pass, fail, none), kind and step.
+      # `none` means there is nothing to report: the job did not run (pull request, no app change,
+      # skipped) or the whole run was cancelled by a newer push.
+      - name: Classify
+        id: classify
+        env:
+          JOB_JSON: ${{ runner.temp }}/job.json
+          JOB_LOG: ${{ runner.temp }}/job.log
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          out() { { echo "state=$1"; echo "kind=$2"; echo "step=$3"; } >> "$GITHUB_OUTPUT"; echo "ios-newest: state=$1 kind=$2 step=$3"; exit 0; }
+          job_conclusion="$(jq -r '.conclusion // empty' "$JOB_JSON")"
+          if [ -z "$job_conclusion" ] || [ "$job_conclusion" = "skipped" ] || [ "$RUN_CONCLUSION" = "cancelled" ]; then
+            out none "" ""
+          fi
+          # A step that did not succeed (the diagnostics step runs after a failure and is not the cause).
+          failed_step="$(jq -r '[.steps[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | select(.name != "Diagnostics after a failed test step")] | sort_by(.number) | first | .name // empty' "$JOB_JSON")"
+          if [ -z "$failed_step" ] && [ "$job_conclusion" = "success" ]; then
+            out pass "" ""
+          fi
+          # continue-on-error shows the job as success while a step failed: the steps are the truth.
+          # A job that timed out as a whole (40 min) has no named failed step.
+          if [ -z "$failed_step" ]; then failed_step="(whole job: $job_conclusion)"; fi
+          if grep -Eiq 'watchdog: the command stalled|has timed out after|exceeded the maximum execution time|simctl[^[:cntrl:]]*(timed out|timeout)|(timed out|timeout)[^[:cntrl:]]*simctl' "$JOB_LOG"; then
+            out fail stall "$failed_step"
+          fi
+          case "$failed_step" in
+            "Build for testing") out fail "build failure" "$failed_step" ;;
+            "Unit tests") out fail "test failure" "$failed_step" ;;
+            *) out fail "setup failure" "$failed_step" ;;
+          esac
+      - name: Open, update or close the issue
+        if: ${{ steps.classify.outputs.state == 'pass' || steps.classify.outputs.state == 'fail' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          STATE: ${{ steps.classify.outputs.state }}
+          KIND: ${{ steps.classify.outputs.kind }}
+          STEP: ${{ steps.classify.outputs.step }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          title="ios-newest failed"
+          number="$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")] | sort_by(.number) | first | .number // empty")"
+          if [ "$STATE" = "fail" ]; then
+            case "$KIND" in
+              stall) explain="A stall: a timeout or a hung simctl or the watchdog gave up. Usually the runner image, not the code." ;;
+              "build failure") explain="The build for testing failed on the newest Xcode." ;;
+              "test failure") explain="A unit test failed on the newest Xcode and iOS simulator." ;;
+              *) explain="The Xcode or simulator selection or setup failed." ;;
+            esac
+            body="$(printf '%s\n\n- Kind: %s\n- Failed step: %s\n- Event: %s\n- Commit: %s\n- Run: %s\n' "$explain" "$KIND" "$STEP" "$RUN_EVENT" "$RUN_SHA" "$RUN_URL")"
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --repo "$REPO" --body "ios-newest failed again ($KIND). $body"
+            else
+              gh issue create --repo "$REPO" --title "$title" --body "$body"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$REPO" --comment "ios-newest passed again: $RUN_URL ($RUN_SHA)"
+          else
+            echo "ios-newest passed and no issue is open"
+          fi
