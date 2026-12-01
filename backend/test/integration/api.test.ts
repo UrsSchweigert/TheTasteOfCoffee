@@ -172,7 +172,7 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     expect((await call('PUT', path, { sub, json: shelfBody({ bean_id: beanId, finished: 'true' }) })).status).toBe(400);
     const csv = await api(apiEvent('GET', '/export', { sub }));
     expect(csv.statusCode).toBe(200);
-    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","position","brew_id"');
+    expect((csv.body ?? '').split('\r\n')[0]).toContain('"price_band","finished","position","attribute_overrides_process","attribute_overrides_roast_level","attribute_overrides_origin","attribute_overrides_species","attribute_overrides_variety","brew_id"');
   });
 
   it('position (M2-T77): returned as given (absent stays absent), set by create and PUT, a PUT without it removes it, 400 out of range', async () => {
