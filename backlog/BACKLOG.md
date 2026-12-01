@@ -2135,7 +2135,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01): the typed answers need no `oneOf` (the generators reject it): `Community` is one object with a required `status` (`x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and optional parts. Rater count is `raters` (5 to 10,000,000), served only with numbers. Means have no `multipleOf` (one-decimal rounding is the server's). `findAggregateCounters` in `contracts/lib/openapi.mjs` is the forbidden-name test and runs in `checkOpenApi`. The rankings page has a `status` (`ok` or `not_available`) so a stale ranking is not an empty list. 403 `entitlement_required` is a bodiless response, like every error. The routes are contract only (`CONTRACT_ONLY_PATHS`, `CONTRACT_ONLY`) until M4-T11 and M4-T12 (backend) and M4-T17 (infra).
 
 ### M4-T4 ADR: top recipes from the community
-- status: todo
+- status: done (2026-12-01: docs/decisions/0047-top-recipes-from-the-community.md; the quarter is computed per bean and method in the nightly rebuild on `overall`, stored as a separate `AGG#TOP#<method>` item of bucket counts, needs 20 raters in the method and 5 per part, range = middle half of the top group from bucket edges; no new resource and no fixed fee)
 - owner: planner (the lead writes it under ADR 0014)
 - depends: M4-T1
 - implements: docs/04-specification.md F4 (Top recipes, deferred to M4); ADR 0035 point 14
@@ -2151,7 +2151,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
 - acceptance:
   - `GET /beans/{bean_id}/recipes/top?method=<id>`: ranges (low and high from bucket edges) for ratio, temperature, grind and time, each optional because each is its own part with its own rater minimum; "not enough ratings" typed body like T3.
-  - `contracts/README.md` documents the new aggregate item parts (if the ADR adds high-score histograms) and the bucket definitions stay in `contracts/` (invariant 2); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - `contracts/README.md` documents the new `AGG#TOP#<method>` item (ADR 0047 point 6: `run_day`, `weight_denominator`, `raters`, `histograms`, `raters_by_part.histograms`, `cut_overall`; integers only) and the bucket definitions stay in `contracts/` (invariant 2; ADR 0047 reuses `aggregation/v1/histogram_buckets.json`, so no new aggregation version); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - The response has a typed `status` (`ok`, `not_enough_ratings`, `not_available`), parts with optional `low` and `high` in the bucket file's scaled integer unit (an outer edge of a set is omitted, ADR 0047 point 7), 403 `entitlement_required` for a free user with no give-to-get exception, and no property named `sum`, `count`, `weighted_count`, `sum_squares` or `cut_overall`.
   - Lint, generation checks and `check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
