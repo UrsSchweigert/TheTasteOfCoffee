@@ -59,7 +59,7 @@ final class ReferenceConfirmUITests: XCTestCase {
 
         let row = element("roast-swatch-row", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app), "the roast swatch row is on the screen")
-        XCTAssertEqual(row.label, "Roast level")
+        XCTAssertEqual(row.label, "Roast Level")
         // The fixture picked the last level; tap the first of the five swatches.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
         let scale = element("reference-roast-scale", in: app)

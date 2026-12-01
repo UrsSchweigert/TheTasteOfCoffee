@@ -250,7 +250,9 @@ final class HomeScreenUITests: XCTestCase {
         let title = UITestKit.element("gallery-viewer-title", in: app)
         XCTAssertTrue(title.waitForExistence(timeout: 5), "the viewer has a title row")
         XCTAssertFalse(title.label.isEmpty, "the title names the bean")
-        XCTAssertTrue(label.contains(title.label), "the title is the bean of the tile's bag: \(title.label) in \(label)")
+        // The title is the bag's text (bean, then the purchase date and place); the tile's label names the bean too.
+        let beanText = title.label.components(separatedBy: ", ").first ?? "?"
+        XCTAssertTrue(label.contains(beanText), "the title starts with the bean of the tile's bag: \(title.label) in \(label)")
         let caption = UITestKit.element("gallery-viewer-caption", in: app)
         XCTAssertTrue(caption.exists, "the caption names the photo")
         XCTAssertTrue(label.hasPrefix(caption.label.components(separatedBy: ", ").first ?? "?"), "the caption starts with the method: \(caption.label)")
