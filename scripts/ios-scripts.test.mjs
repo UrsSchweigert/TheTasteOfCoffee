@@ -2496,6 +2496,23 @@ test('every title screen art image set has its Contents.json, its file and the e
   assert.ok(!existsSync(join(catalogue, 'Crema.imageset')));
 });
 
+test('the 50 nearby roast photos exist as image sets NearbyRoast01 to NearbyRoast50 (M2-T89)', () => {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  // The photos are made apart from the code; this test fails until they are merged (the names are fixed: index 0 is NearbyRoast01).
+  for (let number = 1; number <= 50; number += 1) {
+    const name = `NearbyRoast${String(number).padStart(2, '0')}`;
+    const directory = join(catalogue, `${name}.imageset`);
+    assert.ok(existsSync(directory), `${name}.imageset is missing`);
+    const contents = JSON.parse(readFileSync(join(directory, 'Contents.json'), 'utf8'));
+    assert.equal(contents.images.length, 1, `${name}: one image`);
+    assert.ok(contents.images[0].filename, `${name}: names its file`);
+    assert.ok(existsSync(join(directory, contents.images[0].filename)), `${name}: the file is there`);
+  }
+  // The Swift side builds the names the same way.
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  assert.ok(swift.includes('"NearbyRoast%02d"') && swift.includes('nearbyRoastCount = 50'));
+});
+
 test('the title screen art stays within 1.5 MB and no file name suggests embedded text', () => {
   const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
   let total = 0;

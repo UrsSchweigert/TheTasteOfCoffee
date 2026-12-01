@@ -173,7 +173,7 @@ test('colour sets: the contrast check fails when a value is changed to a failing
 test('the title screen art: text on the plates, the pills and the bag labels passes 4.5:1 on the most extreme pixels (M2-T59)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
-  assert.deepEqual(opacities, { marblePlateOpacity: 0.75 });
+  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.75 });
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
   // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque
@@ -185,7 +185,9 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream default-bag star')).length, 4);
   // M2-T80 adds the function icons: on the cards (the pill icons share the text pairings), and the accent, the secondary and the
   // error colours on the cards and the form background (two each per appearance, the error colour on two plates).
-  assert.equal(pairings.length, 56);
+  // M2-T89 adds the nearby tile's cream text on the scrim over a white pixel (one per appearance).
+  assert.equal(pairings.length, 58);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile scrim')).length, 2);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Accent function icon')).length, 2);

@@ -1575,6 +1575,20 @@ Planning notes (planned 2026-11-25):
   - `ThemeSectionHeader`: the title's `layoutPriority` is the last modifier (a wrapper above it hid the priority from the stack, so the title got only half of the width and the rule beside it stayed wide) and the rule has `layoutPriority(-1)` in singleLine headers, so the rule gives way first. The three headers use `.title3`.
   - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
 
+### M2-T89 Nearby tiles: name and city, 50 roast backgrounds
+- status: needs-mac-verification (code written on Linux 2026-12-01; the 50 photos come from a separate task; `scripts/ios-scripts.test.mjs` "the 50 nearby roast photos exist" fails until they are merged)
+- owner: ios-engineer
+- depends: M2-T73b
+- implements: owner request of 2026-12-01; ADR 0045 addendum
+- acceptance:
+  - The tile shows only the place name and the city (two lines; one line when the city is empty) next to the amber bean icon (`IconBeanAmber`, roasters and coffee shops); no distance and no address on the tile; the VoiceOver label and hint keep name, city, address and distance. `NearbyPlace.city` is the MapKit placemark's locality, display-only untrusted text (`Text(verbatim:)`), never stored or sent. 44 pt minimum, Dynamic Type, identifier `nearby-tile`, no new literal strings.
+  - Background: one of 50 close-up roast photos (`NearbyRoast01` to `NearbyRoast50` in `Assets.xcassets`, index 0 is `NearbyRoast01`) chosen from the name by `NearbyRules.backgroundIndex`: normalised name (trim, fold diacritics and case, lower case, collapse white space), FNV-1a 64 over the UTF-8 bytes, modulo 50; fixed expected indices in `NearbyRulesTests` (computed with an independent Python implementation), variants of one name map to one index, an empty name does not crash, the index is in range for random names. The photo fills the tile (`scaledToFill`, clipped, no effect on its size) under an espresso scrim (`Theme.nearbyScrimOpacity` 0.75 to 0.9) with cream text above 4.5:1 on any photo (pinned in `check-ios-colours.mjs`); Reduce Transparency: a solid espresso plate, no photo.
+  - Duplicates: places with the same normalised name are listed once; the closer one stays, across both strips together, the roaster on an exact tie; the limit of 25 applies after that (`NearbyRules.arranged`, `arrangedStrips`, unit-tested).
+  - Empty strips: a strip whose search worked and found nothing is not shown (no heading, no `nearby-empty` card); both empty: the section shows nothing; searching, error with Retry, the permission tile stay (`NearbyModel.showsRoasters`, `showsCoffeeShops`, `showsStrips`; `NearbyModelTests`, `NearbyUITests` by identifier).
+  - Guard: all 50 image sets exist (`scripts/ios-scripts.test.mjs`); `ThemeArtTests` loads them on a Mac.
+  - Mac: the `ios` job; `needs-mac-verification`.
+  - Device check: a tile shows name and city and a roast background that stays the same for the same name after a relaunch; two tiles with the same name appear once; a strip with no places is gone; VoiceOver reads name, city and distance; Reduce Transparency shows a plain plate.
+
 ### M2-T76 More UI test merges
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
 - owner: ios-engineer

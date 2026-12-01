@@ -72,6 +72,46 @@ final class NearbyModelTests: XCTestCase {
         await wait { nearby.roasters != .searching }
         XCTAssertEqual(nearby.roasters, .empty)
         XCTAssertEqual(nearby.coffeeShops, .empty)
+        XCTAssertFalse(nearby.showsRoasters, "an empty strip is not shown")
+        XCTAssertFalse(nearby.showsCoffeeShops)
+        XCTAssertFalse(nearby.showsStrips, "with both empty the section shows nothing")
+    }
+
+    func testOnlyTheStripWithPlacesIsShown() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed), .roastersOnly)
+        nearby.screenAppeared()
+        XCTAssertTrue(nearby.showsRoasters, "the searching state is shown")
+        XCTAssertTrue(nearby.showsCoffeeShops, "the searching state is shown")
+        await wait { nearby.roasters != .searching && nearby.coffeeShops != .searching }
+        XCTAssertTrue(nearby.showsRoasters)
+        XCTAssertEqual(nearby.coffeeShops, .empty)
+        XCTAssertFalse(nearby.showsCoffeeShops)
+        XCTAssertTrue(nearby.showsStrips)
+    }
+
+    func testAnErrorStripStaysShownWithItsRetry() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed), FakeNearbySearch(places: [:], error: .failure(.offline)))
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching }
+        XCTAssertTrue(nearby.showsRoasters)
+        XCTAssertTrue(nearby.showsCoffeeShops)
+    }
+
+    func testAPlaceFoundInBothSearchesIsInTheCloserStripOnly() async throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .allowed), .duplicates)
+        nearby.screenAppeared()
+        await wait { nearby.roasters != .searching && nearby.coffeeShops != .searching }
+        guard case .places(let roasters) = nearby.roasters, case .places(let shops) = nearby.coffeeShops else {
+            return XCTFail("no places: \(nearby.roasters) \(nearby.coffeeShops)")
+        }
+        XCTAssertEqual(roasters.map(\.name), ["Tie Place", "Solo Roastery"])
+        XCTAssertEqual(shops.map(\.name), ["Solo Cafe", "twin place"])
+    }
+
+    func testThePermissionTileAndTheHiddenSectionShowNoStrips() throws {
+        let denied = model(try settings(), FakeNearbyLocation(authorization: .denied))
+        denied.screenAppeared()
+        XCTAssertFalse(denied.showsStrips, "the permission tile is not a strip")
     }
 
     func testASearchErrorIsAnErrorStripAndIsTriedAgain() async throws {

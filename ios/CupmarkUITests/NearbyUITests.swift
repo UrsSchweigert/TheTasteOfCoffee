@@ -1,8 +1,9 @@
 import XCTest
 
 /// The nearby roasters and coffee shops on the title screen (M2-T73b), with the fixed position and search of the
-/// `-CupmarkUITestNearby` launch (no real location, no MapKit). The tiles are found by their label, and their
-/// order by their position on screen, not by the order of a query. Nothing is typed (invariant 1).
+/// `-CupmarkUITestNearby` launch (no real location, no MapKit). The tiles are found by identifier (`nearby-tile`) and
+/// the start of their label (the name), and their order by their position on screen, not by the order of a query. The
+/// tile shows the name and the city only (M2-T89); the distance is in the label for VoiceOver. Nothing is typed (invariant 1).
 final class NearbyUITests: XCTestCase {
     private static let minimumTarget: CGFloat = 44 - 0.01
 
@@ -17,7 +18,7 @@ final class NearbyUITests: XCTestCase {
 
     @MainActor
     private func tile(_ name: String, in app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
     @MainActor
@@ -45,6 +46,9 @@ final class NearbyUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(first.frame.width, Self.minimumTarget)
         // The launch is en_US, so 1,200 m is "0.7 mi" (the metric text is unit-tested).
         XCTAssertTrue(first.label.contains("0.7"), "the distance is in the label: \(first.label)")
+        // The tile shows name and city only (unit-tested view code); VoiceOver reads all of it.
+        XCTAssertTrue(first.label.contains("Fixture City"), "the city is in the label: \(first.label)")
+        XCTAssertTrue(first.label.contains("Fixture Street 1"), "the address is in the label: \(first.label)")
 
         // The coffee shops are the strip under the roasters.
         let shop = tile("Fixture Cafe A", in: app)
@@ -82,12 +86,49 @@ final class NearbyUITests: XCTestCase {
     }
 
     @MainActor
-    func testNothingFoundShowsAnEmptyNotePerStrip() throws {
+    func testWhenBothSearchesFindNothingTheSectionIsGone() throws {
         let app = launch("empty")
-        let note = app.staticTexts["No roasters found within this distance."]
-        XCTAssertTrue(note.waitForExistence(timeout: 30), "the empty roaster strip has no note")
-        XCTAssertTrue(app.staticTexts["No coffee shops found within this distance."].waitForExistence(timeout: 10))
-        XCTAssertFalse(tile("Fixture", in: app).exists)
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        // The searching card goes away when the searches are done; then nothing of the section is left.
+        let searching = UITestKit.element("nearby-searching", in: app)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: searching)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed, "the search did not finish")
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no roaster strip")
+        XCTAssertFalse(UITestKit.element("nearby-coffee-shops-header", in: app).exists, "no coffee shop strip")
+        XCTAssertFalse(UITestKit.element("nearby-empty", in: app).exists, "no empty note")
+        XCTAssertFalse(app.buttons["nearby-tile"].exists)
+        XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
+    }
+
+    @MainActor
+    func testAStripWithoutPlacesIsNotShownAtAll() throws {
+        let app = launch("roasters-only")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30), "the roaster strip did not appear")
+        XCTAssertTrue(tile("Fixture Roastery A", in: app).waitForExistence(timeout: 10))
+        let searching = UITestKit.element("nearby-searching", in: app)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: searching)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 15), .completed, "the search did not finish")
+        XCTAssertFalse(UITestKit.element("nearby-coffee-shops-header", in: app).exists, "no header for the empty strip")
+        XCTAssertFalse(UITestKit.element("nearby-empty", in: app).exists, "no empty note")
+    }
+
+    @MainActor
+    func testAPlaceInBothStripsIsListedOnceWhereItIsCloser() throws {
+        let app = launch("duplicates")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30))
+        func count(_ name: String) -> Int {
+            app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", name)).count
+        }
+        // The roaster strip: the tie stays here (roaster wins), the twin is gone (the coffee shop is closer).
+        XCTAssertTrue(tile("Solo Roastery", in: app).waitForExistence(timeout: 10))
+        XCTAssertEqual(count("Tie Place"), 1, "the roaster wins a tie")
+        XCTAssertEqual(count("Twin Place"), 0, "the closer coffee shop keeps the name")
+        // The coffee shop strip: the closer twin is here, the tie is gone.
+        let soloShop = tile("Solo Cafe", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(soloShop, in: app), "the coffee shop strip is not in reach")
+        XCTAssertEqual(count("twin place"), 1, "the name is listed once, where it is closer")
+        XCTAssertEqual(count("TIE PLACE"), 0, "the tie is not listed twice")
     }
 
     @MainActor

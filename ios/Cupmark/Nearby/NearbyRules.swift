@@ -22,7 +22,7 @@ enum NearbyRules {
     }
 
     /// The places within `radiusMeters`, nearest first (ties by name, then id, so the order is
-    /// stable), at most `limit`. A place without a name is left out.
+    /// stable), one per normalised name (the closer one stays), at most `limit` after that. A place without a name is left out.
     static func arranged(_ places: [NearbyPlace], radiusMeters: Int, limit: Int = maximumPlaces) -> [NearbyPlace] {
         var seen = Set<String>()
         let kept = places.filter { place in
@@ -37,7 +37,75 @@ enum NearbyRules {
             }
             return left.id < right.id
         }
-        return Array(sorted.prefix(max(limit, 0)))
+        // Sorted nearest first, so the first of a name is the closer one.
+        var names = Set<String>()
+        let distinct = sorted.filter { names.insert(normalizedName($0.name)).inserted }
+        return Array(distinct.prefix(max(limit, 0)))
+    }
+
+    /// Both strips at once (M2-T89): each arranged on its own, then a name that is in both strips stays only
+    /// in the strip where the place is closer; on an exact tie the roaster wins. The limit is applied last, to each strip.
+    static func arrangedStrips(
+        roasters: [NearbyPlace],
+        roasterRadiusMeters: Int,
+        coffeeShops: [NearbyPlace],
+        coffeeShopRadiusMeters: Int,
+        limit: Int = maximumPlaces
+    ) -> (roasters: [NearbyPlace], coffeeShops: [NearbyPlace]) {
+        let roasterList = arranged(roasters, radiusMeters: roasterRadiusMeters, limit: Int.max)
+        let shopList = arranged(coffeeShops, radiusMeters: coffeeShopRadiusMeters, limit: Int.max)
+        var roasterDistances: [String: Double] = [:]
+        for place in roasterList {
+            roasterDistances[normalizedName(place.name)] = place.distanceMeters
+        }
+        var shopDistances: [String: Double] = [:]
+        for place in shopList {
+            shopDistances[normalizedName(place.name)] = place.distanceMeters
+        }
+        let keptRoasters = roasterList.filter { place in
+            guard let shopDistance = shopDistances[normalizedName(place.name)] else { return true }
+            return place.distanceMeters <= shopDistance
+        }
+        let keptShops = shopList.filter { place in
+            guard let roasterDistance = roasterDistances[normalizedName(place.name)] else { return true }
+            return place.distanceMeters < roasterDistance
+        }
+        let count = max(limit, 0)
+        return (Array(keptRoasters.prefix(count)), Array(keptShops.prefix(count)))
+    }
+
+    // MARK: Name and background (M2-T89)
+
+    /// How many roast photos there are (`NearbyRoast01` to `NearbyRoast50`).
+    static let backgroundCount = 50
+
+    /// A name to compare and to hash: trimmed, diacritics and case folded, lower case, runs of white space as one space.
+    /// "Café  MÜLLER " and "cafe muller" are the same name.
+    static func normalizedName(_ name: String) -> String {
+        let folded = name
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .lowercased()
+        return folded
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    /// FNV-1a, 64 bit, over the UTF-8 bytes. Not `hashValue`: that is random per launch, and a name must
+    /// get the same photo on every launch and every device.
+    static func fnv1a64(_ text: String) -> UInt64 {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 1_099_511_628_211
+        }
+        return hash
+    }
+
+    /// The roast photo of a place, 0 to 49 (0 is `NearbyRoast01`): the hash of the normalised name modulo 50.
+    static func backgroundIndex(forName name: String) -> Int {
+        Int(fnv1a64(normalizedName(name)) % UInt64(backgroundCount))
     }
 
     /// The distance as text in the locale's system: "350 m", "1.2 km", "0.4 mi", "300 ft".
@@ -71,9 +139,9 @@ enum NearbyRules {
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"
     }
 
-    /// The VoiceOver label of a tile: name, address and distance.
+    /// The VoiceOver label of a tile: name, city, address and distance (the tile shows only name and city).
     static func accessibilityLabel(_ place: NearbyPlace, locale: Locale) -> String {
-        [place.name, place.address, distanceText(meters: place.distanceMeters, locale: locale)]
+        [place.name, place.city, place.address, distanceText(meters: place.distanceMeters, locale: locale)]
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
     }
@@ -92,6 +160,9 @@ enum NearbyStripContent: Equatable, Sendable {
     case places([NearbyPlace])
     case empty
     case failed(NearbyFailure)
+
+    /// Whether the strip is on the screen: a strip whose search worked and found nothing is not shown at all (M2-T89).
+    var isShown: Bool { self != .empty }
 }
 
 /// What the whole section shows.
@@ -124,5 +195,34 @@ extension NearbyStripContent {
         case .failure(.failure(let failure)):
             return .failed(failure)
         }
+    }
+
+    /// Both strips for the two finished searches (M2-T89): a place that is in both is kept only in the strip where it is
+    /// closer (the roaster on a tie). A failed search is its failure and takes no part in that.
+    static func makePair(
+        roasters: Result<[NearbyPlace], NearbySearchError>,
+        roasterRadiusMeters: Int,
+        coffeeShops: Result<[NearbyPlace], NearbySearchError>,
+        coffeeShopRadiusMeters: Int
+    ) -> (roasters: NearbyStripContent, coffeeShops: NearbyStripContent) {
+        var roasterPlaces: [NearbyPlace] = []
+        var shopPlaces: [NearbyPlace] = []
+        if case .success(let places) = roasters { roasterPlaces = places }
+        if case .success(let places) = coffeeShops { shopPlaces = places }
+        let strips = NearbyRules.arrangedStrips(
+            roasters: roasterPlaces,
+            roasterRadiusMeters: roasterRadiusMeters,
+            coffeeShops: shopPlaces,
+            coffeeShopRadiusMeters: coffeeShopRadiusMeters
+        )
+        func content(_ result: Result<[NearbyPlace], NearbySearchError>, _ arranged: [NearbyPlace]) -> NearbyStripContent {
+            switch result {
+            case .success:
+                return arranged.isEmpty ? .empty : .places(arranged)
+            case .failure(.failure(let failure)):
+                return .failed(failure)
+            }
+        }
+        return (content(roasters, strips.roasters), content(coffeeShops, strips.coffeeShops))
     }
 }
