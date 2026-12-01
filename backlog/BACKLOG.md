@@ -2041,16 +2041,17 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01): added the 409 for an original transaction owned by another account on `POST /subscription/transactions` (ADR 0046 point 7; the bullets above omit it). Other points the bullets did not say: `PUT /profile` takes the new `ProfileInput` and `Profile` carries the optional `entitlement` (also with `subscription`: product, expiry, source, environment); the closed lists are `x-api-enum` lists in `contracts/lib/openapi.mjs`, not a vocabulary version (ADR 0049); the lint gained the notification route as a second unauthenticated route (ADR 0049), so "no new exception" holds only for free text; the routes are contract only until M4-T10 and M4-T17.
 
 ### M4-T3 Contract: community and Explore read routes
-- status: todo
+- status: needs-mac-verification (2026-12-01: contract 0.11.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
 - owner: contract-keeper
 - depends: M4-T1, M4-T2
 - implements: docs/04-specification.md F4 (bean page, method breakdown, rankings); ADR 0035; ADR 0046
 - acceptance:
-  - `GET /beans/{bean_id}/community`: per criterion the rounded mean and spread, the overall mean, the rater count, the buy-again share, the intensity means, the most-picked flavour notes (ids) and the per-method overall (the method breakdown); every optional part is optional in the schema because it can be withheld (below 5 raters for that part). A bean with fewer than 5 raters returns a typed "not enough ratings" body with no number.
+  - `GET /beans/{bean_id}/community`: per criterion the rounded mean and spread, the overall mean, the rater count, the buy-again share, the intensity means (became per-level shares, ADR 0049 addendum), the most-picked flavour notes (ids) and the per-method overall (the method breakdown); every optional part is optional in the schema because it can be withheld (below 5 raters for that part). A bean with fewer than 5 raters returns a typed "not enough ratings" body with no number.
   - `GET /rankings`: query parameters are vocabulary ids only (origin country, process, roast level, method, price band); response items hold a bean id and the overall mean, in rank order, paged by the existing cursor.
   - Numbers are decimals with `minimum` and `maximum`, never counts or sums of a criterion; a test fails if any response schema has a property named `sum`, `count`, `weighted_count` or `sum_squares` (rater count excepted by name).
   - Responses carry an `entitlement_required` error (403) for a free user, except the overall for a bean the user rated (give-to-get), which returns only the overall and the rater count.
   - Generated types updated; lint, `check-no-free-text.sh` pass. Stands alone (contract).
+  - Note (2026-12-01): the typed answers need no `oneOf` (the generators reject it): `Community` is one object with a required `status` (`x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and optional parts. Rater count is `raters` (5 to 10,000,000), served only with numbers. Means have no `multipleOf` (one-decimal rounding is the server's). `findAggregateCounters` in `contracts/lib/openapi.mjs` is the forbidden-name test and runs in `checkOpenApi`. The rankings page has a `status` (`ok` or `not_available`) so a stale ranking is not an empty list. 403 `entitlement_required` is a bodiless response, like every error. The routes are contract only (`CONTRACT_ONLY_PATHS`, `CONTRACT_ONLY`) until M4-T11 and M4-T12 (backend) and M4-T17 (infra).
 
 ### M4-T4 ADR: top recipes from the community
 - status: todo
@@ -2141,6 +2142,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - An unverified bean follows the ADR 0046 answer; the response says whether the bean is verified (a boolean).
   - The 404 for an unknown bean and the "not enough ratings" body have the same timing-insensitive shape as other routes (no oracle on how many raters a bean has below the threshold).
   - `CorruptItemError` maps to a generic 500 that carries nothing about the bean (note of M3-T7).
+  - Note (2026-12-01, from M4-T3): the response is `Community` (contract 0.11.0): intensities are per-level shares (`IntensityShares`, keys from `intensity_levels`), not means; the 404 is checked before the entitlement. A test pins the exact key set of the body per status (`ok`, `overall_only`, `not_enough_ratings`, `not_available`), so no field can leak below the threshold (invariant 4 guard). A bean page reads up to 12 `AGG#METHOD` items besides `AGG#ALL`: update docs/05 and the cost line of ADR 0046 (point 7, "Cost") in this task.
 
 ### M4-T12 Backend: method breakdown and rankings
 - status: todo
@@ -2151,6 +2153,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The method breakdown is part of T11's response (per-method overall, each method withheld below 5 raters for that method). `GET /rankings` reads the precomputed ranking items through the one read path, entitled users only; free and expired users get 403 `entitlement_required`.
   - Facets: origin by country, process, roast level (only operator-verified beans for these three, as F4), method, price band; every facet value is a vocabulary id and an unknown id is 400. Paging uses the existing cursor; a bean below 5 raters is never listed.
   - Tests with 4 and 5 raters at each facet, an empty facet, paging across the cursor, a stale item (not listed).
+  - Note (2026-12-01, from M4-T3): at most one filter per request, more than one is 400 (the nightly rebuild stores one ranked list per single facet, `backend/src/aggregation/rebuild/types.ts` `RankFacet`); no filter reads `RANK#ALL`. `RankingItem.overall` is the bean's all-methods overall (`AGG#ALL`), for the price band and method facets too, and the order follows the stored list; no rebuild change. Blend, other and unknown origin and other and unknown process or roast level return an empty `ok` page (ADR 0035 point 14). `RankingPage.status` is `ok` or `not_available` (a stale list). A page reads up to 100 aggregates: update docs/05 and the cost line of ADR 0046 here.
 
 ### M4-T13 Backend: top recipes (rebuild extension and route)
 - status: todo
@@ -2202,13 +2205,14 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 ### M4-T17 Infra: routes, permissions and TTL for the M4 backend
 - status: todo
 - owner: infra-engineer
-- depends: M4-T10, M4-T11, M4-T14, M4-T16
+- depends: M4-T10, M4-T11, M4-T12, M4-T14, M4-T16
 - implements: docs/05-system-design.md; CLAUDE.md invariants 5 and 9
 - acceptance:
   - The CDK app wires the new routes to the API function (or new `cupmark-` prefixed functions with the same boundary), `/apple/notifications` with no authorizer and a throttle, the others with the Cognito authorizer; the Lambda role gets only the actions the new code needs (table items, the stage's parameter for the environment value); the TTL attribute is enabled on the existing table if it is not yet (no cost).
   - `npm test` in `infra/` (assertions on the template: no resource from the invariant 5 list, no provisioned concurrency, every resource named `cupmark-` and tagged `project=cupmark`, no `fromLookup`) and `cdk synth` pass.
   - A short cost note in the task: the new routes are pay per request; the estimate of docs/06 is re-run for the paid reads and the result is written in the PR.
   - Nothing is deployed by this task (T31 is the owner's).
+  - Note (2026-12-01, from M4-T3): the community and rankings routes (M4-T11, M4-T12) leave `CONTRACT_ONLY` in `infra/test/api.test.ts` here; the cost note counts up to 13 aggregate reads per bean page and up to 100 per ranking page.
 
 ### M4-T18 iOS: entitlement on the device
 - status: todo
@@ -2219,6 +2223,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - An `Entitlement` value (trial, subscribed, expired, free, with trial end and expiry dates) and an `EntitlementProvider` protocol with two implementations: the real one reads `GET /profile`'s `entitlement` (server time, so a changed device clock cannot extend a trial) and caches the last answer with its fetch time; a fixed fake for tests and UI tests. Offline: the cached value is used; an expired cached value past its own expiry date counts as the lesser state (a test with an injected clock), never a more generous one.
   - The "can add or edit paid content" rule (trial or subscribed) and the "can read or delete what exists" rule (always) are two separate functions with tests for all four states; features ask the functions, not the state.
   - No store or sync change; no network call except the existing profile read; nothing is stored beyond the cached value in the app's defaults.
+  - A 403 from the paid routes (`entitlement_required`, M4-T3) gets its own `APIError` case instead of `unexpectedStatus(403)`: update `APIError(status:)`, every exhaustive switch over `APIError` (`isRetryable`, `LookupModel`, `SyncEngine`, `ExportModel`) and the tests that pin 403 (the documented-status table in `APIClientTests` and the test that asserts `APIError(status: 403)`).
   - Mac: the `ios` job. `needs-mac-verification` until it passes.
 
 ### M4-T19 iOS: private notes, store and migration

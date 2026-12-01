@@ -32,3 +32,14 @@ Review follow-ups for later tasks: key the zod generator's `signedPayload` allow
 
 - A new product id is a change of `API_ENUMS` and `openapi.yaml` (minor, additive). Environments, states and sources follow the same rule.
 - Routes are contract only until M4-T10 (handlers) and M4-T17 (API Gateway routes); the router and infra route tests list them as contract only until then.
+
+## Addendum 2026-12-01: the community and rankings routes (M4-T3)
+
+- Decided by: agent (contract-keeper, lead's decisions under ADR 0014).
+- **Lists five and six.** `community_status` (`ok`, `overall_only`, `not_enough_ratings`, `not_available`) and `ranking_status` (`ok`, `not_available`) are `x-api-enum` lists in `API_ENUMS`, on the rules above. A ranking page has its own list because it can never be `overall_only` or `not_enough_ratings`.
+- **One object with a status, no `oneOf`.** The generators reject `oneOf`, so `Community` is one object with a required `status` and every other part optional. The server must send exactly the keys of the status: a test of M4-T11 pins the key set per status.
+- **`verified` inside `overall_only`.** The give-to-get answer is the overall and the rater count, plus the `verified` boolean, so the app can label an unverified bean "not verified" (ADR 0046 point 3b). It says nothing about other users.
+- **Intensity shares, not means.** ADR 0046 point 5 and the M4-T3 acceptance say "intensity means". This is a deliberate departure: the vocabulary has no numeric scale for `intensity_levels`, and the stored data holds a weighted count per level. The contract returns, per dimension, the share of each level (`IntensityShares`, keys from `intensity_levels`, values `Share`, whole percent), which matches what `readAggregate` can compute and invents no scale. Still no sum, count or weighted count.
+- **One filter per ranking request.** The nightly rebuild stores one ranked list per single facet (`RankFacet`, ADR 0035 point 14), so `GET /rankings` takes at most one of the five filters; more than one is 400, none ranks all beans. `RankingItem.overall` is the bean's all-methods overall (`AGG#ALL`) for every facet, including the price band, and the order follows the stored list; no rebuild change. Blend, other and unknown origin, and other and unknown process or roast level, return an empty `ok` page.
+- **`RankingPage.status`.** `ok`, or `not_available` when the stored list is older than `MAX_AGE_DAYS`, so a stale ranking is not mistaken for an empty one.
+- **Forbidden names.** `findAggregateCounters` fails any property named `sum`, `count`, `weighted_count`, `sum_squares`, `sum_of_squares`, `weighted_sum`, `cups`, `brews` or ending in `_count`. The one served count is `raters`.

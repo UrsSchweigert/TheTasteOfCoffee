@@ -568,6 +568,88 @@ export const AppleNotificationRequestSchema = z.strictObject({
 });
 export type AppleNotificationRequest = z.infer<typeof AppleNotificationRequestSchema>;
 
+export const CommunityStatusSchema = z.enum(['ok', 'overall_only', 'not_enough_ratings', 'not_available']);
+export type CommunityStatus = z.infer<typeof CommunityStatusSchema>;
+
+export const ScoreMeanSchema = z.number().min(1).max(10);
+export type ScoreMean = z.infer<typeof ScoreMeanSchema>;
+
+export const ScoreSpreadSchema = z.number().min(0).max(5);
+export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
+
+export const ShareSchema = z.number().min(0).max(1);
+export type Share = z.infer<typeof ShareSchema>;
+
+export const RaterTotalSchema = z.int().min(5).max(10000000);
+export type RaterTotal = z.infer<typeof RaterTotalSchema>;
+
+export const CriterionStatsSchema = z.strictObject({
+  mean: ScoreMeanSchema,
+  spread: ScoreSpreadSchema,
+});
+export type CriterionStats = z.infer<typeof CriterionStatsSchema>;
+
+export const CommunityCriteriaSchema = z.strictObject({
+  aroma: CriterionStatsSchema,
+  flavour: CriterionStatsSchema,
+  aftertaste: CriterionStatsSchema,
+  acidity: CriterionStatsSchema,
+  body: CriterionStatsSchema,
+  sweetness: CriterionStatsSchema,
+  balance: CriterionStatsSchema,
+  overall: CriterionStatsSchema,
+});
+export type CommunityCriteria = z.infer<typeof CommunityCriteriaSchema>;
+
+export const IntensitySharesSchema = z.strictObject({
+  low: ShareSchema,
+  medium: ShareSchema,
+  high: ShareSchema,
+});
+export type IntensityShares = z.infer<typeof IntensitySharesSchema>;
+
+export const CommunityIntensitiesSchema = z.strictObject({
+  acidity: IntensitySharesSchema.optional(),
+  body: IntensitySharesSchema.optional(),
+  bitterness: IntensitySharesSchema.optional(),
+});
+export type CommunityIntensities = z.infer<typeof CommunityIntensitiesSchema>;
+
+export const MethodOverallSchema = z.strictObject({
+  method: MethodSchema,
+  overall: ScoreMeanSchema,
+});
+export type MethodOverall = z.infer<typeof MethodOverallSchema>;
+
+export const CommunitySchema = z.strictObject({
+  status: CommunityStatusSchema,
+  verified: z.boolean().optional(),
+  overall: ScoreMeanSchema.optional(),
+  raters: RaterTotalSchema.optional(),
+  criteria: CommunityCriteriaSchema.optional(),
+  buy_again_share: ShareSchema.optional(),
+  intensities: CommunityIntensitiesSchema.optional(),
+  flavour_notes: z.array(FlavourNoteSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  methods: z.array(MethodOverallSchema).max(12).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type Community = z.infer<typeof CommunitySchema>;
+
+export const RankingStatusSchema = z.enum(['ok', 'not_available']);
+export type RankingStatus = z.infer<typeof RankingStatusSchema>;
+
+export const RankingItemSchema = z.strictObject({
+  bean_id: IdSchema,
+  overall: ScoreMeanSchema,
+});
+export type RankingItem = z.infer<typeof RankingItemSchema>;
+
+export const RankingPageSchema = z.strictObject({
+  status: RankingStatusSchema,
+  items: z.array(RankingItemSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type RankingPage = z.infer<typeof RankingPageSchema>;
+
 /** Every component schema of contracts/openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -632,4 +714,18 @@ export const componentSchemas = {
   AppleNotificationRequest: AppleNotificationRequestSchema,
   SignedTransaction: SignedTransactionSchema,
   SignedNotification: SignedNotificationSchema,
+  CommunityStatus: CommunityStatusSchema,
+  ScoreMean: ScoreMeanSchema,
+  ScoreSpread: ScoreSpreadSchema,
+  Share: ShareSchema,
+  RaterTotal: RaterTotalSchema,
+  CriterionStats: CriterionStatsSchema,
+  CommunityCriteria: CommunityCriteriaSchema,
+  IntensityShares: IntensitySharesSchema,
+  CommunityIntensities: CommunityIntensitiesSchema,
+  MethodOverall: MethodOverallSchema,
+  Community: CommunitySchema,
+  RankingStatus: RankingStatusSchema,
+  RankingItem: RankingItemSchema,
+  RankingPage: RankingPageSchema,
 } as const;

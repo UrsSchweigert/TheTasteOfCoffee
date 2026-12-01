@@ -127,6 +127,7 @@ final class APIClientTests: XCTestCase {
         let s = shelfEntryID.rawValue
         let w = brewID.rawValue
         let r = recipeID.rawValue
+        let origin = try first(Vocabulary.Origin.self)
         return [
             Route(endpoint: .lookupBarcode, method: "GET", path: "/barcodes/4006381333931", query: [:], requestBody: nil, response: try encoded(bean)) { client in
                 _ = try await client.lookupBarcode(barcode)
@@ -139,6 +140,12 @@ final class APIClientTests: XCTestCase {
             },
             Route(endpoint: .getBean, method: "GET", path: "/beans/\(b)", query: [:], requestBody: nil, response: try encoded(bean)) { client in
                 _ = try await client.getBean(beanID)
+            },
+            Route(endpoint: .getBeanCommunity, method: "GET", path: "/beans/\(b)/community", query: [:], requestBody: nil, response: try encoded(API.Community(status: .notEnoughRatings))) { client in
+                _ = try await client.getBeanCommunity(beanID)
+            },
+            Route(endpoint: .listRankings, method: "GET", path: "/rankings", query: ["origin": origin.rawValue, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RankingPage(status: .ok, items: [API.RankingItem(beanId: b, overall: 8.5)]))) { client in
+                _ = try await client.listRankings(filter: .origin(origin), cursor: "abc_-1", limit: 20)
             },
             Route(endpoint: .createLabelPhotoUpload, method: "POST", path: "/beans/\(b)/label_photos", query: [:], requestBody: nil, response: try encoded(upload)) { client in
                 _ = try await client.createLabelPhotoUpload(beanID: beanID)
@@ -284,8 +291,12 @@ final class APIClientTests: XCTestCase {
                 XCTAssertTrue(request.body?.isEmpty ?? true, name)
                 XCTAssertNil(request.header("Content-Type"), name)
             }
-            // Invariant 3: the only query parameters are the page's cursor and limit.
-            XCTAssertTrue(Set(query(of: request).keys).isSubset(of: ["cursor", "limit"]), name)
+            // Invariant 3: the only query parameters are the page's cursor and limit, and for the
+            // rankings one vocabulary-id filter (never a user id).
+            let allowedQuery: Set<String> = route.endpoint == .listRankings
+                ? ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
+                : ["cursor", "limit"]
+            XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
         }
     }
 
@@ -313,6 +324,9 @@ final class APIClientTests: XCTestCase {
         401: .unauthorized,
         404: .notFound,
         409: .conflict,
+        // M4-T3: the paid routes list a 403 (`entitlement_required`). The client keeps it as an unexpected
+        // status until the entitlement tasks (M4-T18 onwards) give it a case of its own and the paywall.
+        403: .unexpectedStatus(403),
         429: .tooManyRequests,
         503: .serviceUnavailable,
     ]

@@ -1931,5 +1931,147 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
     }
   },
   "SignedTransaction": {},
-  "SignedNotification": {}
+  "SignedNotification": {},
+  "CommunityStatus": {},
+  "ScoreMean": {},
+  "ScoreSpread": {},
+  "Share": {},
+  "RaterTotal": {},
+  "CriterionStats": {
+    "properties": {
+      "mean": {
+        "ref": "ScoreMean"
+      },
+      "spread": {
+        "ref": "ScoreSpread"
+      }
+    }
+  },
+  "CommunityCriteria": {
+    "properties": {
+      "aroma": {
+        "ref": "CriterionStats"
+      },
+      "flavour": {
+        "ref": "CriterionStats"
+      },
+      "aftertaste": {
+        "ref": "CriterionStats"
+      },
+      "acidity": {
+        "ref": "CriterionStats"
+      },
+      "body": {
+        "ref": "CriterionStats"
+      },
+      "sweetness": {
+        "ref": "CriterionStats"
+      },
+      "balance": {
+        "ref": "CriterionStats"
+      },
+      "overall": {
+        "ref": "CriterionStats"
+      }
+    },
+    "keys": "criteria"
+  },
+  "IntensityShares": {
+    "properties": {
+      "low": {
+        "ref": "Share"
+      },
+      "medium": {
+        "ref": "Share"
+      },
+      "high": {
+        "ref": "Share"
+      }
+    },
+    "keys": "intensity_levels"
+  },
+  "CommunityIntensities": {
+    "properties": {
+      "acidity": {
+        "ref": "IntensityShares"
+      },
+      "body": {
+        "ref": "IntensityShares"
+      },
+      "bitterness": {
+        "ref": "IntensityShares"
+      }
+    },
+    "keys": "intensity_dimensions"
+  },
+  "MethodOverall": {
+    "properties": {
+      "method": {
+        "ref": "Method"
+      },
+      "overall": {
+        "ref": "ScoreMean"
+      }
+    }
+  },
+  "Community": {
+    "properties": {
+      "status": {
+        "ref": "CommunityStatus"
+      },
+      "verified": {},
+      "overall": {
+        "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
+      },
+      "criteria": {
+        "ref": "CommunityCriteria"
+      },
+      "buy_again_share": {
+        "ref": "Share"
+      },
+      "intensities": {
+        "ref": "CommunityIntensities"
+      },
+      "flavour_notes": {
+        "items": {
+          "ref": "FlavourNote"
+        },
+        "maxItems": "flavour_notes.max_picks"
+      },
+      "methods": {
+        "items": {
+          "ref": "MethodOverall"
+        }
+      }
+    }
+  },
+  "RankingStatus": {},
+  "RankingItem": {
+    "properties": {
+      "bean_id": {
+        "ref": "Id"
+      },
+      "overall": {
+        "ref": "ScoreMean"
+      }
+    }
+  },
+  "RankingPage": {
+    "properties": {
+      "status": {
+        "ref": "RankingStatus"
+      },
+      "items": {
+        "items": {
+          "ref": "RankingItem"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  }
 };
