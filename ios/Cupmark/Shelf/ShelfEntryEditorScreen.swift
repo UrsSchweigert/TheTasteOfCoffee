@@ -7,6 +7,8 @@ import SwiftUI
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing is typed.
 /// - A stored entry also offers another bean and removal. Both are disabled while brews on
 ///   the device reference the entry, with the reason below them (D14, ADR 0012).
+/// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
+///   ADR 0052) come below the bean picker and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
 ///   them in the outbox, so they work offline.
 struct ShelfEntryEditorScreen: View {
@@ -103,6 +105,11 @@ struct ShelfEntryEditorScreen: View {
             // The bean and its characteristics first, then what is known about it: the reference and the
             // averages come below the bean (M2-T101, the layout half of M2-T96).
             beanSection
+            // The bag's own characteristics, below the bean picker, editable with brews or without
+            // (M2-T104, ADR 0052); the reference below follows them.
+            if model.canEditAttributes {
+                ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language)
+            }
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
                 CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies)

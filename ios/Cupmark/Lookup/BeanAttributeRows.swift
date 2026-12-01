@@ -39,6 +39,9 @@ enum BeanAttributeSource: Hashable, Sendable {
     case operatorSet
     /// A user, through the pick lists.
     case picked
+    /// The user's own value for this bag: the shelf entry's override (M2-T104, ADR 0052). Shown
+    /// only to that user, never on the shared bean.
+    case own
 }
 
 /// One attribute as the bean screen shows it: the value that counts and where it came from.
@@ -71,6 +74,21 @@ extension BeanAttributeRow {
                 return BeanAttributeRow(field: field, valueID: id, source: .picked)
             }
             return nil
+        }
+    }
+}
+
+extension BeanAttributeRow {
+    /// The attributes in use for one bag (M2-T104, ADR 0052): per field the bag's own value
+    /// (`override`, source `own`), then the bean's (`beanRows`: the operator's value, then the
+    /// picked one). A field none of them sets has no row. The reference card and its "Assumed
+    /// arabica" fallback read these.
+    static func effective(override: BeanAttributeIDs, beanRows: [BeanAttributeRow]) -> [BeanAttributeRow] {
+        BeanAttributeField.allCases.compactMap { field in
+            if let id = override.id(of: field) {
+                return BeanAttributeRow(field: field, valueID: id, source: .own)
+            }
+            return beanRows.first { row in row.field == field }
         }
     }
 }

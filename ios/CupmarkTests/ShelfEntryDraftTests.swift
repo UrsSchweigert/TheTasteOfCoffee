@@ -9,11 +9,13 @@ final class ShelfEntryDraftTests: XCTestCase {
     // MARK: - Mapping to ShelfEntryInput
 
     func testAFullDraftMapsToEveryPropertyWithTheBundledVersion() throws {
+        let roast = try StoreFixtures.last(Vocabulary.RoastLevel.self)
         let draft = ShelfEntryDraft(
             purchaseDate: try StoreFixtures.day("2026-11-20"),
             roastDate: try StoreFixtures.day("2026-11-12"),
             bagSize: try StoreFixtures.last(Vocabulary.BagSize.self),
-            priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self)
+            priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self),
+            attributeOverrides: BeanAttributeIDs(roastLevel: roast.rawValue)
         )
 
         let input = try XCTUnwrap(draft.input(beanID: beanID))
@@ -25,15 +27,17 @@ final class ShelfEntryDraftTests: XCTestCase {
             roastDate: try StoreFixtures.day("2026-11-12"),
             bagSize: try StoreFixtures.last(Vocabulary.BagSize.self),
             priceBand: try StoreFixtures.first(Vocabulary.PriceBand.self),
-            finished: false
+            finished: false,
+            attributeOverrides: API.BeanAttributes(roastLevel: roast)
         ))
         // On the wire: exactly the contract's properties, ids as the vocabulary has them.
         // `finished` is always sent from M2-T67 on, `false` too: a PUT is a full replace.
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
-        // `position` (contract 0.8.0, ADR 0041) is not sent yet: the app stores and sends it from
-        // M2-T78 on, and then this set is the contract's again. `attribute_overrides` (contract
-        // 0.14.0, ADR 0052) is not sent either until M2-T104 stores and sends it.
-        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["position", "attribute_overrides"]))
+        // `position` (contract 0.8.0, ADR 0041) is the stored entry's, not the draft's (M2-T78:
+        // `StoredShelfEntry.apiInput()` sends it), so the draft's body has every other property.
+        // `attribute_overrides` (contract 0.14.0, ADR 0052) is the draft's from M2-T104 on.
+        XCTAssertEqual(Set(object.keys), API.ShelfEntryInput.propertyNames.subtracting(["position"]))
+        XCTAssertEqual(object["attribute_overrides"] as? [String: String], ["roast_level": roast.rawValue])
         XCTAssertEqual(input.finished, false)
         XCTAssertEqual(object["finished"] as? Bool, false)
         XCTAssertEqual(object["purchase_date"] as? String, "2026-11-20")

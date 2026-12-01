@@ -739,6 +739,24 @@
         }
       }
     },
+    "bean.source.own" : {
+      "comment" : "Under a bean characteristic that is the user's own value for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Wert für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your value for this bag"
+          }
+        }
+      }
+    },
     "bean.source.picked" : {
       "comment" : "Under a bean detail picked by users.",
       "extractionState" : "manual",
@@ -6985,6 +7003,186 @@
         }
       }
     },
+    "shelf.entry.attributes.footer" : {
+      "comment" : "Footer of the bag's own bean characteristics: what a change does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung gilt nur für diese Packung und wird mit „Speichern“ übernommen, auch wenn Zubereitungen erfasst sind. Die Bohne im Katalog und deine Zubereitungen bleiben, wie sie sind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change applies to this bag only and is kept with \"Save\", also when brews are logged. The bean in the catalogue and your brews stay as they are."
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.header" : {
+      "comment" : "Header of the bag's own bean characteristics on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkmale dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Characteristics of this bag"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own %@" : {
+      "comment" : "Under a bag's own bean characteristic; the placeholder is the bean's value of it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Wert für diese Packung. Bohne: %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your value for this bag. The bean's: %@."
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_bean_none" : {
+      "comment" : "Under a bag's own bean characteristic when the bean has no value for it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Wert für diese Packung. Die Bohne hat keinen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your value for this bag. The bean has none."
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean.origin" : {
+      "comment" : "VoiceOver name of the button that uses the bean's origin again for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herkunft der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's origin"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean.process" : {
+      "comment" : "VoiceOver name of the button that uses the bean's process again for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufbereitung der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's process"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean.roast_level" : {
+      "comment" : "VoiceOver name of the button that uses the bean's roast level again for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstgrad der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's roast level"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean.species" : {
+      "comment" : "VoiceOver name of the button that uses the bean's species again for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's species"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean.variety" : {
+      "comment" : "VoiceOver name of the button that uses the bean's variety again for this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varietät der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's variety"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.use_bean_value" : {
+      "comment" : "Button under a bag's own bean characteristic that removes it, so the bean's value is used again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert der Bohne verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the bean's value"
+          }
+        }
+      }
+    },
     "shelf.entry.bag_header" : {
       "comment" : "Section header for the bag size and price band.",
       "extractionState" : "manual",
@@ -7166,19 +7364,19 @@
       }
     },
     "shelf.entry.locked_reason" : {
-      "comment" : "Why the bean of a bag cannot change and the bag cannot be removed while brews are logged for it.",
+      "comment" : "Why the bean of a bag cannot change and the bag cannot be removed while brews are logged for it; the characteristics stay editable.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Zubereitungen erfasst. Deshalb lässt sich die Bohne nicht ändern und die Packung nicht entfernen. Um die Bohne zu korrigieren, entferne diese Zubereitungen oder lege eine neue Packung an."
+            "value" : "Für diese Packung sind Zubereitungen erfasst. Deshalb lässt sich die Bohne nicht ändern und die Packung nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Um die Bohne zu korrigieren, entferne diese Zubereitungen oder lege eine neue Packung an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so its bean cannot change and it cannot be removed. To correct the bean, remove those brews or add a new bag."
+            "value" : "Brews are logged for this bag, so its bean cannot change and it cannot be removed. Its characteristics can still be changed. To correct the bean, remove those brews or add a new bag."
           }
         }
       }
