@@ -1765,7 +1765,7 @@ Planning notes (planned 2026-11-25):
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
 ### M2-T96 Bag screen: characteristics below the bean picker, editable while brews exist
-- status: blocked (lead decision: ADR for a per-user override on the shelf entry vs a shared-bean update route; the layout half moves to M2-T101)
+- status: superseded by ADR 0052 and M2-T102 to T104 (the layout half is in M2-T101)
 - owner: ios-engineer
 - depends: none
 - implements: owner feedback of 2026-12-01 (device check of the reference values): "on the package screen, i want the characteristics below the bean picker, not above; i want to be able to edit the bean characteristics even if there are brews".
@@ -1814,6 +1814,38 @@ Planning notes (planned 2026-11-25):
   - A unit or UI test with a short and a long name checks both tiles report the same height.
 - **Done (2026-12-01, needs a Mac run):** `NearbyTile` measures its natural height (a preference), `NearbyTiles` takes the tallest and gives every tile of the strip that minimum, so a one-line and a two-line name stand level at any text size; the background photo fills the stretched tile. UI-test mode `-CupmarkUITestNearby uneven` (a short and a long name in each strip); `NearbyUITests.testTilesWithShortAndLongNamesAreEquallyTall`. No new unit test (the rule is layout, not logic).
 - Device check (owner): roaster and coffee shop strips with short and long names, at the default and the largest text size: all tiles in a strip are as tall as the tallest.
+
+### M2-T102 Contract: per-bag attribute override on the shelf entry
+- status: todo
+- owner: contract-keeper
+- depends: none
+- implements: ADR 0052 (the owner's wish of 2026-12-01 to edit bean characteristics even when brews exist). Stands alone: it changes the contract.
+- acceptance:
+  - `ShelfEntryInput` gets the optional property `attribute_overrides` of the existing `BeanAttributes` schema (process, roast level, origin, species, variety: ids only); the description says that absent means no override, a present attribute replaces the bean's value for this bag only, the field never feeds an aggregate, and a PUT must send the current value. `info.version` becomes 0.13.0. No vocabulary change.
+  - The generated app and backend types are regenerated; `contracts/README.md` is updated.
+  - Contract tests: a valid override passes; an unknown key and a free string fail; the lint passes unchanged.
+
+### M2-T103 Backend: store and validate the shelf entry's attribute override
+- status: todo
+- owner: backend-engineer
+- depends: M2-T102
+- implements: ADR 0052. Stands alone: it touches the shelf write path.
+- acceptance:
+  - `POST /shelf` and `PUT /shelf/{id}` validate `attribute_overrides` against the request's vocabulary version (generated zod schema; origin, species and variety need version 2 or later, as for `POST /beans`) and store it in the shelf item; `GET` and the export return it; the user id still comes from the token.
+  - No new resource, route handler beyond the two, table or index (invariant 5).
+  - Tests: round trip; an unknown id and a version-1 request with a version-2 field are 400; another user's entry is 404; a PUT without the field clears the override; the aggregation rebuild gives the same output with and without overrides (they never feed aggregates; invariant 4 untouched). `docs/05-system-design.md` names the field.
+
+### M2-T104 iOS: edit the bag's bean characteristics, brews or not
+- status: todo
+- owner: ios-engineer
+- depends: M2-T102, M2-T103, M2-T101
+- implements: ADR 0052; replaces the model half of M2-T96. Stands alone: it changes the store schema and the sync body. Ends `needs-mac-verification` until a Mac run opens a V6 store.
+- acceptance:
+  - `CupmarkSchemaV7` adds one optional attribute on `StoredShelfEntry` for the override ids, with a lightweight stage V6 to V7; the aliases move. A test opens a V6 store and finds the override `nil`.
+  - The shelf entry's sync body (`PUT` and the create) carries the override from the item's current values; the answer is stored back; an entry with no override sends none. No new outbox operation.
+  - On the bag screen the characteristics (species, origin, process, roast level swatches, variety) are editable below the bean picker with `brewCount` > 0 and without; each shows the value in use, marks an own value, and has "Use the bean's value" to clear it. Only the bean change and the delete stay locked; the lock reason says the characteristics can still be changed. Closed pick lists only, no text.
+  - The reference card and the "Assumed arabica" fallback read the effective attributes: the override, then the operator's, then the picked ones.
+  - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; the effective-attributes order; the sync body with and without an override; the V6 to V7 migration; a UI test edits the roast level on a bag with a brew and sees the card change. VoiceOver and the largest text size as for M2-T97.
 
 ## M3 Aggregation
 
