@@ -1944,6 +1944,8 @@ Goal: subscribers see Explore; free users see the give-to-get teaser. Planned 20
 
 ### Decisions for the owner (M4 planning, 2026-11-30)
 
+**Answered by the owner on 2026-12-01:** (1) S3 + CloudFront on the default domain; (2) a separate Cognito operator pool, one user, TOTP; (3) audit records in the existing table, kept 24 months, feedback 12 months; (4) rules-only validation first, no model for now (T41's model step is not approved); (5) the community, rankings, subscription and notification routes go into the existing API, pay per request (deploys still need the owner's approval); (6) prices 19.99 / 2.99 (ADR 0039, as ADR 0046); (7) the app-side 30-day trial only, no App Store introductory offer; (8) the anonymous counters and the batcher now, the placement shelf after launch (not in M4). The text of each item below is kept as asked.
+
 Each item likely adds cloud cost or touches a real account, so it is the owner's (CLAUDE.md, "Stop and ask the human"). Estimates are the planner's reasoning at the sizes of docs/06 (hundreds of users), not measured; every figure is an ESTIMATE until the first dev bill. None of these is a fixed monthly fee (invariant 5). The tasks that depend on an answer are marked `blocked` and say which item they wait for. Everything not listed here is free and can be built now.
 
 1. **Admin page hosting.** Recommendation: a static page in a private S3 bucket behind CloudFront with origin access control, on the CloudFront default domain (no Route 53 zone, no custom domain), all resources `cupmark-` prefixed and tagged. Pay per use. Cost: about 0 to 1 EUR a month at one operator (S3 storage in cents, CloudFront within its free monthly allowance). Alternative: serve the page from the API Gateway the app already uses (no extra service, slightly mixes the operator page with the public API). Decides: M4-T33, T38, T39, T40.
@@ -2339,7 +2341,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: App Store Server Notifications version 2 URLs (sandbox and production) are set after the dev deploy of T31; they point at the API's `/apple/notifications`.
 
 ### M4-T31 Human: deploy the M4 backend to dev
-- status: blocked (owner approval of the cost in decision 5; waits for T10, T13, T14, T16, T17)
+- status: blocked (the owner approved decision 5 on 2026-12-01; waits for T10, T13, T14, T16, T17; the deploy run still needs the owner's approval)
 - owner: human
 - needs: human. Approve and run the dev deploy of the merge commit that contains T17 (`cdk deploy` through the existing pipeline of M1-T7 and M1-T9, as for earlier deploys); confirm `cdk diff` shows no resource outside `cupmark-` and no resource with a fixed monthly fee; deploy order: backend before any app build that uses vocabulary v5. Then register the dev notification URL in App Store Connect (T30). Expected cost: pay per request, about 0 to 1 EUR a month at dev volume.
 - depends: M4-T17, M4-T30 (for the product ids)
@@ -2355,7 +2357,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The owner's list of checks above reported pass or a fix task for each failure.
 
 ### M4-T33 ADR: the admin page, its login, hosting, audit records and the validation model
-- status: blocked (owner approval of the cost of decisions 1 to 4)
+- status: todo (owner answered decisions 1 to 4 on 2026-12-01: S3 + CloudFront default domain; separate Cognito operator pool with TOTP; audit in the existing table, 24 months, feedback 12 months; rules-only validation first)
 - owner: planner (the lead writes it under ADR 0014 after the owner's answers)
 - needs: human. Answer decisions 1 to 4 at the top of this section (hosting, operator login, audit store and retention, model or rules only). The ADR is not started until the owner approves the cost; nothing in T34 onwards is built or deployed before that.
 - depends: M4-T1
@@ -2406,7 +2408,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - User-facing behaviour of the app's routes does not change for a bean not hidden.
 
 ### M4-T38 Infra: operator login and admin API authorizer
-- status: blocked (owner approval, decisions 2 and 3; waits for T33)
+- status: blocked (decisions 2 and 3 approved by the owner 2026-12-01; waits for T33; the deploy still needs the owner's approval)
 - owner: infra-engineer
 - needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
 - depends: M4-T33
@@ -2415,7 +2417,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, one admin-created user, TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
 
 ### M4-T39 Infra: admin page hosting
-- status: blocked (owner approval, decision 1; waits for T33)
+- status: blocked (decision 1 approved by the owner 2026-12-01; waits for T33 and T38; the deploy still needs the owner's approval)
 - owner: infra-engineer
 - needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
 - depends: M4-T33, M4-T38
@@ -2435,7 +2437,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Not deployed by this task.
 
 ### M4-T41 On-demand bean validation (rules first, optional model)
-- status: blocked (owner approval, decision 4)
+- status: blocked (owner chose rules only first on 2026-12-01: build the rules part when T35 and T37 are done; the optional model step stays unapproved and is not built)
 - owner: backend-engineer
 - needs: human. If the owner wants the model: enable model access in the AWS console for the chosen model in the EU region, confirm the EU inference profile counts as inside the EU, set the per-run item cap and the monthly cost ceiling. The rules part needs no approval and can be built first.
 - depends: M4-T35, M4-T37
