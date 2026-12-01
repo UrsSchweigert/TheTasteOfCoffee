@@ -132,6 +132,8 @@ function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> 
     recipe: () => items.recipes.map((recipe: Recipe) => row('recipe', recipe)),
     // The user-side PHOTO# item; no route returns it as JSON (ADR 0016).
     label_photo: () => items.labelPhotos.map((photo) => row('label_photo', { photo_id: photo.photoId, bean_id: photo.beanId })),
+    // The caller's own feedback (contract 0.16.0, ADR 0043): the rows come with M4-T15, which reads them from the store.
+    feedback: () => [],
   };
 }
 
