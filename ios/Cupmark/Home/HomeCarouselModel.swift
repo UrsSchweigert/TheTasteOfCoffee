@@ -35,8 +35,8 @@ final class HomeCarouselModel {
     /// Counts the updates that only changed the order of the same tiles (M2-T87); the view animates
     /// the tiles' slide on this value, so a first load or an added or removed bag does not animate.
     private(set) var reorderCount = 0
-    /// How many tiles fit on the screen at once (`HomeSceneLayout.tilesPerPage`, set by the view;
-    /// the scan tile counts as one): a page is that many tiles (M2-T85). At least 1.
+    /// How many tiles a page holds (`HomeSceneLayout.tilesPerPage`, 3 at every width since M2-T107, set by
+    /// the view; the scan tile counts as one): a page is that many tiles (M2-T85). At least 1.
     var tilesPerPage: Int = 1 {
         didSet {
             if tilesPerPage < 1 {
