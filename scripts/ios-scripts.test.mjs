@@ -1558,8 +1558,13 @@ test('averages in context: one function with an exclusion, the marker only after
   assert.match(masked('ios/Cupmark/Brew/BrewListModel.swift'), /StatisticsRules\.coffeeAverages\(/, 'the brew list uses the one function');
   // The UI tests of the harness launches.
   const ui = readFileSync(join(repoRoot, 'ios/CupmarkUITests/AveragesInContextUITests.swift'), 'utf8');
-  for (const name of ['"rating"', '"shelf"', 'rating-marker-', 'coffee-summary', 'coffee-averages-count', 'brew-list-row']) {
+  for (const name of ['"shelf"', 'coffee-summary', 'coffee-averages-count', 'brew-list-row']) {
     assert.ok(ui.includes(name), `the UI test uses ${name}`);
+  }
+  // M2-T76: the marker test runs in the VoiceOver rating-score test (same launch of the rating screen).
+  const voiceOver = readFileSync(join(repoRoot, 'ios/CupmarkUITests/AccessibilityAuditTests.swift'), 'utf8');
+  for (const name of ['launch(.rating', 'rating-marker-', 'Your average for this coffee']) {
+    assert.ok(voiceOver.includes(name), `the VoiceOver UI test uses ${name}`);
   }
 });
 

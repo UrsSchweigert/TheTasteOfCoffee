@@ -7,8 +7,10 @@
 # already cover the numbers and the rules; the UI tests only show the screen wiring.
 # Every smoke test, the home screen and the gallery path still run on every pull request,
 # and so does AveragesInContextUITests/testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt,
-# the two delete-confirmation flows (the brew list swipe and the photo viewer). BrewPhotoViewerUITests is one test on one launch since
-# M2-T63 (links first, delete last), so it runs on every pull request as a whole.
+# the delete-confirmation flows (the brew list swipe, the photo viewer, and since M2-T76 the rating screen's
+# delete button, which runs inside AccessibilityVoiceOverTests.testBackFromARatingShowsTheBrewList).
+# BrewPhotoViewerUITests is one test on one launch since M2-T63 (links first, delete last), so it runs on every
+# pull request as a whole. The two BrewPhotoUITests tests are one test since M2-T76.
 #
 # Format: `Class` or `Class/testMethod` (no parentheses), one per line. Blank lines and
 # lines starting with # are ignored. scripts/ci/pr-skipped-ui-tests.test.mjs checks that
@@ -19,7 +21,5 @@ StartingPointsUITests
 CoffeeAveragesSwitcherUITests
 CoffeeAveragesUITests
 AveragesInContextUITests/testTheSummaryRowIsAtTheTopOfABagWithRatedBrewsAndScrollsToTheAverages
-AveragesInContextUITests/testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst
-BrewPhotoUITests/testAFixturePhotoIsAddedShownAndDeletedAfterAConfirmation
-BrewPhotoUITests/testTheAddControlIsDisabledAtSixPhotosAndSaysWhy
+BrewPhotoUITests/testAFixturePhotoIsAddedShownAndDeletedAndTheAddControlIsDisabledAtSixPhotosAndSaysWhy
 HomeScreenUITests/testAtTheLargestTextSizeThePillsAndThePhotosAreStillThere

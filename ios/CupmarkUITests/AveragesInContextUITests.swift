@@ -47,50 +47,9 @@ final class AveragesInContextUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
     }
 
-    // MARK: - Rating sliders
-
-    @MainActor
-    func testTheMarkerAppearsOnlyAfterTheSliderWasMovedAndKeepsTheValue() throws {
-        let app = launch("rating")
-        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "the rating screen did not appear")
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        XCTAssertTrue(scrollToMiddle(slider, in: app), "the first slider did not scroll into view")
-
-        // Nothing is marked before a score is set, so the average cannot anchor the rating.
-        XCTAssertEqual(slider.value as? String, "Not set")
-        XCTAssertEqual(elements(withPrefix: "rating-marker-", in: app).count, 0, "a marker is shown before the slider was moved")
-
-        // Move the slider with the accessibility adjustment, with retries at other positions
-        // (the first can be swallowed by a scroll in progress).
-        var marker = elements(withPrefix: "rating-marker-", in: app).firstMatch
-        for position in [0.8, 0.3, 0.9] where !marker.exists {
-            slider.adjust(toNormalizedSliderPosition: position)
-            _ = marker.waitForExistence(timeout: 5)
-            marker = elements(withPrefix: "rating-marker-", in: app).firstMatch
-        }
-        if !marker.exists {
-            attachDiagnostics(app, "missing: the marker after moving the slider")
-        }
-        XCTAssertTrue(marker.exists, "no marker after the slider was moved")
-
-        // Read as "Your average for this coffee, 7.5 of 10", beside the slider's own value.
-        let spoken = marker.label
-        XCTAssertNotNil(
-            spoken.range(of: #"^Your average for this coffee, \d+(\.\d)? of \d+$"#, options: .regularExpression),
-            "the marker is read as '\(spoken)'"
-        )
-        let value = try XCTUnwrap(slider.value as? String, "the slider has no value")
-        XCTAssertNotNil(value.range(of: #"^\d+(\.\d)? of \d+$"#, options: .regularExpression), "the slider's value is '\(value)'")
-        XCTAssertFalse(slider.label.isEmpty, "the slider kept its label")
-
-        // The marker is a fixed average: moving the slider again changes the value, not the marker.
-        slider.adjust(toNormalizedSliderPosition: 0.2)
-        let moved = try XCTUnwrap(slider.value as? String)
-        XCTAssertNotEqual(moved, value, "the slider no longer moves")
-        XCTAssertEqual(elements(withPrefix: "rating-marker-", in: app).firstMatch.label, spoken, "the marker followed the score")
-        XCTAssertEqual(elements(withPrefix: "rating-marker-", in: app).count, 1, "only the moved slider has a marker")
-    }
+    // The rating slider's marker test moved into AccessibilityVoiceOverTests.testARatingScoreHasALabelAndAValueOnItsScale
+    // (M2-T76), which launches the same screen and reads the same slider; the rating screen's delete flow moved into
+    // AccessibilityVoiceOverTests.testBackFromARatingShowsTheBrewList.
 
     // MARK: - The coffee's screen
 
@@ -181,71 +140,23 @@ final class AveragesInContextUITests: XCTestCase {
         return XCTWaiter().wait(for: [reached], timeout: timeout) == .completed
     }
 
-    /// The Cancel button of the confirmation: it exists only while the confirmation is open (the
-    /// brew list and the rating screen have no other Cancel).
+    /// The confirmation helpers live in `UITestKit` (M2-T76: the rating screen's delete flow runs in
+    /// `AccessibilityVoiceOverTests.testBackFromARatingShowsTheBrewList` now and shares them).
     @MainActor
     private func confirmationCancel(in app: XCUIApplication) -> XCUIElement {
-        // Whatever the presentation (action sheet, alert, popover or a menu-like list on newer
-        // iOS), the Cancel is a button; the scoped queries are tried first.
-        for scoped in [app.sheets.buttons["Cancel"], app.alerts.buttons["Cancel"], app.popovers.buttons["Cancel"]] {
-            let candidate = scoped.firstMatch
-            if candidate.exists {
-                return candidate
-            }
-        }
-        return app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).allElementsBoundByIndex.last(where: { $0.exists })
-            ?? app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+        UITestKit.confirmationCancel(in: app)
     }
 
-    /// Waits (bounded) until the confirmation is open: a Cancel button exists, in any presentation.
     @MainActor
     private func waitForConfirmation(in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if confirmationCancel(in: app).exists {
-                return true
-            }
-            _ = app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 0.5)
-        } while Date() < deadline
-        return confirmationCancel(in: app).exists
+        UITestKit.waitForConfirmation(in: app, timeout: timeout)
     }
 
-    /// Waits until the confirmation is open (its Cancel is on screen), then returns the button
-    /// named `title`. `confirmIdentifier` is the confirm button's own identifier (nil for Cancel).
-    /// The lookup order: the identifier (may not survive inside a system dialog), then the sheet,
-    /// alert or popover, then the LAST hittable button with the title that is not the delete
-    /// button behind the dialog. The `behind` exclusion is keyed on identifiers, and identifiers
-    /// do not survive on swipe-action buttons, so the swipe button is probably not excluded by
-    /// it. What picks the dialog button is the "last hittable" order: the dialog is presented
-    /// above, so it comes last. A wrong pick fails an assertion afterwards; it does not pass silently.
     @MainActor
     private func confirmationButton(_ title: String, confirmIdentifier: String? = nil, in app: XCUIApplication) -> XCUIElement? {
-        guard waitForConfirmation(in: app) else {
-            attachDiagnostics(app, "missing: the delete confirmation")
-            return nil
+        UITestKit.confirmationButton(title, confirmIdentifier: confirmIdentifier, in: app) { name in
+            attachDiagnostics(app, name)
         }
-        if title == "Cancel" {
-            return confirmationCancel(in: app)
-        }
-        if let confirmIdentifier {
-            let byIdentifier = element(confirmIdentifier, in: app)
-            if byIdentifier.exists && byIdentifier.isHittable {
-                return byIdentifier
-            }
-        }
-        for scoped in [app.sheets.buttons[title], app.alerts.buttons[title], app.popovers.buttons[title]] {
-            let candidate = scoped.firstMatch
-            if candidate.exists && candidate.isHittable {
-                return candidate
-            }
-        }
-        let behind: Set<String> = ["rating-delete", "brew-list-delete"]
-        let matches = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
-        if let last = matches.last(where: { $0.exists && $0.isHittable && !behind.contains($0.identifier) }) {
-            return last
-        }
-        attachDiagnostics(app, "missing: the confirmation button \(title)")
-        return nil
     }
 
     @MainActor
@@ -343,48 +254,5 @@ final class AveragesInContextUITests: XCTestCase {
         }
         XCTAssertEqual(list.count, 3, "the brew was not removed")
         XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation stayed open")
-    }
-
-    @MainActor
-    func testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst() throws {
-        let app = launch("shelf")
-        guard let list = openBrewList(app) else {
-            XCTFail("the brew list did not open")
-            return
-        }
-        XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "the fixture bag has four brews, found \(list.count)")
-
-        list.element(boundBy: 0).tap()
-        let delete = app.buttons["rating-delete"]
-        // The form builds only the rows near the window: wait for the toolbar, then scroll down.
-        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating screen did not appear")
-        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view")
-        XCTAssertEqual(delete.label, "Delete Brew")
-        XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "the delete button is at least 44 points high")
-
-        // Cancel keeps the brew: the screen stays.
-        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        guard let cancel = confirmationButton("Cancel", in: app) else {
-            XCTFail("the confirmation did not appear")
-            return
-        }
-        cancel.tap()
-        waitUntilGone(confirmationCancel(in: app))
-        XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")
-        XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")
-
-        // Confirm removes the brew and returns to the list, which shows one brew fewer.
-        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view the second time")
-        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        guard let confirm = confirmationButton("Delete Brew", confirmIdentifier: "rating-delete-confirm", in: app) else {
-            XCTFail("the confirmation did not appear the second time")
-            return
-        }
-        confirm.tap()
-        XCTAssertTrue(list.firstMatch.waitForExistence(timeout: 10), "the brew list did not come back")
-        if !waitForRows(list, count: 3) {
-            attachDiagnostics(app, "the list after deleting from the rating screen")
-        }
-        XCTAssertEqual(list.count, 3, "the brew was not removed")
     }
 }

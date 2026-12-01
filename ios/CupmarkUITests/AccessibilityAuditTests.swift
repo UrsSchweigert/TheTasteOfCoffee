@@ -324,15 +324,11 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         appears(.recipes) { app in app.buttons["recipe-row"].firstMatch }
     }
 
-    @MainActor
-    func testStatisticsAppear() throws {
-        appears(.statistics) { app in app.cells.firstMatch }
-    }
-
-    @MainActor
-    func testSettingsAppear() throws {
-        appears(.settings) { app in app.switches["settings-consent"] }
-    }
+    // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings
+    // (M2-T76): that test opens both screens through the app's own navigation, and it runs on every pull request.
+    // The launch-argument screens .settings and .statistics are still audited (AccessibilityAuditTests) and still
+    // launched by StatisticsMethodPickerUITests (statistics). The recipes smoke test stays: its only longer test
+    // (StartingPointsUITests) is skipped on pull requests, so a merge would take the gate away.
 
     // MARK: - Navigation
 
@@ -372,27 +368,123 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertFalse(app.buttons["rating-save"].exists, "the rating is still shown")
         XCTAssertFalse(app.buttons["shelf-entry-brews"].exists, "back went past the brew list to the shelf entry")
         XCTAssertFalse(app.images["exclamationmark.triangle"].exists, "a placeholder for a missing destination is shown")
+
+        // M2-T76: the rating screen's delete flow (it was AveragesInContextUITests.testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst,
+        // a launch of its own) continues from the brew list that is open now. It deletes a brew, so it is the last step.
+        let list = app.buttons.matching(identifier: "brew-list-row")
+        XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "the fixture bag has four brews, found \(list.count)")
+
+        list.element(boundBy: 0).tap()
+        let delete = app.buttons["rating-delete"]
+        // The form builds only the rows near the window: wait for the toolbar, then scroll down.
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating screen did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view")
+        XCTAssertEqual(delete.label, "Delete Brew")
+        XCTAssertGreaterThanOrEqual(delete.frame.height, 44, "the delete button is at least 44 points high")
+
+        // Cancel keeps the brew: the screen stays.
+        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard let cancel = UITestKit.confirmationButton("Cancel", in: app, onMissing: { name in attachTree(app, name) }) else {
+            XCTFail("the confirmation did not appear")
+            return
+        }
+        cancel.tap()
+        waitUntilGone(UITestKit.confirmationCancel(in: app))
+        XCTAssertFalse(UITestKit.confirmationCancel(in: app).exists, "the confirmation did not close")
+        XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")
+
+        // Confirm removes the brew and returns to the list, which shows one brew fewer.
+        XCTAssertTrue(UITestKit.scrollToMiddle(delete, in: app, band: 0.15...0.85), "the delete button is not in view the second time")
+        delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        guard let confirm = UITestKit.confirmationButton("Delete Brew", confirmIdentifier: "rating-delete-confirm", in: app, onMissing: { name in attachTree(app, name) }) else {
+            XCTFail("the confirmation did not appear the second time")
+            return
+        }
+        confirm.tap()
+        XCTAssertTrue(list.firstMatch.waitForExistence(timeout: 10), "the brew list did not come back")
+        if !waitForRows(list, count: 3) {
+            attachTree(app, "the list after deleting from the rating screen")
+        }
+        XCTAssertEqual(list.count, 3, "the brew was not removed")
+    }
+
+    /// Waits until the brew list shows `count` rows.
+    @MainActor
+    private func waitForRows(_ list: XCUIElementQuery, count: Int, timeout: TimeInterval = 10) -> Bool {
+        let reached = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: list)
+        return XCTWaiter().wait(for: [reached], timeout: timeout) == .completed
+    }
+
+    @MainActor
+    private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = 10) {
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        wait(for: [gone], timeout: timeout)
+    }
+
+    /// Attaches the accessibility tree, so a failed run explains itself.
+    @MainActor
+    private func attachTree(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     // MARK: - VoiceOver label, value and adjusting
 
     /// A score reads "<criterion>, <score> of 10" and moves along its scale (the slider is the
-    /// adjustable element VoiceOver swipes up and down on).
+    /// adjustable element VoiceOver swipes up and down on). M2-T76: the rating slider's marker test
+    /// (AveragesInContextUITests.testTheMarkerAppearsOnlyAfterTheSliderWasMovedAndKeepsTheValue) reads the
+    /// same slider of the same screen and runs here, on the same launch: the label and the unset value, no
+    /// marker yet, the first move shows the marker, the value is on its scale, the next moves change the
+    /// value and not the marker.
     @MainActor
     func testARatingScoreHasALabelAndAValueOnItsScale() throws {
         let app = launch(.rating, size: .standard)
-        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "rating did not appear")
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
         let slider = app.sliders.firstMatch
-        try scrollUntilHittable(slider, in: app)
+        XCTAssertTrue(slider.waitForExistence(timeout: 10), "the rating has no slider")
+        XCTAssertTrue(UITestKit.scrollToMiddle(slider, in: app, band: 0.15...0.8), "the first slider did not scroll into view")
+        let markers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-marker-"))
         XCTAssertFalse(slider.label.isEmpty, "the score has no VoiceOver label")
+        // Nothing is marked before a score is set, so the average cannot anchor the rating.
         XCTAssertEqual(slider.value as? String, "Not set", "an unrated brew's score is not set")
-        slider.adjust(toNormalizedSliderPosition: 0.9)
+        XCTAssertEqual(markers.count, 0, "a marker is shown before the slider was moved")
+
+        // Move the slider with the accessibility adjustment, with retries at other positions
+        // (the first can be swallowed by a scroll in progress).
+        var marker = markers.firstMatch
+        for position in [0.8, 0.3, 0.9] where !marker.exists {
+            slider.adjust(toNormalizedSliderPosition: position)
+            _ = marker.waitForExistence(timeout: 5)
+            marker = markers.firstMatch
+        }
+        if !marker.exists {
+            attachTree(app, "missing: the marker after moving the slider")
+        }
+        XCTAssertTrue(marker.exists, "no marker after the slider was moved")
+
+        // Read as "Your average for this coffee, 7.5 of 10", beside the slider's own value.
+        let spoken = marker.label
+        XCTAssertNotNil(
+            spoken.range(of: #"^Your average for this coffee, \d+(\.\d)? of \d+$"#, options: .regularExpression),
+            "the marker is read as '\(spoken)'"
+        )
         let value = try XCTUnwrap(slider.value as? String, "the score has no VoiceOver value")
         XCTAssertTrue(value.hasSuffix(" of 10"), "the score's value is not on its scale: \(value)")
+        XCTAssertNotNil(value.range(of: #"^\d+(\.\d)? of \d+$"#, options: .regularExpression), "the slider's value is '\(value)'")
+
         slider.adjust(toNormalizedSliderPosition: 0.1)
         let lower = try XCTUnwrap(slider.value as? String)
         XCTAssertTrue(lower.hasSuffix(" of 10"), lower)
         XCTAssertNotEqual(lower, value, "moving the score did not change its value")
+
+        // The marker is a fixed average: moving the slider again changes the value, not the marker.
+        slider.adjust(toNormalizedSliderPosition: 0.2)
+        let moved = try XCTUnwrap(slider.value as? String)
+        XCTAssertNotEqual(moved, value, "the slider no longer moves")
+        XCTAssertEqual(markers.firstMatch.label, spoken, "the marker followed the score")
+        XCTAssertEqual(markers.count, 1, "only the moved slider has a marker")
     }
 
     /// A stepper reads its field and its value with the unit, and its increment sets it.
