@@ -2223,6 +2223,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - An `Entitlement` value (trial, subscribed, expired, free, with trial end and expiry dates) and an `EntitlementProvider` protocol with two implementations: the real one reads `GET /profile`'s `entitlement` (server time, so a changed device clock cannot extend a trial) and caches the last answer with its fetch time; a fixed fake for tests and UI tests. Offline: the cached value is used; an expired cached value past its own expiry date counts as the lesser state (a test with an injected clock), never a more generous one.
   - The "can add or edit paid content" rule (trial or subscribed) and the "can read or delete what exists" rule (always) are two separate functions with tests for all four states; features ask the functions, not the state.
   - No store or sync change; no network call except the existing profile read; nothing is stored beyond the cached value in the app's defaults.
+  - A 403 from the paid routes (`entitlement_required`, M4-T3) gets its own `APIError` case instead of `unexpectedStatus(403)`: update `APIError(status:)`, every exhaustive switch over `APIError` (`isRetryable`, `LookupModel`, `SyncEngine`, `ExportModel`) and the tests that pin 403 (the documented-status table in `APIClientTests` and the test that asserts `APIError(status: 403)`).
   - Mac: the `ios` job. `needs-mac-verification` until it passes.
 
 ### M4-T19 iOS: private notes, store and migration

@@ -324,6 +324,9 @@ final class APIClientTests: XCTestCase {
         401: .unauthorized,
         404: .notFound,
         409: .conflict,
+        // M4-T3: the paid routes list a 403 (`entitlement_required`). The client keeps it as an unexpected
+        // status until the entitlement tasks (M4-T18 onwards) give it a case of its own and the paywall.
+        403: .unexpectedStatus(403),
         429: .tooManyRequests,
         503: .serviceUnavailable,
     ]
