@@ -229,6 +229,17 @@
       "m_1000": "1 km",
       "m_2000": "2 km"
     },
+    "feedback_topics": {
+      "wish": "Wish",
+      "problem": "Problem",
+      "praise": "Praise",
+      "other": "Other"
+    },
+    "placement_events": {
+      "shown": "Shown",
+      "tapped": "Tapped",
+      "opened_in_store": "Opened in the store"
+    },
     "flavour_categories": {
       "fruity": "Fruity",
       "citrus": "Citrus",

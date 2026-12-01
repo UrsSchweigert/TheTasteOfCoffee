@@ -2,7 +2,7 @@
 //
 // The input is a CSV the owner compiled from public sources; it is NOT in the repository and
 // carries names, links and free text. The output keeps none of it: only a method id from the
-// closed vocabulary and the numeric brew parameters of vocabulary v4, plus a list of the fields
+// closed vocabulary and the numeric brew parameters of vocabulary v5, plus a list of the fields
 // that were inferred. Nothing here is a rating or a community figure (invariants 1 and 4).
 //
 //   node scripts/reference-recipes/convert.mjs <recipes.csv> [--out contracts/reference/recipes.v1.json]
@@ -13,10 +13,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VOCABULARY_VERSION = 4;
+export const VOCABULARY_VERSION = 5;
 export const DATASET_VERSION = 1;
 
-/** Grind words of the source to the normalised coarseness of vocabulary v4 (1 finest to 10, half steps). */
+/** Grind words of the source to the normalised coarseness of vocabulary v5 (1 finest to 10, half steps). */
 export const GRIND_WORDS = {
   'extra fine': 1.5,
   fine: 3,

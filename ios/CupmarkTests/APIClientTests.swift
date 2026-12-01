@@ -122,6 +122,17 @@ final class APIClientTests: XCTestCase {
         let recipe = API.Recipe(recipeId: recipeID.rawValue, values: recipeInput)
         let profile = API.Profile(locale: try first(VocabularyLanguage.self), consent: API.Consent(contributeToAggregates: true))
         let csv = Data("\"item_type\"\r\n".utf8)
+        let feedback = API.FeedbackRequest(
+            vocabularyVersion: Vocabulary.version,
+            topic: try first(Vocabulary.FeedbackTopic.self),
+            satisfaction: 3,
+            appVersion: "1.0",
+            message: "Thanks"
+        )
+        let placementBatch = API.PlacementEventsRequest(
+            vocabularyVersion: Vocabulary.version,
+            items: [API.PlacementEventItem(placementId: "roaster_one", event: try first(Vocabulary.PlacementEvent.self))]
+        )
 
         let b = beanID.rawValue
         let s = shelfEntryID.rawValue
@@ -213,6 +224,12 @@ final class APIClientTests: XCTestCase {
             },
             Route(endpoint: .postSubscriptionTransaction, method: "POST", path: "/subscription/transactions", query: [:], requestBody: try encoded(API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")), response: try encoded(API.Entitlement(state: .free))) { client in
                 _ = try await client.postSubscriptionTransaction("aGVhZGVy.cGF5bG9hZA.c2ln")
+            },
+            Route(endpoint: .postFeedback, method: "POST", path: "/feedback", query: [:], requestBody: try encoded(feedback), response: Data()) { client in
+                try await client.postFeedback(feedback)
+            },
+            Route(endpoint: .postPlacementEvents, method: "POST", path: "/placement_events", query: [:], requestBody: try encoded(placementBatch), response: Data()) { client in
+                try await client.postPlacementEvents(placementBatch)
             },
             Route(endpoint: .exportData, method: "GET", path: "/export", query: [:], requestBody: nil, response: csv) { client in
                 _ = try await client.exportData()

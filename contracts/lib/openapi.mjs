@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { CONTRACTS_DIR, collectIds, isExactStep, listVersions, loadI18n, loadVocabulary, mergeIdLists } from './vocabulary.mjs';
+import { CONTRACTS_DIR, FILES_SINCE, collectIds, isExactStep, listVersions, loadI18n, loadVocabulary, mergeIdLists } from './vocabulary.mjs';
 
 export const OPENAPI_FILE = join(CONTRACTS_DIR, 'openapi.yaml');
 
@@ -57,6 +57,20 @@ export const VOCABULARY_KEYWORDS = [
 export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 export const FREE_TEXT_SOURCES = ['open_food_facts'];
 export const FREE_TEXT_MAX_LENGTH = 200;
+/**
+ * 3. Request-only free text: the feedback message (ADR 0043, CLAUDE.md
+ *    invariant 1). A string without enum, pattern or format is allowed only
+ *    with `x-free-text: feedback`, a `maxLength` of FEEDBACK_MAX_LENGTH, and
+ *    only in the one field FEEDBACK_FIELD names, which only the request body
+ *    of POST /feedback may reach. checkFeedbackText fails if the marker sits
+ *    anywhere else, on a second field, or in anything a response (the export
+ *    included) reaches. No response returns a message.
+ */
+export const FEEDBACK_KEYWORD = 'x-free-text';
+export const FEEDBACK_MARKER = 'feedback';
+export const FEEDBACK_MAX_LENGTH = 1000;
+export const FEEDBACK_FIELD = { schema: 'FeedbackRequest', property: 'message', method: 'post', route: '/feedback' };
+const FEEDBACK_POINTER = `#/components/schemas/${FEEDBACK_FIELD.schema}/properties/${FEEDBACK_FIELD.property}`;
 export const HEALTH_STATUS_KEYWORD = 'x-health-status';
 export const HEALTH_STATUS_VALUES = ['ok'];
 /** The one property of the health body. */
@@ -107,7 +121,7 @@ export const API_ENUMS = {
 export const SIGNED_STRING_SCHEMAS = ['SignedTransaction', 'SignedNotification'];
 
 /** Every extension keyword a schema may carry. */
-export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, HEALTH_STATUS_KEYWORD, API_ENUM_KEYWORD];
+export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD, HEALTH_STATUS_KEYWORD, API_ENUM_KEYWORD];
 
 /**
  * Lists of the vocabulary that no API schema binds, with the reason. Every
@@ -359,6 +373,7 @@ export function lintSchemas(doc) {
       return;
     }
     if (FREE_TEXT_KEYWORD in schema && schema.type !== 'string') add(path, `${FREE_TEXT_KEYWORD} is only allowed on a string`);
+    if (FEEDBACK_KEYWORD in schema && schema.type !== 'string') add(path, `${FEEDBACK_KEYWORD} is only allowed on a string`);
     if ('readOnly' in schema && !(FREE_TEXT_KEYWORD in schema)) add(path, `readOnly is only used on response-only free text (${FREE_TEXT_KEYWORD})`);
     const composed = Array.isArray(schema.oneOf) || Array.isArray(schema.anyOf);
     if (schema.type === undefined) {
@@ -405,7 +420,20 @@ export function lintSchemas(doc) {
           }
           if (schema.readOnly !== true) add(path, 'free text needs readOnly: true (it is response-only)');
         }
-        if (!hasEnum && !hasPattern && !hasFormat && !isRawBody && !isFreeText) add(path, 'string without enum, pattern or format');
+        // Only the one field accepts the marker; on any other string it is an extra defect, and the string is free text.
+        const isFeedbackText = FEEDBACK_KEYWORD in schema && pointerOf(path) === FEEDBACK_POINTER;
+        if (FEEDBACK_KEYWORD in schema && !isFeedbackText) add(path, `${FEEDBACK_KEYWORD} is only allowed on ${FEEDBACK_POINTER}`);
+        if (isFeedbackText) {
+          if (schema[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) add(path, `${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
+          if (hasEnum || hasPattern || hasFormat || isFreeText || 'contentMediaType' in schema) {
+            add(path, `${FEEDBACK_KEYWORD} is only for a string without enum, pattern, format, contentMediaType or ${FREE_TEXT_KEYWORD}`);
+          }
+          if (schema.maxLength !== FEEDBACK_MAX_LENGTH) add(path, `feedback text needs maxLength ${FEEDBACK_MAX_LENGTH}`);
+          if ('minLength' in schema && (!Number.isInteger(schema.minLength) || schema.minLength < 0 || schema.minLength > schema.maxLength)) {
+            add(path, 'feedback text minLength must be an integer from 0 to maxLength');
+          }
+        }
+        if (!hasEnum && !hasPattern && !hasFormat && !isRawBody && !isFreeText && !isFeedbackText) add(path, 'string without enum, pattern or format');
         break;
       }
       case 'number':
@@ -503,6 +531,110 @@ export function findRequestFreeText(doc) {
     }
   }
   return [...problems];
+}
+
+/**
+ * The request-only free text of the feedback message. Fails if
+ * - the marker `x-free-text` sits anywhere but FEEDBACK_FIELD, or nowhere
+ *   (a second field carrying it, or the field losing it);
+ * - a response (any status of any operation, components.responses,
+ *   callbacks; the CSV export is one) reaches a marked field through any
+ *   number of `$ref`s, so no route returns a message;
+ * - a request body, parameter or callback of any operation but POST /feedback
+ *   (or components.requestBodies, components.parameters) reaches it;
+ * - a schema the CSV export flattens (CSV_EXPORT.itemTypes) reaches it;
+ * - POST /feedback is missing, does not take FEEDBACK_FIELD.schema as its JSON
+ *   body, or has a response with a body.
+ */
+export function checkFeedbackText(doc) {
+  const problems = [];
+  const field = FEEDBACK_FIELD;
+  const expected = `components/schemas/${field.schema}/properties/${field.property}`;
+
+  // Where the marker sits, in the raw document.
+  const marked = [];
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      for (const [key, child] of Object.entries(node)) {
+        if (key === FEEDBACK_KEYWORD) marked.push(path.join('/'));
+        scan(child, [...path, key]);
+      }
+    }
+  };
+  scan(doc, []);
+  if (!marked.includes(expected)) problems.push(`${FEEDBACK_KEYWORD}: ${expected} does not carry the marker`);
+  for (const where of marked) {
+    if (where !== expected) problems.push(`${where}: ${FEEDBACK_KEYWORD} is allowed only on ${expected}`);
+  }
+
+  // What a start node reaches, through $ref.
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!isMap(node)) return;
+      if (FEEDBACK_KEYWORD in node) found = true;
+      for (const [key, child] of Object.entries(node)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (seen.has(child)) continue;
+          seen.add(child);
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+          continue;
+        }
+        walk(child);
+      }
+    };
+    walk(start);
+    return found;
+  };
+
+  const feedbackOperation = doc?.paths?.[field.route]?.[field.method];
+  if (!isMap(feedbackOperation)) problems.push(`${field.method.toUpperCase()} ${field.route} is missing`);
+  else {
+    const body = feedbackOperation.requestBody?.content?.[JSON_MEDIA_TYPE]?.schema;
+    if (body?.$ref !== `${SCHEMAS_PREFIX}${field.schema}`) {
+      problems.push(`${field.method.toUpperCase()} ${field.route}: the request body must be ${field.schema}`);
+    }
+    for (const [status, response] of Object.entries(isMap(feedbackOperation.responses) ? feedbackOperation.responses : {})) {
+      const target = isMap(response) && typeof response.$ref === 'string' ? resolveRef(doc, response.$ref) : response;
+      if (isMap(target) && target.content !== undefined) problems.push(`${field.method.toUpperCase()} ${field.route} ${status}: a feedback response has no body`);
+    }
+  }
+
+  for (const [route, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    if (!isMap(item)) continue;
+    if (item.parameters !== undefined && reaches(item.parameters)) problems.push(`${route} parameters: reach the feedback text; it is only in the POST ${field.route} request body`);
+    for (const method of HTTP_METHODS) {
+      const op = item[method];
+      if (!isMap(op)) continue;
+      const where = `${method.toUpperCase()} ${route}`;
+      if (op.responses !== undefined && reaches(op.responses)) problems.push(`${where}: a response reaches the feedback text; no route returns a message`);
+      if (op.callbacks !== undefined && reaches(op.callbacks)) problems.push(`${where}: callbacks reach the feedback text`);
+      if (op.parameters !== undefined && reaches(op.parameters)) problems.push(`${where}: parameters reach the feedback text`);
+      const isFeedbackRoute = route === field.route && method === field.method;
+      if (!isFeedbackRoute && op.requestBody !== undefined && reaches(op.requestBody)) {
+        problems.push(`${where}: the request body reaches the feedback text; only POST ${field.route} takes it`);
+      }
+    }
+  }
+  for (const [kind, label] of [['responses', 'a response'], ['requestBodies', 'a request body'], ['parameters', 'a parameter'], ['callbacks', 'a callback']]) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reaches(value)) problems.push(`components.${kind}.${name}: ${label} reaches the feedback text`);
+    }
+  }
+  for (const [route, item] of Object.entries(isMap(doc?.webhooks) ? doc.webhooks : {})) {
+    if (reaches(item)) problems.push(`webhooks.${route}: reaches the feedback text`);
+  }
+  // The export flattens these schemas by name (x-csv-columns), not by $ref, so they are checked on their own.
+  for (const [itemType, { schema }] of Object.entries(CSV_EXPORT.itemTypes)) {
+    if (schema !== undefined && reaches({ $ref: `${SCHEMAS_PREFIX}${schema}` })) {
+      problems.push(`the export schema ${schema} (${itemType}) reaches the feedback text; the CSV export of other data never holds it`);
+    }
+  }
+  return problems;
 }
 
 function pointerOf(path) {
@@ -894,7 +1026,9 @@ function lookupValue(files, dotted) {
 
 /** A vocabulary value that must be the same in every published version. */
 function valueAcrossVersions(context, dotted) {
-  const values = context.published.map(({ files }) => lookupValue(files, dotted));
+  // A file that exists from a version on (FILES_SINCE) is compared from then on.
+  const since = FILES_SINCE[dotted.split('.')[0]] ?? 1;
+  const values = context.published.filter(({ version }) => version >= since).map(({ files }) => lookupValue(files, dotted));
   if (values.length === 0 || values.some((v) => v === undefined)) return { missing: true };
   const first = JSON.stringify(values[0]);
   return { value: values[0], differs: values.some((v) => JSON.stringify(v) !== first) };
@@ -1044,6 +1178,7 @@ export function checkVocabularyBindings(doc, context) {
     const names = [
       ...Object.keys(files.brew?.ranges ?? {}).map((name) => `brew.ranges.${name}`),
       ...(files.criteria?.scale ? ['criteria.scale'] : []),
+      ...Object.keys(files.feedback?.ranges ?? {}).map((name) => `feedback.ranges.${name}`),
     ];
     for (const name of names) if (!usedRanges.has(name)) problems.push(`vocabulary range ${name} is not used by any schema`);
     // Every list is bound, so a newly published list cannot be forgotten.
@@ -1306,6 +1441,7 @@ export function checkOpenApi(doc, context) {
     ...checkStructure(doc),
     ...lintSchemas(doc),
     ...findRequestFreeText(doc),
+    ...checkFeedbackText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),

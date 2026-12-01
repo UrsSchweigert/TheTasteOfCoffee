@@ -50,6 +50,26 @@ describe('generator', () => {
     );
   });
 
+  it('emits the request-only feedback message as a string bounded in code points, only with the marker and maxLength 1000', () => {
+    const source = generate({ A: { type: 'string', minLength: 1, maxLength: 1000, 'x-free-text': 'feedback' } });
+    expect(source).toContain(
+      "export const ASchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' })" +
+        ".refine((value) => codePointLength(value) <= 1000, { error: 'Too long' });",
+    );
+  });
+
+  it.each([
+    ['another marker value', { type: 'string', maxLength: 1000, 'x-free-text': 'note' }, /must be feedback/],
+    ['another length', { type: 'string', maxLength: 5000, 'x-free-text': 'feedback' }, /needs maxLength 1000/],
+    ['no length', { type: 'string', 'x-free-text': 'feedback' }, /needs maxLength 1000/],
+    ['a pattern', { type: 'string', maxLength: 1000, pattern: '^a$', 'x-free-text': 'feedback' }, /together with pattern/],
+    ['readOnly', { type: 'string', maxLength: 1000, readOnly: true, 'x-free-text': 'feedback' }, /readOnly is only supported/],
+    ['the other marker', { type: 'string', maxLength: 1000, 'x-free-text-from': 'open_food_facts', 'x-free-text': 'feedback' }, /request-only/],
+    ['a number', { type: 'integer', minimum: 0, maximum: 1, 'x-free-text': 'feedback' }, /keyword "x-free-text" is not supported on type integer/],
+  ])('rejects the feedback marker with %s', (_name, schema, message) => {
+    expect(() => generate({ A: schema })).toThrow(message);
+  });
+
   it('is deterministic', () => {
     expect(generateFromContract()).toBe(generateFromContract());
   });

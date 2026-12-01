@@ -47,6 +47,13 @@ export const SCALED_FIELDS = { grind_setting: { by: 'grinder', list: 'grinders' 
 export const FIELD_RULES_KEY = 'field_rules';
 /** The BrewParameters field that the rules are keyed by; it never has a rule itself. */
 export const METHOD_FIELD = 'method';
+/**
+ * Vocabulary files that exist from a version on: `feedback.json` from v5
+ * (M4-T6). A published version is never edited, so an older version has no
+ * such file; the file may not appear before its version, and a version from
+ * then on must have it.
+ */
+export const FILES_SINCE = { feedback: 5 };
 /** A step is exact in binary floating point if it is a multiple of 2^-20 (ADR 0004, the API lint's rule). */
 export const isExactStep = (step) => typeof step === 'number' && step > 0 && Number.isInteger(step * 2 ** 20);
 
@@ -118,6 +125,10 @@ export function validateVocabulary(files, schemas, expectedVersion) {
 
   for (const [name, content] of Object.entries(files)) {
     const schema = name === SHARED_SCHEMA ? undefined : schemas[name];
+    if (schema && expectedVersion !== undefined && expectedVersion < (FILES_SINCE[name] ?? 1)) {
+      problems.push(`${name}.json: does not exist before version ${FILES_SINCE[name]}`);
+      continue;
+    }
     if (!schema) {
       problems.push(`${name}.json: no schema ${name}${SCHEMA_SUFFIX}`);
       continue;
@@ -134,7 +145,8 @@ export function validateVocabulary(files, schemas, expectedVersion) {
     }
   }
   for (const name of Object.keys(schemas)) {
-    if (name !== SHARED_SCHEMA && !(name in files)) {
+    const missingIsFine = expectedVersion !== undefined && expectedVersion < (FILES_SINCE[name] ?? 1);
+    if (name !== SHARED_SCHEMA && !(name in files) && !missingIsFine) {
       problems.push(`${name}${SCHEMA_SUFFIX}: no vocabulary file ${name}.json`);
     }
   }
@@ -417,6 +429,7 @@ export function checkSemantics(files) {
 
   const ranges = { ...(files.brew?.ranges ?? {}) };
   if (files.criteria?.scale) ranges.scale = files.criteria.scale;
+  for (const [name, range] of Object.entries(files.feedback?.ranges ?? {})) ranges[name] = range;
   for (const [name, range] of Object.entries(ranges)) {
     if (!(range.minimum < range.maximum)) problems.push(`range ${name}: minimum is not below maximum`);
     else if (!onStep(range.maximum - range.minimum, range.multipleOf) || !onStep(range.minimum, range.multipleOf)) {

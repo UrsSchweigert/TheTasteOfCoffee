@@ -84,7 +84,7 @@ const PARAMETERS_PREFIX = '#/components/parameters/';
 const CONSTRAINT_KEYWORDS = new Set([
   'description', 'title', 'default', 'readOnly', 'pattern', 'minLength', 'maxLength',
   'minimum', 'maximum', 'multipleOf', 'minItems', 'maxItems', 'uniqueItems', 'dependentRequired',
-  'x-vocabulary-range', 'x-vocabulary-max-items', 'x-vocabulary-version', 'x-free-text-from',
+  'x-vocabulary-range', 'x-vocabulary-max-items', 'x-vocabulary-version', 'x-free-text-from', 'x-free-text',
 ]);
 /** Keywords the generator maps to Swift. */
 const MAPPED_KEYWORDS = new Set([

@@ -146,7 +146,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
   const version = latestPublishedVersion();
-  assert.equal(version, 4);
+  assert.equal(version, 5);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -163,6 +163,11 @@ test('the real vocabulary: Origin.country, Species and Variety, and java in two 
   assert.match(swift, /case m1000 = "m_1000"/);
   assert.match(swift, /case \.km50: return true/);
   assert.match(swift, /case \.m1000: return true/);
+  // v5 (M4-T6): the feedback topics and the placement events, and the satisfaction range.
+  assert.match(swift, /enum FeedbackTopic: String, CaseIterable, Codable, Sendable, VocabularyItem \{/);
+  assert.match(swift, /enum PlacementEvent: String, CaseIterable, Codable, Sendable, VocabularyItem \{/);
+  assert.match(swift, /case openedInStore = "opened_in_store"/);
+  assert.match(swift, /static let feedbackSatisfaction = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 1\.0\)/);
   const javaCases = swift.match(/^\s*case java = "java"$/gm) ?? [];
   assert.equal(javaCases.length, 2, 'Origin.java and Variety.java');
   assert.doesNotMatch(swift, /case robusta = "robusta"[\s\S]*enum Variety[\s\S]*case robusta/, 'robusta is a species only');
@@ -692,8 +697,8 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.deepEqual(structs, [
     'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'CriterionStats',
-    'Entitlement', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
-    'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
+    'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
+    'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
@@ -702,6 +707,8 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
   assert.equal(ops.deleteAccount.successStatus, 204);
+  assert.equal(ops.postFeedback.successStatus, 204);
+  assert.equal(ops.postPlacementEvents.successStatus, 204);
   assert.equal(ops.completeLabelPhoto.successStatus, 204);
 });
 

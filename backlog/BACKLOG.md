@@ -2240,16 +2240,17 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: the client method `APIClient.getBeanTopRecipes(_:method:)`, its `Route` entry in `APIClientTests` and the type and decode tests in `APITypesTests` are written (on Linux, not compiled); the `ios` job compiles them first. The response carries no rater count (decided here, see contracts/README.md).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
-- status: todo
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T1
 - implements: ADR 0043; CLAUDE.md invariant 1
 - acceptance:
   - A new vocabulary version v5 is added and locked (v1 to v4 untouched): `feedback_topics` (`wish`, `problem`, `praise`, `other`), `feedback_satisfaction` (1 to 5, optional), `placement_events` (`shown`, `tapped`, `opened_in_store`); labels in en and de; the lists are in the API only as ids; `VocabularyVersion.maximum` is 5 and the backend accepts versions 1 to 5 (the deploy order note of M2-T73a applies: backend before app).
-  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement-events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
+  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement_events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
   - The API lint (`contracts/bin/lint-openapi.mjs`) accepts a free string only with `x-free-text: feedback` and only in that one request field; it fails if the marked field appears in any response schema, in the export schema of another user's data, or if a second field carries the marker (tests for each).
   - Must keep the `feedback_topics` and `placement_events` ids identical to `contracts/audit/v1/audit.json` (a mirror test exists), or drop them from the audit lists in `audit/v2`.
   - Generated types updated (backend and Swift); `check-no-free-text.sh` still passes (the iOS allowance is T7). Stands alone (contract).
+- note: done on Linux; the Swift (generated files, the two `APIClient` methods and the test samples) first compiles on the macOS run. The route is `/placement_events`, not `/placement-events`: the lint allows only snake_case path segments (like `/label_photos`). Both requests carry the required `vocabulary_version` (every request with vocabulary values does, and the lists exist from v5), so T14 and T16 reject a version below 5 through `conformsToVocabulary`. `feedback_topics` and `placement_events` stay in `audit/v1/audit.json` as a mirror (`checkMirroredLists` plus a vocabulary test). The Xcode project bundles `v5`, and the reference recipe and taste sets are re-stamped `vocabulary_version` 5 (the app tests need them equal to the bundled version). Deploy order (M2-T73a): backend before app. `POST /feedback` answers 204 with no body. Contract 0.13.0 (minor, not breaking).
 
 ### M4-T7 Check script: typed text only in the two named files
 - status: todo
@@ -2364,7 +2365,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T6
 - implements: ADR 0043 (placement counters)
 - acceptance:
-  - `POST /placement-events` adds the counts of a batch to one item per placement id and UTC day with an atomic add (tests: two parallel batches sum correctly); the item holds the placement id, the day and one counter per event id and nothing else: no user id, no device id, no time finer than the day (a test asserts the stored attribute names).
+  - `POST /placement_events` adds the counts of a batch to one item per placement id and UTC day with an atomic add (tests: two parallel batches sum correctly); the item holds the placement id, the day and one counter per event id and nothing else: no user id, no device id, no time finer than the day (a test asserts the stored attribute names).
   - A batch over 20 items, an unknown event id or a malformed placement id is 400; a placement id the operator has not registered is accepted silently with no write (so a client cannot create items); the registry is read from one configuration item (the admin page's placement view, T36, edits it later).
   - A per-user daily cap on events is enforced without storing the user in the counter item (the cap counter is a separate, TTL-limited item keyed by user and day, deleted with the account); tests at the cap.
   - Counter items are deleted after the retention in ADR 0046 (default 24 months) by TTL.

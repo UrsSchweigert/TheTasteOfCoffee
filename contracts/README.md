@@ -63,7 +63,11 @@ A field that a method does not allow must be absent; the server answers 400 (M2-
 
 ## Vocabulary v4
 
-Task M2-T73a. Published on 2026-11-30 and locked by `vocabulary/v4.lock.json`. Do not edit any file in `vocabulary/v4/`. v4 is v3 plus two lists in `shelf.json`: `roaster_radii` (10, 25, 50, 100 km; default 50) and `coffee_shop_radii` (250 m, 500 m, 1 km, 2 km; default 1 km), each entry `{ id, meters, is_default }`. They are device-local Settings choices, never in the API (`UNBOUND_LISTS`). The API allows `vocabulary_version` 1 to 4, the backend loads all four, and the iOS app bundles v4.
+Task M2-T73a. Published on 2026-11-30 and locked by `vocabulary/v4.lock.json`. Do not edit any file in `vocabulary/v4/`. v4 is v3 plus two lists in `shelf.json`: `roaster_radii` (10, 25, 50, 100 km; default 50) and `coffee_shop_radii` (250 m, 500 m, 1 km, 2 km; default 1 km), each entry `{ id, meters, is_default }`. They are device-local Settings choices, never in the API (`UNBOUND_LISTS`). The API allows `vocabulary_version` 1 to 4 (until v5), the backend loads all four, and the iOS app bundles v4 (until v5).
+
+## Vocabulary v5
+
+Task M4-T6 (ADR 0043). Published on 2026-12-01 and locked by `vocabulary/v5.lock.json`. Do not edit any file in `vocabulary/v5/`. v5 is v4 plus a new file, `feedback.json` (`FILES_SINCE` in `lib/vocabulary.mjs`: the file exists from v5 on, never before, and `feedback.schema.json` requires it from there): the lists `feedback_topics` (`wish`, `problem`, `praise`, `other`) and `placement_events` (`shown`, `tapped`, `opened_in_store`), and the range `ranges.feedback_satisfaction` (1 to 5, step 1; the answer is optional in the request). Labels in en and de. The two lists are also in `audit/v1/audit.json` for the admin API, and `checkMirroredLists` keeps the ids equal. The API follows in 0.13.0: `VocabularyVersion.maximum: 5`, `POST /feedback` and `POST /placement_events` (see "Exceptions" for the one free-text field), so the API allows `vocabulary_version` 1 to 5, the backend loads all five, and the iOS app bundles v5. A request that sends a feedback topic or a placement event must say `vocabulary_version` 5 (the lists do not exist before).
 
 ## Aggregation contract (M3-T2, ADR 0035)
 
@@ -161,7 +165,7 @@ A published version is never edited. To change any list, value or range:
 5. Follow the version in the API, in the same pull request (`npm test` fails until you do): add the new ids to their enums, bind every new list (`vocabulary list <name> is not used by any schema` names the ones missing), and raise `VocabularyVersion.maximum` to the new version. Then run `npm run generate` in `backend/`, and `node scripts/generate-ios-vocabulary.mjs` with the Xcode project's folder reference moved to the new `vocabulary/v<N>` (its `--check` fails until both match).
 6. Run `npm test` here, and the checks of `backend/` and `scripts/`.
 
-For v2, step 5 was: the `Origin` (`x-vocabulary: origins`), `Species` (`x-vocabulary: species`) and `Variety` (`x-vocabulary: varieties`) enums in `components.schemas`, optional `origin`, `species` and `variety` in `BeanAttributes`, and `VocabularyVersion.maximum: 2`. A request that sends any of them must say `vocabulary_version: 2` (or later); the server checks each value against the version sent (ADR 0004), so the same attributes with version 1 are rejected. The tests that use an unpublished version now send 5 (4 until v4 was published).
+For v2, step 5 was: the `Origin` (`x-vocabulary: origins`), `Species` (`x-vocabulary: species`) and `Variety` (`x-vocabulary: varieties`) enums in `components.schemas`, optional `origin`, `species` and `variety` in `BeanAttributes`, and `VocabularyVersion.maximum: 2`. A request that sends any of them must say `vocabulary_version: 2` (or later); the server checks each value against the version sent (ADR 0004), so the same attributes with version 1 are rejected. The tests that use an unpublished version now send 6 (5 until v5 was published).
 
 Never regenerate, edit or delete an existing lock file. If a test reports `changed in a published version`, undo the edit and make it in a new version instead.
 
@@ -169,7 +173,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ## The API
 
-`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. The entitlement and subscription routes (M4-T2) and the community and rankings read routes (M4-T3) of the paid tier are in it; the other paid routes are not yet. Every route requires the bearer token except `GET /health` and `POST /apple/notifications` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
+`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. The entitlement and subscription routes (M4-T2), the community and rankings read routes (M4-T3) and the top recipes route (M4-T5) of the paid tier are in it, and so are the feedback and placement counter routes (M4-T6); the other paid routes are not yet. Every route requires the bearer token except `GET /health` and `POST /apple/notifications` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
 
 ### Rules the lint enforces
 
@@ -186,7 +190,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ### Exceptions
 
-There are exactly two kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else: response-only text, and routes without the token (`GET /health` and, since 0.10.0, `POST /apple/notifications`). Tests show each one passing where it is allowed and failing everywhere else.
+There are exactly three kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `FEEDBACK_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else: response-only text, the request-only feedback message, and routes without the token (`GET /health` and, since 0.10.0, `POST /apple/notifications`). Tests show each one passing where it is allowed and failing everywhere else.
 
 **Response-only text from Open Food Facts (ADR 0005).** The server fetches the product name and brand by barcode and returns them in `Bean.open_food_facts` and from `GET /barcodes/{barcode}/open_food_facts` (schema `OpenFoodFactsProduct`). A string without `enum`, `pattern` or `format` passes only if it has all of:
 
@@ -195,6 +199,13 @@ There are exactly two kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `UNAUT
 - an integer `maxLength` from 1 to 200 (`FREE_TEXT_MAX_LENGTH`), and if given a `minLength` no larger.
 
 And no request may reach it: `findRequestFreeText` walks every request body, parameter and callback of every operation, plus `components.requestBodies` and `components.parameters` even when unused, follows every `$ref` and looks at every nested value, not only the keywords the lint knows. A marked field reachable from any of them fails, naming the field and the request. `x-free-text-from` on anything but a string fails, and so does `readOnly` without it. The image is not free text either: `image_id` is a server-generated id (the `Id` pattern) that names the server's stored copy (ADR 0011), fetched with `GET /catalogue_images/{image_id}`. No URL is returned, and the app never contacts Open Food Facts. Invariant 1 holds as written: no client sends text.
+
+**The feedback message, request-only (ADR 0043, CLAUDE.md invariant 1).** `FeedbackRequest.message`, the body field of `POST /feedback`, is the one string a client sends that is not an id, a pattern or a date. It passes only with all of:
+
+- `x-free-text: feedback` (`FEEDBACK_KEYWORD`, `FEEDBACK_MARKER`), on exactly `#/components/schemas/FeedbackRequest/properties/message` (`FEEDBACK_FIELD`); the same marker anywhere else is a defect and that string is still free text (`lintSchemas`);
+- an integer `maxLength` of exactly 1000 (`FEEDBACK_MAX_LENGTH`), no `enum`, `pattern`, `format`, `contentMediaType`, `readOnly` or `x-free-text-from`.
+
+`checkFeedbackText` also fails if the marker is missing from that field or sits on a second field; if any response (every status of every operation, `components.responses`, callbacks, webhooks) reaches a marked field through any number of `$ref`s, so no route returns a message; if a schema the CSV export flattens (`CSV_EXPORT.itemTypes`: `ProfileInput`, `ShelfEntry`, `Brew`, `Recipe`) reaches it; if any request body or parameter other than the body of `POST /feedback` reaches it; and if `POST /feedback` is missing, takes another body schema, or has a response with a body. The other check for `x-free-text-from` (`findRequestFreeText`) is unchanged. `POST /feedback` and `POST /placement_events` need the token, answer `204` with no body, and carry no user id: the user is the token's subject. Placement events carry a placement id and an event id per item, at most 20 items, and no count.
 
 **`GET /health` without the token (ADR 0007).** The operation must declare `security: []`, take no parameters and no body, answer only `200` and `429`, and return `HealthStatus`. `HealthStatus` is exactly `{ type: object, additionalProperties: false, required: [status], properties: { status } }` (a `description` aside), and `status` is exactly `{ type: string, enum: [ok], x-health-status: true }`, so the body cannot grow a field. `/health` has `get` only: any other method there fails, even with the bearer token. `HealthStatus` may not be used anywhere else, the tag may not appear anywhere else, and the route must exist. Any other operation that overrides the top-level `security` fails, and every other operation still needs a `401` response.
 
@@ -242,6 +253,7 @@ Enums and ranges are written by hand in `openapi.yaml` and tagged with the vocab
 | `x-vocabulary-max-items: <file>.<path>` | array | `maxItems` equals that value |
 | `x-vocabulary-version: true` | integer | minimum 1, maximum the latest published version |
 | `x-free-text-from: open_food_facts` | string | see "Exceptions"; not a vocabulary tag |
+| `x-free-text: feedback` | string | see "Exceptions"; only on `FeedbackRequest.message`; not a vocabulary tag |
 | `x-health-status: true` | string enum | see "Exceptions"; only on `HealthStatus.status` |
 | `x-api-enum: <name>` | string enum | a closed list of the paid-tier protocol (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`, `community_status`, `ranking_status`), equal in ids and order. Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
 
@@ -315,7 +327,7 @@ Routes, read first: placements, placement counters per day, feedback, subscripti
 | `placement_events` | `shown`, `tapped`, `opened_in_store` (the keys of the placement counters) |
 | `feedback_topics` | `wish`, `problem`, `praise`, `other` |
 
-`placement_events` and `feedback_topics` are also planned as vocabulary v5 lists (M4-T6). Until v5 is published they live here; once a published vocabulary version has a list of the same name, `checkMirroredLists` requires equal ids. The `settings` bounds are the contract's (the backend's `config.ts` holds only the current values): `checkSettingsAgainstConfig` reads `backend/src/aggregation/config.ts` and fails if a named constant is missing or its value is outside the bounds or off the step. `ThresholdValue` spans every setting's bounds (`x-audit-settings-range`); the server answers 400 outside a setting's own bounds. The minimum number of raters (invariant 4) is never a setting.
+`placement_events` and `feedback_topics` are also vocabulary v5 lists (`vocabulary/v5/feedback.json`, M4-T6). They stay here too, so the admin lint needs no vocabulary version; `checkMirroredLists` requires equal ids and order, and a test in `test/vocabulary.test.mjs` pins the same. The `settings` bounds are the contract's (the backend's `config.ts` holds only the current values): `checkSettingsAgainstConfig` reads `backend/src/aggregation/config.ts` and fails if a named constant is missing or its value is outside the bounds or off the step. `ThresholdValue` spans every setting's bounds (`x-audit-settings-range`); the server answers 400 outside a setting's own bounds. The minimum number of raters (invariant 4) is never a setting.
 
 | Tag | On | The test requires |
 | --- | --- | --- |

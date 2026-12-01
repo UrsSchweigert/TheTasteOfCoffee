@@ -217,6 +217,15 @@ final class APITypesTests: XCTestCase {
         )
         let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
+        let feedback = try API.FeedbackRequest(
+            vocabularyVersion: Vocabulary.version,
+            topic: first(Vocabulary.FeedbackTopic.self),
+            satisfaction: 4,
+            appVersion: "1.2.3",
+            message: "More grinders, please."
+        )
+        let placementItem = try API.PlacementEventItem(placementId: "roaster_one", event: first(Vocabulary.PlacementEvent.self))
+        let placementBatch = API.PlacementEventsRequest(vocabularyVersion: Vocabulary.version, items: [placementItem])
 
         var all: [any APIObject] = []
         all.append(attributes)
@@ -261,6 +270,9 @@ final class APITypesTests: XCTestCase {
         all.append(topRecipes.waterTempC ?? API.TemperatureRange())
         all.append(topRecipes.grindNormalised ?? API.GrindRange())
         all.append(topRecipes.brewTimeS ?? API.BrewTimeRange())
+        all.append(feedback)
+        all.append(placementItem)
+        all.append(placementBatch)
         return all
     }
 
@@ -338,6 +350,7 @@ final class APITypesTests: XCTestCase {
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
+            API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {
@@ -613,6 +626,38 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.path, "/beans/{bean_id}/recipes/top")
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.responseSchema, "TopRecipes")
         XCTAssertEqual(API.Endpoint.getBeanTopRecipes.documentedErrorStatuses, [400, 401, 403, 404, 429])
+    }
+
+    // MARK: - Feedback and placement events (M4-T6, ADR 0043)
+
+    func testTheFeedbackAndPlacementRequestsKeepToTheContract() throws {
+        XCTAssertEqual(API.Schemas.properties["FeedbackRequest"], ["app_version", "message", "satisfaction", "topic", "vocabulary_version"])
+        XCTAssertEqual(API.Schemas.properties["PlacementEventsRequest"], ["items", "vocabulary_version"])
+        XCTAssertEqual(API.Schemas.properties["PlacementEventItem"], ["event", "placement_id"])
+        // The satisfaction is optional: a request without it encodes no such key.
+        let topic = try first(Vocabulary.FeedbackTopic.self)
+        let withoutSatisfaction = API.FeedbackRequest(
+            vocabularyVersion: Vocabulary.version,
+            topic: topic,
+            appVersion: "1.0",
+            message: "Thanks"
+        )
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder().encode(withoutSatisfaction)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), ["app_version", "message", "topic", "vocabulary_version"])
+        XCTAssertEqual(Vocabulary.FeedbackTopic.allCases.map(\.rawValue), ["wish", "problem", "praise", "other"])
+        XCTAssertEqual(Vocabulary.PlacementEvent.allCases.map(\.rawValue), ["shown", "tapped", "opened_in_store"])
+        XCTAssertEqual(Vocabulary.Ranges.feedbackSatisfaction.minimum, 1)
+        XCTAssertEqual(Vocabulary.Ranges.feedbackSatisfaction.maximum, 5)
+        for endpoint in [API.Endpoint.postFeedback, .postPlacementEvents] {
+            XCTAssertEqual(endpoint.method, .post)
+            XCTAssertEqual(endpoint.successStatus, 204)
+            XCTAssertNil(endpoint.responseSchema)
+            XCTAssertEqual(endpoint.documentedErrorStatuses, [400, 401, 429])
+        }
+        XCTAssertEqual(API.Endpoint.postFeedback.path, "/feedback")
+        XCTAssertEqual(API.Endpoint.postFeedback.requestSchema, "FeedbackRequest")
+        XCTAssertEqual(API.Endpoint.postPlacementEvents.path, "/placement_events")
+        XCTAssertEqual(API.Endpoint.postPlacementEvents.requestSchema, "PlacementEventsRequest")
     }
 
     // MARK: - Endpoints

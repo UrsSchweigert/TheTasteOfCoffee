@@ -15,7 +15,9 @@
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`
 //                       with `readOnly: true` and `maxLength` (ADR 0005), emitted as a
-//                       string bounded in code points; without the marker a string
+//                       string bounded in code points | request-only free text: the
+//                       feedback message, `x-free-text: feedback` with `maxLength` 1000
+//                       (ADR 0043), emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
 //                       dyadic steps only, as the contract lint requires)
@@ -63,9 +65,13 @@ const ANNOTATIONS = new Set([
 /** The one source of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
 const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts']);
+/** The one request-only free text, the feedback message (contracts/lib/openapi.mjs, FEEDBACK_*). */
+const FEEDBACK_KEYWORD = 'x-free-text';
+const FEEDBACK_MARKER = 'feedback';
+const FEEDBACK_MAX_LENGTH = 1000;
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
-  string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD]),
+  string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
   integer: new Set(['type', 'minimum', 'maximum', 'multipleOf']),
   number: new Set(['type', 'minimum', 'maximum', 'multipleOf']),
   boolean: new Set(['type']),
@@ -171,6 +177,15 @@ class Emitter {
   private string(path: string, schema: JsonObject, indent: string): string {
     const isFreeText = FREE_TEXT_KEYWORD in schema;
     if ('readOnly' in schema && !isFreeText) fail(path, `readOnly is only supported on response-only free text (${FREE_TEXT_KEYWORD})`);
+    if (FEEDBACK_KEYWORD in schema) {
+      if (schema[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) fail(path, `${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
+      if (isFreeText || 'readOnly' in schema) fail(path, `${FEEDBACK_KEYWORD} is request-only text; it takes no ${FREE_TEXT_KEYWORD} or readOnly`);
+      for (const key of ['enum', 'pattern', 'format']) {
+        if (key in schema) fail(path, `${FEEDBACK_KEYWORD} together with ${key} is not supported`);
+      }
+      if (schema.maxLength !== FEEDBACK_MAX_LENGTH) fail(path, `feedback text needs maxLength ${String(FEEDBACK_MAX_LENGTH)}`);
+      return this.lengths(path, schema, 'z.string()');
+    }
     if (isFreeText) {
       if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be open_food_facts`);
       if (schema.readOnly !== true) fail(path, 'response-only free text needs readOnly: true');
