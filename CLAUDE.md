@@ -60,6 +60,10 @@ Do not proceed on your own when a task needs any of these. Leave the task `block
 - Adding a dependency with a non-permissive licence, or any SDK that sends data to a third party.
 - Changing an invariant above.
 
+## Owner action items (owner, 2026-12-01)
+
+Everything only the owner can do (device checks of a build, accounts and secrets, approvals of a deploy, App Store Connect, lawyer checks, decisions) gets a GitHub issue with the label `human`, created as soon as the item becomes actionable, without waiting to be asked. One issue per item or per device-check batch, with a checklist of what to do and why; link the task and the pull request. Keep them current (tick, comment, close when the owner reports it done) and check the open `human` issues at the start of every session and before every handover, so the owner's list is always in GitHub and not only in chat. Do not duplicate an existing issue.
+
 ## Environment notes
 
 - iOS code only builds on macOS with Xcode. On Linux (cloud sessions, default GitHub runners) write and review Swift, but mark the task `needs-mac-verification` instead of `done` until tests have run on a Mac or a macOS runner.
