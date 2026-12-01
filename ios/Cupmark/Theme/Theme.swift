@@ -54,7 +54,7 @@ enum Theme {
 
     /// The espresso scrim over a nearby tile's roast photo (M2-T89), at its weakest end. Cream text on a pure
     /// white pixel under it is above 5:1 and the amber bean above 3:1; `scripts/check-ios-colours.mjs` recomputes both.
-    static let nearbyScrimOpacity = 0.75
+    static let nearbyScrimOpacity = 0.72
     /// The scrim's stronger end (the trailing edge of the tile).
     static let nearbyScrimEndOpacity = 0.9
 

@@ -173,7 +173,7 @@ test('colour sets: the contrast check fails when a value is changed to a failing
 test('the title screen art: text on the plates, the pills and the bag labels passes 4.5:1 on the most extreme pixels (M2-T59)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
-  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.75 });
+  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.72 });
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
   // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque

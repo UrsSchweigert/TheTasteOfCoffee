@@ -102,7 +102,7 @@ extension Theme {
 
         /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting
         /// process, chosen from a place's name by `NearbyRules.backgroundIndex` (index 0 is `NearbyRoast01`). Not in `sizes`:
-        /// they are photographs of their own size, checked by `ThemeArtTests` to load and by `scripts/ios-scripts.test.mjs`
+        /// they are 640x320 photographs, checked by `ThemeArtTests` to load and by `scripts/ios-scripts.test.mjs`
         /// to exist.
         static let nearbyRoastCount = 50
 
