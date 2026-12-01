@@ -62,7 +62,7 @@ final class RecentPhotosModel {
     }
 
     /// One fetch of the photos, one of the brews and one listing of the photo folder; the label
-    /// is made only for the photos that are shown.
+    /// is made for the photos read (up to `limit`, 32); the view shows two rows of them (8 on a 393 pt phone) and decodes no thumbnail for the hidden tiles.
     private func readTiles() throws -> [Tile] {
         let photos = try store.allBrewPhotos()
         guard !photos.isEmpty else {

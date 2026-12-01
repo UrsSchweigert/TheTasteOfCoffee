@@ -2113,7 +2113,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
-  // The bags and the photo tiles are value links inside a horizontal scroll view (a link straight in a list row
+  // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /onOpen\(id\)/);
   assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
@@ -2174,8 +2174,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(score == nil \? 4 : 2\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(score == nil \? 0\.7 : 0\.6\)/);
+  assert.match(carousel, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
+  assert.match(carousel, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
   assert.match(carousel, /HomeBagScore\.text/);
   assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
