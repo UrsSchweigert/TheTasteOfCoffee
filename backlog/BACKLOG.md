@@ -1765,13 +1765,14 @@ Planning notes (planned 2026-11-25):
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
 ### M2-T100 Shelf scene: the scan-bag tile further left so four bags fit
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: none
 - implements: owner request of 2026-12-01 (screenshot of the title screen on an iPhone with a 750 pt wide screen): "move the scan bag tile more to the left so that 4 bags fit onto the shelf".
 - acceptance:
   - The scan tile on the shelf scene sits further left (its left edge at the shelf's left edge or the smallest margin that keeps the shelf scene's look), so that on the 4.7 inch class (375 pt) and larger iPhones the first page shows the scan tile and four whole bags without the fourth being cut off; the bags keep their size and spacing. The page arrows and dots, the page count and the bag order logic (M2-T85) stay as they are (the first page holds four bags, adjust the paging constants if the page size is derived from the layout); smaller widths may show fewer bags but never a cut-off bag.
   - A test pins the geometry (the tile's left edge and that four bag frames fit inside the shelf at 375 pt and at the widest phone), and the existing title-screen UI tests still pass (identifiers unchanged).
+- Done note (2026-12-01): `Scene.endInset` 110 -> 55 art pixels (ios/Cupmark/Theme/ThemeArt.swift), so the first tile (the scan tile) starts at about 16 pt on a 343 pt row instead of 31 pt. Bag size (250) and gap (30) unchanged. Geometry: scan tile plus four bags cannot fit a 1200 px shelf without shrinking bags (5 x 250 + 4 x 30 = 1370 px); "four bags" is read as the four tiles of a page (scan tile and three bags, `tilesPerPage` = 4 at every width, formula unchanged), which now end 55 px before the shelf's right end instead of flush with it. New pure `HomeSceneLayout.tileFrame(index:)` and `testTheFirstPageTilesLieWholeInsideTheShelf` pin it at 343, 375, 393 and 430 pt; the old margin assertion is updated. Arrows, dots, page count and bag order untouched; identifiers unchanged. Unverified: not compiled (Linux); needs the macOS CI run and an owner look.
 
 ## M3 Aggregation
 
