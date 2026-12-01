@@ -551,7 +551,8 @@ enum API {
         /// `app_version`.
         var appVersion: API.AppVersion
 
-        /// `message`. The text the user typed. Write-only.
+        /// `message`. The text the user typed. Write-only. The server trims it and refuses control
+        /// characters except LF (400).
         var message: String
 
         init(

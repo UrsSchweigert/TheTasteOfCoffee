@@ -631,14 +631,16 @@ export function checkFeedbackText(doc) {
   if (isMap(exportMedia) && exportMedia[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) problems.push(`${exportMarkerAt}: ${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
 
   // What a start node reaches, through $ref.
-  const reaches = (start) => {
+  // `exempt` is true only for the responses of GET /export itself: its marked media type object is the
+  // one node a response may carry. From any other start (another route, a $ref into #/paths/...) it counts.
+  const reaches = (start, exempt = false) => {
     const seen = new Set();
     let found = false;
     const walk = (node) => {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isMap(node)) return;
       // The export's media type object is the one marked place a response may reach.
-      if (FEEDBACK_KEYWORD in node && node !== exportMedia) found = true;
+      if (FEEDBACK_KEYWORD in node && !(exempt && node === exportMedia)) found = true;
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
           if (seen.has(child)) continue;
@@ -674,7 +676,8 @@ export function checkFeedbackText(doc) {
       const op = item[method];
       if (!isMap(op)) continue;
       const where = `${method.toUpperCase()} ${route}`;
-      if (op.responses !== undefined && reaches(op.responses)) problems.push(`${where}: a response reaches the feedback text; no route returns a message`);
+      const isExportOperation = route === CSV_EXPORT.route && method === CSV_EXPORT.method;
+      if (op.responses !== undefined && reaches(op.responses, isExportOperation)) problems.push(`${where}: a response reaches the feedback text; no route returns a message`);
       if (op.callbacks !== undefined && reaches(op.callbacks)) problems.push(`${where}: callbacks reach the feedback text`);
       if (op.parameters !== undefined && reaches(op.parameters)) problems.push(`${where}: parameters reach the feedback text`);
       const isFeedbackRoute = route === field.route && method === field.method;

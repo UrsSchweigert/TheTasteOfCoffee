@@ -1979,15 +1979,22 @@ test('export feedback: item type, columns, the topic and satisfaction ids of the
 });
 
 // The reference of the rule the description states, so the backend test can pin the same bytes.
-const csvMessageCell = (message) => `"${(/^[=+\-@]/.test(message) ? `'${message}` : message).replaceAll('"', '""')}"`;
+const NEUTRALISED = /^[=+\-@\t\r']/;
+const csvMessageCell = (message) => `"${(NEUTRALISED.test(message) ? `'${message}` : message).replaceAll('"', '""')}"`;
+const csvMessageRead = (cell) => {
+  assert.ok(cell.startsWith('"') && cell.endsWith('"') && cell.length >= 2, 'enclosed in double quotes');
+  const value = cell.slice(1, -1).replaceAll('""', '"');
+  return value.startsWith("'") ? value.slice(1) : value;
+};
 
 test('export feedback: the description states the RFC 4180 quoting and the formula rule exactly', () => {
   const description = doc.paths['/export'].get.description.replace(/\s+/g, ' ');
   for (const fragment of [
-    'if its first character is `=`, `+`, `-` or `@`, one single quote character `\'` (U+0027) is put in front of it',
+    'if its first character is `=`, `+`, `-`, `@`, TAB, CR or the apostrophe `\'`, one single quote character `\'` (U+0027) is put in front of it',
     'every double quote in it is doubled',
     'Commas and line breaks stay as they are inside the quotes',
     'a line break is a single LF',
+    'removes exactly one leading `\'` if the value starts with one',
     'the message `=SUM(A1)` is written as `"\'=SUM(A1)"`',
   ]) assert.ok(description.includes(fragment), fragment);
   assert.equal(csvMessageCell('=SUM(A1)'), '"\'=SUM(A1)"');
@@ -1997,6 +2004,31 @@ test('export feedback: the description states the RFC 4180 quoting and the formu
   assert.equal(csvMessageCell('a=b - c @d'), '"a=b - c @d"');
   assert.equal(csvMessageCell('He said "hi", then\nleft'), '"He said ""hi"", then\nleft"');
   assert.equal(csvMessageCell('="x"'), '"\'=""x"""');
+  // The apostrophe, TAB and CR are covered too, so the rule is exactly reversible.
+  assert.equal(csvMessageCell("'=x"), `"''=x"`);
+  assert.equal(csvMessageCell("'x"), `"''x"`);
+  assert.equal(csvMessageCell('x'), '"x"');
+  assert.equal(csvMessageCell('=x'), `"'=x"`);
+  assert.equal(csvMessageCell('\tx'), `"'\tx"`);
+  assert.equal(csvMessageCell('\rx'), `"'\rx"`);
+  assert.equal(csvMessageCell("a'b"), `"a'b"`);
+});
+
+test('export feedback: the quoting rule round-trips exactly over a set of strings', () => {
+  const alphabet = ["'", '"', '=', '+', '-', '@', '\t', '\r', '\n', ',', ' ', 'a'];
+  const values = [];
+  // Every string of up to 4 characters over the alphabet.
+  const grow = (prefix, depth) => {
+    values.push(prefix);
+    if (depth > 0) for (const c of alphabet) grow(prefix + c, depth - 1);
+  };
+  grow('', 4);
+  for (const value of values) {
+    const cell = csvMessageCell(value);
+    assert.equal(csvMessageRead(cell), value, JSON.stringify(value));
+    // No cell starts with a formula character (or TAB, CR) inside the quotes.
+    assert.doesNotMatch(cell.slice(1), /^[=+\-@\t\r]/, JSON.stringify(value));
+  }
 });
 
 test('export feedback lint fails: the marker on another column, another source, a second place, or gone', () => {
@@ -2034,6 +2066,16 @@ test('export feedback lint fails: the marker on another column, another source, 
   // A response that reaches the request field still fails; only the export media object is exempt.
   assertProblem(checkFeedbackText(broken((d) => { csvMedia(d).schema = message(); })), 'GET /export: a response reaches the feedback text');
   assertProblem(checkFeedbackText(broken((d) => { d.paths['/profile'].get.responses['200'].content['application/json'].schema = message(); })), 'GET /profile: a response reaches the feedback text');
+  // A $ref into the export response from another route does not get the exemption.
+  const refMutations = {
+    'the response object': (d) => { d.paths['/profile'].get.responses['200'] = { $ref: '#/paths/~1export/get/responses/200' }; },
+    'the media type object': (d) => { d.paths['/profile'].get.responses['200'].content['application/json'].schema = { $ref: '#/paths/~1export/get/responses/200/content/text~1csv' }; },
+    'a shared response': (d) => { d.components.responses.Echo = { $ref: '#/paths/~1export/get/responses/200' }; },
+  };
+  for (const [name, mutate] of Object.entries(refMutations)) {
+    const problems = checkFeedbackText(broken(mutate));
+    assert.ok(problems.some((p) => p.includes('reaches the feedback text')), `${name}: ${problems.join('; ')}`);
+  }
   // The marker never moves into a request: the export route takes no body, and no request reaches it.
   assertProblem(checkFeedbackText(broken((d) => { d.paths['/export'].get.parameters = [{ name: 'q', in: 'query', schema: message() }]; })), 'parameters reach the feedback text');
   // No other free string appeared: the lint of the schemas is as strict as before.

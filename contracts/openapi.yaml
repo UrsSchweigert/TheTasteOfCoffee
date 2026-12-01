@@ -854,6 +854,8 @@ paths:
       description: >-
         The one route that takes typed text (ADR 0043, CLAUDE.md invariant 1):
         the message, at most 1,000 characters, marked x-free-text: feedback.
+        The server trims the message and refuses control characters except
+        LF (400).
         It is write-only: no route returns a message to any user, and it is in
         no aggregate. The server stores it under the caller (the user is the
         token's subject), with a server timestamp, the topic, the optional
@@ -948,22 +950,26 @@ paths:
           can contain a double quote, comma, CR or LF, except `message` (next
           bullet).
         - `message` (item type `feedback`) is written as follows, in this
-          order. First, if its first character is `=`, `+`, `-` or `@`, one
-          single quote character `'` (U+0027) is put in front of it, so a
-          spreadsheet cannot read it as a formula (the message is trimmed, so
-          it has no leading space; it holds no CR and no tab, which
-          POST /feedback refuses). Second, every double quote in it is
-          doubled (`"` becomes `""`), as RFC 4180 says. Third, the result is
-          enclosed in double quotes like every other field. Commas and line
-          breaks stay as they are inside the quotes; a line break is a single
-          LF, because the stored message holds no CR. The row still ends with
-          CRLF. For example the message `=SUM(A1)` is written as
-          `"'=SUM(A1)"`, and `He said "hi", then` followed by a line break
-          and `left` is written as `"He said ""hi"", then` LF `left"`. Only a
-          leading `=`, `+`, `-` or `@` is changed, so a `-` or `@` inside the
-          text is not. The apostrophe is part of the exported value; a reader
-          that wants the original message removes one leading `'` when the
-          next character is one of those four.
+          order. First, if its first character is `=`, `+`, `-`, `@`, TAB,
+          CR or the apostrophe `'`, one single quote character `'` (U+0027)
+          is put in front of it, so a spreadsheet cannot read it as a formula
+          and the rule can be undone exactly. Second, every double quote in
+          it is doubled (`"` becomes `""`), as RFC 4180 says. Third, the
+          result is enclosed in double quotes like every other field.
+          Commas and line breaks stay as they are inside the quotes; a line
+          break is a single LF, because the stored message holds no CR (the
+          message is trimmed and POST /feedback refuses control characters
+          except LF, so the TAB and CR cases cannot occur today; the rule
+          holds if that ever changes). The row still ends with CRLF. For
+          example the message `=SUM(A1)` is written as `"'=SUM(A1)"`, the
+          message `'x` as `"''x"`, and `He said "hi", then` followed by a
+          line break and `left` is written as
+          `"He said ""hi"", then` LF `left"`. Only a leading character from
+          that list is changed, so a `-` or `@` inside the text is not.
+          To reverse it, a reader removes the enclosing quotes, turns every
+          `""` back into `"`, and then removes exactly one leading `'` if
+          the value starts with one. Every value that starts with `'` in the
+          file was given its `'` by this rule, so the reverse is exact.
         - One row per item. The column `item_type` says which kind of item a
           row is. Rows come in the order of `item_types` below, and each type
           is sorted by ascending id (`feedback` rows, which have no id, by
@@ -1214,7 +1220,7 @@ components:
         waits for the next day.
       headers:
         Retry-After:
-          description: Whole seconds until the daily limit resets (RFC 9110). Optional; the throttle answer may omit it.
+          description: Whole seconds until the daily limit resets (RFC 9110), rounded up and clamped to 1..86400, never 0. Optional; the throttle answer may omit it.
           required: false
           schema:
             type: integer
@@ -1373,7 +1379,9 @@ components:
         app_version:
           $ref: '#/components/schemas/AppVersion'
         message:
-          description: The text the user typed. Write-only.
+          description: >-
+            The text the user typed. Write-only. The server trims it and
+            refuses control characters except LF (400).
           type: string
           minLength: 1
           maxLength: 1000
