@@ -39,6 +39,11 @@ final class FeedbackTests: XCTestCase {
 
     // MARK: - Rules
 
+    /// A string from code points, for the noncharacters Swift does not accept in a `\u{...}` literal.
+    private func scalars(_ values: [UInt32]) -> String {
+        String(String.UnicodeScalarView(values.compactMap(Unicode.Scalar.init)))
+    }
+
     func testLineEndingsAndTabsAreNormalised() {
         XCTAssertEqual(FeedbackRules.prepared("a\r\nb\rc\nd\te"), "a\nb\nc\nd e")
         XCTAssertEqual(FeedbackRules.prepared("a\r\n\r\nb"), "a\n\nb")
@@ -56,7 +61,7 @@ final class FeedbackTests: XCTestCase {
     func testCharactersTheRouteRefusesAreDropped() {
         XCTAssertEqual(FeedbackRules.prepared("a\u{0000}b\u{0007}c\u{0085}d"), "abcd")
         XCTAssertEqual(FeedbackRules.prepared("a\u{2028}b\u{2029}c\u{202E}d\u{2066}e"), "abcde")
-        XCTAssertEqual(FeedbackRules.prepared("a\u{FFFE}b\u{FDD0}c"), "abc")
+        XCTAssertEqual(FeedbackRules.prepared(scalars([0x61, 0xFFFE, 0x62, 0xFDD0, 0x63, 0x1FFFF, 0x64])), "abcd")
         XCTAssertEqual(FeedbackRules.prepared("Käse ☕️ 日本"), "Käse ☕️ 日本")
     }
 
