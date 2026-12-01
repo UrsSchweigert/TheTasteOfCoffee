@@ -32,6 +32,7 @@ D1 (consent) and D2 (aggregates) were still open. The lead decides them here.
    - A lifecycle rule expires entries after 400 days. That outlives the 365-day exports and the 35-day point-in-time recovery window. With the 30-day noncurrent-version rule, an entry exists for about 430 days in all; the privacy policy (M6) states that figure.
    - The API role may only `s3:PutObject` to `entries/*`. Reading the log is for the operator's restore procedure (M5 restore drill), not for the API.
 5. **Export** is `text/csv`, one row per item of the caller (profile, shelf entries, brews, recipes, label photo links). Counters and pending items are left out. The columns are fixed in the contract. Every value is an id, a vocabulary id, a number, a boolean or a timestamp, so there is no free text and nothing to escape except the separator. Even so, values are quoted per RFC 4180, and a leading `=`, `+`, `-` or `@` is never possible because the values are constrained.
+   - Addendum (contract 0.16.0, ADR 0043): the export now also holds the user's own feedback message, in the `feedback` item type, the one free-text column (`message`). It is escaped by an exactly reversible rule stated in the `/export` description: a leading `=`, `+`, `-`, `@`, TAB, CR or `'` gets one `'` in front, then `"` is doubled and the value is enclosed in double quotes. The statements above about constrained values hold for every other column.
 
 ## Alternatives
 
