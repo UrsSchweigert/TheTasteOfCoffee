@@ -283,6 +283,7 @@ const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'createLabelPhotoUpload', method: 'POST', path: () => `/beans/${BEAN}/label_photos` },
   { operation: 'completeLabelPhoto', method: 'POST', path: (ids) => `/label_photos/${ids.pending}/complete` },
   { operation: 'lookupOpenFoodFacts', method: 'GET', path: () => '/barcodes/4006381333931/open_food_facts' },
+  { operation: 'postFeedback', method: 'POST', path: () => '/feedback', json: () => ({ vocabulary_version: 5, topic: 'wish', app_version: '1.0', message: 'More origins please' }) },
 ];
 
 function guardWorld(): { h: Harness; labels: StubLabelPhotos; fetched: string[] } {
@@ -325,7 +326,7 @@ function state(store: FakeStore): string {
   return JSON.stringify(
     {
       alice: store.snapshot(ALICE),
-      maps: [store.profiles, store.lookupCounters, store.pendingPhotos, store.userPhotos, store.beanPhotos, store.photoCounts, store.uploadCounters, store.catalogue, store.barcodes, store.openFoodFactsCache].map((map) => [
+      maps: [store.profiles, store.lookupCounters, store.pendingPhotos, store.userPhotos, store.beanPhotos, store.photoCounts, store.uploadCounters, store.feedbackItems, store.feedbackCounters, store.catalogue, store.barcodes, store.openFoodFactsCache].map((map) => [
         ...(map as Map<string, unknown>),
       ]),
     },

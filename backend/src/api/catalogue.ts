@@ -61,7 +61,7 @@ export async function lookupBarcode(store: CatalogueStore, barcode: string): Pro
 }
 
 /** GET /beans/{bean_id}: the bean; undefined (404) if there is none or it was rejected. */
-export async function getBean(store: CatalogueStore, beanId: string): Promise<Bean | undefined> {
+export async function getBean(store: Pick<CatalogueStore, 'getBean'>, beanId: string): Promise<Bean | undefined> {
   return visible(await store.getBean(beanId));
 }
 

@@ -414,6 +414,48 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(try store.outboxOperations().isEmpty)
     }
 
+    /// M4-T8 review, M4-T18: the server's profile carries the entitlement it computes; the merge
+    /// compares locale and consent only, so a profile that agrees is adopted without a `PUT`.
+    func testAServerProfileWithAnEntitlementThatAgreesIsAdoptedWithoutAPut() async throws {
+        let server = try FakeSyncServer()
+        var remote = profileValues(consent: true, locale: .de)
+        remote.entitlement = API.Entitlement(state: .trial, trialEndsOn: API.CalendarDate(year: 2026, month: 12, day: 31))
+        server.backend.seed(profile: remote)
+        let store = try AccountStore.inMemory()
+        onboard(store, agreed: true)
+
+        let result = await makeEngine(store, server).drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(server.log, ["GET /profile"], "no redundant PUT because of the entitlement")
+        let profile = try XCTUnwrap(try store.profile())
+        XCTAssertTrue(profile.contributeToAggregates)
+        XCTAssertEqual(profile.locale, .de)
+        XCTAssertEqual(profile.syncState, .synced)
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+    }
+
+    /// The `PUT /profile` body is `ProfileInput`: locale and consent, never an entitlement (the
+    /// contract's schema is strict), even when the server's profile had one.
+    func testThePutBodyHasOnlyLocaleAndConsent() async throws {
+        let server = try FakeSyncServer()
+        var remote = profileValues(consent: true, locale: .de)
+        remote.entitlement = API.Entitlement(state: .subscribed, expiresOn: API.CalendarDate(year: 2027, month: 1, day: 31))
+        server.backend.seed(profile: remote)
+        let store = try AccountStore.inMemory()
+        onboard(store, agreed: false)
+
+        let result = await makeEngine(store, server).drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(server.log, ["GET /profile", "PUT /profile"])
+        let body = try XCTUnwrap(server.requests.last?.body)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), API.ProfileInput.propertyNames)
+        XCTAssertNil(json["entitlement"])
+        XCTAssertEqual(try store.profile()?.contributeToAggregates, false)
+    }
+
     func testAnEditMadeWhileTheReadIsInFlightIsNotLost() async throws {
         let server = try FakeSyncServer()
         let remote = profileValues(consent: true, locale: .de)

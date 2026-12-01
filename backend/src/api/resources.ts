@@ -25,6 +25,7 @@ export type ApiStore = Pick<
   | 'getBrew'
   | 'replaceBrew'
   | 'deleteBrew'
+  | 'hasRatedBrewOfBean'
   | 'listRecipes'
   | 'createRecipe'
   | 'getRecipe'
@@ -54,6 +55,7 @@ export type ApiStore = Pick<
   | 'recordDeletedPhotos'
   | 'deleteBeanLabelPhoto'
   | 'deleteUserPartition'
+  | 'createFeedback'
   | 'markDeletionLogged'
 >;
 
