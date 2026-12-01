@@ -131,14 +131,47 @@ final class TasteReferenceTests: XCTestCase {
         XCTAssertNil(bare.group.process)
     }
 
-    func testNoSpeciesOrAnUnpublishedSpeciesGivesNothing() throws {
+    func testAnUnpublishedSpeciesGivesNothingAndAnEmptySetSaysNothing() throws {
         let set = try fullSet()
-        XCTAssertNil(set.match(for: TasteReferenceQuery()))
-        XCTAssertNil(set.match(for: TasteReferenceQuery(origin: .ethiopia, process: .washed, roastLevel: .light)))
         for species in [Vocabulary.Species.other, .unknown, .arabicaRobustaBlend, .liberica, .excelsa] {
-            XCTAssertNil(set.match(for: TasteReferenceQuery(species: species, origin: .ethiopia, process: .washed, roastLevel: .light)), species.rawValue)
+            let query = TasteReferenceQuery(species: species, origin: .ethiopia, process: .washed, roastLevel: .light)
+            XCTAssertNil(set.match(for: query), species.rawValue)
+            XCTAssertEqual(set.unavailableSpecies(for: query), species, "the screen says no reference exists for \(species.rawValue)")
         }
         XCTAssertNil(TasteReferenceSet.empty.match(for: TasteReferenceQuery(species: .arabica)))
+        XCTAssertNil(TasteReferenceSet.empty.match(for: TasteReferenceQuery()))
+        XCTAssertNil(TasteReferenceSet.empty.unavailableSpecies(for: TasteReferenceQuery(species: .liberica)), "an unusable file says nothing")
+    }
+
+    /// M2-T97: most coffee is arabica, so a bag with no species gets the arabica reference, marked as assumed.
+    func testABagWithoutASpeciesGetsTheArabicaReferenceMarkedAsAssumed() throws {
+        let set = try fullSet()
+        let bare = try XCTUnwrap(set.match(for: TasteReferenceQuery()))
+        XCTAssertTrue(bare.assumedArabica)
+        XCTAssertEqual(bare.group.species, .arabica)
+        XCTAssertEqual(bare.group.level, .species)
+        XCTAssertFalse(bare.isStandardRobusta)
+        XCTAssertNil(set.unavailableSpecies(for: TasteReferenceQuery()), "no species is not a species without a reference")
+        // The other attributes still narrow the assumed group.
+        let narrowed = try XCTUnwrap(set.match(for: TasteReferenceQuery(origin: .ethiopia, process: .washed, roastLevel: .light)))
+        XCTAssertTrue(narrowed.assumedArabica)
+        XCTAssertEqual(narrowed.group.level, .speciesOriginProcess)
+        XCTAssertTrue(narrowed.showsRoastScale)
+        // A set species, arabica or not, is never assumed.
+        XCTAssertFalse(try XCTUnwrap(set.match(for: TasteReferenceQuery(species: .arabica))).assumedArabica)
+        XCTAssertFalse(try XCTUnwrap(set.match(for: TasteReferenceQuery(species: .robusta))).assumedArabica)
+        XCTAssertTrue(try XCTUnwrap(set.match(for: TasteReferenceQuery(species: .robusta))).isStandardRobusta)
+        // A set with no arabica group has nothing to assume.
+        let robustaOnly = try TasteReferenceSet.decode(try file(groups: [group("species", species: "robusta", n: 28)]))
+        XCTAssertNil(robustaOnly.match(for: TasteReferenceQuery()))
+        XCTAssertNil(robustaOnly.unavailableSpecies(for: TasteReferenceQuery()))
+        XCTAssertEqual(robustaOnly.unavailableSpecies(for: TasteReferenceQuery(species: .arabica)), .arabica)
+    }
+
+    func testTheNoReferenceLineNamesTheSpecies() {
+        let english = L10n.referenceUnavailable(species: "Liberica")
+        XCTAssertTrue(english.contains("Liberica"), english)
+        XCTAssertFalse(english.contains("reference_card"), "the key is in the catalogue: \(english)")
     }
 
     func testTheRangesHaveNoSweetnessAndKeepTheirNumbers() throws {
@@ -353,6 +386,21 @@ final class TasteReferenceTests: XCTestCase {
             XCTAssertNil(group.ranges[.sweetness])
             XCTAssertEqual(group.ranges.count, 7, "seven criteria, no sweetness")
         }
+    }
+
+    /// M2-T97 (the owner's arabica, light roast bean showed no reference): the file really is in the app bundle and
+    /// loads through the path the screens use, and a bare species and roast level matches the species group.
+    func testTheAppBundleLoadsTheReferenceAndArabicaWithALightRoastMatchesTheSpeciesGroup() throws {
+        let loaded = TasteReferenceSet.load(from: appBundle)
+        XCTAssertFalse(loaded.isEmpty, "the bundled taste reference loads in the app")
+        XCTAssertEqual(loaded.skippedEntries, 0)
+        XCTAssertFalse(TasteReferenceSet.bundled.isEmpty, "the set the screens read is not empty")
+        let match = try XCTUnwrap(TasteReferenceSet.bundled.match(for: TasteReferenceQuery(species: .arabica, roastLevel: .light)))
+        XCTAssertEqual(match.group.level, .species)
+        XCTAssertFalse(match.assumedArabica)
+        XCTAssertTrue(match.showsRoastScale)
+        XCTAssertEqual(match.tendencyRows.map(\.dimension), [.acidity, .bitterness])
+        XCTAssertEqual(match.group.ranges.count, 7)
     }
 
     func testTheBundledFileAnswersTheCasesOfTheOwnersRequest() throws {

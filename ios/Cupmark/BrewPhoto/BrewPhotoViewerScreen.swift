@@ -39,6 +39,7 @@ struct BrewPhotoViewerScreen: View {
     var body: some View {
         List {
             if let content = model.content {
+                titleSection(content)
                 photoSection(content)
                 detailsSection(content)
                 linksSection(content)
@@ -56,7 +57,7 @@ struct BrewPhotoViewerScreen: View {
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
-        .navigationTitle(Text(L10n.viewerTitle))
+        .navigationTitle(model.content.map { content in Text(verbatim: content.title) } ?? Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
             Button(role: .destructive) {
@@ -93,6 +94,28 @@ struct BrewPhotoViewerScreen: View {
     }
 
     // MARK: - Parts
+
+    /// The bag and its bean first, then the photo (M2-T98): the bar's title is one line and truncates, so the
+    /// full text is the first row, wrapping at any text size. VoiceOver reads it first.
+    private func titleSection(_ content: BrewPhotoViewerContent) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: content.title)
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("gallery-viewer-title")
+                Text(verbatim: content.caption)
+                    .font(.subheadline)
+                    .secondaryText()
+                    .accessibilityIdentifier("gallery-viewer-caption")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+        }
+        .cardRow()
+    }
 
     private func photoSection(_ content: BrewPhotoViewerContent) -> some View {
         Section {

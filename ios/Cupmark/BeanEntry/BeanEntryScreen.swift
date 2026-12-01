@@ -159,6 +159,8 @@ struct BeanEntryScreen: View {
             }
             .surfaceRow()
             .disabled(!model.isEditable)
+            // The taste reference for the picks so far, following each change (M2-T97).
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language)
 
             LabelPhotoSection(draft: model.labelPhoto, availability: cameraAvailability)
                 .disabled(!model.isEditable)

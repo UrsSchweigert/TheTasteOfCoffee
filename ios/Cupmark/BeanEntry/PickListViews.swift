@@ -182,17 +182,21 @@ struct IndexedPickListRow<Item: VocabularyItem>: View {
     }
 }
 
-/// Roast level as a segmented control (M2-T22). Optional: nothing is selected until a level is
-/// picked, and "Clear" sets it back to not set. At accessibility text sizes the segments would
-/// be cut off, so it becomes a pushed list instead.
+/// Roast level on the five swatches of the roast scale of the taste reference (M2-T97): a row of five swatch
+/// buttons (the colours come from the bundled reference file, the names from the vocabulary) and "Not set". The
+/// chosen swatch has a thick edge and a triangle under it, and its name is written beside the title, so the choice
+/// is never colour alone. Each swatch is a button with the level's label and the selected trait; the group is
+/// "Roast level". Without the reference file (no colours) it is the plain pick list. Nothing is typed.
+/// Not adjustable by swipe: each swatch is its own element, which VoiceOver reaches with a swipe and selects with
+/// a double tap.
 struct RoastLevelPicker: View {
     @Binding var selection: Vocabulary.RoastLevel?
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var scale: [TasteRoastScaleLevel] = TasteReferenceSet.bundled.roastScale
 
     var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if scale.isEmpty {
             OptionalVocabularyPicker(
                 title: BeanAttributeField.roastLevel.title,
                 selection: $selection,
@@ -200,39 +204,81 @@ struct RoastLevelPicker: View {
                 language: language
             )
             .pickerStyle(.navigationLink)
+            .accessibilityIdentifier("roast-level-picker")
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(BeanAttributeField.roastLevel.title)
-                    Spacer()
-                    if selection != nil {
-                        Button {
-                            selection = nil
-                        } label: {
-                            Text(L10n.beanEntryClear)
-                                .minimumTapTarget()
+                    Spacer(minLength: 0)
+                    Group {
+                        if let selection {
+                            Text(verbatim: levelLabel(of: selection))
+                                .fontWeight(.semibold)
+                        } else {
+                            Text(L10n.lookupPickNotSet)
+                                .secondaryText()
                         }
-                        .buttonStyle(.borderless)
-                        .tint(Theme.accent)
-                        .accessibilityLabel(Text(L10n.beanEntryRoastLevelClear))
+                    }
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("roast-level-value")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    ForEach(scale, id: \.level) { step in
+                        swatchButton(step)
                     }
                 }
-                Picker(selection: $selection) {
-                    ForEach(Vocabulary.RoastLevel.allCases) { level in
-                        Text(verbatim: VocabularyLabels.label(for: level, in: vocabulary, language: language))
-                            .tag(Optional<Vocabulary.RoastLevel>.some(level))
-                    }
+                Button {
+                    selection = nil
                 } label: {
-                    Text(BeanAttributeField.roastLevel.title)
+                    Text(L10n.lookupPickNotSet)
+                        .fontWeight(selection == nil ? .semibold : .regular)
+                        .minimumTapTarget()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                // The hidden label is not read; VoiceOver names the control like the others.
-                .accessibilityLabel(Text(BeanAttributeField.roastLevel.title))
-                .accessibilityIdentifier("bean-entry-roast-level")
+                .buttonStyle(.borderless)
+                .tint(Theme.accent)
+                .accessibilityLabel(Text(L10n.beanEntryRoastLevelClear))
+                .accessibilityAddTraits(selection == nil ? .isSelected : [])
+                .accessibilityIdentifier("roast-swatch-none")
             }
             .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(BeanAttributeField.roastLevel.title))
+            .accessibilityIdentifier("roast-level-picker")
         }
+    }
+
+    private func swatchButton(_ step: TasteRoastScaleLevel) -> some View {
+        let isSelected = selection == step.level
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return Button {
+            selection = step.level
+        } label: {
+            VStack(spacing: 2) {
+                shape
+                    .fill(Theme.swatch(red: step.red, green: step.green, blue: step.blue))
+                    .overlay {
+                        shape.strokeBorder(isSelected ? Theme.textPrimary : Theme.textSecondary, lineWidth: isSelected ? 3 : 1)
+                    }
+                    .frame(height: 44)
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textPrimary)
+                    .opacity(isSelected ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: levelLabel(of: step.level)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("roast-swatch-\(step.level.rawValue)")
+    }
+
+    private func levelLabel(of level: Vocabulary.RoastLevel) -> String {
+        VocabularyLabels.label(for: level, in: vocabulary, language: language)
     }
 }
 

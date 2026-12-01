@@ -22,6 +22,8 @@ struct CoffeeAveragesSection: View {
     /// The taste reference of the bag (M2-T92, ADR 0050), nil when nothing matches: the card at the top and
     /// the bands on the bars are then absent and the section is as it was.
     var reference: TasteReferenceMatch? = nil
+    /// The bag's species when no reference exists for it (M2-T97): one line says so instead of the card.
+    var unavailableSpecies: Vocabulary.Species? = nil
 
     /// The scroll anchor of the section, for `CoffeeSummaryRow`.
     static let anchor = "coffee-averages-section"
@@ -35,7 +37,10 @@ struct CoffeeAveragesSection: View {
     private var summarySection: some View {
         Section {
             if let reference {
-                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language)
+                // Without rated brews there are no bars to carry the bands: the card lists the ranges itself (M2-T97).
+                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: averages.isEmpty)
+            } else if let unavailableSpecies {
+                TasteReferenceUnavailableNote(species: unavailableSpecies, vocabulary: vocabulary, language: language)
             }
             if averages.isEmpty {
                 Text(L10n.coffeeAveragesEmpty)

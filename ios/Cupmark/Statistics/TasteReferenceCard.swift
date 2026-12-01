@@ -69,6 +69,15 @@ struct TasteReferenceCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
             }
+            if match.assumedArabica {
+                // No species is set: said first, in words, and read by VoiceOver with the rest of the summary.
+                Text(L10n.referenceAssumedArabica)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(L10n.referenceAssumedHint)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textPrimary)
+            }
             Text(verbatim: caption)
                 .font(.footnote)
                 .secondaryText()
@@ -208,6 +217,52 @@ struct TasteReferenceCard: View {
     /// A vocabulary label from contracts/i18n, the id if the bundle has none.
     private func label<Item: VocabularyItem>(_ item: Item) -> String {
         (try? vocabulary.label(for: item, language: language)) ?? item.rawValue
+    }
+}
+
+/// The reference as a form section (M2-T97): the card with its range rows for the bean described by `query`, or the
+/// one-line note for a species with no reference, or nothing. For the screens that show or edit a bean's attributes
+/// and have no averages of their own: the confirm screen, the manual bean entry, the bean detail and the add-bag
+/// screen. The query is read on every redraw, so it follows each pick.
+struct TasteReferenceSection: View {
+    let query: TasteReferenceQuery
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+
+    var body: some View {
+        if let match = TasteReferenceSet.bundled.match(for: query) {
+            Section {
+                TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true)
+            }
+            .surfaceRow()
+        } else if let species = TasteReferenceSet.bundled.unavailableSpecies(for: query) {
+            Section {
+                TasteReferenceUnavailableNote(species: species, vocabulary: vocabulary, language: language)
+            }
+            .surfaceRow()
+        }
+    }
+}
+
+/// One line for a bag whose species has no reference (liberica, excelsa, a blend, other, unknown): said once
+/// instead of a card (M2-T97).
+struct TasteReferenceUnavailableNote: View {
+    let species: Vocabulary.Species
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+
+    var body: some View {
+        Text(verbatim: L10n.referenceUnavailable(species: name))
+            .font(.footnote)
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier("reference-unavailable")
+    }
+
+    private var name: String {
+        (try? vocabulary.label(for: species, language: language)) ?? species.rawValue
     }
 }
 

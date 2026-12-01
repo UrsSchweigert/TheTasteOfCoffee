@@ -181,6 +181,30 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         XCTAssertTrue(model.content?.accessibilityLabel.contains("no bag") == true, model.content?.accessibilityLabel ?? "")
     }
 
+    /// M2-T98: the title names the bag's bean first, then the caption names the photo.
+    func testTheTitleNamesTheBagAndBeanAndTheCaptionThePhoto() throws {
+        let scenario = try makeScenario()
+        let content = try XCTUnwrap(try makeModel(scenario.store, photo: scenario.photo).content)
+        XCTAssertEqual(content.title, "Bohne", "the bean as the shelf names it")
+        let method = try vocabulary().label(for: Vocabulary.Method.espresso, language: .en)
+        XCTAssertEqual(content.caption, "\(method), Nov 18, 2026")
+        XCTAssertTrue(content.accessibilityLabel.contains(content.title), "the title is part of the photo's label")
+    }
+
+    func testABrewWithoutABagOrWithARemovedBagHasAPlainTitle() throws {
+        let noBag = try makeScenario()
+        noBag.brew.shelfEntry = nil
+        try noBag.store.save()
+        XCTAssertEqual(try makeModel(noBag.store, photo: noBag.photo).content?.title, "Brew without a bag")
+
+        let removed = try makeScenario()
+        removed.entry.syncState = .pendingDelete
+        try removed.store.save()
+        let model = try makeModel(removed.store, photo: removed.photo, language: .de)
+        XCTAssertEqual(model.content?.title, "Brühe ohne Packung")
+        XCTAssertFalse(model.content?.caption.isEmpty ?? true)
+    }
+
     func testABagThatWasRemovedHasNoBagLink() throws {
         let scenario = try makeScenario()
         scenario.entry.syncState = .pendingDelete

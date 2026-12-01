@@ -42,4 +42,34 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
     }
+
+    /// M2-T97: the roast level is chosen on the five swatches; the card follows, and "Not set" takes it away again.
+    @MainActor
+    func testTheRoastLevelIsChosenOnTheSwatchesAndTheCardFollows() throws {
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+
+        let swatches = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'roast-swatch-' AND identifier != 'roast-swatch-none'"))
+        let first = swatches.element(boundBy: 0)
+        XCTAssertTrue(UITestKit.scrollToMiddle(first, in: app), "the first roast swatch is on the screen")
+        XCTAssertEqual(swatches.count, 5, "five swatches")
+        first.tap()
+        XCTAssertTrue(first.isSelected, "the tapped swatch is selected")
+        let scale = element("reference-roast-scale", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale of the card follows the swatch")
+        XCTAssertEqual(scale.value as? String, first.label, "the card marks the swatch's level")
+
+        let none = app.buttons["roast-swatch-none"]
+        // The card is below the pick lists: scroll back up to them.
+        for _ in 0..<8 where !none.exists || !none.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(none.isHittable, "Not set is on the screen")
+        none.tap()
+        XCTAssertTrue(none.isSelected, "Not set is selected")
+        XCTAssertFalse(first.isSelected, "the swatch is no longer selected")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-card", in: app), in: app), "the card and its ranges stay")
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no roast level: still no scale")
+        XCTAssertFalse(element("reference-tendency-acidity", in: app).exists, "no roast level: no tendency rows")
+    }
 }

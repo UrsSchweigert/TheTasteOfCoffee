@@ -6049,6 +6049,60 @@
         }
       }
     },
+    "reference_card.assumed_arabica" : {
+      "comment" : "Reference card label when the bag has no species: the arabica reference is shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica angenommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assumed arabica"
+          }
+        }
+      }
+    },
+    "reference_card.assumed_hint" : {
+      "comment" : "Reference card note under the assumed arabica label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Beutel ist keine Art gesetzt, deshalb gelten die Werte für Arabica (die meisten Kaffees sind Arabica). Setze die Art, um sie zu ersetzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No species is set for this bag, so these are the values for arabica (most coffee is arabica). Set the species to replace them."
+          }
+        }
+      }
+    },
+    "reference_card.unavailable %@" : {
+      "comment" : "One line instead of the reference card when no reference exists for the species; the placeholder is the species label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ gibt es keine Referenzwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no reference values for %@."
+          }
+        }
+      }
+    },
     "reference_card.legend" : {
       "comment" : "Reference card legend for the band and tick on the bars.",
       "extractionState" : "manual",
@@ -9375,6 +9429,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go To"
+          }
+        }
+      }
+    },
+    "viewer.title.no_bag" : {
+      "comment" : "Title of the brew photo viewer when the brew has no bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brühe ohne Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew without a bag"
           }
         }
       }

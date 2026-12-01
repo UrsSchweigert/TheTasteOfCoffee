@@ -126,6 +126,9 @@ struct TasteReferenceMatch: Equatable, Sendable {
     /// Acidity and bitterness for the roast (with the species override), empty without a roast
     /// level. A tendency flagged `roast_independent` (body) is not in it.
     let tendencies: [Vocabulary.IntensityDimension: TasteTendency]
+    /// True when the bag has no species and the arabica reference is shown instead (most coffee is arabica,
+    /// M2-T97). The card says so in words; it goes away once a species is set.
+    let assumedArabica: Bool
 
     /// The scale bar is drawn only when the bag's roast level is known and on the scale.
     var showsRoastScale: Bool {
@@ -150,7 +153,7 @@ struct TasteReferenceMatch: Equatable, Sendable {
     /// Robusta has one species-level group (28 coffees): it is named the standard robusta
     /// reference, never an origin or process match.
     var isStandardRobusta: Bool {
-        group.species == .robusta
+        group.species == .robusta && !assumedArabica
     }
 }
 
@@ -186,11 +189,13 @@ struct TasteReferenceSet: Equatable, Sendable {
     // MARK: - The lookup
 
     /// The reference for a bag: the first published group in the fallback order (species,
-    /// origin, process), (species, origin), (species, process), (species); nil without a
-    /// species or when no group is published for it. An origin or process without a group
-    /// falls back to a less specific one, and `group.level` says which matched.
+    /// origin, process), (species, origin), (species, process), (species); nil when no group is
+    /// published for the species. A bag with no species gets the arabica reference, marked
+    /// `assumedArabica` (M2-T97). An origin or process without a group falls back to a less
+    /// specific one, and `group.level` says which matched.
     func match(for query: TasteReferenceQuery) -> TasteReferenceMatch? {
-        guard let species = query.species, let group = bestGroup(species: species, origin: query.origin, process: query.process) else {
+        let species = query.species ?? .arabica
+        guard let group = bestGroup(species: species, origin: query.origin, process: query.process) else {
             return nil
         }
         var tendencies: [Vocabulary.IntensityDimension: TasteTendency] = [:]
@@ -200,7 +205,23 @@ struct TasteReferenceSet: Equatable, Sendable {
                 tendencies[dimension] = tendency
             }
         }
-        return TasteReferenceMatch(group: group, roastLevel: query.roastLevel, roastScale: roastScale, tendencies: tendencies)
+        return TasteReferenceMatch(
+            group: group,
+            roastLevel: query.roastLevel,
+            roastScale: roastScale,
+            tendencies: tendencies,
+            assumedArabica: query.species == nil
+        )
+    }
+
+    /// The species of a bag that has one but no published group (other, unknown, blend, liberica, excelsa),
+    /// so the screen can say that no reference exists for it (M2-T97). Nil with no species, with a species
+    /// that has a group, and with an empty set (a file that could not be used says nothing).
+    func unavailableSpecies(for query: TasteReferenceQuery) -> Vocabulary.Species? {
+        guard !groups.isEmpty, let species = query.species else {
+            return nil
+        }
+        return groups.contains { group in group.species == species } ? nil : species
     }
 
     private func bestGroup(species: Vocabulary.Species, origin: Vocabulary.Origin?, process: Vocabulary.Process?) -> TasteReferenceGroup? {

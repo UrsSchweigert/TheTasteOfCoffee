@@ -127,7 +127,8 @@ struct OpenFoodFactsConfirmView: View {
             Section {
                 OptionalVocabularyPicker(title: BeanAttributeField.species.title, selection: $picks.species, vocabulary: vocabulary, language: language)
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
-                OptionalVocabularyPicker(title: BeanAttributeField.roastLevel.title, selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
+                // The roast level on the five swatches of the reference scale (M2-T97), next to the process.
+                RoastLevelPicker(selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
             } header: {
                 ThemeBeanFormHeader(title: L10n.lookupPicksHeader)
             }
@@ -135,12 +136,9 @@ struct OpenFoodFactsConfirmView: View {
             .disabled(isSaving)
             // The taste reference for the bean as picked so far (M2-T92): read from `picks`, so it follows each
             // change of the pick lists; absent while nothing matches (no species yet).
-            if let reference = TasteReferenceSet.bundled.match(for: TasteReferenceQuery(attributes: picks)) {
-                Section {
-                    TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: true)
-                }
-                .surfaceRow()
-            }
+            // A bag with no species gets the arabica reference, labelled as assumed; a species with no reference
+            // gets one line saying so (M2-T97).
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language)
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {
