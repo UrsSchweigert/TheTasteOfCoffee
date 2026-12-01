@@ -9,7 +9,7 @@ import OSLog
 // from or sent to the network. Decoding is defensive: a resource that is missing, is not JSON,
 // is of another kind or format version, or was made for a newer vocabulary than this build
 // bundles gives no reference (`TasteReferenceSet.load` logs one fixed message and returns an
-// empty set), and a single entry with an unknown id or a broken number is left out on its own.
+// empty set), and a single entry with an unknown id (an unknown criterion id drops its whole group) or a broken number is left out on its own.
 //
 // The lookup is pure: `TasteReferenceSet.match(for:)` takes the bag's species, origin, process
 // and roast level (each optional) and returns the most specific published group by the fallback
@@ -252,7 +252,7 @@ struct TasteReferenceSet: Equatable, Sendable {
     }
 
     /// Decodes `data`. Throws for a file that cannot be used as a whole; an entry with an
-    /// unknown id or a broken number is left out and does not fail the set.
+    /// unknown id (an unknown criterion id drops its whole group) or a broken number is left out and does not fail the set.
     static func decode(_ data: Data) throws -> TasteReferenceSet {
         let file: File
         do {

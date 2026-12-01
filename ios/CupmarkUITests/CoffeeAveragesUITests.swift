@@ -123,12 +123,18 @@ final class CoffeeAveragesUITests: XCTestCase {
         let rows = app.descendants(matching: .any).matching(identifier: "coffee-average-row")
         var seen: [String: String] = [:]
         var idleSwipes = 0
+        var sweetnessSeen = false
         for _ in 0..<15 where idleSwipes < 2 {
             let before = seen.count
             for index in 0..<rows.count {
                 let row = rows.element(boundBy: index)
                 if row.exists, !row.label.isEmpty {
                     seen[row.label] = row.value as? String ?? ""
+                }
+                // Sweetness has no reference (ADR 0050): its row has no band.
+                if row.exists, row.label == "Sweetness" {
+                    sweetnessSeen = true
+                    XCTAssertFalse(element("reference-band-sweetness", in: app).exists, "sweetness has no reference band")
                 }
             }
             idleSwipes = seen.count == before ? idleSwipes + 1 : 0
@@ -137,6 +143,7 @@ final class CoffeeAveragesUITests: XCTestCase {
                 break
             }
         }
+        XCTAssertTrue(sweetnessSeen, "the sweetness row was read: \(seen.keys.sorted())")
         if seen.count < 8 {
             attachDiagnostics(app, "rows seen: \(seen)")
         }
@@ -160,7 +167,7 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertTrue(card.label.contains("any origin"), "the caption says no origin matched: \(card.label)")
         XCTAssertTrue(card.label.contains("Not ratings"), "the card says these are not ratings: \(card.label)")
         XCTAssertTrue(element("reference-roast-scale", in: app).waitForExistence(timeout: 5), "the roast scale is shown for a known roast level")
-        XCTAssertTrue(element("reference-tendency-acidity", in: app).exists, "the acidity tendency is shown")
+        XCTAssertTrue(scrollToMiddle(element("reference-tendency-acidity", in: app), in: app), "the acidity tendency is shown")
         XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
 
@@ -170,11 +177,6 @@ final class CoffeeAveragesUITests: XCTestCase {
         let band = element("reference-band-aroma", in: app)
         XCTAssertTrue(band.exists, "the aroma row has a reference band")
         XCTAssertTrue((band.value as? String ?? "").hasPrefix("reference range "), "the band is read as a range: \(String(describing: band.value))")
-
-        // Sweetness has no reference: its row is there and has no band.
-        let sweetness = rowElement(labelled: "Sweetness", in: app)
-        XCTAssertTrue(scrollToMiddle(sweetness, in: app), "the sweetness row is on the screen")
-        XCTAssertFalse(element("reference-band-sweetness", in: app).exists, "sweetness has no reference band")
     }
 
     /// The averages row with `label` (the criterion's name).

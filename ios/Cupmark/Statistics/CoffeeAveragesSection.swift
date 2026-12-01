@@ -318,9 +318,17 @@ struct AverageBar: View {
     private static let bandHeight: CGFloat = 14
 
     var body: some View {
+        // Back to front: the track, the reference band, then the user's own bar on top of the band, so the
+        // own bar is never dimmed by it. The median tick is drawn last (above the own bar) so it stays visible
+        // where the bar covers the band.
         Capsule()
             .fill(Theme.accent.opacity(0.2))
             .frame(height: 8)
+            .overlay {
+                if let reference {
+                    band(reference)
+                }
+            }
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     if let fraction {
@@ -332,7 +340,7 @@ struct AverageBar: View {
             }
             .overlay {
                 if let reference {
-                    band(reference)
+                    tick(reference)
                 }
             }
     }
@@ -341,27 +349,39 @@ struct AverageBar: View {
         reduceTransparency || contrast == .increased
     }
 
+    /// The band from p10 to p90, placed by a leading padding (right-to-left safe) and clamped to the track, at
+    /// least 4 points wide and never past either end.
     private func band(_ spread: ReferenceSpread) -> some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let low = width * CoffeeAverageRow.barFraction(of: spread.p10)
             let high = width * CoffeeAverageRow.barFraction(of: spread.p90)
-            let median = width * CoffeeAverageRow.barFraction(of: spread.median)
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(Theme.textSecondary.opacity(isStrong ? Theme.referenceBandStrongOpacity : Theme.referenceBandOpacity))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(Theme.textSecondary, lineWidth: isStrong ? 1.5 : 1)
-                    }
-                    .frame(width: max(4, high - low), height: AverageBar.bandHeight)
-                    .offset(x: low)
-                Rectangle()
-                    .fill(Theme.textSecondary)
-                    .frame(width: 2, height: AverageBar.bandHeight)
-                    .offset(x: median - 1)
-            }
-            .frame(width: width, height: proxy.size.height, alignment: .leading)
+            let bandWidth = min(width, max(4, high - low))
+            let start = min(max(0, low), max(0, width - bandWidth))
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Theme.textSecondary.opacity(isStrong ? Theme.referenceBandStrongOpacity : Theme.referenceBandOpacity))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(Theme.textSecondary, lineWidth: isStrong ? 1.5 : 1)
+                }
+                .frame(width: bandWidth, height: AverageBar.bandHeight)
+                .padding(.leading, start)
+                .frame(width: width, height: proxy.size.height, alignment: .leading)
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// The median tick, 2 points wide, kept inside the track.
+    private func tick(_ spread: ReferenceSpread) -> some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let centre = width * CoffeeAverageRow.barFraction(of: spread.median)
+            let start = min(max(0, centre - 1), max(0, width - 2))
+            Rectangle()
+                .fill(Theme.textSecondary)
+                .frame(width: 2, height: AverageBar.bandHeight)
+                .padding(.leading, start)
+                .frame(width: width, height: proxy.size.height, alignment: .leading)
         }
         .allowsHitTesting(false)
     }

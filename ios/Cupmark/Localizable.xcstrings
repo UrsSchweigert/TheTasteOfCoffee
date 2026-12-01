@@ -6056,7 +6056,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das schattierte Band zeigt, was die meisten Prüfer gaben (die mittleren 80 Prozent); der Strich ist der Median."
+            "value" : "Das schattierte Band zeigt, was die meisten Verkoster gaben (die mittleren 80 Prozent); der Strich ist der Median."
           }
         },
         "en" : {
@@ -6074,7 +6074,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, jede Herkunft und Aufbereitung (%2$@ Kaffees)."
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, alle Herkünfte und Aufbereitungen (%2$@ Kaffees)."
           }
         },
         "en" : {
@@ -6092,7 +6092,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@ aus %2$@, jede Aufbereitung (%3$@ Kaffees)."
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@ aus %2$@, beliebige Aufbereitung (%3$@ Kaffees)."
           }
         },
         "en" : {
@@ -6128,7 +6128,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, %2$@, jede Herkunft (%3$@ Kaffees)."
+            "value" : "Verkostungswerte von Specialty-Kaffee: %1$@, %2$@, beliebige Herkunft (%3$@ Kaffees)."
           }
         },
         "en" : {
@@ -6146,7 +6146,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualitätspunkte, die Prüfer dem Rohkaffee gaben. Keine Bewertungen, keine Intensität und nicht das, was eine Tasse zu Hause schmeckt."
+            "value" : "Qualitätspunkte, die Verkoster dem Rohkaffee gaben. Keine Bewertungen, keine Intensität und nicht das, was eine Tasse zu Hause schmeckt."
           }
         },
         "en" : {

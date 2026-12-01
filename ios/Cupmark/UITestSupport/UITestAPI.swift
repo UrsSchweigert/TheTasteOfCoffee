@@ -33,10 +33,6 @@ enum UITestAPI {
 
     /// The status and body for a request.
     static func answer(method: String, path: String) -> (status: Int, body: Data) {
-        if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
-           let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
-            return (200, body)
-        }
         if method == "GET", ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
             if path == "/barcodes/\(UITestFixtures.barcode)" {
                 return (404, Data())
@@ -45,6 +41,10 @@ enum UITestAPI {
                let body = try? JSONEncoder().encode(API.OpenFoodFactsProduct(name: "Cupmark Test Blend", brand: "Cupmark Test Roastery")) {
                 return (200, body)
             }
+        }
+        if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
+           let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
+            return (200, body)
         }
         return (503, Data())
     }

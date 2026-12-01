@@ -49,11 +49,13 @@ final class TasteReferenceTests: XCTestCase {
     private var tendencies: [String: Any] {
         var byRoast: [String: Any] = [:]
         for level in Vocabulary.RoastLevel.allCases {
-            byRoast[level.rawValue] = [
-                "acidity": ["level": "high", "also": "medium"],
-                "body": ["level": "medium", "roast_independent": true],
-                "bitterness": ["level": "low"],
+            let body: [String: Any] = ["level": "medium", "roast_independent": true]
+            let dimensions: [String: Any] = [
+                "acidity": ["level": "high", "also": "medium"] as [String: String],
+                "body": body,
+                "bitterness": ["level": "low"] as [String: String],
             ]
+            byRoast[level.rawValue] = dimensions
         }
         return [
             "status": "estimate_pending_expert_review",
