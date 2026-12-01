@@ -68,9 +68,8 @@ Goal: the repo builds, tests and checks itself; the shared contract exists.
   - A macOS CI job builds and tests the app.
 
 ### M0-T7 Accounts and secrets
-- status: blocked
+- status: done (2026-12-01: the deploy role and stack work, deploys run through GitHub OIDC; issue #203 closed on that evidence; the owner stores the `.p8` in Parameter Store when needed for Cognito sign-in: if that is still open, reopen #203)
 - owner: human
-- needs: human
 - depends: none
 - acceptance:
   - Apple Developer Program membership active (done, 2026-11-25). App ID `app.cupmark.Cupmark` with Sign in with Apple and the App Store Connect app record created (done, 2026-11-25). Services ID `app.cupmark.signin` and the Sign in with Apple key created (done, 2026-11-25). The owner holds the `.p8`, and stores it in Parameter Store as a SecureString when M1-T2 is deployed.
@@ -1522,7 +1521,7 @@ Planning notes (planned 2026-11-25):
   - Device check: long press a tile, it gets the star and moves first; a swipe on the carousel does nothing, the arrows page it; a tap still opens the bag; a long press held a long time and released does not open the bag; swipe through the tiles with VoiceOver and confirm the page follows (tiles of another page are hidden, use the page dots and the arrows); check once with the Right-to-Left pseudolanguage that the page offset moves the right way (the manual flip may double); tap and long press on iOS 26 (CI covers iOS 18.6 only); VoiceOver: swipe through the bag tiles; the reading order must be left to right (the UI tests found the accessibility order of the tiles reversed on iOS 18.6; if it is reversed on the phone, fix it with accessibilitySortPriority and a containing element or by dropping the zIndex and drawing the shadows in a separate row).
 
 ### M2-T83 The failed-write rollback crashes on the newest iOS (SwiftData)
-- status: in-progress (2026-12-01, lead on the owner's Mac, Xcode 27.2 / iOS 27.2 simulator: reproduced on main 8ecfe49, 2 crashes and 1 failure; the probe E1 to E9, run on the Mac and not in `ios-newest`, says H2; fixed by one fetch of every captured model right after `rollback()` (a refetch, not gated by OS version); with the fix 1295 unit tests, 0 failures, no crash on iOS 27.2. ADR 0025 Addendum M2-T83. Done when the pull request's pinned `ios` job passes on iOS 18.6. Was blocked 2026-11-30: no runner image has Xcode 27.)
+- status: done (2026-12-01: PR #234 merged as 2452e9c, pinned `ios` job passed; owner re-ran unit tests on the Mac with Xcode 27.2 / iOS 27.2 on main b05d3c9: 1335 tests, 0 failures, no crash, issue #235 stays open only for a runner image with Xcode 27. Earlier notes: lead on the owner's Mac, Xcode 27.2 / iOS 27.2 simulator: reproduced on main 8ecfe49, 2 crashes and 1 failure; the probe E1 to E9, run on the Mac and not in `ios-newest`, says H2; fixed by one fetch of every captured model right after `rollback()` (a refetch, not gated by OS version); with the fix 1295 unit tests, 0 failures, no crash on iOS 27.2. ADR 0025 Addendum M2-T83. Done when the pull request's pinned `ios` job passes on iOS 18.6. Was blocked 2026-11-30: no runner image has Xcode 27.)
 - owner: ios-engineer (opus: it changes the store), `reviewer` (opus); ADR 0025 addendum
 - depends: M2-T78, M2-T84
 - implements: owner's Mac run of 2026-11-30 (Xcode 27.2, iOS 27.2 simulator; CI is Xcode 16.4, iOS 18.6 and passes): 714 unit tests, 1 failure and 3 crashes of the test app, all in the failed-save rollback. The owner's phone runs iOS 26.7.3 (whether iOS 26 is affected is not yet known).
