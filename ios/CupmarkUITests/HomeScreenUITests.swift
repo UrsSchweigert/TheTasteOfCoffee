@@ -15,7 +15,7 @@ final class HomeScreenUITests: XCTestCase {
 
     @MainActor
     private func requireShelf() -> XCUIApplication {
-        // A page is as many tiles as fit on the screen (M2-T85), so the two seeded bags fit on one
+        // A page is three tiles (M2-T107), so the two seeded bags (three tiles) fit on one
         // page and show no arrows. Two tiles per page (the scan tile and the first bag, then the
         // second bag) keep the arrows and dots on this shelf; tiles of another page are hidden
         // from the accessibility tree.
@@ -135,6 +135,73 @@ final class HomeScreenUITests: XCTestCase {
         }
         try XCTContext.runActivity(named: "the Cup Shot and Add Brew are there, Add Brew opens the brew form") { _ in
             try stepCupShotAndAddBrewAreThere(app)
+        }
+    }
+
+    /// M2-T107: a tile of another page is neither there nor hittable, so none peeks in at the shelf's edge:
+    /// page 1 (two tiles per page here: the scan tile and the first bag) has no second bag, page 2 has no
+    /// scan tile and shows the second bag at the leading margin, and going back restores page 1.
+    @MainActor
+    func testATileOfAnotherPageIsNotThereAndNothingPeeksIn() throws {
+        let app = requireShelf()
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        let scan = app.buttons["shelf-scan"]
+        let next = app.buttons["home-carousel-next"]
+        let previous = app.buttons["home-carousel-previous"]
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(tiles.count, 1, "page 1 shows the scan tile and one bag, not the second bag")
+        XCTAssertTrue(scan.isHittable)
+        let firstLabel = tiles.firstMatch.label
+
+        next.tap()
+        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
+        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is still there on page 2")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10))
+        let oneTile = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneTile], timeout: 10), .completed, "page 2 shows the second bag only, not the first")
+        XCTAssertNotEqual(tiles.firstMatch.label, firstLabel)
+        XCTAssertTrue(tiles.firstMatch.isHittable)
+
+        previous.tap()
+        let scanBack = expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: scan)
+        XCTAssertEqual(XCTWaiter().wait(for: [scanBack], timeout: 10), .completed, "the scan tile did not come back")
+        let oneAgain = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneAgain], timeout: 10), .completed, "page 1 shows one bag again")
+        XCTAssertEqual(tiles.firstMatch.label, firstLabel)
+    }
+
+    /// M2-T107: with more tiles than one page (four bags, five tiles) no bag is squeezed narrower than the scan
+    /// tile (the row of tiles is as wide as all of them), and the first tile of every page starts where the scan
+    /// tile does. Tiles of other pages are hidden from the accessibility tree, so each page shows its own.
+    @MainActor
+    func testWithManyBagsEveryTileKeepsItsWidthAndEveryPageStartsAtTheSamePlace() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestManyBags"])
+        let scan = app.buttons["shelf-scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 30), "the shelf did not appear")
+        let pages = UITestKit.element("home-carousel-pages", in: app)
+        XCTAssertTrue(pages.waitForExistence(timeout: 10), "five tiles are two pages")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        let scanWidth = scan.frame.width
+        let scanX = scan.frame.minX
+        XCTAssertGreaterThan(scanWidth, 60)
+
+        let twoBags = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [twoBags], timeout: 10), .completed, "page 1 is the scan tile and two bags")
+        for tile in tiles.allElementsBoundByIndex {
+            XCTAssertEqual(tile.frame.width, scanWidth, accuracy: 1, "a bag is as wide as the scan tile on page 1: \(tile.frame)")
+        }
+
+        app.buttons["home-carousel-next"].tap()
+        let onSecond = expectation(for: NSPredicate(format: "value BEGINSWITH '2 of '"), evaluatedWith: pages)
+        XCTAssertEqual(XCTWaiter().wait(for: [onSecond], timeout: 10), .completed, "page 2")
+        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
+        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is not on page 2")
+        let threeBags = expectation(for: NSPredicate(format: "count == 3"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [threeBags], timeout: 10), .completed, "page 2 is three bags")
+        let visible = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+        XCTAssertEqual(visible.first?.frame.minX ?? -1, scanX, accuracy: 1, "page 2 starts where page 1 did")
+        for tile in visible {
+            XCTAssertEqual(tile.frame.width, scanWidth, accuracy: 1, "a bag is as wide as the scan tile: \(tile.frame)")
         }
     }
 
@@ -280,14 +347,13 @@ final class HomeScreenUITests: XCTestCase {
         // prints it and both frames, so one run tells us G.
         XCTAssertGreaterThanOrEqual(scan.frame.minY, settings.frame.maxY - 1, "the scene is never above the gear's bottom; gear \(settings.frame), scan \(scan.frame)")
         let gap = scan.frame.minY - settings.frame.maxY
-        // The scan tile is 88 % of a bag and stands on the same line, so the scene's top is above it by
-        // 12/88 of its height; what is left between the gear's bottom and the scene's top is the list's own
+        // The scan tile has a bag's footprint (M2-T107), so the scene's top is the scan tile's top; what is left between the gear's bottom and the scene's top is the list's own
         // first-section gap G. It is reported on every run (log, xcresult activity, failure message), so
         // one macOS run tells us how well `contentMargins(.top, 0)` worked and which iOS runs.
         // A bag tile starts at the scene's top, so its top is the scene's top directly; the scan tile's
-        // 12/88 relation is the fallback if the fixture shows no bag.
+        // top is the same and the fallback if the fixture shows no bag.
         let bagTile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
-        let sceneTop = bagTile.exists ? bagTile.frame.minY : scan.frame.minY - scan.frame.height * 0.12 / 0.88
+        let sceneTop = bagTile.exists ? bagTile.frame.minY : scan.frame.minY
         let listGap = sceneTop - settings.frame.maxY
         let report = "M2-T64 first-section gap G = \(listGap) pt (gap to the scan tile \(gap)); gear \(settings.frame), scan \(scan.frame); iOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
         print(report)
@@ -359,13 +425,16 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertLessThan(scan.frame.minX, bag.frame.minX, "the scan tile is first")
         // The scan tile and the bag stand on the same line (the same bottom, within a few points).
         XCTAssertEqual(scan.frame.maxY, bag.frame.maxY, accuracy: 4)
-        // The standing line. The bags start at the top of the scene (the scan tile is lower), the scene
-        // is 384 px of art high and a bag 340 px, so the scene's bottom is the bag's top plus
-        // bag.height * 384 / 340. The controls row (the arrows and the page dots) starts 8 pt under the
+        // The standing line. The bags start at the top of the scene, the scene
+        // is 44 px of art higher than a bag, so the scene's bottom is the bag's top plus
+        // bag.height * (bag + 44) / bag. The controls row (the arrows and the page dots) starts 8 pt under the
         // scene, directly: if the scroll view centred the tiles (the bug: 22 px of art, about 7 pt, too
         // low) the derived bottom would be 7 pt too low and this fails; the tolerance is under that.
         // (The bag's own frame cannot check itself: both ends of it come from the same frame.)
-        let sceneHeight = bag.frame.height * 384.0 / 340.0
+        // M2-T107: the bags are drawn a third larger than the art, the shelf layers are not: the scene is
+        // the tile's height plus 44 art pixels (497.3 px of 453.3 px; the tile is 1000 / 3 px wide, 340 / 250 high).
+        let tileArtHeight = 1000.0 / 3.0 * 340.0 / 250.0
+        let sceneHeight = bag.frame.height * ((tileArtHeight + 44.0) / tileArtHeight)
         let sceneBottom = bag.frame.minY + sceneHeight
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10), "the seeded shelf shows the page dots")

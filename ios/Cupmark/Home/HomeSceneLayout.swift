@@ -5,10 +5,11 @@ import Foundation
 /// without a view: the art's standing line (`Theme.Art.Scene`, pixels of the 1200 px wide shelf)
 /// scaled to the width the scene is drawn at, and never taller than a fifth of the screen.
 ///
-/// The scale is read from the screen: `min(width / 1200, 0.20 * screenHeight / 384)`. On a phone
-/// the width decides (393 pt wide: 126 pt tall, about 15 % of an 852 pt screen; 375 pt wide on
-/// the 667 pt iPhone SE: 120 pt, 18 %; a list row is narrower than the screen, so a little less); on a wide screen the height limit does, and the scene
-/// is then drawn narrower than the screen and centred.
+/// The scale is read from the screen: `min(width / 1200, 0.20 * screenHeight / Scene.sceneHeight)`. Since
+/// M2-T107 the scene is 497.3 art pixels high (three tiles of 333.3 px fill the 1200 px shelf, the bags
+/// are drawn a third larger than the art's own 250 by 340; it was 384). On a phone the width decides
+/// (a 361 pt row on a 393 by 852 phone: 150 pt tall, 18 % of the screen); on a low or wide screen the
+/// height limit does (the 667 pt iPhone SE: 133 pt), and the scene is then drawn narrower than the row and centred.
 struct HomeSceneLayout: Equatable, Sendable {
     typealias Scene = Theme.Art.Scene
 
@@ -27,7 +28,7 @@ struct HomeSceneLayout: Equatable, Sendable {
             return 0
         }
         let byWidth = width / CGFloat(Scene.width)
-        let byHeight = screenHeight * CGFloat(Scene.maxScreenHeightFraction) / CGFloat(Scene.height)
+        let byHeight = screenHeight * CGFloat(Scene.maxScreenHeightFraction) / CGFloat(Scene.sceneHeight)
         return min(byWidth, byHeight)
     }
 
@@ -38,7 +39,7 @@ struct HomeSceneLayout: Equatable, Sendable {
     // MARK: - The scene
 
     var width: CGFloat { points(Scene.width) }
-    var height: CGFloat { points(Scene.height) }
+    var height: CGFloat { points(Scene.sceneHeight) }
 
     /// The tiles start at the top of the scene: every number below is measured from there.
     var tilesTop: CGFloat { 0 }
@@ -83,7 +84,7 @@ struct HomeSceneLayout: Equatable, Sendable {
     // MARK: - The shelf layers
 
     /// The back layer starts below the bags' heads: bag height minus the bags' base on it.
-    var shelfBackTop: CGFloat { points(Scene.bagHeight - Scene.bagBase) }
+    var shelfBackTop: CGFloat { points(Scene.tileHeight - Scene.bagBase) }
     var shelfBackHeight: CGFloat { points(Scene.backHeight) }
     /// The front layer, 10 pixels over the back layer.
     var shelfFrontTop: CGFloat { shelfBackTop + points(Scene.frontTop) }
@@ -91,32 +92,32 @@ struct HomeSceneLayout: Equatable, Sendable {
 
     // MARK: - The tiles
 
-    var bagWidth: CGFloat { points(Scene.bagWidth) }
-    var bagHeight: CGFloat { points(Scene.bagHeight) }
+    /// A tile's size as drawn (M2-T107): the bag art scaled to the tile width, so three tiles fill the shelf.
+    var bagWidth: CGFloat { points(Scene.tileWidth) }
+    var bagHeight: CGFloat { points(Scene.tileHeight) }
     var tileGap: CGFloat { points(Scene.tileGap) }
-    /// The space before the first tile: a tile's base stays this far from the end of the shelf.
+    /// The space before the first tile of a page; the same space is left after the last one.
     var leadingMargin: CGFloat { points(Scene.endInset) }
-    /// The frame of tile `index` (0 is the scan tile) on the first page, from the scene's top leading
-    /// corner, without paging. Pure, so a test pins that whole tiles fit (M2-T100).
-    func tileFrame(index: Int) -> CGRect {
-        CGRect(x: leadingMargin + CGFloat(index) * (bagWidth + tileGap), y: tilesTop, width: bagWidth, height: bagHeight)
+    /// The frame of the tile at `position` (0 is the first of a page, so the scan tile on the first page)
+    /// on a shown page, from the scene's top leading corner, without paging. Pure, so a test pins that
+    /// whole tiles fit (M2-T100, M2-T107).
+    func tileFrame(index position: Int) -> CGRect {
+        CGRect(x: leadingMargin + CGFloat(position) * (bagWidth + tileGap), y: tilesTop, width: bagWidth, height: bagHeight)
     }
 
-    /// The scan tile is a card a little lower than a bag; it stands on the same line.
-    var scanHeight: CGFloat { bagHeight * 0.88 }
+    /// The scan tile has the same footprint as a bag (M2-T107); it stands on the same line.
+    var scanHeight: CGFloat { bagHeight }
 
-    /// How many tiles fit on the screen at once (the scan tile counts as one), at least 1: a page of
-    /// the carousel (M2-T85).
-    var tilesPerPage: Int {
-        let step = bagWidth + tileGap
-        guard step > 0 else {
-            return 1
-        }
-        // The gap after the last tile is not needed to draw it, so a tile that fits exactly counts
-        // (the epsilon keeps a float rounding from dropping it).
-        return max(1, Int(((width - leadingMargin + tileGap) / step + 0.0001).rounded(.down)))
+    /// A page of the carousel holds this many tiles at every width (M2-T107); the scan tile counts on the
+    /// first page. The tiles' size and gap come from it, not the other way round.
+    static let tilesPerPage = Scene.tilesPerPage
+
+    /// Whether the tile at `index` of the whole row is on the page that starts at `selectedIndex`
+    /// with `perPage` tiles: the others are hidden, not hittable and not read by VoiceOver, so no tile of
+    /// a neighbouring page shows at the shelf's edge (M2-T107).
+    static func isOnPage(index: Int, selectedIndex: Int, perPage: Int) -> Bool {
+        index >= selectedIndex && index < selectedIndex + max(1, perPage)
     }
-
 
     /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
     static let scanIconMaxFraction: CGFloat = 0.40
@@ -147,7 +148,8 @@ struct HomeSceneLayout: Equatable, Sendable {
 
     // MARK: - The shadow under a tile
 
-    var shadowWidth: CGFloat { points(Scene.shadowWidth) }
+    /// As wide as the tile grew (M2-T107), as high as before: it lies flat on the shelf's top.
+    var shadowWidth: CGFloat { points(Scene.shadowWidth * Scene.tileFactor) }
     var shadowHeight: CGFloat { points(Scene.shadowHeight) }
     /// The shadow's top, from the top of the tile: the back layer's top plus 19 pixels.
     var shadowTop: CGFloat { shelfBackTop + points(Scene.shadowTop) }

@@ -2981,10 +2981,13 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.onLongPressGesture\(minimumDuration: 0\.5/, 'a long press of 0.5 s');
   assert.doesNotMatch(carousel, /longPressFired|simultaneousGesture|ScrollView|scrollPosition|scrollTargetBehavior/, 'no flag, no timer, no scroll view (M2-T85)');
   assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
-  assert.match(carousel, /\.accessibilityHidden\(!shown\.contains\(index\)\)/, 'tiles of another page are hidden from VoiceOver');
+  assert.match(carousel, /\.accessibilityHidden\(!onPage\)/, 'tiles of another page are hidden from VoiceOver');
+  assert.match(carousel, /\.opacity\(onPage \? 1 : 0\)\s*\.allowsHitTesting\(onPage\)/, 'tiles of another page are invisible and take no touch (M2-T107)');
   assert.match(carousel, /isEnabled: model\.canGoPrevious/);
   assert.match(carousel, /isEnabled: model\.canGoNext/);
-  assert.match(carousel, /model\.tilesPerPage = /, 'a page is as many tiles as fit (HomeSceneLayout.tilesPerPage)');
+  assert.match(carousel, /model\.tilesPerPage = /, 'a page is three tiles (HomeSceneLayout.tilesPerPage)');
+  assert.match(carousel, /\}\s*\.fixedSize\(horizontal: true, vertical: false\)\s*\.animation\(reduceMotion/, 'the row of tiles is as wide as all its tiles (M2-T107)');
+  assert.match(carousel, /\.frame\(width: layout\.bagWidth, height: layout\.bagHeight\)\s*\.background\(alignment: \.topLeading\)/, 'a tile has a fixed outer frame (M2-T107)');
   assert.match(carousel, /model\.pageCount/, 'the page value counts pages');
   assert.match(carousel, /onMakeDefault\(id\)/, 'the long press makes the bag the default');
   assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
