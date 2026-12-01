@@ -182,17 +182,21 @@ struct IndexedPickListRow<Item: VocabularyItem>: View {
     }
 }
 
-/// Roast level as a segmented control (M2-T22). Optional: nothing is selected until a level is
-/// picked, and "Clear" sets it back to not set. At accessibility text sizes the segments would
-/// be cut off, so it becomes a pushed list instead.
+/// Roast level on the five swatches of the roast scale of the taste reference (M2-T97): a row of five swatch
+/// buttons (the colours come from the bundled reference file, the names from the vocabulary) and "Not set". The
+/// chosen swatch has a thick edge and a triangle under it, and its name is written beside the title, so the choice
+/// is never colour alone. For VoiceOver the swatch row is one adjustable element, "Roast level", whose value is the
+/// level's label or "Not set": swipe up or down to step through the five levels (from "Not set" to the first, and
+/// past the last it stays). The swatches stay buttons for touch only. "Not set" is its own button. Without the
+/// reference file (no colours) it is the plain pick list. Nothing is typed.
 struct RoastLevelPicker: View {
     @Binding var selection: Vocabulary.RoastLevel?
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var scale: [TasteRoastScaleLevel] = TasteReferenceSet.bundled.roastScale
 
     var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if scale.isEmpty {
             OptionalVocabularyPicker(
                 title: BeanAttributeField.roastLevel.title,
                 selection: $selection,
@@ -200,39 +204,107 @@ struct RoastLevelPicker: View {
                 language: language
             )
             .pickerStyle(.navigationLink)
+            .accessibilityIdentifier("roast-level-picker")
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                // Visible title and value; VoiceOver gets them from the swatch row below.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(BeanAttributeField.roastLevel.title)
-                    Spacer()
-                    if selection != nil {
-                        Button {
-                            selection = nil
-                        } label: {
-                            Text(L10n.beanEntryClear)
-                                .minimumTapTarget()
+                    Spacer(minLength: 0)
+                    Group {
+                        if let selection {
+                            Text(verbatim: levelLabel(of: selection))
+                                .fontWeight(.semibold)
+                        } else {
+                            Text(L10n.lookupPickNotSet)
+                                .secondaryText()
                         }
-                        .buttonStyle(.borderless)
-                        .tint(Theme.accent)
-                        .accessibilityLabel(Text(L10n.beanEntryRoastLevelClear))
+                    }
+                    .multilineTextAlignment(.trailing)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+                HStack(spacing: 6) {
+                    ForEach(scale, id: \.level) { step in
+                        swatchButton(step)
                     }
                 }
-                Picker(selection: $selection) {
-                    ForEach(Vocabulary.RoastLevel.allCases) { level in
-                        Text(verbatim: VocabularyLabels.label(for: level, in: vocabulary, language: language))
-                            .tag(Optional<Vocabulary.RoastLevel>.some(level))
-                    }
-                } label: {
-                    Text(BeanAttributeField.roastLevel.title)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                // The hidden label is not read; VoiceOver names the control like the others.
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(BeanAttributeField.roastLevel.title))
-                .accessibilityIdentifier("bean-entry-roast-level")
+                .accessibilityValue(selection.map { level in Text(verbatim: levelLabel(of: level)) } ?? Text(L10n.lookupPickNotSet))
+                .accessibilityAdjustableAction { direction in
+                    adjust(direction)
+                }
+                .accessibilityIdentifier("roast-swatch-row")
+                Button {
+                    selection = nil
+                } label: {
+                    Text(L10n.lookupPickNotSet)
+                        .fontWeight(selection == nil ? .semibold : .regular)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .tint(Theme.accent)
+                .accessibilityAddTraits(selection == nil ? .isSelected : [])
+                .accessibilityIdentifier("roast-swatch-none")
             }
             .padding(.vertical, 4)
         }
+    }
+
+    /// One step through the levels for VoiceOver: up from "Not set" to the first, never past the last; down from
+    /// the first to "Not set".
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        let levels = scale.map(\.level)
+        let index = selection.flatMap { level in levels.firstIndex(of: level) }
+        switch direction {
+        case .increment:
+            if let index {
+                selection = levels[min(index + 1, levels.count - 1)]
+            } else {
+                selection = levels.first
+            }
+        case .decrement:
+            if let index, index > 0 {
+                selection = levels[index - 1]
+            } else {
+                selection = nil
+            }
+        @unknown default:
+            break
+        }
+    }
+
+    private func swatchButton(_ step: TasteRoastScaleLevel) -> some View {
+        let isSelected = selection == step.level
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return Button {
+            selection = step.level
+        } label: {
+            VStack(spacing: 2) {
+                shape
+                    .fill(Theme.swatch(red: step.red, green: step.green, blue: step.blue))
+                    .overlay {
+                        shape.strokeBorder(isSelected ? Theme.textPrimary : Theme.textSecondary, lineWidth: isSelected ? 3 : 1)
+                    }
+                    .frame(height: 44)
+                Image(systemName: "arrowtriangle.up.fill")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textPrimary)
+                    .opacity(isSelected ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: levelLabel(of: step.level)))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("roast-swatch-\(step.level.rawValue)")
+    }
+
+    private func levelLabel(of level: Vocabulary.RoastLevel) -> String {
+        VocabularyLabels.label(for: level, in: vocabulary, language: language)
     }
 }
 

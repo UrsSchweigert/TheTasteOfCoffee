@@ -42,4 +42,44 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
     }
+
+    /// Waits briefly until `element` has (or lacks) the selected trait: the tap's effect is not instant.
+    @MainActor
+    private func waitForSelected(_ element: XCUIElement, _ expected: Bool, timeout: TimeInterval = 5) -> Bool {
+        let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == %@", NSNumber(value: expected)), object: element)
+        return XCTWaiter().wait(for: [wait], timeout: timeout) == .completed
+    }
+
+    /// M2-T97: the roast level is chosen on the five swatches (one adjustable element for VoiceOver, so touch taps
+    /// land by position, and VoiceOver steps by swiping); the card follows, and "Not set" takes it away again.
+    @MainActor
+    func testTheRoastLevelIsChosenOnTheSwatchesAndTheCardFollows() throws {
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+
+        let row = element("roast-swatch-row", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app), "the roast swatch row is on the screen")
+        XCTAssertEqual(row.label, "Roast Level")
+        // The fixture picked the last level; tap the first of the five swatches.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        let scale = element("reference-roast-scale", in: app)
+        let first = row.value as? String ?? ""
+        XCTAssertFalse(first.isEmpty || first == "Not set", "a level is chosen: \(first)")
+        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale of the card follows the swatch")
+        XCTAssertEqual(scale.value as? String, first, "the card marks the swatch's level")
+
+        let none = app.buttons["roast-swatch-none"]
+        // The card is below the pick lists: scroll back up to them.
+        for _ in 0..<8 where !none.exists || !none.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(none.isHittable, "Not set is on the screen")
+        XCTAssertEqual(none.label, "Not set")
+        none.tap()
+        XCTAssertTrue(waitForSelected(none, true), "Not set is selected")
+        XCTAssertEqual(row.value as? String, "Not set", "the row reads Not set")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-card", in: app), in: app), "the card and its ranges stay")
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no roast level: still no scale")
+        XCTAssertFalse(element("reference-tendency-acidity", in: app).exists, "no roast level: no tendency rows")
+    }
 }

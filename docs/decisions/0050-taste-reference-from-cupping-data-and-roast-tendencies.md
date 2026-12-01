@@ -24,7 +24,7 @@ When a bag is scanned and its species, origin and process are known, together wi
    - Robusta override at every roast: low acidity, high bitterness, high body (the species is known for it and roast moves it little).
    - **Process is left out of the tendencies.** The usual claims (natural: more body and sweetness; washed: clearer acidity) are tendencies of the green coffee that vary with the farm, and the table has no source for their size; a nudge would invent a precision. The CQI process groups carry that signal as measured ranges instead.
    - The `roast_scale` block lists the five roast ids in order with a swatch colour (light #B98B54, medium_light #96653A, medium #70462A, medium_dark #4C2E1C, dark #2C1B12) and a label id per level; the app localises the labels, the file holds no text.
-6. **What is shown when attributes are missing.** No roast level: no tendency rows and no roast scale at all (the app hides the whole swatch bar, there is no marker on a bar), the CQI ranges still show. No species, or no group matches: nothing is shown. The honest limits travel in the file (`limits`): specialty-graded green coffee, cupper scores (not what a home drinker rates), and no roast level in the CQI data (the ranges describe the green coffee as cupped, not the roast in the bag). The app words them next to the numbers.
+6. **What is shown when attributes are missing.** No roast level: no tendency rows and no roast scale at all (the app hides the whole swatch bar, there is no marker on a bar), the CQI ranges still show. No species (or the species `unknown`): the arabica reference is shown, labelled "Assumed arabica" (see the addendum of 2026-12-01). A species with no group (liberica, excelsa, arabica_robusta_blend, other): a one-line note instead of a card (addendum). Nothing else matches: nothing is shown. The honest limits travel in the file (`limits`): specialty-graded green coffee, cupper scores (not what a home drinker rates), and no roast level in the CQI data (the ranges describe the green coffee as cupped, not the roast in the bag). The app words them next to the numbers.
 7. **Still human (before a release; development and TestFlight builds may use the file).** The owner confirms the rights to publish the CQI-derived statistics, exactly as in ADR 0034 point 3 (no licence was found on the scrape; only aggregates of 15 or more rows are published, never a row, farm, owner, company, lot or region text), and the owner or an expert reviews the roast tendency table.
 8. **The file** is `contracts/reference/taste.v1.json` (`kind`, `format_version` 1, `vocabulary_version` 4, `generated_from` with a fixed source id and the collection month, `limits`, `groups`, `roast_tendencies`, `roast_scale`). It holds ids, numbers and fixed constants only. A new vocabulary version needs a regenerated file; a new set is a new file. The app bundles it as a resource like `recipes.v1.json` (M2-T92).
 
@@ -48,6 +48,15 @@ Further notes from the round-4 reading (same day): in Münchow's Table 4 (study 
 ## Owner statement (2026-12-01, issue #214)
 
 The owner confirmed on 2026-12-01, in the session and on issue #214, that the sources are accepted for use: the CQI-derived aggregates (10th percentile, median and 90th percentile per group of at least 15 coffees, no raw rows), the roast tendency table as an estimate, and the roast swatch colours as the current proposal. This is an owner statement, recorded as for the art licence (D17) and the reference recipes (ADR 0034 point 3): the project has NOT verified the terms of the CQI scrape (the repository states no licence) and the tendency table has had no expert review. If a roaster or expert reviews the table, or the licence question comes up, the data file can change without touching the app code. The "Still human" point 7 is therefore answered by this statement, not closed by verification.
+
+## Addendum 2026-12-01 (owner feedback, M2-T97)
+
+The owner added a bean with no species and saw no reference. Decided:
+
+- A bag with no species, or with the species `unknown`, shows the arabica reference, labelled "Assumed arabica" in the card and read as such by VoiceOver (also on each range). Most coffee is arabica; the owner can set the species, and the label goes. Where the species can be set (the confirm screen and the manual bean entry) the note says so.
+- A bag with liberica, excelsa, arabica_robusta_blend or other shows no card, but one line: there are no reference values for that species.
+- Robusta stays "Standard robusta" (species level, never an origin or process match).
+- The card shows wherever the bean's attributes are shown or edited (confirm, manual entry, bean detail, add-bag, saved bag even before a brew), following the picks live.
 
 ## Consequences
 

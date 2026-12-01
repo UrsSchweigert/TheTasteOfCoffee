@@ -146,6 +146,20 @@ final class ShelfEntryEditorModel {
         TasteReferenceSet.bundled.match(for: TasteReferenceQuery(rows: bean.attributes))
     }
 
+    /// The lookup query of the bean now chosen (M2-T97), also while the bag is being added.
+    var tasteReferenceQuery: TasteReferenceQuery {
+        TasteReferenceQuery(rows: bean.attributes)
+    }
+
+    /// Whether a bean is chosen for the bag (no reference is shown for a bag without one).
+    var hasBean: Bool { beanLocalID != nil || bean.hasOpenFoodFactsText || !bean.attributes.isEmpty }
+
+    /// The bean's species when it has one with no reference (liberica, excelsa, a blend, other, unknown): the
+    /// screen then says so in one line instead of showing a card (M2-T97).
+    var tasteReferenceUnavailableSpecies: Vocabulary.Species? {
+        TasteReferenceSet.bundled.unavailableSpecies(for: TasteReferenceQuery(rows: bean.attributes))
+    }
+
     var isAdding: Bool {
         switch mode {
         case .add, .addStored, .addScanned: return true

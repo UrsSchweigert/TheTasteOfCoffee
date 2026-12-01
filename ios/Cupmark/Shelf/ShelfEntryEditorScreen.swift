@@ -96,7 +96,10 @@ struct ShelfEntryEditorScreen: View {
             }
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
-                CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference)
+                CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies)
+            } else if model.hasBean {
+                // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
+                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language)
             }
             beanSection
             if model.canSetFinished {

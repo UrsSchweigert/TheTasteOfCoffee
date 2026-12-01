@@ -131,6 +131,25 @@ final class NearbyUITests: XCTestCase {
         XCTAssertEqual(count("TIE PLACE"), 0, "the tie is not listed twice")
     }
 
+    /// M2-T99: a tile with a one-line name and one with a name that wraps to two lines are equally tall, in each strip.
+    @MainActor
+    func testTilesWithShortAndLongNamesAreEquallyTall() throws {
+        let app = launch("uneven")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30), "the roaster strip did not appear")
+        let short = tile("Short Roastery", in: app)
+        let long = tile("A Roastery With A Remarkably Long Name", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(short, in: app), "the short tile is not in reach")
+        XCTAssertTrue(long.exists, "the long tile is in the strip")
+        XCTAssertEqual(short.frame.height, long.frame.height, accuracy: 1, "short \(short.frame), long \(long.frame)")
+        XCTAssertGreaterThanOrEqual(short.frame.height, Self.minimumTarget)
+
+        let shortShop = tile("Brief Cafe", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(shortShop, in: app), "the coffee shop strip is not in reach")
+        let longShop = tile("A Coffee Shop With A Remarkably Long Name", in: app)
+        XCTAssertTrue(longShop.exists, "the long coffee shop tile is in the strip")
+        XCTAssertEqual(shortShop.frame.height, longShop.frame.height, accuracy: 1, "short \(shortShop.frame), long \(longShop.frame)")
+    }
+
     @MainActor
     func testAFailedSearchShowsAnErrorAndARetryButton() throws {
         let app = launch("error")
