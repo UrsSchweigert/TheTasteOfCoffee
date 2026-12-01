@@ -48,8 +48,11 @@ import {
   ProfileInputSchema,
   RecipeInputSchema,
   ShelfEntryInputSchema,
+  SubscriptionSchema,
+  TimestampSchema,
   VocabularyVersionSchema,
 } from '../generated/contract.ts';
+import type { EntitlementInput } from '../entitlement/entitlement.ts';
 import type {
   Barcode,
   Bean,
@@ -256,6 +259,23 @@ const MAX_LIMIT = 100;
 const KeyAttributes = z.object({ pk: z.string(), sk: z.string() });
 
 export const ProfileItem = KeyAttributes.extend({ values: ProfileInputSchema });
+/**
+ * What the profile item holds besides `values` (M4-T8, ADR 0046): the
+ * server-set `createdAt` (the trial clock, set once by the first profile write)
+ * and the subscription record, written only from a verified Apple payload
+ * (M4-T10). Unknown attributes are stripped on read.
+ */
+export const StoredSubscriptionSchema = z.object({ ...SubscriptionSchema.shape, revoked_at: TimestampSchema.optional() });
+export const ProfileRecordItem = KeyAttributes.extend({
+  values: ProfileInputSchema,
+  createdAt: TimestampSchema.optional(),
+  subscription: StoredSubscriptionSchema.optional(),
+});
+
+/** The profile's values with what the entitlement is computed from. Never returned as is by a route. */
+export interface ProfileRecord extends EntitlementInput {
+  readonly values: ProfileInput;
+}
 export const ShelfItem = KeyAttributes.extend({
   shelfEntryId: IdSchema,
   beanId: IdSchema,
@@ -412,8 +432,22 @@ export class Repository {
   }
 
   /**
+   * The profile with its creation time and subscription record, for the
+   * entitlement (M4-T8). A strongly consistent read, so a purchase or a first
+   * profile write is seen by the next call.
+   */
+  public async getProfileRecord(user: UserId): Promise<ProfileRecord | undefined> {
+    const key = profileKey(user);
+    const item = await this.#get(key);
+    if (item === undefined) return undefined;
+    const stored = storedItem(ProfileRecordItem, item, key.pk, 'profile');
+    return { values: stored.values, createdAt: stored.createdAt, subscription: stored.subscription };
+  }
+
+  /**
    * Creates or replaces consent and locale (PUT /profile). An update, not a put,
-   * so other attributes of the profile item (the subscription record, M4) are kept. The values are
+   * so other attributes of the profile item (`createdAt`, set once here and never
+   * from a request; the subscription record, M4) are kept. The values are
    * ProfileInput: the entitlement is computed on read, never stored from a request (ADR 0046).
    * Returns the stored values: the update sets exactly these.
    */

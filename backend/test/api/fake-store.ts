@@ -52,7 +52,8 @@ import {
 } from '../../src/repository/index.ts';
 import type { PendingLabelPhoto } from '../../src/repository/index.ts';
 import { AccountDeletedError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
-import type { AccountPhotos, AccountTombstone, ExportItems } from '../../src/repository/index.ts';
+import type { AccountPhotos, AccountTombstone, ExportItems, ProfileRecord } from '../../src/repository/index.ts';
+import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 
 interface Partition {
   readonly shelf: Map<string, ShelfEntry>;
@@ -103,6 +104,8 @@ export class FakeStore implements ApiStore {
   public readonly calls: string[] = [];
   /** Profiles by user partition key. */
   public readonly profiles = new Map<string, Profile>();
+  /** What the profile item holds besides its values: the server-set creation time and the subscription record (tests set the latter). */
+  public readonly profileMeta = new Map<string, { createdAt?: string | undefined; subscription?: StoredSubscription | undefined }>();
   /** Account tombstones by user partition key (the repository keeps them under `DELETED#<sub>`). */
   public readonly tombstones = new Map<string, { deletedAt: string; expiresAt: number; photoIds: Set<string>; logged: boolean }>();
   /** Ids are made one millisecond apart, so newest first is deterministic. */
@@ -461,9 +464,22 @@ export class FakeStore implements ApiStore {
     return Promise.resolve(structuredClone(this.profiles.get(userPk(user))));
   }
 
+  public getProfileRecord(user: UserId): Promise<ProfileRecord | undefined> {
+    this.calls.push('getProfileRecord');
+    const pk = userPk(user);
+    const values = this.profiles.get(pk);
+    if (values === undefined) return Promise.resolve(undefined);
+    const meta = this.profileMeta.get(pk) ?? {};
+    return Promise.resolve(structuredClone({ values: { locale: values.locale, consent: values.consent }, createdAt: meta.createdAt, subscription: meta.subscription }));
+  }
+
   public putProfile(user: UserId, profile: Profile): Promise<Profile> {
     this.calls.push('putProfile');
     return this.#write(user, () => {
+      const pk = userPk(user);
+      // Like the repository's `if_not_exists(createdAt, :now)`; the subscription record is kept.
+      const meta = this.profileMeta.get(pk) ?? {};
+      this.profileMeta.set(pk, { ...meta, createdAt: meta.createdAt ?? this.now.toISOString() });
       this.profiles.set(userPk(user), structuredClone(profile));
       return Promise.resolve(structuredClone(profile));
     });
@@ -555,6 +571,7 @@ export class FakeStore implements ApiStore {
     deleted += p.shelf.size + p.brews.size * 2 + p.recipes.size;
     this.#partitions.delete(pk);
     if (this.profiles.delete(pk)) deleted += 1;
+    this.profileMeta.delete(pk);
     for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters] as Map<string, unknown>[]) {
       for (const id of [...map.keys()]) {
         if (id.startsWith(`${pk}|`)) {
@@ -573,7 +590,7 @@ export class FakeStore implements ApiStore {
     const inMaps = [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters].some((map) =>
       [...(map as Map<string, unknown>).keys()].some((id) => id.startsWith(`${pk}|`)),
     );
-    return (p === undefined || p.shelf.size + p.brews.size + p.recipes.size === 0) && !this.profiles.has(pk) && !inMaps;
+    return (p === undefined || p.shelf.size + p.brews.size + p.recipes.size === 0) && !this.profiles.has(pk) && !this.profileMeta.has(pk) && !inMaps;
   }
 
   /** A shelf entry may newly name the bean: known, and not rejected (M1-T11). */

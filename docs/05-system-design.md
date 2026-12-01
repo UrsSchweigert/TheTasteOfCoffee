@@ -54,7 +54,7 @@ One DynamoDB table holds everything. The partition key decides who can reach an 
 | Item | Partition key | Sort key | Holds |
 | --- | --- | --- | --- |
 | User profile | `USER#<id>` | `PROFILE` | Consent (`contribute_to_aggregates`, opt-in, D1) and locale, as the contract's `ProfileInput` in `values`; entitlement and expiry from M4. Written only by `PUT /profile`, as an update that keeps other attributes; absent until then (`GET /profile` is 404) |
-| Shelf entry | `USER#<id>` | `SHELF#<shelfEntryId>` | Bean, purchase date, roast date, bag size, price band, `finished` (boolean, optional; absent means false and the API returns it as stored, so a client treats absent as false; a PUT replaces the whole entry, so a client always sends the current value; ADR 0038; not used by the nightly aggregates), `position` (integer 0 to 9999, optional; the order of the current bags, lower is earlier; stored and returned as given, a PUT replaces it; ADR 0041; not used by the nightly aggregates); count of the brews that reference it (ADR 0012) |
+| Shelf entry | `USER#<id>` | `SHELF#<shelfEntryId>` | Bean, purchase date, roast date, bag size, price band, `finished` (boolean, optional; absent means false and the API returns it as stored, so a client treats absent as false; a PUT replaces the whole entry, so a client always sends the current value; ADR 0038; not used by the nightly aggregates), `position` (integer 0 to 9999, optional; the order of the current bags, lower is earlier; stored and returned as given, a PUT replaces it; ADR 0041; not used by the nightly aggregates), `attribute_overrides` (optional group of the bean's five attribute ids: process, roast level, origin, species, variety, each optional; this bag's own statement, shown only to its owner; validated against the request's vocabulary version, so origin, species and variety need version 2 or later, as for `POST /beans`; stored and returned as given, a PUT replaces it and a PUT without it clears it; never read by the nightly aggregates and never changes the shared bean; ADR 0052); count of the brews that reference it (ADR 0012) |
 | Brew with rating | `USER#<id>` | `BREW#<brewedAt UTC>#<brewId>` | Method, parameters, 8 scores, intensities, notes, buy again, schema version; its shelf entry and that entry's bean (ADR 0012) |
 | Brew pointer | `USER#<id>` | `BREWID#<brewId>` | The brew's current sort key, for reads by id |
 | Recipe | `USER#<id>` | `RECIPE#<id>` | Saved parameter set |
@@ -129,7 +129,7 @@ The phone sends only the barcode and, later, the user's confirmation. The backen
 ## Subscriptions
 
 - Purchase runs through StoreKit 2. The app sends the signed transaction to the API.
-- The API function verifies Apple's signature and writes entitlement and expiry to the user profile.
+- The API function verifies Apple's signature and writes the subscription record (product, expiry with any grace period, revocation) to the user profile; the entitlement itself (`trial`, `subscribed`, `expired`, `free`) is computed on each read from that record and the account creation time, never stored (ADR 0046).
 - App Store Server Notifications (version 2) post renewals, expiries and refunds to a dedicated route. That route is unauthenticated but accepts only payloads with a valid Apple signature.
 - Paid endpoints read the entitlement from the profile on each call. No third-party subscription service is needed.
 

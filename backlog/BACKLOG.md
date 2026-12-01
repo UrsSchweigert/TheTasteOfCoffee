@@ -1837,7 +1837,7 @@ Planning notes (planned 2026-11-25):
   - Contract tests: a valid override passes; an unknown key and a free string fail; the lint passes unchanged.
 
 ### M2-T103 Backend: store and validate the shelf entry's attribute override
-- status: todo
+- status: done (2026-12-01: the shelf routes and `ShelfItem` already used the generated `ShelfEntryInputSchema` from M2-T102, so no source change was needed; proven by `backend/test/api/shelf-attribute-overrides.test.ts` (round trip, v1 rejection of origin/species/variety, unknown ids, clear on PUT, another user 404, export columns, rebuild unchanged by overrides); `docs/05-system-design.md` names the field)
 - owner: backend-engineer
 - depends: M2-T102
 - implements: ADR 0052. Stands alone: it touches the shelf write path.
@@ -1857,6 +1857,16 @@ Planning notes (planned 2026-11-25):
   - On the bag screen the characteristics (species, origin, process, roast level swatches, variety) are editable below the bean picker with `brewCount` > 0 and without; each shows the value in use, marks an own value, and has "Use the bean's value" to clear it. Only the bean change and the delete stay locked; the lock reason says the characteristics can still be changed. Closed pick lists only, no text.
   - The reference card and the "Assumed arabica" fallback read the effective attributes: the override, then the operator's, then the picked ones.
   - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; the effective-attributes order; the sync body with and without an override; the V6 to V7 migration; a UI test edits the roast level on a bag with a brew and sees the card change. VoiceOver and the largest text size as for M2-T97.
+
+### M2-T105 CI: the first macOS step stalls too often (`simctl list`)
+- status: todo
+- owner: infra-engineer (CI only)
+- depends: none
+- implements: lead record of 2026-12-01: `xcrun simctl list devices available` timed out (30 s, two tries) at the first macOS step on four runs in one afternoon (PR #231 at three heads, then the post-merge run of `main` 8ecfe49); no build had started, one re-run cleared it each time. M2-T75's bounded retry gives up cleanly but does not clear the stall.
+- acceptance:
+  - Before the `Available simulators` step gives up, the job tries to clear the stuck simulator service (for example `xcrun simctl shutdown all` and restarting `com.apple.CoreSimulator.CoreSimulatorService` with a bounded wait), then tries the list again; only then does it fail with the existing message. The retry count and the 30 s limit are measured, not guessed: the job log shows which attempt succeeded.
+  - Tests with fake commands in `scripts/ci/` (macOS bash 3.2 rules); `ios/README.md` records what the stall looks like and which step recovers it.
+  - Mac: the `ios` job; `needs-mac-verification` until a real stall is seen to recover (or the stall rate drops over the next ten runs).
 
 ### M2-T101 One flow to add a bag: describe with swatches, one confirm screen, a particle effect on save
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
@@ -2299,7 +2309,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: done on Linux. The allowed paths are the array `allowed_text_files` in `scripts/check-no-free-text.sh`; in those two files only `TextEditor` and `TextField` are tolerated. `CHECK_NO_FREE_TEXT_ROOT` overrides the repo root (used by `scripts/check-no-free-text.test.mjs`). No iOS code added.
 
 ### M4-T8 Backend: entitlement computation and paid-route guard
-- status: todo
+- status: done
 - owner: backend-engineer
 - depends: M4-T2
 - implements: ADR 0046, ADR 0039; docs/05-system-design.md, Subscriptions ("Paid endpoints read the entitlement from the profile on each call")
@@ -2309,6 +2319,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A guard (`requirePaid(userId, now)`) returns 403 `entitlement_required` with no data for `expired` and `free`; the user id comes from the token (invariant 3; a test that a body or query user id is ignored).
   - Account deletion removes the subscription fields (existing deletion test extended).
   - `npm test` in `backend/`, lint and `check:generated` pass.
+- note (done): `backend/src/entitlement/entitlement.ts` (pure `computeEntitlement(input, now)`), `backend/src/api/paid.ts` (`requirePaid(store, user, now)`, 403 with no body, log code `entitlement_required`), `Repository.getProfileRecord`, the router's `now` dependency. The subscription record is the profile item's `subscription` attribute (the contract's Subscription plus an optional `revoked_at`; the grace period is folded into `expires_at`), which M4-T10 writes. Creation time: the existing `createdAt = if_not_exists(createdAt, :now)` of the first `PUT /profile` (server time, never from a request); an item without one has no trial clock (reads `free` or `expired`), and the first write sets it; the identity pool's sign-up date is not used (ADR 0046). A clock before the creation time reads as `trial`, never beyond creation plus 30 days. No paid route exists yet, so the guard is tested directly; M4-T3/T10 routes must call it.
 - note: no cloud cost; reads a value the profile read already returns. Found in the M4-T2 review: `SyncEngine.resolvedProfile` (`ios/Cupmark/Sync/SyncEngine.swift`, near line 1016) builds an `API.Profile` without an entitlement and the onboarding code compares it with the server's profile (`resolved == server`); once the backend returns `entitlement` that is never true and onboarding sends a redundant PUT. The iOS entitlement task (M4-T18) must compare locale and consent only and move `APIClient.putProfile` to `API.ProfileInput`.
 
 ### M4-T9 Backend: Apple signed-data verification (no SDK)
