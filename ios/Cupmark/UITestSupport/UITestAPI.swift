@@ -9,6 +9,8 @@ import Foundation
 /// - `GET /barcodes/<UITestFixtures.barcode>` answers the catalogue bean (the lookup result).
 /// - With `UITestFixtures.openFoodFactsHitArgument` (M2-T92) the catalogue has no bean for that barcode (404) and
 ///   `GET /barcodes/<barcode>/open_food_facts` answers a product, so the lookup shows the confirm screen.
+/// - With `UITestFixtures.beanCreatedArgument` or the Open Food Facts hit (M2-T101), `POST /beans` answers 201 with the
+///   catalogue bean, so a described or confirmed bean is created.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -41,6 +43,12 @@ enum UITestAPI {
                let body = try? JSONEncoder().encode(API.OpenFoodFactsProduct(name: "Cupmark Test Blend", brand: "Cupmark Test Roastery")) {
                 return (200, body)
             }
+        }
+        if method == "POST", path == "/beans",
+           ProcessInfo.processInfo.arguments.contains(UITestFixtures.beanCreatedArgument)
+            || ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument),
+           let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
+            return (201, body)
         }
         if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
            let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {

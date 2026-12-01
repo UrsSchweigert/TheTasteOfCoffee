@@ -31,6 +31,10 @@ final class ShelfEntryEditorModel {
         /// A new entry for a barcode the lookup could not answer (M2-T25): the pending bean
         /// (`AccountStore.pendingBean(barcode:)`) is saved with the entry, in one save.
         case addScanned(CanonicalBarcode)
+        /// A new entry on the one confirm screen of an Open Food Facts hit (M2-T101): the bean does not exist
+        /// yet. The screen creates it (`LookupModel.confirm()`) and then saves the entry with
+        /// `save(confirmedBean:)`; `save()` alone writes nothing in this mode.
+        case addConfirming
         /// The stored entry with this local id.
         case edit(UUID)
     }
@@ -108,6 +112,9 @@ final class ShelfEntryEditorModel {
         case .addScanned(let barcode):
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
             bean = ShelfBeanSummary(try? store.bean(barcode: barcode.digits))
+        case .addConfirming:
+            draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
+            bean = ShelfBeanSummary(nil)
         case .addStored(let beanID):
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
             if let stored = try? store.bean(localID: beanID) {
@@ -162,7 +169,7 @@ final class ShelfEntryEditorModel {
 
     var isAdding: Bool {
         switch mode {
-        case .add, .addStored, .addScanned: return true
+        case .add, .addStored, .addScanned, .addConfirming: return true
         case .edit: return false
         }
     }
@@ -261,6 +268,20 @@ final class ShelfEntryEditorModel {
     /// Returns the entry's local id, nil when nothing was written (`failure` says why).
     @discardableResult
     func save() -> UUID? {
+        commit(confirmedBean: nil)
+    }
+
+    /// Saves a new entry for the bean the one confirm screen has just created (`addConfirming`, M2-T101):
+    /// the same one write as `save()`. Nil for any other mode.
+    @discardableResult
+    func save(confirmedBean: API.Bean) -> UUID? {
+        guard case .addConfirming = mode else {
+            return nil
+        }
+        return commit(confirmedBean: confirmedBean)
+    }
+
+    private func commit(confirmedBean: API.Bean?) -> UUID? {
         guard canSave else {
             return nil
         }
@@ -274,6 +295,11 @@ final class ShelfEntryEditorModel {
                     return try add(apiBean)
                 case .addScanned(let barcode):
                     return try add(try store.pendingBean(barcode: barcode))
+                case .addConfirming:
+                    guard let confirmedBean else {
+                        return nil
+                    }
+                    return try add(confirmedBean)
                 case .addStored(let beanID):
                     guard let stored = try store.bean(localID: beanID) else {
                         failure = .notFound

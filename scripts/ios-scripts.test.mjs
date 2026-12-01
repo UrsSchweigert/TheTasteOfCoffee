@@ -1235,10 +1235,12 @@ test('the shelf is the signed-in root and the scan flow can add to it (M2-T18)',
   assert.match(shelf, /ScanFlowView\([^)]*shelf: ShelfAddContext\(/s);
   assert.match(shelf, /AccountStore\.didSaveNotification/);
   const lookup = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Lookup/LookupScreen.swift'), 'utf8')).masked;
-  assert.match(lookup, /AddToShelfBar\(bean: bean/);
+  // M2-T101: the one confirm screen, no "Add to Shelf" bar after a found or created bean.
+  assert.match(lookup, /ShelfEntryEditorScreen\([^)]*mode: \.add\(bean\)[^)]*isEmbedded: true/s);
   assert.match(lookup, /case \.signInRequired:\s*SignInAgainView\(\)/);
   const entry = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/BeanEntry/BeanEntryScreen.swift'), 'utf8')).masked;
-  assert.match(entry, /AddToShelfBar\(bean: bean/);
+  assert.match(entry, /confirmBag\(\.add\(bean\), shelf: shelf\)/);
+  assert.doesNotMatch(entry, /AddToShelfBar/);
 });
 
 // ---- Brew form (M2-T19, docs/04 F2, ADR 0025) ----
@@ -2931,7 +2933,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     const plain = (sources[rel].match(/[^n]ThemeFormHeader\(title:/g) ?? []).length;
     const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
-    assert.ok(bean >= 3 && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
+    // M2-T101: the dates and bag headers moved to Shelf/ShelfEntryBagFields.swift, so the bag screen keeps fewer of its own.
+    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 1 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');

@@ -20,6 +20,8 @@ enum UITestKit {
         let app = XCUIApplication()
         app.launchArguments = [screenArgument, screen] + extraArguments + [
             noAnimationsArgument,
+            // No particle burst after a bag was added (M2-T101), so a screenshot or a query is never in its way.
+            "-CupmarkNoParticles",
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
         ]

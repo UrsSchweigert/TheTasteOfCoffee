@@ -10,12 +10,20 @@ struct LookupScreen: View {
     let language: VocabularyLanguage
     let onPickListEntry: @MainActor () -> Void
     var shelf: ShelfAddContext? = nil
+    /// The bag of the one confirm screen (M2-T101), made when the screen appears and only with a `shelf`.
+    @State private var bag: ShelfEntryEditorModel? = nil
+    /// The Open Food Facts hit whose bean and bag are being saved together; set by the one button and kept
+    /// while the lookup model moves on to `.bean`, so the form stays on screen until the bag is written.
+    @State private var savingProduct: API.OpenFoodFactsProduct? = nil
 
     var body: some View {
         content
             .navigationTitle(Text(L10n.lookupTitle))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
+                if bag == nil, let shelf {
+                    bag = ShelfEntryEditorModel(mode: .addConfirming, store: shelf.store)
+                }
                 // Not `.task`: leaving the screen must not cancel a lookup or a confirmation
                 // the server may already be acting on. The model ignores a second start.
                 guard model.state == .idle else {
@@ -39,12 +47,26 @@ struct LookupScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .marbleScreen()
         case .bean(let bean):
-            BeanDetailView(bean: bean, vocabulary: vocabulary, language: language, loadImage: loadImage)
-                .safeAreaInset(edge: .bottom) {
-                    if let shelf {
-                        AddToShelfBar(bean: bean, context: shelf, vocabulary: vocabulary, language: language)
+            if let savingProduct {
+                // The bean was just created by the one button: the form stays until the bag is written.
+                confirmView(savingProduct, isSaving: true)
+            } else if let shelf {
+                // A bean the catalogue already has: the bag screen is the one confirm screen (M2-T101).
+                ShelfEntryEditorScreen(
+                    store: shelf.store,
+                    mode: .add(bean),
+                    vocabulary: vocabulary,
+                    language: language,
+                    isEmbedded: true,
+                    onFinished: { localID in
+                        if let localID {
+                            shelf.onSaved(localID)
+                        }
                     }
-                }
+                )
+            } else {
+                BeanDetailView(bean: bean, vocabulary: vocabulary, language: language, loadImage: loadImage)
+            }
         case .signInRequired:
             SignInAgainView()
         case .openFoodFacts(let product), .confirming(let product):
@@ -92,14 +114,30 @@ struct LookupScreen: View {
             language: language,
             loadImage: loadImage,
             onConfirm: {
-                Task {
-                    await model.confirm()
+                if let shelf, let bag {
+                    // The one button: the bean first, then the bag, in one tap (M2-T101).
+                    savingProduct = product
+                    Task {
+                        await model.confirm()
+                        if case .bean(let bean) = model.state, let localID = bag.save(confirmedBean: bean) {
+                            shelf.onSaved(localID)
+                        } else {
+                            // Not saved: what the model shows now (the form again, or the bag screen for a
+                            // created bean) takes over, with its own message.
+                            savingProduct = nil
+                        }
+                    }
+                } else {
+                    Task {
+                        await model.confirm()
+                    }
                 }
             },
             onReject: {
                 model.reject()
                 onPickListEntry()
-            }
+            },
+            bag: bag
         )
     }
 
