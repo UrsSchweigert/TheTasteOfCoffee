@@ -64,6 +64,20 @@ export function validBean(): Record<string, unknown> {
   };
 }
 
+/** A roaster from the CoffeeDB import, every field set (ADR 0053, contract 0.15.0). */
+export function validRoaster(): Record<string, unknown> {
+  return {
+    roaster_id: OTHER_ULID,
+    name: 'Rösterei <i>am</i> Fluss',
+    city: 'Köln',
+    website: 'https://example.com/',
+    country_id: ULID,
+    country_code: 'de',
+    coffeedb_url: 'https://coffeedb.pro/roasters/roesterei-am-fluss',
+    link_source: 'operator',
+  };
+}
+
 export function validHealthStatus(): Record<string, unknown> {
   return { status: 'ok' };
 }

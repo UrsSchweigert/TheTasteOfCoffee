@@ -2870,7 +2870,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The owner reports that both parameters exist (names only).
 
 ### M7-T3 Contract: CoffeeDB as a response-only text source; the roaster on a bean
-- status: todo
+- status: done (2026-12-01: `FREE_TEXT_SOURCES` gains `coffeedb` (same rules as `open_food_facts`); optional `Bean.roaster` (`Roaster`: `roaster_id`, `coffeedb` text `name`/`city`/`website`, `country_id` with `country_code` (`CountryCode`), `coffeedb_url` (`CoffeeDbUrl`), `link_source` (`x-api-enum: roaster_link_source`)); `RESPONSE_ONLY_FIELDS` and `checkResponseOnlyFields` keep `country_code` out of every request; tests for the source, the request walk, the UUID and id grep and the unchanged CSV export; `info.version` 0.15.0; backend zod and Swift types regenerated, the backend generator accepts `coffeedb`, Swift round-trip samples and the backend differential fixture cover `Roaster`; no vocabulary change)
 - owner: contract-keeper
 - depends: M7-T1
 - implements: ADR 0053 points 2, 3 and 6; ADR 0005; `contracts/README.md` "Exceptions"

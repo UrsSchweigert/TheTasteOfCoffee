@@ -2119,9 +2119,37 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "operator_attributes": {
         "ref": "BeanAttributes"
+      },
+      "roaster": {
+        "ref": "Roaster"
       }
     }
   },
+  "Roaster": {
+    "properties": {
+      "roaster_id": {
+        "ref": "Id"
+      },
+      "name": {},
+      "city": {},
+      "website": {},
+      "country_id": {
+        "ref": "Id"
+      },
+      "country_code": {
+        "ref": "CountryCode"
+      },
+      "coffeedb_url": {
+        "ref": "CoffeeDbUrl"
+      },
+      "link_source": {
+        "ref": "RoasterLinkSource"
+      }
+    }
+  },
+  "CountryCode": {},
+  "CoffeeDbUrl": {},
+  "RoasterLinkSource": {},
   "OpenFoodFactsProduct": {
     "properties": {
       "name": {},

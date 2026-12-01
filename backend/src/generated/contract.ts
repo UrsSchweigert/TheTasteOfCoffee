@@ -391,6 +391,34 @@ export const OpenFoodFactsProductSchema = z.strictObject({
 });
 export type OpenFoodFactsProduct = z.infer<typeof OpenFoodFactsProductSchema>;
 
+export const CountryCodeSchema = z.string().regex(new RegExp('^[a-z]{2}$', 'u'));
+export type CountryCode = z.infer<typeof CountryCodeSchema>;
+
+export const CoffeeDbUrlSchema = z.string().regex(new RegExp('^https://coffeedb\\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$', 'u'));
+export type CoffeeDbUrl = z.infer<typeof CoffeeDbUrlSchema>;
+
+export const RoasterLinkSourceSchema = z.enum(['operator', 'catalogue']);
+export type RoasterLinkSource = z.infer<typeof RoasterLinkSourceSchema>;
+
+export const RoasterSchema = z.strictObject({
+  roaster_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }),
+  city: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' }).optional(),
+  website: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 200, { error: 'Too long' }).optional(),
+  country_id: IdSchema.optional(),
+  country_code: CountryCodeSchema.optional(),
+  coffeedb_url: CoffeeDbUrlSchema,
+  link_source: RoasterLinkSourceSchema,
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'country_id') && !isPresent(value, 'country_code')) {
+    ctx.addIssue({ code: 'custom', message: 'country_id requires country_code', path: ['country_code'] });
+  }
+  if (isPresent(value, 'country_code') && !isPresent(value, 'country_id')) {
+    ctx.addIssue({ code: 'custom', message: 'country_code requires country_id', path: ['country_id'] });
+  }
+});
+export type Roaster = z.infer<typeof RoasterSchema>;
+
 export const BeanSchema = z.strictObject({
   bean_id: IdSchema,
   vocabulary_version: VocabularyVersionSchema,
@@ -400,6 +428,7 @@ export const BeanSchema = z.strictObject({
   open_food_facts: OpenFoodFactsProductSchema.optional(),
   picked_attributes: BeanAttributesSchema,
   operator_attributes: BeanAttributesSchema,
+  roaster: RoasterSchema.optional(),
 });
 export type Bean = z.infer<typeof BeanSchema>;
 
@@ -765,6 +794,10 @@ export const componentSchemas = {
   BeanAttributes: BeanAttributesSchema,
   BeanCreate: BeanCreateSchema,
   Bean: BeanSchema,
+  Roaster: RoasterSchema,
+  CountryCode: CountryCodeSchema,
+  CoffeeDbUrl: CoffeeDbUrlSchema,
+  RoasterLinkSource: RoasterLinkSourceSchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
   LabelPhotoUpload: LabelPhotoUploadSchema,
   LabelPhotoUploadForm: LabelPhotoUploadFormSchema,
