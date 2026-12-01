@@ -179,7 +179,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 `lib/openapi.mjs` walks every schema: components, parameters, request and response bodies, nested properties, `items`, `oneOf`, `anyOf`, `not`, and every `$ref` target. It fails on:
 
-- a string without `enum`, an anchored `pattern` (`^...$`) or a `format` of `date` or `date-time`. The only other strings are the two raw response bodies (`RAW_RESPONSE_MEDIA_TYPES`), each exactly `{ type: string, contentMediaType: <its media type> }` and only directly in the response of an operation under `paths` (never in `components.requestBodies`, `components.responses`, a callback or a webhook, where it would be an unconstrained string a client sends): the CSV export under `text/csv` and a catalogue image under `image/jpeg`; and response-only Open Food Facts text (see "Exceptions");
+- a string without `enum`, an anchored `pattern` (`^...$`) or a `format` of `date` or `date-time`. The only other strings are the two raw response bodies (`RAW_RESPONSE_MEDIA_TYPES`), each exactly `{ type: string, contentMediaType: <its media type> }` and only directly in the response of an operation under `paths` (never in `components.requestBodies`, `components.responses`, a callback or a webhook, where it would be an unconstrained string a client sends): the CSV export under `text/csv` and a catalogue image under `image/jpeg`; and response-only text from Open Food Facts or CoffeeDB (see "Exceptions");
 - a `pattern` that is wide or unbounded: `.`, `\S`, `\s`, `\w`, `\W`, `\D`, `\p{...}`, `\P{...}`, a negated class `[^...]`, or a `*`, `+` or `{n,}` quantifier. A pattern must name its characters and bound its length, like `^[0-9]{12,13}$`;
 - any schema keyword outside an allowlist (`SCHEMA_KEYWORDS` in `lib/openapi.mjs`), so `prefixItems`, `contains`, `if`/`then`/`else`, `dependentSchemas`, `propertyNames`, `unevaluated*`, `patternProperties`, `const` and exclusive bounds cannot slip in unchecked;
 - a number or integer without `minimum` and `maximum`, or with a `multipleOf` that is not exact in binary floating point (see "Decimal steps");
@@ -190,11 +190,11 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ### Exceptions
 
-There are exactly three kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `FEEDBACK_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else: response-only text, the request-only feedback message, and routes without the token (`GET /health` and, since 0.10.0, `POST /apple/notifications`). Tests show each one passing where it is allowed and failing everywhere else.
+There are exactly three kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `FEEDBACK_*`, `UNAUTHENTICATED_ROUTES`) and nowhere else: response-only text (from Open Food Facts and, since 0.15.0, from CoffeeDB), the request-only feedback message, and routes without the token (`GET /health` and, since 0.10.0, `POST /apple/notifications`). Tests show each one passing where it is allowed and failing everywhere else.
 
 **Response-only text from Open Food Facts (ADR 0005).** The server fetches the product name and brand by barcode and returns them in `Bean.open_food_facts` and from `GET /barcodes/{barcode}/open_food_facts` (schema `OpenFoodFactsProduct`). A string without `enum`, `pattern` or `format` passes only if it has all of:
 
-- `x-free-text-from: open_food_facts` (the only source in `FREE_TEXT_SOURCES`), which also records the field's source (D5);
+- `x-free-text-from: <source>`, one of `FREE_TEXT_SOURCES` (`open_food_facts`, and `coffeedb` since 0.15.0, ADR 0053 point 3), which also records the field's source (D5);
 - `readOnly: true`;
 - an integer `maxLength` from 1 to 200 (`FREE_TEXT_MAX_LENGTH`), and if given a `minLength` no larger.
 
@@ -253,10 +253,10 @@ Enums and ranges are written by hand in `openapi.yaml` and tagged with the vocab
 | `x-vocabulary-keys: <namespace>` | object | the property names equal the ids of that list, in order |
 | `x-vocabulary-max-items: <file>.<path>` | array | `maxItems` equals that value |
 | `x-vocabulary-version: true` | integer | minimum 1, maximum the latest published version |
-| `x-free-text-from: open_food_facts` | string | see "Exceptions"; not a vocabulary tag |
+| `x-free-text-from: open_food_facts` or `coffeedb` | string | see "Exceptions"; not a vocabulary tag |
 | `x-free-text: feedback` | string | see "Exceptions"; only on `FeedbackRequest.message`; not a vocabulary tag |
 | `x-health-status: true` | string enum | see "Exceptions"; only on `HealthStatus.status` |
-| `x-api-enum: <name>` | string enum | a closed list of the paid-tier protocol (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`, `community_status`, `ranking_status`), equal in ids and order. Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
+| `x-api-enum: <name>` | string enum | a closed list of the API protocol, not of the coffee vocabulary (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`, `community_status`, `ranking_status`, `top_recipes_status`, `roaster_link_source`), equal in ids and order. Mostly the paid tier (ADR 0046); `roaster_link_source` is free tier (ADR 0053). Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
 
 An enum without a tag fails, so does an unknown `x-vocabulary*` keyword, a vocabulary range that no schema uses, and a list of the latest published version that no `x-vocabulary` or `x-vocabulary-keys` binds (`UNBOUND_LISTS` names the one exception, `flavour_categories`, which only groups the notes for display). Only published versions feed the enums; a list that exists only in a draft version cannot be bound until that version is published (`x-vocabulary <name> is only in draft vocabulary v<N>; bind it when v<N> is published`), because its ids may still change and no request can name it in `vocabulary_version`. Every request body that holds a vocabulary value has a required top-level `vocabulary_version`; the server validates each value against that version (task M1-T5). Where the enum spans versions it is the union of their ids, since ids are never reused.
 
@@ -299,6 +299,16 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - `PUT /shelf/{shelf_entry_id}` is a full replace (ADR 0025): a client must always send the current override, and a `PUT` without it clears it.
 - Additive and backward compatible: an older client neither sends nor reads it. The version is 0.14.0, not the 0.13.0 the task first named, because M4-T6 had already taken 0.13.0. No vocabulary change.
 - Tests: `contracts/test/openapi.test.mjs` (a valid override passes, an unknown key and a free string fail, the export prefix). The lint applies unchanged.
+
+### The roaster on a bean (M7-T3, ADR 0053 points 2, 3 and 6; API 0.15.0)
+
+- `Bean.roaster` is optional and read-only (`Roaster`). Absent means no roaster is known, also after the imported CoffeeDB data is purged: the server joins it at read time from its own `CDB#` items, and a bean holds only our reference (ADR 0053 point 2).
+- `Roaster`: `roaster_id` (our ULID `Id`), `name`, `city` and `website` (response-only text, `x-free-text-from: coffeedb`, `readOnly`, `maxLength` 120, 100 and 200), `country_id` (our ULID for the roaster's country) with `country_code` (`CountryCode`, `^[a-z]{2}$`; the two come together, `dependentRequired`), `coffeedb_url` (`CoffeeDbUrl`, the anchored pattern of ADR 0053 point 3, the target of the credit "Data by coffeeDB"), and `link_source` (`RoasterLinkSource`, `x-api-enum: roaster_link_source`: `operator`, `catalogue`). Required: `roaster_id`, `name`, `coffeedb_url`, `link_source`.
+- **`coffeedb` text** follows the rules of `open_food_facts` exactly (see "Exceptions"): `readOnly`, `maxLength` 1 to 200, and no request may reach it (`findRequestFreeText`).
+- **The country code is response-only.** `RESPONSE_ONLY_FIELDS` in `lib/openapi.mjs` names `country_code`: a property of that name (after snake_case) must be exactly a `$ref` to `CountryCode` (`checkResponseOnlyFields`), and `findRequestFreeText` fails when any request body, parameter or query reaches the `CountryCode` schema, a property named `country_code` or a parameter named `country_code`. Requests name a roaster country only by its `country_id`. The rule catches the name `country_code` (after snake_case) and a `$ref` to `CountryCode` only: a future request field with another name and an inline `^[a-z]{2}$` pattern would pass the lint, so ADR 0053 point 3 (requests carry only `country_id`) is then enforced by review. The `readOnly` keyword stays reserved for free text, so the generators are unchanged; the lint is what keeps the code out of requests.
+- **No CoffeeDB id in the contract.** Every id is our own ULID. A test greps every contract file for UUID values and UUID-shaped patterns (the admin API's opaque account id, Cognito's subject, is the one named exception, and the link pattern `CoffeeDbUrl` the other) and for CoffeeDB's other id kind, and checks that no string schema of the app API but the signed `Cursor` accepts a bare UUID.
+- **The CSV export is unchanged.** The roaster is catalogue data, not the user's: `CSV_EXPORT` does not list `Bean`, and a test pins that no exported schema reaches `Bean` or `Roaster`.
+- Additive and backward compatible: an older client ignores the new field. No vocabulary change. Tests: `contracts/test/openapi.test.mjs` (section "CoffeeDB").
 
 ### Shapes
 

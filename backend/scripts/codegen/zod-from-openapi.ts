@@ -14,7 +14,8 @@
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`
-//                       with `readOnly: true` and `maxLength` (ADR 0005), emitted as a
+//                       or `coffeedb` with `readOnly: true` and `maxLength` (ADR 0005,
+//                       ADR 0053), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
 //                       (ADR 0043), emitted the same way; without a marker a string
@@ -62,9 +63,9 @@ const ANNOTATIONS = new Set([
   'x-api-enum',
 ]);
 
-/** The one source of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
+/** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb']);
 /** The one request-only free text, the feedback message (contracts/lib/openapi.mjs, FEEDBACK_*). */
 const FEEDBACK_KEYWORD = 'x-free-text';
 const FEEDBACK_MARKER = 'feedback';
@@ -187,7 +188,7 @@ class Emitter {
       return this.lengths(path, schema, 'z.string()');
     }
     if (isFreeText) {
-      if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be open_food_facts`);
+      if (!FREE_TEXT_SOURCES.has(schema[FREE_TEXT_KEYWORD])) fail(path, `${FREE_TEXT_KEYWORD} must be one of ${[...FREE_TEXT_SOURCES].join(', ')}`);
       if (schema.readOnly !== true) fail(path, 'response-only free text needs readOnly: true');
       for (const key of ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FREE_TEXT_KEYWORD} together with ${key} is not supported`);
