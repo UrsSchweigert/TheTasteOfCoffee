@@ -1,6 +1,6 @@
 # 0006 Origin and variety pick lists in vocabulary v2; roaster comes from Open Food Facts
 
-- Status: accepted
+- Status: accepted (2026-11-25), amended by ADR 0053 (a server-supplied roaster list from the CoffeeDB import; the roaster is still not a vocabulary list)
 - Date: 2026-11-25
 - Decided by: owner (D8)
 

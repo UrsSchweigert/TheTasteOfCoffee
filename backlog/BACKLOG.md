@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB catalogue, ADR 0053) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header).
 
 ---
 
@@ -2796,6 +2796,958 @@ Scope: App Store listing, screenshots, privacy nutrition labels, privacy policy 
     - the ADR 0025 addendum M2-T29 and the code agree on parked profile operations in the merge and adopt branches;
     - a test covers an edit made during the GET while `sentWithoutAnswer` is already true.
   - Mac: the `ios` job.
+
+## M7 CoffeeDB catalogue
+
+Goal: CoffeeDB (coffeedb.pro) becomes a second catalogue source through a scheduled import into our own table; the app never calls CoffeeDB (ADR 0053). Planned 2026-12-01 from the owner's decisions of that day (the lead's proposal, then the owner's follow-up on geocoding and on highlighting roasters and their offers). The research behind it: `docs/design/coffeedb-api-assessment-2026-12-01.md`.
+
+Out of order on purpose: the lead may start the unblocked M7 tasks before M5 and M6, for example T3, T5 to T9, T19, T44 and T45 (contract, import and location work that needs no owner answer and no unfinished M4 task). Part 1's backend for the admin link (T11, T12, T14, T15) waits for the blocked M4 admin chain (M4-T35 to M4-T40). Its display (T13, T16) can come first, but shows a roaster only once links exist.
+
+Country filters: every request that filters by a roaster country carries a server-generated `country_id` from `GET /roaster_countries`, never an ISO code (ADR 0053 points 2 and 3; invariant 1).
+
+Order: ADR and owner items; part 1, the roaster on a bean (import, admin link, display, credits); part 2, the pick flow for bags without a barcode; part 3, the paid tier ("roaster says", roasters in rankings and Explore); the free extras (descriptions, vocabulary v6 draft); location (roasters near you by city); highlights and offers; then the experiment and the later item.
+
+What must exist at the end (traced):
+- A disabled-by-default scheduled import of roasters and enriched coffee lots, with source tagging, a 30-day refresh, a weekly reconcile and a purge (ADR 0053 points 1 and 2). Its key is in Parameter Store (point 4, ADR 0013).
+- Response-only CoffeeDB text in the contract (point 3, ADR 0005), and the mapping tables in `contracts/mappings/coffeedb/` (point 5).
+- The roaster on beans through operator brand links on the admin page, plus the credits (point 6; ADR 0048).
+- The roaster-then-coffee pick flow into the existing confirm screen, with lazy image copies (point 7; docs/04 F1; M2-T101; ADR 0011).
+- Paid: "roaster says" beside the community numbers, and roaster aggregates and rankings with the five-rater rule (point 8; ADR 0046, ADR 0035; invariant 4).
+- Free: reference descriptions bundled in German and English (point 9; ADR 0050), and a vocabulary v6 draft (point 9; contracts/README "Publishing a version").
+- Roaster descriptions in German from a reviewed data file, and lot descriptions translated by Amazon Translate at import time, with caps (point 9a).
+- Roasters near you by city distance, computed on the device (the location decision; ADR 0045).
+- The CoffeeDB highlight and offers (free), and the offers with community scores (paid) (point 11).
+
+Rules for every task: the user id from the token (invariant 3); no CoffeeDB id in the API, only our server ids (point 2); every CoffeeDB item under `CDB#` with `source: coffeedb`; nothing from CoffeeDB inside an aggregate; no affiliate links; no user data or position sent to CoffeeDB, Nominatim or our API for location; nothing is deployed by an engineering task. Tasks that change the contract, the store or sync stand alone (CLAUDE.md).
+
+Owner items (GitHub issue #242 and `human` issues): the written CoffeeDB answer (plan and quota, paid use, offline index = question 4, images, translated descriptions, and the new question on addresses or coordinates), the credits, the two keys as SecureStrings, each deploy, the v6 approval, the affiliate terms (T64), and the purge if access ends. The lot translation cost is already approved by the owner (2026-12-01, ADR 0053 point 9a).
+
+Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T4}; {T5, T6}; {T7, T8}; {T9}; {T11}; {T12, T13}; {T14}; {T15}; {T16, T17}; {T19}; {T20}; {T21}; {T22}; {T23}; {T24, T25}; {T26}; {T27}; {T29}; {T30}; {T31}; {T32}; {T33}; {T34, T35}; {T37}; {T38}; {T39}; {T40}; {T42}; {T43}; {T44}; {T45}; {T46}; {T47, T48}; {T49}; {T50}; {T51}; {T52, T53, T54}; {T55, T56}; {T57, T63}; {T59}; {T61}; {T62}; {T65}; {T67}; {T68}; {T69}. The human and blocked-on-owner tasks (T2, T10, T18, T28, T36, T41, T58, T60, T64, T66) are not PRs until unblocked.
+
+### M7-T1 ADR: CoffeeDB as a second catalogue source
+- status: done (2026-12-01: `docs/decisions/0053-coffeedb-as-a-second-catalogue-source.md`, accepted by the owner's decision of 2026-12-01 with the follow-up on geocoding and offers; the one-line note in docs/04 F1 step 4)
+- owner: planner (the lead under ADR 0014)
+- depends: none
+- implements: owner decisions of 2026-12-01; CLAUDE.md invariants 1 to 9
+- acceptance:
+  - The ADR records: the scheduled import (never live); source tagging and the 30-day purge; response-only text; the key in Parameter Store as ADR 0013; the mapping tables; the credits; the 30-day refresh; no affiliate links; never inside aggregates; what happens if access ends; the location decision; the highlights and offers; the alternatives; the cost estimate; and the open items.
+  - No code and no contract change.
+
+### M7-T2 Human: CoffeeDB written answer, credits and keys
+- status: blocked (owner action; issue #242)
+- owner: human
+- needs: human. The owner does the following.
+  1. Attach CoffeeDB's own reply text to #242 so it can be quoted. On 2026-12-01 the owner reported that CoffeeDB confirmed subscription use, the offers and the reference information, and granted an affiliate system in principle, with the terms to be negotiated (ADR 0053 Context). State of the questions:
+     - plan and quota: answered for subscription use per the owner, but the key still says `free` (1,000 an hour). **Ask CoffeeDB to change the plan or to confirm the quota in writing.**
+     - question 4, the offline roaster index on devices: **open**. It blocks T49, T57 and T63.
+     - lazy image copies served behind our token: to be confirmed by the reply.
+     - translated reference descriptions: covered by the reported approval of reference information. The credit is kept (T37 to T39).
+     - whether CoffeeDB holds or will expose roaster street addresses or coordinates (ADR 0053 option (c)): to ask.
+     - the free pick-flow, offers and index routes serve the whole imported catalogue to every signed-in user: acceptable under the no-republishing clause? **Open** until the reply is attached. The repository is public (checked 2026-12-01), so these routes (T22, T47, T52) and any CoffeeDB text in the app bundle depend on the answer.
+     - question 11: may the reference descriptions and their German translations (T38), and the German roaster descriptions (T65), sit in our public repository (encrypted, ADR 0053 point 9b) and ship in the app bundle? A courtesy confirmation since the owner's decision of about 19:00; it does not block.
+     - affiliate terms and commission: to be negotiated in writing (T64).
+     - question 6, translations: roaster descriptions by Claude (T65), lot descriptions by Amazon Translate (T61). Covered by the approval for presenting information, to be confirmed in CoffeeDB's reply.
+  2. Accept the credit wording and placement: "Data by coffeeDB" as linked words next to each record, "Powered by coffeeDB" once in Settings, plus GeoNames and, if used, OpenStreetMap.
+  3. Create one key per stage on the CoffeeDB account page for the project's domain, and store each as SecureString `/cupmark/dev/coffeedb-api-key` and `/cupmark/prod/coffeedb-api-key` in eu-central-1 (standard tier, AWS-managed `aws/ssm` key, as the cursor key of ADR 0013; never in the repo, a chat or a log). Revoke the exploration key used on 2026-12-01 if it is not one of these.
+  4. At launch, list the App Store page on the CoffeeDB account page.
+  - Expected cost: no AWS cost. The CoffeeDB plan is whatever the written answer says.
+- depends: M7-T1
+- acceptance:
+  - The written answer is on #242 and quoted in ADR 0053 by the lead.
+  - The owner reports that both parameters exist (names only).
+
+### M7-T3 Contract: CoffeeDB as a response-only text source; the roaster on a bean
+- status: todo
+- owner: contract-keeper
+- depends: M7-T1
+- implements: ADR 0053 points 2, 3 and 6; ADR 0005; `contracts/README.md` "Exceptions"
+- acceptance:
+  - The lint:
+    - `FREE_TEXT_SOURCES` gains `coffeedb`, with the same rules as `open_food_facts` (readOnly, `maxLength` 1 to 200, no request reaches it).
+    - Tests: a marked field in a response passes; the same field reachable from a request fails; an unknown source fails.
+  - `Bean` gains an optional read-only `roaster` object:
+    - `roaster_id` (the ULID `Id`);
+    - `name`, `city` and `website` (response-only text, source `coffeedb`);
+    - `country_id` (a server ULID) and a read-only `country_code` (`^[a-z]{2}$`, response only, for the device's localised region name);
+    - `coffeedb_url` (the anchored pattern of ADR 0053 point 3);
+    - `link_source` (`x-api-enum`: `operator`, `catalogue`).
+    - A lint test: no request body, parameter or query reaches `country_code` (requests carry only `country_id`).
+    - Absent means no roaster known. No CoffeeDB id appears anywhere in the contract (a test greps for UUID patterns and for `slug`).
+  - The CSV export is unchanged (the roaster is catalogue data, not the user's; `CSV_EXPORT` does not list it, and a test pins it).
+  - `info.version` gets the next minor. Backend and Swift types regenerate. `check-no-free-text.sh` passes.
+  - Stands alone (contract).
+
+### M7-T4 Contract: admin routes for brand-to-roaster links; audit/v2
+- status: todo
+- owner: contract-keeper
+- depends: M7-T1, M4-T34
+- implements: ADR 0053 point 6; ADR 0048 points 3, 4 and 6; ADR 0051
+- acceptance:
+  - `contracts/audit/v2/audit.json` (v1 untouched) adds:
+    - processes `coffeedb_import`, `brand_roaster_matching`;
+    - subject kinds `brand`, `roaster`;
+    - decisions `suggest_roaster_link`, `link_roaster`, `unlink_roaster`;
+    - their reason ids.
+    - The admin lint binds v2.
+  - `admin.openapi.yaml` gains:
+    - `GET /admin/brands`: paged; brand id (server ULID), the normalised brand as response-only Open Food Facts text, the number of beans, the current link, any open proposal;
+    - `GET /admin/roasters`: paged, filter `country_id` (a server id from the import, never an ISO code); roaster id, name, city as `coffeedb` text, read-only `country_code`;
+    - `POST /admin/brands/{brand_id}/roaster_link` and its `/dry_run` sibling: body `roaster_id` or `unlink: true`, plus `confirmation_id` on the write.
+    - Ids only in every request.
+  - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
+
+### M7-T5 Backend: CoffeeDB client and the key from Parameter Store
+- status: todo
+- owner: backend-engineer
+- depends: M7-T1
+- implements: ADR 0053 points 1 and 4; ADR 0013
+- acceptance:
+  - `backend/src/coffeedb/client.ts`, using Node's `fetch` and no new dependency:
+    - fixed origin `https://www.coffeedb.pro/api/v1`; paths built in code; no redirects followed (a 3xx is an error);
+    - a 10 s deadline and a 2 MiB body limit per call;
+    - zod schemas for the fields used (unknown keys ignored);
+    - `X-RateLimit-Remaining` exposed to the caller, and 429 with `Retry-After` returned as a typed stop, never a sleep loop;
+    - `403 access_withdrawn` as its own typed error.
+  - The key:
+    - `COFFEEDB_KEY_PARAMETER` names the SecureString, read once per cold start with decryption;
+    - the value is checked against `^cdb_live_[0-9a-f]{64}$`; a missing, wrong-type or malformed value is a typed configuration error;
+    - the key is sent only as `X-API-Key`, and never logged (a test over captured log output with a fake key).
+  - Text cleaning reuses `openfoodfacts/text.ts` (moved to a shared module if needed, with its tests).
+  - Tests with a fake fetch: success, 3xx, 401, 403 `access_withdrawn`, 429, a slow body, an oversized body, bad JSON.
+
+### M7-T6 Backend: CoffeeDB item store with source tagging; the roaster import
+- status: todo
+- owner: backend-engineer
+- depends: M7-T3, M7-T5
+- implements: ADR 0053 points 1, 2 and 6
+- acceptance:
+  - Key builders in `backend/src/repository/keys.ts` for:
+    - the roaster item (our ULID; name, city, country code, website, `coffeedb_url`, fetch time, `source: coffeedb`);
+    - the reference mapping from the CoffeeDB id to our ULID;
+    - a per-country A-to-Z roaster index item.
+    - Every partition starts with `CDB#`. A structural test fails if a CoffeeDB item builder does not, and if any other module writes a `CDB#` key.
+  - The roaster import:
+    - pages `/v1/roasters` with `limit` 200 and `offset`, or `updated_since` after a first run;
+    - upserts by CoffeeDB id, keeping our ULID for life;
+    - rebuilds the country index items;
+    - stores no logo, price range or Instagram handle (a test asserts the stored attribute names). The description and its German text are added by T61.
+  - Tests with recorded fixtures (synthetic, no real CoffeeDB text committed): first run, changes run, a renamed roaster, a roaster that changed city.
+  - docs/05 Data model gains the items.
+
+### M7-T7 Backend: the import job handler
+- status: todo
+- owner: backend-engineer
+- depends: M7-T6
+- implements: ADR 0053 point 1
+- acceptance:
+  - `backend/src/handlers/coffeedb-import.ts` runs:
+    - the daily changes walk;
+    - the weekly reconcile (wired for lots in T21);
+    - a full walk when the last full walk is 25 or more days old (state kept in one `CDB#STATE` item).
+  - It stops before 90% of the hourly quota and leaves a resumable state. `{ "dry_run": true }` does everything but write.
+  - The run log: one structured line with fixed keys and counts only (no name, text or key), in the style of the nightly job (docs/05 "Run log"). A failed run logs a class name only and fails.
+  - `403 access_withdrawn` logs `status: ACCESS_WITHDRAWN`, writes nothing and fails, so the owner sees it.
+  - Tests: quota stop and resume, dry run, the failure classes, and the run-log key set pinned.
+
+### M7-T8 Backend: purge of all CoffeeDB data (dry run first)
+- status: todo
+- owner: backend-engineer
+- depends: M7-T6
+- implements: ADR 0053 points 2 and 12 (30 days after access ends)
+- acceptance:
+  - `{ "purge": true, "dry_run": true }` on the import function counts:
+    - every `CDB#` item;
+    - every object under `catalogue-coffeedb/`.
+  - Without `dry_run` it deletes them in pages and is safe to repeat. It never touches `USER#`, `BEAN#`, `BARCODE#`, `CATCOFFEE#`, `BRAND#`, `AGG#` or `RANK#` items, nor any other prefix of the bucket (tests with a mixed fixture).
+  - Our own ids stay: the beans' `roaster_link`, the coffee pointers and the brand links. Reads then show no roaster (tested in T13).
+  - A runbook section in `backend/README.md` says the real run is the owner's action (CLAUDE.md, deleting data).
+
+### M7-T9 Infra: the import function, its schedule and its permissions
+- status: todo
+- owner: infra-engineer
+- depends: M7-T7, M7-T8
+- implements: ADR 0053 points 1, 2 and 4; CLAUDE.md invariants 5, 6, 8 and 9
+- acceptance:
+  - `infra/src/coffeedb-import.ts`, following `nightly.ts`:
+    - the function `cupmark-<stage>-coffeedb-import` (arm64, 512 MB, 10 min timeout, Lambda retries off, no VPC, no reserved or provisioned concurrency);
+    - a schedule in the existing jobs group (daily, flexible window), `DISABLED` unless the stage setting `coffeedbImportEnabled` is true (false in both stages);
+    - a scheduler role that can invoke only this function.
+  - Permissions:
+    - `ssm:GetParameter` on exactly `/cupmark/<stage>/coffeedb-api-key`;
+    - table `GetItem`, `PutItem`, `DeleteItem`, `BatchWriteItem` and `Query` with `dynamodb:LeadingKeys` `CDB#*` only;
+    - S3 `DeleteObject` and `ListBucket` on `catalogue-coffeedb/*` only, for the purge.
+    - The parameter itself is not created by CDK (the owner's, T2).
+  - Template tests: names and tags; no forbidden resource; no NAT, no Secrets Manager, no customer-managed key; no `fromLookup`; the leading-key condition. `cdk synth` passes. docs/05 Components lists the fourth worker.
+  - docs/06 gains the M7 cost lines (the import Lambda, the schedule, the extra writes, storage and nightly scan reads, the image copies), taken from the ADR 0053 cost table and labelled ESTIMATE.
+  - Nothing is deployed.
+
+### M7-T10 Human: dev deploy of the import and its first run
+- status: blocked (waits for T2 and T9)
+- owner: human
+- needs: human.
+  - Approve and run the dev deploy of the merge commit containing T9, through the existing pipeline. Confirm that `cdk diff` shows only `cupmark-` resources and no fixed-fee resource.
+  - Set `coffeedbImportEnabled` for dev (a config change in a PR, then a deploy).
+  - Invoke once with `{ "dry_run": true }`, then let the schedule run. Report the run-log line (counts only).
+  - Expected cost: cents a month (ADR 0053 cost table).
+- depends: M7-T2, M7-T9
+- acceptance:
+  - The owner reports a successful dry run and a successful scheduled run, with the counts of roasters and calls used.
+
+### M7-T11 Backend: brand register and roaster name-match proposals
+- status: todo
+- owner: backend-engineer
+- depends: M7-T4, M7-T6, M4-T35
+- implements: ADR 0053 point 6; ADR 0048 point 3 (automation only proposes)
+- acceptance:
+  - A brand register:
+    - one `BRAND#<ulid>` item per distinct normalised Open Food Facts brand found on bean `META` items (NFC, case-folded, diacritics folded, white space collapsed);
+    - each holds the bean ids of that brand;
+    - it is updated when a bean with an Open Food Facts brand is created (a hook in `POST /beans`) and rebuilt by an operator-started run.
+  - A rules matcher proposes `suggest_roaster_link` when the normalised brand equals a roaster's normalised name, or its name without common suffixes (a fixed list in code, tested).
+    - Each proposal is an audit record with `mode = proposed` and audit/v2 ids.
+    - Nothing is linked by the matcher (a test).
+  - The register holds no text beyond the Open Food Facts brand already in the catalogue (ADR 0005).
+
+### M7-T12 Backend: admin routes for brand-to-roaster links
+- status: todo
+- owner: backend-engineer
+- depends: M7-T11, M4-T36, M4-T37
+- implements: ADR 0053 point 6; ADR 0048 point 6; ADR 0051
+- acceptance:
+  - The T4 routes behind the operator guard: list brands, list roasters by country, dry run, then confirmed link or unlink.
+  - A confirmed link writes the link on the brand item and sets `roaster_link` (`roaster_id`, `link_source: operator`) on every bean `META` of that brand, in pages. It is idempotent and writes one audit record with the confirmation.
+  - An unlink removes those `roaster_link`s that came from this brand. A link from a catalogue coffee (T23) is never touched.
+  - Tests: confirmation replay and expiry refused; an app-pool token refused; a bean created after the link inherits it (with T13).
+
+### M7-T13 Backend: the roaster on bean reads
+- status: todo
+- owner: backend-engineer
+- depends: M7-T3, M7-T6, M7-T11
+- implements: ADR 0053 points 2, 3 and 6
+- acceptance:
+  - `GET /beans/{bean_id}`, `GET /barcodes/{barcode}` and the bean reads of the pull add `roaster` when the bean has a `roaster_link` and its roaster item exists. A missing (purged) roaster item gives no `roaster` and no error (test).
+  - `POST /beans` with `open_food_facts_confirmed` sets `roaster_link` when the cached brand is linked.
+  - The join adds one item read per bean read. The bean `META` never stores CoffeeDB text (a test over the stored attributes).
+  - Text is cleaned and never logged. The user id comes only from the token.
+  - docs/05 Data model updated.
+
+### M7-T14 Infra: admin link routes and the API's read permissions
+- status: todo
+- owner: infra-engineer
+- depends: M7-T12, M7-T13, M4-T38
+- implements: ADR 0053 point 6; ADR 0048
+- acceptance:
+  - The T4 routes are wired to the admin functions with the operator authorizer.
+  - The admin write role gets `BRAND#*` and bean `META` updates (leading keys).
+  - The API function gets `GetItem` on `CDB#*` (read only).
+  - Template tests (prefix, tags, no forbidden resource, app pool unchanged) and `cdk synth` pass. Not deployed.
+
+### M7-T15 Admin page: brands and roaster links
+- status: todo
+- owner: backend-engineer
+- depends: M7-T12, M4-T40
+- implements: ADR 0053 point 6; ADR 0048 point 8
+- acceptance:
+  - A view in `admin/` lists brands with their bean count, current link and open proposal. Proposals have confirm and reject; a manual link has a pick list of roasters filtered by country (no typed search; invariant 1, ADR 0048 point 10).
+  - Every write shows the dry-run effect and asks for confirmation.
+  - Brand and roaster names are rendered as text content, never HTML (a test with markup).
+  - jsdom tests. Not deployed.
+
+### M7-T16 iOS: the roaster on the bean screens, with the per-record credit (free)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T3
+- implements: ADR 0053 points 3 and 6
+- acceptance:
+  - Generated types include `Bean.roaster`.
+  - The bag screen, the confirm-a-bag screen and the bean detail show the roaster name, city and country (the system's localised region name from the code), all with `Text(verbatim:)` for imported text.
+  - The website link and "Data by coffeeDB" (catalogue words, linked to `coffeedb_url`) open in Safari only on a tap. The app loads nothing from coffeedb.pro by itself (a test that the view builds no remote image URL).
+  - Absent `roaster`: the screens are as before.
+  - Free tier, for every user (ADR 0046 matrix, first row).
+  - Strings in en and de; VoiceOver reads "Roaster, <name>, <city>"; 44-point targets.
+  - Unit tests of the display model; a UI test with the fixture API. Mac: the `ios` job.
+
+### M7-T17 iOS and texts: the app credit in Settings and the privacy lines
+- status: todo
+- owner: ios-engineer (app strings and the Settings row) with the docs
+- needs: human, at the device check of T18 only: the owner accepts the credit wording and placement (ADR 0053 open item 2); building does not wait.
+- depends: M7-T16
+- implements: ADR 0053 points 6 and Consequences (privacy)
+- acceptance:
+  - Settings gains a "Data sources" row:
+    - "Powered by coffeeDB" linked to coffeedb.pro;
+    - the existing Open Food Facts attribution moved or linked there;
+    - placeholders for the GeoNames and OpenStreetMap credits, hidden until T44 and T45 ship.
+  - The privacy text draft and the companion page say that catalogue data comes from CoffeeDB, that no user data is sent to it, and that a tapped link opens their page (en and de, docs and app).
+  - Mac: the `ios` job.
+
+### M7-T18 Human: deploy part 1 to dev and check it on a device
+- status: blocked (waits for T10, T14, T15, T16, T17, M4-T39)
+- owner: human
+- needs: human.
+  - Approve the dev deploy containing T14.
+  - On the admin page, confirm one or two brand links.
+  - On the phone, check that a bean of a linked brand shows its roaster and the credits, and that the links open in Safari.
+  - Accept or correct the credit wording (ADR 0053 open item 2).
+  - Expected cost: pay per request, cents.
+- depends: M7-T10, M7-T14, M7-T15, M7-T16, M7-T17
+- acceptance:
+  - The owner reports the checks, and fix tasks exist for each failure.
+
+### M7-T19 Contract: CoffeeDB mapping tables to vocabulary v5 ids
+- status: todo
+- owner: contract-keeper
+- depends: M7-T1
+- implements: ADR 0053 point 5; CLAUDE.md invariant 2
+- acceptance:
+  - `contracts/mappings/coffeedb/v1/` holds, each naming `vocabulary_version` 5:
+    - processes (43 CoffeeDB ids to `processes` ids or `unmapped`);
+    - varieties (152 to `varieties` ids or `unmapped`);
+    - countries (ISO-2 to `origins` country ids or `unmapped`);
+    - roast levels (`omni` unmapped);
+    - tasting-note keywords to the 13 `flavour_categories`.
+    - Plus a snapshot of the CoffeeDB reference ids (ids only; no names, descriptions or other CoffeeDB text).
+  - A JSON Schema per file, and tests: every target id exists in the named vocabulary version; every snapshot id is mapped or `unmapped`; no id is mapped twice; keywords are lowercase single words or short phrases with no duplicates.
+  - `contracts/README.md` documents the directory (not vocabulary, like `aggregation/`).
+  - No API change. Stands alone (contract).
+
+### M7-T20 Contract: pick-flow routes and a bean from a catalogue coffee
+- status: todo
+- owner: contract-keeper
+- depends: M7-T3, M7-T19
+- implements: ADR 0053 point 7; docs/04 F1 step 4 (the M7 note)
+- acceptance:
+  - `GET /roaster_countries`: the countries that have roasters, without counts. Per country: `country_id` (a server-generated ULID, kept for life by the import), `label` (response-only `coffeedb` text, CoffeeDB's English country name) and a read-only `country_code` (`^[a-z]{2}$`, response only, for the device's localised region name).
+  - `GET /roasters?country_id=<id>`: A to Z, paged by the cursor; `roaster_id`, `name`, `city`, `coffeedb_url`. The filter is the server `country_id`, never an ISO code (ADR 0053 points 2 and 3; invariant 1).
+  - `GET /roasters/{roaster_id}/coffees`: paged; `catalogue_coffee_id` (our ULID), `name`, `available`, prefill `BeanAttributes` (vocabulary ids only), `image_id` if copied, `coffeedb_url`.
+  - `GET /catalogue_coffees/{catalogue_coffee_id}`: the same, plus `bean_id` when a bean already exists.
+  - `POST /beans` gains an optional `catalogue_coffee_id`. It cannot be combined with a barcode (a `not required` rule). A 409 for an existing bean names nothing (the client reads the coffee again to get `bean_id`).
+  - Imported text is marked `coffeedb`. All requests take ids only. A lint test fails if any request parameter or body of these routes is a country code or another pattern string that is not an `Id`, a vocabulary id, a barcode or a date.
+  - Generated types updated; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
+
+### M7-T21 Backend: coffee lot import, changes walk and weekly reconcile
+- status: todo
+- owner: backend-engineer
+- depends: M7-T6, M7-T7, M7-T19
+- implements: ADR 0053 points 1, 2 and 5
+- acceptance:
+  - The import walks `/v1/coffee-lots?enriched=true` with the cursor (full run) or with `updated_since` (daily).
+  - Each lot is stored as a `CDB#` item under its roaster: our ULID, name, `available`, `archived`, `coffeedb_url`, mapped attribute ids, mapped flavour category ids, CoffeeDB `image_url` (for T24 only, never returned), fetch time.
+  - Unmapped ids are counted per kind and id in the run log.
+  - The weekly reconcile sends the stored CoffeeDB ids to `/v1/coffee-lots/by-ids` (200 a call) and deletes the lots that do not come back. A lot that a bean points to is kept as archived (test).
+  - Archived lots are kept and excluded from the pick lists.
+  - The mapping is loaded from `contracts/mappings/coffeedb/v1` through generation, as for the vocabulary (`check:generated`).
+  - Tests: mapping, an unmapped id, a reconcile drop, quota stop mid-walk.
+
+### M7-T22 Backend: pick-flow read routes (free)
+- status: todo
+- owner: backend-engineer
+- depends: M7-T20, M7-T21
+- implements: ADR 0053 point 7
+- acceptance:
+  - The four read routes of T20 are served from `CDB#` items only, with no CoffeeDB call (a test that the client module is not imported by the API handlers).
+  - Lists are sorted A to Z by a locale-independent normalised name, with a stable tiebreak by id, and are paged.
+  - The routes are free for every signed-in user.
+  - A missing roaster or coffee is 404.
+  - docs/05 updated.
+
+### M7-T23 Backend: create a bean from a catalogue coffee
+- status: todo
+- owner: backend-engineer
+- depends: M7-T20, M7-T21, M7-T13
+- implements: ADR 0053 point 7; ADR 0005 pattern
+- acceptance:
+  - `POST /beans` with `catalogue_coffee_id` creates, in one transaction:
+    - an unverified bean with the request's `picked_attributes` (the user's confirmed values);
+    - `roaster_link` with `link_source: catalogue`;
+    - the catalogue coffee reference;
+    - a pointer `CATCOFFEE#<catalogue_coffee_id>` / `BEAN` to the bean. It holds our ids only, is not under `CDB#`, and survives a purge.
+  - A second create for the same coffee is 409.
+  - No CoffeeDB text is copied into the bean (test).
+  - The user id comes from the token. A body with a barcode and a catalogue coffee is 400.
+  - Stands alone (bean store).
+
+### M7-T24 Backend: lazy image copy for catalogue coffees
+- status: todo
+- owner: backend-engineer
+- depends: M7-T23
+- implements: ADR 0053 point 7; ADR 0011; docs/05 "Image copy"
+- acceptance:
+  - The first `GET /catalogue_coffees/{id}`, or a bean create from it, copies the lot's image once:
+    - only from CoffeeDB's image mirror host (an exact allowlist; never the roaster's own host, never a redirect);
+    - `Content-Type: image/jpeg` only, 1 MiB, 2.5 s;
+    - the same JPEG rewriter strips metadata;
+    - stored as `catalogue-coffeedb/<imageId>.jpg`, and the id is saved on the lot item.
+  - A PNG or other format is "no image" and is not retried for 30 days.
+  - `GET /catalogue_images/{image_id}` serves it behind the token with `Cache-Control: private`.
+  - Tests mirror the Open Food Facts image-copy tests.
+
+### M7-T25 Infra: pick-flow routes, the image prefix and the outbound host
+- status: todo
+- owner: infra-engineer
+- depends: M7-T22, M7-T23, M7-T24
+- implements: ADR 0053 point 7
+- acceptance:
+  - Routes wired with the app authorizer.
+  - The API role gets `PutObject` and `GetObject` on `catalogue-coffeedb/*` and `Query` on `CDB#*` (read).
+  - No new resource besides routes.
+  - Template tests and `cdk synth` pass. Not deployed.
+
+### M7-T26 iOS: types, store and sync for a bean from a catalogue coffee
+- status: todo
+- owner: ios-engineer (the stronger model, as store and sync tasks are)
+- depends: M7-T20
+- implements: ADR 0053 point 7; ADR 0025
+- acceptance:
+  - Generated types updated.
+  - The bean create operation in the outbox can carry `catalogue_coffee_id` instead of a barcode.
+  - A 409 reads `GET /catalogue_coffees/{id}` and adopts the existing `bean_id`, with the same adoption rules as a barcode bean.
+  - If the store needs a field, it is a new schema version with a migration test.
+  - Offline: the pick flow needs the network (the lists are server data), so no offline create path is added (a test that the entry is disabled offline).
+  - Stands alone (store and sync). Mac: the `ios` job.
+
+### M7-T27 iOS: pick a country, a roaster and a coffee into the confirm screen (free)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T26, M7-T16, M2-T101
+- implements: ADR 0053 point 7; docs/04 F1; owner request of 2026-12-01
+- acceptance:
+  - In the add flow, "No barcode? Pick the roaster" sits beside "Describe instead".
+  - The screens:
+    - a country list from `GET /roaster_countries` (the device's localised region name from the read-only `country_code`, the `label` as a fallback, sorted for the locale); the next request carries the server `country_id` only;
+    - an A-to-Z roaster list with a section index;
+    - the roaster's coffee list (name, image if any, a tag for not available);
+    - then the existing ONE confirm screen of M2-T101, with the attributes prefilled and editable, and the roaster and credits shown.
+  - Count taps and screens in the PR; a UI test covers the whole flow.
+  - Images only through `GET /catalogue_images`. Every record shows "Data by coffeeDB".
+  - No text field or search field (`check-no-free-text.sh`).
+  - Free tier.
+  - en and de; VoiceOver; Dynamic Type. Mac: the `ios` job.
+
+### M7-T28 Human: deploy part 2 to dev and check it on a device
+- status: blocked (waits for T25, T27)
+- owner: human
+- needs: human.
+  - Approve the dev deploy containing T25.
+  - On the phone, add a bag without a barcode by country, roaster and coffee. Check the prefill, the image or its absence, the credits, and a second account picking the same coffee.
+  - Expected cost: cents.
+- depends: M7-T18, M7-T25, M7-T27
+- acceptance:
+  - The owner reports the checks; fix tasks for failures.
+
+### M7-T29 Contract: "roaster says" and roaster rankings (paid)
+- status: todo
+- owner: contract-keeper
+- depends: M7-T20, M4-T3
+- implements: ADR 0053 point 8; ADR 0046
+- acceptance:
+  - `GET /beans/{bean_id}/roaster_notes` (paid): `flavour_categories` (ids), `roast_level`, `process`, `coffeedb_url`. 404 when the bean has no catalogue coffee; 403 `entitlement_required` for free and expired users. No number of any kind.
+  - `GET /rankings` gains the `roaster_id` and `roaster_country_id` filters (server ids only; one filter per request, as now).
+  - `GET /rankings/roasters`: optional `country_id` (the server id of `GET /roaster_countries`, never an ISO code); items `roaster_id` and `overall` in rank order; paged; `status` `ok` or `not_available`.
+  - `findAggregateCounters`, the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
+
+### M7-T30 Backend: "roaster says" route (paid)
+- status: todo
+- owner: backend-engineer
+- depends: M7-T29, M7-T21, M4-T8
+- implements: ADR 0053 point 8
+- acceptance:
+  - The route calls `requirePaid` (403 for free and expired, 200 for trial and subscribed, tested with a fixed clock).
+  - It reads the bean's catalogue coffee and returns the mapped ids. It never reads an aggregate and is never read by the rebuild (structural test).
+
+### M7-T31 Backend: nightly rebuild with roaster aggregates and ranking facets
+- status: todo
+- owner: backend-engineer
+- depends: M7-T29, M7-T13, M4-T13
+- implements: ADR 0053 point 8; ADR 0035
+- acceptance:
+  - The rebuild groups counted cups by the bean `META`'s `roaster_link`, operator or catalogue sources only. `roaster_link` carries our `roaster_id` and the roaster's server `country_id`, written by T12 and T23; both are our ids, not CoffeeDB data.
+  - It writes `ROASTER#<id>` / `AGG#ALL` (the same item shape as a bean's) and the ranking facets `roaster` (a roaster's beans), `roaster_country` keyed by the server `country_id` (beans of roasters in a country) and `roasters` (best-rated roasters, optionally per country id).
+  - Five distinct raters per item and per facet.
+  - It never reads a `CDB#` item (structural test). Hiding a roaster whose `CDB#` item is gone (after a purge) is the read route's job (T32).
+  - The oracle fixture and property tests of M3-T6 are extended. The run time on the M3-T10 load fixture is noted.
+  - Stands alone (aggregate store shape). docs/05 updated.
+
+### M7-T32 Backend: roaster ranking routes (paid)
+- status: todo
+- owner: backend-engineer
+- depends: M7-T31, M4-T12
+- implements: ADR 0053 point 8
+- acceptance:
+  - The new filters and `GET /rankings/roasters` read through `readAggregate` and the ranking items only. A roaster whose `CDB#` roaster item is gone (purged) is left out of the page.
+  - Paid only (403 for free and expired).
+  - Tests at 4 and 5 raters per facet; a stale list is `not_available`.
+
+### M7-T33 Infra: paid routes and the nightly write to ROASTER#
+- status: todo
+- owner: infra-engineer
+- depends: M7-T30, M7-T32, M4-T17
+- implements: ADR 0053 point 8
+- acceptance:
+  - Routes wired.
+  - `NIGHTLY_WRITE_PARTITIONS` gains `ROASTER#*` (a test pins the list).
+  - `cdk synth` and template tests pass. Not deployed.
+
+### M7-T34 iOS: "Roaster says" beside the community numbers (paid)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T30, M4-T23
+- implements: ADR 0053 point 8; ADR 0034 point 2 style
+- acceptance:
+  - On the bag screen and the bean page, entitled users see a "Roaster says" card (flavour category labels from the vocabulary, roast level swatch, process, credit) beside the community numbers, never inside them and never merged into a marker.
+  - Free and expired users see nothing there (no teaser text beyond the existing paywall entry).
+  - Session-only cache.
+  - Tests of the display model for the four entitlement states. Mac: the `ios` job.
+
+### M7-T35 iOS: Explore, best-rated roasters and filters by roaster or country (paid)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T32, M4-T25
+- implements: ADR 0053 point 8; docs/04 F4
+- acceptance:
+  - Explore gains "Roasters": the best-rated roasters (optionally per country, from the `GET /roaster_countries` pick list; requests carry the server `country_id` only), a roaster's beans ranked, and the rankings filter "roaster".
+  - The five-rater rule as the server returns it; no number computed on the device.
+  - Free and expired users see the locked state.
+  - VoiceOver ("Rank 1, <roaster>, overall 8.4"). Mac: the `ios` job.
+
+### M7-T36 Human: deploy part 3 to dev and check it on a device
+- status: blocked (waits for T33, T34, T35, M4-T31)
+- owner: human
+- needs: human.
+  - Approve the dev deploy containing T33.
+  - After the next nightly run, check "Roaster says" and the roaster rankings with a sandbox or trial account, and their absence for a free account.
+  - Expected cost: cents.
+- depends: M7-T33, M7-T34, M7-T35, M4-T31
+- acceptance:
+  - The owner's report; fix tasks.
+
+### M7-T37 Script: fetch the English reference descriptions (varieties and processes)
+- status: todo
+- owner: backend-engineer
+- needs: human, to run it only. The script needs a CoffeeDB key from the environment (the owner's, or the lead's with the owner's OK); the key never enters the repo or a log.
+- depends: M7-T5, M7-T19
+- implements: ADR 0053 point 9 (owner decision of 2026-12-01: bundled, translated once at development time)
+- acceptance:
+  - `scripts/coffeedb-reference/fetch.mjs`:
+    - reads `/v1/varieties` and `/v1/processing-methods` with the T5 client rules (fixed origin, deadline, no redirects);
+    - maps each id to our variety or process id through `contracts/mappings/coffeedb/v1`;
+    - writes the English texts with their sha256 to a path outside the repository (the input of T38). An unmapped id is listed and skipped.
+  - `--check <file>` compares the current English texts with the hashes in `contracts/reference/descriptions.v<N>.json` and prints the changed, added and removed ids (the lead runs it monthly; a change means a new file version).
+  - Tests with a fake fetch; no CoffeeDB text is committed by this task.
+
+### M7-T38 Translate the reference descriptions into German and bundle them
+- status: todo (owner, 2026-12-01, about 19:00: committed encrypted, ADR 0053 point 9b; question 11 on #242 is a courtesy and does not block)
+- owner: a general agent (translation), with contract-keeper for the file's schema and tests
+- depends: M7-T37, M7-T66, M7-T67
+- implements: ADR 0053 points 9 and 9b; ADR 0034 and ADR 0050 (reference data)
+- acceptance:
+  - The plaintext `contracts/reference/descriptions.v1.json` (`kind`, `format_version` 1, `vocabulary_version` 5, `source: coffeedb`, the credit "Data by coffeeDB"; per variety id and per process id the English source, the German text and the sha256 of the English source; only ids of the mapping) is made and reviewed locally and is **never committed**. Only these are committed:
+    - `descriptions.v1.json.age`, encrypted to the public recipient of T66;
+    - `descriptions.v1.json.sha256` (the plaintext's hash);
+    - `descriptions.v1.sha256.json` (ids and English-source hashes, for T37's `--check`).
+    - The English source text of the 195 descriptions is never in the repository in plaintext. T67's guard passes.
+  - Review evidence in the PR body: the plaintext sha256, the reviewer agent, its findings and the schema test's result on the plaintext.
+  - The app works without the decrypted file (T39: a card without descriptions).
+  - Every description has a German text. Terms are consistent with the labels in `contracts/i18n/de.json` (for example the process and variety names), and German coffee terms are used (Aufbereitung, gewaschen, Naturaufbereitung, Röstgrad, and so on).
+  - A second agent reviews the German and records the review in the PR. The translation is done once, at development time: no Amazon Translate and no runtime translation.
+  - A schema and a test (`scripts/reference-descriptions.test.mjs` or in `contracts/test/`) that runs on the plaintext when present (locally, and in the decrypting jobs) and skips with a notice when not: every id exists in vocabulary v5; both texts are non-empty; no markup; the credit is present.
+  - Licence note in the PR: CoffeeDB's terms do not mention translations; the owner's reported approval covers "more information about bean and roasting characteristics" (ADR 0053 Context); the credit is kept.
+  - Stands alone (contract data).
+
+### M7-T39 iOS: descriptions on the reference card (free)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T38, M7-T69
+- implements: ADR 0053 points 9 and 9b; ADR 0050
+- acceptance:
+  - The app bundles the decrypted `descriptions.v1.json` only when it exists: a script build phase copies it (T69), never a file reference, so builds without the key still pass. Decoding is defensive, as for `taste.v1.json`: a broken or newer file shows nothing.
+  - The reference card shows the bag's variety and process descriptions (the effective attributes of ADR 0052): German for a German locale, English otherwise where the file has it, with "Data by coffeeDB". A missing file, or a missing language for the locale, shows the card without descriptions (tests for both).
+  - No route and no network: it works offline.
+  - Free tier. Mac: the `ios` job.
+
+### M7-T40 Contract: vocabulary v6 draft from CoffeeDB frequencies
+- status: todo
+- owner: contract-keeper
+- depends: M7-T21
+- implements: ADR 0053 point 9; `contracts/README.md` "Publishing a version"
+- acceptance:
+  - From the unmapped counts of the dev import (T21's run log, or a local dry-run report), a draft `vocabulary/v6/` (status `draft`; v1 to v5 untouched) proposes:
+    - a decaf attribute (a list, for example `caffeine`: `regular`, `decaf`, `unknown`);
+    - the process and variety ids that cover the most unmapped lots;
+    - labels in en and de.
+  - A `CHANGELOG.md` entry with the counts behind each id. A draft `mappings/coffeedb/v2/` naming version 6.
+  - Not published. No API change yet.
+
+### M7-T41 Human: approve vocabulary v6
+- status: blocked (waits for T40)
+- owner: human
+- needs: human. The owner reviews the draft lists and labels and approves them or asks for changes. No cost.
+- depends: M7-T40
+- acceptance:
+  - The owner's approval is recorded on the issue and in the CHANGELOG.
+
+### M7-T42 Contract: publish v6 and follow it in the API
+- status: blocked (waits for T41)
+- owner: contract-keeper
+- depends: M7-T41
+- implements: `contracts/README.md` "Publishing a version"
+- acceptance:
+  - v6 published and locked. `VocabularyVersion.maximum: 6`. `BeanAttributes` gains the decaf field if approved. Enums extended. Mapping v2 published.
+  - The backend regenerates and accepts 1 to 6.
+  - Deploy order note: backend before app.
+  - Stands alone (contract).
+
+### M7-T43 iOS: bundle v6 and the new pickers
+- status: blocked (waits for T42)
+- owner: ios-engineer
+- depends: M7-T42
+- implements: ADR 0053 point 9
+- acceptance:
+  - The app bundles v6.
+  - The describe and confirm screens and the bag override (ADR 0052) offer the new ids and the decaf picker.
+  - The reference card handles the new ids (no group: nothing shown).
+  - Mac: the `ios` job.
+
+### M7-T44 Backend: city coordinates from a bundled GeoNames table
+- status: todo
+- owner: backend-engineer
+- depends: M7-T6
+- implements: ADR 0053, location decision (b)
+- acceptance:
+  - The lead first records in the PR the GeoNames licence text (CC BY 4.0) and the file used (`cities500` or `cities1000`), as checked on geonames.org.
+  - `scripts/geonames/convert.mjs <dump>` writes a compact table: name, ASCII name, alternate names in the Latin script, country code, latitude and longitude rounded to 0.01. Only the countries that have roasters, so the table stays small. The GeoNames dump itself is never committed (it stays outside the repository, like the CQI and recipe sources).
+  - The converted table lives at `backend/data/geonames-cities.v1.json` with a header naming the source file, its download date and the licence. It is bundled into the import Lambda only (not the API Lambda, not the app). A test checks its shape and that it holds no other field.
+  - The GeoNames credit ("Contains data from GeoNames, CC BY 4.0", linked) is shown on the Settings "Data sources" row of T17 (its placeholder is switched on here or in the iOS task that ships the location list, T49).
+  - The import matches each roaster's city plus `country_code` (normalised, alternate names) and stores the rounded coordinate on the roaster item, with `coordinate_source: geonames`.
+  - Misses are counted in the run log, and a dry-run report lists the match rate for DE, AT and CH.
+  - Tests: Nürnberg and Nuremberg, a district, an ambiguous name within one country (the most populous wins), a miss.
+
+### M7-T45 Backend: Nominatim fallback for unmatched cities (flag off)
+- status: todo
+- owner: backend-engineer
+- depends: M7-T44
+- implements: ADR 0053, location decision (b2)
+- acceptance:
+  - Behind the stage setting `nominatimFallbackEnabled` (default false).
+  - For a city GeoNames did not match, the import calls the public Nominatim search once:
+    - at most 1 request a second, a few dozen per run at most;
+    - a User-Agent that identifies the application with the operator contact from configuration;
+    - city plus country only; no user data.
+    - The result is cached on the roaster item with `coordinate_source: nominatim` and asked again only when the city changes.
+  - The PR records the reading of the OSMF Geocoding Guideline and the Nominatim usage policy. Turning the flag on in a stage is a deploy (human), and only after that record says stored results are acceptable (ADR 0053 open item 5; share-alike UNVERIFIED until then).
+  - Tests with a fake server: rate limit, caching, a miss, a 429.
+
+### M7-T46 Contract: the roaster index route (free, no parameters)
+- status: todo
+- owner: contract-keeper
+- depends: M7-T3
+- implements: ADR 0053, location decision (d), point 11 (highlight flag); ADR 0045
+- acceptance:
+  - `GET /roasters/index` takes no query or path parameter. A test fails if a parameter is ever added, so no position can be sent.
+  - Each item: `roaster_id`, `name` and `city` (`coffeedb` text), `country_id` (server id) and a read-only `country_code` (response only), `lat_e2` and `lon_e2` (integers, hundredths of a degree, bounded, optional when unmatched), `has_offers` (boolean).
+  - The contract lint and `scripts/check-no-free-text.sh` pass. Free. Stands alone (contract).
+
+### M7-T47 Backend: roaster index route
+- status: todo
+- owner: backend-engineer
+- depends: M7-T44, M7-T46
+- implements: ADR 0053, location decision (d)
+- acceptance:
+  - Served from precomputed index items written by the import (at most a few item reads), with a cache header of one day.
+  - `has_offers` is true when the roaster has an available, not archived lot.
+  - Tests: the shape, an unmatched roaster with no coordinates.
+
+### M7-T48 Infra: the index route
+- status: todo
+- owner: infra-engineer
+- depends: M7-T47
+- implements: ADR 0053
+- acceptance:
+  - The route is wired with the app authorizer.
+  - Template tests and `cdk synth` pass. Not deployed.
+
+### M7-T49 iOS: "Roasters near you" by city distance (free)
+- status: blocked (CoffeeDB's answer to question 4 on #242, the offline roaster index on devices)
+- owner: ios-engineer
+- needs: human. CoffeeDB allows the roaster index on devices (T2, question 4).
+- depends: M7-T48, M7-T16, M7-T2
+- implements: ADR 0053, location decision; ADR 0045
+- acceptance:
+  - The app downloads the index (refreshed at most daily, kept in the app's caches, deleted by "Remove local data" and account deletion).
+  - It computes distances on the device from the one position the nearby search already uses, filters by the roaster radius setting (vocabulary v4), and always lists roasters in the user's own city.
+  - It shows "<city>, about N km" (whole kilometres; under 5 km "in or near <city>"), never a map pin.
+  - A tap opens the roaster view (T55) with "Find on the map", which runs the existing MapKit search for the name near the city.
+  - No request carries a position (a test over the API client calls).
+  - Free. Mac: the `ios` job.
+
+### M7-T50 Contract: roaster offers routes (free and paid)
+- status: todo
+- owner: contract-keeper
+- depends: M7-T20, M7-T46
+- implements: ADR 0053 point 11 (owner request of 2026-12-01, later); ADR 0046
+- acceptance:
+  - Free: `GET /roasters/{roaster_id}/offers`, paged. Each offer has:
+    - `catalogue_coffee_id`, `name` (`coffeedb` text), prefill `BeanAttributes` ids;
+    - optional `price` (a decimal 0.01 to 10,000, no `multipleOf`), `currency` (`^[A-Z]{3}$`) and `price_as_of` (date), always together or none;
+    - `product_url` (response-only `coffeedb` text, the roaster's own link);
+    - `coffeedb_url`.
+  - `Bean.roaster` and `GET /roasters/{roaster_id}` (a new read of one roaster for the roaster view) carry `has_offers`.
+  - Descriptions (ADR 0053 point 9a): `GET /roasters/{roaster_id}` and each offer carry an optional `description` object: `source_text` (the roaster's own text), optional `german_text`, and, with it, `translation` (`x-api-enum`: `reviewed` for Claude's reviewed roaster translations, `machine` for Amazon Translate's lot translations). Both texts are response-only `coffeedb` text with a `maxLength` set here; the lint's per-source limit is raised for these two fields only, with a test.
+  - Paid: `GET /roasters/{roaster_id}/offers/community`, paged with the same order. Per offer, `catalogue_coffee_id` and, when a bean exists and has 5 or more raters, `overall` and `raters`; otherwise a per-item `status` `not_enough_ratings`. 403 `entitlement_required` for free and expired users.
+  - Only server ids in requests. The contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
+
+### M7-T51 Backend: offer fields in the coffee import
+- status: todo
+- owner: backend-engineer
+- depends: M7-T21, M7-T50
+- implements: ADR 0053 points 3 and 11
+- acceptance:
+  - For available, not archived lots only, the import stores price, currency, `product_url` and our fetch date.
+  - It drops the price (keeping the link) when the currency is missing, the price is 0, or the price is outside a plausible range per currency. That table is a constant in backend code (`backend/src/coffeedb/`), tested; it is not vocabulary and not a contract file, and it stays out of `contracts/`.
+  - It clears the fields when a lot becomes unavailable or archived.
+  - `product_url` is stored unchanged, never rewritten; a test that no code path alters it (no affiliate or tracking parameters).
+
+### M7-T52 Backend: free offers route and the roaster read
+- status: todo
+- owner: backend-engineer
+- depends: M7-T51
+- implements: ADR 0053 point 11
+- acceptance:
+  - `GET /roasters/{roaster_id}` and `/offers` are served from `CDB#` items; free for every signed-in user.
+  - A price fetched more than 7 days ago is omitted (the link stays). Tested with an injected clock.
+  - No aggregate is read by these routes (structural test).
+
+### M7-T53 Backend: paid offers with community scores
+- status: todo
+- owner: backend-engineer
+- depends: M7-T52, M4-T11
+- implements: ADR 0053 point 11; ADR 0046 points 5 and 6; invariant 4
+- acceptance:
+  - `requirePaid` first (403 for free and expired).
+  - For each offer of the page, the bean is found by the catalogue-coffee pointer (T23) and its overall is read through `readAggregate` only. At 4 raters: `not_enough_ratings` and no number; at 5: `overall` and `raters`. Tests at 4 and 5, stale, and no bean.
+  - Up to one aggregate read per offer (at most 100 a page); the cost line goes in the PR.
+
+### M7-T54 Infra: offers and roaster routes
+- status: todo
+- owner: infra-engineer
+- depends: M7-T52, M7-T53
+- implements: ADR 0053 point 11
+- acceptance:
+  - Routes wired.
+  - Template tests and `cdk synth` pass. Not deployed.
+
+### M7-T55 iOS: the roaster view with the CoffeeDB highlight and current offers (free)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T52, M7-T16, M7-T61
+- implements: ADR 0053 points 9a and 11
+- acceptance:
+  - A roaster view opens from a bean's roaster (T16) and, later, from the index (T49).
+  - Roaster and offer descriptions: the German text first for a German device locale, otherwise the roaster's own text. A `machine` translation is labelled "Machine-translated" and a `reviewed` one "Translated" (catalogue strings), the source text is one tap away, and "Data by coffeeDB" sits beside every description. All of it is shown with `Text(verbatim:)`.
+  - It shows: name, city, country, website, the CoffeeDB highlight (a badge or accent from the theme with the words "Data by coffeeDB" linked), and the current offers.
+  - Each offer shows its name and attributes, and the price with its currency and "as of <date>" when present, otherwise only "At the roaster's shop" opening `product_url` in Safari. Each offer carries its "Data by coffeeDB" credit.
+  - No price conversion and no affiliate link.
+  - Free tier for every user.
+  - en and de; VoiceOver reads "<coffee>, 18.60 euros, as of 30 November". Mac: the `ios` job.
+
+### M7-T56 iOS: community scores beside the offers (paid)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T55, M7-T53, M4-T18
+- implements: ADR 0053 point 11; ADR 0046
+- acceptance:
+  - For trial and subscribed users the roaster view reads the paid route and shows "rated 8.1 by 14 drinkers" beside each offer that has one, and "not enough ratings yet" otherwise.
+  - Free and expired users see only the offers (no score, and the existing paywall entry at most once per screen).
+  - The score is never merged with the roaster's data.
+  - Tests of the display model for the four entitlement states. Mac: the `ios` job.
+
+### M7-T57 iOS: highlight CoffeeDB roasters in the nearby section (free)
+- status: blocked (question 4 on #242, as T49)
+- owner: ios-engineer
+- needs: human. CoffeeDB allows the offline index (T2, question 4).
+- depends: M7-T49, M7-T55
+- implements: ADR 0053 point 11; ADR 0045 (results never stored or sent)
+- acceptance:
+  - The nearby roaster tiles of ADR 0045 are matched on the device against the downloaded index: normalised name (the ADR 0045 rule) plus the placemark's locality and country.
+  - A matched tile gets the CoffeeDB highlight (and an "offers" mark when `has_offers`) and opens the roaster view. Unmatched tiles are unchanged.
+  - Nothing about a MapKit result is stored or sent (a test over the API client calls and the store).
+  - VoiceOver says "known to coffeeDB". Mac: the `ios` job.
+
+### M7-T58 Human: deploy location and offers to dev and check them on a device
+- status: blocked (waits for T48, T54 and the tasks above)
+- owner: human
+- needs: human.
+  - Approve the dev deploy containing T48 and T54.
+  - On the phone, check "Roasters near you" (distances, the city wording, the MapKit step), the highlight, the offers with dated prices or links, and the paid scores with a trial account and their absence with a free one.
+  - If the GeoNames match rate for DE, AT and CH is below 90%, decide on the Nominatim flag (after the lead's OSMF record) or on Amazon Location (a cost decision).
+  - Expected cost: cents.
+- depends: M7-T48, M7-T49, M7-T54, M7-T55, M7-T56, M7-T57
+- acceptance:
+  - The owner's report; fix tasks.
+
+### M7-T59 Experiment: prefill after a barcode scan (idea D), measured, no app change
+- status: todo
+- owner: backend-engineer
+- depends: M7-T21, M7-T12
+- implements: ADR 0053 point 10
+- acceptance:
+  - A dry-run report (an operator-invoked mode of the import function or a script against a table export) matches the Open Food Facts product names of catalogue beans whose brand is linked against that roaster's imported coffees. It reports counts of high (0.75 or more), medium and low matches on the same scale CoffeeDB describes.
+  - Counts only, no names in the output.
+  - A short note in the PR proposes whether to build the prefill. Nothing in the app changes.
+
+### M7-T60 Later: Explore list of coffees on sale from German roasters (paid)
+- status: blocked (waits for T58; later, owner 2026-12-01: plan into tasks only then)
+- owner: planner
+- depends: M7-T58
+- implements: ADR 0053 point 10
+- acceptance:
+  - A plan (tasks in this milestone) for a cross-roaster list of current offers from roasters in DE in the paid Explore. Prices only with their date, or the `product_url` link only; no affiliate links; no currency conversion. It reuses the offer fields of T51.
+
+### M7-T61 Backend: import roaster and lot descriptions; Amazon Translate for lots only
+- status: todo
+- owner: backend-engineer
+- depends: M7-T6, M7-T21, M7-T50
+- implements: ADR 0053 point 9a (owner, 2026-12-01, about 18:40; the lot translation cost is approved)
+- acceptance:
+  - The import stores each roaster's and each enriched lot's description in its source language (cleaned like other `coffeedb` text, length-limited, never logged), with the sha256 of the source text.
+  - Roasters (no Amazon call ever, a test):
+    - the German text comes from the roaster file of T65, looked up by CoffeeDB roaster id and source hash. The file is committed only encrypted and decrypted into the import bundle by the deploy (T68, ADR 0053 point 9b);
+    - **a missing roaster file is a normal state.** No German roaster text is stored, roasters show their own text, and nothing fails. The tests cover the no-file case, so T61 and T55 work without T65;
+    - on a hash match it is stored with `translation: reviewed`;
+    - on a mismatch (the roaster changed its text) the German text is marked stale and not served, so the app shows the roaster's own text;
+    - the run log counts stale and missing roaster translations.
+  - Lots, the Amazon Translate step:
+    - calls Amazon Translate `TranslateText` (AWS SDK, eu-central-1, target `de`) only for a text that is new or whose hash changed;
+    - skips text that is already German (the roaster's country is DE, AT or CH, or a simple language check) and empty text;
+    - stores `german_text`, `translation: machine` and the hash it was made from beside the source.
+    - It is idempotent: a second run on unchanged data makes no call (test).
+  - Caps: a per-run character cap and a monthly character cap (stage configuration). The monthly count is kept in `CDB#STATE`. At a cap the run stops translating, logs a fixed status and leaves the texts untranslated (shown in the source language). Tests at each cap and across the month boundary.
+  - The run log gains `characters_translated`, `texts_translated` and `texts_skipped` (counts only).
+  - It changes stored item shapes (the `CDB#STATE` monthly counter, the new description fields), so it is reviewed together with its docs/05 Data model update and is its own PR (not batched with T62).
+  - Lot text is not personal data. The PR notes that AWS may use Translate content to improve the service unless the owner sets an AWS Organizations AI opt-out policy, which is an account-level owner setting, not this repository's (invariant 9).
+  - Tasting notes are not translated (they map to categories).
+  - Tests with a fake translator client; no real call.
+  - docs/05 Data model updated.
+
+### M7-T62 Infra: Translate permission for the import role; cost line
+- status: todo
+- owner: infra-engineer
+- depends: M7-T61, M7-T9
+- implements: ADR 0053 point 9a; CLAUDE.md invariants 5 and 6
+- acceptance:
+  - The import Lambda's role (only that role) gets `translate:TranslateText` on resource `*`, because the action supports no resource-level ARN. The policy's comment says why. It has the condition `aws:RequestedRegion` = `eu-central-1`.
+  - Template tests: no other role has any `translate:` action; the statement has the region condition; no fixed-fee resource is added.
+  - The caps of T61 are stage settings with defaults in `infra/src/config.ts`.
+  - docs/06 gains the Amazon Translate line for lot descriptions only (owner-approved; one-off about USD 9 for the EUR enriched lots to about USD 27 for all enriched lots, then about USD 1 a month expected; roaster descriptions cost nothing, Claude translates them, T65; price about USD 15 per million characters UNVERIFIED; the free allowance on the shared account unknown) and notes that AWS Budgets (docs/06: alerts at 10, 25 and 50 USD; M5 scope; only a naming guard exists in `infra/src/guards.ts`) should include it when M5 builds them.
+  - Nothing is deployed (the owner's deploys stay gated).
+
+### M7-T63 iOS: roasters within 100 km shown first and highlighted, with their offers (free)
+- status: blocked (only on question 4 on #242, the offline index, like T49 and T57; no owner product decision is needed)
+- owner: ios-engineer
+- depends: M7-T49, M7-T55, M7-T57
+- implements: ADR 0053 point 10 (the 100 km commitment to CoffeeDB, "presented", owner clarification of 2026-12-01 at about 18:50); ADR 0045
+- acceptance:
+  - Roasters known to CoffeeDB within 100 km of the user (city-level distance) are shown first and highlighted, with "Data by coffeeDB" and their offers (T55), in the nearby section and the roaster list.
+  - The distance is computed on the device from the downloaded roaster index and one device position, only while the app is open. It uses the existing "when in use" permission of the nearby feature: no push or local notification, no background location, no region monitoring, no new permission or App Privacy answer. No request carries a position (a test over the API client calls).
+  - The 100 km radius is a constant in `ios/Cupmark/Nearby/NearbyRules.swift`. A unit test pins it to the meters of the 100 km entry of vocabulary v4's `roaster_radii`.
+  - Text (en, de) says the distance is to the roaster's city. Free tier. Mac: the `ios` job.
+
+### M7-T64 Affiliate links on CoffeeDB offers
+- status: blocked (owner: written affiliate terms with CoffeeDB)
+- owner: human first, then planner
+- needs: human. The owner reports CoffeeDB granted an affiliate system in principle, with the commission and the terms to be negotiated. Needed: the written agreement attached to #242 (commission, which links, tracking parameters allowed, disclosure). docs/03 lists affiliate links as out of scope for version 1, so the owner changes that line. Until then no affiliate link or tracking parameter is put on any CoffeeDB coffee link, and `product_url` stays unchanged (T51's test).
+- depends: M7-T2, M7-T55
+- implements: ADR 0053 point 10
+- acceptance:
+  - The written terms are on #242 and quoted in ADR 0053 (an addendum), and docs/03 is changed by the owner. Then the planner plans the tasks: the link format, the disclosure in the app, the counters (ADR 0043 placements) and the privacy text.
+
+### M7-T65 Translate the roaster descriptions into German (reviewed data file)
+- status: todo (owner, 2026-12-01, about 19:00: committed encrypted, ADR 0053 point 9b; question 11 is a courtesy)
+- owner: a general agent (translation), with a second agent reviewing; backend-engineer for the file's schema and test
+- needs: human, only to fetch the English texts with a CoffeeDB key (as T37).
+- depends: M7-T6, M7-T37, M7-T66, M7-T67, M7-T68
+- implements: ADR 0053 points 9a and 9b (owner, 2026-12-01: stable texts are translated by Claude as reviewed, versioned data files, committed encrypted)
+- acceptance:
+  - The T37 script gains a roaster mode. It writes the CoffeeDB roaster id, the English description and its sha256 to a path outside the repository.
+  - The translator writes `roaster-descriptions.de.v1.json`: per CoffeeDB roaster id, the sha256 of the English source and the German text. The English text is never committed.
+  - A second agent reviews the German in plaintext, before encryption (coffee terms, consistency with `contracts/i18n/de.json`, nothing added or dropped). The PR body records the plaintext sha256, the reviewer and the findings.
+  - A schema and a test that run on the plaintext when present and skip otherwise: every entry has a 64-hex hash and non-empty German text with no markup.
+  - The repository is public (a recorded fact, checked 2026-12-01). Only these are committed:
+    - `backend/data/roaster-descriptions.de.v1.json.age` (encrypted to T66's public recipient);
+    - its `.sha256` (the plaintext's hash).
+    - The plaintext path is git-ignored, and T67's guard passes.
+  - T68 decrypts the file in the deploy and bundles it into the import Lambda only.
+  - The import (T61) still treats a missing file as normal.
+  - The stale rule (ADR 0053 point 9a) is applied by T61. A periodic translation PR (monthly, or when the run log's stale count passes 25) makes the next encrypted version (`v2`, and on).
+
+### M7-T66 Human: create the age key pair for the encrypted data files
+- status: blocked (owner action)
+- owner: human
+- needs: human.
+  - Create one `age` key pair (`age-keygen`) on the owner's machine.
+  - Give the lead only the public key (`age1...`). The lead commits it as `scripts/encrypted-data/recipient.txt`.
+  - Store the private key as the GitHub Actions environment secret `CUPMARK_DATA_AGE_KEY` in `dev` and in `prod`, and as an Xcode Cloud workflow environment variable of the same name, marked secret.
+  - Keep a backup in the password manager. Never put the private key in the repository, a chat, an issue or a log.
+  - Losing it is cheap: re-encrypt the translations to a new key.
+  - Rotation means re-encrypting; old versions in git history stay readable with the old key (ADR 0053 point 9b).
+  - No cost.
+- depends: M7-T1
+- acceptance:
+  - The public key is on the issue (or in a PR). The owner reports that the three secrets exist (names only).
+
+### M7-T67 Guard: no plaintext CoffeeDB-derived text in the repository
+- status: todo
+- owner: infra-engineer
+- depends: M7-T1
+- implements: ADR 0053 point 9b; CLAUDE.md invariant 8
+- acceptance:
+  - `.gitignore` lists the plaintext paths: `contracts/reference/descriptions.v*.json`, `backend/data/roaster-descriptions.de.v*.json`, and the decrypted outputs.
+  - `scripts/check-encrypted-data.mjs` runs in CI (`ci.yml`). It fails if:
+    - a plaintext file of those names is tracked;
+    - a `*.age` file lacks the age header (`age-encryption.org/v1`);
+    - a `*.age` file has no `.sha256` beside it;
+    - `scripts/encrypted-data/recipient.txt` is not a single valid `age1` recipient;
+    - any file holds something that looks like an age private key (`AGE-SECRET-KEY-`).
+  - A node test builds a temporary tree for each case.
+  - `scripts/encrypted-data/encrypt.sh <plaintext>` encrypts to the committed recipient and writes the `.sha256`. It needs no secret.
+
+### M7-T68 CI: decrypt in the deploy workflow before the backend bundle
+- status: todo
+- owner: infra-engineer
+- depends: M7-T67
+- implements: ADR 0053 point 9b
+- acceptance:
+  - In `.github/workflows/deploy.yml`, the dev and prod jobs get a step before "Build backend bundles" that runs `scripts/encrypted-data/decrypt.sh`:
+    - it installs `age` from a pinned release checked against its sha256;
+    - it decrypts every `backend/data/*.age` with `CUPMARK_DATA_AGE_KEY`, from the job's environment;
+    - it checks each plaintext against its `.sha256`.
+  - `backend/scripts/build.ts` copies the decrypted `backend/data/roaster-descriptions.de.v*.json` into the `coffeedb-import` bundle only. A test checks that no other bundle gets it.
+  - Rules:
+    - no `.age` files: nothing happens;
+    - in the deploy jobs, `.age` files with a missing secret, a failed decryption or a hash mismatch fail the job loudly before anything is built or deployed;
+    - `ci.yml` never decrypts, and the backend tests pass without the plaintext.
+  - A script test uses a throwaway key pair made in the test (never committed): the success path, the wrong key, a tampered file, the missing secret.
+  - The secret is never echoed (`::add-mask::`); third-party actions stay pinned.
+  - Nothing is deployed by this task.
+
+### M7-T69 CI: decrypt in the Xcode Cloud build; copy the file into the app only if present
+- status: todo
+- owner: infra-engineer (with ios-engineer for the build phase)
+- depends: M7-T67
+- implements: ADR 0053 point 9b; ADR 0036 (Xcode Cloud is the TestFlight route)
+- acceptance:
+  - `ios/ci_scripts/ci_post_clone.sh`, which Xcode Cloud runs from the `ci_scripts` folder next to `ios/Cupmark.xcodeproj`:
+    - installs `age` (pinned release, checked against its sha256);
+    - decrypts `contracts/reference/descriptions.v1.json.age` with `CUPMARK_DATA_AGE_KEY` and checks the `.sha256`;
+    - fails the build loudly on a missing secret, a decryption failure or a mismatch when the `.age` file exists.
+  - The app target has a script build phase that copies the decrypted `descriptions.v1.json` into the bundle only if it exists. No Xcode file reference to it, so the GitHub `ios` job, forks and Dependabot builds pass without the key.
+  - Tests: the script on Linux with a throwaway key; a unit test that the app works without the file (T39).
+  - `needs-mac-verification` until a macOS run passes. The first Xcode Cloud build with the secret is checked by the owner (the next TestFlight build).
+
+### M7 Proposed additions (not in the queue; the owner or lead decides)
+- **PNG image copies:** a metadata-stripping PNG rewriter, so catalogue coffees with PNG images get one (ADR 0053 point 7).
+- **An admin "hide roaster" write** for a roaster's takedown request (CoffeeDB terms: take it down when asked).
+- **Roaster logos:** not imported; they belong to the roasters and need CoffeeDB's and the roasters' terms.
 
 ## Later ideas (not planned, not scheduled)
 
