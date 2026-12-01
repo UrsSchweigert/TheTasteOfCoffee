@@ -35,6 +35,7 @@ const PHOTO_REJECTED = '01JDR0000000000000000000B3';
 const PHOTO_PENDING = '01JDR0000000000000000000B4';
 const PHOTO_BOB = '01JDR0000000000000000000B5';
 const PROFILE = { locale: 'en', consent: { contribute_to_aggregates: true } } as const;
+const SUBSCRIPTION = { product_id: 'explore_annual', expires_at: '2027-11-25T12:00:00.000Z', source: 'apple_transaction', environment: 'production' } as const;
 const EAN13 = '4006381333931';
 
 function bean(beanId: string, status: BeanRecord['status']): BeanRecord {
@@ -129,6 +130,8 @@ function world(options: { config?: Partial<Record<keyof AccountDeletionConfig, n
 /** Alice with a bit of everything: profile, shelf, brew, recipe, label photos of three bean states, a pending upload, counters. */
 async function populate(w: World): Promise<void> {
   expect((await w.call('PUT', '/profile', { json: PROFILE })).status).toBe(200);
+  // An active subscription on the profile item (M4-T8): account deletion must remove it with the item.
+  w.store.profileMeta.set(userPk(ALICE), { ...w.store.profileMeta.get(userPk(ALICE)), subscription: SUBSCRIPTION });
   const shelf = ShelfEntrySchema.parse((await w.call('POST', '/shelf', { json: shelfBody() })).body);
   expect((await w.call('POST', '/brews', { json: brewBody(shelf.shelf_entry_id) })).status).toBe(201);
   expect((await w.call('POST', '/recipes', { json: recipeBody() })).status).toBe(201);
@@ -173,10 +176,12 @@ describe('GET and PUT /profile', () => {
     const put = await h.call('PUT', '/profile', { json: PROFILE });
     expect(put.status).toBe(200);
     expect(ProfileSchema.parse(put.body)).toEqual(PROFILE);
-    expect((await h.call('GET', '/profile')).body).toEqual(PROFILE);
+    // GET adds the computed entitlement (M4-T8): the first write started the trial.
+    const got = await h.call('GET', '/profile');
+    expect(ProfileSchema.parse(got.body)).toMatchObject({ ...PROFILE, entitlement: { state: 'trial' } });
     const replaced = { locale: 'de', consent: { contribute_to_aggregates: false } };
     expect((await h.call('PUT', '/profile', { json: replaced })).body).toEqual(replaced);
-    expect((await h.call('GET', '/profile')).body).toEqual(replaced);
+    expect((await h.call('GET', '/profile')).body).toMatchObject(replaced);
   });
 
   it('is the caller’s own: Bob sees no profile of Alice’s, and his PUT changes only his', async () => {
@@ -184,7 +189,7 @@ describe('GET and PUT /profile', () => {
     await h.call('PUT', '/profile', { json: PROFILE });
     expect((await h.call('GET', '/profile', { sub: BOB_SUB })).status).toBe(404);
     await h.call('PUT', '/profile', { sub: BOB_SUB, json: { locale: 'de', consent: { contribute_to_aggregates: false } } });
-    expect((await h.call('GET', '/profile')).body).toEqual(PROFILE);
+    expect((await h.call('GET', '/profile')).body).toMatchObject(PROFILE);
   });
 
   it.each([
@@ -381,6 +386,9 @@ describe('DELETE /account', () => {
 
     // Nothing of Alice remains in the table.
     expect(w.store.partitionIsEmpty(ALICE)).toBe(true);
+    // The subscription fields went with the profile item (M4-T8).
+    expect(w.store.profileMeta.has(userPk(ALICE))).toBe(false);
+    expect(await w.store.getProfileRecord(ALICE)).toBeUndefined();
     expect((await w.call('GET', '/profile')).status).toBe(404);
     // Bean-side records: gone for the unverified and the rejected bean, kept for the verified bean (D10). Bob's kept.
     expect([...w.store.beanPhotos.keys()].sort()).toEqual([id(beanLabelPhotoKey(BEAN, PHOTO_BOB)), id(beanLabelPhotoKey(VERIFIED_BEAN, PHOTO_VERIFIED))].sort());

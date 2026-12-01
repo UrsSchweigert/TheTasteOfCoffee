@@ -129,7 +129,7 @@ The phone sends only the barcode and, later, the user's confirmation. The backen
 ## Subscriptions
 
 - Purchase runs through StoreKit 2. The app sends the signed transaction to the API.
-- The API function verifies Apple's signature and writes entitlement and expiry to the user profile.
+- The API function verifies Apple's signature and writes the subscription record (product, expiry with any grace period, revocation) to the user profile; the entitlement itself (`trial`, `subscribed`, `expired`, `free`) is computed on each read from that record and the account creation time, never stored (ADR 0046).
 - App Store Server Notifications (version 2) post renewals, expiries and refunds to a dedicated route. That route is unauthenticated but accepts only payloads with a valid Apple signature.
 - Paid endpoints read the entitlement from the profile on each call. No third-party subscription service is needed.
 

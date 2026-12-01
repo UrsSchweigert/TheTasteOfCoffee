@@ -44,6 +44,7 @@ export type ApiStore = Pick<
   | 'hasLabelPhoto'
   | 'completeLabelPhoto'
   | 'getProfile'
+  | 'getProfileRecord'
   | 'putProfile'
   | 'exportItems'
   | 'isAccountDeleted'

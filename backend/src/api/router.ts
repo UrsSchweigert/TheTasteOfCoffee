@@ -48,6 +48,7 @@
 import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
+import { computeEntitlement } from '../entitlement/entitlement.ts';
 import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
 import {
   AccountDeletedError,
@@ -103,8 +104,14 @@ export interface ApiDependencies {
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
   readonly accountDeletion?: AccountDeletionConfig;
   readonly log?: (entry: LogEntry) => void;
+  /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
+  readonly now?: () => Date;
   /** Wait before retry number `retry` (1, 2) of a write that raced; for tests. Default: 10 to 50 ms, then 20 to 100 ms. */
   readonly retryDelayMs?: (retry: number) => number;
+}
+
+function defaultNow(): Date {
+  return new Date();
 }
 
 /** A write that raced (WriteConflictError) is tried this many times in total. */
@@ -404,9 +411,11 @@ const accountRoutes: Route[] = [
     handle: async ({ event, user, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return run(async () => {
-        const profile = await deps.store.getProfile(user);
+        const record = await deps.store.getProfileRecord(user);
         // No profile before the first PUT: the app runs onboarding.
-        return profile === undefined ? empty(404) : json(200, profile);
+        if (record === undefined) return empty(404);
+        // The entitlement is computed here at the request's time, never stored (ADR 0046).
+        return json(200, { ...record.values, entitlement: computeEntitlement(record, (deps.now ?? defaultNow)()) });
       });
     },
   },

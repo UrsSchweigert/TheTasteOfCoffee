@@ -191,7 +191,8 @@ describe.skipIf(!local.reachable)('account deletion on DynamoDB Local', () => {
     expect((await call('GET', '/profile', { sub: CAROL_SUB })).status).toBe(404);
     const profile = { locale: 'en', consent: { contribute_to_aggregates: false } };
     expect((await call('PUT', '/profile', { sub: CAROL_SUB, json: profile })).body).toEqual(profile);
-    expect((await call('GET', '/profile', { sub: CAROL_SUB })).body).toEqual(profile);
+    // GET adds the computed entitlement (M4-T8): the first write started the trial.
+    expect((await call('GET', '/profile', { sub: CAROL_SUB })).body).toMatchObject({ ...profile, entitlement: { state: 'trial' } });
     const stored = await documentClient.send(new GetCommand({ TableName: tableName, Key: { pk: userPk(verifiedUserId(CAROL_SUB)), sk: 'PROFILE' }, ConsistentRead: true }));
     expect(stored.Item).toMatchObject({ type: 'PROFILE', values: profile });
   });
