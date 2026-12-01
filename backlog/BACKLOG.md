@@ -2445,6 +2445,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Retention: items past the retention are removed by the table's TTL; a test checks that every feedback item written has the TTL attribute and that the read paths ignore an item whose TTL has passed but which is not yet physically removed.
   - Docs: docs/05 and docs/04 list the new data and routes.
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
+  - Note (contract part landed, contract 0.16.0, branch task/m4-t43-feedback-contract): `x-csv-item-types` now ends with `feedback` and `x-csv-columns` with `created_at`, `topic`, `satisfaction`, `message`; `EXPORT_CSV_*` are regenerated and `rowsByType` in `backend/src/api/export.ts` has a placeholder `feedback: () => []` for T15 to fill (and the structural test of `test/repository/feedback.test.ts` now allows `api/export.ts` to name feedback). Rows sorted by ascending `created_at`; the app version is not exported. Quoting is stated in the `/export` description and contracts/README.md: only `message` is quoted for content: first character `=`, `+`, `-` or `@` gets a single quote `'` in front, then `"` is doubled, then the value is enclosed in double quotes; LF stays inside; rows end with CRLF; the exporter must also lift the "no value contains a quote, comma, CR or LF" assumption for that column only. The ORACLE in `backend/test/api/export.test.ts` already lists the four feedback columns.
 
 ### M4-T16 Backend: anonymous placement counters
 - status: done (backend tests only; unit and handler tests, no DynamoDB Local run)
@@ -2740,7 +2741,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
 
 ### M4-T43 Contract: Retry-After header on the feedback 429
-- status: todo
+- status: done (contract 0.16.0: `components.responses.FeedbackTooManyRequests` with the optional `Retry-After`, used by the `/feedback` 429 only)
 - owner: contract-keeper
 - depends: M4-T6
 - implements: ADR 0043; M4-T14 review
