@@ -1575,6 +1575,18 @@ Planning notes (planned 2026-11-25):
   - `ThemeSectionHeader`: the title's `layoutPriority` is the last modifier (a wrapper above it hid the priority from the stack, so the title got only half of the width and the rule beside it stayed wide) and the rule has `layoutPriority(-1)` in singleLine headers, so the rule gives way first. The three headers use `.title3`.
   - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
 
+### M2-T90 Title screen: Finished below the cup shots, two rows of cup shots, bigger bag labels
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- owner: ios-engineer
+- depends: M2-T88
+- implements: owner request of 2026-12-01 (title screen).
+- acceptance:
+  - Order: nearby strips, "Your bags", the cup shots section, then "Finished" (`shelf-finished-header`, collapsed by default, only while a bag is finished) at the bottom.
+  - The cup shots section shows at most two rows of tiles: a grid whose columns are what fit the row's width (4 columns, 8 tiles on a 393 pt phone at the default size), and at accessibility sizes at most two photo rows. More photos only through the gallery link; the empty note stays. `RecentPhotosModel.limit` is now 32 (the most any width needs); the view shows the first ones.
+  - The name on the shelf-scene bags is 12 pt (was 10), cap 16 pt (was 14), still scaled by Dynamic Type with the same shrink and line limits and colour (`HomeSceneLayout.bagNameSize`); the bag lists' rows are unchanged.
+  - Tests: `HomeRecentPhotosLayoutTests`, the bag name size test, the model's `limit` parameter; UI tests `testTheFinishedSectionIsBelowTheBrewShots`, `testWithManyPhotosTheTitleScreenShowsTwoRowsOfTilesAtMost`, `testAtTheLargestTextSizeAtMostTwoPhotoRowsShow` (fixture launch arguments `-CupmarkUITestFinishedBag`, `-CupmarkUITestManyPhotos`).
+  - Device check: the order; two rows at most with many photos, at the default and at the largest text size; the gallery link still opens the gallery; the bag labels are bigger and not clipped at the largest sizes; VoiceOver unchanged.
+
 ### M2-T76 More UI test merges
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
 - owner: ios-engineer

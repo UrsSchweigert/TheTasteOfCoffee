@@ -120,6 +120,17 @@ enum UITestKit {
         }
     }
 
+    /// Swipes up until the list moves no more (its end), at most `swipes` times (M2-T90). At the end of the
+    /// title screen the last rows are all in the window, which is what the order checks compare.
+    @MainActor
+    static func scrollToEnd(_ app: XCUIApplication, swipes: Int = 25) {
+        for _ in 0..<swipes {
+            if !swipeUpIfPossible(app) {
+                return
+            }
+        }
+    }
+
     /// Scrolls until `element` is hittable with its centre in `band` (a fraction of the window's
     /// height, so no bar and not the home indicator is over it) and returns whether it is
     /// hittable. It stops when swipes no longer move the element or the list (an element at the
