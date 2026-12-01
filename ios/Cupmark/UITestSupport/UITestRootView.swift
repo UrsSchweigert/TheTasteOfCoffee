@@ -45,6 +45,32 @@ struct UITestRootView: View {
     }
 }
 
+/// Hosts a screen of the add-a-bag flow and shows a marker once the flow saved a bag, which on the real shelf closes
+/// the flow (M2-T101). The UI test reads the marker (`ui-test-flow-saved`) and the screens that were shown before it.
+struct UITestAddFlowHost<Content: View>: View {
+    let content: (@escaping @MainActor (UUID) -> Void) -> Content
+    @State private var savedBag: UUID? = nil
+
+    init(@ViewBuilder content: @escaping (@escaping @MainActor (UUID) -> Void) -> Content) {
+        self.content = content
+    }
+
+    var body: some View {
+        content { id in
+            savedBag = id
+        }
+        .overlay(alignment: .bottom) {
+            if savedBag != nil {
+                Image(systemName: "checkmark.circle.fill")
+                    .padding(6)
+                    .background(.regularMaterial)
+                    .accessibilityLabel(Text(L10n.shelfEntrySave))
+                    .accessibilityIdentifier("ui-test-flow-saved")
+            }
+        }
+    }
+}
+
 /// Builds the screen of a UI-test launch from the fixtures (`UITestFixtures`), the stub API
 /// (`UITestAPI`) and the fake sign-in (`UITestAuth`). The screens are the app's own views with
 /// their own models:
@@ -156,13 +182,18 @@ final class UITestHarness {
         switch launch.screen {
         case .scannerFallback:
             // The app's scan flow. The simulator cannot scan, so the scanner shows its fallback.
-            NavigationStack {
-                ScanFlowView(client: client, vocabulary: vocabulary, language: language, shelf: shelf)
+            // The host marks the save of a bag, which closes the flow on the real shelf (M2-T101).
+            UITestAddFlowHost { onSaved in
+                NavigationStack {
+                    ScanFlowView(client: client, vocabulary: vocabulary, language: language, shelf: ShelfAddContext(store: seeded.store, onSaved: onSaved))
+                }
             }
         case .lookupResult:
             if let lookup {
-                NavigationStack {
-                    LookupScreen(model: lookup, vocabulary: vocabulary, language: language, onPickListEntry: {}, shelf: shelf)
+                UITestAddFlowHost { onSaved in
+                    NavigationStack {
+                        LookupScreen(model: lookup, vocabulary: vocabulary, language: language, onPickListEntry: {}, shelf: ShelfAddContext(store: seeded.store, onSaved: onSaved))
+                    }
                 }
             }
         case .beanEntry:

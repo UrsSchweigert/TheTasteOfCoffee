@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// F1 step 4 on screen (M2-T22): the pick lists for origin, species, process, variety and
-/// roast level, all optional, and Save. After the save it shows the catalogue bean.
+/// roast level, all optional, and Save ("Next" in the add flow). After the save it shows the catalogue bean, or with a
+/// shelf the one confirm screen of the bag (M2-T101).
 ///
 /// - Origin and variety are long lists: pushed `IndexedPickList`s with an A to Z index, the
 ///   origins grouped by country (ADR 0011). Species and process are short pushed lists.
@@ -58,7 +59,12 @@ struct BeanEntryScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if case .saved(let bean) = model.state {
+        if case .saved(let bean) = model.state, let shelf {
+            // With a shelf the saved bean leads straight to the one confirm screen of the add flow (M2-T101).
+            confirmBag(.add(bean), shelf: shelf)
+        } else if case .savedOffline(let beanID) = model.state, let shelf {
+            confirmBag(.addStored(beanID), shelf: shelf)
+        } else if case .saved(let bean) = model.state {
             BeanDetailView(
                 bean: bean,
                 vocabulary: vocabulary,
@@ -66,12 +72,7 @@ struct BeanEntryScreen: View {
                 loadImage: loadImage,
                 labelPhotos: model.labelPhotoUploads.map { LabelPhotoUploadSection(model: $0, availability: cameraAvailability) }
             )
-            .safeAreaInset(edge: .bottom) {
-                if let shelf {
-                    AddToShelfBar(bean: bean, context: shelf, vocabulary: vocabulary, language: language)
-                }
-            }
-        } else if case .savedOffline(let beanID) = model.state {
+        } else if case .savedOffline = model.state {
             // Saved on the device while offline (M2-T25): the outbox creates it later.
             ThemeMessageCard(icon: Theme.Art.iconClock, title: L10n.beanEntrySavedOfflineTitle) {
                 VStack(spacing: 8) {
@@ -82,16 +83,28 @@ struct BeanEntryScreen: View {
                 }
             }
             .accessibilityIdentifier("bean-entry-saved-offline")
-            .safeAreaInset(edge: .bottom) {
-                if let shelf {
-                    AddToShelfBar(storedBean: beanID, context: shelf, vocabulary: vocabulary, language: language)
-                }
-            }
         } else if model.state == .failed(.signInRequired) {
             SignInAgainView()
         } else {
             form
         }
+    }
+
+    /// The one confirm screen after the description (M2-T101): the bag screen for the saved bean, pushed in
+    /// place, whose one Save writes the bag and closes the flow.
+    private func confirmBag(_ mode: ShelfEntryEditorModel.Mode, shelf: ShelfAddContext) -> some View {
+        ShelfEntryEditorScreen(
+            store: shelf.store,
+            mode: mode,
+            vocabulary: vocabulary,
+            language: language,
+            isEmbedded: true,
+            onFinished: { localID in
+                if let localID {
+                    shelf.onSaved(localID)
+                }
+            }
+        )
     }
 
     private var form: some View {
@@ -209,7 +222,7 @@ struct BeanEntryScreen: View {
         switch model.state {
         case .saving: L10n.lookupSaving
         case .failed(.retryable), .failed(.photoNotSaved): L10n.lookupRetry
-        case .editing, .saved, .savedOffline, .failed(.rejected), .failed(.signInRequired), .failed(.noStore): L10n.beanEntrySave
+        case .editing, .saved, .savedOffline, .failed(.rejected), .failed(.signInRequired), .failed(.noStore): shelf == nil ? L10n.beanEntrySave : L10n.beanEntryNext
         }
     }
 

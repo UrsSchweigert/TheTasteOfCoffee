@@ -52,6 +52,9 @@ struct ShelfScreen: View {
     let language: VocabularyLanguage
     @State private var model: ShelfModel
     @State private var isScanning = false
+    /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
+    /// the announcement says so, and it clears itself once the effect is over.
+    @State private var addedBag: BagBurst?
     /// The shelf entry whose brew form is open (M2-T19).
     @State private var brewing: BrewRoute?
     /// The Open Food Facts hits of pending beans waiting for the user (M2-T25).
@@ -92,6 +95,31 @@ struct ShelfScreen: View {
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
         _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
+    }
+
+    /// After a bag was added (M2-T101): once the flow has closed, VoiceOver is told "Bag added, <name>" (the focus
+    /// moves to the tile in the carousel), then the effect's state is dropped when the particles are over.
+    private func finishAddedBagEffect() async {
+        guard let added = addedBag else {
+            return
+        }
+        // The scan flow's close animation, and the store's save has reached the scene.
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled else {
+            // Not announced twice when the task restarts (the shelf left and shown again).
+            if addedBag == added {
+                addedBag = nil
+            }
+            return
+        }
+        if let row = model.sceneRows.first(where: { $0.id == added.bagID }) {
+            let name = row.bean.title(vocabulary: vocabulary, language: language)
+            AccessibilityNotification.Announcement(L10n.homeBagAdded(name)).post()
+        }
+        try? await Task.sleep(for: .seconds(BagBurst.duration + 0.5))
+        if addedBag == added {
+            addedBag = nil
+        }
     }
 
     var body: some View {
@@ -167,7 +195,8 @@ struct ShelfScreen: View {
                     // A long press on a bag (M2-T85): the default bag, first in the order.
                     onMakeDefault: { id in _ = model.makeDefault(id) },
                     // The tile is a button; the entry route is registered at the stack root.
-                    onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) }
+                    onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
+                    burst: addedBag
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
@@ -332,8 +361,9 @@ struct ShelfScreen: View {
                     client: apiClient,
                     vocabulary: vocabulary,
                     language: language,
-                    shelf: ShelfAddContext(store: store, onSaved: { _ in
-                        // Back to the shelf, where the new entry is listed.
+                    shelf: ShelfAddContext(store: store, onSaved: { localID in
+                        // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
+                        addedBag = BagBurst.starting(for: localID)
                         isScanning = false
                     })
                 )
@@ -359,6 +389,9 @@ struct ShelfScreen: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             reloadHome()
+        }
+        .task(id: addedBag) {
+            await finishAddedBagEffect()
         }
         .onChange(of: cupShot.outcome) { _, outcome in
             if outcome == .saved {

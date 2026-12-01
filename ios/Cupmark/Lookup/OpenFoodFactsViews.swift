@@ -105,6 +105,10 @@ struct OptionalVocabularyPicker<Item: VocabularyItem>: View {
 
 /// F1 step 3: an Open Food Facts hit for confirmation. Confirm stores it as an unverified
 /// bean, with the optional picks; Reject leads to the pick-list entry.
+///
+/// With a `bag` (M2-T101) this is the one confirm screen of the add flow: below the picks and the reference
+/// it shows the bag's dates, size and price band, and the one button saves the bean and the bag together
+/// ("Add to Shelf"). Without one it is the plain confirmation.
 struct OpenFoodFactsConfirmView: View {
     let product: API.OpenFoodFactsProduct
     let isSaving: Bool
@@ -114,6 +118,8 @@ struct OpenFoodFactsConfirmView: View {
     let loadImage: CatalogueImageLoader
     let onConfirm: @MainActor () -> Void
     let onReject: @MainActor () -> Void
+    /// The bag being added on this screen; nil when the screen only confirms the bean.
+    var bag: ShelfEntryEditorModel? = nil
 
     var body: some View {
         Form {
@@ -125,6 +131,18 @@ struct OpenFoodFactsConfirmView: View {
             .surfaceRow()
             OpenFoodFactsSection(product: product, loadImage: loadImage)
             Section {
+                IndexedPickListRow(
+                    title: BeanAttributeField.origin.title,
+                    selection: $picks.origin,
+                    vocabulary: vocabulary,
+                    language: language,
+                    sections: { [vocabulary, language] in
+                        PickListSections.origins(locale: BeanEntryScreen.locale(for: language)) { origin in
+                            VocabularyLabels.label(for: origin, in: vocabulary, language: language)
+                        }
+                    }
+                )
+                .accessibilityIdentifier("lookup-origin")
                 OptionalVocabularyPicker(title: BeanAttributeField.species.title, selection: $picks.species, vocabulary: vocabulary, language: language)
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 // The roast level on the five swatches of the reference scale (M2-T97), next to the process.
@@ -139,6 +157,25 @@ struct OpenFoodFactsConfirmView: View {
             // A bag with no species gets the arabica reference, labelled as assumed; a species with no reference
             // gets one line saying so (M2-T97).
             TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true)
+            if let bag {
+                ShelfEntryDatesSection(model: bag, showsDaysSinceRoast: true)
+                    .disabled(isSaving)
+                ShelfEntryBagSection(model: bag, vocabulary: vocabulary, language: language, showsOfflineNote: false)
+                    .disabled(isSaving)
+                // A bag that could not be written after its bean was created: the draft stays, the reason shows.
+                if let failure = bag.failure {
+                    Section {
+                        Label {
+                            Text(ShelfEntryEditorScreen.message(for: failure))
+                        } icon: {
+                            ThemeGlyph(Theme.Art.iconWarning)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityIdentifier("shelf-entry-error")
+                    }
+                    .surfaceRow()
+                }
+            }
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {
@@ -151,9 +188,10 @@ struct OpenFoodFactsConfirmView: View {
             Button {
                 onConfirm()
             } label: {
-                ThemePillLabel(kind: .amber, title: isSaving ? L10n.lookupSaving : L10n.lookupConfirm, showsProgress: isSaving)
+                ThemePillLabel(kind: .amber, title: isSaving ? L10n.lookupSaving : (bag == nil ? L10n.lookupConfirm : L10n.shelfAdd), showsProgress: isSaving)
             }
             .buttonStyle(.titlePill(.amber))
+            .disabled(bag.map { !$0.canSave } ?? false)
             .accessibilityIdentifier("lookup-confirm")
             Button {
                 onReject()

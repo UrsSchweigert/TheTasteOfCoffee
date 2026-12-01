@@ -16,6 +16,10 @@ struct ShelfEntryEditorScreen: View {
     /// Called after a save with the entry's local id, and after a removal with nil, just
     /// before the screen dismisses itself.
     let onFinished: @MainActor (UUID?) -> Void
+    /// True where the screen is the one confirm screen of the add flow, pushed in place (M2-T101) and not
+    /// presented in a sheet: no "Cancel" (the back button leaves), and a save does not dismiss, because the
+    /// caller closes the flow itself in `onFinished`.
+    private let isEmbedded: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
     /// The brew form of this entry, while open (M2-T19).
@@ -28,6 +32,7 @@ struct ShelfEntryEditorScreen: View {
         mode: ShelfEntryEditorModel.Mode,
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
+        isEmbedded: Bool = false,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
@@ -37,6 +42,7 @@ struct ShelfEntryEditorScreen: View {
         self.vocabulary = vocabulary
         self.language = language
         self.onFinished = onFinished
+        self.isEmbedded = isEmbedded
     }
 
     var body: some View {
@@ -94,6 +100,9 @@ struct ShelfEntryEditorScreen: View {
                     }
                 }
             }
+            // The bean and its characteristics first, then what is known about it: the reference and the
+            // averages come below the bean (M2-T101, the layout half of M2-T96).
+            beanSection
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
                 CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies)
@@ -101,12 +110,12 @@ struct ShelfEntryEditorScreen: View {
                 // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language)
             }
-            beanSection
             if model.canSetFinished {
                 finishedSection
             }
-            datesSection
-            bagSection
+            // A stored bag shows the days since the roast in the card at the top (M2-T56b).
+            ShelfEntryDatesSection(model: model, showsDaysSinceRoast: brewRoute == nil)
+            ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
             // The order on the shelf (M2-T78): a current bag with another current bag to move past.
             if brewRoute != nil, model.shelfPlace.isOffered {
                 orderSection
@@ -145,7 +154,7 @@ struct ShelfEntryEditorScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                if model.isAdding {
+                if model.isAdding, !isEmbedded {
                     Button {
                         dismiss()
                     } label: {
@@ -187,8 +196,7 @@ struct ShelfEntryEditorScreen: View {
 
     private var beanSection: some View {
         Section {
-            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-bean")
+            // The bean picker (the change link) first, the characteristics below it (M2-T101, the layout half of M2-T96).
             if !model.isAdding {
                 NavigationLink {
                     ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language)
@@ -198,64 +206,14 @@ struct ShelfEntryEditorScreen: View {
                 .disabled(!model.canChangeBean)
                 .accessibilityIdentifier("shelf-entry-change-bean")
             }
+            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("shelf-entry-bean")
         } header: {
             ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader)
         } footer: {
             if model.lockReason != nil {
                 Text(L10n.shelfEntryLockedReason)
                     .accessibilityIdentifier("shelf-entry-locked-reason")
-                    .sectionNotePlate()
-            }
-        }
-        .surfaceRow()
-    }
-
-    private var datesSection: some View {
-        Section {
-            DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
-                Text(L10n.shelfPurchaseDate)
-            }
-            // The opened calendar takes the accent, not the system blue (M2-T81).
-            .tint(Theme.accent)
-            .accessibilityIdentifier("shelf-entry-purchase-date")
-            Toggle(isOn: hasRoastDate) {
-                Text(L10n.shelfEntryRoastDateKnown)
-            }
-            .tint(Theme.accent)
-            .accessibilityIdentifier("shelf-entry-roast-known")
-            if model.hasRoastDate {
-                DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
-                    Text(L10n.shelfRoastDate)
-                }
-                .tint(Theme.accent)
-                .accessibilityIdentifier("shelf-entry-roast-date")
-                // A stored entry shows the days in the card at the top (M2-T56b).
-                if brewRoute == nil, let days = model.daysSinceRoast {
-                    LabeledContent {
-                        Text(days, format: .number)
-                    } label: {
-                        Text(L10n.shelfDaysSinceRoast)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryDatesHeader)
-        }
-        .surfaceRow()
-    }
-
-    private var bagSection: some View {
-        Section {
-            OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: $model.draft.bagSize, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-bag-size")
-            OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-price-band")
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryBagHeader)
-        } footer: {
-            if model.isAdding {
-                Text(L10n.shelfEntryOfflineNote)
                     .sectionNotePlate()
             }
         }
@@ -340,31 +298,10 @@ struct ShelfEntryEditorScreen: View {
         return BrewRoute(shelfEntryLocalID: localID)
     }
 
-    private var purchaseDate: Binding<Date> {
-        Binding(
-            get: { model.purchaseDateValue },
-            set: { date in model.setPurchaseDate(date) }
-        )
-    }
-
     private var isFinished: Binding<Bool> {
         Binding(
             get: { model.isFinished },
             set: { isOn in model.setFinished(isOn) }
-        )
-    }
-
-    private var hasRoastDate: Binding<Bool> {
-        Binding(
-            get: { model.hasRoastDate },
-            set: { isOn in model.setHasRoastDate(isOn) }
-        )
-    }
-
-    private var roastDate: Binding<Date> {
-        Binding(
-            get: { model.roastDateValue },
-            set: { date in model.setRoastDate(date) }
         )
     }
 
@@ -373,7 +310,9 @@ struct ShelfEntryEditorScreen: View {
             return
         }
         onFinished(localID)
-        dismiss()
+        if !isEmbedded {
+            dismiss()
+        }
     }
 
     private func delete() {

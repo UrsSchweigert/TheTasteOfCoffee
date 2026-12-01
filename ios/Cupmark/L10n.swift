@@ -88,6 +88,8 @@ enum L10n {
     static var beanEntryPicksHeader: LocalizedStringKey { "bean_entry.picks.header" }
     static var beanEntryPicksFooter: LocalizedStringKey { "bean_entry.picks.footer" }
     static var beanEntrySave: LocalizedStringKey { "bean_entry.save" }
+    /// The describe screen's button in the add flow: the bean is saved and the one confirm screen follows (M2-T101).
+    static var beanEntryNext: LocalizedStringKey { "bean_entry.next" }
     static var beanEntryClear: LocalizedStringKey { "bean_entry.clear" }
     static var beanEntryRoastLevelClear: LocalizedStringKey { "bean_entry.roast_level.clear" }
     static var beanEntryRejectedTitle: LocalizedStringKey { "bean_entry.rejected.title" }
@@ -621,6 +623,8 @@ enum L10n {
     static var homeCupShotChooseCancel: LocalizedStringKey { "home.cup_shot.choose_cancel" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
+    /// The announcement after a bag was added (M2-T101); `name` is the bag's title on the shelf.
+    static func homeBagAdded(_ name: String, bundle: Bundle = .main) -> String { String(localized: "home.bag_added \(name)", bundle: bundle) }
     static var homeCarouselPrevious: LocalizedStringKey { "home.carousel.previous" }
     static var homeCarouselNext: LocalizedStringKey { "home.carousel.next" }
     static var homeCarouselPages: LocalizedStringKey { "home.carousel.pages" }

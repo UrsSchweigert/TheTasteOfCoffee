@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// The dates of a bag: purchase date, and the optional roast date behind a toggle. Shared by the bag screen
+/// (`ShelfEntryEditorScreen`) and the one confirm screen of an Open Food Facts hit (M2-T101), so the two cannot
+/// drift apart. Nothing is typed.
+struct ShelfEntryDatesSection: View {
+    @Bindable var model: ShelfEntryEditorModel
+    /// Whether the days since the roast date are listed under it (not on a stored bag, which shows them in its card).
+    let showsDaysSinceRoast: Bool
+
+    var body: some View {
+        Section {
+            DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
+                Text(L10n.shelfPurchaseDate)
+            }
+            // The opened calendar takes the accent, not the system blue (M2-T81).
+            .tint(Theme.accent)
+            .accessibilityIdentifier("shelf-entry-purchase-date")
+            Toggle(isOn: hasRoastDate) {
+                Text(L10n.shelfEntryRoastDateKnown)
+            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("shelf-entry-roast-known")
+            if model.hasRoastDate {
+                DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
+                    Text(L10n.shelfRoastDate)
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("shelf-entry-roast-date")
+                if showsDaysSinceRoast, let days = model.daysSinceRoast {
+                    LabeledContent {
+                        Text(days, format: .number)
+                    } label: {
+                        Text(L10n.shelfDaysSinceRoast)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        } header: {
+            ThemeBeanFormHeader(title: L10n.shelfEntryDatesHeader)
+        }
+        .surfaceRow()
+    }
+
+    private var purchaseDate: Binding<Date> {
+        Binding(
+            get: { model.purchaseDateValue },
+            set: { date in model.setPurchaseDate(date) }
+        )
+    }
+
+    private var hasRoastDate: Binding<Bool> {
+        Binding(
+            get: { model.hasRoastDate },
+            set: { isOn in model.setHasRoastDate(isOn) }
+        )
+    }
+
+    private var roastDate: Binding<Date> {
+        Binding(
+            get: { model.roastDateValue },
+            set: { date in model.setRoastDate(date) }
+        )
+    }
+}
+
+/// The bag size and the price band, two pick lists from the bundled vocabulary. Shared like the dates section.
+struct ShelfEntryBagSection: View {
+    @Bindable var model: ShelfEntryEditorModel
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+    /// The note that a new bag is saved on the device and sent when online; not on the confirm screen of an Open
+    /// Food Facts hit, which needs the network to create the bean.
+    var showsOfflineNote = true
+
+    var body: some View {
+        Section {
+            OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: $model.draft.bagSize, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("shelf-entry-bag-size")
+            OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("shelf-entry-price-band")
+        } header: {
+            ThemeBeanFormHeader(title: L10n.shelfEntryBagHeader)
+        } footer: {
+            if model.isAdding, showsOfflineNote {
+                Text(L10n.shelfEntryOfflineNote)
+                    .sectionNotePlate()
+            }
+        }
+        .surfaceRow()
+    }
+}

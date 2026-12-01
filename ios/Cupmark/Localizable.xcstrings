@@ -1081,6 +1081,24 @@
         }
       }
     },
+    "bean_entry.next" : {
+      "comment" : "Button of the describe screen in the add-a-bag flow: saves the described bean, and the one confirm screen follows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next"
+          }
+        }
+      }
+    },
     "bean_entry.save" : {
       "comment" : "Button that saves the described bean.",
       "extractionState" : "manual",
@@ -9627,6 +9645,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo saved."
+          }
+        }
+      }
+    },
+    "home.bag_added %@" : {
+      "comment" : "VoiceOver announcement after a bag was added to the shelf; %@ is the bag's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beutel hinzugefügt, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bag added, %@"
           }
         }
       }

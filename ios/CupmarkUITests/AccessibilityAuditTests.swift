@@ -114,7 +114,7 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
 
     @MainActor
     func testLookupResultPassesTheAudit() throws {
-        try auditAtBothSizes(.lookupResult) { app in app.buttons["add-to-shelf"] }
+        try auditAtBothSizes(.lookupResult) { app in app.buttons["shelf-entry-save"] }
     }
 
     @MainActor
@@ -305,7 +305,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
 
     @MainActor
     func testLookupResultAppears() throws {
-        appears(.lookupResult) { app in app.buttons["add-to-shelf"] }
+        appears(.lookupResult) { app in app.buttons["shelf-entry-save"] }
     }
 
     @MainActor

@@ -75,11 +75,16 @@ struct HomeCarouselView: View {
     let onMakeDefault: (UUID) -> Void
     /// Opens the bag's screen (the tap on its tile).
     let onOpen: (UUID) -> Void
+    /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
+    /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
+    var burst: BagBurst? = nil
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
     /// Counts the long presses that made a bag the default, for the haptic.
     @State private var madeDefaultCount = 0
+    /// The bag VoiceOver focus is moved to after it was added.
+    @AccessibilityFocusState private var focusedBag: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
@@ -127,6 +132,12 @@ struct HomeCarouselView: View {
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         // A page is as many tiles as fit on the screen (M2-T85).
+        .onChange(of: burst) { _, added in
+            // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
+            if let added {
+                focusedBag = added.bagID
+            }
+        }
         .onChange(of: layout.tilesPerPage, initial: true) { _, perPage in
             model.tilesPerPage = Self.tilesPerPageOverride ?? perPage
         }
@@ -146,8 +157,39 @@ struct HomeCarouselView: View {
             shelfLayer(Theme.Art.shelfBack, top: layout.shelfBackTop, height: layout.shelfBackHeight)
             tiles
             shelfLayer(Theme.Art.shelfFront, top: layout.shelfFrontTop, height: layout.shelfFrontHeight)
+            burstOverlay
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+    }
+
+    /// The effect of a bag that was just added (M2-T101), over the tiles. The centre of the bag is where the
+    /// particles start; a bag that is not on the shown page gets none (the page is not changed for it).
+    @ViewBuilder
+    private var burstOverlay: some View {
+        if let burst, !BagBurst.isSkippedByLaunch, let place = burstPlace(of: burst.bagID) {
+            if reduceMotion {
+                BagHighlightView(size: CGSize(width: layout.bagWidth, height: layout.bagHeight))
+                    .position(x: place.x, y: place.y)
+            } else {
+                BagBurstView(burst: burst, origin: place, sceneHeight: layout.height)
+                    .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+            }
+        }
+    }
+
+    /// The centre of the bag's tile in the scene's coordinates, nil when it is not on the shown page.
+    private func burstPlace(of id: UUID) -> CGPoint? {
+        guard let index = model.items.firstIndex(of: .bag(id)) else {
+            return nil
+        }
+        let shown = model.selectedIndex ..< model.selectedIndex + model.tilesPerPage
+        guard shown.contains(index) else {
+            return nil
+        }
+        let step = layout.bagWidth + layout.tileGap
+        let fromLeading = layout.leadingMargin + CGFloat(index - model.selectedIndex) * step + layout.bagWidth / 2
+        let x = layoutDirection == .rightToLeft ? layout.width - fromLeading : fromLeading
+        return CGPoint(x: x, y: layout.bagHeight / 2)
     }
 
     /// One layer of the shelf board, as wide as the scene. Decorative, no touches (the front layer
@@ -243,6 +285,7 @@ struct HomeCarouselView: View {
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
+            .accessibilityFocused($focusedBag, equals: id)
             .accessibilityActions {
                 moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown, canMakeDefault: !isDefault)
             }

@@ -177,9 +177,12 @@ final class ThemeBlocksTests: XCTestCase {
             .appendingPathComponent("Cupmark")
         let expected: [String: [String]] = [
             "Shelf/ShelfEntryEditorScreen.swift": [
-                "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean", "shelf-entry-change-bean", "shelf-entry-purchase-date",
-                "shelf-entry-roast-known", "shelf-entry-roast-date", "shelf-entry-bag-size", "shelf-entry-price-band",
+                "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean", "shelf-entry-change-bean",
                 "shelf-entry-delete", "shelf-entry-save", "shelf-entry-cancel", "shelf-entry-error", "shelf-entry-locked-reason"
+            ],
+            // M2-T101: the dates and the bag size and price band moved here, shared with the one confirm screen.
+            "Shelf/ShelfEntryBagFields.swift": [
+                "shelf-entry-purchase-date", "shelf-entry-roast-known", "shelf-entry-roast-date", "shelf-entry-bag-size", "shelf-entry-price-band"
             ],
             "Statistics/CoffeeAveragesSection.swift": [
                 "coffee-summary", "coffee-summary-product", "coffee-averages-empty", "coffee-averages-count",
