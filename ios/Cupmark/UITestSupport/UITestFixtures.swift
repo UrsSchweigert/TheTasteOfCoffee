@@ -125,6 +125,17 @@ enum UITestFixtures {
             second.position = nil
         }
         try store.addShelfEntry(second, bean: described, syncState: .synced)
+        // With `-CupmarkUITestManyBags` (M2-T107) two more bags stand on the shelf (four bags, five tiles), so the
+        // row is wider than the scene and a squeezed tile would show. Off by default: other tests count two bags.
+        if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestManyBags") {
+            for (beanID, serverID, bean) in [(catalogueBeanID, "01JD00000000000000000000S3", catalogue), (describedBeanID, "01JD00000000000000000000S4", described)] {
+                let extra = StoredShelfEntry(
+                    try shelfEntryInput(beanID: beanID, roastedDaysAgo: 5, now: now, calendar: calendar),
+                    serverID: serverID
+                )
+                try store.addShelfEntry(extra, bean: bean, syncState: .synced)
+            }
+        }
 
         let methods = Array(Vocabulary.Method.allCases.prefix(3))
         var ratedBrews: [StoredBrew] = []

@@ -34,8 +34,8 @@ private struct BagTileButtonStyle: PrimitiveButtonStyle {
 ///   tiles scroll between them. All sizes come from `HomeSceneLayout`, which reads the screen's
 ///   height, so the scene never takes more than a fifth of it.
 /// - The carousel does not swipe (owner decision, M2-T85): the tiles are a row clipped to the
-///   scene and moved by pages, with no scroll view; the arrows move one page (a page is as many tiles as fit on the screen,
-///   `HomeSceneLayout.tilesPerPage`; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
+///   scene and moved by pages, with no scroll view; the arrows move one page (a page is three tiles at every width,
+///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
 /// - Reduce Motion: the arrows and the adjustable action change the page without animation.
@@ -89,7 +89,7 @@ struct HomeCarouselView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
+    @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
     /// The name on a bag (M2-T90): 12 pt, two more than before; the cap is `HomeSceneLayout.bagNameLargestSize`.
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
 
@@ -131,15 +131,15 @@ struct HomeCarouselView: View {
             .preference(key: CarouselRowWidthKey.self, value: proxy.size.width)
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
-        // A page is as many tiles as fit on the screen (M2-T85).
         .onChange(of: burst) { _, added in
             // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
             if let added {
                 focusedBag = added.bagID
             }
         }
-        .onChange(of: layout.tilesPerPage, initial: true) { _, perPage in
-            model.tilesPerPage = Self.tilesPerPageOverride ?? perPage
+        // A page is three tiles at every width (M2-T107); only a UI test overrides it.
+        .onAppear {
+            model.tilesPerPage = Self.tilesPerPageOverride ?? HomeSceneLayout.tilesPerPage
         }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate
@@ -182,8 +182,7 @@ struct HomeCarouselView: View {
         guard let index = model.items.firstIndex(of: .bag(id)) else {
             return nil
         }
-        let shown = model.selectedIndex ..< model.selectedIndex + model.tilesPerPage
-        guard shown.contains(index) else {
+        guard HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: model.tilesPerPage) else {
             return nil
         }
         let step = layout.bagWidth + layout.tileGap
@@ -209,21 +208,41 @@ struct HomeCarouselView: View {
     /// pages (`model.selectedIndex` tiles to the leading side): there is no scroll view, because the
     /// carousel does not swipe (M2-T85) and paging a disabled scroll view could not be verified. The
     /// selection, the dots and "Add Brew" agree with what is seen. A tile that is not on the shown
-    /// page is hidden from VoiceOver, so its focus cannot land on a clipped tile; the page dots and
+    /// page is invisible, not hittable and hidden from VoiceOver (M2-T107), so no tile of the next or
+    /// previous page peeks in at the shelf's edge and its focus cannot land on it; the page dots and
     /// the arrows page.
     private var tiles: some View {
         let step = layout.bagWidth + layout.tileGap
-        let shown = model.selectedIndex ..< model.selectedIndex + model.tilesPerPage
         let direction: CGFloat = layoutDirection == .rightToLeft ? 1 : -1
         return HStack(alignment: .bottom, spacing: layout.tileGap) {
             ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
-                tile(item)
-                    .accessibilityHidden(!shown.contains(index))
+                let onPage = HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: model.tilesPerPage)
+                Group {
+                    if onPage {
+                        tile(item)
+                            .transition(.identity)
+                    } else {
+                        // Keeps the tile's place in the row; no button, so there is nothing to touch, read or
+                        // find (M2-T107: an accessibility-hidden button is still found by UI test queries).
+                        Color.clear
+                            .frame(width: layout.bagWidth, height: layout.bagHeight)
+                            .transition(.identity)
+                    }
+                }
+                    // A tile of another page is not built, invisible and takes no touch (M2-T107): with
+                    // equal margins at both ends the neighbouring page's tile would otherwise show in
+                    // the gap at the shelf's edge. The tile that comes onto the page fades in with the slide.
+                    .opacity(onPage ? 1 : 0)
+                    .allowsHitTesting(onPage)
+                    .accessibilityHidden(!onPage)
                     // An earlier tile is drawn over the next one's shadow, which reaches
                     // a little to the left of its bag.
                     .zIndex(Double(model.items.count - index))
             }
         }
+        // As wide as all the tiles need (M2-T107): without it the row shares the scene's width among the
+        // bags, a tile shrinks below the bag's width and the page offset no longer lands on a page.
+        .fixedSize(horizontal: true, vertical: false)
         // The bags slide to their new places when only their order changed (M2-T87: a long press or
         // Move up and down). Placed before the page offset, so it never animates the paging.
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.reorderCount)
@@ -250,8 +269,8 @@ struct HomeCarouselView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("shelf-scan")
-            // The card is lower than a bag: it stands on the same line, in a frame as tall as a bag
-            // (the shadow is placed from the top of that frame).
+            // The card has a bag's footprint and stands on the same line (the shadow is placed from the
+            // top of that frame).
             .frame(width: layout.bagWidth, height: layout.bagHeight, alignment: .bottom)
             .background(alignment: .topLeading) {
                 shadow
@@ -289,6 +308,9 @@ struct HomeCarouselView: View {
             .accessibilityActions {
                 moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown, canMakeDefault: !isDefault)
             }
+            // The same fixed outer frame as the scan tile (M2-T107): the minimum tap target below sets only
+            // a minimum, so a crowded row could squeeze the bag narrower than its picture.
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
             .background(alignment: .topLeading) {
                 shadow
             }
@@ -373,7 +395,7 @@ struct HomeCarouselView: View {
 
     // MARK: - The scan tile
 
-    /// A card a little lower than a bag, with a small icon (at most 40 % of the tile's width, so it
+    /// A card with the footprint of a bag (M2-T107), with an icon (at most 40 % of the tile's width, so it
     /// stays calm beside the bags) and the label centred under it.
     private var scanTile: some View {
         let side = HomeSceneLayout.scanIconSide(scaled: scaledScanIcon, tileWidth: layout.bagWidth)
@@ -384,7 +406,7 @@ struct HomeCarouselView: View {
                 .frame(width: side, height: side)
                 .allowsHitTesting(false)
             Text(L10n.rootScanBag)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)

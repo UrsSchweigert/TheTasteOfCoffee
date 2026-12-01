@@ -227,38 +227,86 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertTrue(reorder.selectedPage < reorder.pageCount)
     }
 
-    func testTilesPerPageComesFromTheWidthAndIsAtLeastOne() {
-        let phone = HomeSceneLayout(width: 393, screenHeight: 852)
-        // The width without the leading margin holds whole tiles with a gap between them; the gap
-        // after the last tile is not needed, so the 4th tile (scan tile and three bags), drawn whole
-        // at 950 to 1200 of the 1200-unit scene, counts.
-        XCTAssertEqual(phone.tilesPerPage, 4)
-        XCTAssertEqual(HomeSceneLayout(width: 375, screenHeight: 667).tilesPerPage, 4)
-        // The count does not depend on the width (everything scales with it); only a size that is not
-        // known yet (scale 0) gives the minimum of one.
-        XCTAssertEqual(HomeSceneLayout(width: 1, screenHeight: 852).tilesPerPage, 4)
-        XCTAssertEqual(HomeSceneLayout(width: 0, screenHeight: 0).tilesPerPage, 1)
+    /// M2-T107: a page is three tiles at every width (the scan tile counts on the first page); it no longer
+    /// comes from the width. The model's own default and its floor of one are unchanged.
+    func testAPageIsThreeTilesAtEveryWidth() {
+        XCTAssertEqual(HomeSceneLayout.tilesPerPage, 3)
+        XCTAssertEqual(Theme.Art.Scene.tilesPerPage, 3)
+        // Scan tile and two bags are page 1, three bags each page after it.
+        let ids = (0..<6).map { _ in UUID() }
+        let model = HomeCarouselModel(bagIDs: ids)
+        model.tilesPerPage = HomeSceneLayout.tilesPerPage
+        XCTAssertEqual(model.items.count, 7)
+        XCTAssertEqual(model.pageCount, 3)
+        XCTAssertEqual(model.selection, .scan)
+        model.goNext()
+        XCTAssertEqual(model.selection, .bag(ids[2]), "page 2 starts with the third bag (tile 3)")
+        model.goNext()
+        XCTAssertEqual(model.selection, .bag(ids[5]))
+        let two = HomeCarouselModel(bagIDs: Array(ids.prefix(2)))
+        two.tilesPerPage = 3
+        XCTAssertFalse(two.isPaged, "the scan tile and two bags are exactly one page")
     }
 
-    /// M2-T100: the scan tile starts 55 art pixels from the shelf's left end, and the tiles of the first
-    /// page (the scan tile and three bags, `tilesPerPage`) lie whole inside the shelf with room
-    /// to spare, at 375 pt, 393 pt and the widest phone. Bag size and gap are unchanged.
-    func testTheFirstPageTilesLieWholeInsideTheShelf() {
-        for (width, height) in [(375.0, 667.0), (343.0, 667.0), (393.0, 852.0), (430.0, 932.0)] {
-            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
-            XCTAssertEqual(layout.tilesPerPage, 4)
-            XCTAssertEqual(layout.tileFrame(index: 0).minX, 55 * layout.scale, accuracy: 0.001)
-            XCTAssertEqual(layout.bagWidth, 250 * layout.scale, accuracy: 0.001)
-            XCTAssertEqual(layout.tileGap, 30 * layout.scale, accuracy: 0.001)
-            let shelf = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
-            for index in 0 ..< layout.tilesPerPage {
-                let frame = layout.tileFrame(index: index)
-                XCTAssertTrue(shelf.contains(frame), "tile \(index) at \(width) pt")
-                XCTAssertLessThan(frame.maxX, layout.width - 40 * layout.scale, "the last tile is not flush with the end")
+    /// M2-T107: the tiles on a page are visible and hittable, every other tile is not, whatever the page.
+    func testOnlyTheTilesOfTheShownPageAreOnThePage() {
+        let model = model(bags: 7, perPage: 3)
+        XCTAssertEqual(model.pageCount, 3)
+        for page in 0 ..< model.pageCount {
+            model.select(page: page)
+            let on = model.items.indices.filter {
+                HomeSceneLayout.isOnPage(index: $0, selectedIndex: model.selectedIndex, perPage: model.tilesPerPage)
             }
-            // A fifth tile would not fit whole: the page size is not larger.
-            XCTAssertFalse(shelf.contains(layout.tileFrame(index: 4)))
+            XCTAssertEqual(on, Array(page * 3 ..< min(page * 3 + 3, model.items.count)), "page \(page)")
         }
+        // Page 2 does not show the last tile of page 1 (the bag that peeked in at the left edge), page 1 does not
+        // show the first tile of page 2.
+        XCTAssertFalse(HomeSceneLayout.isOnPage(index: 2, selectedIndex: 3, perPage: 3))
+        XCTAssertFalse(HomeSceneLayout.isOnPage(index: 3, selectedIndex: 0, perPage: 3))
+        XCTAssertTrue(HomeSceneLayout.isOnPage(index: 3, selectedIndex: 3, perPage: 3))
+        XCTAssertTrue(HomeSceneLayout.isOnPage(index: 0, selectedIndex: 0, perPage: 0), "a page size below one is one")
+    }
+
+    /// M2-T107: three tiles fill the shelf with the same margin at both ends, at 320, 375, 393 and 430 pt
+    /// (a row narrower than the screen is covered by 343 pt), whether the width or the height limit decides
+    /// the scale. Tiles are larger than the 250 px art size, no fourth tile fits, and the scene stays
+    /// within a fifth of the screen.
+    func testThreeTilesFillTheShelfWithEqualMargins() {
+        for (width, height) in [(320.0, 568.0), (343.0, 667.0), (375.0, 667.0), (393.0, 852.0), (430.0, 932.0)] {
+            let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
+            let scale = layout.scale
+            let context = "\(width) pt"
+            XCTAssertEqual(layout.tileFrame(index: 0).minX, 60 * scale, accuracy: 0.001, context)
+            XCTAssertEqual(layout.tileGap, 40 * scale, accuracy: 0.001, context)
+            XCTAssertEqual(layout.bagWidth, 1000.0 / 3.0 * scale, accuracy: 0.001, context)
+            XCTAssertGreaterThan(layout.bagWidth, 250 * scale, "larger than the art's own size, \(context)")
+            XCTAssertEqual(layout.bagHeight / layout.bagWidth, 340.0 / 250.0, accuracy: 0.0001, "the art's ratio, \(context)")
+            let shelf = CGRect(x: 0, y: 0, width: layout.width, height: layout.height)
+            for position in 0 ..< HomeSceneLayout.tilesPerPage {
+                let frame = layout.tileFrame(index: position)
+                XCTAssertTrue(shelf.contains(frame), "tile \(position) at \(context)")
+                XCTAssertEqual(frame.size, layout.tileFrame(index: 0).size)
+                if position > 0 {
+                    XCTAssertEqual(frame.minX - layout.tileFrame(index: position - 1).maxX, layout.tileGap, accuracy: 0.001, context)
+                }
+            }
+            let first = layout.tileFrame(index: 0)
+            let last = layout.tileFrame(index: HomeSceneLayout.tilesPerPage - 1)
+            XCTAssertEqual(first.minX, layout.width - last.maxX, accuracy: 0.001, "equal margins, \(context)")
+            XCTAssertFalse(shelf.contains(layout.tileFrame(index: 3)), "no fourth tile fits whole, \(context)")
+            // The scan tile has a bag's footprint.
+            XCTAssertEqual(layout.scanHeight, layout.bagHeight, accuracy: 0.001, context)
+            XCTAssertLessThanOrEqual(layout.height, CGFloat(height) * 0.20 + 0.001, "a fifth of the screen, \(context)")
+            // The tiles end on the shelf: the foot is behind the front lip by 6 px, never below the scene.
+            XCTAssertLessThanOrEqual(first.maxY, layout.shelfFrontTop + 6 * scale + 0.001, context)
+            XCTAssertLessThanOrEqual(first.maxY, layout.height + 0.001, context)
+            XCTAssertGreaterThan(layout.shelfBackTop, 0, context)
+        }
+        // On a phone the width decides, so the scene fills the row.
+        let phone = HomeSceneLayout(width: 393, screenHeight: 852)
+        XCTAssertEqual(phone.width, 393, accuracy: 0.001)
+        // M2-T100's bags were 250 px on the 1200 px shelf; the bag is now a third wider.
+        XCTAssertEqual(phone.bagWidth / (250 * phone.scale), 4.0 / 3.0, accuracy: 0.0001)
     }
 }
 
@@ -780,16 +828,19 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(HomeSceneLayout.controlsHeight, HomeSceneLayout.arrowSide)
     }
 
-    /// A phone: the width decides. The iPhone SE is 375 by 667 points, the larger phones 393 by 852.
+    /// A phone: the scene is 497.3 art pixels high (M2-T107), so on the 375 by 667 iPhone SE the height limit decides
+    /// (scale 0.2 x 667 / 497.33, 133.4 pt tall, narrower than the row), on the 393 by 852 phones the width does
+    /// (393 x 1492 / 3600 = 162.88 pt, 19 % of the screen).
     func testASmallAndALargePhoneKeepTheSceneUnderAFifthOfTheScreen() {
         let small = HomeSceneLayout(width: 375, screenHeight: 667)
-        XCTAssertEqual(small.scale, 375.0 / 1200.0, accuracy: 0.0001, "the width decides on a phone")
-        XCTAssertEqual(small.height, 120, accuracy: 0.01)
-        XCTAssertLessThanOrEqual(small.height, 0.20 * 667)
+        XCTAssertEqual(small.scale, 0.20 * 667 / Scene.sceneHeight, accuracy: 0.0001, "the height limit decides on the SE since M2-T107")
+        XCTAssertEqual(small.height, 133.4, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(small.height, 0.20 * 667 + 0.001)
+        XCTAssertLessThan(small.width, 375)
 
         let large = HomeSceneLayout(width: 393, screenHeight: 852)
         XCTAssertEqual(large.scale, 393.0 / 1200.0, accuracy: 0.0001)
-        XCTAssertEqual(large.height, 125.76, accuracy: 0.01)
+        XCTAssertEqual(large.height, 162.877, accuracy: 0.01)
         XCTAssertLessThanOrEqual(large.height, 0.20 * 852)
         // Both are smaller than the 170 point tiles of the first title screen.
         XCTAssertLessThan(large.height, 170)
@@ -854,7 +905,7 @@ final class HomeSceneLayoutTests: XCTestCase {
         for (width, height) in [(375.0, 667.0), (393.0, 852.0), (820.0, 1180.0)] {
             let layout = HomeSceneLayout(width: CGFloat(width), screenHeight: CGFloat(height))
             let scale = layout.scale
-            // A bag's base is 56 pixels below the top of the back layer.
+            // A bag's base is 56 pixels below the top of the back layer (the bag is drawn larger since M2-T107, the shelf layers are not).
             XCTAssertEqual(layout.shelfBackTop + CGFloat(Scene.bagBase) * scale, layout.bagHeight, accuracy: 0.001)
             XCTAssertEqual(layout.shelfBackHeight, CGFloat(Scene.backHeight) * scale, accuracy: 0.001)
             // The front layer overlaps the back one by 10 pixels and ends at the bottom of the scene.
@@ -864,12 +915,12 @@ final class HomeSceneLayoutTests: XCTestCase {
             XCTAssertEqual(layout.shadowTop - layout.shelfBackTop, CGFloat(Scene.shadowTop) * scale, accuracy: 0.001)
             XCTAssertEqual(layout.shadowOffsetX + layout.shadowWidth / 2, layout.bagWidth / 2, accuracy: 0.001)
             XCTAssertLessThan(layout.shadowOffsetX, 0)
-            // The first tile starts 55 pixels from the end of the shelf (M2-T100).
-            XCTAssertEqual(layout.leadingMargin, 55 * scale, accuracy: 0.001)
+            // The first tile starts 60 pixels from the end of the shelf (M2-T107).
+            XCTAssertEqual(layout.leadingMargin, 60 * scale, accuracy: 0.001)
             // The shadow stays inside the scene.
             XCTAssertLessThanOrEqual(layout.shadowTop + layout.shadowHeight, layout.height + 0.001)
-            // The scan card is lower than a bag, so it stands on the same line.
-            XCTAssertLessThan(layout.scanHeight, layout.bagHeight)
+            // The scan card has a bag's footprint (M2-T107), so it stands on the same line.
+            XCTAssertEqual(layout.scanHeight, layout.bagHeight, accuracy: 0.001)
         }
     }
 

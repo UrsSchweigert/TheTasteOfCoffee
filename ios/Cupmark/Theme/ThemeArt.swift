@@ -119,6 +119,7 @@ extension Theme {
         /// (docs/design/title-screen-look.md).
         enum Scene {
             static let width = 1200.0
+            /// The scene's height with the bags at the art's own size (M2-T59); the drawn scene is `sceneHeight`.
             static let height = 384.0
             static let backHeight = 60.0
             static let frontHeight = 50.0
@@ -130,15 +131,27 @@ extension Theme {
             static let shadowHeight = 70.0
             /// The shadow's top, with its centre under the bag.
             static let shadowTop = 19.0
-            /// The first tile starts this far from the shelf's left end (M2-T100: it was 110). The
-            /// scan tile and three bags (4 x 250 + 3 x 30 = 1090) leave 110 of the 1200 pixels, so
-            /// 55 on each side: the fourth tile is whole, not flush with the right end.
-            static let endInset = 55.0
-            /// The bag art (all three bags share this size).
+            /// Tiles on one shelf page (M2-T107, owner: three, the scan tile counts on the first page).
+            static let tilesPerPage = 3
+            /// The space between the shelf's end and the first tile of a page, and between the last tile and
+            /// the other end: the same on both sides (M2-T107; M2-T100 had 55 on the left only).
+            static let endInset = 60.0
+            /// The gap between two tiles on the shelf (M2-T107: 40, it was 30).
+            static let tileGap = 40.0
+            /// The bag art's own size in pixels (all three bags share it); `ThemeArtTests` pins it to the images.
             static let bagWidth = 250.0
             static let bagHeight = 340.0
-            /// The gap between two tiles on the shelf.
-            static let tileGap = 30.0
+            /// The width a tile is drawn at: three tiles, two gaps and two end insets fill the 1200 px of the
+            /// shelf, (1200 - 2 x 60 - 2 x 40) / 3 = 333.3 px, a third more than the art's 250 (M2-T107).
+            static var tileWidth: Double { (width - 2 * endInset - Double(tilesPerPage - 1) * tileGap) / Double(tilesPerPage) }
+            /// How much larger than the art's own size a tile is drawn (4/3); the height follows the art's ratio.
+            static var tileFactor: Double { tileWidth / bagWidth }
+            static var tileHeight: Double { bagHeight * tileFactor }
+            /// The height of the scene when the tiles are `tileHeight` high: the back layer starts
+            /// `bagBase` above the tiles' feet, the front layer ends the scene. With the art's own size
+            /// this is `height` (340 - 56 + 100 = 384); with the larger tiles 497.3. The shelf layers keep
+            /// their pixel size: the shelf only stands lower.
+            static var sceneHeight: Double { tileHeight - bagBase + frontTop + frontHeight }
             /// The scene may take at most this share of the screen's height (M2-T59, owner: 20 %).
             static let maxScreenHeightFraction = 0.20
             /// The plain area of a bag that the app writes the bag's name on, as fractions of the bag
