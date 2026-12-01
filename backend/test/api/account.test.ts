@@ -11,7 +11,7 @@ import { ProfileSchema, RecipeSchema, ShelfEntrySchema, BrewSchema } from '../..
 import { s3PhotoDeletionStore } from '../../src/images/photo-deletion-store.ts';
 import type { LabelPhotoStore, PresignedUpload, UploadRead } from '../../src/images/label-photo-store.ts';
 import { createOpenFoodFactsClient } from '../../src/openfoodfacts/client.ts';
-import { TOMBSTONE_TTL_SECONDS, beanLabelPhotoKey, labelPhotoCountKey, labelPhotoKey, lookupCounterKey, pendingLabelPhotoKey, userPk } from '../../src/repository/index.ts';
+import { AccountDeletedError, TOMBSTONE_TTL_SECONDS, beanLabelPhotoKey, labelPhotoCountKey, labelPhotoKey, lookupCounterKey, pendingLabelPhotoKey, userPk } from '../../src/repository/index.ts';
 import type { BeanRecord } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
 import { minimalJpeg } from '../images/jpeg-fixtures.ts';
@@ -284,6 +284,7 @@ const WRITE_CASES: readonly WriteCase[] = [
   { operation: 'completeLabelPhoto', method: 'POST', path: (ids) => `/label_photos/${ids.pending}/complete` },
   { operation: 'lookupOpenFoodFacts', method: 'GET', path: () => '/barcodes/4006381333931/open_food_facts' },
   { operation: 'postFeedback', method: 'POST', path: () => '/feedback', json: () => ({ vocabulary_version: 5, topic: 'wish', app_version: '1.0', message: 'More origins please' }) },
+  { operation: 'postPlacementEvents', method: 'POST', path: () => '/placement_events', json: () => ({ vocabulary_version: 5, items: [{ placement_id: 'roaster_shelf', event: 'shown' }] }) },
 ];
 
 function guardWorld(): { h: Harness; labels: StubLabelPhotos; fetched: string[] } {
@@ -304,6 +305,11 @@ function guardWorld(): { h: Harness; labels: StubLabelPhotos; fetched: string[] 
         },
       }),
       dailyCap: 50,
+    },
+    // The placement counters live in the real repository; this double refuses a deleted account like its tombstone check does.
+    placements: {
+      registeredPlacementIds: () => Promise.resolve(new Set(['roaster_shelf'])),
+      addPlacementEvents: (user) => (store.tombstones.has(userPk(user)) ? Promise.reject(new AccountDeletedError('the account is deleted')) : Promise.resolve('stored' as const)),
     },
     retryDelayMs: () => 0,
   });

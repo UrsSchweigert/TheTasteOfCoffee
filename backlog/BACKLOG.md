@@ -2396,7 +2396,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note (2026-12-01, done): `src/api/community.ts`, wired in the router and `handlers/api.ts` (an `AggregateRepository` on the same client); give-to-get is `Repository.hasRatedBrewOfBean` (a COUNT Query of the caller's own `BREW#` items, filter on `beanId` and a rating). The method breakdown (`methods`, each method withheld below 5 raters of that method, best first) is in this response already, so M4-T12 only needs the rankings route. Tests: `test/api/community.test.ts` (key set per status, 4/5 boundaries overall and per part and per method, MAX_AGE_DAYS, the entitlement and give-to-get matrix, 404 before the entitlement, no oracle, CorruptItemError 500, structural import check), `test/integration/community.test.ts` (DynamoDB Local, CI only). Not reachable through API Gateway until M4-T17 adds the route.
 
 ### M4-T12 Backend: method breakdown and rankings
-- status: todo
+- status: done (backend tests only; 2026-12-01: `src/api/rankings.ts`, `AggregateRepository.readRanking` and `src/repository/ranking-read.ts`, wired in the router; tests `test/api/rankings.test.ts`, the fake table gained Query; docs/05 and the cost line of ADR 0046 updated. Not reachable through API Gateway until M4-T17 adds the route)
 - owner: backend-engineer
 - depends: M4-T3, M4-T8, M4-T11
 - implements: docs/04-specification.md F4 (method breakdown, rankings); ADR 0035 point (ranking items)
@@ -2445,7 +2445,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
 
 ### M4-T16 Backend: anonymous placement counters
-- status: todo
+- status: done (backend tests only; unit and handler tests, no DynamoDB Local run)
 - owner: backend-engineer
 - depends: M4-T6
 - implements: ADR 0043 (placement counters)
@@ -2455,6 +2455,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A per-user daily cap on events is enforced without storing the user in the counter item (the cap counter is a separate, TTL-limited item keyed by user and day, deleted with the account); tests at the cap.
   - Counter items are deleted after the retention in ADR 0046 (default 24 months) by TTL.
   - Nothing returns counters to an app user; only the admin read (T36) does.
+  - Note (review): the registry item `CONFIG#PLACEMENTS` / `META` holds `placementIds: string[]` for now; T36/T37 must migrate the reader (`Repository.registeredPlacementIds`) to ADR 0048's richer shape (id, kind, region, active flag) and drop inactive ids. A DynamoDB Local scenario for the counters (parallel batches sum, cap at the limit, like T15's) is not written yet; add it with T15's or T36's integration tests.
 
 ### M4-T17 Infra: routes, permissions and TTL for the M4 backend
 - status: todo

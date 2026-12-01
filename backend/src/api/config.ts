@@ -30,6 +30,9 @@
 //
 // - FEEDBACK_DAILY_LIMIT: feedback messages per user and UTC day, default 5
 //   (feedbackLimitFromEnv in feedback.ts; a bad value makes POST /feedback 503).
+// - PLACEMENT_DAILY_CAP: placement events per user and UTC day, default 100
+//   (placementCapFromEnv in placement-events.ts; a bad value makes POST
+//   /placement_events 503).
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
@@ -47,6 +50,7 @@ export const ENV = {
   deletionLogBucket: 'DELETION_LOG_BUCKET',
   userPoolId: 'USER_POOL_ID',
   feedbackDailyLimit: 'FEEDBACK_DAILY_LIMIT',
+  placementDailyCap: 'PLACEMENT_DAILY_CAP',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */
