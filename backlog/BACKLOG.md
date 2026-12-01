@@ -1522,7 +1522,7 @@ Planning notes (planned 2026-11-25):
   - Device check: long press a tile, it gets the star and moves first; a swipe on the carousel does nothing, the arrows page it; a tap still opens the bag; a long press held a long time and released does not open the bag; swipe through the tiles with VoiceOver and confirm the page follows (tiles of another page are hidden, use the page dots and the arrows); check once with the Right-to-Left pseudolanguage that the page offset moves the right way (the manual flip may double); tap and long press on iOS 26 (CI covers iOS 18.6 only); VoiceOver: swipe through the bag tiles; the reading order must be left to right (the UI tests found the accessibility order of the tiles reversed on iOS 18.6; if it is reversed on the phone, fix it with accessibilitySortPriority and a containing element or by dropping the zIndex and drawing the shadows in a separate row).
 
 ### M2-T83 The failed-write rollback crashes on the newest iOS (SwiftData)
-- status: blocked (2026-11-30, lead: the first working `ios-newest` run, main 0aa9b75, run 46487790600, ran all 1207 unit tests on Xcode 26.3 / iOS 26.2 with 0 failures, the failed-write tests included. The crash was seen only on Xcode 27.2 / iOS 27.2, which no GitHub runner image has. A fix gated for iOS 27 cannot be verified through CI, and a blind change to the store is not allowed. The owner's phone (26.7.3) is a later iOS 26 point release than the runner's 26.2: not proven safe, but the evidence says the crash is iOS 27 only. Unblock: when a runner image carries Xcode 27, `ios-newest` picks it up by itself and the probe E1 to E5 and the fix can start; or the owner reports a crash on the phone.)
+- status: in-progress (2026-12-01, lead on the owner's Mac, Xcode 27.2 / iOS 27.2 simulator: reproduced on main 8ecfe49, 2 crashes and 1 failure; the probe E1 to E9, run on the Mac and not in `ios-newest`, says H2; fixed by one fetch of every captured model right after `rollback()` (a refetch, not gated by OS version); with the fix 1295 unit tests, 0 failures, no crash on iOS 27.2. ADR 0025 Addendum M2-T83. Done when the pull request's pinned `ios` job passes on iOS 18.6. Was blocked 2026-11-30: no runner image has Xcode 27.)
 - owner: ios-engineer (opus: it changes the store), `reviewer` (opus); ADR 0025 addendum
 - depends: M2-T78, M2-T84
 - implements: owner's Mac run of 2026-11-30 (Xcode 27.2, iOS 27.2 simulator; CI is Xcode 16.4, iOS 18.6 and passes): 714 unit tests, 1 failure and 3 crashes of the test app, all in the failed-save rollback. The owner's phone runs iOS 26.7.3 (whether iOS 26 is affected is not yet known).
@@ -1532,7 +1532,7 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - Step 1, the probe: five temporary tests E1 to E5 (inverse only, attribute plus inverse, assignment only, attribute plus assignment, refetch first; a sketch is in the lead's notes: each prints the brew count and `hasChanges` after `rollback()`) run in the `ios-newest` job (M2-T84) say which hypothesis holds on the newest iOS, and on an iOS 26 runtime if the runner image has one.
   - Step 2, the fix: under H1, do not assign to-many relationships before `rollback()` on the affected OS (gate with `#available`, the older path stays byte for byte as CI verified it); under H2, re-fault the models after `rollback()`. Failed-write tests pass on iOS 18.6 (CI) and on the newest simulator (Mac); assertions on `hasChanges` are relaxed only where ADR 0025 allows a change equal to disk. ADR 0025 addendum. Own pull request (store change).
-  - The `ios-newest` job passes the failed-write tests (that, not only the pinned job, is part of done).
+  - The `ios-newest` job passes the failed-write tests (that, not only the pinned job, is part of done). Changed by the lead on 2026-12-01 (ADR 0025 Addendum M2-T83): while no runner image has Xcode 27, a unit-test run on a Mac with Xcode 27 stands in for it; `ios-newest` takes over when the image arrives. A static guard (`scripts/ios-scripts.test.mjs`) keeps the fetch in its place meanwhile.
 
 ### M2-T84 A non-blocking CI job on the newest Xcode and iOS
 - status: needs-mac-verification
@@ -1866,8 +1866,19 @@ Planning notes (planned 2026-11-25):
   - Not verified on Linux: compiling, the V6 store opening through the new stage, the UI test (the swatch tap by position, as in `ReferenceConfirmUITests`), VoiceOver and the largest text size on a device. Node checks pass: `check-ios-strings`, `check-ios-accessibility`, `check-ios-colours`, `scripts/ios-scripts.test.mjs`, `ios-colours.test.mjs`, `generate-ios-api --check`, `generate-ios-vocabulary --check`, `check-no-free-text.sh`.
 - Device check (owner): (1) a bag with brews: below the bean, change the roast level on the swatches; the reference card follows; the row says "Your value for this bag"; Save; reopen: kept; (2) "Use the bean's value": back to the bean's; (3) set a species on a bag whose bean has none: "Assumed arabica" goes; (4) a second device after a sync shows the same; finishing the bag keeps it; (5) VoiceOver on the rows and the "Use the bean's ..." button, and the largest text size: nothing cut.
 
+### M2-T106 Review the rollback-crash fix (PR #234, the owner's M2-T83 branch)
+- status: done (2026-12-01: opus review of #234 head 7ebde8f approved with no blocking findings, verdict in issue #204; the pinned `ios` job needed three attempts (two runner stalls, one flake of `FinishedBagsUITests`) and passed; #234 merged as 2452e9c after `main` was merged into the owner's branch. Left to the owner: the ADR wording, the M2-T83 status and the device check)
+- owner: reviewer (opus: it changes the store)
+- depends: none
+- implements: owner request of 2026-12-01 ("there should be a PR open that addresses the crash from the issue; put its review on the backlog"). The fix is the owner's own (fetch every captured model right after `rollback()` in `AccountStore+Write.swift`, ADR 0025 addendum); the macOS `ios` job is the only CI that runs it, on iOS 18.6, and `ios-newest` (iOS 26.2) does not run on pull requests, so neither CI nor the reviewer can see iOS 27.2.
+- acceptance:
+  - The review checks the fix against all three OS versions (18.6, 26.x, 27.2), every other path that uses the same rollback and repair pattern, the guard test in `scripts/ios-scripts.test.mjs` (is it more than a string match), the ADR addendum, and interaction with M2-T104 (store schema V7).
+  - Findings go back to the owner as PR comments or issue #204; the lead does not push to the owner's branch except a merge of `main` when the branch is behind (strict branch protection).
+  - After approval and a green `ios` job the lead merges #234 (owner's wish: merge once green) before M2-T104 opens its pull request, because both change the store.
+  - Device check for the owner after the merge: the failed-write paths on the phone (iOS 26.7.3) and, if available, on the iOS 27.2 simulator.
+
 ### M2-T105 CI: the first macOS step stalls too often (`simctl list`)
-- status: todo
+- status: needs-mac-verification (written on Linux 2026-12-01; the node tests pass; only a real macOS stall shows that the recovery clears it)
 - owner: infra-engineer (CI only)
 - depends: none
 - implements: lead record of 2026-12-01: `xcrun simctl list devices available` timed out (30 s, two tries) at the first macOS step on four runs in one afternoon (PR #231 at three heads, then the post-merge run of `main` 8ecfe49); no build had started, one re-run cleared it each time. M2-T75's bounded retry gives up cleanly but does not clear the stall.
@@ -1875,6 +1886,7 @@ Planning notes (planned 2026-11-25):
   - Before the `Available simulators` step gives up, the job tries to clear the stuck simulator service (for example `xcrun simctl shutdown all` and restarting `com.apple.CoreSimulator.CoreSimulatorService` with a bounded wait), then tries the list again; only then does it fail with the existing message. The retry count and the 30 s limit are measured, not guessed: the job log shows which attempt succeeded.
   - Tests with fake commands in `scripts/ci/` (macOS bash 3.2 rules); `ios/README.md` records what the stall looks like and which step recovers it.
   - Mac: the `ios` job; `needs-mac-verification` until a real stall is seen to recover (or the stall rate drops over the next ten runs).
+- done note (2026-12-01): `scripts/ci/simulator-ready.sh list` (3 tries x 30 s; between tries `simctl shutdown all`, `killall -9 com.apple.CoreSimulator.CoreSimulatorService`, 5 s pause, all failure-tolerant and bounded; logs which try answered) is used by the `ios` `Available simulators` step, the `ios-newest` selection step and `boot-simulator.sh`, which now boots in 2 rounds with a reset between. Step timeouts: Available simulators 2 to 4, Boot simulator 5 to 12, ios-newest selection 2 to 4; job timeouts 79 to 88 and 40 to 42 (budget comments and `scripts/check-workflows.test.mjs` updated). Tests in `scripts/ci/bounded.test.mjs`; record in `ios/README.md`.
 
 ### M2-T101 One flow to add a bag: describe with swatches, one confirm screen, a particle effect on save
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
@@ -2331,7 +2343,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: no cloud cost; reads a value the profile read already returns. Found in the M4-T2 review: `SyncEngine.resolvedProfile` (`ios/Cupmark/Sync/SyncEngine.swift`, near line 1016) builds an `API.Profile` without an entitlement and the onboarding code compares it with the server's profile (`resolved == server`); once the backend returns `entitlement` that is never true and onboarding sends a redundant PUT. The iOS entitlement task (M4-T18) must compare locale and consent only and move `APIClient.putProfile` to `API.ProfileInput`.
 
 ### M4-T9 Backend: Apple signed-data verification (no SDK)
-- status: todo
+- status: blocked
 - owner: backend-engineer
 - depends: M4-T1
 - implements: ADR 0046; docs/05-system-design.md, Subscriptions; CLAUDE.md invariants 7 and 8
@@ -2340,6 +2352,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests use a throwaway chain generated in the test (root, intermediate, leaf) and sign payloads with it: a valid one passes; a wrong root, an expired leaf, a tampered payload, an `alg` other than ES256, `alg: none`, a missing chain, a wrong bundle id and a wrong environment each fail with a typed error that carries nothing of the input.
   - It decodes the fields the backend needs (original transaction id, product id, expires date, revocation date, type and subtype, notification uuid, signed date) into a typed object with zod; unknown fields are ignored; no field is logged.
   - No new dependency (no third-party SDK); the licence check passes.
+- note: implemented in `backend/src/apple/signed-data.ts` (`verifyTransaction`, `verifyNotification`, `verifyRenewalInfo`) with tests (throwaway chain, every check mutation-tested). Blocked only on owner input (human issue #236): BOTH the bytes of the public Apple Root CA G3 certificate (AppleRootCA-G3.cer from https://www.apple.com/certificateauthority/, `base64 -w0`, into `APPLE_ROOT_CA_G3_DER_BASE64`) AND its SHA-256 fingerprint (into `APPLE_ROOT_CA_G3_SHA256`, copied from Apple's published value; no recalled value is kept) must be supplied and checked there. Until then verification fails closed (`root_not_configured`). Then add tests for `wrong_root` and for the embedded bytes hashing to the fingerprint. The marker OIDs (leaf 1.2.840.113635.100.6.11.1, intermediate 1.2.840.113635.100.6.2.1) match Apple's App Store Server Library (reviewer-confirmed).
+- note for M4-T10: (1) certificate validity is checked at the injected `now`; Apple's library checks at `signedDate`; T10 must decide deliberately (an old cached StoreKit JWS fails after a leaf rotation). (2) zod-validate that the request body is a string before calling. (3) After a valid signature, map `wrong_bundle_id`, `wrong_environment` and `bad_payload` (summary notifications have no `data`) to 200 with no write; every other code to 400. (4) `signedTransactionInfo` and `signedRenewalInfo` returned by `verifyNotification` are UNVERIFIED: run `verifyTransaction` / `verifyRenewalInfo` on them before trusting anything. (5) Renewal info has no bundle id in Apple's payload: it relies on chain, signature and environment; the bundle check comes from the transaction.
 
 ### M4-T10 Backend: subscription routes
 - status: todo
