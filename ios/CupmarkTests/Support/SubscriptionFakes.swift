@@ -174,18 +174,33 @@ final class FakeStoreKitService: StoreKitService, @unchecked Sendable {
 }
 
 /// The API side of the subscription tests: records every post and answers a fixed entitlement,
-/// or fails like an offline client.
+/// or fails with a chosen error (offline by default). `hold()` keeps the next posts waiting until
+/// `release()`, to test what happens while a send is in flight.
 final class FakeSubscriptionAPI: @unchecked Sendable {
+    static let accountA = AccountID(subject: "subscription-test-account-a")
+    static let accountB = AccountID(subject: "subscription-test-account-b")
+
     // Every property is guarded by `lock`.
     private let lock = NSLock()
     private var postedPayloads: [String] = []
     private var recordedEntitlements: [Entitlement] = []
     private var answer: API.Entitlement
-    private var failing: Bool
+    private var failure: (any Error)?
+    private var holding = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var profileOnServer: Bool
+    let account: AccountID
 
-    init(answer: API.Entitlement = API.Entitlement(state: .subscribed), failing: Bool = false) {
+    init(
+        account: AccountID = FakeSubscriptionAPI.accountA,
+        answer: API.Entitlement = API.Entitlement(state: .subscribed),
+        failing: Bool = false,
+        hasServerProfile: Bool = true
+    ) {
+        self.account = account
         self.answer = answer
-        self.failing = failing
+        self.failure = failing ? APIError.transport(.notConnectedToInternet) : nil
+        self.profileOnServer = hasServerProfile
     }
 
     func setAnswer(_ answer: API.Entitlement) {
@@ -193,11 +208,41 @@ final class FakeSubscriptionAPI: @unchecked Sendable {
     }
 
     func setFailing(_ failing: Bool) {
-        lock.withLock { self.failing = failing }
+        lock.withLock { failure = failing ? APIError.transport(.notConnectedToInternet) : nil }
+    }
+
+    /// Every post fails with `error` (nil: answers again).
+    func setFailure(_ error: (any Error)?) {
+        lock.withLock { failure = error }
+    }
+
+    func setHasServerProfile(_ value: Bool) {
+        lock.withLock { profileOnServer = value }
+    }
+
+    /// The next posts wait until `release()`.
+    func hold() {
+        lock.withLock { holding = true }
+    }
+
+    func release() {
+        let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
+            holding = false
+            let all = waiting
+            waiting = []
+            return all
+        }
+        for continuation in resumed {
+            continuation.resume()
+        }
     }
 
     var posted: [String] {
         lock.withLock { postedPayloads }
+    }
+
+    var waitingCount: Int {
+        lock.withLock { waiting.count }
     }
 
     var recorded: [Entitlement] {
@@ -206,16 +251,26 @@ final class FakeSubscriptionAPI: @unchecked Sendable {
 
     var sink: SubscriptionTransactionSink {
         SubscriptionTransactionSink(
-            post: { [self] signed in try self.post(signed) },
-            record: { [self] entitlement in self.record(entitlement) }
+            account: account,
+            post: { [self] signed in try await self.post(signed) },
+            record: { [self] entitlement, _ in self.record(entitlement) },
+            hasServerProfile: { [self] in self.lock.withLock { self.profileOnServer } }
         )
     }
 
-    private func post(_ signed: String) throws -> API.Entitlement {
-        try lock.withLock {
+    private func post(_ signed: String) async throws -> API.Entitlement {
+        let mustWait = lock.withLock { () -> Bool in
             postedPayloads.append(signed)
-            if failing {
-                throw APIError.transport(.notConnectedToInternet)
+            return holding
+        }
+        if mustWait {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                lock.withLock { waiting.append(continuation) }
+            }
+        }
+        return try lock.withLock {
+            if let failure {
+                throw failure
             }
             return answer
         }

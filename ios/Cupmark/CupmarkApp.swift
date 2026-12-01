@@ -14,8 +14,9 @@ struct CupmarkApp: App {
     /// configured.
     private let deletion: AccountDeletionModel?
     /// The StoreKit purchase layer (M4-T21). Its `Transaction.updates` listener starts here, at
-    /// launch; the signed-in shelf attaches the account's API route. Nil when the stage is not
-    /// configured.
+    /// launch; `subscriptionBinding` binds it to the signed-in account. Nil when the stage is not
+    /// configured and when the app hosts the unit tests (they make their own stores, and the
+    /// simulator's defaults stay untouched).
     private let subscriptions: StoreKitSubscriptionStore?
     #if DEBUG
     /// Set when the UI tests launched the app with `-CupmarkUITestScreen` (M2-T33,
@@ -60,9 +61,13 @@ struct CupmarkApp: App {
                 auth: model,
                 sync: host
             )
-            let store = StoreKitSubscriptionStore()
-            store.startListening()
-            subscriptions = store
+            if CupmarkApp.isUnitTestHost {
+                subscriptions = nil
+            } else {
+                let store = StoreKitSubscriptionStore()
+                store.startListening()
+                subscriptions = store
+            }
         } else {
             auth = nil
             apiClient = nil
@@ -104,6 +109,13 @@ struct CupmarkApp: App {
             .environment(\.subscriptionStore, subscriptions)
             .syncHost(sync, auth: auth)
             .accountDeletion(deletion, auth: auth)
+            .subscriptionBinding(subscriptions, client: apiClient, sync: sync)
+    }
+
+    /// True when the app runs as the host of the unit tests (XCTest sets this variable in the host
+    /// process only).
+    private static var isUnitTestHost: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 }
 

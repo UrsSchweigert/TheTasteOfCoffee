@@ -362,6 +362,152 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(service.finished, [])
     }
 
+    // MARK: - Account lifetime (review of M4-T21)
+
+    func testBindingTheSameAccountAgainNeitherUnbindsNorRunsAnotherPass() async throws {
+        // A screen pushed and popped, or any other repeat of the same account, changes nothing.
+        let service = FakeStoreKitService()
+        service.add(id: 51, unfinished: false, current: true)
+        let api = FakeSubscriptionAPI()
+        let store = launch(service)
+        await store.attach(api.sink)
+        XCTAssertEqual(api.posted.count, 1)
+
+        store.bind(api.sink)
+        await store.attach(api.sink)
+        try await waitForListener(service)
+
+        XCTAssertEqual(api.posted.count, 1, "no second pass")
+        XCTAssertEqual(store.boundAccount, api.account, "still bound")
+        service.yield(service.add(id: 52))
+        try await waitUntil { service.finished.contains(52) }
+    }
+
+    func testANewAccountGetsItsOwnPassAndSignOutUnbinds() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 53, unfinished: false, current: true)
+        let apiA = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountA)
+        let apiB = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountB)
+        let store = launch(service)
+
+        await store.attach(apiA.sink)
+        await store.attach(apiB.sink)
+        store.bind(nil)
+
+        XCTAssertEqual(apiA.posted.count, 1)
+        XCTAssertEqual(apiB.posted.count, 1)
+        XCTAssertNil(store.boundAccount)
+    }
+
+    func testAnAnswerForAnAccountNoLongerBoundIsNotRecordedIntoIt() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 54)
+        let apiA = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountA)
+        let apiB = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountB, answer: API.Entitlement(state: .trial))
+        apiA.hold()
+        let store = launch(service)
+
+        store.bind(apiA.sink)
+        try await waitUntil { apiA.waitingCount == 1 }
+        await store.attach(apiB.sink)
+        apiA.release()
+        try await waitUntil { service.finished.count >= 2 }
+
+        XCTAssertEqual(apiA.recorded, [], "A's cache never takes an answer after the switch")
+        XCTAssertEqual(apiB.recorded, [Entitlement(state: .trial)])
+    }
+
+    func testASecondCallerWaitsForTheRunningSendAndSharesItsResult() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 55, unfinished: true, current: true)
+        let api = FakeSubscriptionAPI()
+        api.hold()
+        let store = launch(service)
+        store.bind(api.sink)
+        try await waitUntil { api.waitingCount == 1 }
+
+        let restoring = Task { await store.restore() }
+        try await waitUntil { service.syncCount == 1 }
+        // Let the restore's pass reach the running send before it ends.
+        try await Task.sleep(nanoseconds: 200_000_000)
+        api.release()
+        let outcome = await restoring.value
+
+        XCTAssertEqual(outcome, .restored(Entitlement(state: .subscribed)), "not notConfirmed for a send still running")
+        XCTAssertEqual(api.posted.count, 1, "sent once")
+    }
+
+    // MARK: - Refused for good
+
+    func testA409IsFinishedDroppedAndRefused() async throws {
+        let service = FakeStoreKitService()
+        service.setPurchaseResult(success(56), for: annual)
+        let api = FakeSubscriptionAPI()
+        api.setFailure(APIError.conflict)
+        let store = launch(service)
+        await store.attach(api.sink)
+
+        let outcome = await store.purchase(product(annual))
+
+        XCTAssertEqual(outcome, .refused)
+        XCTAssertEqual(service.finished, [56])
+        XCTAssertEqual(store.owedIDs(), [])
+        XCTAssertEqual(api.recorded, [])
+    }
+
+    func testA400WithTheProfileOnTheServerIsRefusedForGood() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 57, unfinished: false, current: false)
+        let api = FakeSubscriptionAPI(hasServerProfile: true)
+        api.setFailure(APIError.badRequest)
+        let store = launch(service)
+        await store.attach(api.sink)
+        try await waitForListener(service)
+
+        service.yield(service.add(id: 57, revoked: true, unfinished: false, current: false))
+
+        try await waitUntil { service.finished == [57] }
+        XCTAssertEqual(store.owedIDs(), [])
+        XCTAssertEqual(api.recorded, [])
+    }
+
+    func testA400BeforeTheProfileExistsIsNoProfileAndRetried() async throws {
+        let service = FakeStoreKitService()
+        service.setPurchaseResult(success(58), for: annual)
+        let api = FakeSubscriptionAPI(hasServerProfile: false)
+        api.setFailure(APIError.badRequest)
+        let store = launch(service)
+        await store.attach(api.sink)
+
+        let outcome = await store.purchase(product(annual))
+
+        XCTAssertEqual(outcome, .notConfirmed)
+        XCTAssertEqual(service.finished, [])
+        XCTAssertEqual(store.owedIDs(), [58])
+
+        // Onboarding saved the profile: the shelf asks for a retry.
+        api.setFailure(nil)
+        api.setHasServerProfile(true)
+        await store.retry()
+
+        XCTAssertEqual(service.finished, [58])
+        XCTAssertEqual(api.recorded, [Entitlement(state: .subscribed)])
+        XCTAssertEqual(store.owedIDs(), [])
+    }
+
+    func testOnlyAConflictAndABadRequestWithAProfileAreRefusedForGood() {
+        let transient: [APIError] = [
+            .transport(.notConnectedToInternet), .unauthorized, .tooManyRequests, .serviceUnavailable,
+            .server(status: 500), .undecodable, .entitlementRequired, .notFound,
+        ]
+        for error in transient {
+            XCTAssertFalse(StoreKitSubscriptionStore.isRefusedForGood(error, hasServerProfile: true), "\(error)")
+        }
+        XCTAssertTrue(StoreKitSubscriptionStore.isRefusedForGood(APIError.conflict, hasServerProfile: false))
+        XCTAssertTrue(StoreKitSubscriptionStore.isRefusedForGood(APIError.badRequest, hasServerProfile: true))
+        XCTAssertFalse(StoreKitSubscriptionStore.isRefusedForGood(APIError.badRequest, hasServerProfile: false))
+    }
+
     // MARK: - Restore
 
     func testRestoreSyncsAndSendsTheCurrentEntitlements() async {

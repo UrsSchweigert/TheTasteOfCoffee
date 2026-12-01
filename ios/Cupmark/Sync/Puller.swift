@@ -23,6 +23,9 @@ struct PullReport: Equatable, Sendable {
     /// The entitlement of the profile the pull read (M4-T20), so the device needs no second `GET /profile`; nil
     /// when there was no profile or it did not decode. The paid state, not a value of the user's content.
     var entitlement: Entitlement?
+    /// When the pull's `GET /profile` started (M4-T21), so an answer that started before a newer one already kept
+    /// (the answer to a posted subscription transaction) does not overwrite it.
+    var profileRequestedAt: Date?
 
     /// Everything the pull left out. A later screen shows a note when this is above 0.
     var skippedItems: Int { undecodableItems + unresolvedItems }
@@ -124,6 +127,8 @@ final class Puller {
         var profile: API.Profile?
         /// False when `GET /profile` answered 404.
         var profileFound: Bool
+        /// When `GET /profile` started.
+        var profileRequestedAt: Date
         /// The beans `GET /beans/{bean_id}` returned, by bean id.
         var beans: [String: API.Bean]
         /// Single answers (a bean, the profile) that did not decode and were skipped.
@@ -138,6 +143,7 @@ final class Puller {
         var undecodable = 0
         var profile: API.Profile?
         var profileFound = true
+        let profileRequestedAt = Date()
         do {
             profile = try await call { try await self.client.getProfile() }
         } catch Stop.failed(.notFound) {
@@ -177,6 +183,7 @@ final class Puller {
             recipes: recipes,
             profile: profile,
             profileFound: profileFound,
+            profileRequestedAt: profileRequestedAt,
             beans: beans,
             undecodableItems: undecodable
         )
@@ -425,6 +432,7 @@ final class Puller {
         // Profile: 404 created nothing; an undecodable one was counted. In both cases a local
         // profile stays as it is.
         report.profileFound = fetched.profileFound
+        report.profileRequestedAt = fetched.profileRequestedAt
         if let server = fetched.profile {
             report.entitlement = Entitlement(server.entitlement)
             if let local = try store.profile() {

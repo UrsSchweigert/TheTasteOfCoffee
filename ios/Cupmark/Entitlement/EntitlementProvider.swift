@@ -48,11 +48,14 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
     /// the entitlement allows, such as a private note row, reads it again (M4-T20).
     static let didChangeNotification = Notification.Name("app.cupmark.ServerEntitlementProvider.didChange")
 
-    /// What is kept: the account, the answer and when it was fetched.
+    /// What is kept: the account, the answer, when it was fetched and when its request started.
     struct Cached: Codable, Equatable, Sendable {
         var account: String
         var entitlement: Entitlement
         var fetchedAt: Date
+        /// When the request of this answer started (M4-T21); nil in a cache written before. An answer whose
+        /// request started earlier is older than this one and is not kept.
+        var requestedAt: Date?
     }
 
     private let account: AccountID
@@ -85,6 +88,7 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
     }
 
     func refresh() async -> Entitlement {
+        let requestedAt = now()
         let profile: API.Profile
         do {
             profile = try await fetchProfile()
@@ -93,8 +97,8 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
             if Task.isCancelled {
                 return cachedNow()
             }
-            store(.free)
-            return .free
+            store(.free, requestedAt: requestedAt)
+            return cachedNow()
         } catch {
             // Offline, signed out, throttled, cancelled or a broken answer: the cache decides.
             return cachedNow()
@@ -104,20 +108,22 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
         if Task.isCancelled {
             return cachedNow()
         }
-        record(profile)
+        record(profile, requestedAt: requestedAt)
         return cachedNow()
     }
 
     /// Keeps the entitlement of a profile read elsewhere (the same `GET /profile`), so that a
-    /// read already made needs no second request.
-    func record(_ profile: API.Profile) {
-        store(Entitlement(profile.entitlement))
+    /// read already made needs no second request. `requestedAt` is when that request started
+    /// (nil: now); an answer to a request that started before the kept one's is ignored (M4-T21).
+    func record(_ profile: API.Profile, requestedAt: Date? = nil) {
+        store(Entitlement(profile.entitlement), requestedAt: requestedAt ?? now())
     }
 
-    /// Keeps an entitlement read elsewhere, as the pull's `GET /profile` gives it (M4-T20), so the pull needs no
-    /// second request.
-    func record(_ entitlement: Entitlement) {
-        store(entitlement)
+    /// Keeps an entitlement read elsewhere, as the pull's `GET /profile` gives it (M4-T20) or the
+    /// answer to a posted subscription transaction (M4-T21), so no second request is needed.
+    /// `requestedAt` as in `record(_:requestedAt:)` above.
+    func record(_ entitlement: Entitlement, requestedAt: Date? = nil) {
+        store(entitlement, requestedAt: requestedAt ?? now())
     }
 
     /// Forgets the cached answer (sign-out of this account, account deletion).
@@ -146,8 +152,13 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
 
     // MARK: - Private
 
-    private func store(_ entitlement: Entitlement) {
-        let value = Cached(account: account.rawValue, entitlement: entitlement, fetchedAt: now())
+    private func store(_ entitlement: Entitlement, requestedAt: Date) {
+        if let kept = cached?.requestedAt, requestedAt < kept, kept <= now() {
+            // An answer to an older request than the kept one's: the kept one is newer. Not when the kept time is
+            // ahead of the device clock (a clock set back), so a changed clock cannot freeze the cache.
+            return
+        }
+        let value = Cached(account: account.rawValue, entitlement: entitlement, fetchedAt: now(), requestedAt: requestedAt)
         guard let data = try? JSONEncoder().encode(value) else {
             return
         }

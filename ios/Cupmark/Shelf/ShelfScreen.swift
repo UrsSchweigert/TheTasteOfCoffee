@@ -18,7 +18,8 @@ struct ShelfRoot: View {
     /// A provider a UI-test launch set; without one the real provider of the account is made (M4-T20).
     @Environment(\.entitlementProvider) private var injectedEntitlement
     @Environment(\.apiClient) private var apiClient
-    /// The StoreKit purchase layer (M4-T21): the shelf attaches the account's API route to it.
+    /// The StoreKit purchase layer (M4-T21): bound to the account by `CupmarkApp`; the shelf only asks it to send
+    /// again once onboarding saved the profile.
     @Environment(\.subscriptionStore) private var subscriptions
 
     /// The real provider of the account, kept across body evaluations (M4-T20).
@@ -40,23 +41,6 @@ struct ShelfRoot: View {
             .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
                 refreshAfterOnboarding()
             }
-            // The signed transactions go to this account's API from now on, and at once what is owed: the post at
-            // every launch of ADR 0046 (M4-T21). Signing out removes this view and stops the sending.
-            .task(id: account) {
-                await attachSubscriptions()
-            }
-            .onDisappear {
-                subscriptions?.detach()
-            }
-    }
-
-    /// Attaches the account's API route and entitlement provider to the subscription store; not in a UI-test
-    /// launch (an injected provider) and not without an API client.
-    private func attachSubscriptions() async {
-        guard let subscriptions, let apiClient, let server = serverProvider() else {
-            return
-        }
-        await subscriptions.attach(.live(client: apiClient, provider: server))
     }
 
     /// The real provider, or the one a UI-test launch set; nil without an API client.
@@ -78,11 +62,12 @@ struct ShelfRoot: View {
         guard let report, let server = serverProvider() else {
             return
         }
+        // With the start of the pull's `GET /profile`, so an answer older than a subscription post's is ignored (M4-T21).
         if let entitlement = report.entitlement {
-            server.record(entitlement)
+            server.record(entitlement, requestedAt: report.profileRequestedAt)
             awaitingProfile = false
         } else if !report.profileFound {
-            server.record(.free)
+            server.record(.free, requestedAt: report.profileRequestedAt)
             awaitingProfile = true
         }
     }
@@ -96,7 +81,7 @@ struct ShelfRoot: View {
         Task {
             _ = await server.refresh()
             // A purchase made before the profile existed was refused (no profile); send it again now (M4-T21).
-            await attachSubscriptions()
+            await subscriptions?.retry()
         }
     }
 

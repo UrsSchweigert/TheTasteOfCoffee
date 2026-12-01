@@ -18,9 +18,12 @@ enum PurchaseOutcome: Equatable, Sendable {
     /// StoreKit verified the purchase and the API accepted it: the server's entitlement, which
     /// the entitlement provider now holds.
     case purchased(Entitlement)
-    /// StoreKit verified the purchase but the API did not accept it yet (offline, signed out, a
-    /// server error). The transaction stays unfinished and is sent again at the next launch.
+    /// StoreKit verified the purchase but the API did not accept it yet (offline, signed out, no
+    /// profile yet, a server error). The transaction stays unfinished and is sent again.
     case notConfirmed
+    /// The API refused the transaction for good: another account owns it (409) or it is not one
+    /// the server can accept (400 with a profile). It is finished and not sent again.
+    case refused
     /// Waiting for approval (Ask to Buy): nothing changes until StoreKit delivers the approval.
     case pending
     /// The user closed the purchase sheet. Silent: the paywall shows no message for it.
@@ -37,28 +40,44 @@ enum RestoreOutcome: Equatable, Sendable {
     case restored(Entitlement)
     /// The App Store has no current subscription for this Apple ID.
     case nothingToRestore
-    /// A subscription was found but the API did not accept it yet; it is sent again at the next
-    /// launch.
+    /// A subscription was found but the API did not accept it yet; it is sent again.
     case notConfirmed
+    /// The API refused every transaction found for good (for example another account owns it).
+    case refused
     /// The user cancelled the App Store sign-in. Silent.
     case cancelled
     /// StoreKit failed.
     case failed
 }
 
-/// Where an accepted transaction goes: the API route and the entitlement provider of the
-/// signed-in account.
+/// Where transactions go: the API route and the entitlement provider of one signed-in account.
 struct SubscriptionTransactionSink: Sendable {
+    /// The account the sink belongs to. The store sends to one account at a time.
+    let account: AccountID
     /// `POST /subscription/transactions` with the signed transaction; answers the entitlement.
     let post: @Sendable (API.SignedTransaction) async throws -> API.Entitlement
-    /// Keeps the server's answer (`ServerEntitlementProvider.record(_:)`).
-    let record: @Sendable (Entitlement) -> Void
+    /// Keeps the server's answer with the time its request started
+    /// (`ServerEntitlementProvider.record(_:requestedAt:)`).
+    let record: @Sendable (Entitlement, Date) -> Void
+    /// Whether the account's profile is on the server. A 400 before that is the backend's
+    /// `no_profile` (onboarding not finished yet) and is retried; error bodies are never read.
+    let hasServerProfile: @MainActor @Sendable () -> Bool
 
-    /// The real sink of an account: its API client and its entitlement provider.
-    static func live(client: APIClient, provider: ServerEntitlementProvider) -> SubscriptionTransactionSink {
-        SubscriptionTransactionSink(
+    /// The real sink of an account: its API client, an entitlement provider of the account and its
+    /// local profile's sync state.
+    @MainActor
+    static func live(account: AccountID, client: APIClient, sync: SyncHost) -> SubscriptionTransactionSink {
+        let provider = ServerEntitlementProvider(account: account, client: client)
+        return SubscriptionTransactionSink(
+            account: account,
             post: { signed in try await client.postSubscriptionTransaction(signed) },
-            record: { entitlement in provider.record(entitlement) }
+            record: { entitlement, requestedAt in provider.record(entitlement, requestedAt: requestedAt) },
+            hasServerProfile: {
+                guard sync.account == account, let store = sync.store, let profile = try? store.profile() else {
+                    return false
+                }
+                return profile.syncState == .synced
+            }
         )
     }
 }
@@ -75,22 +94,28 @@ protocol SubscriptionStore: AnyObject {
     func purchase(_ product: StoreProduct) async -> PurchaseOutcome
     /// Restore Purchases: `AppStore.sync()`, then sends what the account is entitled to.
     func restore() async -> RestoreOutcome
-    /// Sends transactions to `sink` from now on, and at once everything still owed: the
-    /// launch pass of ADR 0046 (the app posts the current transaction at every launch).
-    func attach(_ sink: SubscriptionTransactionSink) async
-    /// Stops sending (sign-out). Transactions that arrive meanwhile stay owed.
-    func detach()
+    /// Binds the store to the signed-in account's sink, nil when no one is signed in. Driven by
+    /// the account's lifetime (`CupmarkApp`), never by a screen appearing: the same account again
+    /// changes nothing; a new account cancels the running pass and starts one for it (the post
+    /// at every launch of ADR 0046).
+    func bind(_ sink: SubscriptionTransactionSink?)
+    /// Sends what is owed again for the bound account (after onboarding saved the profile).
+    func retry() async
 }
 
 /// The StoreKit 2 subscription store.
 ///
 /// Rules (M4-T21):
-/// - A transaction is finished only after the API accepted it. Until then StoreKit keeps it
-///   unfinished and gives it again (`Transaction.unfinished`), so a failed send is retried at the
-///   next launch. A transaction StoreKit will not give again (a refund of a finished one) is kept
-///   by id in the app's defaults (`owedKey`, ids only, never the payload) until a send succeeds.
+/// - A transaction is finished only after the API answered for good: accepted, or refused for
+///   good (409; a 400 once the profile is on the server). A transient failure (offline, signed
+///   out, 401, 429, 5xx, a 400 before the profile exists) keeps it unfinished, so StoreKit gives
+///   it again (`Transaction.unfinished`), and keeps its id in the app's defaults (`owedKey`, ids
+///   only, never the payload) for a transaction StoreKit will not give again (a refund of a
+///   finished one) until a send answers for good.
 /// - An unverified transaction never counts as paid: it is not sent, not finished, not recorded.
 /// - A pending purchase (Ask to Buy) and a user cancel change nothing; a cancel shows nothing.
+/// - One send per account and transaction at a time; a second caller waits for its answer.
+/// - An answer is recorded only into the account that is still bound.
 /// - Nothing is logged: no transaction id, no payload, no token.
 @MainActor
 @Observable
@@ -105,8 +130,10 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var sink: SubscriptionTransactionSink?
     @ObservationIgnored private var listener: Task<Void, Never>?
-    /// Transactions being sent now, so the listener and a launch pass do not send one twice.
-    @ObservationIgnored private var inFlight: Set<UInt64> = []
+    /// The pass started by the last `bind(_:)`; cancelled by the next one.
+    @ObservationIgnored private var pass: Task<Void, Never>?
+    /// Sends running now, by account and transaction.
+    @ObservationIgnored private var inFlight: [SendKey: Task<SendResult, Never>] = [:]
 
     init(
         service: any StoreKitService = LiveStoreKitService(),
@@ -118,11 +145,11 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         self.defaults = defaults
     }
 
-    // MARK: - Launch
+    // MARK: - Launch and account
 
     /// Starts the `Transaction.updates` listener. Called once at launch (`CupmarkApp`), before
     /// any account is known: a transaction that arrives without a sink stays owed and goes out
-    /// with the next `attach(_:)`.
+    /// with the next bind.
     func startListening() {
         guard listener == nil else {
             return
@@ -133,7 +160,7 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
                 guard let self else {
                     return
                 }
-                await self.deliver(transaction)
+                _ = await self.send(transaction)
             }
         }
     }
@@ -144,33 +171,66 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         listener = nil
     }
 
-    func attach(_ sink: SubscriptionTransactionSink) async {
+    func bind(_ sink: SubscriptionTransactionSink?) {
+        guard sink?.account != self.sink?.account else {
+            return
+        }
+        pass?.cancel()
+        pass = nil
         self.sink = sink
+        guard sink != nil else {
+            return
+        }
+        pass = Task { [weak self] in
+            _ = await self?.sendOutstanding()
+        }
+    }
+
+    /// The account bound now, nil when none.
+    var boundAccount: AccountID? {
+        sink?.account
+    }
+
+    /// Binds `sink` and waits for the pass it starts (tests).
+    func attach(_ sink: SubscriptionTransactionSink) async {
+        bind(sink)
+        await pass?.value
+    }
+
+    /// Unbinds (tests; the app binds nil on sign-out).
+    func detach() {
+        bind(nil)
+    }
+
+    func retry() async {
         _ = await sendOutstanding()
     }
 
-    func detach() {
-        sink = nil
-    }
-
-    /// Sends what is owed: the unfinished transactions, the current entitlements (every launch,
-    /// ADR 0046) and the owed ids. Does nothing without a sink.
+    /// Sends what is owed to the bound account: the unfinished transactions, the current
+    /// entitlements (every launch, ADR 0046) and the owed ids. Does nothing without a sink; stops
+    /// when cancelled or when another account is bound.
     func sendOutstanding() async -> Pass {
         var pass = Pass()
-        guard sink != nil else {
+        guard let sink else {
             return pass
         }
         var seen = Set<UInt64>()
         let unfinished = await service.unfinished()
         let current = await service.currentEntitlements()
         for transaction in unfinished + current where !seen.contains(transaction.id) {
+            guard isBound(sink), !Task.isCancelled else {
+                return pass
+            }
             seen.insert(transaction.id)
-            await send(transaction, into: &pass)
+            pass.add(await send(transaction))
         }
         for id in owedIDs() where !seen.contains(id) {
+            guard isBound(sink), !Task.isCancelled else {
+                return pass
+            }
             seen.insert(id)
             if let transaction = await service.transaction(id: id) {
-                await send(transaction, into: &pass)
+                pass.add(await send(transaction))
             } else {
                 // StoreKit no longer has it: there is nothing left to send.
                 removeOwed(id)
@@ -185,8 +245,38 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         var entitlement: Entitlement?
         /// Verified transactions found.
         var found = 0
-        /// Verified transactions the API did not accept.
+        /// Verified transactions that failed for now and stay owed.
         var failed = 0
+        /// Verified transactions the API refused for good.
+        var refused = 0
+
+        mutating func add(_ result: SendResult) {
+            switch result {
+            case .accepted(let answer):
+                found += 1
+                entitlement = answer
+            case .refused:
+                found += 1
+                refused += 1
+            case .failed:
+                found += 1
+                failed += 1
+            case .skipped:
+                break
+            }
+        }
+    }
+
+    /// The end of one send.
+    enum SendResult: Equatable, Sendable {
+        /// The API accepted it; the transaction is finished.
+        case accepted(Entitlement)
+        /// The API refused it for good; the transaction is finished.
+        case refused
+        /// Not sent or failed for now; the transaction stays unfinished and owed.
+        case failed
+        /// Unverified: never sent.
+        case skipped
     }
 
     // MARK: - SubscriptionStore
@@ -229,10 +319,14 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
             guard transaction.isVerified else {
                 return .unverified
             }
-            if let entitlement = await deliver(transaction) {
+            switch await send(transaction) {
+            case .accepted(let entitlement):
                 return .purchased(entitlement)
+            case .refused:
+                return .refused
+            case .failed, .skipped:
+                return .notConfirmed
             }
-            return .notConfirmed
         }
     }
 
@@ -245,7 +339,7 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
             return .failed
         }
         guard sink != nil else {
-            // Signed out: nothing can be confirmed; what StoreKit has goes out with the next attach.
+            // Signed out: nothing can be confirmed; what StoreKit has goes out with the next bind.
             let current = await service.currentEntitlements().filter(\.isVerified)
             return current.isEmpty ? .nothingToRestore : .notConfirmed
         }
@@ -253,53 +347,91 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         if let entitlement = pass.entitlement {
             return .restored(entitlement)
         }
-        return pass.found == 0 ? .nothingToRestore : .notConfirmed
+        if pass.found == 0 {
+            return .nothingToRestore
+        }
+        if pass.failed == 0 {
+            return .refused
+        }
+        return .notConfirmed
     }
 
     // MARK: - Sending
 
-    /// Sends one transaction and answers the server's entitlement when the API accepted it.
-    @discardableResult
-    private func deliver(_ transaction: StoreTransaction) async -> Entitlement? {
-        var pass = Pass()
-        await send(transaction, into: &pass)
-        return pass.entitlement
+    private struct SendKey: Hashable {
+        let account: AccountID
+        let transaction: UInt64
     }
 
-    /// Sends a verified transaction, records the answer and finishes the transaction, in that
-    /// order. A failure keeps it owed and unfinished.
-    private func send(_ transaction: StoreTransaction, into pass: inout Pass) async {
+    /// Sends a verified transaction to the bound account. A send of the same transaction to the
+    /// same account that is already running is waited for and its result shared.
+    private func send(_ transaction: StoreTransaction) async -> SendResult {
         guard transaction.isVerified else {
             // Never paid, never sent, never finished.
-            return
+            return .skipped
         }
-        pass.found += 1
         guard let sink else {
             addOwed(transaction.id)
-            pass.failed += 1
-            return
+            return .failed
         }
-        guard !inFlight.contains(transaction.id) else {
-            // Another path is sending it now and finishes it when the API accepts.
-            return
+        let key = SendKey(account: sink.account, transaction: transaction.id)
+        if let running = inFlight[key] {
+            return await running.value
         }
-        inFlight.insert(transaction.id)
-        defer {
-            inFlight.remove(transaction.id)
+        let task = Task { await self.perform(transaction, sink: sink) }
+        inFlight[key] = task
+        let result = await task.value
+        inFlight[key] = nil
+        return result
+    }
+
+    /// Posts, records the answer if the account is still bound, then finishes, in that order.
+    private func perform(_ transaction: StoreTransaction, sink: SubscriptionTransactionSink) async -> SendResult {
+        guard isBound(sink) else {
+            addOwed(transaction.id)
+            return .failed
         }
+        let requestedAt = Date()
         let answer: API.Entitlement
         do {
             answer = try await sink.post(transaction.signedTransaction)
         } catch {
+            if StoreKitSubscriptionStore.isRefusedForGood(error, hasServerProfile: sink.hasServerProfile()) {
+                removeOwed(transaction.id)
+                await transaction.finish()
+                return .refused
+            }
             addOwed(transaction.id)
-            pass.failed += 1
-            return
+            return .failed
         }
         let entitlement = Entitlement(answer)
-        sink.record(entitlement)
+        if isBound(sink) {
+            // Another account bound meanwhile: its cache never takes this answer.
+            sink.record(entitlement, requestedAt)
+        }
         removeOwed(transaction.id)
         await transaction.finish()
-        pass.entitlement = entitlement
+        return .accepted(entitlement)
+    }
+
+    private func isBound(_ sink: SubscriptionTransactionSink) -> Bool {
+        self.sink?.account == sink.account
+    }
+
+    /// A refusal that sending again cannot change: 409 (another account owns the original
+    /// transaction), or 400 once the profile is on the server (before, a 400 is `no_profile`).
+    nonisolated static func isRefusedForGood(_ error: any Error, hasServerProfile: Bool) -> Bool {
+        guard let apiError = error as? APIError else {
+            return false
+        }
+        switch apiError {
+        case .conflict:
+            return true
+        case .badRequest:
+            return hasServerProfile
+        default:
+            return false
+        }
     }
 
     // MARK: - Owed ids

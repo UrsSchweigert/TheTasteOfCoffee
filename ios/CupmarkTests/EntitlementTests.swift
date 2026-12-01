@@ -310,6 +310,35 @@ final class EntitlementTests: XCTestCase {
         XCTAssertEqual(source.count, 0)
     }
 
+    func testAnAnswerToAnOlderRequestDoesNotReplaceANewerOne() async throws {
+        // M4-T21: the pull's `GET /profile` started before a subscription post, its answer lands after.
+        let start = try instant(2026, 12, 10)
+        let clock = EntitlementTestClock(start.addingTimeInterval(120))
+        let provider = makeProvider(clock: clock, source: ProfileSource(.failure(APIError.transport(.notConnectedToInternet))))
+
+        provider.record(Entitlement(state: .subscribed), requestedAt: start.addingTimeInterval(60))
+        provider.record(Entitlement(state: .free), requestedAt: start.addingTimeInterval(30))
+        let afterOlder = await provider.current()
+        provider.record(Entitlement(state: .expired), requestedAt: start.addingTimeInterval(90))
+        let afterNewer = await provider.current()
+
+        XCTAssertEqual(afterOlder.state, .subscribed, "the older request's answer is ignored")
+        XCTAssertEqual(afterNewer.state, .expired, "a newer request's answer replaces it")
+    }
+
+    func testAClockSetBackDoesNotFreezeTheCache() async throws {
+        let start = try instant(2026, 12, 10)
+        let clock = EntitlementTestClock(start.addingTimeInterval(3600))
+        let provider = makeProvider(clock: clock, source: ProfileSource(.failure(APIError.transport(.notConnectedToInternet))))
+        provider.record(Entitlement(state: .subscribed))
+
+        clock.set(start)
+        provider.record(Entitlement(state: .expired))
+        let current = await provider.current()
+
+        XCTAssertEqual(current.state, .expired)
+    }
+
     func testForgetRemovesTheCache() async throws {
         let clock = try EntitlementTestClock(instant(2026, 12, 10))
         let provider = try makeProvider(clock: clock, source: ProfileSource(.success(profile(API.Entitlement(state: .trial, trialEndsOn: day(2026, 12, 31))))))
