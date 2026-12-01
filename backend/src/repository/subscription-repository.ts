@@ -44,7 +44,7 @@ export interface SubscriptionWrite {
   readonly signedDate: number;
 }
 
-export type ClaimOutcome = 'applied' | 'stale' | 'owned_by_other' | 'no_profile';
+export type ClaimOutcome = 'applied' | 'stale' | 'owned_by_other' | 'no_profile' | 'rejected';
 export type NotificationOutcome = 'applied' | 'stale' | 'replay' | 'unknown';
 
 const WriteSchema = z.object({
@@ -58,7 +58,7 @@ const ProfileBookkeeping = z.object({
   pk: z.string(),
   sk: z.string(),
   subscription: z
-    .object({ original_transaction_id: z.string().optional(), signed_date: z.number().int().optional() })
+    .object({ original_transaction_id: z.string().optional(), signed_date: z.number().int().optional(), expires_at: TimestampSchema.optional() })
     .optional(),
 });
 const OwnerItem = z.object({ pk: z.string(), sk: z.string(), sub: z.string() });
@@ -114,14 +114,25 @@ export class SubscriptionRepository {
    */
   public async claimSubscription(user: UserId, input: SubscriptionWrite): Promise<ClaimOutcome> {
     if (!UserId.is(user)) throw new InvalidValuesError('a UserId from userIdFromEvent is required');
-    const write = this.#valid(input);
+    let write = this.#valid(input);
     const ownerKey = appleOwnerKey(write.originalTransactionId);
     const owner = await this.#get(ownerKey);
-    if (owner !== undefined && this.#ownerOf(owner, ownerKey) !== user.value) return 'owned_by_other';
+    const ownerSub = owner === undefined ? undefined : this.#ownerOf(owner, ownerKey);
+    // A revoked transaction only lowers access: it is applied for the account that already owns the id, and never claims one.
+    if (write.revokedAt !== undefined && ownerSub !== user.value) return 'rejected';
+    if (ownerSub !== undefined && ownerSub !== user.value) return 'owned_by_other';
     const profile = await this.#profile(profileKey(user));
     if (profile === undefined) return 'no_profile';
     const stored = profile.subscription?.signed_date;
     if (stored !== undefined && write.signedDate <= stored) return 'stale';
+    // The app re-posts the transaction as StoreKit has it, without the billing grace period a notification stored:
+    // for the same original transaction the later expiry stays (a revocation is the exception: it is applied as is).
+    const current = profile.subscription;
+    if (write.revokedAt === undefined && current?.original_transaction_id === write.originalTransactionId && current.expires_at !== undefined) {
+      if (Date.parse(current.expires_at) > Date.parse(write.subscription.expires_at)) {
+        write = { ...write, subscription: { ...write.subscription, expires_at: current.expires_at } };
+      }
+    }
 
     const at = utcOf(this.#now());
     const items: TransactItems = [

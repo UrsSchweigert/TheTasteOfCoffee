@@ -9,7 +9,7 @@
 //
 // POST /subscription/transactions (token): 200 the entitlement now computed (also when the stored
 // record was already as new), 400 bad signature, chain or payload, another environment, an unknown
-// product, a revoked transaction, or no profile yet, 409 the original transaction belongs to
+// product, a revoked transaction of an id the caller does not own, or no profile yet, 409 the original transaction belongs to
 // another account, 503 a bad stage setting. The user is the token's subject; the body names none.
 //
 // POST /apple/notifications (no token): 200 with an empty body for every payload that verified,
@@ -168,14 +168,14 @@ export async function postSubscriptionTransaction(
     if (error instanceof AppleSignedDataError) return refused(400, 'AppleSignedDataError', error.code);
     throw error;
   }
-  // A revoked transaction never makes a record (ADR 0046): the notification route carries refunds.
-  if (tx.revocationDate !== undefined) return refused(400, 'SubscriptionRejected', 'revoked');
   if (signedTooFarAhead(tx.signedDate, now)) return refused(400, 'SubscriptionRejected', 'clock_skew');
   const write = recordOf(tx, config, tx.signedDate);
   if (typeof write === 'string') return refused(400, 'SubscriptionRejected', write);
 
   const claimed = await store.claimSubscription(user, write);
   if (claimed === 'owned_by_other') return refused(409, 'SubscriptionOwnedByOther');
+  // A revoked transaction of an id the caller does not own (or that is unknown) is refused; of an id they own it is applied.
+  if (claimed === 'rejected') return refused(400, 'SubscriptionRejected', 'revoked');
   if (claimed === 'no_profile') return refused(400, 'SubscriptionRejected', 'no_profile');
   const record = await store.getProfileRecord(user);
   if (record === undefined) return refused(400, 'SubscriptionRejected', 'no_profile');
@@ -222,6 +222,7 @@ export async function postAppleNotification(
     try {
       const renewal = verifyRenewalInfo(notification.signedRenewalInfo, options);
       if (renewal.originalTransactionId !== tx.originalTransactionId) return ok('renewal_mismatch');
+      if (renewal.environment !== notification.environment) return ok('renewal_environment_mismatch');
       grace = renewal.gracePeriodExpiresDate;
     } catch (error) {
       return notificationFailure(error);

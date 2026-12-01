@@ -245,6 +245,41 @@ describe('POST /subscription/transactions', () => {
     expect(w.logs.at(-1)).toMatchObject({ reason });
   });
 
+  it('applies a revoked transaction of an id the caller owns, and refuses one of an id owned by another account', async () => {
+    const w = world({ profiles: [ALICE_SUB, BOB_SUB] });
+    await subscribe(w, { signedDate: T0 - 3 * HOUR });
+    const response = await w.post(jws(w.chain, tx({ signedDate: T0 - HOUR, revocationDate: T0 - 2 * HOUR })));
+    expect(response.status).toBe(200);
+    expect(EntitlementSchema.parse(response.body).state).toBe('expired');
+    expect(w.subscription()?.revoked_at).toBe(new Date(T0 - 2 * HOUR).toISOString());
+    // Bob does not own it: 400, nothing changes, and he claims nothing.
+    const before = w.snapshot();
+    expect((await w.post(jws(w.chain, tx({ signedDate: T0, revocationDate: T0 - HOUR })), BOB_SUB)).status).toBe(400);
+    expect(w.snapshot()).toBe(before);
+  });
+
+  it('keeps the later expiry of the same original transaction (a grace period a notification stored), unless the new one is later', async () => {
+    const w = world();
+    await subscribe(w, { signedDate: T0 - 3 * HOUR, expiresDate: T0 - HOUR });
+    const renewal = { originalTransactionId: ORIGINAL, environment: 'Sandbox', signedDate: T0 - 2 * HOUR, gracePeriodExpiresDate: T0 + 16 * DAY };
+    await w.notify(notification(w, { type: 'DID_FAIL_TO_RENEW', signedDate: T0 - 2 * HOUR, transaction: tx({ expiresDate: T0 - HOUR }), renewal }));
+    expect(w.subscription()?.expires_at).toBe(new Date(T0 + 16 * DAY).toISOString());
+    // The app posts the same transaction again, signed later, with the past expiry.
+    const again = await w.post(jws(w.chain, tx({ signedDate: T0 - 30 * MIN, expiresDate: T0 - HOUR })));
+    expect(EntitlementSchema.parse(again.body).state).toBe('subscribed');
+    expect(w.subscription()).toMatchObject({ expires_at: new Date(T0 + 16 * DAY).toISOString(), signed_date: T0 - 30 * MIN });
+    // A genuinely later expiry replaces it.
+    await subscribe(w, { signedDate: T0 - 10 * MIN, expiresDate: T0 + 40 * DAY });
+    expect(w.subscription()?.expires_at).toBe(new Date(T0 + 40 * DAY).toISOString());
+  });
+
+  it('does not carry an expiry over from another original transaction', async () => {
+    const w = world();
+    await subscribe(w, { signedDate: T0 - 3 * HOUR, expiresDate: T0 + 90 * DAY });
+    await subscribe(w, { originalTransactionId: ORIGINAL_2, signedDate: T0 - HOUR, expiresDate: T0 + 10 * DAY });
+    expect(w.subscription()?.expires_at).toBe(new Date(T0 + 10 * DAY).toISOString());
+  });
+
   it('accepts a signedDate up to five minutes ahead', async () => {
     const w = world();
     await subscribe(w, { signedDate: T0 + 5 * MIN });
@@ -651,6 +686,16 @@ describe('POST /apple/notifications', () => {
     expect(w.subscription()?.expires_at).toBe(new Date(T0 + 16 * DAY).toISOString());
     await w.notify(notification(w, { uuid: UUID_2, signedDate: T0 - 20 * MIN, transaction: tx({ expiresDate: T0 + 30 * DAY }), renewal: { ...renewal, gracePeriodExpiresDate: T0 + DAY } }));
     expect(w.subscription()?.expires_at).toBe(new Date(T0 + 30 * DAY).toISOString());
+  });
+
+  it('ignores a renewal info of another environment than the envelope, even where both are accepted', async () => {
+    const w = world({ config: { environments: ['Production', 'Sandbox'] } });
+    await owned(w);
+    const state = w.snapshot();
+    const renewal = { originalTransactionId: ORIGINAL, environment: 'Production', signedDate: T0 - HOUR, gracePeriodExpiresDate: T0 + 20 * DAY };
+    expect((await w.notify(notification(w, { signedDate: T0 - HOUR, renewal }))).status).toBe(200);
+    expect(w.snapshot()).toBe(state);
+    expect(w.logs.at(-1)).toMatchObject({ reason: 'renewal_environment_mismatch' });
   });
 
   it('ignores a renewal info of another transaction: 200, nothing written', async () => {
