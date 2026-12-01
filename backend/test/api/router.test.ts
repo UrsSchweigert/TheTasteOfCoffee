@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LIMIT_QUERY } from '../../src/api/http.ts';
-import { ROUTES } from '../../src/api/router.ts';
+import { PUBLIC_ROUTES, ROUTES } from '../../src/api/router.ts';
 import { BeanSchema, BrewPageSchema, BrewSchema, RecipePageSchema, RecipeSchema, ShelfEntryPageSchema, ShelfEntrySchema } from '../../src/generated/contract.ts';
 import { WriteConflictError, encodeCursor } from '../../src/repository/index.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
@@ -29,13 +29,13 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 
 /**
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
- * Each leaves this list in the task that implements it: M4-T10 (subscription, notification).
-  */
-const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications'];
+ * Each leaves this list in the task that implements it. Empty since M4-T10.
+ */
+const CONTRACT_ONLY_PATHS: string[] = [];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {
-    const served = ROUTES.map((route) => `${route.method} ${route.segments.join('/')} ${route.operation}`).sort();
+    const served = [...ROUTES, ...PUBLIC_ROUTES].map((route) => `${route.method} ${route.segments.join('/')} ${route.operation}`).sort();
     const expected: string[] = [];
     for (const path of [
       '/shelf',
@@ -59,16 +59,18 @@ describe('routes', () => {
       '/rankings',
       '/feedback',
       '/placement_events',
+      '/subscription/transactions',
+      '/apple/notifications',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(31);
+    expect(served).toHaveLength(33);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
-      [...new Set(ROUTES.map((route) => route.segments.join('/')))].sort(),
+      [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),
     );
   });
 

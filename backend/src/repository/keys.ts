@@ -6,7 +6,7 @@
 //
 // User-scoped keys take a `UserId`, which only `userIdFromEvent` can make.
 import type { z } from 'zod';
-import { UserId } from '../auth/user-id.ts';
+import { UserId, isCognitoSub } from '../auth/user-id.ts';
 import {
   BarcodeSchema,
   CalendarDateSchema,
@@ -56,6 +56,8 @@ export const PREFIX = {
   placementDay: 'DAY#',
   placementCap: 'PLACEMENT_CAP#',
   config: 'CONFIG#',
+  appleTransaction: 'APPLE_TX#',
+  appleNotification: 'APPLE_NOTIF#',
 } as const;
 
 export const SORT_KEY = {
@@ -65,6 +67,8 @@ export const SORT_KEY = {
   openFoodFactsCache: 'OFF',
   aggregateAll: 'AGG#ALL',
   tombstone: 'META',
+  appleOwner: 'OWNER',
+  appleNotification: 'META',
 } as const;
 
 export const REVIEW_QUEUE_PK = 'REVIEW#UNVERIFIED';
@@ -240,6 +244,65 @@ const PLACEMENT_ID = /^[a-z][a-z0-9_]{2,39}$/;
 function placementIdPart(placementId: string): string {
   if (!PLACEMENT_ID.test(placementId)) throw new InvalidKeyError('invalid placement id');
   return placementId;
+}
+
+// ---- subscriptions (M4-T10; ADR 0046 point 7) ----
+
+/** Apple's original transaction id: a decimal string. Anything else never reaches a key. */
+const ORIGINAL_TRANSACTION_ID = /^[0-9]{1,30}$/;
+/** A notification uuid as Apple sends it. */
+const NOTIFICATION_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** True for a string that may be an original transaction id (the caller maps false to its own answer). */
+export function isOriginalTransactionId(value: string): boolean {
+  return ORIGINAL_TRANSACTION_ID.test(value);
+}
+
+/** True for a string that may be a notification uuid. */
+export function isNotificationUuid(value: string): boolean {
+  return NOTIFICATION_UUID.test(value);
+}
+
+function originalTransactionId(value: string): string {
+  if (!ORIGINAL_TRANSACTION_ID.test(value)) throw new InvalidKeyError('invalid original transaction id');
+  return value;
+}
+
+/**
+ * `APPLE_TX#<originalTransactionId>` / `OWNER`: which account owns an Apple original
+ * transaction (one subscription, one account). Not in a user partition: the notification
+ * route finds the account through it. Deleted with the account.
+ */
+export function appleOwnerKey(originalId: string): Key {
+  return { pk: `${PREFIX.appleTransaction}${originalTransactionId(originalId)}`, sk: SORT_KEY.appleOwner };
+}
+
+/** `APPLE_TX#<originalTransactionId>`: the caller's side of the owner item, so account deletion finds it. */
+export function userAppleTransactionKey(user: UserId, originalId: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.appleTransaction}${originalTransactionId(originalId)}` };
+}
+
+/** The original transaction id in a `userAppleTransactionKey` sort key, or undefined. */
+export function parseUserAppleTransactionSortKey(sk: string): string | undefined {
+  if (!sk.startsWith(PREFIX.appleTransaction)) return undefined;
+  const found = sk.slice(PREFIX.appleTransaction.length);
+  return ORIGINAL_TRANSACTION_ID.test(found) ? found : undefined;
+}
+
+/** `APPLE_NOTIF#<uuid>` / `META`: a consumed notification (the replay marker); TTL `expires_at`. */
+export function appleNotificationKey(uuid: string): Key {
+  if (!NOTIFICATION_UUID.test(uuid)) throw new InvalidKeyError('invalid notification uuid');
+  return { pk: `${PREFIX.appleNotification}${uuid.toLowerCase()}`, sk: SORT_KEY.appleNotification };
+}
+
+/**
+ * The partition and tombstone keys of an account named by the `sub` stored in an owner item
+ * (written by this repository from a token's subject). Only the notification path uses it:
+ * there is no token. The sub is checked for its shape like the nightly scan's.
+ */
+export function storedUserKeys(sub: string): { readonly pk: string; readonly tombstone: Key } {
+  if (!isCognitoSub(sub)) throw new InvalidKeyError('a stored user id is invalid');
+  return { pk: `${PREFIX.user}${sub}`, tombstone: { pk: `${PREFIX.deletedAccount}${sub}`, sk: SORT_KEY.tombstone } };
 }
 
 // ---- account deletion (M1-T6; ADR 0017, Addendum) ----

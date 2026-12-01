@@ -7,6 +7,12 @@ import type { Method } from '../../src/generated/contract.ts';
 import {
   InvalidKeyError,
   REVIEW_QUEUE_PK,
+  appleNotificationKey,
+  appleOwnerKey,
+  isOriginalTransactionId,
+  parseUserAppleTransactionSortKey,
+  storedUserKeys,
+  userAppleTransactionKey,
   aggregateAllKey,
   aggregateMethodKey,
   aggregateTopKey,
@@ -442,5 +448,28 @@ describe('feedback keys (M4-T14, ADR 0043)', () => {
 
   it('FEEDBACK# does not match FEEDBACK_DAILY#, so a begins_with on the message prefix finds no counter', () => {
     expect(feedbackDailyKey(USER, '2026-11-25').sk.startsWith('FEEDBACK#')).toBe(false);
+  });
+});
+
+describe('subscription keys (M4-T10)', () => {
+  const user = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
+
+  it('builds the owner, user-side and marker keys and refuses parts that are not ids', () => {
+    expect(appleOwnerKey('2000000123456789')).toEqual({ pk: 'APPLE_TX#2000000123456789', sk: 'OWNER' });
+    expect(userAppleTransactionKey(user, '2000000123456789')).toEqual({ pk: 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'APPLE_TX#2000000123456789' });
+    expect(parseUserAppleTransactionSortKey('APPLE_TX#42')).toBe('42');
+    expect(parseUserAppleTransactionSortKey('APPLE_TX#4#2')).toBeUndefined();
+    expect(parseUserAppleTransactionSortKey('SHELF#42')).toBeUndefined();
+    expect(appleNotificationKey('AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')).toEqual({ pk: 'APPLE_NOTIF#aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', sk: 'META' });
+    for (const bad of ['', 'abc', '12#34', '1'.repeat(31), '\uff11\uff12\uff13']) {
+      expect(() => appleOwnerKey(bad)).toThrow(InvalidKeyError);
+      expect(isOriginalTransactionId(bad)).toBe(false);
+    }
+    for (const bad of ['', 'x', 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee#1']) expect(() => appleNotificationKey(bad)).toThrow(InvalidKeyError);
+    expect(storedUserKeys('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718')).toEqual({
+      pk: 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718',
+      tombstone: { pk: 'DELETED#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'META' },
+    });
+    expect(() => storedUserKeys('x#y')).toThrow(InvalidKeyError);
   });
 });

@@ -22,12 +22,13 @@ import { placementCapFromEnv } from '../api/placement-events.ts';
 import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
+import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
 import type { ApiDependencies } from '../api/router.ts';
 import { s3CatalogueImageStore } from '../images/catalogue-store.ts';
 import { s3LabelPhotoStore } from '../images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
-import { AggregateRepository, Repository } from '../repository/index.ts';
+import { AggregateRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
 
@@ -60,12 +61,22 @@ function build(): typeof api {
   const s3 = new S3Client({});
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const repository = new Repository({ client, tableName });
+  const subscriptions = new SubscriptionRepository({ client, tableName });
   return createApi({
     store: repository,
     placements: repository,
     placementConfig: { dailyCap: placementCapFromEnv(process.env[ENV.placementDailyCap]) },
     // The community route reads aggregates only through this (ADR 0035 point 10).
     aggregates: new AggregateRepository({ client, tableName }),
+    subscriptions: {
+      claimSubscription: (user, write) => subscriptions.claimSubscription(user, write),
+      applyNotification: (write, uuid) => subscriptions.applyNotification(write, uuid),
+      getProfileRecord: (user) => repository.getProfileRecord(user),
+    },
+    subscriptionConfig: {
+      environments: environmentsFromEnv(process.env[ENV.appleEnvironments]),
+      products: productsFromEnv(process.env[ENV.subscriptionProducts]),
+    },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], new SSMClient({})),
     openFoodFacts: {
       client: createOpenFoodFactsClient({ contact: process.env[ENV.openFoodFactsContact] }),
