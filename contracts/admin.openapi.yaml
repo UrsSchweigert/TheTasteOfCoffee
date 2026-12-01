@@ -328,7 +328,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DryRun'
         '400':
-          description: Unknown setting, or the value is outside the bounds of that setting.
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -901,8 +901,6 @@ components:
         - burst_count
         - bag_dose_margin_percent
         - straight_lining_min_brews
-        - max_age_days
-        - refresh_after_days
 
     Counts:
       description: Non-negative whole numbers by closed key (audit/v1/audit.json count_keys); every key is optional.

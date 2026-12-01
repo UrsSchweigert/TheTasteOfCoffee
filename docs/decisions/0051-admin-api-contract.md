@@ -1,6 +1,6 @@
 # 0051 The admin API contract: a separate document, separate dry-run routes, audit lists outside the vocabulary
 
-- Status: accepted (contract-keeper, M4-T34; no invariant changes; refines ADR 0048 point 6)
+- Status: accepted (contract-keeper, M4-T34; no invariant changes; refines ADR 0048 point 6; departs from ADR 0048 point 10.2, which put the audit ids in a vocabulary version, by putting them in `audit/v1` lists)
 - Date: 2026-12-01
 - Decided by: agent (contract-keeper), under ADR 0014
 
@@ -15,6 +15,8 @@ ADR 0048 fixes what the admin page shows and does. M4-T34 turns it into a contra
 - **Dry run and confirmed write are two routes.** ADR 0048 point 6 describes one route whose first call has no `confirmation_id`. The task text asks for a lint that fails any write route without `confirmation_id`. With one route the field must be optional, and then the lint cannot say "required". So each write is `POST /admin/<route>` with a required `confirmation_id` and a sibling `POST /admin/<route>/dry_run` without it. Behaviour is the one ADR 0048 describes (single use, 10 minutes, bound to operator, action and body hash, 409 when refused); only the URL differs. Dry runs write no audit record; applied writes do.
 - **Marker `x-free-text: feedback`** (ADR 0043 names it), accepted only on `FeedbackItem.message` of the admin document, read-only, `maxLength` at most 1000. The app contract's marker for the request side is M4-T6's.
 - **Thresholds.** `config.ts` holds values, not bounds. The bounds are in `audit.json` (`settings`), conservative, and a test requires each current value to lie inside its bounds. The daily cap cannot exceed 10 (the weights are L / n with L = lcm(1 to 10)). `MIN_RATERS` is invariant 4 and is not a setting.
+- **Not settings.** `MAX_AGE_DAYS` and `REFRESH_AFTER_DAYS` are deliberately not settings: they are not plausibility thresholds, `MAX_AGE_DAYS` is the fail-closed promise of ADR 0035 point 7a and the two depend on each other. Making them tunable needs its own ADR changing ADR 0035 7a.
+- **Operator reasons.** T37 must restrict the `reason_id` of an operator write to the operator reason ids (`false_positive` to `restored`); the contract types it as the full `reasons` list.
 - **No identity lint on the admin document.** The app lint forbids any name containing `user`, `sub` and similar so no client names a user. The operator's own id is the token's subject and never in a body (the admin lint fails `operator_id`, `actor` and other server-owned names in a request); the opaque account id is a lookup path parameter, `lookup_id`, of two read routes.
 - **Counters.** The app lint forbids `count` names to stop raw rating aggregates. The admin document has placement counters and audit counts (not ratings), so that rule is not applied; no route returns a rating aggregate (they go through `readAggregate`, ADR 0048 point 10).
 

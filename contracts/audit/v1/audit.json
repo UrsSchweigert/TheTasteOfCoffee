@@ -102,9 +102,7 @@
       { "id": "burst_window_ms", "minimum": 1000, "maximum": 600000, "step": 1000, "config": "BURST_WINDOW_MS" },
       { "id": "burst_count", "minimum": 2, "maximum": 100, "step": 1, "config": "BURST_COUNT" },
       { "id": "bag_dose_margin_percent", "minimum": 100, "maximum": 200, "step": 1, "config": "BAG_DOSE_MARGIN_PERCENT" },
-      { "id": "straight_lining_min_brews", "minimum": 5, "maximum": 1000, "step": 1, "config": "STRAIGHT_LINING_MIN_BREWS" },
-      { "id": "max_age_days", "minimum": 1, "maximum": 14, "step": 1, "config": "MAX_AGE_DAYS" },
-      { "id": "refresh_after_days", "minimum": 1, "maximum": 13, "step": 1, "config": "REFRESH_AFTER_DAYS" }
+      { "id": "straight_lining_min_brews", "minimum": 5, "maximum": 1000, "step": 1, "config": "STRAIGHT_LINING_MIN_BREWS" }
     ],
     "bean_states": [
       { "id": "visible" },

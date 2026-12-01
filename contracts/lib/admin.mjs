@@ -59,7 +59,7 @@ export const AUDIT_LISTS = [
 export const MIRRORED_VOCABULARY_LISTS = ['feedback_topics', 'placement_events'];
 
 /** Property names a request body may never carry: the server owns them or they name an identity. */
-export const SERVER_OWNED_REQUEST_FIELDS = ['operator_id', 'actor', 'audit_id', 'at', 'version', 'expires_at'];
+export const SERVER_OWNED_REQUEST_FIELDS = ['operator_id', 'operator', 'actor', 'audit_id', 'at', 'version', 'expires_at', 'user_id', 'user', 'sub'];
 
 /** Property names that suggest typed text. Allowed only as FeedbackItem.message. */
 export const TEXT_LIKE_NAMES = ['message', 'text', 'note', 'notes', 'comment', 'comments', 'name', 'email', 'address', 'label', 'title', 'body', 'reason', 'description'];

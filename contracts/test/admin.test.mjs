@@ -224,7 +224,7 @@ test('structure fails: a route outside /admin, a route without a token, without 
 });
 
 test('structure fails: a request that carries a field the server owns or names the operator', () => {
-  for (const name of ['operator_id', 'actor', 'audit_id', 'at', 'version']) {
+  for (const name of ['operator_id', 'operator', 'actor', 'audit_id', 'at', 'version', 'user_id', 'user', 'sub']) {
     const d = broken((copy) => { schemas(copy).BeanStateChange.properties[name] = { type: 'boolean' }; });
     assertProblem(checkAdminStructure(d), `request field ${name} is owned by the server`);
   }
