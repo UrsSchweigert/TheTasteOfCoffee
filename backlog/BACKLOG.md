@@ -2287,7 +2287,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: done on Linux; the Swift (generated files, the two `APIClient` methods and the test samples) first compiles on the macOS run. The route is `/placement_events`, not `/placement-events`: the lint allows only snake_case path segments (like `/label_photos`). Both requests carry the required `vocabulary_version` (every request with vocabulary values does, and the lists exist from v5), so T14 and T16 reject a version below 5 through `conformsToVocabulary`. `feedback_topics` and `placement_events` stay in `audit/v1/audit.json` as a mirror (`checkMirroredLists` plus a vocabulary test). The Xcode project bundles `v5`, and the reference recipe and taste sets are re-stamped `vocabulary_version` 5 (the app tests need them equal to the bundled version). Deploy order (M2-T73a): backend before app. `POST /feedback` answers 204 with no body. Contract 0.13.0 (minor, not breaking).
 
 ### M4-T7 Check script: typed text only in the two named files
-- status: todo
+- status: done
 - owner: contract-keeper
 - depends: M4-T6
 - implements: ADR 0043, ADR 0044; CLAUDE.md invariant 1 (already names both exceptions)
@@ -2295,6 +2295,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - `scripts/check-no-free-text.sh` allows a typed-text control (`TextEditor`, `TextField`) only in exactly `ios/Cupmark/Feedback/FeedbackScreen.swift` and `ios/Cupmark/Notes/NoteEditor.swift`; it fails for any other file and for a second control type or a search field in those two files; the exception paths are listed in one place in the script.
   - A node test (next to `scripts/*.test.mjs`) builds a temporary iOS tree and checks: a `TextEditor` in each allowed file passes, in any other file fails, `.searchable(` fails everywhere, a `SecureField` in an allowed file fails.
   - No iOS code is added by this task (the two files come with T19 and T27).
+- note: done on Linux. The allowed paths are the array `allowed_text_files` in `scripts/check-no-free-text.sh`; in those two files only `TextEditor` and `TextField` are tolerated. `CHECK_NO_FREE_TEXT_ROOT` overrides the repo root (used by `scripts/check-no-free-text.test.mjs`). No iOS code added.
 
 ### M4-T8 Backend: entitlement computation and paid-route guard
 - status: todo
