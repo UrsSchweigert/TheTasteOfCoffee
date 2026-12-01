@@ -13,6 +13,10 @@
 // (M4-T11) the community numbers of one bean GET /beans/{bean_id}/community (community.ts: 404, then the
 // entitlement or give-to-get, 403 with no body, then the numbers through readAggregate only).
 //
+// (M4-T10) POST /subscription/transactions (subscription.ts, token) and POST /apple/notifications (the one
+// route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
+// Apple's signature is the check).
+//
 // Order of checks for every request:
 // 1. Route: method and `rawPath` against the table. No match is 404 with no
 //    body. That includes /health (its own Lambda, ADR 0007), a trailing
@@ -80,6 +84,15 @@ import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './fee
 import type { FeedbackConfig } from './feedback.ts';
 import { DEFAULT_PLACEMENT_DAILY_CAP, parsePlacementEvents, postPlacementEvents } from './placement-events.ts';
 import type { PlacementConfig, PlacementStore } from './placement-events.ts';
+import {
+  DEFAULT_ENVIRONMENTS,
+  PLACEHOLDER_PRODUCTS,
+  parseNotificationRequest,
+  parseTransactionRequest,
+  postAppleNotification,
+  postSubscriptionTransaction,
+} from './subscription.ts';
+import type { SubscriptionConfig, SubscriptionOutcome, SubscriptionStore } from './subscription.ts';
 import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -123,6 +136,10 @@ export interface ApiDependencies {
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
   readonly placementConfig?: PlacementConfig;
+  /** The subscription writes (M4-T10); absent, both subscription routes answer 500. */
+  readonly subscriptions?: SubscriptionStore;
+  /** The stage's accepted App Store environments and product map. Absent: the sandbox only and the placeholder products. */
+  readonly subscriptionConfig?: SubscriptionConfig;
   readonly log?: (entry: LogEntry) => void;
   /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
   readonly now?: () => Date;
@@ -585,6 +602,66 @@ const placementRoutes: Route[] = [
   },
 ];
 
+/** The subscription transaction (M4-T10, ADR 0046 point 7). The caller is the token's subject; the body names no user. */
+const subscriptionRoutes: Route[] = [
+  {
+    method: 'POST',
+    segments: ['', 'subscription', 'transactions'],
+    parameters: {},
+    operation: 'postSubscriptionTransaction',
+    handle: async ({ event, user, deps }) => {
+      const signed = noQuery(event) ? parseTransactionRequest(event) : undefined;
+      if (signed === undefined) return BAD_REQUEST;
+      if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
+      const store = deps.subscriptions;
+      const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
+      try {
+        return await attempt(() => postSubscriptionTransaction(store, config, user, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
+const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = { environments: DEFAULT_ENVIRONMENTS, products: PLACEHOLDER_PRODUCTS };
+
+/** A route that needs no token: Apple calls it, and Apple's signature is the check (ADR 0046). It never reads the authorizer. */
+interface PublicCall {
+  readonly event: ApiEvent;
+  readonly deps: ApiDependencies;
+}
+
+interface PublicRoute {
+  readonly method: HttpMethod;
+  readonly segments: readonly string[];
+  readonly operation: string;
+  readonly handle: (call: PublicCall) => Promise<SubscriptionOutcome>;
+}
+
+const publicRoutes: readonly PublicRoute[] = [
+  {
+    method: 'POST',
+    segments: ['', 'apple', 'notifications'],
+    operation: 'postAppleNotification',
+    handle: async ({ event, deps }: PublicCall): Promise<SubscriptionOutcome> => {
+      const signed = noQuery(event) ? parseNotificationRequest(event) : undefined;
+      if (signed === undefined) return BAD_REQUEST;
+      if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
+      const store = deps.subscriptions;
+      const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
+      try {
+        return await attempt(() => postAppleNotification(store, config, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
+/** The routes served without a token (exported for the router tests: they are in the contract with `security: []`). */
+export const PUBLIC_ROUTES: readonly PublicRoute[] = publicRoutes;
+
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = [
   ...routesOf(shelfResource),
@@ -597,6 +674,7 @@ export const ROUTES: readonly Route[] = [
   ...rankingRoutes,
   ...feedbackRoutes,
   ...placementRoutes,
+  ...subscriptionRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;
@@ -645,6 +723,14 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     const method = event.requestContext?.http?.method;
     const rawPath: unknown = event.rawPath;
     const path = typeof rawPath === 'string' ? rawPath.split('/') : [];
+    const open = PUBLIC_ROUTES.find((candidate) => candidate.method === method && matchPath(candidate.segments, path) !== undefined);
+    if (open !== undefined) {
+      try {
+        return done(open.operation, await open.handle({ event, deps }));
+      } catch (error) {
+        return done(open.operation, failed(500, error));
+      }
+    }
     let route: Route | undefined;
     let params: Record<string, string> | undefined;
     for (const candidate of ROUTES) {
