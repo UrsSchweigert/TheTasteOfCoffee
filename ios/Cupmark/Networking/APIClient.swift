@@ -256,6 +256,14 @@ final class APIClient: Sendable {
         return try decode(API.Profile.self, from: data)
     }
 
+    /// `POST /subscription/transactions`: the signed transaction StoreKit gave the app. The
+    /// server verifies it and answers the entitlement (ADR 0046).
+    func postSubscriptionTransaction(_ signedTransaction: API.SignedTransaction) async throws -> API.Entitlement {
+        let body = API.SubscriptionTransactionRequest(signedTransaction: signedTransaction)
+        let data = try await send(.postSubscriptionTransaction, body: encode(body))
+        return try decode(API.Entitlement.self, from: data)
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)
