@@ -52,6 +52,8 @@ describe('scanForRebuild', () => {
     table.put({ pk: `USER#${user}`, sk: `PHOTO_PENDING#${ulid(8)}`, type: 'PHOTO_PENDING' });
     table.put({ pk: `USER#${user}`, sk: `BEANPHOTOS#${BEAN}`, type: 'BEAN_PHOTOS', photos: 1 });
     table.put({ pk: `USER#${user}`, sk: 'PHOTO_UPLOADS#2026-11-27', type: 'PHOTO_UPLOADS' });
+    table.put({ pk: `USER#${user}`, sk: `FEEDBACK#${ulid(9)}`, type: 'FEEDBACK', message: 'not read', expires_at: 1 });
+    table.put({ pk: `USER#${user}`, sk: 'FEEDBACK_DAILY#2026-11-27', type: 'FEEDBACK_DAILY', messages: 1, expires_at: 1 });
     table.put({ pk: `DELETED#${sub(9)}`, sk: 'META', type: 'ACCOUNT_TOMBSTONE', deletedAt: 'x', expires_at: 1 });
     table.put({ pk: 'BARCODE#4006381333931', sk: 'BEAN', type: 'BARCODE', beanId: BEAN });
     table.put({ pk: 'BARCODE#4006381333931', sk: 'OFF', type: 'OFF_CACHE', result: 'miss' });

@@ -233,7 +233,9 @@ final class LookupModel {
             return .pickList(route == .openFoodFacts ? .limitReached : .unavailable)
         case .serviceUnavailable, .server, .transport:
             return .pickList(.unavailable)
-        case .badRequest, .notFound, .conflict, .unexpectedStatus, .undecodable, .invalidResponse, .invalidRequest:
+        case .badRequest, .entitlementRequired, .notFound, .conflict, .unexpectedStatus, .undecodable, .invalidResponse,
+             .invalidRequest:
+            // The lookup routes are free and list no 403, so `entitlementRequired` is a broken answer here.
             return .pickList(.failed)
         }
     }

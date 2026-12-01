@@ -100,7 +100,8 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
           if (parseBrewSortKey(sk)?.brewId !== stored.brewId) throw new CorruptItemError('a scanned brew does not match its key');
           brews.push({ userId: userOf(pk), brew: { brew_id: stored.brewId, values: stored.values } });
         }
-        // BREWID#, RECIPE#, LOOKUPS#, PHOTO#, PHOTO_PENDING#, BEANPHOTOS#, PHOTO_UPLOADS#: skipped.
+        // BREWID#, RECIPE#, LOOKUPS#, PHOTO#, PHOTO_PENDING#, BEANPHOTOS#, PHOTO_UPLOADS#, and the
+        // user's other write-only items: skipped.
       } else if (pk.startsWith(PREFIX.bean)) {
         if (sk === SORT_KEY.beanMeta) {
           const stored = decode(BeanItem, item, pk, 'bean');

@@ -1,0 +1,603 @@
+// GET /beans/{bean_id}/community (M4-T11; docs/04 F4; ADR 0046 points 3 to 6;
+// ADR 0035 point 10; CLAUDE.md invariants 3 and 4). The router and the route on
+// the in-memory store, with the real AggregateRepository and readAggregate on an
+// in-memory table, and a fixed clock.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { MAX_AGE_DAYS, MIN_RATERS } from '../../src/aggregation/config.ts';
+import type { AggregateItem } from '../../src/aggregation/rebuild/types.ts';
+import { MAX_NOTES } from '../../src/api/community.ts';
+import { CommunitySchema, FlavourNoteSchema, MethodSchema } from '../../src/generated/contract.ts';
+import type { Community, Method } from '../../src/generated/contract.ts';
+import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
+import { AggregateRepository, aggregateAllKey, userPk } from '../../src/repository/index.ts';
+import type { BeanRecord } from '../../src/repository/index.ts';
+import { verifiedUserId } from '../events.ts';
+import { BEAN, OTHER_BEAN, RUN_DAY, aggItem, storedAggregate, ulid } from '../repository/aggregate-fixtures.ts';
+import { FakeTable } from '../repository/fake-table.ts';
+import { FakeStore } from './fake-store.ts';
+import { ALICE_SUB, BOB_SUB, brewBody, harness, shelfBody, withField } from './helpers.ts';
+import type { Harness, RequestOptions, Response } from './helpers.ts';
+
+const NOW = new Date(`${RUN_DAY}T12:00:00.000Z`);
+const DAY = 86_400_000;
+const PATH = `/beans/${BEAN}/community`;
+const UNKNOWN = ulid(900);
+const ALICE = verifiedUserId(ALICE_SUB);
+const BOB = verifiedUserId(BOB_SUB);
+const OLD = new Date(NOW.getTime() - 90 * DAY).toISOString();
+
+type Entitlement = 'none' | 'free' | 'trial' | 'subscribed' | 'expired';
+
+const LIVE: StoredSubscription = { product_id: 'explore_annual', expires_at: '2027-11-27T12:00:00.000Z', source: 'apple_transaction', environment: 'production' };
+const LAPSED: StoredSubscription = { ...LIVE, expires_at: new Date(NOW.getTime() - 10 * DAY).toISOString() };
+
+interface World extends Harness {
+  readonly table: FakeTable;
+  /** Sets the caller's profile for an entitlement state ('none': no profile at all). */
+  entitle(state: Entitlement, sub?: string, consent?: boolean): void;
+  /** Puts an aggregate item (all methods, or one method) into the table. */
+  put(item: AggregateItem): void;
+  /** A shelf entry of the bean for the caller, through the API. */
+  shelf(beanId?: string, sub?: string): Promise<string>;
+  /** A brew on a shelf entry, through the API; rated unless `rated` is false. */
+  brew(shelfEntryId: string, rated?: boolean, sub?: string): Promise<string>;
+  get(options?: RequestOptions, path?: string): Promise<Response>;
+}
+
+function beanRecord(beanId: string, status: BeanRecord['status']): BeanRecord {
+  return {
+    bean: { bean_id: beanId, vocabulary_version: 1, verified: status === 'verified', open_food_facts_match: false, picked_attributes: {}, operator_attributes: {} },
+    status,
+    createdAt: '2026-11-01T00:00:00.000Z',
+  };
+}
+
+function world(options: { status?: BeanRecord['status']; withAggregates?: boolean } = {}): World {
+  const store = new FakeStore();
+  store.now = new Date(NOW);
+  for (const bean of [BEAN, OTHER_BEAN]) {
+    store.beans.add(bean);
+    store.catalogue.set(bean, beanRecord(bean, bean === BEAN ? (options.status ?? 'verified') : 'verified'));
+  }
+  const table = new FakeTable();
+  const aggregates = new AggregateRepository({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(NOW) });
+  const h = harness({ store, now: () => new Date(NOW), ...(options.withAggregates === false ? {} : { aggregates }) });
+  return Object.assign(h, {
+    table,
+    entitle(state: Entitlement, sub = ALICE_SUB, consent = true) {
+      const pk = userPk(verifiedUserId(sub));
+      if (state === 'none') {
+        store.profiles.delete(pk);
+        store.profileMeta.delete(pk);
+        return;
+      }
+      store.profiles.set(pk, { locale: 'en', consent: { contribute_to_aggregates: consent } });
+      const createdAt = state === 'trial' ? new Date(NOW.getTime() - 5 * DAY).toISOString() : OLD;
+      const subscription = state === 'subscribed' ? LIVE : state === 'expired' ? LAPSED : undefined;
+      store.profileMeta.set(pk, { createdAt, ...(subscription === undefined ? {} : { subscription }) });
+    },
+    put(item: AggregateItem) {
+      table.put(storedAggregate(item));
+    },
+    async shelf(beanId = BEAN, sub = ALICE_SUB) {
+      const response = await h.call('POST', '/shelf', { sub, json: shelfBody({ bean_id: beanId }) });
+      expect(response.status).toBe(201);
+      return (response.body as { shelf_entry_id: string }).shelf_entry_id;
+    },
+    async brew(shelfEntryId: string, rated = true, sub = ALICE_SUB) {
+      const body = rated ? brewBody(shelfEntryId) : withField(brewBody(shelfEntryId), 'rating', undefined);
+      const response = await h.call('POST', '/brews', { sub, json: body });
+      expect(response.status).toBe(201);
+      return (response.body as { brew_id: string }).brew_id;
+    },
+    get(requestOptions: RequestOptions = {}, path = PATH) {
+      return h.call('GET', path, requestOptions);
+    },
+  });
+}
+
+/** An all-methods item with `raters` overall and the given part rater counts (every part has data). */
+function withParts(raters: number, parts: { buyAgain?: number; notes?: number; acidity?: number; body?: number; bitterness?: number }): AggregateItem {
+  return aggItem({
+    raters,
+    over: {
+      buy_again: { yes: 2 * 2520, no: 1 * 2520 },
+      intensities: { acidity: { low: 2520, high: 2 * 2520 }, body: { medium: 3 * 2520 }, bitterness: { low: 2520, medium: 2520, high: 2520 } },
+      notes: { berry: 3 * 2520, honey: 2520 },
+      raters_by_part: {
+        buy_again: parts.buyAgain ?? 0,
+        notes: parts.notes ?? 0,
+        intensities: { acidity: parts.acidity ?? 0, body: parts.body ?? 0, bitterness: parts.bitterness ?? 0 },
+        histograms: {},
+      },
+    },
+  });
+}
+
+const sortedKeys = (body: unknown): string[] => Object.keys(body as Record<string, unknown>).sort();
+const community = (response: Response): Community => CommunitySchema.parse(response.body);
+
+/** Words that would name a raw total, a count of cups, a run stamp or a part's rater count; none may appear in any body. */
+const RAW = /sum|weighted|count|cups|run_day|histogram|raters_by_part|percent|tenths|denominator/i;
+
+// ---------------------------------------------------------------------------
+
+describe('the exact key set of each status (invariant 4: no field leaks below the threshold)', () => {
+  it('ok, with every part served', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(withParts(9, { buyAgain: 5, notes: 5, acidity: 5, body: 5, bitterness: 5 }));
+    w.put(aggItem({ method: 'v60', raters: 5 }));
+    const response = await w.get();
+    expect(response.status).toBe(200);
+    expect(sortedKeys(response.body)).toEqual(['buy_again_share', 'criteria', 'flavour_notes', 'intensities', 'methods', 'overall', 'raters', 'status', 'verified']);
+    expect(community(response).status).toBe('ok');
+    expect(response.result.body).not.toMatch(RAW);
+  });
+
+  it('ok, with every optional part withheld', async () => {
+    const w = world();
+    w.entitle('subscribed');
+    w.put(withParts(5, {}));
+    const response = await w.get();
+    expect(sortedKeys(response.body)).toEqual(['criteria', 'overall', 'raters', 'status', 'verified']);
+    expect(community(response).status).toBe('ok');
+    expect(response.result.body).not.toMatch(RAW);
+  });
+
+  it('overall_only', async () => {
+    const w = world();
+    w.entitle('free');
+    await w.brew(await w.shelf());
+    w.put(withParts(7, { buyAgain: 7, notes: 7, acidity: 7, body: 7, bitterness: 7 }));
+    w.put(aggItem({ method: 'v60', raters: 7 }));
+    const response = await w.get();
+    expect(response.body).toEqual({ status: 'overall_only', verified: true, overall: 8, raters: 7 });
+    expect(sortedKeys(response.body)).toEqual(['overall', 'raters', 'status', 'verified']);
+  });
+
+  it.each<[string, Entitlement]>([
+    ['trial', 'trial'],
+    ['free with a rated brew', 'free'],
+  ])('not_enough_ratings and not_available hold the status only (%s)', async (_name, state) => {
+    const w = world();
+    w.entitle(state);
+    await w.brew(await w.shelf());
+    w.put(withParts(MIN_RATERS - 1, { buyAgain: 4, notes: 4, acidity: 4 }));
+    const few = await w.get();
+    expect(few.body).toEqual({ status: 'not_enough_ratings' });
+    w.put({ ...withParts(9, { buyAgain: 9, notes: 9, acidity: 9 }), run_day: '2026-11-01' });
+    const stale = await w.get();
+    expect(stale.body).toEqual({ status: 'not_available' });
+    for (const response of [few, stale]) {
+      expect(sortedKeys(response.body)).toEqual(['status']);
+      expect(response.result.body).not.toMatch(/\d/);
+    }
+  });
+});
+
+describe('boundaries at 4 and 5 raters', () => {
+  it.each<[Entitlement, number, string]>([
+    ['trial', 4, 'not_enough_ratings'],
+    ['trial', 5, 'ok'],
+    ['free', 4, 'not_enough_ratings'],
+    ['free', 5, 'overall_only'],
+  ])('%s, %i distinct raters overall: %s', async (state, raters, status) => {
+    const w = world();
+    w.entitle(state);
+    await w.brew(await w.shelf());
+    w.put(aggItem({ raters }));
+    const response = await w.get();
+    expect(response.status).toBe(200);
+    const body = community(response);
+    expect(body.status).toBe(status);
+    if (raters < MIN_RATERS) {
+      expect(body).toEqual({ status: 'not_enough_ratings' });
+    } else {
+      expect(body.raters).toBe(5);
+      expect(body.overall).toBe(8);
+    }
+  });
+
+  const PARTS = [
+    ['buy_again_share', { buyAgain: 1 }, { buyAgain: 4 }, { buyAgain: 5 }],
+    ['flavour_notes', { notes: 1 }, { notes: 4 }, { notes: 5 }],
+    ['intensities.acidity', { acidity: 1 }, { acidity: 4 }, { acidity: 5 }],
+    ['intensities.body', { body: 1 }, { body: 4 }, { body: 5 }],
+    ['intensities.bitterness', { bitterness: 1 }, { bitterness: 4 }, { bitterness: 5 }],
+  ] as const;
+
+  it.each(PARTS)('%s: withheld at 1 and 4 raters of the part, served at 5 (5 raters overall)', async (part, one, four, five) => {
+    const has = (body: Community): boolean => {
+      const [top, sub] = part.split('.') as [keyof Community, string | undefined];
+      const value = body[top];
+      if (sub === undefined) return value !== undefined;
+      return value !== undefined && typeof value === 'object' && sub in value;
+    };
+    for (const [parts, served] of [[one, false], [four, false], [five, true]] as const) {
+      const w = world();
+      w.entitle('trial');
+      w.put(withParts(MIN_RATERS, parts));
+      const body = community(await w.get());
+      expect(body.status).toBe('ok');
+      expect(has(body), JSON.stringify(parts)).toBe(served);
+      if (!served && part.startsWith('intensities')) expect(body.intensities).toBeUndefined();
+    }
+  });
+
+  it('methods: each method is withheld at 1 and 4 raters of that method and served at 5', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(aggItem({ raters: 20 }));
+    w.put(aggItem({ method: 'v60', raters: 5 }));
+    w.put(aggItem({ method: 'espresso', raters: 4 }));
+    w.put(aggItem({ method: 'aeropress', raters: 1 }));
+    const body = community(await w.get());
+    expect(body.methods).toEqual([{ method: 'v60', overall: 8 }]);
+  });
+
+  it('methods: absent when no method has 5 raters; never read for overall_only', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ method: 'v60', raters: 4 }));
+    expect(community(await w.get()).methods).toBeUndefined();
+    expect(w.table.getCalls).toBe(1 + MethodSchema.options.length);
+
+    const free = world();
+    free.entitle('free');
+    await free.brew(await free.shelf());
+    free.put(aggItem({ raters: 5 }));
+    free.put(aggItem({ method: 'v60', raters: 5 }));
+    expect(community(await free.get()).status).toBe('overall_only');
+    expect(free.table.getCalls).toBe(1);
+  });
+});
+
+describe('MAX_AGE_DAYS', () => {
+  const dayBefore = (days: number): string => new Date(NOW.getTime() - days * DAY).toISOString().slice(0, 10);
+
+  it.each<[string, string, string]>([
+    ['stamped today', dayBefore(0), 'ok'],
+    [`stamped ${String(MAX_AGE_DAYS)} days ago`, dayBefore(MAX_AGE_DAYS), 'ok'],
+    [`stamped ${String(MAX_AGE_DAYS + 1)} days ago`, dayBefore(MAX_AGE_DAYS + 1), 'not_available'],
+    ['stamped tomorrow (fails closed)', new Date(NOW.getTime() + DAY).toISOString().slice(0, 10), 'not_available'],
+  ])('%s: %s', async (_name, runDay, status) => {
+    for (const state of ['trial', 'free'] as const) {
+      const w = world();
+      w.entitle(state);
+      await w.brew(await w.shelf());
+      w.put(aggItem({ raters: 6, runDay }));
+      const body = community(await w.get());
+      expect(body.status).toBe(status === 'ok' && state === 'free' ? 'overall_only' : status);
+      if (status === 'not_available') expect(body).toEqual({ status: 'not_available' });
+    }
+  });
+
+  it('a stale method item is left out while the overall is served', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(aggItem({ raters: 9 }));
+    w.put(aggItem({ method: 'v60', raters: 9, runDay: dayBefore(MAX_AGE_DAYS + 1) }));
+    w.put(aggItem({ method: 'chemex', raters: 9, runDay: dayBefore(MAX_AGE_DAYS) }));
+    expect(community(await w.get()).methods).toEqual([{ method: 'chemex', overall: 8 }]);
+  });
+});
+
+describe('what is served: rounded means and spreads, shares and note ids', () => {
+  it('rounds means and spreads to one decimal and shares to whole percent; never a sum or a count of cups', async () => {
+    const w = world();
+    w.entitle('trial');
+    // Overall half-point scores 15, 15, 16, one vote each: mean 7.67 -> 7.7, spread 0.236 -> 0.2.
+    const base = withParts(6, { buyAgain: 6, notes: 6, acidity: 6, body: 6, bitterness: 6 });
+    const unit = 2520;
+    w.put({ ...base, criteria: { ...base.criteria, overall: { weighted_count: 3 * unit, sum: 46 * unit, sum_of_squares: 706 * unit } } });
+    const body = community(await w.get());
+    expect(body.overall).toBe(7.7);
+    expect(body.criteria?.overall).toEqual({ mean: 7.7, spread: 0.2 });
+    expect(body.criteria?.aroma).toEqual({ mean: 8, spread: 0 });
+    expect(body.buy_again_share).toBe(0.67);
+    expect(body.intensities).toEqual({
+      acidity: { low: 0.33, medium: 0, high: 0.67 },
+      body: { low: 0, medium: 1, high: 0 },
+      bitterness: { low: 0.33, medium: 0.33, high: 0.33 },
+    });
+    expect(body.raters).toBe(6);
+    for (const value of [body.overall, ...Object.values(body.criteria ?? {}).flatMap((c) => [c.mean, c.spread])]) {
+      expect(Math.abs((value ?? 0) * 10 - Math.round((value ?? 0) * 10))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('notes: most picked first, ties in vocabulary order, at most max_picks', async () => {
+    expect(MAX_NOTES).toBe(5);
+    const w = world();
+    w.entitle('trial');
+    const order = FlavourNoteSchema.options;
+    const pick = (index: number): string => order[index] ?? '';
+    const [a, b, c, d, e, f, g] = [pick(10), pick(3), pick(7), pick(0), pick(20), pick(5), pick(30)];
+    const tenth = 252; // a tenth of one vote (WEIGHT_DENOMINATOR / 10)
+    const notes = { [a]: 9 * tenth, [b]: 4 * tenth, [c]: 4 * tenth, [d]: tenth, [e]: 7 * tenth, [f]: 4 * tenth, [g]: 2 * tenth } as AggregateItem['notes'];
+    w.put({ ...withParts(5, { notes: 5 }), notes });
+    // Shares 18, 14, 8, 8, 8, 4 and 2 percent of 5 votes: the ties are b (3), f (5), c (7) in vocabulary order; g and d are cut.
+    expect(community(await w.get()).flavour_notes).toEqual([a, e, b, f, c]);
+  });
+
+  it('methods: best first, ties in vocabulary order', async () => {
+    const w = world();
+    w.entitle('subscribed');
+    w.put(aggItem({ raters: 30 }));
+    const withOverall = (method: Method, halfPoints: number): AggregateItem => {
+      const item = aggItem({ method, raters: 5 });
+      const weight = 5 * 2520;
+      return { ...item, criteria: { ...item.criteria, overall: { weighted_count: weight, sum: weight * halfPoints, sum_of_squares: weight * halfPoints * halfPoints } } };
+    };
+    w.put(withOverall('chemex', 14));
+    w.put(withOverall('espresso', 18));
+    w.put(withOverall('v60', 14));
+    w.put(withOverall('aeropress', 17));
+    expect(community(await w.get()).methods).toEqual([
+      { method: 'espresso', overall: 9 },
+      { method: 'aeropress', overall: 8.5 },
+      { method: 'v60', overall: 7 },
+      { method: 'chemex', overall: 7 },
+    ]);
+  });
+});
+
+describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
+  async function outcome(state: Entitlement, setup: (w: World) => Promise<void>): Promise<{ w: World; response: Response }> {
+    const w = world();
+    w.entitle(state);
+    await setup(w);
+    w.put(withParts(8, { buyAgain: 8, notes: 8, acidity: 8 }));
+    w.put(aggItem({ method: 'v60', raters: 8 }));
+    w.table.getCalls = 0;
+    return { w, response: await w.get() };
+  }
+
+  const rated = async (w: World): Promise<void> => {
+    await w.brew(await w.shelf());
+  };
+
+  it.each<[string, Entitlement, (w: World) => Promise<void>, number | string]>([
+    ['trial, nothing logged', 'trial', () => Promise.resolve(), 'ok'],
+    ['subscribed, nothing logged', 'subscribed', () => Promise.resolve(), 'ok'],
+    ['free and rated', 'free', rated, 'overall_only'],
+    ['free and rated, consent withdrawn (consent is not read)', 'free', async (w) => {
+      w.entitle('free', ALICE_SUB, false);
+      await rated(w);
+    }, 'overall_only'],
+    ['no profile and rated', 'none', rated, 'overall_only'],
+    ['expired and rated', 'expired', rated, 'overall_only'],
+    ['free and unrated (nothing logged)', 'free', () => Promise.resolve(), 403],
+    ['free with a shelf entry of the bean only', 'free', async (w) => {
+      await w.shelf();
+    }, 403],
+    ['free with only an unrated brew of the bean', 'free', async (w) => {
+      await w.brew(await w.shelf(), false);
+    }, 403],
+    ['free with a rated brew that was removed', 'free', async (w) => {
+      const brew = await w.brew(await w.shelf());
+      expect((await w.call('DELETE', `/brews/${brew}`)).status).toBe(204);
+    }, 403],
+    ['free with a rated brew of another bean only', 'free', async (w) => {
+      await w.brew(await w.shelf(OTHER_BEAN));
+    }, 403],
+    ['free, and Bob (another user) rated the bean', 'free', async (w) => {
+      w.entitle('free', BOB_SUB);
+      await w.brew(await w.shelf(BEAN, BOB_SUB), true, BOB_SUB);
+    }, 403],
+    ['expired and unrated', 'expired', () => Promise.resolve(), 403],
+    ['no profile and unrated', 'none', () => Promise.resolve(), 403],
+  ])('%s: %s', async (_name, state, setup, expected) => {
+    const { w, response } = await outcome(state, setup);
+    if (expected === 403) {
+      expect(response.status).toBe(403);
+      expect(response.result.body).toBeUndefined();
+      // Refused before any aggregate is read: the 403 says nothing about the bean's data.
+      expect(w.table.getCalls).toBe(0);
+      expect(w.logs.at(-1)).toEqual({ operation: 'getBeanCommunity', status: 403, request_id: 'request-1', error: 'entitlement_required' });
+    } else {
+      expect(response.status).toBe(200);
+      expect(community(response).status).toBe(expected);
+    }
+  });
+
+  it('a rated brew unlocks at once, and removing it locks again', async () => {
+    const w = world();
+    w.entitle('free');
+    w.put(aggItem({ raters: 5 }));
+    expect((await w.get()).status).toBe(403);
+    const brew = await w.brew(await w.shelf());
+    expect(community(await w.get()).status).toBe('overall_only');
+    await w.call('DELETE', `/brews/${brew}`);
+    expect((await w.get()).status).toBe(403);
+  });
+
+  it('a paid user is not asked about their brews; a free user is, from their own partition only', async () => {
+    const paid = world();
+    paid.entitle('trial');
+    paid.put(aggItem({ raters: 5 }));
+    await paid.get();
+    expect(paid.store.calls).toEqual(['getBean', 'getProfileRecord']);
+
+    const free = world();
+    free.entitle('free');
+    let asked: unknown;
+    const original = free.store.hasRatedBrewOfBean.bind(free.store);
+    free.store.hasRatedBrewOfBean = (user, beanId) => {
+      asked = { user: user.value, beanId };
+      return original(user, beanId);
+    };
+    await free.get({ sub: ALICE_SUB });
+    expect(asked).toEqual({ user: ALICE.value, beanId: BEAN });
+    expect(free.store.calls).toEqual(['getBean', 'getProfileRecord', 'hasRatedBrewOfBean']);
+  });
+
+  it('a client claim is never read: a query or a body is 400, a header changes nothing', async () => {
+    const w = world();
+    w.entitle('free');
+    w.put(aggItem({ raters: 5 }));
+    expect((await w.get({ query: 'rated=true' })).status).toBe(400);
+    expect((await w.get({ json: { rated: true } })).status).toBe(400);
+    expect((await w.get({ headers: { 'x-rated': 'true', 'x-entitlement': 'subscribed' } })).status).toBe(403);
+  });
+
+  it('Bob’s subscription does not entitle Alice (the user is the token’s subject)', async () => {
+    const w = world();
+    w.entitle('free');
+    w.entitle('subscribed', BOB_SUB);
+    w.put(aggItem({ raters: 5 }));
+    expect((await w.get()).status).toBe(403);
+    expect(community(await w.get({ sub: BOB_SUB })).status).toBe('ok');
+    expect(BOB.value).toBe(BOB_SUB);
+  });
+});
+
+describe('verified and unverified beans (ADR 0046 point 3b)', () => {
+  it.each<[BeanRecord['status'], boolean]>([
+    ['verified', true],
+    ['unverified', false],
+  ])('a %s bean gets its numbers and says verified: %s', async (status, verified) => {
+    for (const state of ['trial', 'free'] as const) {
+      const w = world({ status });
+      w.entitle(state);
+      await w.brew(await w.shelf());
+      w.put(aggItem({ raters: 5 }));
+      const body = community(await w.get());
+      expect(body.verified).toBe(verified);
+      expect(body.overall).toBe(8);
+    }
+  });
+});
+
+describe('404 before the entitlement, and no oracle', () => {
+  it.each<[string, () => World, string]>([
+    ['an unknown bean', () => world(), `/beans/${UNKNOWN}/community`],
+    ['a rejected bean', () => world({ status: 'rejected' }), PATH],
+  ])('%s is 404 with no body for a paid and a free caller, before the profile or any aggregate is read', async (_name, make, path) => {
+    for (const state of ['trial', 'free'] as const) {
+      const w = make();
+      w.entitle(state);
+      w.table.put(storedAggregate(aggItem({ bean: UNKNOWN, raters: 50 })));
+      w.put(aggItem({ raters: 50 }));
+      const response = await w.get({}, path);
+      expect(response.status).toBe(404);
+      expect(response.result.body).toBeUndefined();
+      expect(w.store.calls).toEqual(['getBean']);
+      expect(w.table.getCalls).toBe(0);
+      // The same answer as GET /beans/{bean_id} for that bean.
+      const bean = await w.call('GET', path.replace('/community', ''));
+      expect(bean.result).toEqual(response.result);
+    }
+  });
+
+  it('a malformed bean id is 400', async () => {
+    const w = world();
+    w.entitle('trial');
+    expect((await w.get({}, '/beans/not-an-id/community')).status).toBe(400);
+    expect(w.store.calls).toEqual([]);
+  });
+
+  it('not_enough_ratings is the same response, with the same reads, for no item, 1 rater and 4 raters', async () => {
+    for (const state of ['trial', 'free'] as const) {
+      const seen: { result: string; calls: string; gets: number }[] = [];
+      for (const raters of [undefined, 1, 2, 3, 4]) {
+        const w = world();
+        w.entitle(state);
+        await w.brew(await w.shelf());
+        if (raters !== undefined) w.put(withParts(raters, { buyAgain: raters, notes: raters, acidity: raters }));
+        w.store.calls.length = 0;
+        const response = await w.get();
+        seen.push({ result: JSON.stringify(response.result), calls: JSON.stringify(w.store.calls), gets: w.table.getCalls });
+      }
+      expect(new Set(seen.map((s) => JSON.stringify(s))).size).toBe(1);
+      expect(seen[0]?.gets).toBe(1);
+    }
+  });
+
+  it('the 403 is the same whatever the bean holds (no item, 4 raters, 50 raters, a stale item)', async () => {
+    const results = new Set<string>();
+    for (const item of [undefined, aggItem({ raters: 4 }), aggItem({ raters: 50 }), aggItem({ raters: 50, runDay: '2026-10-01' })]) {
+      const w = world();
+      w.entitle('free');
+      if (item !== undefined) w.put(item);
+      const response = await w.get();
+      results.add(JSON.stringify([response.result, w.store.calls, w.table.getCalls, w.logs]));
+    }
+    expect(results.size).toBe(1);
+  });
+});
+
+describe('failures', () => {
+  it.each<[string, (w: World) => void]>([
+    ['a corrupt all-methods item', (w) => w.table.put({ ...aggregateAllKey(BEAN), type: 'AGGREGATE', raters: 'many' })],
+    ['an all-methods item of another bean under this key', (w) => w.table.put({ ...storedAggregate(aggItem({ raters: 9 })), bean_id: OTHER_BEAN })],
+    ['a corrupt method item', (w) => {
+      w.put(aggItem({ raters: 9 }));
+      w.table.put({ ...storedAggregate(aggItem({ method: 'v60', raters: 9 })), weight_denominator: 7 });
+    }],
+  ])('%s: a generic 500 that carries nothing about the bean', async (_name, corrupt) => {
+    const w = world();
+    w.entitle('trial');
+    corrupt(w);
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body).toBeUndefined();
+    expect(response.result.headers).toEqual({ 'cache-control': 'no-store' });
+    expect(w.logs).toEqual([{ operation: 'getBeanCommunity', status: 500, request_id: 'request-1', error: 'CorruptItemError' }]);
+    expect(JSON.stringify(w.logs)).not.toContain(BEAN);
+  });
+
+  it('a store failure is a 500 with no body', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.store.getProfileRecord = () => Promise.reject(new Error('boom'));
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body).toBeUndefined();
+  });
+
+  it('without the aggregate store the route fails closed with 500, before anything is read', async () => {
+    const w = world({ withAggregates: false });
+    w.entitle('trial');
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body).toBeUndefined();
+    expect(w.store.calls).toEqual([]);
+    expect(w.logs.at(-1)?.error).toBe('AggregatesUnavailable');
+  });
+});
+
+describe('one read path (ADR 0035 point 10)', () => {
+  const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
+  const source = readFileSync(join(SRC, 'api', 'community.ts'), 'utf8');
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const imports = [...code.matchAll(/^import (type )?[^;]*? from '([^']+)';$/gms)].map((m) => `${m[1] ?? ''}${m[2] ?? ''}`);
+
+  it('community.ts imports no table client, no key builder and no aggregate file: only the reader it is given', () => {
+    expect(imports.length).toBeGreaterThan(5);
+    for (const specifier of imports) {
+      expect(specifier).not.toMatch(/@aws-sdk|repository\/(keys|table|repository|aggregate-|scan|existing-aggregates)|aggregation\//);
+    }
+    // The repository index is used for the error class and types only.
+    expect(imports.filter((s) => s.includes('repository/'))).toEqual(['../repository/index.ts', 'type ../repository/index.ts']);
+    expect(code).not.toMatch(/AGG#|aggregateAllKey|aggregateMethodKey|GetCommand|QueryCommand|DynamoDB|tableName|serveFrom|decodeStored/);
+    expect(code.match(/\.readAggregate\(/g)).toHaveLength(2);
+  });
+
+  it('the router reaches aggregates only through the injected reader', () => {
+    const router = readFileSync(join(SRC, 'api', 'router.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    expect(router).not.toMatch(/@aws-sdk|AggregateRepository|aggregate-|AGG#/);
+  });
+
+  it('the body is never built from a stored item directly: every number passes the contract schema with raters of at least 5', () => {
+    expect(code).toMatch(/CommunitySchema\.safeParse/);
+    expect(CommunitySchema.safeParse({ status: 'ok', verified: true, overall: 8, raters: 4, criteria: undefined }).success).toBe(false);
+  });
+});

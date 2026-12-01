@@ -20,6 +20,8 @@ import {
   labelPhotoCountKey,
   labelPhotoKey,
   labelPhotoUploadCounterKey,
+  feedbackDailyKey,
+  feedbackKey,
   lookupCounterKey,
   openFoodFactsCacheKey,
   parseBrewSortKey,
@@ -408,5 +410,24 @@ describe('label photo keys (M1-T4d, ADR 0016)', () => {
     expect(() => pendingLabelPhotoKey(fake, ID)).toThrow(InvalidKeyError);
     expect(() => labelPhotoCountKey(fake, ID)).toThrow(InvalidKeyError);
     expect(() => labelPhotoUploadCounterKey(fake, '2026-11-25')).toThrow(InvalidKeyError);
+  });
+});
+
+describe('feedback keys (M4-T14, ADR 0043)', () => {
+  it('a message is FEEDBACK#<id> and the daily counter FEEDBACK_DAILY#<day>, both in the caller partition', () => {
+    expect(feedbackKey(USER, ID)).toEqual({ pk: `USER#${SUB}`, sk: `FEEDBACK#${ID}` });
+    expect(feedbackDailyKey(USER, '2026-11-25')).toEqual({ pk: `USER#${SUB}`, sk: 'FEEDBACK_DAILY#2026-11-25' });
+    expect(feedbackKey(verifiedUserId(OTHER_SUB), ID).pk).toBe(`USER#${OTHER_SUB}`);
+  });
+
+  it('rejects ids and days that are not well formed, without echoing them', () => {
+    expect(() => feedbackKey(USER, 'abc')).toThrow(InvalidKeyError);
+    expect(() => feedbackKey(USER, `${ID}#x`)).toThrow(InvalidKeyError);
+    expect(() => feedbackDailyKey(USER, '2026-02-30')).toThrow(InvalidKeyError);
+    expect(() => feedbackDailyKey(USER, '2026-11-25#x')).toThrow(InvalidKeyError);
+  });
+
+  it('FEEDBACK# does not match FEEDBACK_DAILY#, so a begins_with on the message prefix finds no counter', () => {
+    expect(feedbackDailyKey(USER, '2026-11-25').sk.startsWith('FEEDBACK#')).toBe(false);
   });
 });
