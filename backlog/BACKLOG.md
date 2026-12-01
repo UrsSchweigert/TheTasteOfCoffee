@@ -2249,6 +2249,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - `GET /beans/{bean_id}/recipes/top` serves ranges from bucket edges through `readAggregate` only; each parameter is a part with its own 5-rater minimum (tests at 4 and 5); entitled users only (give-to-get does not cover recipes).
   - Old aggregate items without the new parts still read (a part missing is withheld, not an error); the rebuild's runtime stays inside the budget of M3-T10 (replay test on the load fixture; the result is noted).
   - Stands alone (changes the aggregate store shape).
+  - Review notes of M4-T5 (2026-12-01): the omitted outer edges follow the general rule of `contracts/README.md` (every outer edge of a bucket set is omitted: ratio from 0 and to 3001, grind from 2 and to 21, temperature from 80 and to 101, time from 1 and to 172801), pinned in tests, not the shorter list in ADR 0047 point 7. ADR 0047 says a single user never sets an edge, but ADR 0035 gives one vote per user per day, so one user with many days can hold most of a 5-rater part: limit each user to one vote inside the top group (a test with one user on many days) or soften the ADR wording. The docs/04 F4 and docs/05 (`AGG#TOP#` item) updates are part of this task.
 - note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
 
 ### M4-T14 Backend: feedback route, write-only, rate limited
