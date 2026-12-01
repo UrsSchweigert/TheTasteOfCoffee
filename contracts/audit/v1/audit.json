@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "lists": {
+    "actors": [
+      { "id": "job" },
+      { "id": "rule" },
+      { "id": "user_request" },
+      { "id": "payload" },
+      { "id": "operator" }
+    ],
+    "processes": [
+      { "id": "nightly_rebuild" },
+      { "id": "account_deletion" },
+      { "id": "export" },
+      { "id": "consent_withdrawal" },
+      { "id": "subscription_transaction" },
+      { "id": "subscription_notification" },
+      { "id": "bean_rules_validation" },
+      { "id": "operator_write" }
+    ],
+    "subject_kinds": [
+      { "id": "user" },
+      { "id": "bean" },
+      { "id": "placement" },
+      { "id": "run" },
+      { "id": "setting" }
+    ],
+    "modes": [
+      { "id": "decided" },
+      { "id": "proposed" }
+    ],
+    "decisions": [
+      { "id": "rebuild_completed" },
+      { "id": "rebuild_failed" },
+      { "id": "brews_excluded" },
+      { "id": "request_completed" },
+      { "id": "request_failed" },
+      { "id": "payload_applied" },
+      { "id": "payload_ignored" },
+      { "id": "payload_rejected" },
+      { "id": "flag_unverified" },
+      { "id": "suggest_hide" },
+      { "id": "suggest_block" },
+      { "id": "suggest_verify" },
+      { "id": "hide" },
+      { "id": "unhide" },
+      { "id": "block" },
+      { "id": "unblock" },
+      { "id": "verify" },
+      { "id": "override" },
+      { "id": "confirm_proposal" },
+      { "id": "reject_proposal" },
+      { "id": "threshold_changed" },
+      { "id": "placement_changed" }
+    ],
+    "reasons": [
+      { "id": "no_consent" },
+      { "id": "unrated" },
+      { "id": "brewed_in_future" },
+      { "id": "brewed_before_roast" },
+      { "id": "burst" },
+      { "id": "bag_dose_exceeded" },
+      { "id": "straight_lining" },
+      { "id": "daily_cap_exceeded" },
+      { "id": "none" },
+      { "id": "run_error" },
+      { "id": "wrong_environment" },
+      { "id": "unknown_user" },
+      { "id": "older_signed_date" },
+      { "id": "bad_signature" },
+      { "id": "unknown_vocabulary_id" },
+      { "id": "impossible_combination" },
+      { "id": "duplicate_barcode" },
+      { "id": "false_positive" },
+      { "id": "confirmed_abuse" },
+      { "id": "data_error" },
+      { "id": "owner_decision" },
+      { "id": "restored" }
+    ],
+    "count_keys": [
+      { "id": "no_consent" },
+      { "id": "unrated" },
+      { "id": "brewed_in_future" },
+      { "id": "brewed_before_roast" },
+      { "id": "burst" },
+      { "id": "bag_dose_exceeded" },
+      { "id": "straight_lining" },
+      { "id": "daily_cap_exceeded" },
+      { "id": "brews_seen" },
+      { "id": "brews_counted" },
+      { "id": "beans_seen" },
+      { "id": "beans_with_aggregates" },
+      { "id": "beans_ranked" },
+      { "id": "applied" },
+      { "id": "ignored" },
+      { "id": "rejected" },
+      { "id": "duration_s" }
+    ],
+    "settings": [
+      { "id": "daily_cap", "minimum": 1, "maximum": 10, "step": 1, "config": "DAILY_CAP" },
+      { "id": "future_skew_ms", "minimum": 0, "maximum": 3600000, "step": 1000, "config": "FUTURE_SKEW_MS" },
+      { "id": "burst_window_ms", "minimum": 1000, "maximum": 600000, "step": 1000, "config": "BURST_WINDOW_MS" },
+      { "id": "burst_count", "minimum": 2, "maximum": 100, "step": 1, "config": "BURST_COUNT" },
+      { "id": "bag_dose_margin_percent", "minimum": 100, "maximum": 200, "step": 1, "config": "BAG_DOSE_MARGIN_PERCENT" },
+      { "id": "straight_lining_min_brews", "minimum": 5, "maximum": 1000, "step": 1, "config": "STRAIGHT_LINING_MIN_BREWS" }
+    ],
+    "bean_states": [
+      { "id": "visible" },
+      { "id": "hidden" },
+      { "id": "blocked" }
+    ],
+    "placement_kinds": [
+      { "id": "premium" },
+      { "id": "affiliate" }
+    ],
+    "placement_events": [
+      { "id": "shown" },
+      { "id": "tapped" },
+      { "id": "opened_in_store" }
+    ],
+    "feedback_topics": [
+      { "id": "wish" },
+      { "id": "problem" },
+      { "id": "praise" },
+      { "id": "other" }
+    ]
+  }
+}

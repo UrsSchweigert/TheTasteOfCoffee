@@ -2163,6 +2163,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A new vocabulary version v5 is added and locked (v1 to v4 untouched): `feedback_topics` (`wish`, `problem`, `praise`, `other`), `feedback_satisfaction` (1 to 5, optional), `placement_events` (`shown`, `tapped`, `opened_in_store`); labels in en and de; the lists are in the API only as ids; `VocabularyVersion.maximum` is 5 and the backend accepts versions 1 to 5 (the deploy order note of M2-T73a applies: backend before app).
   - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement-events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
   - The API lint (`contracts/bin/lint-openapi.mjs`) accepts a free string only with `x-free-text: feedback` and only in that one request field; it fails if the marked field appears in any response schema, in the export schema of another user's data, or if a second field carries the marker (tests for each).
+  - Must keep the `feedback_topics` and `placement_events` ids identical to `contracts/audit/v1/audit.json` (a mirror test exists), or drop them from the audit lists in `audit/v2`.
   - Generated types updated (backend and Swift); `check-no-free-text.sh` still passes (the iOS allowance is T7). Stands alone (contract).
 
 ### M4-T7 Check script: typed text only in the two named files
@@ -2473,7 +2474,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - It states that a user lookup is by opaque user id (no email, no name), and that feedback text is shown to the operator only on the feedback view.
 
 ### M4-T34 Contract: admin API and audit record vocabulary
-- status: todo (ADR 0048 is done)
+- status: done (contract only, no deploy; `contracts/admin.openapi.yaml`, `contracts/audit/v1/audit.json`, `contracts/lib/admin.mjs`, `contracts/bin/lint-admin.mjs`, `contracts/test/admin.test.mjs`; ADR 0051: audit lists outside the vocabulary, dry run as a sibling `/dry_run` route)
 - owner: contract-keeper
 - depends: M4-T33
 - implements: ADR 0048 (T33)

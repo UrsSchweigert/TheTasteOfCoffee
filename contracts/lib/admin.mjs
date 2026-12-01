@@ -1,0 +1,583 @@
+// Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
+// M4-T34) and of contracts/audit/v1/audit.json (its closed lists). Like the
+// other libs, every check is a pure function that returns a list of problem
+// strings (empty means ok), so tests can feed broken in-memory documents to
+// the same code that guards the real files.
+//
+// The generic schema rules (no free string, bounded numbers, closed objects,
+// anchored patterns) are those of lib/openapi.mjs: lintSchemas runs on the
+// admin document too. What differs here, on purpose:
+//   - the one free-text field is marked `x-free-text: feedback` (ADR 0043),
+//     is response-only and lives in exactly one place (checkAdminFreeText);
+//   - every write route is a pair: POST <route>/dry_run, then POST <route>
+//     with a required confirmation_id (checkAdminStructure);
+//   - enums bind to the audit lists (`x-audit-list`), not the coffee
+//     vocabulary (checkAdminBindings).
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
+import { REASON_IDS } from './aggregation.mjs';
+import {
+  API_ENUMS, API_ENUM_KEYWORD, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, forEachSchema, lintSchemas, parseOpenApi, resolveRef,
+} from './openapi.mjs';
+
+export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
+export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
+export const AUDIT_VERSION = 1;
+
+/** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
+export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
+export const ADMIN_FREE_TEXT_VALUE = 'feedback';
+export const ADMIN_FREE_TEXT_MAX_LENGTH = 1000;
+export const FEEDBACK_SCHEMA = 'FeedbackItem';
+export const FEEDBACK_PROPERTY = 'message';
+export const FEEDBACK_OPERATION = 'adminListFeedback';
+
+export const CONFIRMATION_PROPERTY = 'confirmation_id';
+export const CONFIRMATION_SCHEMA = 'ConfirmationId';
+export const DRY_RUN_SUFFIX = '/dry_run';
+export const DRY_RUN_RESULT_SCHEMA = 'DryRun';
+export const APPLIED_SCHEMA = 'Applied';
+
+/** Keywords that bind a schema to the audit lists. */
+export const AUDIT_KEYWORDS = ['x-audit-list', 'x-audit-keys', 'x-audit-settings-range'];
+
+/** Lists of audit.json that a schema binds by `x-audit-list` (enum) or `x-audit-keys` (property names). */
+export const AUDIT_LISTS = [
+  'actors', 'processes', 'subject_kinds', 'modes', 'decisions', 'reasons', 'count_keys', 'settings',
+  'bean_states', 'placement_kinds', 'placement_events', 'feedback_topics',
+];
+
+/**
+ * Lists the vocabulary will define once the feedback and counter task (M4-T6,
+ * vocabulary v5) is published. Until then audit.json holds them; once a
+ * published version has a list of the same name, the ids must be equal, so the
+ * two cannot drift.
+ */
+export const MIRRORED_VOCABULARY_LISTS = ['feedback_topics', 'placement_events'];
+
+/** Property names a request body may never carry: the server owns them or they name an identity. */
+export const SERVER_OWNED_REQUEST_FIELDS = ['operator_id', 'operator', 'actor', 'audit_id', 'at', 'version', 'expires_at', 'user_id', 'user', 'sub'];
+
+/** Property names that suggest typed text. Allowed only as FeedbackItem.message. */
+export const TEXT_LIKE_NAMES = ['message', 'text', 'note', 'notes', 'comment', 'comments', 'name', 'email', 'address', 'label', 'title', 'body', 'reason', 'description'];
+
+const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
+const WRITE_METHODS = ['put', 'post', 'delete', 'patch'];
+const JSON_MEDIA_TYPE = 'application/json';
+const SCHEMAS_PREFIX = '#/components/schemas/';
+const ADMIN_ROUTE = /^\/admin(\/([a-z][a-z0-9_]*|\{[a-z][a-z0-9_]*\}))+$/;
+const ENDPOINT_CODES = ['401', '403', '429'];
+
+const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+export function loadAdminOpenApi(file = ADMIN_OPENAPI_FILE) {
+  return parseOpenApi(readFileSync(file, 'utf8'));
+}
+export function loadAudit(version = AUDIT_VERSION, dir = AUDIT_DIR) {
+  return readJson(join(dir, `v${version}`, 'audit.json'));
+}
+export function loadAuditSchema(dir = AUDIT_DIR) {
+  return readJson(join(dir, 'schema', 'audit.schema.json'));
+}
+
+export function validateAudit(content, schema) {
+  const ajv = new Ajv2020({ allErrors: true, strict: true });
+  const check = ajv.compile(schema);
+  if (check(content)) return [];
+  return check.errors.map((error) => `audit.json: ${error.instancePath || '/'} ${error.message}`);
+}
+
+const idsOf = (list) => list.map((entry) => entry.id);
+
+/**
+ * The audit lists: snake_case, unique ids; the reasons and count keys start
+ * with the eight plausibility reason ids of ADR 0035 in order; every setting's
+ * bounds are consistent. Ids are stable forever; removing or renaming one is
+ * breaking and needs an ADR.
+ */
+export function checkAuditLists(content, reasonIds = REASON_IDS) {
+  const problems = [];
+  for (const [name, list] of Object.entries(content.lists)) {
+    const seen = new Set();
+    for (const id of idsOf(list)) {
+      if (!ID_PATTERN.test(id)) problems.push(`${name}: ${id} is not snake_case`);
+      if (seen.has(id)) problems.push(`${name}: ${id} is listed twice`);
+      seen.add(id);
+    }
+  }
+  for (const name of ['reasons', 'count_keys']) {
+    const head = idsOf(content.lists[name]).slice(0, reasonIds.length);
+    if (JSON.stringify(head) !== JSON.stringify(reasonIds)) {
+      problems.push(`${name} must start with the plausibility reason ids of ADR 0035 (${reasonIds.join(', ')})`);
+    }
+  }
+  for (const setting of content.lists.settings) {
+    if (setting.minimum > setting.maximum) problems.push(`settings.${setting.id}: minimum is above maximum`);
+    if ((setting.maximum - setting.minimum) % setting.step !== 0) problems.push(`settings.${setting.id}: the bounds are not a whole number of steps apart`);
+  }
+  if (content.lists.settings.some((setting) => setting.id === 'min_raters')) {
+    problems.push('settings: min_raters is invariant 4 (CLAUDE.md) and may never be tunable');
+  }
+  return problems;
+}
+
+/** Evaluates `300000` or `5 * 60 * 1000` from a TypeScript constant; undefined if it is anything else. */
+function constantValue(text, name) {
+  const match = new RegExp(`export const ${name} = ([0-9 *+()]+);`).exec(text);
+  if (!match) return undefined;
+  return Function(`"use strict"; return (${match[1]});`)();
+}
+
+/**
+ * Each setting names a constant of backend/src/aggregation/config.ts. The
+ * constant must exist, and its current value must lie inside the setting's
+ * bounds and on its step, so the contract's bounds contain the shipped value.
+ */
+export function checkSettingsAgainstConfig(content, configText) {
+  const problems = [];
+  for (const setting of content.lists.settings) {
+    const value = constantValue(configText, setting.config);
+    if (!Number.isInteger(value)) {
+      problems.push(`settings.${setting.id}: config.ts has no whole-number constant ${setting.config}`);
+      continue;
+    }
+    if (value < setting.minimum || value > setting.maximum) {
+      problems.push(`settings.${setting.id}: config.ts ${setting.config} = ${value} is outside ${setting.minimum}..${setting.maximum}`);
+    }
+    if ((value - setting.minimum) % setting.step !== 0) {
+      problems.push(`settings.${setting.id}: config.ts ${setting.config} = ${value} is not on the step ${setting.step}`);
+    }
+  }
+  return problems;
+}
+
+/** Lists that the vocabulary also defines must be equal in ids and order. `lists` is `context.lists` of lib/openapi.mjs. */
+export function checkMirroredLists(content, lists) {
+  const problems = [];
+  for (const name of MIRRORED_VOCABULARY_LISTS) {
+    if (!Object.hasOwn(lists, name)) continue;
+    if (JSON.stringify(idsOf(content.lists[name])) !== JSON.stringify(lists[name])) {
+      problems.push(`${name}: differs from the published vocabulary list of the same name (${lists[name].join(', ')})`);
+    }
+  }
+  return problems;
+}
+
+// ---- The document ----
+
+function allRefs(doc) {
+  const refs = [];
+  const walk = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
+    else if (isMap(node)) {
+      for (const [key, child] of Object.entries(node)) {
+        if (key === '$ref') refs.push({ ref: child, path });
+        else walk(child, [...path, key]);
+      }
+    }
+  };
+  walk(doc, []);
+  return refs;
+}
+
+const derefNode = (doc, node) => {
+  let current = node;
+  for (let i = 0; i < 10 && isMap(current) && typeof current.$ref === 'string'; i += 1) current = resolveRef(doc, current.$ref);
+  return current;
+};
+
+/** Every component schema name reachable from `node` through `$ref`s, plus the node's own refs. */
+function reachableSchemas(doc, node) {
+  const names = new Set();
+  const walk = (value) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (isMap(value)) {
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (child.startsWith(SCHEMAS_PREFIX)) {
+            const name = child.slice(SCHEMAS_PREFIX.length);
+            if (names.has(name)) continue;
+            names.add(name);
+          }
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+        } else walk(child);
+      }
+    }
+  };
+  walk(node);
+  return names;
+}
+
+const operations = (doc) => {
+  const found = [];
+  for (const [route, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    for (const method of HTTP_METHODS) if (isMap(item?.[method])) found.push({ route, method, op: item[method], where: `${method.toUpperCase()} ${route}` });
+  }
+  return found;
+};
+
+const requestSchemaOf = (doc, op) => {
+  const body = derefNode(doc, op.requestBody);
+  return derefNode(doc, body?.content?.[JSON_MEDIA_TYPE]?.schema);
+};
+
+/**
+ * Structure of the operator API: OpenAPI 3.1, the bearer scheme required on
+ * every route (there is no route without a token), `/admin/...` paths, get and
+ * post only, 401, 403 and 429 on every operation, JSON only, and the write
+ * protocol: every POST that is not a dry run requires `confirmation_id` (the
+ * ConfirmationId schema) in its body, answers 409 and returns Applied; each has
+ * a sibling `<route>/dry_run` POST with the same fields minus confirmation_id
+ * that returns DryRun (which carries a confirmation_id); no dry run exists
+ * without its write. No request carries a field the server owns.
+ */
+export function checkAdminStructure(doc) {
+  const problems = [];
+  if (!isMap(doc)) return ['document is not an object'];
+  const allowedTop = ['openapi', 'info', 'jsonSchemaDialect', 'paths', 'components', 'security'];
+  for (const key of Object.keys(doc)) if (!allowedTop.includes(key) && !key.startsWith('x-')) problems.push(`unknown top-level key ${key}`);
+  if (typeof doc.openapi !== 'string' || !/^3\.1\.\d+$/.test(doc.openapi)) problems.push(`openapi must be 3.1.x, got ${JSON.stringify(doc.openapi)}`);
+  if (!isMap(doc.info) || typeof doc.info.title !== 'string' || typeof doc.info.version !== 'string') problems.push('info needs title and version');
+  if (doc.jsonSchemaDialect !== 'https://json-schema.org/draft/2020-12/schema') problems.push('jsonSchemaDialect must be JSON Schema 2020-12');
+
+  const scheme = doc.components?.securitySchemes?.bearerAuth;
+  if (!isMap(scheme) || scheme.type !== 'http' || scheme.scheme !== 'bearer' || scheme.bearerFormat !== 'JWT') {
+    problems.push('components.securitySchemes.bearerAuth must be http bearer with bearerFormat JWT');
+  }
+  if (Object.keys(doc.components?.securitySchemes ?? {}).join() !== 'bearerAuth') problems.push('bearerAuth must be the only security scheme');
+  const isBearerOnly = (security) =>
+    Array.isArray(security) && security.length === 1 && isMap(security[0]) && Object.keys(security[0]).join() === 'bearerAuth' && Array.isArray(security[0].bearerAuth);
+  if (!isBearerOnly(doc.security)) problems.push('top-level security must be [{ bearerAuth: [] }]');
+
+  const refs = allRefs(doc);
+  for (const { ref, path } of refs) {
+    if (resolveRef(doc, ref) === undefined) problems.push(`#/${path.join('/')}: $ref ${JSON.stringify(ref)} does not resolve`);
+  }
+  const used = new Set(refs.map(({ ref }) => ref));
+  for (const name of Object.keys(doc.components?.schemas ?? {})) if (!used.has(SCHEMAS_PREFIX + name)) problems.push(`components.schemas.${name} is never used`);
+
+  if (!isMap(doc.paths) || Object.keys(doc.paths).length === 0) return [...problems, 'paths is empty'];
+  const ops = operations(doc);
+  const operationIds = new Set();
+
+  for (const [route, item] of Object.entries(doc.paths)) {
+    if (!ADMIN_ROUTE.test(route)) problems.push(`path ${route}: must start with /admin and use lowercase segments or {snake_case} parameters`);
+    for (const key of Object.keys(item ?? {})) if (!['get', 'post'].includes(key)) problems.push(`path ${route}: ${key} is not allowed (get and post only)`);
+  }
+
+  for (const { route, method, op, where } of ops) {
+    if (typeof op.operationId !== 'string' || !/^admin[A-Z][A-Za-z0-9]*$/.test(op.operationId)) problems.push(`${where}: operationId must be camelCase and start with admin`);
+    else if (operationIds.has(op.operationId)) problems.push(`${where}: duplicate operationId ${op.operationId}`);
+    else operationIds.add(op.operationId);
+    if ('security' in op) problems.push(`${where}: overrides security; every admin route needs the operator token`);
+
+    const templateParams = [...route.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]);
+    const params = (op.parameters ?? []).map((p) => derefNode(doc, p));
+    const seen = new Set();
+    for (const param of params) {
+      if (!isMap(param) || typeof param.name !== 'string' || !['path', 'query'].includes(param.in) || param.schema === undefined) {
+        problems.push(`${where}: parameter needs name, in (path or query) and schema`);
+        continue;
+      }
+      if (seen.has(`${param.in}:${param.name}`)) problems.push(`${where}: duplicate parameter ${param.name}`);
+      seen.add(`${param.in}:${param.name}`);
+      if (param.in === 'path' && (param.required !== true || !templateParams.includes(param.name))) problems.push(`${where}: path parameter ${param.name} must be required and in the path`);
+    }
+    for (const name of templateParams) if (!seen.has(`path:${name}`)) problems.push(`${where}: path parameter ${name} is not declared`);
+
+    if (op.requestBody !== undefined) {
+      const body = derefNode(doc, op.requestBody);
+      if (!isMap(body) || body.required !== true) problems.push(`${where}: requestBody must be required`);
+      if (Object.keys(isMap(body?.content) ? body.content : {}).join() !== JSON_MEDIA_TYPE) problems.push(`${where}: requestBody must be ${JSON_MEDIA_TYPE} only`);
+      if (method === 'get') problems.push(`${where}: GET must not have a body`);
+    } else if (method === 'post') {
+      problems.push(`${where}: a POST needs a request body`);
+    }
+
+    const responses = isMap(op.responses) ? op.responses : {};
+    if (!Object.keys(responses).some((code) => /^2\d\d$/.test(code))) problems.push(`${where}: no success response`);
+    for (const code of ENDPOINT_CODES) if (!(code in responses)) problems.push(`${where}: no ${code} response`);
+    for (const [code, raw] of Object.entries(responses)) {
+      const response = derefNode(doc, raw);
+      if (!/^[1-5]\d\d$/.test(code)) problems.push(`${where}: response code ${code} is not a status code`);
+      if (!isMap(response) || typeof response.description !== 'string') {
+        problems.push(`${where} ${code}: response needs a description`);
+        continue;
+      }
+      for (const [mediaType, media] of Object.entries(isMap(response.content) ? response.content : {})) {
+        if (mediaType !== JSON_MEDIA_TYPE) problems.push(`${where} ${code}: media type ${mediaType} is not allowed`);
+        if (!isMap(media) || media.schema === undefined) problems.push(`${where} ${code}: ${mediaType} has no schema`);
+      }
+    }
+  }
+
+  // ---- The write protocol ----
+  const dryRunRoutes = ops.filter(({ route }) => route.endsWith(DRY_RUN_SUFFIX));
+  for (const { route, method, op, where } of ops) {
+    const isDryRun = route.endsWith(DRY_RUN_SUFFIX);
+    const isWrite = WRITE_METHODS.includes(method);
+    if (isDryRun && method !== 'post') problems.push(`${where}: a dry-run route is POST only`);
+    if (!isDryRun && !isWrite) {
+      if (op.requestBody !== undefined) problems.push(`${where}: a read route takes no body`);
+      continue;
+    }
+    const schema = requestSchemaOf(doc, op);
+    const properties = isMap(schema?.properties) ? schema.properties : {};
+    if (isDryRun) {
+      if (CONFIRMATION_PROPERTY in properties) problems.push(`${where}: a dry run must not take ${CONFIRMATION_PROPERTY}`);
+      const ok = derefNode(doc, op.responses?.['200']);
+      if (ok?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + DRY_RUN_RESULT_SCHEMA) problems.push(`${where}: 200 must return $ref ${SCHEMAS_PREFIX}${DRY_RUN_RESULT_SCHEMA}`);
+      const writePath = route.slice(0, -DRY_RUN_SUFFIX.length);
+      const write = doc.paths[writePath]?.post;
+      if (!isMap(write)) {
+        problems.push(`${where}: there is no POST ${writePath} for this dry run`);
+        continue;
+      }
+      const writeProps = Object.keys(requestSchemaOf(doc, write)?.properties ?? {}).filter((name) => name !== CONFIRMATION_PROPERTY);
+      if (JSON.stringify(writeProps) !== JSON.stringify(Object.keys(properties))) {
+        problems.push(`${where}: its fields (${Object.keys(properties).join(', ')}) must equal those of POST ${writePath} without ${CONFIRMATION_PROPERTY} (${writeProps.join(', ')})`);
+      }
+      for (const name of writeProps) {
+        const a = JSON.stringify(properties[name]);
+        const b = JSON.stringify(requestSchemaOf(doc, write)?.properties?.[name]);
+        if (a !== b) problems.push(`${where}: field ${name} differs from POST ${writePath}`);
+      }
+      continue;
+    }
+    // A write route.
+    if (method !== 'post') problems.push(`${where}: writes are POST only`);
+    if (!isMap(schema) || !(schema.required ?? []).includes(CONFIRMATION_PROPERTY) || properties[CONFIRMATION_PROPERTY]?.$ref !== SCHEMAS_PREFIX + CONFIRMATION_SCHEMA) {
+      problems.push(`${where}: a write route must require ${CONFIRMATION_PROPERTY} ($ref ${SCHEMAS_PREFIX}${CONFIRMATION_SCHEMA}) in its body`);
+    }
+    if (!('409' in (op.responses ?? {}))) problems.push(`${where}: a write route must answer 409 for a refused confirmation`);
+    const ok = derefNode(doc, op.responses?.['200']);
+    if (ok?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + APPLIED_SCHEMA) problems.push(`${where}: 200 must return $ref ${SCHEMAS_PREFIX}${APPLIED_SCHEMA}`);
+    if (!dryRunRoutes.some((d) => d.route === route + DRY_RUN_SUFFIX && d.method === 'post')) problems.push(`${where}: no dry-run route POST ${route}${DRY_RUN_SUFFIX}`);
+  }
+  const dryRun = doc.components?.schemas?.[DRY_RUN_RESULT_SCHEMA];
+  if (!isMap(dryRun) || !(dryRun.required ?? []).includes(CONFIRMATION_PROPERTY) || dryRun.properties?.[CONFIRMATION_PROPERTY]?.$ref !== SCHEMAS_PREFIX + CONFIRMATION_SCHEMA) {
+    problems.push(`components.schemas.${DRY_RUN_RESULT_SCHEMA}: must require ${CONFIRMATION_PROPERTY}`);
+  }
+  if (!ops.some(({ method }) => WRITE_METHODS.includes(method))) problems.push('the document has no write route; the write protocol is untested');
+
+  // Fields the server owns, and text-like names, in every request body.
+  for (const { op, where } of ops) {
+    if (op.requestBody === undefined) continue;
+    for (const name of reachableSchemas(doc, op.requestBody)) {
+      for (const property of Object.keys(doc.components?.schemas?.[name]?.properties ?? {})) {
+        if (SERVER_OWNED_REQUEST_FIELDS.includes(property)) problems.push(`${where}: request field ${property} is owned by the server or names an identity`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** Every schema node that holds the free-text marker, with its path. */
+function markedNodes(doc) {
+  const found = [];
+  const walk = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
+    else if (isMap(node)) {
+      if (ADMIN_FREE_TEXT_KEYWORD in node) found.push({ node, path });
+      for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
+    }
+  };
+  walk(doc, []);
+  return found;
+}
+
+/**
+ * The feedback message is the only free text in the API: exactly one node
+ * carries `x-free-text: feedback`; it is FeedbackItem.message, a string with
+ * `readOnly: true`, a maxLength of 1 to 1000 and no enum, pattern or format;
+ * no request body, parameter or callback reaches it through any `$ref`; and no
+ * operation but GET /admin/feedback (adminListFeedback) returns FeedbackItem.
+ * No other property is named like text (message, note, name, email, ...), so a
+ * second text field cannot hide behind an unmarked pattern.
+ */
+export function checkAdminFreeText(doc) {
+  const problems = [];
+  const marked = markedNodes(doc);
+  const expectedPath = ['components', 'schemas', FEEDBACK_SCHEMA, 'properties', FEEDBACK_PROPERTY];
+  const where = (path) => '#/' + path.join('/');
+
+  for (const { node, path } of marked) {
+    if (JSON.stringify(path) !== JSON.stringify(expectedPath)) problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} is only allowed on ${where(expectedPath)}`);
+    if (node[ADMIN_FREE_TEXT_KEYWORD] !== ADMIN_FREE_TEXT_VALUE) problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} must be ${ADMIN_FREE_TEXT_VALUE}`);
+    if (node.type !== 'string') problems.push(`${where(path)}: ${ADMIN_FREE_TEXT_KEYWORD} is only allowed on a string`);
+    if (node.readOnly !== true) problems.push(`${where(path)}: the free text must be readOnly: true (response only)`);
+    if (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > ADMIN_FREE_TEXT_MAX_LENGTH) problems.push(`${where(path)}: the free text needs a maxLength from 1 to ${ADMIN_FREE_TEXT_MAX_LENGTH}`);
+    if ('enum' in node || 'pattern' in node || 'format' in node) problems.push(`${where(path)}: the free text has no enum, pattern or format`);
+  }
+  if (marked.length === 0) problems.push(`no field carries ${ADMIN_FREE_TEXT_KEYWORD}: ${ADMIN_FREE_TEXT_VALUE}; the feedback message is missing`);
+  if (marked.length > 1) problems.push(`${marked.length} fields carry ${ADMIN_FREE_TEXT_KEYWORD}; exactly one (the feedback message) may`);
+  if (!isMap(doc?.components?.schemas?.[FEEDBACK_SCHEMA]?.properties?.[FEEDBACK_PROPERTY])) problems.push(`components.schemas.${FEEDBACK_SCHEMA}.properties.${FEEDBACK_PROPERTY}: missing`);
+
+  // Response only: nothing a client sends reaches the marked schema.
+  const reachesFeedback = (node) => reachableSchemas(doc, node).has(FEEDBACK_SCHEMA);
+  for (const { op, where: at } of operations(doc)) {
+    for (const key of ['requestBody', 'parameters', 'callbacks']) {
+      if (op[key] !== undefined && reachesFeedback(op[key])) problems.push(`${at}: the ${key} reaches ${FEEDBACK_SCHEMA}; the message is response-only`);
+    }
+    if (op.operationId !== FEEDBACK_OPERATION && op.responses !== undefined && reachesFeedback(op.responses)) {
+      problems.push(`${at}: its responses reach ${FEEDBACK_SCHEMA}; only ${FEEDBACK_OPERATION} may return the message`);
+    }
+  }
+  for (const kind of ['requestBodies', 'parameters', 'callbacks']) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reachesFeedback(value)) problems.push(`components.${kind}.${name}: reaches ${FEEDBACK_SCHEMA}; the message is response-only`);
+    }
+  }
+  const feedbackRoute = operations(doc).find(({ op }) => op.operationId === FEEDBACK_OPERATION);
+  if (!feedbackRoute || feedbackRoute.method !== 'get') problems.push(`${FEEDBACK_OPERATION} must be a GET route`);
+
+  // No other property is named like text.
+  forEachSchema(doc, (schema, path) => {
+    if (!isMap(schema?.properties)) return;
+    for (const name of Object.keys(schema.properties)) {
+      if (TEXT_LIKE_NAMES.includes(name) && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
+        problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
+      }
+    }
+  });
+  return problems;
+}
+
+/**
+ * The generic schema lint of lib/openapi.mjs on the admin document. The one
+ * valid free-text node is rewritten to the shape that lint already accepts
+ * (checkAdminFreeText proves it is the right node), and the audit keywords are
+ * removed (checkAdminBindings checks them), so lintSchemas judges everything
+ * else: any other string without enum, anchored pattern or format fails, as
+ * does any number without bounds, open object, wide pattern or unknown keyword.
+ */
+export function lintAdminSchemas(doc) {
+  const copy = structuredClone(doc);
+  const walk = (node) => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (isMap(node)) {
+      for (const key of AUDIT_KEYWORDS) delete node[key];
+      Object.values(node).forEach(walk);
+    }
+  };
+  // Only the one valid node is rewritten; a marker anywhere else stays and fails as an unknown keyword.
+  const message = copy.components?.schemas?.[FEEDBACK_SCHEMA]?.properties?.[FEEDBACK_PROPERTY];
+  if (isMap(message) && message[ADMIN_FREE_TEXT_KEYWORD] === ADMIN_FREE_TEXT_VALUE && message.type === 'string') {
+    delete message[ADMIN_FREE_TEXT_KEYWORD];
+    message[FREE_TEXT_KEYWORD] = 'open_food_facts';
+    // lintSchemas caps free text at 200; the real bound (1000) is checked by checkAdminFreeText.
+    if (Number.isInteger(message.maxLength)) message.maxLength = Math.min(message.maxLength, FREE_TEXT_MAX_LENGTH);
+  }
+  walk(copy);
+  return lintSchemas(copy);
+}
+
+/**
+ * Binds the document to the audit lists, so the two cannot drift:
+ * - every enum carries `x-audit-list: <name>` and equals that list (ids and
+ *   order), or `x-api-enum` (the paid-tier protocol lists of openapi.mjs), or
+ *   `x-i18n-languages` and equals `languages`;
+ * - `x-audit-keys: <name>` makes the property names equal a list;
+ * - `x-audit-settings-range: true` makes the integer bounds span the bounds of
+ *   every setting (the server checks each setting's own bounds);
+ * - no unknown `x-audit-*` keyword; every audit list is used by some schema.
+ */
+export function checkAdminBindings(doc, audit, languages = ['de', 'en']) {
+  const problems = [];
+  const used = new Set();
+  const listIds = (name) => (Object.hasOwn(audit.lists, name) ? idsOf(audit.lists[name]) : undefined);
+
+  forEachSchema(doc, (schema, path, context) => {
+    if (!isMap(schema) || context.inNot) return;
+    const where = path.join('/');
+    for (const key of Object.keys(schema)) {
+      if (key.startsWith('x-audit') && !AUDIT_KEYWORDS.includes(key)) problems.push(`${where}: unknown keyword ${key}`);
+    }
+    if ('enum' in schema) {
+      if (schema['x-audit-list'] !== undefined) {
+        const name = schema['x-audit-list'];
+        const expected = listIds(name);
+        used.add(name);
+        if (!expected) problems.push(`${where}: x-audit-list ${JSON.stringify(name)} is not a list of audit.json`);
+        else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) {
+          const missing = expected.filter((id) => !schema.enum.includes(id));
+          const extra = (schema.enum ?? []).filter((id) => !expected.includes(id));
+          problems.push(`${where}: enum differs from audit list ${name}` + (missing.length ? `; missing ${missing.join(', ')}` : '') + (extra.length ? `; not in the list ${extra.join(', ')}` : '') + (!missing.length && !extra.length ? '; order differs' : ''));
+        }
+      } else if (schema[API_ENUM_KEYWORD] !== undefined) {
+        const name = schema[API_ENUM_KEYWORD];
+        const expected = Object.hasOwn(API_ENUMS, name) ? API_ENUMS[name] : undefined;
+        if (!expected) problems.push(`${where}: ${API_ENUM_KEYWORD} ${JSON.stringify(name)} is not one of ${Object.keys(API_ENUMS).join(', ')}`);
+        else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) problems.push(`${where}: enum differs from ${API_ENUM_KEYWORD} ${name} (${expected.join(', ')})`);
+      } else if (schema['x-i18n-languages'] === true) {
+        if (JSON.stringify([...(schema.enum ?? [])].sort()) !== JSON.stringify([...languages].sort())) problems.push(`${where}: enum differs from the i18n languages ${languages.join(', ')}`);
+      } else {
+        problems.push(`${where}: enum without x-audit-list; every enum must be drawn from the audit lists (or be an ${API_ENUM_KEYWORD} list, or the i18n languages)`);
+      }
+    } else if (schema['x-audit-list'] !== undefined) {
+      problems.push(`${where}: x-audit-list without enum`);
+    }
+
+    if (schema['x-audit-keys'] !== undefined) {
+      const name = schema['x-audit-keys'];
+      const expected = listIds(name);
+      used.add(name);
+      const actual = Object.keys(isMap(schema.properties) ? schema.properties : {});
+      if (!expected) problems.push(`${where}: x-audit-keys ${JSON.stringify(name)} is not a list of audit.json`);
+      else if (JSON.stringify(actual) !== JSON.stringify(expected)) problems.push(`${where}: properties ${actual.join(', ')} differ from audit list ${name} (${expected.join(', ')})`);
+    }
+
+    if (schema['x-audit-settings-range'] !== undefined) {
+      used.add('settings');
+      const settings = audit.lists.settings;
+      const minimum = Math.min(...settings.map((s) => s.minimum));
+      const maximum = Math.max(...settings.map((s) => s.maximum));
+      if (schema['x-audit-settings-range'] !== true) problems.push(`${where}: x-audit-settings-range must be true`);
+      if (schema.type !== 'integer' || schema.minimum !== minimum || schema.maximum !== maximum) {
+        problems.push(`${where}: must be an integer from ${minimum} to ${maximum}, the span of every setting's bounds`);
+      }
+    }
+  });
+  for (const name of AUDIT_LISTS) if (!used.has(name)) problems.push(`audit list ${name} is not used by any schema (bind it with x-audit-list or x-audit-keys)`);
+  for (const name of Object.keys(audit.lists)) if (!AUDIT_LISTS.includes(name)) problems.push(`audit list ${name} is not in AUDIT_LISTS (lib/admin.mjs)`);
+  return problems;
+}
+
+/** Compiles the component schemas with ajv in strict mode; returns `validate(name, value)`. */
+export function compileAdminSchemas(doc) {
+  const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+  for (const keyword of [...AUDIT_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
+  ajv.addFormat('date', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+  ajv.addFormat('date-time', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/);
+  const schemas = JSON.parse(JSON.stringify(doc.components?.schemas ?? {}).replaceAll(`"${SCHEMAS_PREFIX}`, '"#/$defs/'));
+  const id = 'https://cupmark.invalid/admin.openapi';
+  ajv.addSchema({ $id: id, $defs: schemas });
+  const compiled = {};
+  for (const name of Object.keys(schemas)) compiled[name] = ajv.getSchema(`${id}#/$defs/${name}`);
+  return (name, value) => {
+    const validate = compiled[name];
+    if (!validate) throw new Error(`no component schema ${name}`);
+    return validate(value) ? [] : validate.errors;
+  };
+}
+
+/** All checks together, as used by bin/lint-admin.mjs. */
+export function checkAdminOpenApi(doc, audit, languages) {
+  const problems = [
+    ...checkAdminStructure(doc),
+    ...checkAdminFreeText(doc),
+    ...lintAdminSchemas(doc),
+    ...checkAdminBindings(doc, audit, languages),
+  ];
+  try {
+    compileAdminSchemas(doc);
+  } catch (error) {
+    problems.push(`schemas do not compile as JSON Schema 2020-12: ${error.message}`);
+  }
+  return problems;
+}

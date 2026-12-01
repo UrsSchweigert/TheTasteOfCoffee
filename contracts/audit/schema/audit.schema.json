@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audit.schema.json",
+  "title": "Closed lists of the audit records and the admin API (ADR 0048, M4-T34). Ids only, no label text.",
+  "type": "object",
+  "required": ["version", "lists"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "lists": {
+      "type": "object",
+      "required": ["actors", "processes", "subject_kinds", "modes", "decisions", "reasons", "count_keys", "settings", "bean_states", "placement_kinds", "placement_events", "feedback_topics"],
+      "additionalProperties": false,
+      "properties": {
+        "actors": { "$ref": "#/$defs/idList" },
+        "processes": { "$ref": "#/$defs/idList" },
+        "subject_kinds": { "$ref": "#/$defs/idList" },
+        "modes": { "$ref": "#/$defs/idList" },
+        "decisions": { "$ref": "#/$defs/idList" },
+        "reasons": { "$ref": "#/$defs/idList" },
+        "count_keys": { "$ref": "#/$defs/idList" },
+        "bean_states": { "$ref": "#/$defs/idList" },
+        "placement_kinds": { "$ref": "#/$defs/idList" },
+        "placement_events": { "$ref": "#/$defs/idList" },
+        "feedback_topics": { "$ref": "#/$defs/idList" },
+        "settings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["id", "minimum", "maximum", "step", "config"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "minimum": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+              "maximum": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+              "step": { "type": "integer", "minimum": 1, "maximum": 100000 },
+              "config": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$", "maxLength": 64 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "maxLength": 40 },
+    "idList": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": { "id": { "$ref": "#/$defs/id" } }
+      }
+    }
+  }
+}

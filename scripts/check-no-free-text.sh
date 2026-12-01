@@ -4,6 +4,9 @@
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
+# - contracts/admin.openapi.yaml (the operator API, ADR 0048) follows the same
+#   rules; its one free-text field is the read-only feedback message marked
+#   `x-free-text: feedback`. Every write route needs a confirmation_id.
 # Run from anywhere; exits 1 on any finding.
 set -euo pipefail
 
@@ -36,6 +39,19 @@ if [ -f "$contracts_dir/openapi.yaml" ]; then
     failed=1
   elif ! node "$contracts_dir/bin/lint-openapi.mjs"; then
     echo "check-no-free-text: FAILED. contracts/openapi.yaml breaks the API lint"
+    failed=1
+  fi
+fi
+
+if [ -f "$contracts_dir/admin.openapi.yaml" ]; then
+  if ! command -v node >/dev/null 2>&1; then
+    echo "check-no-free-text: FAILED. node is needed to lint contracts/admin.openapi.yaml"
+    failed=1
+  elif [ ! -d "$contracts_dir/node_modules/yaml" ]; then
+    echo "check-no-free-text: FAILED. Run 'npm ci' in contracts/ first"
+    failed=1
+  elif ! node "$contracts_dir/bin/lint-admin.mjs"; then
+    echo "check-no-free-text: FAILED. contracts/admin.openapi.yaml breaks the admin API lint"
     failed=1
   fi
 fi
