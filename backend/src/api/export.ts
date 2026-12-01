@@ -16,16 +16,20 @@
 // - a column a row does not have is `""`.
 // Every value is an id, a vocabulary id, a number, a boolean, a date or a
 // timestamp, except the `message` of a `feedback` row (the caller's own text,
-// ADR 0043), which messageCell writes by the contract's quoting rule. A value that holds a double quote, comma, CR or LF (or `;` in a
-// list), a number with an exponent, or a flattened field that is not a column
-// cannot happen with the stored schemas; if it ever did, the export fails
+// ADR 0043), which messageCell writes by the contract's quoting rule. In
+// any other field, a value that holds a double quote, comma, CR or LF (or `;`
+// in a list), a number with an exponent, or a flattened field that is not a
+// column cannot happen with the stored schemas; if it ever did, the export fails
 // with ExportShapeError (500) rather than write a broken file.
 //
 // Size: the Lambda response limit is 6 MB for the whole response. The file
 // may be at most MAX_EXPORT_BYTES (5 MiB), which leaves room for headers and
 // the JSON envelope; above it the route answers 500 `ExportTooLarge`. A brew
 // row is about 300 to 400 bytes (36 quoted fields, ids of 26 characters), so
-// that is about 13,000 brews, years of daily brewing.
+// that is about 13,000 brews, years of daily brewing. The budget is shared
+// with the caller's feedback rows: a message is up to 1,000 characters, so up to
+// about 4 KB in UTF-8 (more with doubled quotes), and counts against the same
+// limit. The size is counted in bytes per row.
 import type { Brew, Profile, Recipe, ShelfEntry } from '../generated/contract.ts';
 import { EXPORT_CSV_COLUMNS, EXPORT_CSV_ITEM_TYPES } from '../generated/export.ts';
 import type { ExportCsvColumn, ExportCsvItemType } from '../generated/export.ts';
@@ -185,12 +189,12 @@ export function exportCsv(items: ExportItems, maxBytes = MAX_EXPORT_BYTES): stri
   };
   const byType = rowsByType(sorted);
   const parts = [line(EXPORT_CSV_COLUMNS)];
-  // Every character is ASCII (ids, vocabulary ids, digits), so length is the byte count; checked on bytes anyway below.
-  let size = parts[0]?.length ?? 0;
+  // Bytes, not characters: a feedback message may hold non-ASCII text (everything else is ASCII).
+  let size = Buffer.byteLength(parts[0] ?? '', 'utf8');
   for (const itemType of EXPORT_CSV_ITEM_TYPES) {
     for (const fields of byType[itemType]()) {
       const text = line(EXPORT_CSV_COLUMNS.map((column) => fields.get(column) ?? ''));
-      size += text.length;
+      size += Buffer.byteLength(text, 'utf8');
       if (size > maxBytes) throw new ExportTooLargeError('the export is over the response limit');
       parts.push(text);
     }

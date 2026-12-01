@@ -69,9 +69,11 @@ describe('messageCell: the contract’s quoting rule for the message column', ()
     for (const message of ['=SUM(A1)', "'x", "''x", '=x', "'=x", 'a"b', '-', '@', '+', '\t', '\r', "'", 'ordinary', 'a\nb', '"', '""', '"\'', 'x,y']) {
       const cell = messageCell(message);
       // The reader's part of the reverse rule: remove the enclosing quotes, turn "" into ".
-      const read = `"${cell}"`.slice(1, -1).replaceAll('""', '"');
-      expect(messageFromCell(cell.replaceAll('""', '"')), message).toBe(message);
-      expect(read.length).toBe(cell.replaceAll('""', '"').length);
+      // The reader's part of the reverse rule, through a real reader, then ours.
+      const [[read]] = readCsv(`"${cell}"\r\n`) as [[string]];
+      expect(messageFromCell(read), message).toBe(message);
+      // Only a leading character from the list gets an apostrophe, nothing else changes.
+      expect(cell.replaceAll('""', '"').length - message.length).toBe(/^[=+\-@\t\r']/.test(message) ? 1 : 0);
     }
   });
 });
@@ -93,7 +95,7 @@ describe('GET /export: the feedback rows', () => {
     expect(csv).toContain(',"\'=SUM(A1)"\r\n');
     expect(csv).toContain(',"\'\'x"\r\n');
     expect(csv).toContain(',"He said ""hi"", then\nleft"\r\n');
-    expect(csv).toContain(',"-5 @ +1"\r\n'.replace('"-5', '"\'-5'));
+    expect(csv).toContain(',"\'-5 @ +1"\r\n');
     const rows = feedbackRows(csv);
     expect(rows.every((r) => r.length === EXPORT_CSV_COLUMNS.length)).toBe(true);
     expect(rows.map((r) => messageFromCell(r[COL('message')] ?? ''))).toEqual(messages);
@@ -168,6 +170,22 @@ describe('GET /export: the feedback rows', () => {
     await sendAs(h, ALICE_SUB, 'zq-private-words');
     await h.call('GET', '/export');
     expect(JSON.stringify(h.logs)).not.toContain('zq-private-words');
+  });
+
+  it('counts the size in bytes: 1,000-character non-ASCII messages hit the limit that the same number of ASCII ones do not', () => {
+    const entry = (message: string) => ({ createdAt: '2026-11-25T12:00:00.000Z', topic: 'wish', message });
+    const ascii = 'a'.repeat(1000);
+    const umlauts = 'ü'.repeat(1000);
+    const bytes = (message: string): number => Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [entry(message)] }));
+    const header = Buffer.byteLength(exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [] }));
+    const asciiRow = bytes(ascii) - header;
+    expect(bytes(umlauts) - header).toBe(asciiRow + 1000);
+    // A limit that fits ten ASCII messages (1 byte a character) but not ten of two-byte ones.
+    const limit = header + 10 * asciiRow;
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 10 }, () => entry(ascii)) }, limit)).not.toThrow();
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 10 }, () => entry(umlauts)) }, limit)).toThrow(/over the response limit/);
+    // The check on the way (per row) fires too, before the whole file is built: one row more than fits.
+    expect(() => exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: Array.from({ length: 11 }, () => entry(ascii)) }, limit)).toThrow(/over the response limit/);
   });
 
   it('the other columns still must not need escaping: a topic or timestamp with a quote is an export error, not a broken file', () => {

@@ -352,12 +352,18 @@ const OpenFoodFactsCacheItem = z.discriminatedUnion('result', [
 ]);
 const PendingLabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string(), expires_at: EpochSeconds });
 const LabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string() });
-/** A stored feedback message (M4-T14); read only by the caller's own export (M4-T15). */
+/**
+ * A stored feedback message (M4-T14); read only by the caller's own export
+ * (M4-T15). Loose on purpose: the contract's strictness (topic ids, message
+ * rules) applies when a message is written. A later vocabulary version that
+ * drops a topic, or a tighter message rule, must not make the whole export
+ * fail, so only the shape and types are checked here.
+ */
 const FeedbackItem = KeyAttributes.extend({
   feedbackId: IdSchema,
-  topic: FeedbackRequestSchema.shape.topic,
-  satisfaction: FeedbackRequestSchema.shape.satisfaction,
-  message: FeedbackRequestSchema.shape.message,
+  topic: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+  satisfaction: z.number().int().optional(),
+  message: z.string(),
   createdAt: z.string(),
   expires_at: EpochSeconds,
 });

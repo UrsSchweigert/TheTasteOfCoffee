@@ -306,8 +306,13 @@ describe('exportItems', () => {
     ]);
   });
 
-  it('refuses a feedback item of another partition, with a bad topic, or without a TTL', async () => {
-    for (const bad of [FB('A', 'x', NOW_SECONDS + 5, { pk: 'USER#someone-else' }), FB('A', 'x', NOW_SECONDS + 5, { topic: 'rant' }), { ...FB('A', 'x', 0), expires_at: undefined }]) {
+  it('reads a stored message that today’s write rules would refuse (a dropped topic, a longer message): the export must not fail on it', async () => {
+    const { repo } = feedbackOnly([FB('A', '2026-11-01T00:00:00.000Z', NOW_SECONDS + 5, { topic: 'retired_topic', message: 'x'.repeat(2000), satisfaction: 9 })]);
+    expect((await repo.exportItems(ALICE)).feedback).toEqual([{ createdAt: '2026-11-01T00:00:00.000Z', topic: 'retired_topic', satisfaction: 9, message: 'x'.repeat(2000) }]);
+  });
+
+  it('refuses a feedback item of another partition, with a topic or message of the wrong type, or without a TTL', async () => {
+    for (const bad of [FB('A', 'x', NOW_SECONDS + 5, { pk: 'USER#someone-else' }), FB('A', 'x', NOW_SECONDS + 5, { topic: 5 }), FB('A', 'x', NOW_SECONDS + 5, { message: 7 }), { ...FB('A', 'x', 0), expires_at: undefined }]) {
       await expect(feedbackOnly([bad]).repo.exportItems(ALICE)).rejects.toThrow(CorruptItemError);
     }
   });
