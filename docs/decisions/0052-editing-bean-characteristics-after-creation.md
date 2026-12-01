@@ -50,3 +50,10 @@ Two options were compared.
 - M2-T96 is superseded: the model-level change and the store, sync and contract parts are M2-T102 to M2-T104; the layout half (characteristics below the picker) is M2-T101.
 - The community never learns from a user's correction. If that matters, it is a separate decision; no data model change is needed to defer it, since the field is already stored.
 - For the owner: nothing needs a decision to proceed. Two optional points are recorded for the lead's acceptance: variety is included with the four attributes named in the feedback (it is on the same card and in the same schema, and costs nothing); overrides do not feed aggregates (changing that is a new ADR).
+
+## Addendum (M2-T104, 2026-12-01, the lead under ADR 0014): how the app stores and edits it
+
+- **Store.** The one optional attribute of `CupmarkSchemaV7.StoredShelfEntry` is `attributeOverridesData: Data?`, the override as a JSON-encoded `BeanAttributeIDs` (the bean's value type, now `Codable`), read and written through `attributeOverrideIDs`; an empty override is stored as nil. Not five columns (five attributes, not one) and not a SwiftData composite attribute of a `Codable` struct (its storage has differed between OS releases, a risk for a lightweight stage that only a Mac run can check); a `Data` column is the pattern `StoredBrew.ratingData` already uses.
+- **Empty object.** The app never sends `{}`; one from the server reads as no override, and the shelf entry comparison of the pull and of the adoption after an unanswered create counts `{}` as absent.
+- **"Not set".** On the bag screen, picking "Not set" or the bean's own value removes the bag's value for that attribute (the override cannot say "unset although the bean has a value", above).
+- **Where it is edited.** On the bag screen of a stored bag (brews or not) and while a bag of an existing bean is added; not on the Open Food Facts confirm screen, which edits the new bean's own picks.

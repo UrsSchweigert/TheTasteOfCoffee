@@ -19,6 +19,7 @@ extension BeanAttributeSource {
         switch self {
         case .operatorSet: L10n.beanSourceOperator
         case .picked: L10n.beanSourcePicked
+        case .own: L10n.beanSourceOwn
         }
     }
 }

@@ -872,6 +872,8 @@ extension StoredShelfEntry: SavedValuesRestorable {
             .attribute("finished", \.finished),
             // Version 6 (M2-T78, ADR 0041).
             .attribute("position", \.position),
+            // Version 7 (M2-T104, ADR 0052).
+            .attribute("attributeOverridesData", \.attributeOverridesData),
             // The bean: a bean change (D14) is put back, which also puts the entry back into
             // the old bean's `shelfEntries` and out of the new one's.
             .toOne("bean", \.bean, id: \StoredBean.localID) { store, saved in store.liveBean(saved) },

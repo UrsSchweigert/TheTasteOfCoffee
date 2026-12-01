@@ -48,6 +48,10 @@ struct ShelfEntryDraft: Equatable, Sendable {
     /// `finished` (M2-T67, ADR 0038): false for a new bag; a stored entry's own value. Always
     /// sent as a boolean.
     var finished: Bool
+    /// `attribute_overrides` (M2-T104, ADR 0052): the bag's own bean characteristics, as contract
+    /// ids. Empty for none. An attribute set here replaces the bean's value for this bag only; a
+    /// cleared one falls back to the bean. Ids, so one from a newer vocabulary is kept as it is.
+    var attributeOverrides: BeanAttributeIDs
 
     /// A stored id the bundled vocabulary does not know (picked with a newer version on
     /// another device). It reads as "not set" and is kept unless the user picks a value.
@@ -61,13 +65,15 @@ struct ShelfEntryDraft: Equatable, Sendable {
         roastDate: API.CalendarDate? = nil,
         bagSize: Vocabulary.BagSize? = nil,
         priceBand: Vocabulary.PriceBand? = nil,
-        finished: Bool = false
+        finished: Bool = false,
+        attributeOverrides: BeanAttributeIDs = BeanAttributeIDs()
     ) {
         self.purchaseDate = purchaseDate
         self.roastDate = roastDate
         self.bagSize = bagSize
         self.priceBand = priceBand
         self.finished = finished
+        self.attributeOverrides = attributeOverrides
         self.unknownBagSizeID = nil
         self.unknownPriceBandID = nil
         self.storedVocabularyVersion = nil
@@ -85,7 +91,8 @@ struct ShelfEntryDraft: Equatable, Sendable {
             roastDate: entry.roastDate,
             bagSize: entry.bagSize,
             priceBand: entry.priceBand,
-            finished: entry.finished
+            finished: entry.finished,
+            attributeOverrides: entry.attributeOverrideIDs
         )
         if entry.bagSize == nil {
             unknownBagSizeID = entry.bagSizeID
@@ -101,18 +108,22 @@ struct ShelfEntryDraft: Equatable, Sendable {
         purchaseDate != nil
     }
 
-    /// Whether an id the bundled vocabulary does not know would be kept on save.
+    /// Whether an id the bundled vocabulary does not know would be kept on save, a bag size, a
+    /// price band or an attribute of the override.
     var keepsUnknownIDs: Bool {
         (bagSize == nil && unknownBagSizeID != nil) || (priceBand == nil && unknownPriceBandID != nil)
+            || attributeOverrides.hasUnknownIDs
     }
 
     /// The `POST /shelf` or `PUT /shelf/{id}` body for the bean with server id `beanID`: the
     /// bundled vocabulary version and the draft's values, `finished` always as a boolean (a PUT
-    /// is a full replace, M2-T67). Nil without a purchase date.
+    /// is a full replace, M2-T67), and the override as far as the bundled vocabulary knows it,
+    /// none when it is empty (M2-T104). Nil without a purchase date.
     func input(beanID: API.Id) -> API.ShelfEntryInput? {
         guard let purchaseDate else {
             return nil
         }
+        let knownOverride = attributeOverrides.known
         return API.ShelfEntryInput(
             vocabularyVersion: Vocabulary.version,
             beanId: beanID,
@@ -120,7 +131,8 @@ struct ShelfEntryDraft: Equatable, Sendable {
             roastDate: roastDate,
             bagSize: bagSize,
             priceBand: priceBand,
-            finished: finished
+            finished: finished,
+            attributeOverrides: knownOverride == API.BeanAttributes() ? nil : knownOverride
         )
     }
 
@@ -136,6 +148,7 @@ struct ShelfEntryDraft: Equatable, Sendable {
         entry.bagSizeID = bagSize?.rawValue ?? unknownBagSizeID
         entry.priceBandID = priceBand?.rawValue ?? unknownPriceBandID
         entry.finished = finished
+        entry.attributeOverrideIDs = attributeOverrides
         if keepsUnknownIDs, let storedVocabularyVersion {
             entry.vocabularyVersion = max(storedVocabularyVersion, Vocabulary.version)
         } else {

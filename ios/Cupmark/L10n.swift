@@ -83,6 +83,7 @@ enum L10n {
     static var beanAttributeRoastLevel: LocalizedStringKey { "bean.attribute.roast_level" }
     static var beanSourceOperator: LocalizedStringKey { "bean.source.operator" }
     static var beanSourcePicked: LocalizedStringKey { "bean.source.picked" }
+    static var beanSourceOwn: LocalizedStringKey { "bean.source.own" }
     static var beanEntryTitle: LocalizedStringKey { "bean_entry.title" }
     static var beanEntryBarcode: LocalizedStringKey { "bean_entry.barcode" }
     static var beanEntryPicksHeader: LocalizedStringKey { "bean_entry.picks.header" }
@@ -170,6 +171,18 @@ enum L10n {
     static var shelfEntryNotFound: LocalizedStringKey { "shelf.entry.not_found" }
     static var shelfEntrySaveFailed: LocalizedStringKey { "shelf.entry.save_failed" }
     static var shelfEntryOfflineNote: LocalizedStringKey { "shelf.entry.offline_note" }
+    // The bag's own bean characteristics (M2-T104, ADR 0052).
+    static var shelfEntryAttributesHeader: LocalizedStringKey { "shelf.entry.attributes.header" }
+    static var shelfEntryAttributesFooter: LocalizedStringKey { "shelf.entry.attributes.footer" }
+    static var shelfEntryAttributesUseBeanValue: LocalizedStringKey { "shelf.entry.attributes.use_bean_value" }
+    static var shelfEntryAttributesUseBeanOrigin: LocalizedStringKey { "shelf.entry.attributes.use_bean.origin" }
+    static var shelfEntryAttributesUseBeanSpecies: LocalizedStringKey { "shelf.entry.attributes.use_bean.species" }
+    static var shelfEntryAttributesUseBeanVariety: LocalizedStringKey { "shelf.entry.attributes.use_bean.variety" }
+    static var shelfEntryAttributesUseBeanProcess: LocalizedStringKey { "shelf.entry.attributes.use_bean.process" }
+    static var shelfEntryAttributesUseBeanRoastLevel: LocalizedStringKey { "shelf.entry.attributes.use_bean.roast_level" }
+    /// `%@` is the bean's value of the field: "Your value for this bag. The bean's: Light."
+    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own \(beanValue)") }
+    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_bean_none") }
     static var syncIssuesTitle: LocalizedStringKey { "sync_issues.title" }
     static var syncIssuesNone: LocalizedStringKey { "sync_issues.none" }
     static var syncIssuesRetry: LocalizedStringKey { "sync_issues.retry" }

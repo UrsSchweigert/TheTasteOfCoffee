@@ -19,6 +19,9 @@ struct ShelfBeanChoice: Identifiable, Equatable, Sendable {
 ///   device not counted), its bean cannot change (D14) and it cannot be removed (ADR 0012):
 ///   `canChangeBean` and `canDelete` are false and `lockReason` says why. `save()` and
 ///   `delete()` check again against the store, so a brew added meanwhile is respected.
+/// - The bag's own bean characteristics (`draft.attributeOverrides`, M2-T104, ADR 0052) stay
+///   editable with brews or without (`canEditAttributes`): they never change the shared bean or
+///   the brews, only what this bag shows. They are saved with the draft.
 @MainActor
 @Observable
 final class ShelfEntryEditorModel {
@@ -146,25 +149,85 @@ final class ShelfEntryEditorModel {
         readShelfPlace()
     }
 
-    /// The taste reference for this bag's bean (M2-T92, ADR 0050): read from the bean's attributes
-    /// (species, origin, process and roast level, the operator's value winning over a picked one),
-    /// nil when nothing matches. Local and offline: the bundled file, no network, nothing stored.
+    /// The taste reference for this bag (M2-T92, ADR 0050): read from the attributes in use
+    /// (`effectiveAttributes`: the bag's own value, then the operator's, then the picked one; M2-T104,
+    /// ADR 0052), nil when nothing matches. Local and offline: the bundled file, no network, nothing
+    /// stored. It follows the draft, so an edit shows before it is saved.
     var tasteReference: TasteReferenceMatch? {
-        TasteReferenceSet.bundled.match(for: TasteReferenceQuery(rows: bean.attributes))
+        TasteReferenceSet.bundled.match(for: tasteReferenceQuery)
     }
 
-    /// The lookup query of the bean now chosen (M2-T97), also while the bag is being added.
+    /// The lookup query of the bag now (M2-T97), also while the bag is being added: the attributes
+    /// in use, the bag's own values first (M2-T104).
     var tasteReferenceQuery: TasteReferenceQuery {
-        TasteReferenceQuery(rows: bean.attributes)
+        TasteReferenceQuery(rows: effectiveAttributes)
     }
 
     /// Whether a bean is chosen for the bag (no reference is shown for a bag without one).
-    var hasBean: Bool { beanLocalID != nil || bean.hasOpenFoodFactsText || !bean.attributes.isEmpty }
+    var hasBean: Bool {
+        beanLocalID != nil || bean.hasOpenFoodFactsText || !bean.attributes.isEmpty || !draft.attributeOverrides.isEmpty
+    }
 
-    /// The bean's species when it has one with no reference (liberica, excelsa, a blend, other, unknown): the
+    /// The species in use when it has no reference (liberica, excelsa, a blend, other, unknown): the
     /// screen then says so in one line instead of showing a card (M2-T97).
     var tasteReferenceUnavailableSpecies: Vocabulary.Species? {
-        TasteReferenceSet.bundled.unavailableSpecies(for: TasteReferenceQuery(rows: bean.attributes))
+        TasteReferenceSet.bundled.unavailableSpecies(for: tasteReferenceQuery)
+    }
+
+    // MARK: - The bag's own characteristics (M2-T104, ADR 0052)
+
+    /// The attributes in use for this bag, one row per set field: the bag's own value (source
+    /// `own`), then the bean's operator value, then its picked one.
+    var effectiveAttributes: [BeanAttributeRow] {
+        BeanAttributeRow.effective(override: draft.attributeOverrides, beanRows: bean.attributes)
+    }
+
+    /// Whether the characteristics can be edited: on the bag screen of a stored bag (brews or not,
+    /// the lock of D14 does not apply) and while a bag of an existing bean is added. Not on the one
+    /// confirm screen of a new bean (`addConfirming`), which edits the bean's own picks instead.
+    var canEditAttributes: Bool {
+        guard failure != .notFound, !didDelete else {
+            return false
+        }
+        if case .addConfirming = mode {
+            return false
+        }
+        return true
+    }
+
+    /// The value in use for `field`: the bag's own, else the bean's; nil when neither sets one.
+    func attributeID(for field: BeanAttributeField) -> String? {
+        draft.attributeOverrides.id(of: field) ?? beanAttributeID(for: field)
+    }
+
+    /// The bean's value for `field` (the operator's, else the picked one), nil when it has none.
+    func beanAttributeID(for field: BeanAttributeField) -> String? {
+        bean.attributes.first { row in row.field == field }?.valueID
+    }
+
+    /// Whether `field` holds the bag's own value rather than the bean's.
+    func isOwnAttribute(_ field: BeanAttributeField) -> Bool {
+        draft.attributeOverrides.id(of: field) != nil
+    }
+
+    /// Picks `id` for `field` on this bag. A value equal to the bean's, or none, removes the bag's
+    /// own value, so the bean's is used again (the override cannot say "unset although the bean
+    /// has a value", ADR 0052). Saved with the draft. Ignored while the characteristics cannot be
+    /// edited.
+    func setAttribute(_ id: String?, for field: BeanAttributeField) {
+        guard canEditAttributes else {
+            return
+        }
+        if id == nil || id == beanAttributeID(for: field) {
+            draft.attributeOverrides.setID(nil, for: field)
+        } else {
+            draft.attributeOverrides.setID(id, for: field)
+        }
+    }
+
+    /// "Use the bean's value": removes the bag's own value of `field`.
+    func useBeanValue(for field: BeanAttributeField) {
+        setAttribute(nil, for: field)
     }
 
     var isAdding: Bool {
