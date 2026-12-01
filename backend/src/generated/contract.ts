@@ -580,9 +580,6 @@ export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
 export const ShareSchema = z.number().min(0).max(1);
 export type Share = z.infer<typeof ShareSchema>;
 
-export const IntensityMeanSchema = z.number().min(1).max(3);
-export type IntensityMean = z.infer<typeof IntensityMeanSchema>;
-
 export const RaterTotalSchema = z.int().min(5).max(10000000);
 export type RaterTotal = z.infer<typeof RaterTotalSchema>;
 
@@ -604,10 +601,17 @@ export const CommunityCriteriaSchema = z.strictObject({
 });
 export type CommunityCriteria = z.infer<typeof CommunityCriteriaSchema>;
 
+export const IntensitySharesSchema = z.strictObject({
+  low: ShareSchema,
+  medium: ShareSchema,
+  high: ShareSchema,
+});
+export type IntensityShares = z.infer<typeof IntensitySharesSchema>;
+
 export const CommunityIntensitiesSchema = z.strictObject({
-  acidity: IntensityMeanSchema.optional(),
-  body: IntensityMeanSchema.optional(),
-  bitterness: IntensityMeanSchema.optional(),
+  acidity: IntensitySharesSchema.optional(),
+  body: IntensitySharesSchema.optional(),
+  bitterness: IntensitySharesSchema.optional(),
 });
 export type CommunityIntensities = z.infer<typeof CommunityIntensitiesSchema>;
 
@@ -630,6 +634,9 @@ export const CommunitySchema = z.strictObject({
 });
 export type Community = z.infer<typeof CommunitySchema>;
 
+export const RankingStatusSchema = z.enum(['ok', 'not_available']);
+export type RankingStatus = z.infer<typeof RankingStatusSchema>;
+
 export const RankingItemSchema = z.strictObject({
   bean_id: IdSchema,
   overall: ScoreMeanSchema,
@@ -637,7 +644,7 @@ export const RankingItemSchema = z.strictObject({
 export type RankingItem = z.infer<typeof RankingItemSchema>;
 
 export const RankingPageSchema = z.strictObject({
-  status: CommunityStatusSchema,
+  status: RankingStatusSchema,
   items: z.array(RankingItemSchema).max(100),
   next_cursor: CursorSchema.optional(),
 });
@@ -711,13 +718,14 @@ export const componentSchemas = {
   ScoreMean: ScoreMeanSchema,
   ScoreSpread: ScoreSpreadSchema,
   Share: ShareSchema,
-  IntensityMean: IntensityMeanSchema,
   RaterTotal: RaterTotalSchema,
   CriterionStats: CriterionStatsSchema,
   CommunityCriteria: CommunityCriteriaSchema,
+  IntensityShares: IntensitySharesSchema,
   CommunityIntensities: CommunityIntensitiesSchema,
   MethodOverall: MethodOverallSchema,
   Community: CommunitySchema,
+  RankingStatus: RankingStatusSchema,
   RankingItem: RankingItemSchema,
   RankingPage: RankingPageSchema,
 } as const;

@@ -29,7 +29,7 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 
 /**
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
- * Each leaves this list in the task that implements it: M4-T10 (subscription, notification), the community and rankings read tasks.
+ * Each leaves this list in the task that implements it: M4-T10 (subscription, notification), M4-T11 (community), M4-T12 (rankings).
  */
 const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications', '/beans/{bean_id}/community', '/rankings'];
 

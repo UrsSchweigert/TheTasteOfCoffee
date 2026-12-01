@@ -692,12 +692,12 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.deepEqual(structs, [
     'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'CriterionStats',
-    'Entitlement', 'Intensities', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
+    'Entitlement', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
     'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');

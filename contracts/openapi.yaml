@@ -153,9 +153,11 @@ paths:
         not_enough_ratings: the bean has fewer than 5 raters; the body holds
         no number at all. not_available: the stored numbers are too old
         (ADR 0035 point 7a). A caller who is not entitled and has not rated
-        the bean gets 403 entitlement_required, whatever the bean holds. The
-        numbers are rebuilt nightly and up to a day old. The caller is the
-        token's subject.
+        the bean gets 403 entitlement_required, whatever the bean holds. 404
+        means the bean is not in the catalogue, as for GET /beans/{bean_id};
+        it is checked before the entitlement, because the existence of a
+        bean is already public. The numbers are rebuilt nightly and up to a
+        day old. The caller is the token's subject.
       parameters:
         - $ref: '#/components/parameters/BeanIdPath'
       responses:
@@ -183,13 +185,20 @@ paths:
       description: >-
         Paid (Explore, ADR 0046); there is no give-to-get here, so a caller
         who is not entitled gets 403 entitlement_required. Every filter is a
-        vocabulary id, all optional, and a filter that is sent narrows the
-        list. origin ranks by country: a region id ranks as its country
-        (the vocabulary names it). Origin, process and roast level rank only
-        beans whose attributes are operator-verified (ADR 0035 point 14). A
-        bean can appear under several price bands. Items are in rank order,
-        each with a bean id and the overall mean, only for beans with at
-        least 5 raters; the page continues with the cursor. An empty list
+        vocabulary id and optional, but at most one may be sent per request:
+        the nightly rebuild stores one ranked list per single facet (ADR
+        0035 point 14), so two or more filters are 400. No filter ranks all
+        beans.
+        origin ranks by country: a region id ranks as its country (the
+        vocabulary names it). Origin, process and roast level rank only
+        beans whose attributes are operator-verified; blend, other and unknown
+        origin, and other and unknown process or roast level, are not ranked
+        and return an ok page with no items. A bean can appear under several
+        price bands. Items are in rank order, each with a bean id and the
+        overall mean, only for beans with at least 5 raters; the page continues
+        with the cursor. overall is the bean's overall mean over all methods
+        (the all-methods aggregate), also for the method and price band
+        facets; the order follows the stored list of the facet. An empty list
         means nothing ranks yet. not_available means the stored ranking is too
         old.
       parameters:
@@ -1987,7 +1996,7 @@ components:
         ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
         the overall and the rater count only. not_enough_ratings: fewer than 5
         raters, no number. not_available: the stored numbers are too old. A
-        ranking page is ok or not_available.
+        ranking page has its own status, RankingStatus.
       type: string
       enum: [ok, overall_only, not_enough_ratings, not_available]
       x-api-enum: community_status
@@ -2005,16 +2014,13 @@ components:
       maximum: 5
 
     Share:
-      description: A share of the raters, from 0 to 1, rounded to two decimals by the server.
+      description: >-
+        The share of the counted votes that answer buy-again (ADR 0035
+        weights, ADR 0026), or of the counted votes that name an intensity
+        level, from 0 to 1, rounded to whole percent by the server.
       type: number
       minimum: 0
       maximum: 1
-
-    IntensityMean:
-      description: The mean intensity with low as 1, medium as 2 and high as 3, rounded to one decimal.
-      type: number
-      minimum: 1
-      maximum: 3
 
     RaterTotal:
       description: Distinct users behind the numbers, never cups. Served only when 5 or more.
@@ -2056,18 +2062,35 @@ components:
         overall:
           $ref: '#/components/schemas/CriterionStats'
 
+    IntensityShares:
+      description: >-
+        The share of the counted votes for each intensity level of one
+        dimension (ADR 0035 weights). The three shares add up to about 1, up
+        to rounding.
+      type: object
+      additionalProperties: false
+      x-vocabulary-keys: intensity_levels
+      required: [low, medium, high]
+      properties:
+        low:
+          $ref: '#/components/schemas/Share'
+        medium:
+          $ref: '#/components/schemas/Share'
+        high:
+          $ref: '#/components/schemas/Share'
+
     CommunityIntensities:
-      description: Mean intensity per dimension; a dimension below 5 raters is left out.
+      description: Level shares per intensity dimension; a dimension below 5 raters is left out.
       type: object
       additionalProperties: false
       x-vocabulary-keys: intensity_dimensions
       properties:
         acidity:
-          $ref: '#/components/schemas/IntensityMean'
+          $ref: '#/components/schemas/IntensityShares'
         body:
-          $ref: '#/components/schemas/IntensityMean'
+          $ref: '#/components/schemas/IntensityShares'
         bitterness:
-          $ref: '#/components/schemas/IntensityMean'
+          $ref: '#/components/schemas/IntensityShares'
 
     MethodOverall:
       type: object
@@ -2107,7 +2130,9 @@ components:
         intensities:
           $ref: '#/components/schemas/CommunityIntensities'
         flavour_notes:
-          description: The most-picked notes, most picked first.
+          description: >-
+            The most-picked notes, most picked first. At most the flavour_notes
+            max_picks of vocabulary v4 (5).
           type: array
           uniqueItems: true
           maxItems: 5
@@ -2115,14 +2140,26 @@ components:
           items:
             $ref: '#/components/schemas/FlavourNote'
         methods:
-          description: The overall mean per method, best first; a method below 5 raters is left out.
+          description: >-
+            The overall mean per method, best first; a method below 5 raters is
+            left out. At most one per method of vocabulary v4 (12).
           type: array
           uniqueItems: true
           maxItems: 12
           items:
             $ref: '#/components/schemas/MethodOverall'
 
+    RankingStatus:
+      description: ok, or not_available when the stored ranking is too old.
+      type: string
+      enum: [ok, not_available]
+      x-api-enum: ranking_status
+
     RankingItem:
+      description: >-
+        overall is the bean's overall mean over all methods (the all-methods
+        aggregate), whatever the facet of the ranking; the order follows the
+        stored list of the facet.
       type: object
       additionalProperties: false
       required: [bean_id, overall]
@@ -2138,7 +2175,7 @@ components:
       required: [status, items]
       properties:
         status:
-          $ref: '#/components/schemas/CommunityStatus'
+          $ref: '#/components/schemas/RankingStatus'
         items:
           type: array
           maxItems: 100

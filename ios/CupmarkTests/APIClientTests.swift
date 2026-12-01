@@ -127,6 +127,7 @@ final class APIClientTests: XCTestCase {
         let s = shelfEntryID.rawValue
         let w = brewID.rawValue
         let r = recipeID.rawValue
+        let origin = try first(Vocabulary.Origin.self)
         return [
             Route(endpoint: .lookupBarcode, method: "GET", path: "/barcodes/4006381333931", query: [:], requestBody: nil, response: try encoded(bean)) { client in
                 _ = try await client.lookupBarcode(barcode)
@@ -139,6 +140,12 @@ final class APIClientTests: XCTestCase {
             },
             Route(endpoint: .getBean, method: "GET", path: "/beans/\(b)", query: [:], requestBody: nil, response: try encoded(bean)) { client in
                 _ = try await client.getBean(beanID)
+            },
+            Route(endpoint: .getBeanCommunity, method: "GET", path: "/beans/\(b)/community", query: [:], requestBody: nil, response: try encoded(API.Community(status: .notEnoughRatings))) { client in
+                _ = try await client.getBeanCommunity(beanID)
+            },
+            Route(endpoint: .listRankings, method: "GET", path: "/rankings", query: ["origin": origin.rawValue, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RankingPage(status: .ok, items: [API.RankingItem(beanId: b, overall: 8.5)]))) { client in
+                _ = try await client.listRankings(filter: .origin(origin), cursor: "abc_-1", limit: 20)
             },
             Route(endpoint: .createLabelPhotoUpload, method: "POST", path: "/beans/\(b)/label_photos", query: [:], requestBody: nil, response: try encoded(upload)) { client in
                 _ = try await client.createLabelPhotoUpload(beanID: beanID)

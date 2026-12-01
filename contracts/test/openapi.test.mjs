@@ -1307,11 +1307,19 @@ test('rankings: the query holds vocabulary ids and the paging parameters only, a
   assert.deepEqual(Object.keys(s.RankingItem.properties), ['bean_id', 'overall']);
   assert.deepEqual(s.RankingItem.required, ['bean_id', 'overall']);
   assert.deepEqual(Object.keys(s.RankingPage.properties), ['status', 'items', 'next_cursor']);
+  assert.equal(s.RankingPage.properties.status.$ref, '#/components/schemas/RankingStatus');
+  assert.deepEqual(s.RankingStatus.enum, ['ok', 'not_available']);
+  assert.deepEqual(s.RankingStatus.enum, API_ENUMS.ranking_status);
+  assert.match(doc.paths['/rankings'].get.description, /at most one may be sent/);
+  assert.match(doc.paths['/rankings'].get.description, /two or more filters are 400/);
+  assert.match(doc.paths['/rankings'].get.description, /all-methods aggregate/);
+  assert.match(doc.paths['/beans/{bean_id}/community'].get.description, /checked before the entitlement/);
   assert.equal(s.RankingPage.properties.next_cursor.$ref, '#/components/schemas/Cursor');
   assert.equal(s.RankingPage.properties.items.maxItems, 100);
   const ajv = compileComponentSchemas(doc);
   const bean = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
   assert.deepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 8.4 }] }), []);
+  assert.notDeepEqual(ajv('RankingPage', { status: 'overall_only', items: [] }), []);
   assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 11 }] }), []);
   assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 8, raters: 7 }] }), []);
 });
@@ -1331,12 +1339,14 @@ test('community answer: only status is required, the outcomes are a closed list,
   assert.deepEqual(ajv('Community', { status: 'ok', verified: false, overall: 7.4, raters: 12, criteria }), []);
   assert.deepEqual(ajv('Community', {
     status: 'ok', verified: true, overall: 7.4, raters: 12, criteria, buy_again_share: 0.75,
-    intensities: { acidity: 2.4 }, flavour_notes: ['berry', 'cherry'], methods: [{ method: 'v60', overall: 8 }],
+    intensities: { acidity: { low: 0.1, medium: 0.3, high: 0.6 } }, flavour_notes: ['berry', 'cherry'], methods: [{ method: 'v60', overall: 8 }],
   }), []);
   // Decimals have bounds; the rater count is served from 5; a status outside the list or an extra field fails.
   for (const bad of [
     { status: 'ok', overall: 10.5 }, { status: 'ok', overall: 0.5 }, { status: 'ok', raters: 4 }, { status: 'ok', buy_again_share: 1.1 },
-    { status: 'ok', intensities: { acidity: 4 } }, { status: 'ok', intensities: { sweetness: 2 } }, { status: 'ok', flavour_notes: ['berry', 'berry'] },
+    { status: 'ok', intensities: { acidity: 2.4 } }, { status: 'ok', intensities: { acidity: { low: 1.1, medium: 0, high: 0 } } },
+    { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5 } } }, { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5, high: 0, extra: 0 } } },
+    { status: 'ok', intensities: { sweetness: { low: 1, medium: 0, high: 0 } } }, { status: 'ok', flavour_notes: ['berry', 'berry'] },
     { status: 'ok', flavour_notes: ['berry', 'cherry', 'plum', 'peach', 'apricot', 'apple'] }, { status: 'ok', flavour_notes: ['coffee'] },
     { status: 'ok', criteria: { aroma: stats } }, { status: 'ok', criteria: { ...criteria, spread: stats } },
     { status: 'ok', methods: [{ method: 'v61', overall: 8 }] }, { status: 'gold' }, { status: 'ok', cups: 9 }, {},
@@ -1344,6 +1354,12 @@ test('community answer: only status is required, the outcomes are a closed list,
   // The keys of the criteria and intensities are the vocabulary lists (bound by x-vocabulary-keys).
   assert.equal(s.CommunityCriteria['x-vocabulary-keys'], 'criteria');
   assert.equal(s.CommunityIntensities['x-vocabulary-keys'], 'intensity_dimensions');
+  assert.equal(s.IntensityShares['x-vocabulary-keys'], 'intensity_levels');
+  assert.deepEqual(s.IntensityShares.required, ['low', 'medium', 'high']);
+  assert.equal(s.CommunityIntensities.properties.acidity.$ref, '#/components/schemas/IntensityShares');
+  assert.equal(s.IntensityShares.properties.low.$ref, '#/components/schemas/Share');
+  assert.match(s.Share.description, /share of the counted votes that answer buy-again/);
+  assert.equal(s.IntensityMean, undefined);
   assert.deepEqual(s.CommunityIntensities.required, undefined);
   assert.equal(s.Community.properties.flavour_notes['x-vocabulary-max-items'], 'flavour_notes.max_picks');
   assert.equal(s.Community.properties.methods.maxItems, loadVocabulary(4).brew.methods.length);
@@ -1353,7 +1369,7 @@ test('no response schema serves a raw aggregate: sum, count, weighted_count and 
   assert.deepEqual(findAggregateCounters(doc), []);
   assert.deepEqual(checkOpenApi(doc, context), []);
   // Every number of the community answer has bounds.
-  for (const name of ['ScoreMean', 'ScoreSpread', 'Share', 'IntensityMean', 'RaterTotal']) {
+  for (const name of ['ScoreMean', 'ScoreSpread', 'Share', 'RaterTotal']) {
     const n = schemas(doc)[name];
     assert.ok(['number', 'integer'].includes(n.type) && typeof n.minimum === 'number' && typeof n.maximum === 'number', name);
   }
@@ -1365,6 +1381,9 @@ test('no response schema serves a raw aggregate: sum, count, weighted_count and 
       assertProblem(problems, `#/components/schemas/${where}: property ${name} would serve a raw aggregate`);
     }
   }
+  for (const name of ['cup_count', 'brew_count', 'rater_count', 'cups', 'brews', 'weighted_sum', 'sum_of_squares']) {
+    assertProblem(findAggregateCounters(broken((d) => { schemas(d).Community.properties[name] = { $ref: '#/components/schemas/RaterTotal' }; })), `property ${name} would serve a raw aggregate`);
+  }
   assert.deepEqual(findAggregateCounters(broken((d) => { schemas(d).Community.properties.raters_total = { $ref: '#/components/schemas/RaterTotal' }; })), []);
 });
 
@@ -1372,5 +1391,7 @@ test('community routes: the lint holds without a free-text exception and the new
   assert.deepEqual(lintSchemas(doc), []);
   assert.deepEqual(findRequestFreeText(doc), []);
   assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).CommunityStatus.enum.reverse(); }), context), 'enum differs from x-api-enum community_status');
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).RankingStatus.enum.push('ok2'); }), context), 'enum differs from x-api-enum ranking_status');
+  assertProblem(checkVocabularyBindings(broken((d) => { delete schemas(d).IntensityShares.properties.high; delete schemas(d).IntensityShares.required; }), context), 'IntensityShares');
   assertProblem(lintSchemas(broken((d) => { delete schemas(d).ScoreMean.maximum; })), 'ScoreMean');
 });

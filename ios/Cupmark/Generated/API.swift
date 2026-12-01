@@ -403,12 +403,10 @@ enum API {
     /// server.
     typealias ScoreSpread = Double
 
-    /// `Share` (0 to 1). A share of the raters, from 0 to 1, rounded to two decimals by the server.
+    /// `Share` (0 to 1). The share of the counted votes that answer buy-again (ADR 0035 weights,
+    /// ADR 0026), or of the counted votes that name an intensity level, from 0 to 1, rounded to
+    /// whole percent by the server.
     typealias Share = Double
-
-    /// `IntensityMean` (1 to 3). The mean intensity with low as 1, medium as 2 and high as 3,
-    /// rounded to one decimal.
-    typealias IntensityMean = Double
 
     /// `RaterTotal` (5 to 10000000). Distinct users behind the numbers, never cups. Served only
     /// when 5 or more.
@@ -448,11 +446,17 @@ enum API {
 
     /// ok: the full view, parts below 5 raters left out. overall_only: give-to-get, the overall and
     /// the rater count only. not_enough_ratings: fewer than 5 raters, no number. not_available: the
-    /// stored numbers are too old. A ranking page is ok or not_available.
+    /// stored numbers are too old. A ranking page has its own status, RankingStatus.
     enum CommunityStatus: String, Codable, Hashable, Sendable, CaseIterable {
         case ok = "ok"
         case overallOnly = "overall_only"
         case notEnoughRatings = "not_enough_ratings"
+        case notAvailable = "not_available"
+    }
+
+    /// ok, or not_available when the stored ranking is too old.
+    enum RankingStatus: String, Codable, Hashable, Sendable, CaseIterable {
+        case ok = "ok"
         case notAvailable = "not_available"
     }
 
@@ -1747,25 +1751,75 @@ enum API {
         }
     }
 
-    /// `CommunityIntensities`. Mean intensity per dimension; a dimension below 5 raters is left
-    /// out.
+    /// `IntensityShares`. The share of the counted votes for each intensity level of one dimension
+    /// (ADR 0035 weights). The three shares add up to about 1, up to rounding.
+    struct IntensityShares: APIObject {
+        static let schemaName = "IntensityShares"
+        static let propertyNames: Set<String> = ["high", "low", "medium"]
+
+        /// `low`.
+        var low: API.Share
+
+        /// `medium`.
+        var medium: API.Share
+
+        /// `high`.
+        var high: API.Share
+
+        init(
+            low: API.Share,
+            medium: API.Share,
+            high: API.Share
+        ) {
+            self.low = low
+            self.medium = medium
+            self.high = high
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case low = "low"
+            case medium = "medium"
+            case high = "high"
+        }
+
+        /// The value for one entry of `intensity_levels`.
+        subscript(intensityLevel: Vocabulary.IntensityLevel) -> API.Share {
+            get {
+                switch intensityLevel {
+                case .low: return low
+                case .medium: return medium
+                case .high: return high
+                }
+            }
+            set {
+                switch intensityLevel {
+                case .low: low = newValue
+                case .medium: medium = newValue
+                case .high: high = newValue
+                }
+            }
+        }
+    }
+
+    /// `CommunityIntensities`. Level shares per intensity dimension; a dimension below 5 raters is
+    /// left out.
     struct CommunityIntensities: APIObject {
         static let schemaName = "CommunityIntensities"
         static let propertyNames: Set<String> = ["acidity", "bitterness", "body"]
 
         /// `acidity`.
-        var acidity: API.IntensityMean?
+        var acidity: API.IntensityShares?
 
         /// `body`.
-        var body: API.IntensityMean?
+        var body: API.IntensityShares?
 
         /// `bitterness`.
-        var bitterness: API.IntensityMean?
+        var bitterness: API.IntensityShares?
 
         init(
-            acidity: API.IntensityMean? = nil,
-            body: API.IntensityMean? = nil,
-            bitterness: API.IntensityMean? = nil
+            acidity: API.IntensityShares? = nil,
+            body: API.IntensityShares? = nil,
+            bitterness: API.IntensityShares? = nil
         ) {
             self.acidity = acidity
             self.body = body
@@ -1779,7 +1833,7 @@ enum API {
         }
 
         /// The value for one entry of `intensity_dimensions`.
-        subscript(intensityDimension: Vocabulary.IntensityDimension) -> API.IntensityMean? {
+        subscript(intensityDimension: Vocabulary.IntensityDimension) -> API.IntensityShares? {
             get {
                 switch intensityDimension {
                 case .acidity: return acidity
@@ -1853,11 +1907,13 @@ enum API {
         /// `intensities`.
         var intensities: API.CommunityIntensities?
 
-        /// `flavour_notes`. The most-picked notes, most picked first.
+        /// `flavour_notes`. The most-picked notes, most picked first. At most the flavour_notes
+        /// max_picks of vocabulary v4 (5).
         var flavourNotes: [Vocabulary.FlavourNote]?
 
         /// `methods`. Elements that fail to decode are left out and listed in `undecodableItems`.
-        /// The overall mean per method, best first; a method below 5 raters is left out.
+        /// The overall mean per method, best first; a method below 5 raters is left out. At most
+        /// one per method of vocabulary v4 (12).
         var methods: [API.MethodOverall]?
 
         /// Elements of `methods` that did not decode. Never encoded.
@@ -1928,7 +1984,9 @@ enum API {
         }
     }
 
-    /// `RankingItem`.
+    /// `RankingItem`. overall is the bean's overall mean over all methods (the all-methods
+    /// aggregate), whatever the facet of the ranking; the order follows the stored list of the
+    /// facet.
     struct RankingItem: APIObject {
         static let schemaName = "RankingItem"
         static let propertyNames: Set<String> = ["bean_id", "overall"]
@@ -1959,7 +2017,7 @@ enum API {
         static let propertyNames: Set<String> = ["items", "next_cursor", "status"]
 
         /// `status`.
-        var status: API.CommunityStatus
+        var status: API.RankingStatus
 
         /// `items`. Elements that fail to decode are left out and listed in `undecodableItems`.
         var items: [API.RankingItem]
@@ -1971,7 +2029,7 @@ enum API {
         var undecodableItems: [API.UndecodableItem]
 
         init(
-            status: API.CommunityStatus,
+            status: API.RankingStatus,
             items: [API.RankingItem],
             nextCursor: API.Cursor? = nil,
             undecodableItems: [API.UndecodableItem] = []
@@ -1990,7 +2048,7 @@ enum API {
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.status = try container.decode(API.CommunityStatus.self, forKey: .status)
+            self.status = try container.decode(API.RankingStatus.self, forKey: .status)
             let itemsAttempts = try container.decode([API.DecodingAttempt<API.RankingItem>].self, forKey: .items)
             self.items = itemsAttempts.compactMap { attempt in attempt.value }
             self.nextCursor = try container.decodeIfPresent(API.Cursor.self, forKey: .nextCursor)
@@ -2267,6 +2325,7 @@ enum API {
             "SubscriptionTransactionRequest": ["signed_transaction"],
             "CriterionStats": ["mean", "spread"],
             "CommunityCriteria": ["acidity", "aftertaste", "aroma", "balance", "body", "flavour", "overall", "sweetness"],
+            "IntensityShares": ["high", "low", "medium"],
             "CommunityIntensities": ["acidity", "bitterness", "body"],
             "MethodOverall": ["method", "overall"],
             "Community": ["buy_again_share", "criteria", "flavour_notes", "intensities", "methods", "overall", "raters", "status", "verified"],
@@ -2304,7 +2363,8 @@ enum API {
             "SubscriptionTransactionRequest": [:],
             "CriterionStats": [:],
             "CommunityCriteria": ["acidity": "CriterionStats", "aftertaste": "CriterionStats", "aroma": "CriterionStats", "balance": "CriterionStats", "body": "CriterionStats", "flavour": "CriterionStats", "overall": "CriterionStats", "sweetness": "CriterionStats"],
-            "CommunityIntensities": [:],
+            "IntensityShares": [:],
+            "CommunityIntensities": ["acidity": "IntensityShares", "bitterness": "IntensityShares", "body": "IntensityShares"],
             "MethodOverall": [:],
             "Community": ["criteria": "CommunityCriteria", "intensities": "CommunityIntensities", "methods": "MethodOverall"],
             "RankingItem": [:],

@@ -189,6 +189,27 @@ final class APITypesTests: XCTestCase {
         let profile = API.Profile(locale: locale, consent: consent, entitlement: entitlement)
         let profileInput = API.ProfileInput(locale: locale, consent: consent)
         let transaction = API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")
+        let stats = API.CriterionStats(mean: 7.5, spread: 1.5)
+        let communityCriteria = API.CommunityCriteria(
+            aroma: stats, flavour: stats, aftertaste: stats, acidity: stats,
+            body: stats, sweetness: stats, balance: stats, overall: stats
+        )
+        let levelShares = API.IntensityShares(low: 0.25, medium: 0.5, high: 0.25)
+        let communityIntensities = API.CommunityIntensities(acidity: levelShares, body: levelShares, bitterness: levelShares)
+        let methodOverall = try API.MethodOverall(method: first(Vocabulary.Method.self), overall: 8)
+        let community = API.Community(
+            status: .ok,
+            verified: true,
+            overall: 7.5,
+            raters: 12,
+            criteria: communityCriteria,
+            buyAgainShare: 0.75,
+            intensities: communityIntensities,
+            flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(Vocabulary.Constants.maxPicks)),
+            methods: [methodOverall]
+        )
+        let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
+        let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
 
         var all: [any APIObject] = []
         all.append(attributes)
@@ -220,6 +241,14 @@ final class APITypesTests: XCTestCase {
         all.append(subscription)
         all.append(entitlement)
         all.append(transaction)
+        all.append(stats)
+        all.append(communityCriteria)
+        all.append(levelShares)
+        all.append(communityIntensities)
+        all.append(methodOverall)
+        all.append(community)
+        all.append(rankingItem)
+        all.append(rankingPage)
         return all
     }
 
@@ -294,6 +323,8 @@ final class APITypesTests: XCTestCase {
             API.RecipeInput.self, API.Recipe.self, API.RecipePage.self,
             API.Consent.self, API.Profile.self, API.ProfileInput.self,
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
+            API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
+            API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {

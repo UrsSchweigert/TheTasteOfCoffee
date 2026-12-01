@@ -1936,7 +1936,6 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "ScoreMean": {},
   "ScoreSpread": {},
   "Share": {},
-  "IntensityMean": {},
   "RaterTotal": {},
   "CriterionStats": {
     "properties": {
@@ -1977,16 +1976,30 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
     },
     "keys": "criteria"
   },
+  "IntensityShares": {
+    "properties": {
+      "low": {
+        "ref": "Share"
+      },
+      "medium": {
+        "ref": "Share"
+      },
+      "high": {
+        "ref": "Share"
+      }
+    },
+    "keys": "intensity_levels"
+  },
   "CommunityIntensities": {
     "properties": {
       "acidity": {
-        "ref": "IntensityMean"
+        "ref": "IntensityShares"
       },
       "body": {
-        "ref": "IntensityMean"
+        "ref": "IntensityShares"
       },
       "bitterness": {
-        "ref": "IntensityMean"
+        "ref": "IntensityShares"
       }
     },
     "keys": "intensity_dimensions"
@@ -2035,6 +2048,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "RankingStatus": {},
   "RankingItem": {
     "properties": {
       "bean_id": {
@@ -2048,7 +2062,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "RankingPage": {
     "properties": {
       "status": {
-        "ref": "CommunityStatus"
+        "ref": "RankingStatus"
       },
       "items": {
         "items": {

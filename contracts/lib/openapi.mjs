@@ -95,6 +95,7 @@ export const API_ENUMS = {
   subscription_source: ['apple_transaction'],
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
+  ranking_status: ['ok', 'not_available'],
 };
 
 /**
@@ -797,10 +798,12 @@ export const compactJwsPattern = (max) => `^[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9
  * Property names that would serve a raw aggregate (ADR 0046 point 5): the
  * community routes return rounded means, spreads and shares only, never a sum,
  * a count of cups or a weighted count. The rater count is the one count that is
- * served (distinct users, 5 or more); it is not named `count`, so no name is
- * excepted here and `raters` passes by its own name.
+ * served (distinct users, 5 or more); it is named `raters`, so no name is
+ * excepted here and it passes by its own name.
  */
-export const FORBIDDEN_AGGREGATE_NAMES = ['sum', 'count', 'weighted_count', 'sum_squares', 'sum_of_squares'];
+export const FORBIDDEN_AGGREGATE_NAMES = ['sum', 'count', 'weighted_count', 'sum_squares', 'sum_of_squares', 'weighted_sum', 'cups', 'brews'];
+/** A name ending in _count (cup_count, brew_count, ...) serves a raw count; `raters` is the one served count and does not match. */
+export const FORBIDDEN_AGGREGATE_SUFFIX = /_count$/;
 
 /** Schemas of the document with a property named like a raw aggregate counter. */
 export function findAggregateCounters(doc) {
@@ -808,7 +811,7 @@ export function findAggregateCounters(doc) {
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
     for (const name of Object.keys(schema.properties)) {
-      if (FORBIDDEN_AGGREGATE_NAMES.includes(name)) problems.push(`${pointerOf(path)}: property ${name} would serve a raw aggregate; serve rounded means, spreads and shares only`);
+      if (FORBIDDEN_AGGREGATE_NAMES.includes(name) || FORBIDDEN_AGGREGATE_SUFFIX.test(name)) problems.push(`${pointerOf(path)}: property ${name} would serve a raw aggregate; serve rounded means, spreads and shares only`);
     }
   });
   return problems;

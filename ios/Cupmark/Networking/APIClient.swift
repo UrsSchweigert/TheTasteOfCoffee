@@ -115,6 +115,52 @@ final class APIClient: Sendable {
         return data
     }
 
+    // MARK: - Community and Explore (paid, ADR 0046)
+
+    /// `GET /beans/{bean_id}/community`. `notFound` when the bean is not in the catalogue;
+    /// `403` when the caller has no paid access and has not rated the bean. A bean below 5
+    /// raters answers status `notEnoughRatings` with no number.
+    func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
+        let data = try await send(.getBeanCommunity, path: ["bean_id": beanID])
+        return try decode(API.Community.self, from: data)
+    }
+
+    /// The one filter of a ranking request. The server accepts at most one per request
+    /// (more is 400), so the type holds one.
+    enum RankingFilter: Sendable, Hashable {
+        case origin(Vocabulary.Origin)
+        case process(Vocabulary.Process)
+        case roastLevel(Vocabulary.RoastLevel)
+        case method(Vocabulary.Method)
+        case priceBand(Vocabulary.PriceBand)
+
+        /// The query item: the parameter name and the vocabulary id.
+        var queryItem: URLQueryItem {
+            switch self {
+            case .origin(let value): return URLQueryItem(name: "origin", value: value.rawValue)
+            case .process(let value): return URLQueryItem(name: "process", value: value.rawValue)
+            case .roastLevel(let value): return URLQueryItem(name: "roast_level", value: value.rawValue)
+            case .method(let value): return URLQueryItem(name: "method", value: value.rawValue)
+            case .priceBand(let value): return URLQueryItem(name: "price_band", value: value.rawValue)
+            }
+        }
+    }
+
+    /// `GET /rankings`, one page, with at most one filter (none ranks all beans).
+    func listRankings(
+        filter: RankingFilter? = nil,
+        cursor: API.Cursor? = nil,
+        limit: Int? = nil
+    ) async throws -> API.RankingPage {
+        var query: [URLQueryItem] = []
+        if let filter {
+            query.append(filter.queryItem)
+        }
+        query.append(contentsOf: try pageQuery(cursor: cursor, limit: limit))
+        let data = try await send(.listRankings, query: query)
+        return try decode(API.RankingPage.self, from: data)
+    }
+
     // MARK: - Label photos (ADR 0016)
 
     /// `POST /beans/{bean_id}/label_photos`: a photo id and the presigned S3 POST for it.

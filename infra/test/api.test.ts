@@ -35,7 +35,7 @@ interface ContractOperation {
 /**
  * Contract-first operations that no handler serves yet (CLAUDE.md): the routes join API_ROUTES
  * (and the notification route joins UNAUTHENTICATED_ROUTES) in the backend and infra tasks that
- * implement them, M4-T10 (backend) and M4-T17 (infra), and the community and rankings tasks after M4-T3. Until then API Gateway has no route for them.
+ * implement them: M4-T10 and M4-T17 (subscription, notification); M4-T11, M4-T12 and M4-T17 (community, rankings). Until then API Gateway has no route for them.
  */
 const CONTRACT_ONLY = ['POST /subscription/transactions', 'POST /apple/notifications', 'GET /beans/{bean_id}/community', 'GET /rankings'];
 
