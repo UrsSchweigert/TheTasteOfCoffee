@@ -44,6 +44,7 @@ enum UITestKit {
         guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false
         }
+        print("T107 TAP", identifier, header.frame, "window", app.windows.firstMatch.frame)
         if (header.value as? String) == "Collapsed" {
             header.tap()
         }
@@ -192,7 +193,9 @@ enum UITestKit {
     /// Scrolls until `element` can be tapped anywhere in the window.
     @MainActor
     static func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 15) -> Bool {
-        scrollToMiddle(element, in: app, band: 0...1, attempts: attempts)
+        // Not the bottom tenth: a row whose centre is under the home indicator counts as hittable but a tap there
+        // does not land (M2-T107: the taller scene pushed the last rows there).
+        scrollToMiddle(element, in: app, band: 0...0.9, attempts: attempts)
     }
 
     /// The bottom edge of what a tap can reach on the shelf: the window's. Since M2-T59 nothing floats

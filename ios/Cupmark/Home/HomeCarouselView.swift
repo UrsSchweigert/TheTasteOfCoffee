@@ -217,10 +217,21 @@ struct HomeCarouselView: View {
         return HStack(alignment: .bottom, spacing: layout.tileGap) {
             ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
                 let onPage = HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: model.tilesPerPage)
-                tile(item)
-                    // A tile of another page is invisible, takes no touch and is not read (M2-T107): with
+                Group {
+                    if onPage {
+                        tile(item)
+                            .transition(.identity)
+                    } else {
+                        // Keeps the tile's place in the row; no button, so there is nothing to touch, read or
+                        // find (M2-T107: an accessibility-hidden button is still found by UI test queries).
+                        Color.clear
+                            .frame(width: layout.bagWidth, height: layout.bagHeight)
+                            .transition(.identity)
+                    }
+                }
+                    // A tile of another page is not built, invisible and takes no touch (M2-T107): with
                     // equal margins at both ends the neighbouring page's tile would otherwise show in
-                    // the gap at the shelf's edge. The fade runs with the slide (the animation below).
+                    // the gap at the shelf's edge. The tile that comes onto the page fades in with the slide.
                     .opacity(onPage ? 1 : 0)
                     .allowsHitTesting(onPage)
                     .accessibilityHidden(!onPage)
