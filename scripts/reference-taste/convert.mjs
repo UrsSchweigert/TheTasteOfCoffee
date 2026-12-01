@@ -126,7 +126,7 @@ export const ROAST_TENDENCIES = {
     medium_light: { acidity: { level: 'medium', also: 'high' }, body: { level: 'low', also: 'medium' }, bitterness: { level: 'low' } },
     medium: { acidity: { level: 'medium' }, body: { level: 'medium' }, bitterness: { level: 'medium' } },
     medium_dark: { acidity: { level: 'low', also: 'medium' }, body: { level: 'medium', also: 'high' }, bitterness: { level: 'medium', also: 'high' } },
-    dark: { acidity: { level: 'low' }, body: { level: 'high' }, bitterness: { level: 'high' } },
+    dark: { acidity: { level: 'low' }, body: { level: 'high', also: 'medium' }, bitterness: { level: 'high' } },
   },
   species_overrides: {
     robusta: { acidity: { level: 'low' }, body: { level: 'high' }, bitterness: { level: 'high' } },

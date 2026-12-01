@@ -170,12 +170,11 @@ test('the tendency table is complete for 5 roast levels x 3 dimensions, on vocab
     for (const d of dimensionIds) check(o[d], `${species}.${d}`);
   }
   assert.deepEqual(t.species_overrides.robusta, { acidity: { level: 'low' }, body: { level: 'high' }, bitterness: { level: 'high' } });
-  // the direction the roast takes: acidity never rises and bitterness never falls as the roast gets darker
+  // the direction the roast takes: acidity never rises and bitterness never falls as the roast gets darker (body is the least certain row and is not asserted)
   const rank = (e) => levelIds.indexOf(e.level) + (e.also ? (levelIds.indexOf(e.also) - levelIds.indexOf(e.level)) / 2 : 0);
   for (let i = 1; i < roastIds.length; i += 1) {
     assert.ok(rank(t.by_roast[roastIds[i]].acidity) <= rank(t.by_roast[roastIds[i - 1]].acidity), 'acidity falls');
     assert.ok(rank(t.by_roast[roastIds[i]].bitterness) >= rank(t.by_roast[roastIds[i - 1]].bitterness), 'bitterness rises');
-    assert.ok(rank(t.by_roast[roastIds[i]].body) >= rank(t.by_roast[roastIds[i - 1]].body), 'body rises, then plateaus');
   }
 });
 

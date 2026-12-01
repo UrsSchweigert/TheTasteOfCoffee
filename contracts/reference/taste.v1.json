@@ -1688,7 +1688,8 @@
           "level": "low"
         },
         "body": {
-          "level": "high"
+          "level": "high",
+          "also": "medium"
         },
         "bitterness": {
           "level": "high"

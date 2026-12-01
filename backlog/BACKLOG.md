@@ -1622,6 +1622,8 @@ Planning notes (planned 2026-11-25):
   - The app bundles `contracts/reference/taste.v1.json` (defensive decoding as in ADR 0034's addendum).
   - A roast colour scale bar with the bag's roast level marked; intensity tendency rows (acidity, body, bitterness) from the roast tendencies, with the robusta override.
   - Criteria range bars (p10 to p90 with a median tick), 7 criteria (aroma, flavour, aftertaste, acidity, body, balance, overall), no sweetness (ADR 0050), for the matching group, using the fallback order (species, origin, process), (species, origin), (species, process), (species). The bars use a zoomed axis (for example 5 to 10), because the CQI ranges sit between about 7.0 and 8.0 on the 0 to 10 scale and a full-scale bar would show a sliver; the card says the axis is zoomed or labels its ends.
+  - CQI scores are quality scores, not intensity (ADR 0050): the wording is "graders scored coffees like this 7.0 to 8.0 for acidity", never "this coffee has 7.6 acidity", and the range bars sit visibly apart from the intensity tendency rows (low, medium, high).
+  - The robusta group (n 28) is marked "few samples"; the robusta tendency override applies in the same card. Bags whose origin is an Indonesian island id (sumatra, java, sulawesi, bali, flores) have no origin match and fall back to the species-level group; the card must not imply an Indonesian match.
   - A "Reference, not ratings" label (and the estimate label on the tendencies); hidden when nothing matches; no roast level: no tendency rows and no marker, the ranges still show.
   - English and German strings; VoiceOver text for the bars and the scale.
   - Replaced per dimension by community numbers when they exist (hook only, no API work); free tier.
