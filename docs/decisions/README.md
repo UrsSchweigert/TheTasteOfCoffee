@@ -70,3 +70,4 @@ What this costs, what it rules out, when to revisit.
 - [0043 Typed feedback (a narrow exception to invariant 1) and placement counters](0043-feedback-text-and-placement-counters.md)
 - [0044 Private notes on recipes, brews and places (paid tier, on the device only)](0044-private-notes-paid-tier.md)
 - [0045 Nearby roasters and coffee shops with MapKit, on the device](0045-nearby-places-mapkit-on-device.md)
+- [0046 The paid tier: entitlement states, the free and paid matrix, give-to-get and the subscription flow](0046-paid-tier-entitlement-and-subscription-design.md)
