@@ -2334,7 +2334,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: no cloud cost; reads a value the profile read already returns. Found in the M4-T2 review: `SyncEngine.resolvedProfile` (`ios/Cupmark/Sync/SyncEngine.swift`, near line 1016) builds an `API.Profile` without an entitlement and the onboarding code compares it with the server's profile (`resolved == server`); once the backend returns `entitlement` that is never true and onboarding sends a redundant PUT. The iOS entitlement task (M4-T18) must compare locale and consent only and move `APIClient.putProfile` to `API.ProfileInput`.
 
 ### M4-T9 Backend: Apple signed-data verification (no SDK)
-- status: todo
+- status: blocked
 - owner: backend-engineer
 - depends: M4-T1
 - implements: ADR 0046; docs/05-system-design.md, Subscriptions; CLAUDE.md invariants 7 and 8
@@ -2343,6 +2343,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests use a throwaway chain generated in the test (root, intermediate, leaf) and sign payloads with it: a valid one passes; a wrong root, an expired leaf, a tampered payload, an `alg` other than ES256, `alg: none`, a missing chain, a wrong bundle id and a wrong environment each fail with a typed error that carries nothing of the input.
   - It decodes the fields the backend needs (original transaction id, product id, expires date, revocation date, type and subtype, notification uuid, signed date) into a typed object with zod; unknown fields are ignored; no field is logged.
   - No new dependency (no third-party SDK); the licence check passes.
+- note: implemented in `backend/src/apple/signed-data.ts` (`verifyTransaction`, `verifyNotification`, `verifyRenewalInfo`) with tests (throwaway chain, every check mutation-tested). Blocked only on owner input (human issue #236): BOTH the bytes of the public Apple Root CA G3 certificate (AppleRootCA-G3.cer from https://www.apple.com/certificateauthority/, `base64 -w0`, into `APPLE_ROOT_CA_G3_DER_BASE64`) AND its SHA-256 fingerprint (into `APPLE_ROOT_CA_G3_SHA256`, copied from Apple's published value; no recalled value is kept) must be supplied and checked there. Until then verification fails closed (`root_not_configured`). Then add tests for `wrong_root` and for the embedded bytes hashing to the fingerprint. The marker OIDs (leaf 1.2.840.113635.100.6.11.1, intermediate 1.2.840.113635.100.6.2.1) match Apple's App Store Server Library (reviewer-confirmed).
+- note for M4-T10: (1) certificate validity is checked at the injected `now`; Apple's library checks at `signedDate`; T10 must decide deliberately (an old cached StoreKit JWS fails after a leaf rotation). (2) zod-validate that the request body is a string before calling. (3) After a valid signature, map `wrong_bundle_id`, `wrong_environment` and `bad_payload` (summary notifications have no `data`) to 200 with no write; every other code to 400. (4) `signedTransactionInfo` and `signedRenewalInfo` returned by `verifyNotification` are UNVERIFIED: run `verifyTransaction` / `verifyRenewalInfo` on them before trusting anything. (5) Renewal info has no bundle id in Apple's payload: it relies on chain, signature and environment; the bundle check comes from the transaction.
 
 ### M4-T10 Backend: subscription routes
 - status: todo
