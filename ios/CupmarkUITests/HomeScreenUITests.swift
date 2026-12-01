@@ -197,8 +197,8 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [onSecond], timeout: 10), .completed, "page 2")
         let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
         XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is not on page 2")
-        let twoBags = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: tiles)
-        XCTAssertEqual(XCTWaiter().wait(for: [twoBags], timeout: 10), .completed, "page 2 is the last two bags")
+        let lastTwoBags = expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [lastTwoBags], timeout: 10), .completed, "page 2 is the last two bags")
         let visible = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
         XCTAssertEqual(visible.first?.frame.minX ?? -1, scanX, accuracy: 1, "page 2 starts where page 1 did")
         for tile in visible {
