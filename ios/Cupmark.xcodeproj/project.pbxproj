@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C0FFEE00000000000000000A /* v4 in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000008 /* v4 */; };
+		C0FFEE00000000000000000A /* v5 in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000008 /* v5 */; };
 		C0FFEE00000000000000000B /* i18n in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE000000000000000009 /* i18n */; };
 		C0FFEE00000000000000000E /* recipes.v1.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000000D /* recipes.v1.json */; };
 		C0FFEE000000000000000014 /* taste.v1.json in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000000F /* taste.v1.json */; };
@@ -34,7 +34,7 @@
 		C0FFEE000000000000000004 /* Cupmark.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cupmark.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0FFEE000000000000000005 /* CupmarkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CupmarkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0FFEE000000000000000061 /* CupmarkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CupmarkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		C0FFEE000000000000000008 /* v4 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = v4; path = ../contracts/vocabulary/v4; sourceTree = SOURCE_ROOT; };
+		C0FFEE000000000000000008 /* v5 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = v5; path = ../contracts/vocabulary/v5; sourceTree = SOURCE_ROOT; };
 		C0FFEE000000000000000009 /* i18n */ = {isa = PBXFileReference; lastKnownFileType = folder; name = i18n; path = ../contracts/i18n; sourceTree = SOURCE_ROOT; };
 		C0FFEE00000000000000000D /* recipes.v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = recipes.v1.json; path = ../contracts/reference/recipes.v1.json; sourceTree = SOURCE_ROOT; };
 		C0FFEE00000000000000000F /* taste.v1.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = taste.v1.json; path = ../contracts/reference/taste.v1.json; sourceTree = SOURCE_ROOT; };
@@ -111,7 +111,7 @@
 		C0FFEE00000000000000000C /* Contracts */ = {
 			isa = PBXGroup;
 			children = (
-				C0FFEE000000000000000008 /* v4 */,
+				C0FFEE000000000000000008 /* v5 */,
 				C0FFEE000000000000000009 /* i18n */,
 				C0FFEE00000000000000000D /* recipes.v1.json */,
 				C0FFEE00000000000000000F /* taste.v1.json */,
@@ -250,7 +250,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C0FFEE00000000000000000A /* v4 in Resources */,
+				C0FFEE00000000000000000A /* v5 in Resources */,
 				C0FFEE00000000000000000B /* i18n in Resources */,
 				C0FFEE00000000000000000E /* recipes.v1.json in Resources */,
 				C0FFEE000000000000000014 /* taste.v1.json in Resources */,

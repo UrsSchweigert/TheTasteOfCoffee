@@ -2,6 +2,16 @@
 
 A published version is immutable. Every change to a list goes into the next `v<N>/` directory and is recorded here. Removing or renaming an id is a breaking change and needs an ADR in `docs/decisions/`.
 
+## 2026-12-01: v5 published
+
+Task M4-T6 (ADR 0043: typed feedback and anonymous placement counters). Published directly: the lists are small, the ids are the ones of the ADR and of `audit/v1/audit.json`, and every file but the new one is v4 byte for byte except `version`. `v5.lock.json` locks all six files; v5 is now immutable. v1 to v4 are untouched.
+
+- New file `feedback.json` (and `schema/feedback.schema.json`; `FILES_SINCE` in `lib/vocabulary.mjs` says the file exists from v5 on, so v1 to v4 need no such file and may not have one). List `feedback_topics`: `wish`, `problem`, `praise`, `other`. List `placement_events`: `shown`, `tapped`, `opened_in_store`. Range `ranges.feedback_satisfaction`: 1 to 5, step 1 (optional in the request). Labels in en and de: Wish / Wunsch, Problem / Problem, Praise / Lob, Other / Sonstiges; Shown / Angezeigt, Tapped / Angetippt, Opened in the store / Im Store geöffnet.
+- The API follows (`openapi.yaml` 0.13.0): `VocabularyVersion.maximum: 5`; `FeedbackTopic`, `PlacementEvent` (`x-vocabulary` enums) and `FeedbackSatisfaction` (`x-vocabulary-range: feedback.ranges.feedback_satisfaction`, compared from v5 on); `POST /feedback` and `POST /placement_events`. The backend loads and accepts versions 1 to 5. The deploy order of M2-T73a applies: backend before app, because a v5 app sends `vocabulary_version` 5.
+- `feedback_topics` and `placement_events` stay in `audit/v1/audit.json` too (the admin API needs no vocabulary version); `checkMirroredLists` now compares them with v5 and fails on any difference.
+- The reference recipe and taste sets are stamped `vocabulary_version` 5: their ids and ranges are v4's, unchanged, and the app test requires the sets to match the bundled version.
+- Not breaking: no id was removed or renamed, and the flavour notes did not change (v3 as approved).
+
 ## 2026-11-30: v4 published
 
 Task M2-T73a (owner request of 2026-11-29: nearby roasters and coffee shops, both radii configurable in Settings). Published directly: the new lists are small, the owner gave the values in the task, and every other file is v3 byte for byte except `version`. `v4.lock.json` locks all five files; v4 is now immutable.

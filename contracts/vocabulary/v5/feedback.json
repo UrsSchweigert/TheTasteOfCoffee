@@ -1,0 +1,18 @@
+{
+  "version": 5,
+  "status": "published",
+  "feedback_topics": [
+    { "id": "wish" },
+    { "id": "problem" },
+    { "id": "praise" },
+    { "id": "other" }
+  ],
+  "ranges": {
+    "feedback_satisfaction": { "minimum": 1, "maximum": 5, "multipleOf": 1 }
+  },
+  "placement_events": [
+    { "id": "shown" },
+    { "id": "tapped" },
+    { "id": "opened_in_store" }
+  ]
+}

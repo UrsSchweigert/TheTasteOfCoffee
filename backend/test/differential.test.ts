@@ -59,6 +59,7 @@ const VOCABULARY_KEYWORDS = [
   'x-health-status',
   'x-api-enum',
   'x-free-text-from',
+  'x-free-text',
 ];
 
 type Name = keyof typeof componentSchemas;

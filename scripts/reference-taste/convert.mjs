@@ -17,7 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv } from '../reference-recipes/convert.mjs';
 
-export const VOCABULARY_VERSION = 4;
+export const VOCABULARY_VERSION = 5;
 export const DATASET_VERSION = 1;
 
 /**
@@ -49,7 +49,7 @@ export const CRITERIA_COLUMNS = {
 export const SPECIES = { arabica: 'arabica', robusta: 'robusta' };
 
 /**
- * Source country name to vocabulary v4 `origins` id. A country not listed is not guessed: the row is
+ * Source country name to vocabulary v5 `origins` id. A country not listed is not guessed: the row is
  * dropped and the name is printed in the report. Regions the source folds into a country name map to
  * the region id where the vocabulary has one (Hawaii, Puerto Rico).
  */
@@ -92,7 +92,7 @@ export const ORIGIN_MAP = {
 };
 
 /**
- * Source processing string to vocabulary v4 `processes` id, or null for a row that stays in the species
+ * Source processing string to vocabulary v5 `processes` id, or null for a row that stays in the species
  * and origin groups but joins no process group (the string is missing, "Other", or does not say one of
  * our processes). "Semi-washed / Semi-pulped" is not mapped: it is wet-hulled in some countries and
  * pulped natural in others. "Pulped natural / honey" is not mapped: the vocabulary has both ids and the
@@ -164,8 +164,8 @@ const oneDecimal = (value) => Number((Math.round(value * 10) / 10).toFixed(1));
 
 /**
  * @param rows parsed CSV rows (both files together; each row has its own Species and columns)
- * @param origins the ids of vocabulary v4 `origins`, to check the map against
- * @param processes the ids of vocabulary v4 `processes`
+ * @param origins the ids of vocabulary v5 `origins`, to check the map against
+ * @param processes the ids of vocabulary v5 `processes`
  * @returns { groups, report }
  */
 export function convert(rows, origins, processes) {

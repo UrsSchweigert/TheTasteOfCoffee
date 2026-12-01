@@ -168,7 +168,7 @@ const committed = JSON.parse(readFileSync(join(root, 'contracts', 'reference', '
 
 test('the committed set is on vocabulary v4 and inside its ranges and field rules', () => {
   assert.equal(committed.kind, 'reference_recipes');
-  assert.equal(committed.vocabulary_version, 4);
+  assert.equal(committed.vocabulary_version, 5);
   assert.ok(committed.recipes.length >= 100);
   const ids = new Set();
   for (const { id, parameters: p, inferred } of committed.recipes) {

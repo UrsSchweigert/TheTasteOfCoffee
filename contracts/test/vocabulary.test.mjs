@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   ENTRY_RANGES,
   LANGUAGES,
@@ -658,4 +659,64 @@ test('semantic check fails: radii out of order, a missing or a second default', 
   const none = v4();
   none.shelf.roaster_radii[2].is_default = false;
   assert.deepEqual(checkSemantics(none), ['roaster_radii: exactly one entry must be the default, found 0']);
+});
+
+// ---- Vocabulary v5: feedback topics, the satisfaction scale and placement events (task M4-T6) ----
+
+const v5 = () => clone(loadVocabulary(5));
+
+test('v5 is published in every file and is v4 plus feedback.json, and nothing else changed', () => {
+  const v4files = loadVocabulary(4);
+  for (const [name, file] of Object.entries(loadVocabulary(5))) {
+    assert.equal(file.version, 5, `${name}.json`);
+    assert.equal(file.status, 'published', `${name}.json`);
+    if (name === 'feedback') continue;
+    assert.deepEqual(file, { ...v4files[name], version: 5 }, `${name}.json`);
+  }
+  assert.deepEqual(Object.keys(loadVocabulary(5)).sort(), [...Object.keys(v4files), 'feedback'].sort());
+});
+
+test('v5 feedback: the owner lists, in order, with satisfaction 1 to 5', () => {
+  const { feedback } = loadVocabulary(5);
+  assert.deepEqual(feedback.feedback_topics.map((t) => t.id), ['wish', 'problem', 'praise', 'other']);
+  assert.deepEqual(feedback.placement_events.map((t) => t.id), ['shown', 'tapped', 'opened_in_store']);
+  assert.deepEqual(feedback.ranges.feedback_satisfaction, { minimum: 1, maximum: 5, multipleOf: 1 });
+});
+
+test('feedback.json exists from v5 on and in no earlier version; v1 to v4 are untouched', () => {
+  for (const version of versions) {
+    assert.equal('feedback' in loadVocabulary(version), version >= 5, `v${version}`);
+  }
+  const early = clone(loadVocabulary(4));
+  early.feedback = { ...clone(loadVocabulary(5).feedback), version: 4 };
+  assert.deepEqual(validateVocabulary(early, schemas, 4), ['feedback.json: does not exist before version 5']);
+  const missing = v5();
+  delete missing.feedback;
+  assert.deepEqual(validateVocabulary(missing, schemas, 5), ['feedback.schema.json: no vocabulary file feedback.json']);
+  const extra = v5();
+  extra.feedback.note = 'x';
+  assert.notDeepEqual(validateVocabulary(extra, schemas, 5), []);
+});
+
+test('the satisfaction range is checked like the other ranges', () => {
+  const files = v5();
+  files.feedback.ranges.feedback_satisfaction = { minimum: 1, maximum: 5.5, multipleOf: 1 };
+  assert.deepEqual(checkSemantics(files), ['range feedback_satisfaction: minimum and maximum are not on the step 1']);
+});
+
+test('the feedback and counter ids are the same as the audit lists of the admin API (the mirror)', () => {
+  const lists = collectIds(loadVocabulary(5)).lists;
+  const audit = JSON.parse(readFileSync(new URL('../audit/v1/audit.json', import.meta.url), 'utf8')).lists;
+  for (const name of ['feedback_topics', 'placement_events']) {
+    assert.deepEqual(audit[name].map((entry) => entry.id), lists[name], name);
+  }
+});
+
+test('label check fails: a v5 id without a label in one language', () => {
+  const de = clone(loadI18n().de);
+  delete de.labels.feedback_topics.praise;
+  assert.deepEqual(checkI18n('de', de, allLists()), ['de: missing label feedback_topics.praise']);
+  const en = clone(loadI18n().en);
+  delete en.labels.placement_events.opened_in_store;
+  assert.deepEqual(checkI18n('en', en, allLists()), ['en: missing label placement_events.opened_in_store']);
 });
