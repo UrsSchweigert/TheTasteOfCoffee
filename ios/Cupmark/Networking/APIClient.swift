@@ -22,6 +22,15 @@ struct AllPages<Item: Sendable>: Sendable {
     var pageCount: Int
 }
 
+/// How `POST /feedback` ended when the server answered with a status of its own contract (M4-T27).
+enum FeedbackDelivery: Equatable, Sendable {
+    /// 204: the message is stored.
+    case sent
+    /// 429: the per-user daily limit is used up (or the route is throttled). `retryAfterSeconds`
+    /// is the optional `Retry-After` header, whole seconds from 1 to 86,400.
+    case dailyLimit(retryAfterSeconds: Int?)
+}
+
 /// The Cupmark API (contracts/openapi.yaml), one method per operation the app calls.
 ///
 /// - The base URL is injected (M2-T9 reads it from the stage configuration).
@@ -325,10 +334,24 @@ final class APIClient: Sendable {
     }
 
     /// `POST /feedback`: one feedback message, write-only (ADR 0043). Answers 204 with no body; 429
-    /// when the daily limit is reached. Nothing in the app calls it until the feedback screen
-    /// (M4-T19) exists.
+    /// when the daily limit is reached. The feedback screen uses `sendFeedback`, which reads the
+    /// `Retry-After` header of the 429.
     func postFeedback(_ request: API.FeedbackRequest) async throws {
         _ = try await send(.postFeedback, body: encode(request))
+    }
+
+    /// `POST /feedback`, with the daily limit as an answer instead of an error (M4-T27). 204 is
+    /// `sent`; 429 is `dailyLimit` with the optional `Retry-After` seconds of the contract; every
+    /// other status throws the `APIError` of `postFeedback`. The message is never logged.
+    func sendFeedback(_ request: API.FeedbackRequest) async throws -> FeedbackDelivery {
+        let response = try await exchange(.postFeedback, body: encode(request))
+        if response.status == API.Endpoint.postFeedback.successStatus {
+            return .sent
+        }
+        if response.status == 429 {
+            return .dailyLimit(retryAfterSeconds: response.retryAfterSeconds)
+        }
+        throw APIError(status: response.status)
     }
 
     /// `POST /placement_events`: a batch of at most 20 anonymous placement events (ADR 0043). The
@@ -450,6 +473,22 @@ final class APIClient: Sendable {
         body: Data? = nil,
         tokens: (any TokenProvider)? = nil
     ) async throws -> Data {
+        let response = try await exchange(endpoint, path: path, query: query, body: body, tokens: tokens)
+        guard response.status == endpoint.successStatus else {
+            throw APIError(status: response.status)
+        }
+        return response.data
+    }
+
+    /// Sends one request, with the one refresh and retry on a 401, and returns whatever status
+    /// came back. `send` turns a status other than the success status into an `APIError`.
+    private func exchange(
+        _ endpoint: API.Endpoint,
+        path: [String: any APIPathValue] = [:],
+        query: [URLQueryItem] = [],
+        body: Data? = nil,
+        tokens: (any TokenProvider)? = nil
+    ) async throws -> (data: Data, status: Int, retryAfterSeconds: Int?) {
         let provider = tokens ?? tokenProvider
         let url = try makeURL(for: endpoint, path: path, query: query)
         var response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider))
@@ -465,10 +504,22 @@ final class APIClient: Sendable {
             try Task.checkCancellation()
             response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider))
         }
-        guard response.status == endpoint.successStatus else {
-            throw APIError(status: response.status)
+        return response
+    }
+
+    /// The whole seconds of a `Retry-After` header (contract 0.16.0: 1 to 86,400), nil when the
+    /// header is missing or is not a whole number of seconds in that range (an HTTP date, a
+    /// negative or a huge number): the caller then says nothing about when.
+    static func retryAfterSeconds(from header: String?) -> Int? {
+        guard let header else {
+            return nil
         }
-        return response.data
+        let trimmed = header.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, trimmed.utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }), let seconds = Int(trimmed),
+              (1...86_400).contains(seconds) else {
+            return nil
+        }
+        return seconds
     }
 
     /// The provider's token; `unauthorized` when it has none, `transport` when it could not be
@@ -508,7 +559,7 @@ final class APIClient: Sendable {
         }
     }
 
-    private func perform(_ endpoint: API.Endpoint, url: URL, body: Data?, token: String) async throws -> (data: Data, status: Int) {
+    private func perform(_ endpoint: API.Endpoint, url: URL, body: Data?, token: String) async throws -> (data: Data, status: Int, retryAfterSeconds: Int?) {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -535,7 +586,11 @@ final class APIClient: Sendable {
         guard let http = result.1 as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
-        return (data: result.0, status: http.statusCode)
+        return (
+            data: result.0,
+            status: http.statusCode,
+            retryAfterSeconds: APIClient.retryAfterSeconds(from: http.value(forHTTPHeaderField: "Retry-After"))
+        )
     }
 
     private func encode<Value: Encodable>(_ value: Value) throws -> Data {

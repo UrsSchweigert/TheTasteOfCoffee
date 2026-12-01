@@ -8,7 +8,7 @@ struct SettingsRoute: Hashable {}
 /// its own section, built by its own function: Statistics (a link, since M2-T59; the title screen has
 /// no bottom bar any more), Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
 /// data on this device (M2-T30), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
-/// No control takes typed text.
+/// No control in Settings takes typed text; Send Feedback (M4-T27) pushes the one screen that does.
 /// Export and account deletion are pushed screens outside `Settings/`, which read what they
 /// need from the environment, so no settings file touches the API client.
 struct SettingsScreen: View {
@@ -54,6 +54,7 @@ struct SettingsScreen: View {
             nearbySection
             brewPhotoBackupSection
             notesSection
+            feedbackSection
             exportSection
             localDataSection
             accountSection
@@ -153,6 +154,35 @@ struct SettingsScreen: View {
             ThemeBeanFormHeader(title: L10n.settingsNotesHeader)
         }
         .cardRow()
+    }
+
+    /// Feedback to the operator (M4-T27, ADR 0043): one row that pushes the feedback screen, which
+    /// holds the one typed-text control of the feature. Left out where there is no vocabulary
+    /// (previews), as the topic labels come from it.
+    @ViewBuilder
+    private var feedbackSection: some View {
+        if let vocabulary {
+            Section {
+                NavigationLink {
+                    FeedbackDestination(vocabulary: vocabulary, language: language)
+                } label: {
+                    Label {
+                        Text(L10n.settingsFeedbackRow)
+                    } icon: {
+                        ThemeGlyph(Theme.Art.iconShare)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                }
+                .minimumTapTarget()
+                .accessibilityIdentifier("settings-feedback")
+            } footer: {
+                Text(L10n.settingsFeedbackFooter)
+                    .sectionNotePlate()
+            }
+            .cardRow()
+        }
     }
 
     /// Brew photos in the device backup (M2-T45, ADR 0033 addendum): per device, off by default,
