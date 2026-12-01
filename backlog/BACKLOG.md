@@ -1499,7 +1499,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job on the pull request (lighter) and the run on `main` after the merge (full, first time with the list); `needs-mac-verification` until the post-merge run has passed.
 
 ### M2-T75 CI: boot the simulator before the tests, and capture diagnostics inside the watchdog
-- status: needs-mac-verification
+- status: done (merged in #209; the post-merge main run 46567983983 passed on ios and ios-newest on 2026-12-01; the stall record in ios/README.md still waits for the next real stall)
 - owner: ios-engineer (CI only; the lead decides when, only after the next stall)
 - depends: M2-T69
 - implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
