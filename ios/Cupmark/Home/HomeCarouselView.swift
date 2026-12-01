@@ -85,10 +85,9 @@ struct HomeCarouselView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 26
-    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = 10
+    /// The name on a bag (M2-T90): 12 pt, two more than before; the cap is `HomeSceneLayout.bagNameLargestSize`.
+    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
 
-    /// The bag's name grows with Dynamic Type up to this size; it scales down to fit as well.
-    private static let largestNameSize: CGFloat = 14
     /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
     private static let scoreSize: CGFloat = 11
 
@@ -369,7 +368,7 @@ struct HomeCarouselView: View {
                 // part that shrinks or is cut. Both are in the label's frame and clip nothing.
                 VStack(spacing: 1) {
                     Text(verbatim: title)
-                        .font(.system(size: min(scaledNameSize, Self.largestNameSize), weight: .semibold))
+                        .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
                         .foregroundStyle(Theme.espresso)
                         .multilineTextAlignment(.center)
                         .lineLimit(score == nil ? 4 : 2)

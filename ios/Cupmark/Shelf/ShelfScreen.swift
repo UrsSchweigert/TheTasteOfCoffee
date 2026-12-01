@@ -215,31 +215,32 @@ struct ShelfScreen: View {
                         .cardRow()
                     }
                 }
-                if !model.finishedRows.isEmpty {
-                    // The finished bags (M2-T68): a group of their own under the current ones, dimmed,
-                    // with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
-                    Section {
-                        CollapsibleSectionHeader(
-                            title: L10n.shelfFinishedHeader,
-                            titleStyle: .title3,
-                            isExpanded: finishedGroup.isExpanded,
-                            identifier: "shelf-finished-header"
-                        ) {
-                            finishedGroup.toggle()
-                        }
-                        .marbleRow(horizontal: 0)
+            }
+            photoSection(screenWidth: screenWidth)
+            if !model.loadFailed, !model.finishedRows.isEmpty {
+                // The finished bags (M2-T68): a group of their own at the bottom of the list (M2-T90: under the
+                // cup shots), dimmed,
+                // with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
+                Section {
+                    CollapsibleSectionHeader(
+                        title: L10n.shelfFinishedHeader,
+                        titleStyle: .title3,
+                        isExpanded: finishedGroup.isExpanded,
+                        identifier: "shelf-finished-header"
+                    ) {
+                        finishedGroup.toggle()
                     }
-                    if finishedGroup.isExpanded {
-                        ForEach(model.finishedRows) { row in
-                            Section {
-                                bagRow(row)
-                            }
-                            .cardRow()
+                    .marbleRow(horizontal: 0)
+                }
+                if finishedGroup.isExpanded {
+                    ForEach(model.finishedRows) { row in
+                        Section {
+                            bagRow(row)
                         }
+                        .cardRow()
                     }
                 }
             }
-            photoSection
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -469,11 +470,11 @@ struct ShelfScreen: View {
         }
     }
 
-    /// The last photos at the bottom of the list (M2-T59): the header with the gallery link, then a
-    /// strip of tiles with captions, or one row per photo at accessibility text sizes, or a note
+    /// The last photos under the bags (M2-T59, M2-T90): the header with the gallery link, then a grid of at
+    /// most two rows of tiles with captions, or at most two photo rows at accessibility text sizes, or a note
     /// while there is no photo. Rows of the list, so nothing floats over the cards.
     @ViewBuilder
-    private var photoSection: some View {
+    private func photoSection(screenWidth: CGFloat) -> some View {
         Section {
             HomePhotosHeader {
                 // A button in a header row, not a link (a link there would make the row the link):
@@ -489,7 +490,8 @@ struct ShelfScreen: View {
             }
             .cardRow()
         } else if dynamicTypeSize.isAccessibilitySize {
-            ForEach(recentPhotos.tiles) { tile in
+            // At most two rows (M2-T90): two photos here, one row each; the gallery has the rest.
+            ForEach(Array(recentPhotos.tiles.prefix(HomeRecentPhotosLayout.accessibilityCapacity()))) { tile in
                 Section {
                     HomeRecentPhotoRow(tile: tile)
                 }
@@ -497,7 +499,7 @@ struct ShelfScreen: View {
             }
         } else {
             Section {
-                HomeRecentPhotosView(tiles: recentPhotos.tiles)
+                HomeRecentPhotosView(tiles: recentPhotos.tiles, fallbackWidth: screenWidth)
                     .marbleRow(horizontal: 0)
             }
         }

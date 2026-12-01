@@ -121,6 +121,17 @@ struct HomeSceneLayout: Equatable, Sendable {
         min(scaled, tileWidth * scanIconMaxFraction)
     }
 
+    /// The name on a bag (M2-T90): 12 pt at the default text size (it was 10), scaled with Dynamic Type
+    /// relative to `caption2` and capped at 16 pt (it was 14); the label's own shrink
+    /// (`minimumScaleFactor`) and line limits still keep it from clipping.
+    static let bagNameBaseSize: CGFloat = 12
+    static let bagNameLargestSize: CGFloat = 16
+
+    /// The point size of the bag name for a scaled metric `scaled` (the base size scaled by Dynamic Type).
+    static func bagNameSize(scaled: CGFloat) -> CGFloat {
+        min(scaled, bagNameLargestSize)
+    }
+
     // MARK: - The shadow under a tile
 
     var shadowWidth: CGFloat { points(Scene.shadowWidth) }
