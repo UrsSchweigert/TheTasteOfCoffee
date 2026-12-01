@@ -498,7 +498,10 @@ struct ShelfScreen: View {
             }
         } else {
             Section {
-                HomeRecentPhotosView(tiles: recentPhotos.tiles, fallbackWidth: screenWidth)
+                HomeRecentPhotosView(tiles: recentPhotos.tiles, fallbackWidth: screenWidth) { tile in
+                    // A button that pushes the viewer's value route onto the root path, like the header's gallery button.
+                    rootPath?.wrappedValue.append(BrewPhotoRoute(photoLocalID: tile.id))
+                }
                     .marbleRow(horizontal: 0)
             }
         }

@@ -202,6 +202,10 @@ struct HomeRecentPhotosView: View {
     let tiles: [RecentPhotosModel.Tile]
     /// The screen's width, for the first pass before the row is measured.
     let fallbackWidth: CGFloat
+    /// Opens a photo's viewer. A tile is a button that pushes the value route onto the root path, not a
+    /// `NavigationLink`: several links in one list row make the whole row the link (the macOS run of M2-T90
+    /// opened the wrong photo), which the old horizontal scroll view had hidden.
+    let open: (RecentPhotosModel.Tile) -> Void
     @ScaledMetric(relativeTo: .caption) private var scaledSide: CGFloat = 70
     @State private var measuredWidth: CGFloat = 0
     /// The thumbnail's side: 70 points scaled with the text, at most 84 (the grid has as many columns as fit).
@@ -220,7 +224,9 @@ struct HomeRecentPhotosView: View {
         )
         return LazyVGrid(columns: columns, alignment: .leading, spacing: HomeRecentPhotosLayout.spacing) {
             ForEach(Array(shown)) { tile in
-                NavigationLink(value: BrewPhotoRoute(photoLocalID: tile.id)) {
+                Button {
+                    open(tile)
+                } label: {
                     VStack(spacing: 4) {
                         // A plain, fixed-size label (the gallery's thumbnail, no flexible cell with a
                         // `GeometryReader` overlay), so its whole square is the link's hit area.

@@ -2120,6 +2120,10 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
   assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
+  // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
+  // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
+  assert.match(masked(`${dir}/HomeViews.swift`), /Button \{\s*open\(tile\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles, fallbackWidth: screenWidth\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
