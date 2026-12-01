@@ -58,6 +58,20 @@ enum Theme {
     /// The scrim's stronger end (the trailing edge of the tile).
     static let nearbyScrimEndOpacity = 0.9
 
+    /// The reference band on a bar (M2-T92, ADR 0050): `textSecondary` at this opacity, a lower-key colour than
+    /// the accent bar, over the bar's track on `Surface`. It is a graphic, not text; its edge and median tick are
+    /// `textSecondary` itself (7:1 or more on `Surface`, the pairing the script already checks).
+    static let referenceBandOpacity = 0.28
+    /// The same band with Reduce Transparency or Increase Contrast: more solid.
+    static let referenceBandStrongOpacity = 0.5
+
+    /// One swatch of the roast scale (M2-T92): its colour comes from the bundled data file
+    /// (`contracts/reference/taste.v1.json`, `roast_scale`), as 0 to 1 components. Here, not in the view,
+    /// because colours are made in the theme only (`scripts/check-ios-colours.mjs`). A graphic, never text.
+    static func swatch(red: Double, green: Double, blue: Double) -> Color {
+        Color(red: red, green: green, blue: blue)
+    }
+
     /// A title or large heading: system font, rounded design, heavier weight. A text style, not
     /// a size, so Dynamic Type scales it.
     static func titleFont(_ style: Font.TextStyle = .largeTitle) -> Font {

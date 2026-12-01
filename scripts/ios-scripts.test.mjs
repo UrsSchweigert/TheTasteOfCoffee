@@ -1814,6 +1814,29 @@ test('the app bundles the reference recipes and they are made for the vocabulary
   assert.match(decoder, new RegExp(`static let formatVersion = ${set.version}\\b`));
 });
 
+// M2-T92: the taste reference is a bundled resource like the reference recipes (ADR 0050).
+test('the app bundles the taste reference, made for the vocabulary the app is generated from, and reads no network', () => {
+  const project = xcodeProject.parsePbxproj(projectText());
+  const objects = project.objects;
+  const ref = Object.entries(objects).find(([, o]) => o.isa === 'PBXFileReference' && o.path === '../contracts/reference/taste.v1.json');
+  assert.ok(ref, 'a file reference to contracts/reference/taste.v1.json');
+  assert.equal(ref[1].sourceTree, 'SOURCE_ROOT');
+  assert.equal(ref[1].name, 'taste.v1.json', 'bundled by its name, at the top of the bundle');
+  const app = Object.values(objects).find((o) => o.isa === 'PBXNativeTarget' && o.name === 'Cupmark');
+  const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
+  assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
+  const set = JSON.parse(readFileSync(new URL('../contracts/reference/taste.v1.json', import.meta.url), 'utf8'));
+  assert.equal(set.vocabulary_version, latestPublishedVersion());
+  const decoder = readFileSync(new URL('../ios/Cupmark/Statistics/TasteReference.swift', import.meta.url), 'utf8');
+  assert.match(decoder, /static let resourceName = "taste\.v1"/);
+  assert.match(decoder, new RegExp(`static let formatVersion = ${set.format_version}\\b`));
+  assert.match(decoder, new RegExp(`static let kind = "${set.kind}"`));
+  for (const name of ['TasteReference', 'TasteReferenceCard']) {
+    const source = readFileSync(new URL(`../ios/Cupmark/Statistics/${name}.swift`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /URLSession|URLRequest|APIClient|TextField|TextEditor|SecureField|searchable/, name);
+  }
+});
+
 test('the starting points read no network and take no typed text', () => {
   for (const name of ['ReferenceRecipes', 'StartingPointModel', 'StartingPointViews']) {
     const source = readFileSync(new URL(`../ios/Cupmark/Brew/${name}.swift`, import.meta.url), 'utf8');

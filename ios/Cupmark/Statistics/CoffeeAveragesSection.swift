@@ -19,6 +19,9 @@ struct CoffeeAveragesSection: View {
     let averages: CoffeeAverages
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The taste reference of the bag (M2-T92, ADR 0050), nil when nothing matches: the card at the top and
+    /// the bands on the bars are then absent and the section is as it was.
+    var reference: TasteReferenceMatch? = nil
 
     /// The scroll anchor of the section, for `CoffeeSummaryRow`.
     static let anchor = "coffee-averages-section"
@@ -31,6 +34,9 @@ struct CoffeeAveragesSection: View {
 
     private var summarySection: some View {
         Section {
+            if let reference {
+                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language)
+            }
             if averages.isEmpty {
                 Text(L10n.coffeeAveragesEmpty)
                     .secondaryText()
@@ -54,7 +60,7 @@ struct CoffeeAveragesSection: View {
                         .secondaryText()
                 }
                 ForEach(shown.rows) { row in
-                    CoffeeAverageRowView(row: row, label: label(row.criterion))
+                    CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion))
                 }
             }
         } header: {
@@ -212,12 +218,25 @@ struct CoffeeSummaryRow: View {
 }
 
 /// One criterion: its label and value, a bar, and the community value when there is one.
-/// VoiceOver reads it as one element, "Aroma, 7.5 of 10" (`RatingFormat.spokenScore`).
+/// VoiceOver reads the label and value as one element, "Aroma, 7.5 of 10"
+/// (`RatingFormat.spokenScore`), and the reference band, when there is one, as the next element,
+/// "Aroma, reference range 7.0 to 8.0".
+///
+/// The reference band (M2-T92, ADR 0050) is the range graders gave coffees like this one, drawn on
+/// the same track as the user's own bar. A row with a community value shows that and no band
+/// (community replaces reference per row).
 struct CoffeeAverageRowView: View {
     let row: CoffeeAverageRow
     let label: String
+    /// The cupping range of the criterion for this bag, nil when there is none (sweetness, no match).
+    var reference: ReferenceSpread? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+
+    /// The band shown on this row: none once the community has numbers for it.
+    private var band: ReferenceSpread? {
+        row.community == nil ? reference : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -234,18 +253,35 @@ struct CoffeeAverageRowView: View {
                     .monospacedDigit()
                     .accentText()
             }
-            AverageBar(fraction: row.barFraction)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: label))
+            .accessibilityValue(Text(verbatim: spokenValue))
+            .accessibilityIdentifier("coffee-average-row")
+            bar
             if let community = row.community {
                 Text(verbatim: communityText(community))
                     .font(.footnote)
                     .secondaryText()
+                    .accessibilityHidden(true)
             }
         }
         .frame(minHeight: 44, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: label))
-        .accessibilityValue(Text(verbatim: spokenValue))
-        .accessibilityIdentifier("coffee-average-row")
+    }
+
+    /// The bar. With a band it is its own element (so the band can be found and read); without,
+    /// decoration only.
+    @ViewBuilder
+    private var bar: some View {
+        if let band {
+            AverageBar(fraction: row.barFraction, reference: band)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: label))
+                .accessibilityValue(Text(verbatim: ReferenceText.spoken(band, locale: locale)))
+                .accessibilityIdentifier("reference-band-\(row.criterion.rawValue)")
+        } else {
+            AverageBar(fraction: row.barFraction)
+                .accessibilityHidden(true)
+        }
     }
 
     private func communityText(_ community: CommunityValue) -> String {
@@ -265,11 +301,21 @@ struct CoffeeAverageRowView: View {
     }
 }
 
-/// A bar: a track and the filled part, both capsules, in the accent colour. Decoration only:
-/// the value is read from the row.
+/// A bar: a track and the filled part, both capsules, in the accent colour; `fraction` nil draws the track
+/// only (the confirm screen has no own value). With `reference` (M2-T92) the cupping range of the criterion
+/// is drawn on the same track: a band from p10 to p90 in a lower-key colour (`Theme.referenceBandOpacity`
+/// of `textSecondary`, with a thin edge) and a thin tick at the median. The band is a little taller than the
+/// bar and is an overlay, so it never changes the row's height. Decoration only: the callers give the
+/// values to VoiceOver.
 struct AverageBar: View {
-    /// 0 to 1.
-    let fraction: Double
+    /// 0 to 1, or nil for no own bar.
+    let fraction: Double?
+    var reference: ReferenceSpread? = nil
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The height of the band and the tick; the bar is 8, so the row's spacing of 6 holds it.
+    private static let bandHeight: CGFloat = 14
 
     var body: some View {
         Capsule()
@@ -277,11 +323,46 @@ struct AverageBar: View {
             .frame(height: 8)
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
-                    Capsule()
-                        .fill(Theme.accent)
-                        .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                    if let fraction {
+                        Capsule()
+                            .fill(Theme.accent)
+                            .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                    }
                 }
             }
-            .accessibilityHidden(true)
+            .overlay {
+                if let reference {
+                    band(reference)
+                }
+            }
+    }
+
+    private var isStrong: Bool {
+        reduceTransparency || contrast == .increased
+    }
+
+    private func band(_ spread: ReferenceSpread) -> some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let low = width * CoffeeAverageRow.barFraction(of: spread.p10)
+            let high = width * CoffeeAverageRow.barFraction(of: spread.p90)
+            let median = width * CoffeeAverageRow.barFraction(of: spread.median)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Theme.textSecondary.opacity(isStrong ? Theme.referenceBandStrongOpacity : Theme.referenceBandOpacity))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(Theme.textSecondary, lineWidth: isStrong ? 1.5 : 1)
+                    }
+                    .frame(width: max(4, high - low), height: AverageBar.bandHeight)
+                    .offset(x: low)
+                Rectangle()
+                    .fill(Theme.textSecondary)
+                    .frame(width: 2, height: AverageBar.bandHeight)
+                    .offset(x: median - 1)
+            }
+            .frame(width: width, height: proxy.size.height, alignment: .leading)
+        }
+        .allowsHitTesting(false)
     }
 }

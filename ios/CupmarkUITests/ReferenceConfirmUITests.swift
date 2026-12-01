@@ -1,0 +1,45 @@
+import XCTest
+
+/// The taste reference card on the confirm-a-bag screen (M2-T92, ADR 0050). The launch argument
+/// `-CupmarkUITestOpenFoodFactsHit` makes the stub API answer the fixture barcode with an Open Food Facts hit
+/// (no catalogue bean), so the lookup shows the confirm screen, with the first species and process and the
+/// last roast level of the vocabulary already picked. The card shows the ranges as rows (there are no own
+/// averages here), the roast scale and the acidity and bitterness tendencies. Nothing is typed (invariant 1).
+/// Elements are found by identifier, not by order.
+final class ReferenceConfirmUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @MainActor
+    func testTheConfirmScreenShowsTheReferenceCardForTheBeanPickedSoFar() throws {
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+
+        let card = element("reference-card", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app), "the reference card is on the confirm screen")
+        XCTAssertTrue(card.label.contains("Reference"), "the card is headed Reference: \(card.label)")
+        XCTAssertTrue(card.label.contains("any origin"), "the caption says no origin matched: \(card.label)")
+
+        // The ranges as plain rows: one per criterion that has one, each read as "reference range x to y".
+        let aroma = element("reference-band-aroma", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(aroma, in: app), "the aroma range row is on the screen")
+        XCTAssertEqual(aroma.label, "Aroma")
+        XCTAssertTrue((aroma.value as? String ?? "").hasPrefix("reference range "), "read as a range: \(String(describing: aroma.value))")
+        XCTAssertFalse(element("reference-band-sweetness", in: app).exists, "sweetness has no reference row")
+
+        // The roast scale and the tendencies, for the roast level picked.
+        let scale = element("reference-roast-scale", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale is on the screen")
+        let acidity = element("reference-tendency-acidity", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(acidity, in: app), "the acidity tendency is on the screen")
+        XCTAssertTrue(acidity.label.contains("estimate"), "the tendency is labelled an estimate: \(acidity.label)")
+        XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
+        XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
+    }
+}

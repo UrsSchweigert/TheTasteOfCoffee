@@ -575,6 +575,28 @@ enum L10n {
     static var startingPointCopyFailed: LocalizedStringKey { "starting_point.copy_failed" }
     /// The label of the typical ranges the paid Explore screens show (M4).
     static var referenceLabel: LocalizedStringKey { "reference.label" }
+    // The taste reference card on the bag screen and the confirm screen (M2-T92, ADR 0050). Placeholders are positional.
+    /// Species, origin, process, number of coffees: the group matched on all three.
+    static func referenceLevelSpeciesOriginProcess(species: String, origin: String, process: String, count: String) -> String { String(localized: "reference_card.level_sop \(species) \(origin) \(process) \(count)") }
+    /// Species, origin, number of coffees: no process group matched.
+    static func referenceLevelSpeciesOrigin(species: String, origin: String, count: String) -> String { String(localized: "reference_card.level_so \(species) \(origin) \(count)") }
+    /// Species, process, number of coffees: no origin group matched.
+    static func referenceLevelSpeciesProcess(species: String, process: String, count: String) -> String { String(localized: "reference_card.level_sp \(species) \(process) \(count)") }
+    /// Species, number of coffees: only the species matched.
+    static func referenceLevelSpecies(species: String, count: String) -> String { String(localized: "reference_card.level_s \(species) \(count)") }
+    static var referenceStandardRobusta: LocalizedStringKey { "reference_card.standard_robusta" }
+    static var referenceNote: LocalizedStringKey { "reference_card.note" }
+    static var referenceLegend: LocalizedStringKey { "reference_card.legend" }
+    static var referenceRoastLabel: LocalizedStringKey { "reference_card.roast_label" }
+    static var referenceTendencyHeading: LocalizedStringKey { "reference_card.tendency_heading" }
+    /// `%@` is the dimension's label: "Acidity, typical tendency, estimate".
+    static func referenceTendencyAccessibility(dimension: String) -> String { String(localized: "reference_card.tendency_accessibility \(dimension)") }
+    /// Two adjacent levels: "Medium to High".
+    static func referenceTendencySpan(from: String, to: String) -> String { String(localized: "reference_card.tendency_span \(from) \(to)") }
+    /// A range beside a criterion: "7.0 to 8.0".
+    static func referenceBandRange(low: String, high: String) -> String { String(localized: "reference_band.range \(low) \(high)") }
+    /// The spoken range of a criterion: "reference range 7.0 to 8.0".
+    static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
