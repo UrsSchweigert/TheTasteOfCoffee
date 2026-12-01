@@ -1606,7 +1606,7 @@ Planning notes (planned 2026-11-25):
 - status: done (2026-12-01; Node only)
 - owner: backend-engineer (data and script work, no Swift, no backend code)
 - depends: none
-- needs: human before a release (the owner confirms the rights to publish the CQI-derived numbers, as in ADR 0034 point 3; the owner or an expert reviews the roast tendency table)
+- needs: human before a release: answered by the owner's statement of 2026-12-01 (issue #214, closed): the CQI-derived aggregates, the roast tendency table as an estimate and the swatch colours are accepted; not verified by the project (the scrape has no stated licence; no expert review yet), see ADR 0050 "Owner statement"
 - implements: owner request 2026-12-01; ADR 0050
 - acceptance:
   - `scripts/reference-taste/convert.mjs <arabica.csv> <robusta.csv>` maps CQI rows to vocabulary v4 ids (country and process maps documented and checked against the vocabulary; unmapped countries listed and dropped), drops missing or implausible scores, and writes per group n and p10, median, p90 per criterion to one decimal, for groups of at least 15 rows only. No raw row, text, minimum or maximum is committed.

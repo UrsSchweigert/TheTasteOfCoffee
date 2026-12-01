@@ -1,6 +1,6 @@
 # 0050 Taste reference data for scanned bags: CQI cupping statistics and roast tendencies
 
-- Status: accepted (the rights of the CQI-derived numbers and the roast tendency table are not yet confirmed: see "Still human")
+- Status: accepted (owner statement of 2026-12-01 on the rights and the table, issue #214: see "Owner statement"; the project has not verified them)
 - Date: 2026-12-01
 - Decided by: lead (ADR 0014), on the owner's request of 2026-12-01; no cloud cost (a static file bundled with the app, no backend)
 
@@ -44,6 +44,10 @@ A research agent searched for published support for the 15 arabica cells and the
 The full text was read (the snippet-level check above came first and is superseded where they differ). Eight studies with trained (six) or semi-trained (two) panels, roast colour 46 to 99 Agtron (mean 79), roast colour a stronger predictor than roasting time. Darker roasts: acidity, fruitiness and sweetness fall, bitterness rises. Body: no effect of colour or time (slopes very close to zero). So the acidity and bitterness rows stand (direction from eight studies, the levels in between interpolated), and the body rows and the robusta body override were removed as unsupported. The paper's roast colours are Agtron Gourmet values, but no reputable mapping from our five roast names to Agtron bands was found, so the swatches stay a proposal.
 
 Further notes from the round-4 reading (same day): in Münchow's Table 4 (study 2) roast colour correlates with acidity at r = -0.49 and with bitterness at r = +0.59, and with body only at r = +0.13, a small value that the authors treat as negligible. The one source for a body "hump" is a single small trained-panel study in SCA 25 Magazine, issue 5 (Alstrup; about ten assessors, Agtron 98 for the lightest roast, body peaking near Agtron 75 and then slipping, not significant); it is a magazine summary, not peer reviewed, and the eight-study analysis outweighs it, so body stays roast independent. The two sources also name Agtron 75 differently ("medium" there, light in Coffee Review), which is why no numeric bands are set for the roast names. The robusta override (acidity low, bitterness high) is an unverified estimate: no robusta source could be opened (the Brazilian conilon panel and the Springer paper are not on the allowed hosts), and one conilon snippet conflicts on bitterness.
+
+## Owner statement (2026-12-01, issue #214)
+
+The owner confirmed on 2026-12-01, in the session and on issue #214, that the sources are accepted for use: the CQI-derived aggregates (10th percentile, median and 90th percentile per group of at least 15 coffees, no raw rows), the roast tendency table as an estimate, and the roast swatch colours as the current proposal. This is an owner statement, recorded as for the art licence (D17) and the reference recipes (ADR 0034 point 3): the project has NOT verified the terms of the CQI scrape (the repository states no licence) and the tendency table has had no expert review. If a roaster or expert reviews the table, or the licence question comes up, the data file can change without touching the app code. The "Still human" point 7 is therefore answered by this statement, not closed by verification.
 
 ## Consequences
 
