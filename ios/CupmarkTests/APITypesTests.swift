@@ -208,6 +208,13 @@ final class APITypesTests: XCTestCase {
             flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(Vocabulary.Constants.maxPicks)),
             methods: [methodOverall]
         )
+        let topRecipes = API.TopRecipes(
+            status: .ok,
+            ratio: API.RatioRange(low: 150, high: 170),
+            waterTempC: API.TemperatureRange(low: 92, high: 96),
+            grindNormalised: API.GrindRange(low: 8, high: 12),
+            brewTimeS: API.BrewTimeRange(low: 25, high: 31)
+        )
         let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
 
@@ -249,6 +256,11 @@ final class APITypesTests: XCTestCase {
         all.append(community)
         all.append(rankingItem)
         all.append(rankingPage)
+        all.append(topRecipes)
+        all.append(topRecipes.ratio ?? API.RatioRange())
+        all.append(topRecipes.waterTempC ?? API.TemperatureRange())
+        all.append(topRecipes.grindNormalised ?? API.GrindRange())
+        all.append(topRecipes.brewTimeS ?? API.BrewTimeRange())
         return all
     }
 
