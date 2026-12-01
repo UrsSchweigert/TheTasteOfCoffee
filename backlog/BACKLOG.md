@@ -1764,6 +1764,44 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
+### M2-T96 Bag screen: characteristics below the bean picker, editable while brews exist
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner feedback of 2026-12-01 (device check of the reference values): "on the package screen, i want the characteristics below the bean picker, not above; i want to be able to edit the bean characteristics even if there are brews".
+- acceptance:
+  - On the bag screen (`ShelfEntryEditorScreen`) the bean characteristics (species, origin, process, roast level, and the reference card) come below the bean picker, not above it.
+  - The characteristics stay editable while brews reference the entry. Only the bean change and the removal stay locked (D14, ADR 0012); the lock reason text says so. First read how the attributes are stored and synced (on the bean or on the entry, which write and outbox operation carries a change, and what the server does with an attribute change on a bean other users also have): if editing them with brews needs a store, sync or contract change, stop and raise it (CLAUDE.md: such a task stands alone and the lead decides).
+  - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; a UI test finds the characteristics after the picker.
+
+### M2-T97 Confirm-a-bag screen: roast level as the swatch slider; more bags get reference values
+- status: todo
+- owner: ios-engineer
+- depends: M2-T92
+- implements: owner feedback of 2026-12-01: "in the scan package add bean process, i would have expected the swatch slider; i added a bean and it didn't have reference values".
+- acceptance:
+  - On the confirm-a-bag screen (`OpenFoodFactsConfirmView`) and on the bag screen the roast level is chosen on the five-swatch scale of the reference card (a slider or a row of the five swatches with the vocabulary's labels), not a plain picker; the process picker sits next to it. VoiceOver reads "Roast level, <label>" and adjusts by swipe; "not set" stays possible.
+  - A bag whose species is not set still gets a reference: it shows the arabica reference, labelled "Assumed arabica" (most coffee is arabica; the owner changes the species and the label goes). A bag with another species (liberica, excelsa, blend, other) shows no card and a one-line caption that no reference exists for it. Robusta stays "Standard robusta". The caption of the card says which group it is (species, origin, process).
+  - Tests in `TasteReferenceTests` for the assumed-arabica fallback and the no-reference caption; a UI test on the confirm screen for the slider.
+
+### M2-T98 Photo viewer title: bag and bean, then the photo
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner feedback of 2026-12-01: "on the screen that appears when you open a photo the titles shall indicate what bag and what bean followed by the photo".
+- acceptance:
+  - The viewer (`BrewPhotoRoute`) shows a title that names the bag and the bean first, then the photo (for example "Ethiopia Yirgacheffe, Kochere" and below or after it the photo position), from the brew's shelf entry and bean (vocabulary labels and the bean's catalogue name, no free text). A photo whose brew was removed shows what is known. Long names truncate or wrap without clipping at the largest text sizes; VoiceOver reads the title first.
+  - A UI test opens a cup shot from the title screen and checks the title text.
+
+### M2-T99 Nearby tiles: equal height
+- status: todo
+- owner: ios-engineer
+- depends: M2-T89
+- implements: owner feedback of 2026-12-01: "on the title screen make the tiles equally tall (for roasters and locations)".
+- acceptance:
+  - All tiles in the nearby strip have the same height whatever the name length (two-line name and city, one-line name, large Dynamic Type): the height is the tallest tile's, or a fixed height per text size, with text truncated at the largest sizes only after wrapping to two lines. No clipping of the bean icon or the distance.
+  - A unit or UI test with a short and a long name checks both tiles report the same height.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
