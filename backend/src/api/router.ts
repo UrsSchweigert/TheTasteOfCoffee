@@ -74,6 +74,8 @@ import { getBeanCommunity } from './community.ts';
 import type { CommunityReader } from './community.ts';
 import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
 import type { FeedbackConfig } from './feedback.ts';
+import { DEFAULT_PLACEMENT_DAILY_CAP, parsePlacementEvents, postPlacementEvents } from './placement-events.ts';
+import type { PlacementConfig, PlacementStore } from './placement-events.ts';
 import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -113,6 +115,10 @@ export interface ApiDependencies {
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
   readonly aggregates?: CommunityReader;
+  /** The placement counters (M4-T16): the registry read and the counter write; absent, the route answers 500. */
+  readonly placements?: PlacementStore;
+  /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
+  readonly placementConfig?: PlacementConfig;
   readonly log?: (entry: LogEntry) => void;
   /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
   readonly now?: () => Date;
@@ -514,6 +520,28 @@ const feedbackRoutes: Route[] = [
   },
 ];
 
+/** The anonymous placement counters (M4-T16, ADR 0043). Write-only: nothing here returns a counter. */
+const placementRoutes: Route[] = [
+  {
+    method: 'POST',
+    segments: ['', 'placement_events'],
+    parameters: {},
+    operation: 'postPlacementEvents',
+    handle: async ({ event, user, deps }) => {
+      const input = noQuery(event) ? parsePlacementEvents(event) : undefined;
+      if (input === undefined) return BAD_REQUEST;
+      if (deps.placements === undefined) return { result: empty(500), error: 'PlacementsUnavailable' };
+      const store = deps.placements;
+      const config = deps.placementConfig ?? { dailyCap: DEFAULT_PLACEMENT_DAILY_CAP };
+      try {
+        return await attempt(() => postPlacementEvents(store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = [
   ...routesOf(shelfResource),
@@ -524,6 +552,7 @@ export const ROUTES: readonly Route[] = [
   ...accountRoutes,
   ...communityRoutes,
   ...feedbackRoutes,
+  ...placementRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;

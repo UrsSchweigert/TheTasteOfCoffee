@@ -18,6 +18,7 @@ import { s3DeletionLogStore } from '../account/deletion-log.ts';
 import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
+import { placementCapFromEnv } from '../api/placement-events.ts';
 import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
@@ -58,8 +59,11 @@ function build(): typeof api {
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+  const repository = new Repository({ client, tableName });
   return createApi({
-    store: new Repository({ client, tableName }),
+    store: repository,
+    placements: repository,
+    placementConfig: { dailyCap: placementCapFromEnv(process.env[ENV.placementDailyCap]) },
     // The community route reads aggregates only through this (ADR 0035 point 10).
     aggregates: new AggregateRepository({ client, tableName }),
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], new SSMClient({})),

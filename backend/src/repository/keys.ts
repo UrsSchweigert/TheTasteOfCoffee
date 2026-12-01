@@ -51,6 +51,10 @@ export const PREFIX = {
   deletedAccount: 'DELETED#',
   feedback: 'FEEDBACK#',
   feedbackDaily: 'FEEDBACK_DAILY#',
+  placementCounter: 'PLACEMENT#',
+  placementDay: 'DAY#',
+  placementCap: 'PLACEMENT_CAP#',
+  config: 'CONFIG#',
 } as const;
 
 export const SORT_KEY = {
@@ -208,6 +212,33 @@ export function feedbackKey(user: UserId, feedbackId: string): Key {
 /** `FEEDBACK_DAILY#<YYYY-MM-DD>`: the messages the caller sent that UTC day (the rate limit); TTL `expires_at`. */
 export function feedbackDailyKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.feedbackDaily}${calendarDate(utcDay, 'feedback day')}` };
+}
+
+// ---- placement counters (M4-T16; ADR 0043) ----
+
+/**
+ * `PLACEMENT#<placementId>` / `DAY#<YYYY-MM-DD>`: the anonymous counters of one
+ * placement and UTC day. Not in any user partition: no user id is part of it.
+ */
+export function placementCounterKey(placementId: string, utcDay: string): Key {
+  return { pk: `${PREFIX.placementCounter}${placementIdPart(placementId)}`, sk: `${PREFIX.placementDay}${calendarDate(utcDay, 'placement day')}` };
+}
+
+/** `PLACEMENT_CAP#<YYYY-MM-DD>`: the events the caller sent that UTC day (the rate limit), in the caller's partition so account deletion removes it; TTL `expires_at`. */
+export function placementCapKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.placementCap}${calendarDate(utcDay, 'placement cap day')}` };
+}
+
+/** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it, M4-T36/T37). */
+export function placementRegistryKey(): Key {
+  return { pk: `${PREFIX.config}PLACEMENTS`, sk: 'META' };
+}
+
+const PLACEMENT_ID = /^[a-z][a-z0-9_]{2,39}$/;
+
+function placementIdPart(placementId: string): string {
+  if (!PLACEMENT_ID.test(placementId)) throw new InvalidKeyError('invalid placement id');
+  return placementId;
 }
 
 // ---- account deletion (M1-T6; ADR 0017, Addendum) ----

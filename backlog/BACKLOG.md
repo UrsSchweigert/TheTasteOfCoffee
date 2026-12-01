@@ -2445,7 +2445,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
 
 ### M4-T16 Backend: anonymous placement counters
-- status: todo
+- status: done (backend tests only; unit and handler tests, no DynamoDB Local run)
 - owner: backend-engineer
 - depends: M4-T6
 - implements: ADR 0043 (placement counters)
