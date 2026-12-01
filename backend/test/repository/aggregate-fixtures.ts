@@ -1,8 +1,8 @@
 // Builders for the aggregate repository tests: stored items in the shapes the
 // repository writes (src/repository/repository.ts) and synthetic aggregate items.
 import { rebuild } from '../../src/aggregation/rebuild/rebuild.ts';
-import type { AggregateItem, RankingItem, RebuildResult } from '../../src/aggregation/rebuild/types.ts';
-import { aggregateAllKey, aggregateMethodKey, brewKey, rankingKey, shelfEntryKey } from '../../src/repository/index.ts';
+import type { AggregateItem, RankingItem, RebuildResult, TopItem } from '../../src/aggregation/rebuild/types.ts';
+import { aggregateAllKey, aggregateMethodKey, aggregateTopKey, brewKey, rankingKey, shelfEntryKey } from '../../src/repository/index.ts';
 import type { AggregateRepository } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
 import { validBrewInput } from '../fixtures.ts';
@@ -120,6 +120,12 @@ export function aggItem(o: { bean?: string; method?: AggregateItem['method']; ra
 export function storedAggregate(item: AggregateItem): Item {
   const key = item.kind === 'all' ? aggregateAllKey(item.bean_id) : aggregateMethodKey(item.bean_id, item.method ?? 'v60');
   return { ...key, type: 'AGGREGATE', ...item };
+}
+
+/** The stored top item (ADR 0047): the key names the bean and method, the body repeats neither. */
+export function storedTop(item: TopItem): Item {
+  const { bean_id: beanId, method, ...body } = item;
+  return { ...aggregateTopKey(beanId, method), type: 'AGGREGATE', ...body };
 }
 
 export function storedRanking(item: RankingItem): Item {

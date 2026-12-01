@@ -9,7 +9,7 @@
 // next successful run, or by the age limit if runs keep failing.
 import { BatchWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import type { AggregateItem, RankingItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
 import { AggregateWriteIncompleteError } from './errors.ts';
 import type { ExistingAggregates, PutItem, WritePlan } from './existing-aggregates.ts';
 import type { Key } from './keys.ts';
@@ -66,7 +66,7 @@ export async function replaceAggregates(
   table: string,
   sleep: (ms: number) => Promise<void>,
   existing: ExistingAggregates,
-  next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[] },
+  next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
   runDay: string,
 ): Promise<WriteReport> {
   // The whole plan is made, and checked, before the first request.

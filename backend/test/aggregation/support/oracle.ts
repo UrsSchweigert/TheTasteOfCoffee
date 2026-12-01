@@ -21,9 +21,12 @@ import {
   MIN_RATERS,
   PERCENT_DENOMINATOR,
   STRAIGHT_LINING_MIN_BREWS,
+  TOP_MAX_SHARE_PERCENT,
+  TOP_MIN_METHOD_RATERS,
+  TOP_QUARTER_PERCENT,
   WEIGHT_DENOMINATOR,
 } from '../../../src/aggregation/config.ts';
-import type { AggregateItem, Criterion, CriterionTotals, IntensityDimension, RankFacet, RankingItem, RebuildInput, RebuildResult } from '../../../src/aggregation/rebuild/types.ts';
+import type { AggregateItem, Criterion, CriterionTotals, IntensityDimension, RankFacet, RankingItem, RebuildInput, RebuildResult, TopItem } from '../../../src/aggregation/rebuild/types.ts';
 
 // ---- BigInt rationals ----
 
@@ -433,6 +436,66 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
   }
   aggregates.sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method ?? '', b.method ?? ''));
 
+  // Top groups (ADR 0047), straight from the definition: the cups of a method item with their rational weights,
+  // the highest score whose cups at or above it weigh at least a quarter, and no item when the group weighs over half.
+  const tops: TopItem[] = [];
+  let topSkippedTie = 0;
+  const methodGroup = options.methodWeights === 'bean' ? (c: Cup): string => [c.user, c.bean, c.day].join(SEP) : (c: Cup): string => [c.user, c.bean, c.method, c.day].join(SEP);
+  for (const [key, item] of methodLevel) {
+    if (item.raters.size < TOP_MIN_METHOD_RATERS) continue;
+    const [bean = '', method = ''] = key.split(SEP);
+    const mine = cups.filter((c) => c.bean === bean && c.method === method);
+    const weighted = mine.map((c) => ({ c, w: rat(1n, BigInt(mine.filter((o) => methodGroup(o) === methodGroup(c)).length)) }));
+    const whole = weighted.reduce((total, { w }) => add(total, w), ZERO);
+    const weightAtOrAbove = (score: number): Rat => weighted.filter(({ c }) => c.half.overall >= score).reduce((total, { w }) => add(total, w), ZERO);
+    const scores = [...new Set(weighted.map(({ c }) => c.half.overall))].sort((a, b) => b - a);
+    const cut = scores.find((score) => compareRat(mul(weightAtOrAbove(score), rat(100n)), mul(whole, rat(BigInt(TOP_QUARTER_PERCENT)))) >= 0);
+    if (cut === undefined) throw new Error('no cut score');
+    if (compareRat(mul(weightAtOrAbove(cut), rat(100n)), mul(whole, rat(BigInt(TOP_MAX_SHARE_PERCENT)))) > 0) {
+      topSkippedTie += 1;
+      continue;
+    }
+    // One vote per user in the group: a user whose weights add up to more than one vote has each cup scaled by 1 / total,
+    // and each scaled cup is rounded down to whole 1/L units (floor of w x L), then added.
+    const inGroup = weighted.filter(({ c }) => c.half.overall >= cut);
+    const totalVotes = (user: string): Rat => inGroup.filter(({ c }) => c.user === user).reduce((total, { w }) => add(total, w), ZERO);
+    const bucketUnits = new Map<string, number>();
+    const bucketUsers = new Map<string, Set<string>>();
+    const groupUsers = new Set<string>();
+    for (const { c, w } of inGroup) {
+      const total = totalVotes(c.user);
+      const capped = compareRat(total, rat(1n)) > 0 ? mul(w, rat(total.d, total.n)) : w;
+      const units = Number((capped.n * BigInt(WEIGHT_DENOMINATOR)) / capped.d);
+      groupUsers.add(c.user);
+      for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+        const id = bucketId(parameter, c.row.brew);
+        if (id === undefined) continue;
+        bucketUnits.set(id, (bucketUnits.get(id) ?? 0) + units);
+        bucketUsers.set(parameter, (bucketUsers.get(parameter) ?? new Set<string>()).add(c.user));
+      }
+    }
+    const histograms: Partial<Record<HistogramParameterId, Record<string, number>>> = {};
+    const histogramRaters: Partial<Record<HistogramParameterId, number>> = {};
+    for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+      const ids = HISTOGRAM_PARAMETERS[parameter].sets.flatMap((set) => set.buckets.map((b) => b.id));
+      const present = ids.filter((id) => bucketUnits.has(id));
+      if (present.length === 0) continue;
+      histograms[parameter] = Object.fromEntries(present.map((id) => [id, bucketUnits.get(id) ?? 0]));
+      histogramRaters[parameter] = bucketUsers.get(parameter)?.size ?? 0;
+    }
+    tops.push({
+      bean_id: bean,
+      method: method as Method,
+      run_day: runDay,
+      weight_denominator: WEIGHT_DENOMINATOR,
+      raters: groupUsers.size,
+      histograms,
+      raters_by_part: { histograms: histogramRaters },
+      cut_overall: cut,
+    });
+  }
+  tops.sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method, b.method));
+
   // Rankings.
   const lists = new Map<string, { facet: RankFacet; candidates: { bean: string; item: Item }[] }>();
   const offer = (facet: RankFacet, bean: string, item: Item): void => {
@@ -473,6 +536,7 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
     result: {
       aggregates,
       rankings,
+      tops,
       counts: {
         users_seen: new Set(rows.map((r) => r.user)).size,
         brews_seen: rows.length,
@@ -481,6 +545,8 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
         reasons,
         beans_with_aggregates: allLevel.size,
         beans_ranked: new Set(rankings.flatMap((r) => r.bean_ids)).size,
+        top_items: tops.length,
+        top_skipped_tie: topSkippedTie,
       },
     },
     verdicts,
