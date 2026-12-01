@@ -425,7 +425,11 @@ jobs:
   # problem the owner's phone can meet (iOS 26.x) shows up although the blocking `ios` job
   # stays pinned to Xcode 16.4 / iOS 18.6 (M2-T69). Not blocking, on purpose:
   # - it is NOT in the `needs` of `ci-ok`, so a failure or a stall never blocks a merge;
-  # - `continue-on-error: true` keeps the run green (the job shows red or a warning in its own row);
+  # - `continue-on-error: true` keeps the run green, which deploy.yml needs (it deploys only after a
+  #   CI run that concluded `success`). So the job row shows green; ios-newest-report.yml (M2-T93)
+  #   reads the failed steps after the run and opens, updates or closes the one issue
+  #   "ios-newest failed" (stall told apart from a build or test failure). Keep the step names
+  #   `Build for testing` and `Unit tests`: that workflow classifies by them;
   # - it never runs on pull requests: only on a push to main (when `changes` says the app
   #   can be affected) and on the nightly schedule. The lead reads its result after every
   #   main merge and every nightly; a failure becomes a backlog task.
