@@ -72,6 +72,8 @@ import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
 import { getBeanCommunity } from './community.ts';
 import type { CommunityReader } from './community.ts';
+import { RANKING_QUERY, listRankings } from './rankings.ts';
+import type { RankingReader } from './rankings.ts';
 import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
 import type { FeedbackConfig } from './feedback.ts';
 import { DEFAULT_PLACEMENT_DAILY_CAP, parsePlacementEvents, postPlacementEvents } from './placement-events.ts';
@@ -114,7 +116,7 @@ export interface ApiDependencies {
   /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
-  readonly aggregates?: CommunityReader;
+  readonly aggregates?: CommunityReader & RankingReader;
   /** The placement counters (M4-T16): the registry read and the counter write; absent, the route answers 500. */
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
@@ -500,6 +502,29 @@ const communityRoutes: Route[] = [
   },
 ];
 
+/** The paid rankings (M4-T12, ADR 0046, ADR 0035 point 14): one filter at most, read through the aggregate store only. */
+const rankingRoutes: Route[] = [
+  {
+    method: 'GET',
+    segments: ['', 'rankings'],
+    parameters: {},
+    operation: 'listRankings',
+    handle: async ({ event, user, deps }) => {
+      const query = parseQuery(event, RANKING_QUERY);
+      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
+      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
+      // Fail closed: without the key no cursor is accepted or issued.
+      const signer = await deps.cursorSigner();
+      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
+      try {
+        return await listRankings(deps.store, deps.aggregates, signer, user, query, (deps.now ?? defaultNow)());
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 /** The feedback message (M4-T14, ADR 0043). Write-only: nothing here returns a message, and nothing logs one. */
 const feedbackRoutes: Route[] = [
   {
@@ -551,6 +576,7 @@ export const ROUTES: readonly Route[] = [
   ...labelPhotoRoutes,
   ...accountRoutes,
   ...communityRoutes,
+  ...rankingRoutes,
   ...feedbackRoutes,
   ...placementRoutes,
 ];

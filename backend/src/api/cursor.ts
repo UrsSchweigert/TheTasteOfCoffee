@@ -23,7 +23,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { UserId } from '../auth/user-id.ts';
 import { CursorSchema } from '../generated/contract.ts';
 
-export type CursorList = 'shelf' | 'brews' | 'recipes';
+/** `rankings#<facet>` binds a ranking cursor to its facet. */
+export type CursorList = 'shelf' | 'brews' | 'recipes' | `rankings#${string}`;
 
 /** Shortest key accepted: 256 bits, the output size of SHA-256. */
 export const MIN_CURSOR_KEY_BYTES = 32;

@@ -7,9 +7,11 @@ import type { AggregateItem, RankingItem } from '../aggregation/rebuild/types.ts
 import type { Method } from '../generated/contract.ts';
 import { readAggregate } from './aggregate-read.ts';
 import type { AggregateRead } from './aggregate-read.ts';
+import { readRankingList } from './ranking-read.ts';
+import type { RankingFacet } from './keys.ts';
 import { replaceAggregates } from './aggregate-write.ts';
 import type { WriteReport } from './aggregate-write.ts';
-import { InvalidValuesError } from './errors.ts';
+import { InvalidCursorError, InvalidValuesError } from './errors.ts';
 import type { ExistingAggregates } from './existing-aggregates.ts';
 import { scanForRebuild } from './scan.ts';
 import type { RebuildScan } from './scan.ts';
@@ -62,4 +64,45 @@ export class AggregateRepository {
   public readAggregate(beanId: string, method?: Method): Promise<AggregateRead> {
     return readAggregate(this.#client, this.#table, this.#now(), beanId, method);
   }
+
+  /**
+   * One page of the ranking list of `facet`: the beans of the next `limit` places
+   * after bean `after` (or from the top), each with its all-methods overall mean
+   * in tenths, read through `readAggregate`. A bean that is not served (below 5
+   * raters, or stale) is left out, so a page may hold fewer than `limit` items.
+   * `after` that is not in the list is an InvalidCursorError. Reads at most
+   * `limit` aggregates.
+   */
+  public async readRanking(facet: RankingFacet, options: { readonly limit: number; readonly after?: string }): Promise<RankingPageRead> {
+    const list = await readRankingList(this.#client, this.#table, this.#now(), facet);
+    if (list.kind === 'stale') return { kind: 'not_available' };
+    const beanIds = list.kind === 'list' ? list.beanIds : [];
+    let start = 0;
+    if (options.after !== undefined) {
+      const at = beanIds.indexOf(options.after);
+      if (at < 0) throw new InvalidCursorError('invalid cursor');
+      start = at + 1;
+    }
+    const candidates = beanIds.slice(start, start + options.limit);
+    const reads = await Promise.all(candidates.map(async (beanId) => ({ beanId, read: await this.readAggregate(beanId) })));
+    const items: RankedBean[] = [];
+    for (const { beanId, read } of reads) {
+      if (read.kind === 'served') items.push({ bean_id: beanId, overall_tenths: read.aggregate.criteria.overall.mean_tenths });
+    }
+    const last = candidates[candidates.length - 1];
+    const more = start + candidates.length < beanIds.length;
+    return { kind: 'served', items, ...(more && last !== undefined ? { next_after: last } : {}) };
+  }
 }
+
+/** One listed bean: its id and its all-methods overall mean in tenths of a point. */
+export interface RankedBean {
+  readonly bean_id: string;
+  readonly overall_tenths: number;
+}
+
+export type RankingPageRead =
+  /** The stored list is too old. Carries nothing. */
+  | { readonly kind: 'not_available' }
+  /** `next_after`: the last bean of the places read, when more places follow. */
+  | { readonly kind: 'served'; readonly items: readonly RankedBean[]; readonly next_after?: string };
