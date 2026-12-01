@@ -87,6 +87,39 @@ describe('Repository reads', () => {
   });
 });
 
+describe('hasRatedBrewOfBean (give-to-get, M4-T11)', () => {
+  it('queries only the caller’s brews for a rated brew of the bean, strongly consistent, counting only', async () => {
+    const { repo, sent } = stub(() => ({ Count: 0 }));
+    expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(false);
+    expect(sent).toEqual([
+      {
+        TableName: 'cupmark-test-main',
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+        FilterExpression: 'beanId = :bean AND attribute_exists(#values.#rating)',
+        ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
+        ExpressionAttributeValues: { ':pk': userPk(ALICE), ':prefix': 'BREW#', ':bean': ID },
+        Select: 'COUNT',
+        ConsistentRead: true,
+      },
+    ]);
+  });
+
+  it('pages until the first match and stops there', async () => {
+    const replies = [{ Count: 0, LastEvaluatedKey: { pk: 'a', sk: 'b' } }, { Count: 1, LastEvaluatedKey: { pk: 'a', sk: 'c' } }, { Count: 1 }];
+    const { repo, sent } = stub(() => replies.shift());
+    expect(await repo.hasRatedBrewOfBean(ALICE, ID)).toBe(true);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.ExclusiveStartKey).toEqual({ pk: 'a', sk: 'b' });
+  });
+
+  it('refuses a bad bean id and anything but a UserId before any request', async () => {
+    const { repo, sent } = stub(() => ({ Count: 1 }));
+    await expect(repo.hasRatedBrewOfBean(ALICE, 'BEAN#x')).rejects.toThrow(InvalidValuesError);
+    await expect(repo.hasRatedBrewOfBean({ value: '3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718' } as unknown as UserId, ID)).rejects.toThrow(InvalidKeyError);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('getBrew under a concurrent move', () => {
   const brew = BrewInputSchema.parse(validBrewInput());
   const oldSk = brewSortKey('2026-11-25T07:00:00Z', ID);

@@ -26,7 +26,7 @@ import { s3CatalogueImageStore } from '../images/catalogue-store.ts';
 import { s3LabelPhotoStore } from '../images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
-import { Repository } from '../repository/index.ts';
+import { AggregateRepository, Repository } from '../repository/index.ts';
 
 let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
 
@@ -57,8 +57,11 @@ function build(): typeof api {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
+  const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   return createApi({
-    store: new Repository({ client: DynamoDBDocumentClient.from(new DynamoDBClient({})), tableName }),
+    store: new Repository({ client, tableName }),
+    // The community route reads aggregates only through this (ADR 0035 point 10).
+    aggregates: new AggregateRepository({ client, tableName }),
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], new SSMClient({})),
     openFoodFacts: {
       client: createOpenFoodFactsClient({ contact: process.env[ENV.openFoodFactsContact] }),

@@ -262,6 +262,13 @@ export class FakeStore implements ApiStore {
     return Promise.resolve();
   }
 
+  /** Like the repository: a rated brew of the caller on one of the caller's shelf entries of the bean. */
+  public hasRatedBrewOfBean(user: UserId, beanId: string): Promise<boolean> {
+    this.calls.push('hasRatedBrewOfBean');
+    const p = this.#of(user);
+    return Promise.resolve([...p.brews.values()].some((brew) => brew.values.rating !== undefined && p.shelf.get(brew.values.shelf_entry_id)?.values.bean_id === beanId));
+  }
+
   public listRecipes(user: UserId, options: ListOptions = {}): Promise<Page<Recipe>> {
     this.calls.push('listRecipes');
     const entries = [...this.#of(user).recipes.values()].map((item) => ({ sk: recipeKey(user, item.recipe_id).sk, item }));

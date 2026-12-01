@@ -25,6 +25,7 @@ export type ApiStore = Pick<
   | 'getBrew'
   | 'replaceBrew'
   | 'deleteBrew'
+  | 'hasRatedBrewOfBean'
   | 'listRecipes'
   | 'createRecipe'
   | 'getRecipe'
