@@ -128,19 +128,24 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       expect((await raw({ pk: userPk(user), sk: 'PROFILE' }))?.type).toBe('PROFILE');
     });
 
-    it('keeps other profile attributes (the entitlement, M4) when consent and locale change', async () => {
+    it('keeps the creation time and the subscription record when consent and locale change (M4-T8)', async () => {
       const user = verifiedUserId('22222222-2222-4222-8222-222222222222');
       await repo.putProfile(user, { locale: 'de', consent: { contribute_to_aggregates: true } });
+      const createdAt = (await raw({ pk: userPk(user), sk: 'PROFILE' }))?.createdAt;
+      const subscription = { product_id: 'explore_annual', expires_at: '2099-01-01T00:00:00.000Z', source: 'apple_transaction', environment: 'sandbox' };
       await documentClient.send(
         new UpdateCommand({
           TableName: tableName,
           Key: { pk: userPk(user), sk: 'PROFILE' },
-          UpdateExpression: 'SET entitlement = :e',
-          ExpressionAttributeValues: { ':e': 'paid' },
+          UpdateExpression: 'SET subscription = :s',
+          ExpressionAttributeValues: { ':s': subscription },
         }),
       );
       await repo.putProfile(user, { locale: 'en', consent: { contribute_to_aggregates: true } });
-      expect((await raw({ pk: userPk(user), sk: 'PROFILE' }))?.entitlement).toBe('paid');
+      const item = await raw({ pk: userPk(user), sk: 'PROFILE' });
+      expect(item?.subscription).toEqual(subscription);
+      expect(item?.createdAt).toBe(createdAt);
+      expect(await repo.getProfileRecord(user)).toMatchObject({ values: { locale: 'en' }, createdAt, subscription });
     });
   });
 
