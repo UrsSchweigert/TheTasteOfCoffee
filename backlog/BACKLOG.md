@@ -2104,7 +2104,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A guard (`requirePaid(userId, now)`) returns 403 `entitlement_required` with no data for `expired` and `free`; the user id comes from the token (invariant 3; a test that a body or query user id is ignored).
   - Account deletion removes the subscription fields (existing deletion test extended).
   - `npm test` in `backend/`, lint and `check:generated` pass.
-- note: no cloud cost; reads a value the profile read already returns.
+- note: no cloud cost; reads a value the profile read already returns. Found in the M4-T2 review: `SyncEngine.resolvedProfile` (`ios/Cupmark/Sync/SyncEngine.swift`, near line 1016) builds an `API.Profile` without an entitlement and the onboarding code compares it with the server's profile (`resolved == server`); once the backend returns `entitlement` that is never true and onboarding sends a redundant PUT. The iOS entitlement task (M4-T18) must compare locale and consent only and move `APIClient.putProfile` to `API.ProfileInput`.
 
 ### M4-T9 Backend: Apple signed-data verification (no SDK)
 - status: todo

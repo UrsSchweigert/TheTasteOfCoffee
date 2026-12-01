@@ -22,6 +22,12 @@ ADR 0046 needs four closed lists in the API: the entitlement states, the subscri
 - **Plain strings with a pattern for product and environment.** Rejected: the task and ADR 0046 want closed lists; a pattern would let an unknown product through.
 - **A snake_case `signed_payload` in the notification body.** Rejected: Apple posts `signedPayload`, and a strict body would reject every real notification.
 
+## The `subscription` sub-object
+
+`Entitlement` carries an optional `subscription` object (product id, effective expiry, source, environment). It is the caller's own record and nothing about another user, and it holds no transaction id, revocation date or signed date. The paywall and Settings show the plan and the environment, and the four closed lists have to be bound to a schema somewhere because `API_ENUMS` fails a list that no schema uses. The `state` decides access: once a record is revoked or refunded, a future `expires_at` on it does not make the user subscribed (the backend computes `state`; M4-T8 may leave `subscription` out or cap `expires_at` in that case).
+
+Review follow-ups for later tasks: key the zod generator's `signedPayload` allowance to `AppleNotificationRequest` and pin `SignedNotification` to that one reference; tighten the "only new string fields" test to a pinned list of every string schema without an enum or format; the Apple product ids that M4-T30 creates should equal the contract ids, or the map lives in `contracts/`, never in the backend.
+
 ## Consequences
 
 - A new product id is a change of `API_ENUMS` and `openapi.yaml` (minor, additive). Environments, states and sources follow the same rule.
