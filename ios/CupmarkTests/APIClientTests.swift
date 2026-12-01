@@ -128,6 +128,7 @@ final class APIClientTests: XCTestCase {
         let w = brewID.rawValue
         let r = recipeID.rawValue
         let origin = try first(Vocabulary.Origin.self)
+        let topMethod = try first(Vocabulary.Method.self)
         return [
             Route(endpoint: .lookupBarcode, method: "GET", path: "/barcodes/4006381333931", query: [:], requestBody: nil, response: try encoded(bean)) { client in
                 _ = try await client.lookupBarcode(barcode)
@@ -143,6 +144,9 @@ final class APIClientTests: XCTestCase {
             },
             Route(endpoint: .getBeanCommunity, method: "GET", path: "/beans/\(b)/community", query: [:], requestBody: nil, response: try encoded(API.Community(status: .notEnoughRatings))) { client in
                 _ = try await client.getBeanCommunity(beanID)
+            },
+            Route(endpoint: .getBeanTopRecipes, method: "GET", path: "/beans/\(b)/recipes/top", query: ["method": topMethod.rawValue], requestBody: nil, response: try encoded(API.TopRecipes(status: .notEnoughRatings))) { client in
+                _ = try await client.getBeanTopRecipes(beanID, method: topMethod)
             },
             Route(endpoint: .listRankings, method: "GET", path: "/rankings", query: ["origin": origin.rawValue, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RankingPage(status: .ok, items: [API.RankingItem(beanId: b, overall: 8.5)]))) { client in
                 _ = try await client.listRankings(filter: .origin(origin), cursor: "abc_-1", limit: 20)
@@ -291,11 +295,14 @@ final class APIClientTests: XCTestCase {
                 XCTAssertTrue(request.body?.isEmpty ?? true, name)
                 XCTAssertNil(request.header("Content-Type"), name)
             }
-            // Invariant 3: the only query parameters are the page's cursor and limit, and for the
-            // rankings one vocabulary-id filter (never a user id).
-            let allowedQuery: Set<String> = route.endpoint == .listRankings
-                ? ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
-                : ["cursor", "limit"]
+            // Invariant 3: the only query parameters are the page's cursor and limit, for the
+            // rankings one vocabulary-id filter, and for the top recipes the method id (never a user id).
+            let allowedQuery: Set<String>
+            switch route.endpoint {
+            case .listRankings: allowedQuery = ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
+            case .getBeanTopRecipes: allowedQuery = ["method"]
+            default: allowedQuery = ["cursor", "limit"]
+            }
             XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
         }
     }

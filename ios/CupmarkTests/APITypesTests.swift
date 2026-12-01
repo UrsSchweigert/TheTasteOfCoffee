@@ -325,6 +325,7 @@ final class APITypesTests: XCTestCase {
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
+            API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {
@@ -574,6 +575,32 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.listRankings.responseSchema, "RankingPage")
         XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429])
         XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall"])
+    }
+
+    // MARK: - Top recipes (M4-T5, ADR 0047)
+
+    func testTheTopRecipesAnswersDecodeWithOptionalPartsMissing() throws {
+        let partial = try JSONDecoder().decode(
+            API.TopRecipes.self,
+            from: Data(#"{"status":"ok","ratio":{"low":15,"high":17},"brew_time_s":{"low":150}}"#.utf8))
+        XCTAssertEqual(partial.status, .ok)
+        XCTAssertEqual(partial.ratio?.low, 15)
+        XCTAssertEqual(partial.ratio?.high, 17)
+        XCTAssertEqual(partial.brewTimeS?.low, 150)
+        XCTAssertNil(partial.brewTimeS?.high)
+        XCTAssertNil(partial.waterTempC)
+        XCTAssertNil(partial.grindNormalised)
+        let none = try JSONDecoder().decode(API.TopRecipes.self, from: Data(#"{"status":"not_enough_ratings"}"#.utf8))
+        XCTAssertEqual(none.status, .notEnoughRatings)
+        XCTAssertNil(none.ratio)
+        XCTAssertNil(none.waterTempC)
+        XCTAssertNil(none.grindNormalised)
+        XCTAssertNil(none.brewTimeS)
+        XCTAssertEqual(API.TopRecipesStatus.allCases.map(\.rawValue), ["ok", "not_enough_ratings", "not_available"])
+        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.method, .get)
+        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.path, "/beans/{bean_id}/recipes/top")
+        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.responseSchema, "TopRecipes")
+        XCTAssertEqual(API.Endpoint.getBeanTopRecipes.documentedErrorStatuses, [400, 401, 403, 404, 429])
     }
 
     // MARK: - Endpoints
