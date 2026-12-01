@@ -31,14 +31,17 @@ export const MIN_GROUP_N = 15;
 export const MIN_PLAUSIBLE_SCORE = 5;
 export const MAX_SCORE = 10;
 
-/** Our criterion id to the column names of the source (the robusta file uses the older names). Order is the order in the output. */
+/**
+ * Our criterion id to the column names of the source (the robusta file uses the older names). Order is the order in the output.
+ * Sweetness is NOT published: CQI scores it as a near-constant pass/fail value of 10, so a range would mislead (ADR 0050).
+ * The robusta file's "Bitter...Sweet" is a different scale and is not mapped either.
+ */
 export const CRITERIA_COLUMNS = {
   aroma: ['Aroma', 'Fragrance...Aroma'],
   flavour: ['Flavor'],
   aftertaste: ['Aftertaste'],
   acidity: ['Acidity', 'Salt...Acid'],
   body: ['Body', 'Mouthfeel'],
-  sweetness: ['Sweetness'], // the robusta file has "Bitter...Sweet", a different scale: not mapped, so robusta groups have no sweetness
   balance: ['Balance'],
   overall: ['Cupper.Points'],
 };

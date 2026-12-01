@@ -56,7 +56,7 @@ test('statistics are p10, median and p90 to one decimal, with no minimum or maxi
   assert.deepEqual(g.criteria.flavour, { p10: 6.2, median: 7, p90: 7.8 });
   assert.deepEqual(g.criteria.overall, { p10: 8, median: 8, p90: 8 });
   assert.deepEqual(Object.keys(g.criteria.flavour), ['p10', 'median', 'p90']);
-  assert.deepEqual(Object.keys(g.criteria), ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall']);
+  assert.deepEqual(Object.keys(g.criteria), ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'balance', 'overall']);
 });
 
 test('rows with a missing or implausible score are dropped, with the count', () => {
@@ -77,7 +77,7 @@ test('an unmapped country is dropped and listed, never guessed; an unmapped proc
   assert.ok(!groups.some((g) => g.process === null || g.process === 'unknown'));
 });
 
-test('the robusta file has its own column names, and no sweetness', () => {
+test('the robusta file has its own column names; sweetness is not published for any species', () => {
   const robusta = (o = {}) => ({ Species: 'Robusta', 'Country.of.Origin': 'India', 'Processing.Method': '', 'Fragrance...Aroma': '8', Flavor: '7.8', Aftertaste: '7.7', 'Salt...Acid': '7.9', 'Bitter...Sweet': '7.6', Mouthfeel: '8.1', Balance: '7.6', 'Cupper.Points': '7.5', ...o });
   const { groups } = convert(Array.from({ length: 15 }, () => robusta()), origins, processes);
   const species = groups.find((g) => g.level === 'species');
@@ -137,7 +137,8 @@ test('every group is on vocabulary ids, has n >= 15 and ordered, sane percentile
     assert.ok(!seen.has(id), `duplicate group ${id}`);
     seen.add(id);
     assert.ok(Number.isInteger(g.n) && g.n >= committed.min_group_n, `${id}: n`);
-    assert.ok(Object.keys(g.criteria).length >= 7);
+    assert.deepEqual(Object.keys(g.criteria), ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'balance', 'overall'], `${id}: the 7 criteria, no sweetness`);
+    assert.equal(g.criteria.sweetness, undefined);
     for (const [c, s] of Object.entries(g.criteria)) {
       assert.ok(criterionIds.includes(c), c);
       assert.deepEqual(Object.keys(s), ['p10', 'median', 'p90']);
