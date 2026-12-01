@@ -249,8 +249,8 @@ jobs:
     if: github.event_name != 'schedule' && needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
-    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + Boot simulator 5 +
-    # build 15 + unit 16 + UI 34 + diagnostics 3 = 79, so a step timeout always fires (and the
+    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 4 + Boot simulator 12 +
+    # build 15 + unit 16 + UI 34 + diagnostics 3 = 88, so a step timeout always fires (and the
     # diagnostics run) before this job timeout does. The unit and UI steps each allow
     # one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so their
     # timeouts hold a stall at the START of the step plus a full second run (UI: 7 min of
@@ -258,7 +258,7 @@ jobs:
     # step timeout ends it). The step timeout cannot reach the watchdog's separate process
     # group; the runner's process-tree kill at the end of the step does. macOS minutes are paid per minute,
     # but the extra budget is spent only on runs that stall.
-    timeout-minutes: 79
+    timeout-minutes: 88
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       # Pinned to the newest iOS 18.x of the runner image (iOS 17 is the app minimum, Xcode
@@ -288,15 +288,16 @@ jobs:
           sudo xcode-select --switch "$XCODE_APP"
           xcodebuild -version
       - name: Available simulators
-        timeout-minutes: 2
+        timeout-minutes: 4
         # Also logs the runner's cores and memory and the Xcode version, so the log says how
         # many cores the simulators share (M2-T62). Tolerant: informational.
         run: |
           # M2-T75: `simctl list` hung for 2 minutes on main three times (no build had started).
-          # 30 s per try, one retry, then a clear failure instead of a silent step timeout.
-          # macOS has no `timeout`; scripts/ci/bounded.sh is the bounded runner.
-          if ! "$GITHUB_WORKSPACE/scripts/ci/bounded.sh" 30 2 -- xcrun simctl list devices available; then
-            echo "The simulator service did not answer 'xcrun simctl list devices available' (two tries of 30 s). The runner is unhealthy: re-run the job."
+          # M2-T105: the service is often wedged at job start (seven runs on 2026-12-01), so
+          # scripts/ci/simulator-ready.sh tries 3 times, 30 s each, and between tries resets the
+          # service (`simctl shutdown all`, kill CoreSimulatorService); worst case 160 s (step
+          # timeout 4 min). The log says which try answered. Only then a clear failure.
+          if ! "$GITHUB_WORKSPACE/scripts/ci/simulator-ready.sh" list; then
             exit 1
           fi
           echo "runner: hw.ncpu / hw.memsize (bytes):"
@@ -316,8 +317,10 @@ jobs:
       # M2-T75: boot the pinned simulator and wait for it (`simctl bootstatus <udid> -b`, 150 s
       # limit of its own) before the test steps, so the boot time is not part of the watchdog's
       # silence window and a boot that never finishes fails here, early, with a clear message.
+      # M2-T105: two boot rounds (the service is reset between them), so the worst case is
+      # list 160 s + 2 x (boot 60 s + bootstatus 150 s) + one reset 35 s = about 10.5 min, in 12.
       - name: Boot simulator
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           "$GITHUB_WORKSPACE/scripts/ci/boot-simulator.sh" "$SIMULATOR_DESTINATION"
@@ -436,14 +439,14 @@ jobs:
   # Unit tests only (-only-testing:CupmarkTests): the UI tests stay on the pinned job.
   # Xcode and runtime are chosen at run time (highest release Xcode_*.app, highest installed
   # iOS runtime) and printed in the log. Step budgets: checkout 2 + Select Xcode and
-  # simulator 2 + Available simulators 2 + build 15 + unit 16 + diagnostics 3 = 40.
+  # simulator 4 + Available simulators 2 + build 15 + unit 16 + diagnostics 3 = 42.
   ios-newest:
     name: ios-newest
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && needs.changes.outputs.ios == 'true')) }}
     runs-on: macos-15
     continue-on-error: true
-    timeout-minutes: 40
+    timeout-minutes: 42
     env:
       DERIVED_DATA: ${{ github.workspace }}/ios/DerivedData
     defaults:
@@ -457,8 +460,10 @@ jobs:
       # Highest release Xcode_<version>.app (betas and release candidates carry letters in the
       # name and are skipped), then the newest iOS runtime that has an iPhone. The simulator
       # list is the one `simctl` prints: a `-- iOS 26.2 --` header per runtime, then devices.
+      # M2-T105: the first list goes through simulator-ready.sh (3 tries, service reset between
+      # them, worst case 160 s), hence 4 minutes.
       - name: Select newest Xcode and iOS simulator
-        timeout-minutes: 2
+        timeout-minutes: 4
         run: |
           set -euo pipefail
           XCODE_APP="$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9.]+\.app$' | sort -V | tail -1)"
@@ -470,7 +475,7 @@ jobs:
           sudo xcode-select --switch "$XCODE_APP"
           echo "ios-newest: Xcode $XCODE_APP"
           xcodebuild -version
-          xcrun simctl list devices available
+          "$GITHUB_WORKSPACE/scripts/ci/simulator-ready.sh" list
           OS_VERSION=""
           DEVICE_NAME=""
           for v in $(xcrun simctl list devices available | sed -nE 's/^-- iOS ([0-9.]+) --$/\1/p' | sort -Vr); do
