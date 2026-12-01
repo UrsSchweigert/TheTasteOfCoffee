@@ -13,7 +13,7 @@ import {
 import type { StageName, StageSettings } from './config.ts';
 import { CupmarkNightly } from './nightly.ts';
 import { CupmarkApi } from './api.ts';
-import type { OpenFoodFactsSettings } from './api.ts';
+import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 import { CupmarkData } from './data.ts';
 import { CupmarkExport } from './export.ts';
 import { CupmarkIdentity } from './identity.ts';
@@ -24,6 +24,8 @@ export interface CupmarkStageProps {
   readonly account?: string | undefined;
   /** OFF_CONTACT and OFF_LOOKUP_CAP of the API function (ADR 0019); none by default. */
   readonly openFoodFacts?: OpenFoodFactsSettings;
+  /** SUBSCRIPTION_PRODUCTS, PLACEMENT_DAILY_CAP, FEEDBACK_DAILY_LIMIT of the API function; none by default. */
+  readonly backend?: BackendSettings;
   /** Tests only: replaces STAGE_SETTINGS[stage] (the flags change through a pull request, not at deploy). */
   readonly settings?: StageSettings;
 }
@@ -86,6 +88,7 @@ export class CupmarkStage extends Stage {
       userPool: this.identity.userPool,
       appClient: this.identity.appClient,
       openFoodFacts: props.openFoodFacts ?? {},
+      backend: props.backend ?? {},
     });
 
     this.weeklyExport = new CupmarkExport(this.core, 'Export', { stage: props.stage, data: this.data });

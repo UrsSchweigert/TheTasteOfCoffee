@@ -202,7 +202,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
   const fnName = `cupmark-${stage}-nightly-aggregates`;
 
   describe('off', () => {
-    const { all, violations } = build(stage, { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true });
+    const { all, violations } = build(stage, { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
     it('creates no alarm, no topic and no topic policy, and still passes the guards', () => {
       expect(violations).toBe('');
       expect(ofType(all, 'AWS::CloudWatch::Alarm')).toEqual([]);
@@ -213,7 +213,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
   });
 
   describe('on', () => {
-    const { template, all, violations } = build(stage, { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true });
+    const { template, all, violations } = build(stage, { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
     const topicId = ofType(all, 'AWS::SNS::Topic')[0]?.[0];
     const alarms = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties);
     const errors = alarms.find((a) => a.MetricName === 'Errors');
@@ -312,7 +312,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
 
 describe('prod while the schedule is disabled', () => {
   it('has the schedule DISABLED and, with the flag on, the errors alarm but no missing-run alarm', () => {
-    const { all, violations } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: false });
+    const { all, violations } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox' });
     expect(violations).toBe('');
     const schedule = ofType(all, 'AWS::Scheduler::Schedule').find(([, r]) => r.Properties.Name === 'cupmark-prod-nightly-aggregates')?.[1];
     expect(schedule?.Properties.State).toBe('DISABLED');
@@ -322,7 +322,7 @@ describe('prod while the schedule is disabled', () => {
   });
 
   it('has both alarms once the schedule is enabled', () => {
-    const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true });
+    const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
     const metrics = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties.MetricName).sort();
     expect(metrics).toEqual(['Errors', 'Invocations']);
   });
