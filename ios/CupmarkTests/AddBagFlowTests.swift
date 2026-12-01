@@ -95,7 +95,7 @@ final class AddBagFlowTests: XCTestCase {
         let late = particle.offset(at: 1.6, sceneHeight: 100)
         XCTAssertLessThan(early.y, 0, "up first")
         XCTAssertGreaterThan(late.y, early.y, "gravity brings it down")
-        XCTAssertEqual(BagBurstParticle.opacity(progress: 0.2), 1)
-        XCTAssertEqual(BagBurstParticle.opacity(progress: 1), 0)
+        XCTAssertEqual(BagBurstParticle.opacity(progress: 0.2), 1, accuracy: 0.0001)
+        XCTAssertEqual(BagBurstParticle.opacity(progress: 1), 0, accuracy: 0.0001)
     }
 }
