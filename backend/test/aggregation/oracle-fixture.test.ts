@@ -44,7 +44,7 @@ describe('oracle fixture: 8 users, 4 beans, 2 methods, 39 brews', () => {
   });
 
   it('gives the whole expected output and nothing else', () => {
-    expect(normalised(result)).toEqual({ aggregates: expectedAggregates, rankings: expectedRankings, counts: expectedCounts });
+    expect(normalised(result)).toEqual({ aggregates: expectedAggregates, rankings: expectedRankings, tops: [], counts: expectedCounts });
   });
 
   it('A all, written out in full: aroma sum 273,840 - 2 x 17,640 = 238,560; acidity sum 273,840 - 17,640 = 256,200', () => {
@@ -88,7 +88,7 @@ describe('oracle fixture: 8 users, 4 beans, 2 methods, 39 brews', () => {
   });
 
   it('the oracle, which shares no code with rebuild(), computes the same output as the hand arithmetic', () => {
-    expect(normalised(oracle(fixtureInput))).toEqual({ aggregates: expectedAggregates, rankings: expectedRankings, counts: expectedCounts });
+    expect(normalised(oracle(fixtureInput))).toEqual({ aggregates: expectedAggregates, rankings: expectedRankings, tops: [], counts: expectedCounts });
   });
 
   it('is byte-identical in any order of brews, shelf entries, beans and profiles', () => {

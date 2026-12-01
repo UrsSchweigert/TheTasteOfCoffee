@@ -23,7 +23,7 @@ export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema 
 export type { TableKeySchema } from './table.ts';
 export { AggregateRepository } from './aggregate-repository.ts';
 export type { AggregateRepositoryOptions, RankedBean, RankingPageRead } from './aggregate-repository.ts';
-export type { AggregateRead, CriterionFigures, ServedAggregate } from './aggregate-read.ts';
+export type { AggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
 export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './aggregate-write.ts';
 export type { WriteReport } from './aggregate-write.ts';
 export { SCAN_PAGE_SIZE } from './scan.ts';

@@ -73,6 +73,8 @@ import { csvResponse, exportCsv } from './export.ts';
 import { getBeanCommunity } from './community.ts';
 import type { CommunityReader } from './community.ts';
 import { RANKING_QUERY, listRankings } from './rankings.ts';
+import { TOP_RECIPES_QUERY, getBeanTopRecipes } from './top-recipes.ts';
+import type { TopRecipesReader } from './top-recipes.ts';
 import type { RankingReader } from './rankings.ts';
 import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
 import type { FeedbackConfig } from './feedback.ts';
@@ -116,7 +118,7 @@ export interface ApiDependencies {
   /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
-  readonly aggregates?: CommunityReader & RankingReader;
+  readonly aggregates?: CommunityReader & RankingReader & TopRecipesReader;
   /** The placement counters (M4-T16): the registry read and the counter write; absent, the route answers 500. */
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
@@ -480,7 +482,7 @@ const accountRoutes: Route[] = [
   },
 ];
 
-/** The paid community numbers (M4-T11, ADR 0046). The caller is the token's subject; nothing about the caller comes from the request. */
+/** The paid community numbers (M4-T11, M4-T13, ADR 0046, ADR 0047). The caller is the token's subject; nothing about the caller comes from the request. */
 const communityRoutes: Route[] = [
   {
     method: 'GET',
@@ -496,6 +498,22 @@ const communityRoutes: Route[] = [
         return await getBeanCommunity(deps.store, reader, user, params.bean_id ?? '', (deps.now ?? defaultNow)());
       } catch (error) {
         // CorruptItemError and any store failure: 500 with no body; the log has the class name only.
+        return outcomeOf(error);
+      }
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'beans', '{bean_id}', 'recipes', 'top'],
+    parameters: { bean_id: IdSchema },
+    operation: 'getBeanTopRecipes',
+    handle: async ({ event, user, params, deps }) => {
+      const query = parseQuery(event, TOP_RECIPES_QUERY);
+      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
+      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
+      try {
+        return await getBeanTopRecipes(deps.store, deps.aggregates, user, params.bean_id ?? '', query, (deps.now ?? defaultNow)());
+      } catch (error) {
         return outcomeOf(error);
       }
     },

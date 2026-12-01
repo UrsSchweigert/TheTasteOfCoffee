@@ -250,6 +250,59 @@ export function genCrowd(rng: Rng): RebuildInput {
 }
 
 
+/**
+ * A history built to reach the top groups of ADR 0047 (M4-T13): 20 to 40 users, so a method sometimes has the 20 raters
+ * the top item needs and sometimes not, 1 or 2 beans, 1 to 3 cups per user and bean on 1 to 2 days of v60 or espresso,
+ * most with a full recipe (dose, water, temperature, grind, time) so every parameter has buckets, and scores from a
+ * narrow range so that ties at the cut are common (and sometimes swallow the quarter).
+ */
+export function genTopCrowd(rng: Rng): RebuildInput {
+  const users = Array.from({ length: rng.int(20, 40) }, (_, i) => `usr${String(i)}x${rng.hex(8)}`);
+  const beanIds = Array.from({ length: rng.int(1, 2) }, (_, i) => `bean${String(i)}`);
+  const spread = rng.int(1, 5);
+  const consentByUser = new Map(users.filter(() => rng.chance(0.97)).map((u) => [u, true]));
+  const shelfEntries: RebuildShelfEntry[] = [];
+  const brews: RebuildBrew[] = [];
+  let brewNumber = 0;
+  users.forEach((user, userIndex) => {
+    for (const beanId of beanIds) {
+      if (!rng.chance(0.9)) continue;
+      const entryId = `ent${String(userIndex)}${beanId}`;
+      shelfEntries.push({ userId: user, entry: { shelf_entry_id: entryId, values: { vocabulary_version: 3, bean_id: beanId, purchase_date: '2026-11-01' } } });
+      const method = rng.chance(0.85) ? 'v60' : 'espresso';
+      for (const daysBack of rng.shuffle([1, 2, 3]).slice(0, rng.int(1, 2))) {
+        const dayStart = Date.UTC(2026, 10, 27) - daysBack * DAY_MS;
+        for (let cup = rng.int(1, 3); cup > 0; cup -= 1) {
+          brewNumber += 1;
+          const dose = rng.int(100, 220);
+          const parameters: { -readonly [K in keyof BrewParameters]: BrewParameters[K] } = { method };
+          if (rng.chance(0.8)) {
+            parameters.dose_dg = dose;
+            parameters.water_g = Math.round((dose / 10) * (method === 'espresso' ? rng.int(15, 30) / 10 : rng.int(10, 20)));
+          }
+          if (rng.chance(0.8)) parameters.water_temp_c = rng.int(88, 98);
+          if (rng.chance(0.8)) parameters.grind_normalised = rng.int(4, 18) / 2;
+          if (rng.chance(0.8)) parameters.brew_time_s = method === 'espresso' ? rng.int(18, 40) : rng.int(90, 240);
+          brews.push({
+            userId: user,
+            brew: {
+              brew_id: `brw${String(brewNumber).padStart(5, '0')}z${rng.hex(4)}`,
+              values: {
+                vocabulary_version: 3,
+                shelf_entry_id: entryId,
+                brewed_at: new Date(dayStart + (8 * 60 + (brewNumber % 40) * 10) * MINUTE_MS).toISOString(),
+                parameters,
+                rating: ratingOf(rng, undefined, () => (14 + rng.int(-spread, spread)) / 2),
+              },
+            },
+          });
+        }
+      }
+    }
+  });
+  return { brews, shelfEntries, beans: [], consentByUser, runTimeMs: RUN_MS };
+}
+
 // ---- transformations of a history ----
 
 export function shuffledHistory(rng: Rng, input: RebuildInput): RebuildInput {

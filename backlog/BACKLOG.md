@@ -2406,7 +2406,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01, from M4-T3): at most one filter per request, more than one is 400 (the nightly rebuild stores one ranked list per single facet, `backend/src/aggregation/rebuild/types.ts` `RankFacet`); no filter reads `RANK#ALL`. `RankingItem.overall` is the bean's all-methods overall (`AGG#ALL`), for the price band and method facets too, and the order follows the stored list; no rebuild change. Blend, other and unknown origin and other and unknown process or roast level return an empty `ok` page (ADR 0035 point 14). `RankingPage.status` is `ok` or `not_available` (a stale list). A page reads up to 100 aggregates: update docs/05 and the cost line of ADR 0046 here.
 
 ### M4-T13 Backend: top recipes (rebuild extension and route)
-- status: todo
+- status: done
 - owner: backend-engineer
 - depends: M4-T5, M4-T11
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); ADR 0035
@@ -2417,6 +2417,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (changes the aggregate store shape).
   - Review notes of M4-T5 (2026-12-01): the omitted outer edges follow the general rule of `contracts/README.md` (every outer edge of a bucket set is omitted: ratio from 0 and to 3001, grind from 2 and to 21, temperature from 80 and to 101, time from 1 and to 172801), pinned in tests, not the shorter list in ADR 0047 point 7. ADR 0047 says a single user never sets an edge, but ADR 0035 gives one vote per user per day, so one user with many days can hold most of a 5-rater part: limit each user to one vote inside the top group (a test with one user on many days) or soften the ADR wording. The docs/04 F4 and docs/05 (`AGG#TOP#` item) updates are part of this task.
 - note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
+- result: replay on the M3-T10 load fixture (19,599 brews, 20,765 items scanned), re-measured after the one-vote cap: first run about 1.4 s (1.05 to 1.4 s over runs; 1.3 s before the change), share_of_timeout 0.005, peak heap 145.8 MB (146.6 MB first measure), top_items=12, second run on the same day wrote 0.
 
 ### M4-T14 Backend: feedback route, write-only, rate limited
 - status: done (backend branch task/m4-t14-feedback-route: route, repository write with the atomic daily counter, tests; the 429 carries `retry-after` in whole seconds to the next UTC midnight (the contract's 429 does not declare the header yet: M4-T43); `FEEDBACK_DAILY_LIMIT` env; infra route and env are M4-T17, export and deletion are M4-T15)

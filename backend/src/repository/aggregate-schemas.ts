@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { HISTOGRAM_PARAMETER_IDS } from '../generated/aggregation.ts';
 import { CalendarDateSchema, FlavourNoteSchema, IdSchema, IntensitiesSchema, IntensityLevelSchema, MethodSchema, ScoresSchema } from '../generated/contract.ts';
 import { BUCKET_IDS } from '../aggregation/rebuild/buckets.ts';
-import type { AggregateItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, TopItem } from '../aggregation/rebuild/types.ts';
 
 /** `type` attribute of the two stored item kinds, as ITEM_TYPE does for the others. */
 export const AGGREGATE_ITEM_TYPE = 'AGGREGATE';
@@ -50,10 +50,31 @@ export const AggregateBody = z
     }
   });
 
+/** The stored attributes of `AGG#TOP#<method>` (ADR 0047): the key names the bean and method, the body repeats neither. */
+export const TopBody = z
+  .strictObject({
+    run_day: CalendarDateSchema,
+    weight_denominator: Count,
+    raters: Count,
+    histograms: z.partialRecord(Parameter, z.record(z.string(), Count)),
+    raters_by_part: z.strictObject({ histograms: z.partialRecord(Parameter, Count) }),
+    cut_overall: Count,
+  })
+  .superRefine((item, context) => {
+    for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+      const buckets = item.histograms[parameter];
+      if (buckets === undefined) continue;
+      const allowed = new Set(BUCKET_IDS[parameter]);
+      for (const key of Object.keys(buckets)) if (!allowed.has(key)) context.addIssue({ code: 'custom', message: 'bucket id of another parameter' });
+    }
+  });
+export type TopBodyValue = z.infer<typeof TopBody>;
+
 const KeyAttributes = z.object({ pk: z.string(), sk: z.string() });
 
 const StoredAggregate = KeyAttributes.extend({ type: z.literal(AGGREGATE_ITEM_TYPE) }).loose();
 export const RankingBody = z.strictObject({ bean_ids: z.array(IdSchema), run_day: CalendarDateSchema });
+const StoredTop = KeyAttributes.extend({ type: z.literal(AGGREGATE_ITEM_TYPE) }).loose();
 const StoredRanking = KeyAttributes.extend({ type: z.literal(RANKING_ITEM_TYPE) }).loose();
 
 export type RankingBodyValue = z.infer<typeof RankingBody>;
@@ -82,6 +103,20 @@ export function decodeStoredAggregate(item: unknown): { readonly pk: string; rea
   const { pk, sk } = parsed.data;
   const body = parseAggregateBody(withoutKeyAttributes(parsed.data));
   return body === undefined ? undefined : { pk, sk, body };
+}
+
+/** The top item a stored item holds, split from its key and type attributes, or undefined if it does not decode. */
+export function decodeStoredTop(item: unknown): { readonly pk: string; readonly sk: string; readonly body: TopBodyValue } | undefined {
+  const parsed = StoredTop.safeParse(item);
+  if (!parsed.success) return undefined;
+  const { pk, sk } = parsed.data;
+  const body = TopBody.safeParse(withoutKeyAttributes(parsed.data));
+  return body.success ? { pk, sk, body: body.data } : undefined;
+}
+
+/** The attributes that are stored of a top item (everything but the bean and method the key names). */
+export function topBodyOf(item: TopItem): unknown {
+  return { run_day: item.run_day, weight_denominator: item.weight_denominator, raters: item.raters, histograms: item.histograms, raters_by_part: item.raters_by_part, cut_overall: item.cut_overall };
 }
 
 export function decodeStoredRanking(item: unknown): { readonly pk: string; readonly sk: string; readonly body: RankingBodyValue } | undefined {

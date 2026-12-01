@@ -9,6 +9,7 @@ import {
   REVIEW_QUEUE_PK,
   aggregateAllKey,
   aggregateMethodKey,
+  aggregateTopKey,
   barcodeKey,
   canonicalBarcode,
   beanMetaKey,
@@ -282,6 +283,18 @@ describe('aggregate, rater and ranking keys', () => {
     for (const method of MethodSchema.options) {
       expect(aggregateMethodKey(BEAN, method)).toEqual({ pk: `BEAN#${BEAN}`, sk: `AGG#METHOD#${method}` });
     }
+  });
+
+  it('builds the top item key AGG#TOP#<method> for every method, and rejects what is not a method (ADR 0047)', () => {
+    for (const method of MethodSchema.options) {
+      expect(aggregateTopKey(BEAN, method)).toEqual({ pk: `BEAN#${BEAN}`, sk: `AGG#TOP#${method}` });
+      expect(parseAggregateSortKey(`AGG#TOP#${method}`)).toEqual({ kind: 'top', method });
+    }
+    for (const bad of ['', 'ALL', 'V60', 'v60#x', '#']) expect(() => aggregateTopKey(BEAN, bad as Method)).toThrow(InvalidKeyError);
+    expect(() => aggregateTopKey('not-an-id', 'v60')).toThrow(InvalidKeyError);
+    for (const sk of ['AGG#TOP#', 'AGG#TOP#ALL', 'AGG#TOP#v60#x', 'AGG#TOP', 'AGG#top#v60']) expect(parseAggregateSortKey(sk)).toBeUndefined();
+    // The other two kinds keep their own keys.
+    expect(aggregateTopKey(BEAN, 'v60').sk).not.toBe(aggregateMethodKey(BEAN, 'v60').sk);
   });
 
   it.each([
