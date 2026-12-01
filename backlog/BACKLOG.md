@@ -1870,7 +1870,7 @@ Planning notes (planned 2026-11-25):
   - Device check for the owner after the merge: the failed-write paths on the phone (iOS 26.7.3) and, if available, on the iOS 27.2 simulator.
 
 ### M2-T105 CI: the first macOS step stalls too often (`simctl list`)
-- status: todo
+- status: needs-mac-verification (written on Linux 2026-12-01; the node tests pass; only a real macOS stall shows that the recovery clears it)
 - owner: infra-engineer (CI only)
 - depends: none
 - implements: lead record of 2026-12-01: `xcrun simctl list devices available` timed out (30 s, two tries) at the first macOS step on four runs in one afternoon (PR #231 at three heads, then the post-merge run of `main` 8ecfe49); no build had started, one re-run cleared it each time. M2-T75's bounded retry gives up cleanly but does not clear the stall.
@@ -1878,6 +1878,7 @@ Planning notes (planned 2026-11-25):
   - Before the `Available simulators` step gives up, the job tries to clear the stuck simulator service (for example `xcrun simctl shutdown all` and restarting `com.apple.CoreSimulator.CoreSimulatorService` with a bounded wait), then tries the list again; only then does it fail with the existing message. The retry count and the 30 s limit are measured, not guessed: the job log shows which attempt succeeded.
   - Tests with fake commands in `scripts/ci/` (macOS bash 3.2 rules); `ios/README.md` records what the stall looks like and which step recovers it.
   - Mac: the `ios` job; `needs-mac-verification` until a real stall is seen to recover (or the stall rate drops over the next ten runs).
+- done note (2026-12-01): `scripts/ci/simulator-ready.sh list` (3 tries x 30 s; between tries `simctl shutdown all`, `killall -9 com.apple.CoreSimulator.CoreSimulatorService`, 5 s pause, all failure-tolerant and bounded; logs which try answered) is used by the `ios` `Available simulators` step, the `ios-newest` selection step and `boot-simulator.sh`, which now boots in 2 rounds with a reset between. Step timeouts: Available simulators 2 to 4, Boot simulator 5 to 12, ios-newest selection 2 to 4; job timeouts 79 to 88 and 40 to 42 (budget comments and `scripts/check-workflows.test.mjs` updated). Tests in `scripts/ci/bounded.test.mjs`; record in `ios/README.md`.
 
 ### M2-T101 One flow to add a bag: describe with swatches, one confirm screen, a particle effect on save
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
