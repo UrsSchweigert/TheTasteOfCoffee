@@ -485,6 +485,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertNotEqual(moved, value, "the slider no longer moves")
         XCTAssertEqual(markers.firstMatch.label, spoken, "the marker followed the score")
         XCTAssertEqual(markers.count, 1, "only the moved slider has a marker")
+        XCTAssertFalse(slider.label.isEmpty, "the slider lost its label after it was moved")
     }
 
     /// A stepper reads its field and its value with the unit, and its increment sets it.
