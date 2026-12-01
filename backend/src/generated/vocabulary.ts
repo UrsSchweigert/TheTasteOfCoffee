@@ -2187,7 +2187,10 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "ref": "PriceBand"
       },
       "finished": {},
-      "position": {}
+      "position": {},
+      "attribute_overrides": {
+        "ref": "BeanAttributes"
+      }
     }
   },
   "ShelfEntry": {

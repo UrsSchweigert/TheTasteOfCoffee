@@ -1827,7 +1827,7 @@ Planning notes (planned 2026-11-25):
 - Device check (owner): roaster and coffee shop strips with short and long names, at the default and the largest text size: all tiles in a strip are as tall as the tallest.
 
 ### M2-T102 Contract: per-bag attribute override on the shelf entry
-- status: todo
+- status: done (2026-12-01: `ShelfEntryInput.attribute_overrides` (`BeanAttributes`), returned in `ShelfEntry.values`; `info.version` 0.14.0, not 0.13.0, because M4-T6 had already taken 0.13.0; the CSV export gains five `attribute_overrides_<field>` columns after `position` (`CSV_EXPORT.prefixed`), the backend export oracle test names them; backend and iOS generated types regenerated; contract tests, lint, `check-no-free-text.sh`, backend tests and `check:generated` pass; no vocabulary change. M2-T103 and M2-T104 can start)
 - owner: contract-keeper
 - depends: none
 - implements: ADR 0052 (the owner's wish of 2026-12-01 to edit bean characteristics even when brews exist). Stands alone: it changes the contract.
