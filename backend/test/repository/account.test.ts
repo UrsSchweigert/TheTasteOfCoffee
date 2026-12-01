@@ -269,11 +269,46 @@ describe('deleteUserPartition', () => {
 describe('exportItems', () => {
   it('queries each exported prefix of the caller’s partition only, all pages, consistent', async () => {
     const { repo, sent } = stub(() => ({ Items: [] }));
-    expect(await repo.exportItems(ALICE)).toEqual({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [] });
+    expect(await repo.exportItems(ALICE)).toEqual({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [] });
     const prefixes = sent.filter((e) => e.name === 'QueryCommand').map((e) => (e.input.ExpressionAttributeValues as Input)[':prefix']);
-    expect(prefixes.sort()).toEqual(['BREW#', 'PHOTO#', 'RECIPE#', 'SHELF#']);
+    expect(prefixes.sort()).toEqual(['BREW#', 'FEEDBACK#', 'PHOTO#', 'RECIPE#', 'SHELF#']);
     for (const entry of sent.filter((e) => e.name === 'QueryCommand')) {
       expect(entry.input).toMatchObject({ ConsistentRead: true, ExpressionAttributeValues: { ':pk': userPk(ALICE) } });
+    }
+  });
+
+  const FB = (n: string, createdAt: string, expires_at: number, extra: Input = {}): Input => ({
+    pk: userPk(ALICE),
+    sk: `FEEDBACK#${n.padEnd(26, '0')}`,
+    feedbackId: n.padEnd(26, '0'),
+    topic: 'wish',
+    appVersion: '1.2',
+    vocabularyVersion: 5,
+    message: 'm',
+    createdAt,
+    expires_at,
+    ...extra,
+  });
+  const feedbackOnly = (items: Input[]) => stub((input, name) => (name === 'QueryCommand' && (input.ExpressionAttributeValues as Input)[':prefix'] === 'FEEDBACK#' ? { Items: items } : { Items: [] }));
+
+  it('reads the caller’s feedback by ascending creation time, equal times in storage order, without the app version; an item at or past its TTL is ignored', async () => {
+    const { repo } = feedbackOnly([
+      FB('B', '2026-11-20T00:00:00.000Z', NOW_SECONDS + 10, { satisfaction: 3, message: 'second' }),
+      FB('A', '2026-11-20T00:00:00.000Z', NOW_SECONDS + 10, { message: 'first' }),
+      FB('C', '2026-11-01T00:00:00.000Z', NOW_SECONDS + 1, { message: 'oldest' }),
+      FB('D', '2026-10-01T00:00:00.000Z', NOW_SECONDS, { message: 'expires exactly now' }),
+      FB('E', '2025-01-01T00:00:00.000Z', NOW_SECONDS - 1, { message: 'expired, not yet removed' }),
+    ]);
+    expect((await repo.exportItems(ALICE)).feedback).toEqual([
+      { createdAt: '2026-11-01T00:00:00.000Z', topic: 'wish', message: 'oldest' },
+      { createdAt: '2026-11-20T00:00:00.000Z', topic: 'wish', message: 'first' },
+      { createdAt: '2026-11-20T00:00:00.000Z', topic: 'wish', satisfaction: 3, message: 'second' },
+    ]);
+  });
+
+  it('refuses a feedback item of another partition, with a bad topic, or without a TTL', async () => {
+    for (const bad of [FB('A', 'x', NOW_SECONDS + 5, { pk: 'USER#someone-else' }), FB('A', 'x', NOW_SECONDS + 5, { topic: 'rant' }), { ...FB('A', 'x', 0), expires_at: undefined }]) {
+      await expect(feedbackOnly([bad]).repo.exportItems(ALICE)).rejects.toThrow(CorruptItemError);
     }
   });
 

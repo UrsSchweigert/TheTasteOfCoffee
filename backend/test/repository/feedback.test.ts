@@ -253,18 +253,41 @@ describe('feedback is write-only in the code (ADR 0043)', () => {
     expect(start).toBeGreaterThan(0);
     const method = text.slice(start, end);
     expect(method).not.toMatch(/GetCommand|QueryCommand|ScanCommand|#get\(|#queryAll|BatchGet|Select:/);
-    const outside = (text.slice(0, start) + text.slice(end)).split('\n').filter((line) => FEEDBACK.test(line));
+    // exportItems has its own test below.
+    const exportStart = text.indexOf('public async exportItems');
+    const exportEnd = text.indexOf('public async isAccountDeleted', exportStart);
+    const outside = (text.slice(0, start) + text.slice(end, exportStart) + text.slice(exportEnd)).split('\n').filter((line) => FEEDBACK.test(line));
     // The retention constant, the NewFeedback type, the item types, the imports of the key builders and the schema.
     for (const line of outside) {
-      expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|feedback(Daily)?:\s*'FEEDBACK|feedback(Daily)?Key,|FeedbackRequestSchema|^\s*readonly (satisfaction|topic|appVersion)|^\s*\}/i);
+      expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|feedback(Daily)?:\s*'FEEDBACK|feedback(Daily)?Key,|FeedbackRequestSchema|ExportFeedback|FeedbackItem\b|^\s*feedbackId: IdSchema|^\s*readonly feedback:|^\s*readonly (satisfaction|topic|appVersion)|^\s*\}/i);
     }
   });
 
-  it('exportItems and the account partition reads do not name the feedback prefix (the export of own feedback is M4-T15, the admin read M4-T36)', () => {
+  it('in repository.ts a stored feedback item is read in exactly one place: exportItems, the caller’s own partition (M4-T15; the admin read is M4-T36)', () => {
     const text = code(join(SRC, 'repository', 'repository.ts'));
     const start = text.indexOf('public async exportItems');
-    const end = text.indexOf('// ---- account deletion', start);
+    const end = text.indexOf('public async isAccountDeleted', start);
     expect(start).toBeGreaterThan(0);
+    const inExport = text.slice(start, end);
+    // The prefix and the item schema are used there and nowhere else.
+    expect(inExport.match(/PREFIX\.feedback\b/g)).toHaveLength(2);
+    expect(inExport.match(/FeedbackItem\b/g)).toHaveLength(1);
+    const elsewhere = text.slice(0, start) + text.slice(end);
+    expect(elsewhere.match(/PREFIX\.feedback\b/g) ?? []).toEqual([]);
+    expect(elsewhere.match(/\bFeedbackItem\b/g)).toHaveLength(1);
+    // The read is the caller's partition (pk from the user id) and drops items past their TTL.
+    expect(inExport).toMatch(/const pk = userPk\(user\)/);
+    expect(inExport).toMatch(/expires_at > nowSeconds/);
+    // The export is the only reader: the feedback read lives in no other public method.
+    expect(text.match(/PREFIX\.feedback\b/g)).toHaveLength(2);
+  });
+
+  it('the account deletion and partition reads do not name feedback: the partition is deleted whole, by key', () => {
+    const text = code(join(SRC, 'repository', 'repository.ts'));
+    const start = text.indexOf('public async isAccountDeleted');
+    const end = text.indexOf('#beanExists(', start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
     expect(text.slice(start, end)).not.toMatch(FEEDBACK);
   });
 });

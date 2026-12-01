@@ -15,7 +15,8 @@
 //   booleans are `true` or `false`, numbers their shortest decimal form;
 // - a column a row does not have is `""`.
 // Every value is an id, a vocabulary id, a number, a boolean, a date or a
-// timestamp. A value that holds a double quote, comma, CR or LF (or `;` in a
+// timestamp, except the `message` of a `feedback` row (the caller's own text,
+// ADR 0043), which messageCell writes by the contract's quoting rule. A value that holds a double quote, comma, CR or LF (or `;` in a
 // list), a number with an exponent, or a flattened field that is not a column
 // cannot happen with the stored schemas; if it ever did, the export fails
 // with ExportShapeError (500) rather than write a broken file.
@@ -28,7 +29,7 @@
 import type { Brew, Profile, Recipe, ShelfEntry } from '../generated/contract.ts';
 import { EXPORT_CSV_COLUMNS, EXPORT_CSV_ITEM_TYPES } from '../generated/export.ts';
 import type { ExportCsvColumn, ExportCsvItemType } from '../generated/export.ts';
-import type { ExportItems } from '../repository/index.ts';
+import type { ExportFeedback, ExportItems } from '../repository/index.ts';
 import type { ApiResult } from './http.ts';
 
 /**
@@ -116,6 +117,36 @@ function row(itemType: ExportCsvItemType, resource: Record<string, unknown>): Ro
   return new Map([['item_type', itemType], ...fields]);
 }
 
+/** Characters that make a spreadsheet read a cell as a formula (and the apostrophe, so the rule can be undone exactly). */
+const FORMULA_START = /^[=+\-@\t\r']/;
+
+/**
+ * The `message` cell of a feedback row (contract, exportData): one `'` in front
+ * if the first character is = + - @ TAB CR or `'`, then every `"` doubled. The
+ * enclosing quotes are added by `line`, like for every field. Commas and line
+ * breaks stay as they are.
+ */
+export function messageCell(message: string): string {
+  return `${FORMULA_START.test(message) ? "'" : ''}${message.replaceAll('"', '""')}`;
+}
+
+/** Undoes messageCell for a cell already unquoted by a CSV reader (the contract's reverse rule: `""` to `"` is the reader's, then one leading `'` goes). */
+export function messageFromCell(cell: string): string {
+  return cell.startsWith("'") ? cell.slice(1) : cell;
+}
+
+function feedbackRow(entry: ExportFeedback): Row {
+  // The other columns are ids, vocabulary ids, numbers and timestamps: they go through `scalar`, so none can need escaping.
+  const fields: [ExportCsvColumn, string][] = [
+    ['item_type', 'feedback'],
+    ['created_at', scalar(entry.createdAt)],
+    ['topic', scalar(entry.topic)],
+    ['satisfaction', entry.satisfaction === undefined ? '' : scalar(entry.satisfaction)],
+    ['message', messageCell(entry.message)],
+  ];
+  return new Map(fields);
+}
+
 function line(values: readonly string[]): string {
   return `${values.map((value) => `"${value}"`).join(',')}\r\n`;
 }
@@ -132,8 +163,8 @@ function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> 
     recipe: () => items.recipes.map((recipe: Recipe) => row('recipe', recipe)),
     // The user-side PHOTO# item; no route returns it as JSON (ADR 0016).
     label_photo: () => items.labelPhotos.map((photo) => row('label_photo', { photo_id: photo.photoId, bean_id: photo.beanId })),
-    // The caller's own feedback (contract 0.16.0, ADR 0043): the rows come with M4-T15, which reads them from the store.
-    feedback: () => [],
+    // The caller's own feedback (contract 0.16.0, ADR 0043), in the order the store gave it (ascending creation time).
+    feedback: () => items.feedback.map((entry) => feedbackRow(entry)),
   };
 }
 
@@ -149,6 +180,8 @@ export function exportCsv(items: ExportItems, maxBytes = MAX_EXPORT_BYTES): stri
     brews: [...items.brews].sort((a, b) => compare(a.brew_id, b.brew_id)),
     recipes: [...items.recipes].sort((a, b) => compare(a.recipe_id, b.recipe_id)),
     labelPhotos: [...items.labelPhotos].sort((a, b) => compare(a.photoId, b.photoId)),
+    // Stable: equal times stay in the order the store gave (storage order).
+    feedback: [...items.feedback].sort((a, b) => compare(a.createdAt, b.createdAt)),
   };
   const byType = rowsByType(sorted);
   const parts = [line(EXPORT_CSV_COLUMNS)];

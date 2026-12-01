@@ -2433,7 +2433,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No device id is stored.
 
 ### M4-T15 Backend: feedback in the export, deletion and retention
-- status: todo
+- status: done (backend branch task/m4-t15-feedback-export-retention: the export's `feedback` rows with the contract's message quoting and reverse rule, the TTL-aware read, deletion and retention tests, the DynamoDB Local scenario in `backend/test/integration/feedback.test.ts` (needs a run with DynamoDB Local); docs 04 and 05)
 - owner: backend-engineer
 - depends: M4-T14
 - implements: ADR 0043 (export, deletion, retention); ADR 0017
