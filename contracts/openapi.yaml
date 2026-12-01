@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.11.0
+  version: 0.12.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -17,7 +17,7 @@ info:
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
     token except GET /health (ADR 0007) and POST /apple/notifications (ADR
-    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) are in; the
+    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
@@ -167,6 +167,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Community'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /beans/{bean_id}/recipes/top:
+    get:
+      operationId: getBeanTopRecipes
+      summary: Read the parameter ranges of the top-scoring quarter of cups of one bean and method (paid).
+      description: >-
+        Paid (Explore, ADR 0047 and 0046). There is no give-to-get here: a
+        caller who is not trial or subscribed gets 403 entitlement_required,
+        whatever the bean holds. method is a vocabulary id and required; a
+        missing or unknown method is 400. Reads only through readAggregate,
+        so every part comes from at least 5 distinct raters of the top group
+        (invariant 4). The status says what the body holds. ok: at least one
+        part is present; each of ratio, water_temp_c, grind_normalised and
+        brew_time_s is its own part and is left out when it has fewer than 5
+        raters, and the response does not say which or why. not_enough_ratings:
+        no top group, fewer than 5 raters, every part withheld, or the top
+        group was never written because a tie swallowed the quarter; the body
+        holds no number. not_available: the stored numbers are too old (ADR
+        0035 point 7a). A range is the middle half of the top group's cups,
+        read from bucket edges, in the scaled integer unit of the bucket
+        file; an outer edge of a set is not a value, so that side is left
+        out. 404 means the bean is not in the catalogue and is checked before
+        the entitlement. Numbers are rebuilt nightly and up to a day old. The
+        caller is the token's subject.
+      parameters:
+        - $ref: '#/components/parameters/BeanIdPath'
+        - name: method
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Method'
+      responses:
+        '200':
+          description: The ranges, or a typed answer that holds none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopRecipes'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -2148,6 +2196,114 @@ components:
           maxItems: 12
           items:
             $ref: '#/components/schemas/MethodOverall'
+
+    # ---- Paid tier: top recipes (F4, ADR 0047) ----
+
+    TopRecipesStatus:
+      description: >-
+        ok: at least one part present. not_enough_ratings: no number. not_available:
+        the stored numbers are too old.
+      type: string
+      enum: [ok, not_enough_ratings, not_available]
+      x-api-enum: top_recipes_status
+
+    RatioRange:
+      description: >-
+        Water per coffee in tenths (15 is 1:1.5, 150 is 1:15). low and high are edges of histogram buckets
+        (aggregation/v1/histogram_buckets.json), in the scaled integer unit
+        named here; low is inclusive, high is exclusive. A side that would be
+        an outer edge of the bucket set is left out, and a range with neither
+        side is not served (the part is left out).
+      type: object
+      additionalProperties: false
+      properties:
+        low:
+          type: integer
+          minimum: 0
+          maximum: 3001
+        high:
+          type: integer
+          minimum: 0
+          maximum: 3001
+
+    TemperatureRange:
+      description: >-
+        Water temperature in whole degrees Celsius. low and high are edges of histogram buckets
+        (aggregation/v1/histogram_buckets.json), in the scaled integer unit
+        named here; low is inclusive, high is exclusive. A side that would be
+        an outer edge of the bucket set is left out, and a range with neither
+        side is not served (the part is left out).
+      type: object
+      additionalProperties: false
+      properties:
+        low:
+          type: integer
+          minimum: 80
+          maximum: 101
+        high:
+          type: integer
+          minimum: 80
+          maximum: 101
+
+    GrindRange:
+      description: >-
+        Normalised grind in half steps (2 to 20 is 1 to 10; 2 is the finest edge). low and high are edges of histogram buckets
+        (aggregation/v1/histogram_buckets.json), in the scaled integer unit
+        named here; low is inclusive, high is exclusive. A side that would be
+        an outer edge of the bucket set is left out, and a range with neither
+        side is not served (the part is left out).
+      type: object
+      additionalProperties: false
+      properties:
+        low:
+          type: integer
+          minimum: 2
+          maximum: 21
+        high:
+          type: integer
+          minimum: 2
+          maximum: 21
+
+    BrewTimeRange:
+      description: >-
+        Brew time in whole seconds. low and high are edges of histogram buckets
+        (aggregation/v1/histogram_buckets.json), in the scaled integer unit
+        named here; low is inclusive, high is exclusive. A side that would be
+        an outer edge of the bucket set is left out, and a range with neither
+        side is not served (the part is left out).
+      type: object
+      additionalProperties: false
+      properties:
+        low:
+          type: integer
+          minimum: 1
+          maximum: 172801
+        high:
+          type: integer
+          minimum: 1
+          maximum: 172801
+
+    TopRecipes:
+      description: >-
+        The answer of GET /beans/{bean_id}/recipes/top. Only status is always
+        present. With ok: at least one part, each optional because each is its
+        own part with its own 5-rater minimum. With not_enough_ratings and
+        not_available: nothing else. Never a count, a rater number, a score
+        cut or a bucket id (ADR 0047 point 7).
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/TopRecipesStatus'
+        ratio:
+          $ref: '#/components/schemas/RatioRange'
+        water_temp_c:
+          $ref: '#/components/schemas/TemperatureRange'
+        grind_normalised:
+          $ref: '#/components/schemas/GrindRange'
+        brew_time_s:
+          $ref: '#/components/schemas/BrewTimeRange'
 
     RankingStatus:
       description: ok, or not_available when the stored ranking is too old.

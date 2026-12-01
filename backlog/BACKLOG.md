@@ -2135,7 +2135,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01): the typed answers need no `oneOf` (the generators reject it): `Community` is one object with a required `status` (`x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and optional parts. Rater count is `raters` (5 to 10,000,000), served only with numbers. Means have no `multipleOf` (one-decimal rounding is the server's). `findAggregateCounters` in `contracts/lib/openapi.mjs` is the forbidden-name test and runs in `checkOpenApi`. The rankings page has a `status` (`ok` or `not_available`) so a stale ranking is not an empty list. 403 `entitlement_required` is a bodiless response, like every error. The routes are contract only (`CONTRACT_ONLY_PATHS`, `CONTRACT_ONLY`) until M4-T11 and M4-T12 (backend) and M4-T17 (infra).
 
 ### M4-T4 ADR: top recipes from the community
-- status: todo
+- status: done (2026-12-01: docs/decisions/0047-top-recipes-from-the-community.md; the quarter is computed per bean and method in the nightly rebuild on `overall`, stored as a separate `AGG#TOP#<method>` item of bucket counts, needs 20 raters in the method and 5 per part, range = middle half of the top group from bucket edges; no new resource and no fixed fee)
 - owner: planner (the lead writes it under ADR 0014)
 - depends: M4-T1
 - implements: docs/04-specification.md F4 (Top recipes, deferred to M4); ADR 0035 point 14
@@ -2145,14 +2145,16 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No code. If the design needs a new vocabulary or aggregate item shape, T5 and T13 carry it.
 
 ### M4-T5 Contract: top recipes route and aggregate item shape
-- status: todo
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T3, M4-T4
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
 - acceptance:
   - `GET /beans/{bean_id}/recipes/top?method=<id>`: ranges (low and high from bucket edges) for ratio, temperature, grind and time, each optional because each is its own part with its own rater minimum; "not enough ratings" typed body like T3.
-  - `contracts/README.md` documents the new aggregate item parts (if the ADR adds high-score histograms) and the bucket definitions stay in `contracts/` (invariant 2); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - `contracts/README.md` documents the new `AGG#TOP#<method>` item (ADR 0047 point 6: `run_day`, `weight_denominator`, `raters`, `histograms`, `raters_by_part.histograms`, `cut_overall`; integers only) and the bucket definitions stay in `contracts/` (invariant 2; ADR 0047 reuses `aggregation/v1/histogram_buckets.json`, so no new aggregation version); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
+  - The response has a typed `status` (`ok`, `not_enough_ratings`, `not_available`), parts with optional `low` and `high` in the bucket file's scaled integer unit (an outer edge of a set is omitted, ADR 0047 point 7), 403 `entitlement_required` for a free user with no give-to-get exception, and no property named `sum`, `count`, `weighted_count`, `sum_squares` or `cut_overall`.
   - Lint, generation checks and `check-no-free-text.sh` pass. Stands alone (contract).
+- note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: the client method `APIClient.getBeanTopRecipes(_:method:)`, its `Route` entry in `APIClientTests` and the type and decode tests in `APITypesTests` are written (on Linux, not compiled); the `ios` job compiles them first. The response carries no rater count (decided here, see contracts/README.md).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
 - status: todo
@@ -2247,6 +2249,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - `GET /beans/{bean_id}/recipes/top` serves ranges from bucket edges through `readAggregate` only; each parameter is a part with its own 5-rater minimum (tests at 4 and 5); entitled users only (give-to-get does not cover recipes).
   - Old aggregate items without the new parts still read (a part missing is withheld, not an error); the rebuild's runtime stays inside the budget of M3-T10 (replay test on the load fixture; the result is noted).
   - Stands alone (changes the aggregate store shape).
+  - Review notes of M4-T5 (2026-12-01): the omitted outer edges follow the general rule of `contracts/README.md` (every outer edge of a bucket set is omitted: ratio from 0 and to 3001, grind from 2 and to 21, temperature from 80 and to 101, time from 1 and to 172801), pinned in tests, not the shorter list in ADR 0047 point 7. ADR 0047 says a single user never sets an edge, but ADR 0035 gives one vote per user per day, so one user with many days can hold most of a 5-rater part: limit each user to one vote inside the top group (a test with one user on many days) or soften the ADR wording. The docs/04 F4 and docs/05 (`AGG#TOP#` item) updates are part of this task.
 - note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
 
 ### M4-T14 Backend: feedback route, write-only, rate limited

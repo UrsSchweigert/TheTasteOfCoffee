@@ -2048,6 +2048,50 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "TopRecipesStatus": {},
+  "RatioRange": {
+    "properties": {
+      "low": {},
+      "high": {}
+    }
+  },
+  "TemperatureRange": {
+    "properties": {
+      "low": {},
+      "high": {}
+    }
+  },
+  "GrindRange": {
+    "properties": {
+      "low": {},
+      "high": {}
+    }
+  },
+  "BrewTimeRange": {
+    "properties": {
+      "low": {},
+      "high": {}
+    }
+  },
+  "TopRecipes": {
+    "properties": {
+      "status": {
+        "ref": "TopRecipesStatus"
+      },
+      "ratio": {
+        "ref": "RatioRange"
+      },
+      "water_temp_c": {
+        "ref": "TemperatureRange"
+      },
+      "grind_normalised": {
+        "ref": "GrindRange"
+      },
+      "brew_time_s": {
+        "ref": "BrewTimeRange"
+      }
+    }
+  },
   "RankingStatus": {},
   "RankingItem": {
     "properties": {

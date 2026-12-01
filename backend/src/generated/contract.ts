@@ -634,6 +634,42 @@ export const CommunitySchema = z.strictObject({
 });
 export type Community = z.infer<typeof CommunitySchema>;
 
+export const TopRecipesStatusSchema = z.enum(['ok', 'not_enough_ratings', 'not_available']);
+export type TopRecipesStatus = z.infer<typeof TopRecipesStatusSchema>;
+
+export const RatioRangeSchema = z.strictObject({
+  low: z.int().min(0).max(3001).optional(),
+  high: z.int().min(0).max(3001).optional(),
+});
+export type RatioRange = z.infer<typeof RatioRangeSchema>;
+
+export const TemperatureRangeSchema = z.strictObject({
+  low: z.int().min(80).max(101).optional(),
+  high: z.int().min(80).max(101).optional(),
+});
+export type TemperatureRange = z.infer<typeof TemperatureRangeSchema>;
+
+export const GrindRangeSchema = z.strictObject({
+  low: z.int().min(2).max(21).optional(),
+  high: z.int().min(2).max(21).optional(),
+});
+export type GrindRange = z.infer<typeof GrindRangeSchema>;
+
+export const BrewTimeRangeSchema = z.strictObject({
+  low: z.int().min(1).max(172801).optional(),
+  high: z.int().min(1).max(172801).optional(),
+});
+export type BrewTimeRange = z.infer<typeof BrewTimeRangeSchema>;
+
+export const TopRecipesSchema = z.strictObject({
+  status: TopRecipesStatusSchema,
+  ratio: RatioRangeSchema.optional(),
+  water_temp_c: TemperatureRangeSchema.optional(),
+  grind_normalised: GrindRangeSchema.optional(),
+  brew_time_s: BrewTimeRangeSchema.optional(),
+});
+export type TopRecipes = z.infer<typeof TopRecipesSchema>;
+
 export const RankingStatusSchema = z.enum(['ok', 'not_available']);
 export type RankingStatus = z.infer<typeof RankingStatusSchema>;
 
@@ -725,6 +761,12 @@ export const componentSchemas = {
   CommunityIntensities: CommunityIntensitiesSchema,
   MethodOverall: MethodOverallSchema,
   Community: CommunitySchema,
+  TopRecipesStatus: TopRecipesStatusSchema,
+  RatioRange: RatioRangeSchema,
+  TemperatureRange: TemperatureRangeSchema,
+  GrindRange: GrindRangeSchema,
+  BrewTimeRange: BrewTimeRangeSchema,
+  TopRecipes: TopRecipesSchema,
   RankingStatus: RankingStatusSchema,
   RankingItem: RankingItemSchema,
   RankingPage: RankingPageSchema,
