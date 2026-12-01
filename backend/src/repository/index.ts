@@ -21,7 +21,7 @@ export type { BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoo
 export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema } from './table.ts';
 export type { TableKeySchema } from './table.ts';
 export { AggregateRepository } from './aggregate-repository.ts';
-export type { AggregateRepositoryOptions } from './aggregate-repository.ts';
+export type { AggregateRepositoryOptions, RankedBean, RankingPageRead } from './aggregate-repository.ts';
 export type { AggregateRead, CriterionFigures, ServedAggregate } from './aggregate-read.ts';
 export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './aggregate-write.ts';
 export type { WriteReport } from './aggregate-write.ts';
