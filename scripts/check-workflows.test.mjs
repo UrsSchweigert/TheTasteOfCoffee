@@ -597,10 +597,21 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  // 2 + 2 + 2 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // 2 + 2 + 2 + 5 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
   // takes about half of this; the room is for one watchdog retry in each test step.
-  assert.equal(budget, 74);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 74);
+  assert.equal(budget, 79);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 79);
+  // M2-T75: the simulator list is bounded with one retry, the pinned simulator is booted and awaited
+  // (own step, own timeout) after the build and before the first test step, and both test steps run
+  // the diagnostics inside the watchdog, before it kills anything.
+  assert.match(stepOf('ios', 'Available simulators').run, /scripts\/ci\/bounded\.sh" 30 2 -- xcrun simctl list devices available/);
+  const bootStep = stepOf('ios', 'Boot simulator');
+  assert.match(bootStep.run, /scripts\/ci\/boot-simulator\.sh" "\$SIMULATOR_DESTINATION"/);
+  const names = ci.jobs.ios.steps.map((st) => st.name);
+  assert.ok(names.indexOf('Build for testing') < names.indexOf('Boot simulator'));
+  assert.ok(names.indexOf('Boot simulator') < names.indexOf('Unit tests'));
+  for (const step of [unit, ui]) assert.equal(step.env.WATCHDOG_DIAGNOSE, '${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh');
+  assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/bounded\.test\.mjs/.test(st.run ?? '')));
   // The watchdog script and its tests are in the ios path filter and run in the contracts job.
   assert.ok(IOS_PATHS.includes('scripts/ci/'));
   assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/xcodebuild-watchdog\.test\.mjs/.test(st.run ?? '')));

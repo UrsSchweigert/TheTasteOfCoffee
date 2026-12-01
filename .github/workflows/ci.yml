@@ -223,6 +223,8 @@ jobs:
         run: node --test scripts/nightly-checks.test.mjs
       - name: Xcodebuild watchdog tests
         run: node --test scripts/ci/xcodebuild-watchdog.test.mjs
+      - name: Bounded runner and simulator boot tests
+        run: node --test scripts/ci/bounded.test.mjs
       - name: PR skipped UI tests list tests
         run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
 
@@ -244,8 +246,8 @@ jobs:
     if: github.event_name != 'schedule' && needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
-    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + build 15 +
-    # unit 16 + UI 34 + diagnostics 3 = 74, so a step timeout always fires (and the
+    # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 2 + Boot simulator 5 +
+    # build 15 + unit 16 + UI 34 + diagnostics 3 = 79, so a step timeout always fires (and the
     # diagnostics run) before this job timeout does. The unit and UI steps each allow
     # one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so their
     # timeouts hold a stall at the START of the step plus a full second run (UI: 7 min of
@@ -253,7 +255,7 @@ jobs:
     # step timeout ends it). The step timeout cannot reach the watchdog's separate process
     # group; the runner's process-tree kill at the end of the step does. macOS minutes are paid per minute,
     # but the extra budget is spent only on runs that stall.
-    timeout-minutes: 74
+    timeout-minutes: 79
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       # Pinned to the newest iOS 18.x of the runner image (iOS 17 is the app minimum, Xcode
@@ -287,7 +289,13 @@ jobs:
         # Also logs the runner's cores and memory and the Xcode version, so the log says how
         # many cores the simulators share (M2-T62). Tolerant: informational.
         run: |
-          xcrun simctl list devices available
+          # M2-T75: `simctl list` hung for 2 minutes on main three times (no build had started).
+          # 30 s per try, one retry, then a clear failure instead of a silent step timeout.
+          # macOS has no `timeout`; scripts/ci/bounded.sh is the bounded runner.
+          if ! "$GITHUB_WORKSPACE/scripts/ci/bounded.sh" 30 2 -- xcrun simctl list devices available; then
+            echo "The simulator service did not answer 'xcrun simctl list devices available' (two tries of 30 s). The runner is unhealthy: re-run the job."
+            exit 1
+          fi
           echo "runner: hw.ncpu / hw.memsize (bytes):"
           sysctl -n hw.ncpu hw.memsize || true
           xcodebuild -version || true
@@ -302,6 +310,14 @@ jobs:
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
+      # M2-T75: boot the pinned simulator and wait for it (`simctl bootstatus <udid> -b`, 180 s
+      # limit of its own) before the test steps, so the boot time is not part of the watchdog's
+      # silence window and a boot that never finishes fails here, early, with a clear message.
+      - name: Boot simulator
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          "$GITHUB_WORKSPACE/scripts/ci/boot-simulator.sh" "$SIMULATOR_DESTINATION"
       # Two steps with their own step timeouts, so a failure says where it happened.
       # A hung test fails after its per-test allowance (xcodebuild rounds the
       # allowances up to whole minutes). The allowances apply only once a test is
@@ -314,6 +330,7 @@ jobs:
       - name: Unit tests
         timeout-minutes: 16
         env:
+          WATCHDOG_DIAGNOSE: ${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
@@ -337,6 +354,7 @@ jobs:
       - name: UI tests
         timeout-minutes: 34
         env:
+          WATCHDOG_DIAGNOSE: ${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
           EVENT_NAME: ${{ github.event_name }}
         run: |

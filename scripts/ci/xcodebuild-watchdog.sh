@@ -7,7 +7,9 @@
 # WATCHDOG_POLL seconds (default 10) it checks whether the log grew. After
 # <silence-seconds> without growth it prints
 #   watchdog: no output for N s (attempt k of m)
-# kills the command's whole process group, runs WATCHDOG_RECOVER (optional, a shell
+# runs WATCHDOG_DIAGNOSE (optional, a shell command line, BEFORE anything is killed, so it
+# shows the stalled state; failures and a run longer than WATCHDOG_DIAGNOSE_LIMIT seconds,
+# default 60, are ignored), kills the command's whole process group, runs WATCHDOG_RECOVER (optional, a shell
 # command line; failures ignored) and starts the next attempt. After <max-attempts>
 # stalled attempts it exits 1.
 # A command that ends on its own returns its own exit code and is NOT retried: a
@@ -34,6 +36,7 @@ case "$poll" in *[!0-9]*|"0"|"") echo "watchdog: WATCHDOG_POLL must be a whole n
 # kill reaches xcodebuild and all its children.
 set -m
 
+here="$(cd "$(dirname "$0")" && pwd)"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/watchdog.XXXXXX")" || exit 2
 cmd_pid=""
 tail_pid=""
@@ -97,6 +100,10 @@ while [ "$attempt" -le "$max" ]; do
 
   if [ "$stalled" = "true" ]; then
     echo "watchdog: no output for $((SECONDS - last_growth)) s (attempt $attempt of $max)"
+    if [ -n "${WATCHDOG_DIAGNOSE:-}" ]; then
+      echo "watchdog: diagnosing before the kill: $WATCHDOG_DIAGNOSE"
+      "$here/bounded.sh" "${WATCHDOG_DIAGNOSE_LIMIT:-60}" 1 -- bash -c "$WATCHDOG_DIAGNOSE" || true
+    fi
     kill_group
     stop_tail
     cmd_pid=""
