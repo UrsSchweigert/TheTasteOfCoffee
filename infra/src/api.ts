@@ -303,7 +303,7 @@ export class CupmarkApi extends Construct {
     }
     // RouteSettings name a route by key: the route must exist before the stage settings.
     if (notificationsRoute === undefined) throw new Error(`${NOTIFICATIONS_ROUTE} must be a route`);
-    cfnStage.addDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
+    cfnStage.addResourceDependency(notificationsRoute.node.defaultChild as apigwv2.CfnRoute);
 
     const apiUrl = new CfnOutput(this, 'ApiUrl', { value: this.httpApi.apiEndpoint, description: 'HTTP API base URL ($default stage)' });
     apiUrl.overrideLogicalId(API_URL_OUTPUT);
