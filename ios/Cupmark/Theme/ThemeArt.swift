@@ -130,8 +130,10 @@ extension Theme {
             static let shadowHeight = 70.0
             /// The shadow's top, with its centre under the bag.
             static let shadowTop = 19.0
-            /// A bag's base stays at least this far from either end.
-            static let endInset = 110.0
+            /// The first tile starts this far from the shelf's left end (M2-T100: it was 110). The
+            /// scan tile and three bags (4 x 250 + 3 x 30 = 1090) leave 110 of the 1200 pixels, so
+            /// 55 on each side: the fourth tile is whole, not flush with the right end.
+            static let endInset = 55.0
             /// The bag art (all three bags share this size).
             static let bagWidth = 250.0
             static let bagHeight = 340.0
