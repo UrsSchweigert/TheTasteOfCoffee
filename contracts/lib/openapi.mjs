@@ -96,6 +96,7 @@ export const API_ENUMS = {
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
   ranking_status: ['ok', 'not_available'],
+  top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
 };
 
 /**
@@ -801,7 +802,7 @@ export const compactJwsPattern = (max) => `^[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9
  * served (distinct users, 5 or more); it is named `raters`, so no name is
  * excepted here and it passes by its own name.
  */
-export const FORBIDDEN_AGGREGATE_NAMES = ['sum', 'count', 'weighted_count', 'sum_squares', 'sum_of_squares', 'weighted_sum', 'cups', 'brews'];
+export const FORBIDDEN_AGGREGATE_NAMES = ['sum', 'count', 'weighted_count', 'sum_squares', 'sum_of_squares', 'weighted_sum', 'cups', 'brews', 'cut_overall'];
 /** A name ending in _count (cup_count, brew_count, ...) serves a raw count; `raters` is the one served count and does not match. */
 export const FORBIDDEN_AGGREGATE_SUFFIX = /_count$/;
 

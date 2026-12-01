@@ -61,3 +61,10 @@ Fixed in earlier ADRs and not reopened here: integer weights with `L = 2520` (00
 - docs/04 F4 ("Top recipes", currently "Deferred to M4") and docs/05 (data model: the `AGG#TOP#` item) are updated in the tasks that build them, not here.
 - Numbers are as stale as the other community numbers (up to a day, ADR 0035 point 5). The quarter of a bean moves a little every night as cups arrive.
 - The three constants are starting values and are tuned in the config from the run log, as the thresholds of ADR 0035 point 4.
+
+## Addendum 2026-12-01: the contract (M4-T5)
+
+- Decided by: agent (contract-keeper). No invariant changes.
+- **No rater count in the response.** The open question of point 7 is closed: `TopRecipes` serves no rater number, only `status` and the four optional ranges. The app has no use for it, and a smaller number (the top group) would say more about the bean than the ranges.
+- **Status list.** `top_recipes_status` (`ok`, `not_enough_ratings`, `not_available`) is an `x-api-enum` list (ADR 0049), openapi 0.12.0, additive.
+- **Range bounds.** `low` and `high` are integers whose bounds are the outer edges of the bucket file (a test pins them). `cut_overall` joins the forbidden property names of `findAggregateCounters`.

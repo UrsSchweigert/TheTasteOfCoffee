@@ -2145,7 +2145,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No code. If the design needs a new vocabulary or aggregate item shape, T5 and T13 carry it.
 
 ### M4-T5 Contract: top recipes route and aggregate item shape
-- status: todo
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T3, M4-T4
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
@@ -2154,6 +2154,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - `contracts/README.md` documents the new `AGG#TOP#<method>` item (ADR 0047 point 6: `run_day`, `weight_denominator`, `raters`, `histograms`, `raters_by_part.histograms`, `cut_overall`; integers only) and the bucket definitions stay in `contracts/` (invariant 2; ADR 0047 reuses `aggregation/v1/histogram_buckets.json`, so no new aggregation version); a test checks that every bucket edge is exact in binary floating point or scaled integers (ADR 0004).
   - The response has a typed `status` (`ok`, `not_enough_ratings`, `not_available`), parts with optional `low` and `high` in the bucket file's scaled integer unit (an outer edge of a set is omitted, ADR 0047 point 7), 403 `entitlement_required` for a free user with no give-to-get exception, and no property named `sum`, `count`, `weighted_count`, `sum_squares` or `cut_overall`.
   - Lint, generation checks and `check-no-free-text.sh` pass. Stands alone (contract).
+- note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: `APIClientTests` requires a `Route` entry and a client method for the new generated endpoint `getBeanTopRecipes` (query `method`, response `API.TopRecipes`), added by the ios-engineer in a follow-up. The response carries no rater count (decided here, see contracts/README.md).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
 - status: todo

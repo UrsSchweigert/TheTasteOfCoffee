@@ -87,7 +87,7 @@ Checks live in `lib/aggregation.mjs` and run in `test/aggregation.test.mjs`. Bot
 
 ### Aggregate item shapes
 
-Two item kinds, written only by the nightly rebuild and read only through `readAggregate` (ADR 0035 point 10): `AGG#ALL` (a bean, all methods) and `AGG#METHOD#<method>` (a bean and one method). Both have the same attributes, so one type serves both. Rankings (`RANK#<facet>`) hold ordered bean ids and the `run_day` stamp, nothing else (no rater count: M4 gets a bean's rater count from `readAggregate`). Attribute names are snake_case. Every key of every map is an id from the vocabulary (criterion, intensity dimension, intensity level, flavour note) or one of the fixed attribute names defined here (`yes` and `no` under `buy_again`; `criteria.json` defines buy_again as a boolean, not a list), or from `aggregation/v1/histogram_buckets.json`; every value is a non-negative integer; the only other string is `run_day`, an ISO date. No user id, no list of raters, no text.
+Three item kinds, written only by the nightly rebuild and read only through `readAggregate` (ADR 0035 point 10): `AGG#ALL` (a bean, all methods), `AGG#METHOD#<method>` (a bean and one method) and `AGG#TOP#<method>` (a bean and one method, the top-scoring quarter of cups, ADR 0047; see below). The first two have the same attributes, so one type serves both. Rankings (`RANK#<facet>`) hold ordered bean ids and the `run_day` stamp, nothing else (no rater count: M4 gets a bean's rater count from `readAggregate`). Attribute names are snake_case. Every key of every map is an id from the vocabulary (criterion, intensity dimension, intensity level, flavour note) or one of the fixed attribute names defined here (`yes` and `no` under `buy_again`; `criteria.json` defines buy_again as a boolean, not a list), or from `aggregation/v1/histogram_buckets.json`; every value is a non-negative integer; the only other string is `run_day`, an ISO date. No user id, no list of raters, no text.
 
 | Attribute | Shape | Meaning |
 | --- | --- | --- |
@@ -100,6 +100,21 @@ Two item kinds, written only by the nightly rebuild and read only through `readA
 | `buy_again` | `{ yes, no }`, weighted counts | Only cups that carry it (ADR 0026) |
 | `histograms` | map `<parameter>` to map `<bucket id>` to weighted count | Parameters of `histogram_buckets.json`; bucket ids from the file |
 | `raters_by_part` | `{ buy_again, notes, intensities: { <dimension id>: n }, histograms: { <parameter>: n } }` | Distinct users with at least one counted cup that carries that part. A reader withholds a part whose own count is below 5 (ADR 0035 point 10) |
+
+#### `AGG#TOP#<method>` (ADR 0047)
+
+Written for a bean and method only when the method item has at least `TOP_MIN_METHOD_RATERS` (20) raters and the top group is not larger than half the weight (a tie that swallows the quarter writes no item). Same style as above: integers and fixed names only, no free text, no user id, no list of raters, no criteria, notes, intensities or buy-again.
+
+| Attribute | Shape | Meaning |
+| --- | --- | --- |
+| `run_day` | ISO date | As on every aggregate item |
+| `weight_denominator` | integer, 2520 | As on every aggregate item |
+| `raters` | integer | Distinct users with at least one cup in the top group |
+| `histograms` | map `<parameter>` to map `<bucket id>` to weighted count | Only the buckets of the method's set per parameter, over the top group's cups; same `histogram_buckets.json` (`aggregation/v1`, no new version) |
+| `raters_by_part` | `{ histograms: { <parameter>: n } }` | Distinct users with a top-group cup that carries the parameter; a reader withholds a part below 5 |
+| `cut_overall` | integer, half-points 2 to 20 | The cut score of the quarter, for tests and logs only. Never served: the contract forbids a property of that name (`findAggregateCounters`) |
+
+The route `GET /beans/{bean_id}/recipes/top?method=<id>` serves, per part with 5 or more raters, a range computed on read from the integer counts (`low` is the `from` edge where the running weight first reaches a quarter of the part total, `high` the `to` edge where it first reaches three quarters; comparisons by cross-multiplication). Edges are bucket edges in the scaled unit of `histogram_buckets.json` (ratio tenths, grind halves, temperature degrees, time seconds). An outer edge of a set is not a value: that side is omitted, and a range with neither side omits the part. A test checks that every edge is an exact integer and that the schema bounds of `low` and `high` are the outer edges of the bucket file.
 
 Notes:
 
@@ -245,6 +260,14 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - `POST /apple/notifications` (no token): see "Exceptions". 200 with an empty body.
 - Product ids are placeholders (`explore_annual`, `explore_monthly`) until the owner creates the products (M4-T30); changing them is a contract change. Environments are `sandbox` and `production` (the backend maps Apple's `Sandbox` and `Production`).
 - Until a handler exists the routes are contract only: `backend/test/api/router.test.ts` and `infra/test/api.test.ts` list them in `CONTRACT_ONLY_PATHS` / `CONTRACT_ONLY` and drop them there when M4-T10 and M4-T17 implement them.
+
+### Top recipes route (M4-T5, ADR 0047)
+
+- `GET /beans/{bean_id}/recipes/top?method=<id>` (`method` is the required `Method` id) answers 200 with `TopRecipes`: a `status` (`TopRecipesStatus`, `x-api-enum: top_recipes_status`: `ok`, `not_enough_ratings`, `not_available`) and nothing else required. With `ok` at least one of `ratio`, `water_temp_c`, `grind_normalised`, `brew_time_s` is present; each is its own part with its own 5-rater minimum and is left out when withheld (no reason). Each part is `{ low?, high? }`, integers in the scaled unit of the bucket file (named in each schema: `RatioRange` tenths, `GrindRange` halves, `TemperatureRange` degrees, `BrewTimeRange` seconds), `low` inclusive and `high` exclusive. `not_enough_ratings` (no group, fewer than 5 raters, every part withheld, or a tie swallowed the quarter) and `not_available` (older than `MAX_AGE_DAYS`) carry no number.
+- The response carries no rater count (ADR 0047 left it open; the app does not need it), no `cut_overall`, no count of any kind.
+- 403 `entitlement_required` for a caller who is not trial or subscribed; there is no give-to-get here. 404 means the bean is not in the catalogue and is checked before the entitlement. 400 for a missing or unknown `method`.
+- Reference ranges (ADR 0034) never appear in this response and are never mixed with it (ADR 0047 point 8).
+- Contract only until M4-T13 (handler) and M4-T17 (API Gateway route): the router and infra route tests list it as contract only.
 
 ### Community and Explore read routes (M4-T3, ADR 0046, ADR 0035)
 

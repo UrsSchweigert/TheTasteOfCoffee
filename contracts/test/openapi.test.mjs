@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   FREE_TEXT_MAX_LENGTH,
   API_ENUMS,
@@ -67,7 +68,7 @@ test('openapi.yaml: all checks together, as the CLI runs them', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
 });
 
-test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2 and M4-T3, all behind the bearer token but GET /health and POST /apple/notifications', () => {
+test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T3 and M4-T5, all behind the bearer token but GET /health and POST /apple/notifications', () => {
   const expected = [
     'GET /barcodes/{barcode}', 'GET /barcodes/{barcode}/open_food_facts',
     'GET /health',
@@ -82,6 +83,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2 and M
     'DELETE /account',
     'POST /subscription/transactions', 'POST /apple/notifications',
     'GET /beans/{bean_id}/community', 'GET /rankings',
+    'GET /beans/{bean_id}/recipes/top',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -1394,4 +1396,94 @@ test('community routes: the lint holds without a free-text exception and the new
   assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).RankingStatus.enum.push('ok2'); }), context), 'enum differs from x-api-enum ranking_status');
   assertProblem(checkVocabularyBindings(broken((d) => { delete schemas(d).IntensityShares.properties.high; delete schemas(d).IntensityShares.required; }), context), 'IntensityShares');
   assertProblem(lintSchemas(broken((d) => { delete schemas(d).ScoreMean.maximum; })), 'ScoreMean');
+});
+
+// ---- The paid tier: top recipes (M4-T5, ADR 0047) ----
+
+const topBuckets = JSON.parse(readFileSync(new URL('../aggregation/v1/histogram_buckets.json', import.meta.url), 'utf8'));
+const TOP_PARTS = { ratio: 'RatioRange', water_temp_c: 'TemperatureRange', grind_normalised: 'GrindRange', brew_time_s: 'BrewTimeRange' };
+
+test('top recipes route: a token route with the paid 403, a required method id, no give-to-get', () => {
+  const route = '/beans/{bean_id}/recipes/top';
+  assert.deepEqual(Object.keys(doc.paths[route]), ['get']);
+  const op = doc.paths[route].get;
+  assert.deepEqual(responseCodes(route, 'get'), ['200', '400', '401', '403', '404', '429']);
+  assert.equal(op.security, undefined);
+  assert.equal(op.requestBody, undefined);
+  assert.equal(op.responses['403'].$ref, '#/components/responses/EntitlementRequired');
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/TopRecipes');
+  const method = op.parameters.find((p) => p.name === 'method');
+  assert.equal(method.in, 'query');
+  assert.equal(method.required, true);
+  assert.equal(method.schema.$ref, '#/components/schemas/Method');
+  assert.equal(op.parameters.length, 2);
+  assert.match(op.description, /no give-to-get/);
+  assert.deepEqual(findIdentityFields(doc), []);
+  assert.deepEqual(checkOpenApi(doc, context), []);
+});
+
+test('top recipes answer: only status is required, parts are optional ranges, nothing else is served', () => {
+  const s = schemas(doc);
+  assert.deepEqual(s.TopRecipesStatus.enum, ['ok', 'not_enough_ratings', 'not_available']);
+  assert.deepEqual(s.TopRecipesStatus.enum, API_ENUMS.top_recipes_status);
+  assert.deepEqual(s.TopRecipes.required, ['status']);
+  assert.deepEqual(Object.keys(s.TopRecipes.properties), ['status', ...Object.keys(TOP_PARTS)]);
+  for (const [part, schema] of Object.entries(TOP_PARTS)) {
+    assert.equal(s.TopRecipes.properties[part].$ref, `#/components/schemas/${schema}`);
+    assert.equal(s[schema].additionalProperties, false);
+    assert.deepEqual(Object.keys(s[schema].properties), ['low', 'high']);
+    assert.equal(s[schema].required, undefined);
+  }
+  const ajv = compileComponentSchemas(doc);
+  assert.deepEqual(ajv('TopRecipes', { status: 'not_enough_ratings' }), []);
+  assert.deepEqual(ajv('TopRecipes', { status: 'not_available' }), []);
+  assert.deepEqual(ajv('TopRecipes', { status: 'ok', ratio: { low: 150, high: 170 }, water_temp_c: { high: 96 }, brew_time_s: { low: 120 } }), []);
+  for (const bad of [
+    { status: 'overall_only' },
+    { status: 'ok', ratio: { low: 150.5 } },
+    { status: 'ok', ratio: { low: 3002 } },
+    { status: 'ok', water_temp_c: { low: 79 } },
+    { status: 'ok', grind_normalised: { low: 22 } },
+    { status: 'ok', brew_time_s: { high: 172802 } },
+    { status: 'ok', ratio: { low: 150, count: 4 } },
+    { status: 'ok', raters: 7 },
+    { status: 'ok', cut_overall: 16 },
+  ]) assert.notDeepEqual(ajv('TopRecipes', bad), [], JSON.stringify(bad));
+});
+
+test('top recipes: the bounds of every range are the outer edges of the bucket file and the edges are exact integers (ADR 0004)', () => {
+  const s = schemas(doc);
+  for (const [part, schema] of Object.entries(TOP_PARTS)) {
+    const sets = topBuckets.parameters[part].sets;
+    const edges = sets.flatMap((set) => set.buckets.flatMap((b) => [b.from, b.to]));
+    for (const e of edges) assert.ok(Number.isSafeInteger(e), `${part} edge ${e} is not an exact integer`);
+    for (const side of ['low', 'high']) {
+      assert.equal(s[schema].properties[side].type, 'integer');
+      assert.equal(s[schema].properties[side].minimum, Math.min(...edges), `${part} ${side} minimum`);
+      assert.equal(s[schema].properties[side].maximum, Math.max(...edges), `${part} ${side} maximum`);
+    }
+    // Every inner edge is a servable value: it lies within the schema bounds.
+    for (const e of edges) {
+      assert.deepEqual(ajv_(part, schema, e), [], `${part} edge ${e}`);
+    }
+    // The outer edge of each set is the first from and last to; it is not served as a real value.
+    for (const set of sets) {
+      for (let i = 1; i < set.buckets.length; i += 1) assert.equal(set.buckets[i].from, set.buckets[i - 1].to, `${set.id} contiguous`);
+    }
+  }
+  function ajv_(part, schema, value) {
+    return compileComponentSchemas(doc)(schema, { low: value });
+  }
+});
+
+test('top recipes: cut_overall and the raw counter names are forbidden in every response schema', () => {
+  assert.deepEqual(findAggregateCounters(doc), []);
+  for (const name of ['cut_overall', 'sum', 'count', 'weighted_count', 'sum_squares']) {
+    for (const where of ['TopRecipes', 'RatioRange', 'TemperatureRange', 'GrindRange', 'BrewTimeRange']) {
+      assertProblem(findAggregateCounters(broken((d) => { schemas(d)[where].properties[name] = { type: 'integer', minimum: 0, maximum: 1 }; })), `#/components/schemas/${where}: property ${name} would serve a raw aggregate`);
+    }
+  }
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).TopRecipesStatus.enum.reverse(); }), context), 'enum differs from x-api-enum top_recipes_status');
+  assertProblem(lintSchemas(broken((d) => { delete schemas(d).RatioRange.properties.low.maximum; })), 'RatioRange');
+  assert.deepEqual(lintSchemas(doc), []);
 });
