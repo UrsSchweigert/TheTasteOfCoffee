@@ -273,6 +273,30 @@ describe('POST /subscription/transactions', () => {
     expect(w.subscription()?.expires_at).toBe(new Date(T0 + 40 * DAY).toISOString());
   });
 
+  it('does not keep a refunded expiry: an unrevoked transaction posted after a refund reads expired', async () => {
+    const w = world();
+    await subscribe(w, { signedDate: T0 - 3 * HOUR, expiresDate: T0 + 300 * DAY });
+    await w.notify(notification(w, { type: 'REFUND', signedDate: T0 - 2 * HOUR, transaction: tx({ signedDate: T0 - 2 * HOUR, expiresDate: T0 + 300 * DAY, revocationDate: T0 - 2 * HOUR }) }));
+    expect(await stateOf(w)).toBe('expired');
+    const response = await w.post(jws(w.chain, tx({ signedDate: T0 - HOUR, expiresDate: T0 - 65 * DAY })));
+    expect(response.status).toBe(200);
+    expect(await stateOf(w)).toBe('expired');
+    expect(w.subscription()?.expires_at).toBe(new Date(T0 - 65 * DAY).toISOString());
+  });
+
+  it('repeats the write when a refund lands between its read and its write, and ends expired', async () => {
+    const w = world();
+    await subscribe(w, { signedDate: T0 - 3 * HOUR, expiresDate: T0 + 300 * DAY });
+    w.table.beforeTransaction = () => {
+      const profile = w.table.get(`USER#${ALICE_SUB}`, 'PROFILE') ?? {};
+      // An in-between signedDate: later than the stored one, earlier than the post.
+      w.table.put({ ...profile, subscription: { ...(profile.subscription as Record<string, unknown>), signed_date: T0 - 2 * HOUR, revoked_at: new Date(T0 - 2 * HOUR).toISOString() } });
+    };
+    expect((await w.post(jws(w.chain, tx({ signedDate: T0 - HOUR, expiresDate: T0 - 65 * DAY })))).status).toBe(200);
+    expect(await stateOf(w)).toBe('expired');
+    expect(w.table.transactions).toHaveLength(3);
+  });
+
   it('does not carry an expiry over from another original transaction', async () => {
     const w = world();
     await subscribe(w, { signedDate: T0 - 3 * HOUR, expiresDate: T0 + 90 * DAY });

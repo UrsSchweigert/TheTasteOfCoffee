@@ -58,7 +58,7 @@ const ProfileBookkeeping = z.object({
   pk: z.string(),
   sk: z.string(),
   subscription: z
-    .object({ original_transaction_id: z.string().optional(), signed_date: z.number().int().optional(), expires_at: TimestampSchema.optional() })
+    .object({ original_transaction_id: z.string().optional(), signed_date: z.number().int().optional(), expires_at: TimestampSchema.optional(), revoked_at: TimestampSchema.optional() })
     .optional(),
 });
 const OwnerItem = z.object({ pk: z.string(), sk: z.string(), sub: z.string() });
@@ -128,7 +128,7 @@ export class SubscriptionRepository {
     // The app re-posts the transaction as StoreKit has it, without the billing grace period a notification stored:
     // for the same original transaction the later expiry stays (a revocation is the exception: it is applied as is).
     const current = profile.subscription;
-    if (write.revokedAt === undefined && current?.original_transaction_id === write.originalTransactionId && current.expires_at !== undefined) {
+    if (write.revokedAt === undefined && current?.revoked_at === undefined && current?.original_transaction_id === write.originalTransactionId && current.expires_at !== undefined) {
       if (Date.parse(current.expires_at) > Date.parse(write.subscription.expires_at)) {
         write = { ...write, subscription: { ...write.subscription, expires_at: current.expires_at } };
       }
@@ -151,9 +151,11 @@ export class SubscriptionRepository {
           TableName: this.#table,
           Key: profileKey(user),
           UpdateExpression: 'SET #subscription = :subscription',
-          ConditionExpression: 'attribute_exists(pk) AND (attribute_not_exists(#subscription.#signed) OR #subscription.#signed < :signed)',
+          // The write rests on what was read (the kept expiry, the revocation): it commits only if the stored
+          // signed_date is still the one read, so a notification in between makes it conflict and the call is repeated.
+          ConditionExpression: stored === undefined ? 'attribute_exists(pk) AND attribute_not_exists(#subscription.#signed)' : 'attribute_exists(pk) AND #subscription.#signed = :read',
           ExpressionAttributeNames: { '#subscription': 'subscription', '#signed': 'signed_date' },
-          ExpressionAttributeValues: { ':subscription': storedSubscription(write), ':signed': write.signedDate },
+          ExpressionAttributeValues: { ':subscription': storedSubscription(write), ...(stored === undefined ? {} : { ':read': stored }) },
         },
       },
     ];
