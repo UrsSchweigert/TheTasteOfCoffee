@@ -71,6 +71,9 @@ export const STRICT_FILES = new Map([
   // M1-T7: the two deploy jobs assume the deploy role through GitHub OIDC, each in its
   // own environment (dev, prod). The gate job grants only read scopes.
   ['deploy.yml', { jobWrites: { 'deploy-dev': ['id-token'], 'deploy-prod': ['id-token'] } }],
+  // M2-T93: opens, updates and closes the one "ios-newest failed" issue with the run's GITHUB_TOKEN
+  // (gh CLI, no checkout, no third-party action). ci.yml may not grant job permissions, so it lives here.
+  ['ios-newest-report.yml', { jobWrites: { report: ['issues'] } }],
 ]);
 
 function loadYaml() {
