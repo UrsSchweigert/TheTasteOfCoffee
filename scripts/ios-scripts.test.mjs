@@ -686,14 +686,17 @@ test('generate-ios-api: the committed API.swift matches contracts/openapi.yaml',
 test('generate-ios-api: every user-facing route is covered, the health route is not', () => {
   const { doc, api } = realApi();
   const all = Object.values(doc.paths).flatMap((item) => Object.values(item).map((op) => op.operationId));
-  assert.deepEqual(api.operations.map((o) => o.operationId), all.filter((id) => id !== 'getHealth'));
-  assert.deepEqual(Object.keys(EXCLUDED_OPERATIONS), ['getHealth']);
+  assert.deepEqual(api.operations.map((o) => o.operationId), all.filter((id) => id !== 'getHealth' && id !== 'postAppleNotification'));
+  assert.deepEqual(Object.keys(EXCLUDED_OPERATIONS), ['getHealth', 'postAppleNotification']);
   const structs = api.structs.map((s) => s.name).sort();
   assert.deepEqual(structs, [
-    'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'Consent', 'Intensities',
-    'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'OpenFoodFactsProduct', 'Profile', 'Rating',
-    'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput', 'ShelfEntryPage',
+    'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'Consent',
+    'Entitlement', 'Intensities', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'OpenFoodFactsProduct',
+    'Profile', 'ProfileInput', 'Rating', 'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
+    'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest',
   ]);
+  // The four protocol lists of the paid tier (x-api-enum), and no other enum.
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
@@ -709,6 +712,8 @@ test('generate-ios-api: the real contract maps vocabulary, dose, dates and water
   const allowed = new Set([
     ...api.operations.map((o) => o.operationId),
     ...api.operations.map((o) => o.method.toUpperCase()),
+    // The protocol lists of the paid tier (x-api-enum, ADR 0046): not coffee vocabulary, defined once in the contract.
+    ...api.apiEnums.flatMap((e) => e.ids),
     ...Object.values(api.structs).flatMap((s) => s.fields.flatMap((f) => (f.group ? f.members.map((m) => m.json) : [f.json]))),
   ]);
   const rawCases = [...swift.matchAll(/^\s*case \S+ = "([^"]*)"$/gm)].map((m) => m[1]);

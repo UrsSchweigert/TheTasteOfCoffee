@@ -32,18 +32,27 @@ interface ContractOperation {
 }
 
 /** Every operation of contracts/openapi.yaml: `METHOD /path`, and whether it has `security: []`. */
+/**
+ * Contract-first operations that no handler serves yet (CLAUDE.md): the routes join API_ROUTES
+ * (and the notification route joins UNAUTHENTICATED_ROUTES) in the backend and infra tasks that
+ * implement them, M4-T10 (backend) and M4-T17 (infra). Until then API Gateway has no route for them.
+ */
+const CONTRACT_ONLY = ['POST /subscription/transactions', 'POST /apple/notifications'];
+
 function contractOperations(): ContractOperation[] {
   const file = fileURLToPath(new URL('../../contracts/openapi.yaml', import.meta.url));
   const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, { security?: unknown[] }>> };
   const methods = ['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace'];
-  return Object.entries(doc.paths).flatMap(([path, item]) =>
-    Object.entries(item)
-      .filter(([method]) => methods.includes(method))
-      .map(([method, op]) => ({
-        key: `${method.toUpperCase()} ${path}`,
-        unauthenticated: Array.isArray(op.security) && op.security.length === 0,
-      })),
-  );
+  return Object.entries(doc.paths)
+    .flatMap(([path, item]) =>
+      Object.entries(item)
+        .filter(([method]) => methods.includes(method))
+        .map(([method, op]) => ({
+          key: `${method.toUpperCase()} ${path}`,
+          unauthenticated: Array.isArray(op.security) && op.security.length === 0,
+        })),
+    )
+    .filter((o) => !CONTRACT_ONLY.includes(o.key));
 }
 
 function templateOf(stage: StageName): Template {

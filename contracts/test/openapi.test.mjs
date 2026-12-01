@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FREE_TEXT_MAX_LENGTH,
+  API_ENUMS,
+  SIGNED_STRING_SCHEMAS,
   UNAUTHENTICATED_ROUTES,
   buildVocabularyContext,
   CSV_EXPORT,
@@ -64,7 +66,7 @@ test('openapi.yaml: all checks together, as the CLI runs them', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
 });
 
-test('openapi.yaml defines the routes of tasks M0-T2, M1-T8 and M1-T4d, all behind the bearer token but GET /health', () => {
+test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d and M4-T2, all behind the bearer token but GET /health and POST /apple/notifications', () => {
   const expected = [
     'GET /barcodes/{barcode}', 'GET /barcodes/{barcode}/open_food_facts',
     'GET /health',
@@ -77,6 +79,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8 and M1-T4d, all behi
     'GET /profile', 'PUT /profile',
     'GET /export',
     'DELETE /account',
+    'POST /subscription/transactions', 'POST /apple/notifications',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -84,11 +87,11 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8 and M1-T4d, all behi
   assert.deepEqual(doc.security, [{ bearerAuth: [] }]);
   for (const [route, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
-      if (route === '/health' && method === 'get') assert.deepEqual(op.security, []);
+      if ((route === '/health' && method === 'get') || (route === '/apple/notifications' && method === 'post')) assert.deepEqual(op.security, []);
       else assert.equal(op.security, undefined, `${op.operationId} overrides security`);
     }
   }
-  assert.deepEqual(UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`), ['GET /health']);
+  assert.deepEqual(UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`), ['GET /health', 'POST /apple/notifications']);
 });
 
 test('openapi.yaml: GET /health takes no input and returns only {"status":"ok"} (ADR 0007)', () => {
@@ -946,6 +949,144 @@ test('health exception fails: HealthStatus grows a property, loses required or a
   }));
   assert.deepEqual(post, ['POST /health: /health has GET only (docs/decisions/0007-unauthenticated-health-route.md)']);
   assert.deepEqual(checkStructure(doc), []);
+});
+
+// ---- The paid tier: entitlement and subscription routes (M4-T2, ADR 0046) ----
+
+const responseCodes = (route, method) => Object.keys(doc.paths[route][method].responses).sort();
+
+test('Profile gains a read-only entitlement; the PUT /profile request schema has none (invariant 3)', () => {
+  const s = schemas(doc);
+  assert.deepEqual(Object.keys(s.Profile.properties), ['locale', 'consent', 'entitlement']);
+  assert.deepEqual(s.Profile.required, ['locale', 'consent']);
+  assert.deepEqual(Object.keys(s.ProfileInput.properties), ['locale', 'consent']);
+  assert.equal(s.ProfileInput.additionalProperties, false);
+  assert.equal(doc.paths['/profile'].put.requestBody.content['application/json'].schema.$ref, '#/components/schemas/ProfileInput');
+  assert.equal(doc.paths['/profile'].put.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Profile');
+  assert.equal(doc.paths['/profile'].get.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Profile');
+  // No schema reachable from a request body of any route has a property called entitlement.
+  const ajv = compileComponentSchemas(doc);
+  const body = { locale: 'de', consent: { contribute_to_aggregates: true } };
+  assert.deepEqual(ajv('ProfileInput', body), []);
+  assert.notDeepEqual(ajv('ProfileInput', { ...body, entitlement: { state: 'subscribed' } }), []);
+  assert.deepEqual(ajv('Profile', { ...body, entitlement: { state: 'subscribed' } }), []);
+  // The CSV export lists the profile by ProfileInput: the entitlement is derived, not exported.
+  assert.equal(CSV_EXPORT.itemTypes.profile.schema, 'ProfileInput');
+});
+
+test('Entitlement: state is one of trial, subscribed, expired, free; the two dates are date format and optional', () => {
+  const e = schemas(doc).Entitlement;
+  assert.deepEqual(e.required, ['state']);
+  assert.deepEqual(schemas(doc).EntitlementState.enum, ['trial', 'subscribed', 'expired', 'free']);
+  assert.deepEqual(schemas(doc).EntitlementState.enum, API_ENUMS.entitlement_state);
+  assert.equal(e.properties.trial_ends_on.$ref, '#/components/schemas/CalendarDate');
+  assert.equal(e.properties.expires_on.$ref, '#/components/schemas/CalendarDate');
+  assert.equal(schemas(doc).CalendarDate.format, 'date');
+  const ajv = compileComponentSchemas(doc);
+  assert.deepEqual(ajv('Entitlement', { state: 'free' }), []);
+  assert.deepEqual(ajv('Entitlement', { state: 'trial', trial_ends_on: '2026-12-31' }), []);
+  assert.notDeepEqual(ajv('Entitlement', { state: 'gold' }), []);
+  assert.notDeepEqual(ajv('Entitlement', { state: 'free', extra: 1 }), []);
+  assert.notDeepEqual(ajv('Entitlement', {}), []);
+});
+
+test('subscription record lists: products, sources and environments are closed lists of the protocol (x-api-enum)', () => {
+  const s = schemas(doc);
+  assert.deepEqual(s.SubscriptionProduct.enum, API_ENUMS.subscription_product);
+  assert.deepEqual(s.SubscriptionSource.enum, ['apple_transaction']);
+  assert.deepEqual(s.SubscriptionEnvironment.enum, ['sandbox', 'production']);
+  assert.deepEqual(s.Subscription.required, ['product_id', 'expires_at', 'source', 'environment']);
+  assert.equal(s.Subscription.properties.expires_at.$ref, '#/components/schemas/Timestamp');
+  for (const ids of Object.values(API_ENUMS)) {
+    for (const id of ids) assert.match(id, /^[a-z][a-z0-9_]*$/);
+  }
+});
+
+test('POST /subscription/transactions: authenticated, one signed string in, the entitlement out, 409 for an owned transaction', () => {
+  const op = doc.paths['/subscription/transactions'].post;
+  assert.deepEqual(Object.keys(doc.paths['/subscription/transactions']), ['post']);
+  assert.equal(op.security, undefined);
+  assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/SubscriptionTransactionRequest');
+  assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Entitlement');
+  assert.deepEqual(responseCodes('/subscription/transactions', 'post'), ['200', '400', '401', '409', '429']);
+  const request = schemas(doc).SubscriptionTransactionRequest;
+  assert.deepEqual(Object.keys(request.properties), ['signed_transaction']);
+  assert.equal(request.additionalProperties, false);
+});
+
+test('POST /apple/notifications: no token, one signed string in, 200 with an empty body, 400 on a bad signature', () => {
+  const op = doc.paths['/apple/notifications'].post;
+  assert.deepEqual(Object.keys(doc.paths['/apple/notifications']), ['post']);
+  assert.deepEqual(op.security, []);
+  assert.equal(op.parameters, undefined);
+  assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/AppleNotificationRequest');
+  assert.equal(op.responses['200'].content, undefined);
+  assert.deepEqual(responseCodes('/apple/notifications', 'post'), ['200', '400', '429']);
+  assert.equal(op.responses['401'], undefined);
+  const request = schemas(doc).AppleNotificationRequest;
+  assert.deepEqual(Object.keys(request.properties), ['signedPayload']);
+  assert.deepEqual(request.required, ['signedPayload']);
+  assert.equal(request.additionalProperties, false);
+  // Neither 400 describes the input as echoed.
+  for (const route of ['/apple/notifications', '/subscription/transactions']) {
+    assert.match(doc.paths[route].post.responses['400'].description, /never echoes the input/);
+  }
+});
+
+test('the signed strings are bounded by pattern and length, and are the only new string fields without a vocabulary list', () => {
+  assert.deepEqual(SIGNED_STRING_SCHEMAS, ['SignedTransaction', 'SignedNotification']);
+  const s = schemas(doc);
+  const jws = (max) => `^[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9_-]{1,${max}}\\.[A-Za-z0-9_-]{1,${max}}$`;
+  for (const name of SIGNED_STRING_SCHEMAS) {
+    assert.deepEqual(Object.keys(s[name]).sort(), ['description', 'maxLength', 'pattern', 'type']);
+    assert.equal(s[name].type, 'string');
+    assert.equal(s[name].pattern, jws(s[name].maxLength));
+  }
+  assert.equal(s.SignedTransaction.maxLength, 16384);
+  assert.equal(s.SignedNotification.maxLength, 32768);
+  // A compact JWS passes, anything else fails.
+  const ajv = compileComponentSchemas(doc);
+  const part = 'eyJhbGciOiJFUzI1NiJ9';
+  assert.deepEqual(ajv('SignedTransaction', `${part}.${part}.${part}`), []);
+  for (const bad of ['', 'a.b', 'a.b.c.d', 'a b.c.d', 'a..c', '<script>.a.b', `${'a'.repeat(16385)}.b.c`]) {
+    assert.notDeepEqual(ajv('SignedTransaction', bad), [], JSON.stringify(bad.slice(0, 20)));
+  }
+  assert.notDeepEqual(ajv('SignedNotification', `${'a'.repeat(32769)}.b.c`), []);
+  // Every other string of the document that is new in this task is an enum, a date or an id: the
+  // free-text lint passes with no new exception, and no string schema other than these two is a JWS.
+  assert.deepEqual(lintSchemas(doc), []);
+  const jwsLike = Object.entries(s).filter(([, v]) => typeof v.pattern === 'string' && v.pattern.includes('\\.')).map(([k]) => k);
+  assert.deepEqual(jwsLike.sort(), [...SIGNED_STRING_SCHEMAS].sort());
+});
+
+test('notification exception fails: a token-less route, body or answer that is not the documented one', () => {
+  const notify = '/apple/notifications';
+  assertProblem(checkStructure(broken((d) => { delete d.paths[notify].post.security; })), 'POST /apple/notifications: must declare security: []');
+  assertProblem(checkStructure(broken((d) => { delete d.paths[notify]; })), 'POST /apple/notifications: missing');
+  assertProblem(checkStructure(broken((d) => { d.paths[notify].put = { ...clone(d.paths[notify].post), operationId: 'putAppleNotification' }; })), 'PUT /apple/notifications: /apple/notifications has POST only');
+  assertProblem(checkStructure(broken((d) => { d.paths[notify].post.responses['200'].content = { 'application/json': { schema: { $ref: '#/components/schemas/Entitlement' } } }; })), 'POST /apple/notifications: 200 must have an empty body');
+  assertProblem(checkStructure(broken((d) => { d.paths[notify].post.responses['404'] = { description: 'x' }; })), 'POST /apple/notifications: the unauthenticated route returns 200, 400 and 429 only');
+  assertProblem(checkStructure(broken((d) => { d.paths[notify].post.parameters = [{ $ref: '#/components/parameters/CursorQuery' }]; })), 'takes no parameters');
+  assertProblem(checkStructure(broken((d) => { d.paths[notify].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/Profile' }; })), 'POST /apple/notifications: the request body must be application/json with $ref #/components/schemas/AppleNotificationRequest');
+  assertProblem(checkStructure(broken((d) => { d.paths['/subscription/transactions'].post.security = []; })), 'POST /subscription/transactions: overrides security');
+  assertProblem(checkStructure(broken((d) => { d.paths['/subscription/transactions'].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/AppleNotificationRequest' }; })), 'AppleNotificationRequest is the body of POST /apple/notifications and may not be used anywhere else');
+  // The body schema cannot grow a field, loosen its string or change its bounds.
+  assertProblem(checkStructure(broken((d) => { schemas(d).AppleNotificationRequest.properties.note = { $ref: '#/components/schemas/CalendarDate' }; })), 'must have exactly one property, signedPayload');
+  assertProblem(checkStructure(broken((d) => { delete schemas(d).AppleNotificationRequest.additionalProperties; })), 'AppleNotificationRequest: must be an object');
+  assertProblem(checkStructure(broken((d) => { schemas(d).SignedNotification.maxLength = 1000000; })), 'maxLength must be an integer from 1 to');
+  assertProblem(checkStructure(broken((d) => { schemas(d).SignedNotification.pattern = '^[A-Za-z0-9_.-]{1,32768}$'; })), 'pattern must be the compact JWS form');
+  assertProblem(checkStructure(broken((d) => { schemas(d).SignedNotification.enum = ['x']; })), 'must be a string with exactly pattern and maxLength');
+  assertProblem(lintSchemas(broken((d) => { delete schemas(d).SignedNotification.pattern; })), 'string without enum, pattern or format');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).SignedTransaction.pattern = '^[A-Za-z0-9_.-]+$'; })), 'unbounded quantifier');
+});
+
+test('x-api-enum fails: a changed list, an unknown list, a missing tag, a list no schema uses', () => {
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).EntitlementState.enum = ['trial', 'subscribed', 'expired', 'free', 'gold']; }), context), 'enum differs from x-api-enum entitlement_state');
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).EntitlementState['x-api-enum'] = 'colours'; }), context), 'x-api-enum "colours" is not one of');
+  assertProblem(checkVocabularyBindings(broken((d) => { delete schemas(d).SubscriptionSource['x-api-enum']; }), context), 'enum without x-vocabulary');
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).Locale['x-api-enum'] = 'entitlement_state'; schemas(d).Locale['x-i18n-languages'] = true; }), context), 'together with x-i18n-languages');
+  assertProblem(checkVocabularyBindings(broken((d) => { delete schemas(d).SubscriptionEnvironment; delete schemas(d).Subscription.properties.environment; schemas(d).Subscription.required = ['product_id', 'expires_at', 'source']; }), context), 'x-api-enum list subscription_environment is not used by any schema');
+  assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).Id['x-api-enum'] = 'subscription_source'; }), context), 'without enum');
 });
 
 // ---- Raw response bodies: CSV export and catalogue images (ADR 0011) ----

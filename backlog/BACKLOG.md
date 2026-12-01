@@ -2028,7 +2028,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No code, no contract change in this task.
 
 ### M4-T2 Contract: entitlement and subscription routes
-- status: todo
+- status: needs-mac-verification (2026-12-01: contract 0.10.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
 - owner: contract-keeper
 - depends: M4-T1
 - implements: ADR 0046 (T1); docs/05-system-design.md, Subscriptions
@@ -2038,6 +2038,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The API lint passes with no new exception: the signed strings are bounded by pattern and length, not free text; a test lists them as the only new string fields.
   - Backend and Swift types regenerate; `npm run check:generated` and the iOS generator check pass; `scripts/check-no-free-text.sh` passes.
   - Stands alone (contract).
+  - Note (2026-12-01): added the 409 for an original transaction owned by another account on `POST /subscription/transactions` (ADR 0046 point 7; the bullets above omit it). Other points the bullets did not say: `PUT /profile` takes the new `ProfileInput` and `Profile` carries the optional `entitlement` (also with `subscription`: product, expiry, source, environment); the closed lists are `x-api-enum` lists in `contracts/lib/openapi.mjs`, not a vocabulary version (ADR 0049); the lint gained the notification route as a second unauthenticated route (ADR 0049), so "no new exception" holds only for free text; the routes are contract only until M4-T10 and M4-T17.
 
 ### M4-T3 Contract: community and Explore read routes
 - status: todo

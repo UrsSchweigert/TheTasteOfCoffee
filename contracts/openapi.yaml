@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.9.0
+  version: 0.10.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -16,8 +16,9 @@ info:
     the presigned form fields are server-generated, pattern-constrained
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
-    token except GET /health (ADR 0007). Paid and aggregate routes are not
-    part of this document yet. Rules for this file, including the x-vocabulary
+    token except GET /health (ADR 0007) and POST /apple/notifications (ADR
+    0046). The entitlement and subscription routes are in (M4-T2); the
+    other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
 security:
@@ -594,12 +595,16 @@ paths:
     put:
       operationId: putProfile
       summary: Create or replace the caller's consent and locale.
+      description: >-
+        The body is ProfileInput, which has no entitlement field: a client
+        cannot set its entitlement (invariant 3, ADR 0046). A body with an
+        entitlement is 400. The response carries the computed entitlement.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Profile'
+              $ref: '#/components/schemas/ProfileInput'
       responses:
         '200':
           description: The stored profile.
@@ -611,6 +616,72 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /subscription/transactions:
+    post:
+      operationId: postSubscriptionTransaction
+      summary: Send a signed App Store transaction and get the new entitlement.
+      description: >-
+        The app posts the signed transaction (the JWS string StoreKit 2 gives
+        it) after a purchase, at launch and when a transaction update arrives
+        (ADR 0046 point 7). The server verifies the certificate chain and the
+        signature, then writes the subscription record of the caller (the
+        user is the token's subject). The first account to post an original
+        transaction owns it. The response is the entitlement the server now
+        computes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionTransactionRequest'
+      responses:
+        '200':
+          description: The entitlement after applying the transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entitlement'
+        '400':
+          description: >-
+            The signature, the certificate chain or the payload is not valid,
+            or the transaction is not for this app, this environment or a
+            known product. The response never echoes the input.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The original transaction is already owned by another account. Nothing changed (ADR 0046).
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /apple/notifications:
+    post:
+      operationId: postAppleNotification
+      summary: App Store Server Notification version 2. Needs no token; Apple's signature is the check (ADR 0046).
+      description: >-
+        Called by Apple, not by the app. Unauthenticated like GET /health, so
+        the one check is the signature: the payload is accepted only if its
+        certificate chain leads to Apple's root and the signature verifies,
+        before any table access. A verified payload is answered 200 with an
+        empty body, including one that is ignored (another environment, an
+        unknown account, a type without a transaction change), so Apple does
+        not retry it. A bad signature is 400 and the response never echoes the
+        input. The lint allows exactly this operation, besides GET /health,
+        without the token (contracts/README.md, Exceptions).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleNotificationRequest'
+      responses:
+        '200':
+          description: The payload was verified. Empty body.
+        '400':
+          description: The signature, the certificate chain or the payload is not valid. The response never echoes the input.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1661,8 +1732,11 @@ components:
             (M3) counts only brews written while this was true.
           type: boolean
 
-    Profile:
-      description: Consent and locale. Entitlement is added with the paid tier (M4).
+    ProfileInput:
+      description: >-
+        What a client may write to its profile: consent and locale. It has no
+        entitlement field, so a client cannot set one (ADR 0046). Also the
+        columns of the profile in the CSV export.
       type: object
       additionalProperties: false
       required: [locale, consent]
@@ -1671,3 +1745,132 @@ components:
           $ref: '#/components/schemas/Locale'
         consent:
           $ref: '#/components/schemas/Consent'
+
+    Profile:
+      description: >-
+        The stored profile as the server returns it: ProfileInput plus the
+        read-only entitlement. The server computes the entitlement on every
+        read from its own clock and the subscription record (ADR 0046); no
+        request writes it. Optional while the backend that computes it is
+        built (M4); the app treats an absent entitlement as free.
+      type: object
+      additionalProperties: false
+      required: [locale, consent]
+      properties:
+        locale:
+          $ref: '#/components/schemas/Locale'
+        consent:
+          $ref: '#/components/schemas/Consent'
+        entitlement:
+          $ref: '#/components/schemas/Entitlement'
+
+    # ---- Paid tier: entitlement and subscription (ADR 0046) ----
+
+    EntitlementState:
+      description: >-
+        trial: not subscribed and inside the 30 days after the profile was
+        first written. subscribed: a verified subscription that has not
+        expired or been revoked. expired: not subscribed, not in trial, and a
+        subscription record exists. free: everything else. Paid access is trial
+        or subscribed.
+      type: string
+      enum: [trial, subscribed, expired, free]
+      x-api-enum: entitlement_state
+
+    SubscriptionProduct:
+      description: >-
+        The auto-renewing products of the one subscription group. Placeholder
+        ids until the owner creates the products in App Store Connect (M4-T30),
+        which may add or rename ids in the next contract version.
+      type: string
+      enum: [explore_annual, explore_monthly]
+      x-api-enum: subscription_product
+
+    SubscriptionSource:
+      description: Where the subscription record came from. Only a verified Apple transaction at launch.
+      type: string
+      enum: [apple_transaction]
+      x-api-enum: subscription_source
+
+    SubscriptionEnvironment:
+      description: The App Store environment of the transaction. The two are never merged (ADR 0046).
+      type: string
+      enum: [sandbox, production]
+      x-api-enum: subscription_environment
+
+    Subscription:
+      description: The caller's subscription record, as far as the app needs it.
+      type: object
+      additionalProperties: false
+      required: [product_id, expires_at, source, environment]
+      properties:
+        product_id:
+          $ref: '#/components/schemas/SubscriptionProduct'
+        expires_at:
+          description: The effective expiry, including a billing grace period.
+          $ref: '#/components/schemas/Timestamp'
+        source:
+          $ref: '#/components/schemas/SubscriptionSource'
+        environment:
+          $ref: '#/components/schemas/SubscriptionEnvironment'
+
+    Entitlement:
+      description: >-
+        What the caller may use, computed by the server. trial_ends_on is the
+        last day of the trial (UTC date); the server returns it for trial and
+        may return it afterwards. expires_on is the UTC date of the effective
+        expiry of the subscription record, when there is one.
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/EntitlementState'
+        trial_ends_on:
+          $ref: '#/components/schemas/CalendarDate'
+        expires_on:
+          $ref: '#/components/schemas/CalendarDate'
+        subscription:
+          $ref: '#/components/schemas/Subscription'
+
+    SubscriptionTransactionRequest:
+      description: Body of POST /subscription/transactions.
+      type: object
+      additionalProperties: false
+      required: [signed_transaction]
+      properties:
+        signed_transaction:
+          $ref: '#/components/schemas/SignedTransaction'
+
+    AppleNotificationRequest:
+      description: >-
+        Body of POST /apple/notifications, exactly as App Store Server
+        Notifications version 2 sends it: one property, named signedPayload by
+        Apple (the one camelCase name in this document, because Apple writes
+        the body, not us).
+      type: object
+      additionalProperties: false
+      required: [signedPayload]
+      properties:
+        signedPayload:
+          $ref: '#/components/schemas/SignedNotification'
+
+    SignedTransaction:
+      description: >-
+        A signed transaction in compact JWS form (three base64url parts
+        separated by dots), as StoreKit 2 gives it to the app. Not text a user
+        types: the app copies it unchanged and the server accepts it only if
+        Apple's signature verifies. Bounded by pattern and length.
+      type: string
+      maxLength: 16384
+      pattern: '^[A-Za-z0-9_-]{1,16384}\.[A-Za-z0-9_-]{1,16384}\.[A-Za-z0-9_-]{1,16384}$'
+
+    SignedNotification:
+      description: >-
+        The signedPayload of an App Store Server Notification version 2, in
+        compact JWS form. It holds the signed transaction and renewal info
+        inside, so it is longer than SignedTransaction. Accepted only if
+        Apple's signature verifies. Bounded by pattern and length.
+      type: string
+      maxLength: 32768
+      pattern: '^[A-Za-z0-9_-]{1,32768}\.[A-Za-z0-9_-]{1,32768}\.[A-Za-z0-9_-]{1,32768}$'

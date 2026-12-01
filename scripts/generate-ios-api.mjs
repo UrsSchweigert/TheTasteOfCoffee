@@ -31,7 +31,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadOpenApi, resolveRef } from '../contracts/lib/openapi.mjs';
+import { API_ENUMS, loadOpenApi, resolveRef } from '../contracts/lib/openapi.mjs';
 import { loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import {
   describeVocabulary,
@@ -53,6 +53,7 @@ export const GENERATED_FILE = join(root, 'ios', 'Cupmark', 'Generated', 'API.swi
  */
 export const EXCLUDED_OPERATIONS = {
   getHealth: 'the deploy smoke test calls it (ADR 0007); the app does not',
+  postAppleNotification: 'Apple calls it, not the app (ADR 0046)',
 };
 
 /**
@@ -88,7 +89,7 @@ const CONSTRAINT_KEYWORDS = new Set([
 /** Keywords the generator maps to Swift. */
 const MAPPED_KEYWORDS = new Set([
   '$ref', 'type', 'enum', 'format', 'properties', 'required', 'additionalProperties', 'items', 'not',
-  'x-vocabulary', 'x-vocabulary-scale', 'x-vocabulary-keys', 'x-i18n-languages',
+  'x-vocabulary', 'x-vocabulary-scale', 'x-vocabulary-keys', 'x-i18n-languages', 'x-api-enum',
 ]);
 
 /** Type names the generated file declares inside `enum API` itself. */
@@ -252,6 +253,12 @@ function classifyComponents(doc, names, lists) {
     } else if (schema.enum !== undefined) {
       if (schema['x-i18n-languages'] === true) {
         kinds.set(name, { kind: 'language', swift: 'VocabularyLanguage' });
+      } else if (typeof schema['x-api-enum'] === 'string') {
+        const name1 = schema['x-api-enum'];
+        const ids = Object.hasOwn(API_ENUMS, name1) ? API_ENUMS[name1] : undefined;
+        if (ids === undefined) throw new Error(`${where}: x-api-enum ${name1} is not a list of contracts/lib/openapi.mjs`);
+        if (JSON.stringify(schema.enum) !== JSON.stringify(ids)) throw new Error(`${where}: enum differs from x-api-enum ${name1}`);
+        kinds.set(name, { kind: 'apiEnum', swift: `API.${name}`, ids });
       } else if (typeof schema['x-vocabulary'] === 'string') {
         const namespace = schema['x-vocabulary'];
         const list = lists.get(namespace);
@@ -429,8 +436,11 @@ export function describeApi(doc, vocabularyFiles, { excluded = EXCLUDED_OPERATIO
   const aliases = names
     .filter((n) => kinds.get(n).kind === 'alias')
     .map((n) => ({ name: n, base: kinds.get(n).base, schema: doc.components.schemas[n] }));
+  const apiEnums = names
+    .filter((n) => kinds.get(n).kind === 'apiEnum')
+    .map((n) => ({ name: n, ids: kinds.get(n).ids, description: doc.components.schemas[n].description ?? '' }));
   const usesLanguage = names.some((n) => kinds.get(n).kind === 'language');
-  return { operations, names, kinds, structs, aliases, usesLanguage };
+  return { operations, names, kinds, structs, aliases, apiEnums, usesLanguage };
 }
 
 function aliasDoc(alias) {
@@ -925,6 +935,18 @@ export function generateSwift({ doc, vocabularyVersion, vocabularyFiles, options
     line('');
     for (const l of docLines(aliasDoc(alias), '    ')) line(l);
     line(`    typealias ${alias.name} = ${alias.base}`);
+  }
+
+  if (api.apiEnums.length > 0) {
+    line('');
+    line('    // MARK: - Protocol lists');
+    for (const e of api.apiEnums) {
+      line('');
+      for (const l of docLines(e.description === '' ? `\`${e.name}\`.` : e.description, '    ')) line(l);
+      line(`    enum ${e.name}: String, Codable, Hashable, Sendable, CaseIterable {`);
+      for (const id of e.ids) line(`        case ${swiftMember(id)} = ${swiftString(id)}`);
+      line('    }');
+    }
   }
 
   line('');

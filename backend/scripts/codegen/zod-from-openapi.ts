@@ -24,7 +24,7 @@
 //   type object         z.strictObject (additionalProperties must be false);
 //                       properties, required, dependentRequired, not: { required }
 //   type array          items (one schema), minItems, maxItems, uniqueItems
-//   annotations         description, title, the x-vocabulary* tags and x-health-status
+//   annotations         description, title, the x-vocabulary* tags, x-api-enum and x-health-status
 //                       (checked by the contracts tests, nothing to enforce at runtime)
 // Everything else (allOf, oneOf, anyOf, const, default, exclusive bounds, ...) throws.
 
@@ -39,6 +39,13 @@ type JsonObject = Record<string, unknown>;
 
 const SCHEMAS_PREFIX = '#/components/schemas/';
 
+/**
+ * Property names that are not snake_case because someone else writes the body:
+ * `signedPayload`, the one property of an App Store Server Notification
+ * (POST /apple/notifications, ADR 0046). Nothing else may be camelCase.
+ */
+const EXTERNAL_PROPERTY_NAMES: ReadonlySet<string> = new Set(['signedPayload']);
+
 const ANNOTATIONS = new Set([
   'description',
   'title',
@@ -50,6 +57,7 @@ const ANNOTATIONS = new Set([
   'x-vocabulary-version',
   'x-i18n-languages',
   'x-health-status',
+  'x-api-enum',
 ]);
 
 /** The one source of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
@@ -261,7 +269,7 @@ class Emitter {
 
     const inner = `${indent}  `;
     const fields = names.map((name) => {
-      if (!PROPERTY_NAME.test(name)) fail(path, `property name "${name}" is not snake_case`);
+      if (!PROPERTY_NAME.test(name) && !EXTERNAL_PROPERTY_NAMES.has(name)) fail(path, `property name "${name}" is not snake_case`);
       const value = this.schema(`${path}.properties.${name}`, properties[name], inner);
       return `${inner}${name}: ${value}${required.has(name) ? '' : '.optional()'},`;
     });

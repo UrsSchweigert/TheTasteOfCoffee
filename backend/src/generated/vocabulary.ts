@@ -1857,7 +1857,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "contribute_to_aggregates": {}
     }
   },
-  "Profile": {
+  "ProfileInput": {
     "properties": {
       "locale": {
         "ref": "Locale"
@@ -1866,5 +1866,70 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "ref": "Consent"
       }
     }
-  }
+  },
+  "Profile": {
+    "properties": {
+      "locale": {
+        "ref": "Locale"
+      },
+      "consent": {
+        "ref": "Consent"
+      },
+      "entitlement": {
+        "ref": "Entitlement"
+      }
+    }
+  },
+  "EntitlementState": {},
+  "SubscriptionProduct": {},
+  "SubscriptionSource": {},
+  "SubscriptionEnvironment": {},
+  "Subscription": {
+    "properties": {
+      "product_id": {
+        "ref": "SubscriptionProduct"
+      },
+      "expires_at": {
+        "ref": "Timestamp"
+      },
+      "source": {
+        "ref": "SubscriptionSource"
+      },
+      "environment": {
+        "ref": "SubscriptionEnvironment"
+      }
+    }
+  },
+  "Entitlement": {
+    "properties": {
+      "state": {
+        "ref": "EntitlementState"
+      },
+      "trial_ends_on": {
+        "ref": "CalendarDate"
+      },
+      "expires_on": {
+        "ref": "CalendarDate"
+      },
+      "subscription": {
+        "ref": "Subscription"
+      }
+    }
+  },
+  "SubscriptionTransactionRequest": {
+    "properties": {
+      "signed_transaction": {
+        "ref": "SignedTransaction"
+      }
+    }
+  },
+  "AppleNotificationRequest": {
+    "properties": {
+      "signedPayload": {
+        "ref": "SignedNotification"
+      }
+    }
+  },
+  "SignedTransaction": {},
+  "SignedNotification": {}
 };
