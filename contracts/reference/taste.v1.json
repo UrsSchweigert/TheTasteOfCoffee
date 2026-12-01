@@ -1,0 +1,1922 @@
+{
+  "kind": "reference_taste",
+  "format_version": 1,
+  "vocabulary_version": 4,
+  "generated_from": {
+    "source_id": "cqi_cupping_2018_01",
+    "collected": "2018-01"
+  },
+  "limits": [
+    "specialty_graded_green_coffee",
+    "cupper_scores",
+    "not_home_drinker_ratings",
+    "no_roast_level"
+  ],
+  "score_scale": {
+    "minimum": 0,
+    "maximum": 10
+  },
+  "min_group_n": 15,
+  "group_levels": [
+    "species_origin_process",
+    "species_origin",
+    "species_process",
+    "species"
+  ],
+  "groups": [
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "brazil",
+      "process": "natural",
+      "n": 80,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "colombia",
+      "process": "natural",
+      "n": 27,
+      "criteria": {
+        "aroma": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "colombia",
+      "process": "washed",
+      "n": 121,
+      "criteria": {
+        "aroma": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "costa_rica",
+      "process": "washed",
+      "n": 45,
+      "criteria": {
+        "aroma": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "el_salvador",
+      "process": "washed",
+      "n": 15,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 6.9,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 9.3,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "ethiopia",
+      "process": "natural",
+      "n": 17,
+      "criteria": {
+        "aroma": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8.3
+        },
+        "flavour": {
+          "p10": 7.8,
+          "median": 8,
+          "p90": 8.6
+        },
+        "aftertaste": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8.3
+        },
+        "acidity": {
+          "p10": 7.6,
+          "median": 8,
+          "p90": 8.5
+        },
+        "body": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8.2
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.7,
+          "median": 7.9,
+          "p90": 8.3
+        },
+        "overall": {
+          "p10": 7.7,
+          "median": 8,
+          "p90": 8.5
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "guatemala",
+      "process": "washed",
+      "n": 160,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 9.9,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.4,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "hawaii",
+      "process": "natural",
+      "n": 40,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 6.9,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 8.6,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "honduras",
+      "process": "washed",
+      "n": 35,
+      "criteria": {
+        "aroma": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.6
+        },
+        "flavour": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.2,
+          "p90": 7.5
+        },
+        "acidity": {
+          "p10": 7,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "body": {
+          "p10": 7,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 8.8,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "overall": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.6
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "kenya",
+      "process": "washed",
+      "n": 22,
+      "criteria": {
+        "aroma": {
+          "p10": 7.4,
+          "median": 7.8,
+          "p90": 8.1
+        },
+        "flavour": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "acidity": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8.1
+        },
+        "body": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.7,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8.1
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "mexico",
+      "process": "natural",
+      "n": 17,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.6
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "mexico",
+      "process": "washed",
+      "n": 198,
+      "criteria": {
+        "aroma": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 6.9,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.6
+        },
+        "acidity": {
+          "p10": 7.1,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 6.9,
+          "median": 7.3,
+          "p90": 7.6
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.7
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "taiwan",
+      "process": "washed",
+      "n": 37,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.1,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 6.9,
+          "median": 7.3,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "tanzania",
+      "process": "washed",
+      "n": 37,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.4,
+          "p90": 7.6
+        },
+        "overall": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.7
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "thailand",
+      "process": "washed",
+      "n": 18,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.4,
+          "median": 7.5,
+          "p90": 8
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 9.8,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin_process",
+      "species": "arabica",
+      "origin": "uganda",
+      "process": "washed",
+      "n": 18,
+      "criteria": {
+        "aroma": {
+          "p10": 7.6,
+          "median": 7.9,
+          "p90": 8.3
+        },
+        "flavour": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 8
+        },
+        "body": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "brazil",
+      "n": 132,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 8
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "china",
+      "n": 16,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.7,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 9.7,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "colombia",
+      "n": 183,
+      "criteria": {
+        "aroma": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "costa_rica",
+      "n": 51,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 8
+        },
+        "flavour": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "el_salvador",
+      "n": 21,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 8
+        },
+        "acidity": {
+          "p10": 7.1,
+          "median": 7.7,
+          "p90": 8.1
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 9.3,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8.2
+        },
+        "overall": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "ethiopia",
+      "n": 44,
+      "criteria": {
+        "aroma": {
+          "p10": 7.4,
+          "median": 7.8,
+          "p90": 8.4
+        },
+        "flavour": {
+          "p10": 7.7,
+          "median": 8,
+          "p90": 8.6
+        },
+        "aftertaste": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8.5
+        },
+        "acidity": {
+          "p10": 7.6,
+          "median": 8,
+          "p90": 8.5
+        },
+        "body": {
+          "p10": 7.5,
+          "median": 7.9,
+          "p90": 8.4
+        },
+        "sweetness": {
+          "p10": 9.3,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.7,
+          "median": 7.9,
+          "p90": 8.4
+        },
+        "overall": {
+          "p10": 7.6,
+          "median": 8,
+          "p90": 8.6
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "guatemala",
+      "n": 180,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 8
+        },
+        "body": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.4,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "hawaii",
+      "n": 73,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 9.3,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.7,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.1,
+          "median": 7.6,
+          "p90": 8.1
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "honduras",
+      "n": 52,
+      "criteria": {
+        "aroma": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "flavour": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.2,
+          "p90": 7.7
+        },
+        "acidity": {
+          "p10": 7,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "body": {
+          "p10": 7,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 6.9,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "overall": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.7
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "indonesia",
+      "n": 20,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "kenya",
+      "n": 25,
+      "criteria": {
+        "aroma": {
+          "p10": 7.4,
+          "median": 7.8,
+          "p90": 8.1
+        },
+        "flavour": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "acidity": {
+          "p10": 7.6,
+          "median": 7.8,
+          "p90": 8.1
+        },
+        "body": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.7,
+          "median": 7.8,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "mexico",
+      "n": 236,
+      "criteria": {
+        "aroma": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 6.9,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.6
+        },
+        "acidity": {
+          "p10": 7.1,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 6.9,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "nicaragua",
+      "n": 26,
+      "criteria": {
+        "aroma": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.7
+        },
+        "flavour": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.9,
+          "median": 7.2,
+          "p90": 7.7
+        },
+        "acidity": {
+          "p10": 6.9,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 6.8,
+          "median": 7.3,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "taiwan",
+      "n": 75,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.1,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.1,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7,
+          "median": 7.3,
+          "p90": 7.9
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "tanzania",
+      "n": 40,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.7
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.7
+        },
+        "overall": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "thailand",
+      "n": 32,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.3,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_origin",
+      "species": "arabica",
+      "origin": "uganda",
+      "n": 26,
+      "criteria": {
+        "aroma": {
+          "p10": 7.6,
+          "median": 7.9,
+          "p90": 8.2
+        },
+        "flavour": {
+          "p10": 7.5,
+          "median": 7.8,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7.4,
+          "median": 7.6,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 8
+        },
+        "body": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.5,
+          "median": 7.7,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_process",
+      "species": "arabica",
+      "process": "natural",
+      "n": 251,
+      "criteria": {
+        "aroma": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 8
+        },
+        "flavour": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 8
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.3,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "sweetness": {
+          "p10": 9.3,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 8
+        },
+        "overall": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species_process",
+      "species": "arabica",
+      "process": "washed",
+      "n": 811,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "aftertaste": {
+          "p10": 6.9,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "overall": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 7.8
+        }
+      }
+    },
+    {
+      "level": "species",
+      "species": "arabica",
+      "n": 1306,
+      "criteria": {
+        "aroma": {
+          "p10": 7.2,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "flavour": {
+          "p10": 7.1,
+          "median": 7.6,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7,
+          "median": 7.4,
+          "p90": 7.8
+        },
+        "acidity": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.5,
+          "p90": 7.8
+        },
+        "sweetness": {
+          "p10": 10,
+          "median": 10,
+          "p90": 10
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.5,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7,
+          "median": 7.5,
+          "p90": 8
+        }
+      }
+    },
+    {
+      "level": "species",
+      "species": "robusta",
+      "n": 28,
+      "criteria": {
+        "aroma": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 8
+        },
+        "flavour": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "aftertaste": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "acidity": {
+          "p10": 7.4,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "body": {
+          "p10": 7.2,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "balance": {
+          "p10": 7.1,
+          "median": 7.7,
+          "p90": 7.9
+        },
+        "overall": {
+          "p10": 7.4,
+          "median": 7.8,
+          "p90": 8
+        }
+      }
+    }
+  ],
+  "roast_tendencies": {
+    "status": "estimate_pending_expert_review",
+    "source_id": "hand_authored_estimate_v1",
+    "by_roast": {
+      "light": {
+        "acidity": {
+          "level": "high"
+        },
+        "body": {
+          "level": "low"
+        },
+        "bitterness": {
+          "level": "low"
+        }
+      },
+      "medium_light": {
+        "acidity": {
+          "level": "medium",
+          "also": "high"
+        },
+        "body": {
+          "level": "low",
+          "also": "medium"
+        },
+        "bitterness": {
+          "level": "low"
+        }
+      },
+      "medium": {
+        "acidity": {
+          "level": "medium"
+        },
+        "body": {
+          "level": "medium"
+        },
+        "bitterness": {
+          "level": "medium"
+        }
+      },
+      "medium_dark": {
+        "acidity": {
+          "level": "low",
+          "also": "medium"
+        },
+        "body": {
+          "level": "medium",
+          "also": "high"
+        },
+        "bitterness": {
+          "level": "medium",
+          "also": "high"
+        }
+      },
+      "dark": {
+        "acidity": {
+          "level": "low"
+        },
+        "body": {
+          "level": "high"
+        },
+        "bitterness": {
+          "level": "high"
+        }
+      }
+    },
+    "species_overrides": {
+      "robusta": {
+        "acidity": {
+          "level": "low"
+        },
+        "body": {
+          "level": "high"
+        },
+        "bitterness": {
+          "level": "high"
+        }
+      }
+    }
+  },
+  "roast_scale": {
+    "source_id": "hand_authored_estimate_v1",
+    "levels": [
+      {
+        "id": "light",
+        "label_id": "roast_scale.light",
+        "swatch": "#B98B54"
+      },
+      {
+        "id": "medium_light",
+        "label_id": "roast_scale.medium_light",
+        "swatch": "#96653A"
+      },
+      {
+        "id": "medium",
+        "label_id": "roast_scale.medium",
+        "swatch": "#70462A"
+      },
+      {
+        "id": "medium_dark",
+        "label_id": "roast_scale.medium_dark",
+        "swatch": "#4C2E1C"
+      },
+      {
+        "id": "dark",
+        "label_id": "roast_scale.dark",
+        "swatch": "#2C1B12"
+      }
+    ]
+  }
+}

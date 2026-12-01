@@ -193,6 +193,9 @@ jobs:
       # The reference recipe set stays numbers and vocabulary ids only (M2-T46).
       - name: Reference recipe tests
         run: node --test scripts/reference-recipes.test.mjs
+      # The taste reference set (CQI statistics and roast tendencies) stays ids and numbers only (M2-T91).
+      - name: Reference taste tests
+        run: node --test scripts/reference-taste.test.mjs
       # The coffee look (M2-T41): the colour check, and the contrast of the colour sets.
       - name: iOS colour check tests
         run: node --test scripts/ios-colours.test.mjs

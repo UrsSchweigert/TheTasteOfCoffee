@@ -1602,6 +1602,31 @@ Planning notes (planned 2026-11-25):
   - `testAtTheLargestTextSizeAtMostTwoPhotoRowsShow` is intentionally not in the PR skip list (one more launch on pull requests). The dependency M2-T88 is `needs-mac-verification`; accepted, because this is an owner request. The bag name's minimum scale is 0.6 at both line limits (16 x 0.6 = 9.6 pt, not below the old floor), pinned by `testFourLinesOfTheShrunkBagNameFitTheLabel`.
   - Device check: the order; two rows at most with many photos, at the default and at the largest text size; the gallery link still opens the gallery; the bag labels are bigger and not clipped at the largest sizes; VoiceOver unchanged; a long name (for example "Ethiopia Yirgacheffe Kochere") on a bag with no score at xxxLarge and at AX5 is not cut off.
 
+### M2-T91 Taste reference data (CQI ranges and roast tendencies)
+- status: done (2026-12-01; Node only)
+- owner: backend-engineer (data and script work, no Swift, no backend code)
+- depends: none
+- needs: human before a release (the owner confirms the rights to publish the CQI-derived numbers, as in ADR 0034 point 3; the owner or an expert reviews the roast tendency table)
+- implements: owner request 2026-12-01; ADR 0050
+- acceptance:
+  - `scripts/reference-taste/convert.mjs <arabica.csv> <robusta.csv>` maps CQI rows to vocabulary v4 ids (country and process maps documented and checked against the vocabulary; unmapped countries listed and dropped), drops missing or implausible scores, and writes per group n and p10, median, p90 per criterion to one decimal, for groups of at least 15 rows only. No raw row, text, minimum or maximum is committed.
+  - `contracts/reference/taste.v1.json` holds the group table (most specific first), the hand authored `roast_tendencies` (all 5 roast levels x 3 dimensions, robusta override, `status: estimate_pending_expert_review`) and the `roast_scale`, ids and numbers only.
+  - `scripts/reference-taste.test.mjs` runs in CI (converter rules on synthetic rows; the committed file against vocabulary v4).
+
+### M2-T92 Reference card and roast scale on the bag and confirm screens
+- status: todo
+- owner: ios-engineer
+- depends: M2-T91
+- implements: ADR 0050
+- acceptance:
+  - The app bundles `contracts/reference/taste.v1.json` (defensive decoding as in ADR 0034's addendum).
+  - A roast colour scale bar with the bag's roast level marked; intensity tendency rows (acidity, body, bitterness) from the roast tendencies, with the robusta override.
+  - Criteria range bars (p10 to p90 with a median tick) on the 0 to 10 scale for the matching group, using the fallback order (species, origin, process), (species, origin), (species, process), (species).
+  - A "Reference, not ratings" label (and the estimate label on the tendencies); hidden when nothing matches; no roast level: no tendency rows and no marker, the ranges still show.
+  - English and German strings; VoiceOver text for the bars and the scale.
+  - Replaced per dimension by community numbers when they exist (hook only, no API work); free tier.
+  - A UI test with a fixture bag.
+
 ### M2-T76 More UI test merges
 - status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
 - owner: ios-engineer
