@@ -3146,3 +3146,14 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   assert.match(kit, /static func expandBags\(/);
   assert.match(kit, /static func expandFinished\(/);
 });
+
+test('the failed-write discard fetches the captured models between the rollback and the passes (M2-T83)', () => {
+  // No CI job runs iOS 27, where a to-many read without this fetch stops the app (ADR 0025 Addendum M2-T83).
+  const write = readFileSync(join(repoRoot, 'ios/Cupmark/Store/AccountStore+Write.swift'), 'utf8');
+  const start = write.indexOf('func discardUnsavedChangesReporting()');
+  const end = write.indexOf('struct RelationshipRepair', start);
+  assert.ok(start >= 0 && end > start, 'discardUnsavedChangesReporting not found');
+  const discard = write.slice(start, end);
+  assert.match(discard, /context\.rollback\(\)\n\s*refetchAfterRollback\(captures\)\n[\s\S]*repairAfterRollback\(restores\)/);
+  assert.match(write, /private func refetchAfterRollback\(_ captures: \[SavedValuesCapture\]\) \{\s*for capture in captures \{\s*_ = capture\.isFoundAgain\(self\)\s*\}\s*\}/);
+});

@@ -50,8 +50,10 @@ extension StoredRecipe: LocalDeletable {}
 
 // MARK: - Beans
 
-/// The five bean attributes as contract ids, one group of `StoredBean`.
-struct BeanAttributeIDs: Equatable, Sendable {
+/// The five bean attributes as contract ids, one group of `StoredBean`, and the bag's own
+/// override of them (`StoredShelfEntry.attributeOverrideIDs`, M2-T104, ADR 0052). Codable for
+/// the entry's stored override only; the bean keeps its groups in columns.
+struct BeanAttributeIDs: Codable, Equatable, Sendable {
     var process: String?
     var roastLevel: String?
     var origin: String?
@@ -76,6 +78,39 @@ struct BeanAttributeIDs: Equatable, Sendable {
         )
     }
 
+    /// True when no attribute is set.
+    var isEmpty: Bool {
+        process == nil && roastLevel == nil && origin == nil && species == nil && variety == nil
+    }
+
+    /// True when an id is set that the bundled vocabulary does not know (picked with a newer
+    /// version on another device). Such an id is kept, never sent (`apiAttributes()` throws).
+    var hasUnknownIDs: Bool {
+        (try? apiAttributes()) == nil
+    }
+
+    /// The id of `field`, nil when it is not set.
+    func id(of field: BeanAttributeField) -> String? {
+        switch field {
+        case .origin: origin
+        case .species: species
+        case .variety: variety
+        case .process: process
+        case .roastLevel: roastLevel
+        }
+    }
+
+    /// Sets (or clears, for nil) the id of `field`.
+    mutating func setID(_ id: String?, for field: BeanAttributeField) {
+        switch field {
+        case .origin: origin = id
+        case .species: species = id
+        case .variety: variety = id
+        case .process: process = id
+        case .roastLevel: roastLevel = id
+        }
+    }
+
     /// The values the bundled vocabulary knows; unknown ids are nil.
     var known: API.BeanAttributes {
         API.BeanAttributes(
@@ -96,6 +131,25 @@ struct BeanAttributeIDs: Equatable, Sendable {
             species: try StoredVocabulary.require(species),
             variety: try StoredVocabulary.require(variety)
         )
+    }
+
+    /// The bag's override as `ShelfEntryInput.attribute_overrides` (ADR 0052): nil when no
+    /// attribute is set, so an entry without an override sends none (absent means none), and
+    /// `unknownVocabularyID` for an id the vocabulary does not know, so nothing unknown is sent.
+    func apiOverride() throws -> API.BeanAttributes? {
+        guard !isEmpty else {
+            return nil
+        }
+        return try apiAttributes()
+    }
+
+    /// The bag's override as the server sent it; absent (or an empty object) is no override.
+    init(override: API.BeanAttributes?) {
+        if let override {
+            self.init(override)
+        } else {
+            self.init()
+        }
     }
 }
 
@@ -223,6 +277,33 @@ extension StoredShelfEntry {
         priceBandID = input.priceBand?.rawValue
         finished = input.isFinished
         position = input.position
+        attributeOverrideIDs = BeanAttributeIDs(override: input.attributeOverrides)
+    }
+
+    /// The bag's own bean characteristics (`attribute_overrides`, version 7, M2-T104, ADR 0052):
+    /// an attribute set here replaces the bean's value for this bag only. Empty when the bag has
+    /// none. Stored as JSON in `attributeOverridesData`; an empty override is stored as nil, and
+    /// stored bytes that do not decode read as empty (never a crash).
+    var attributeOverrideIDs: BeanAttributeIDs {
+        get {
+            guard let attributeOverridesData else {
+                return BeanAttributeIDs()
+            }
+            return (try? JSONDecoder().decode(BeanAttributeIDs.self, from: attributeOverridesData)) ?? BeanAttributeIDs()
+        }
+        set {
+            guard !newValue.isEmpty else {
+                attributeOverridesData = nil
+                return
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            // A struct of optional strings always encodes; should it ever not, the stored value
+            // is left as it was rather than cleared.
+            if let encoded = try? encoder.encode(newValue) {
+                attributeOverridesData = encoded
+            }
+        }
     }
 
     var purchaseDate: API.CalendarDate? { API.CalendarDate(purchaseDateRaw) }
@@ -252,7 +333,10 @@ extension StoredShelfEntry {
     /// The `POST /shelf` or `PUT /shelf/{id}` body. Throws while the bean has no server id.
     /// `finished` is always in it, `true` or `false` (M2-T67): a PUT replaces the whole entry,
     /// so an omitted value would clear the flag on the server. `position` is the entry's current
-    /// one (M2-T78, ADR 0041) for the same reason; an entry without one sends none.
+    /// one (M2-T78, ADR 0041) for the same reason; an entry without one sends none. So is
+    /// `attribute_overrides` (M2-T104, ADR 0052): every PUT carries the entry's current override,
+    /// also one that only changes `finished` or `position`, since a PUT without it clears it on the
+    /// server; an entry without an override sends none.
     func apiInput() throws -> API.ShelfEntryInput {
         guard let beanID = bean?.serverID else {
             throw LocalStoreError.missingServerID
@@ -275,7 +359,8 @@ extension StoredShelfEntry {
             bagSize: try StoredVocabulary.require(bagSizeID),
             priceBand: try StoredVocabulary.require(priceBandID),
             finished: finished,
-            position: position
+            position: position,
+            attributeOverrides: try attributeOverrideIDs.apiOverride()
         )
     }
 }
@@ -293,11 +378,17 @@ extension API.ShelfEntryInput {
     /// on every pull, and miss the entry the app already created. `position` needs no such rule
     /// (M2-T78): absent means none on both sides, the app never sends a value for none, so it is
     /// compared as it is, and a position changed on another device is taken like any other value.
+    ///
+    /// `attribute_overrides` (M2-T104, ADR 0052) is compared with an empty object counted as
+    /// absent: the app never sends an empty one, but the contract allows it and both mean no
+    /// override, so such an entry is neither rewritten on every pull nor missed after a create.
     func hasSameValues(as other: API.ShelfEntryInput) -> Bool {
         var lhs = self
         var rhs = other
         lhs.finished = lhs.isFinished
         rhs.finished = rhs.isFinished
+        lhs.attributeOverrides = lhs.attributeOverrides.flatMap { value in value == API.BeanAttributes() ? nil : value }
+        rhs.attributeOverrides = rhs.attributeOverrides.flatMap { value in value == API.BeanAttributes() ? nil : value }
         return lhs == rhs
     }
 }

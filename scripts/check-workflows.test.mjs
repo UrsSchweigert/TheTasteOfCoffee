@@ -597,14 +597,19 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  // 2 + 2 + 2 + 5 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // 2 + 2 + 4 + 12 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
   // takes about half of this; the room is for one watchdog retry in each test step.
-  assert.equal(budget, 79);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 79);
+  assert.equal(budget, 88);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 88);
   // M2-T75: the simulator list is bounded with one retry, the pinned simulator is booted and awaited
   // (own step, own timeout) after the build and before the first test step, and both test steps run
   // the diagnostics inside the watchdog, before it kills anything.
-  assert.match(stepOf('ios', 'Available simulators').run, /scripts\/ci\/bounded\.sh" 30 2 -- xcrun simctl list devices available/);
+  // M2-T105: the list goes through simulator-ready.sh (3 tries, service reset between them); the newest job's selection step too.
+  assert.match(stepOf('ios', 'Available simulators').run, /scripts\/ci\/simulator-ready\.sh" list/);
+  assert.equal(stepOf('ios', 'Available simulators')['timeout-minutes'], 4);
+  assert.equal(stepOf('ios', 'Boot simulator')['timeout-minutes'], 12);
+  assert.match(stepOf('ios-newest', 'Select newest Xcode and iOS simulator').run, /scripts\/ci\/simulator-ready\.sh" list/);
+  assert.doesNotMatch(stepOf('ios-newest', 'Select newest Xcode and iOS simulator').run, /^xcrun simctl list devices available$/m);
   const bootStep = stepOf('ios', 'Boot simulator');
   assert.match(bootStep.run, /scripts\/ci\/boot-simulator\.sh" "\$SIMULATOR_DESTINATION"/);
   const names = ci.jobs.ios.steps.map((st) => st.name);

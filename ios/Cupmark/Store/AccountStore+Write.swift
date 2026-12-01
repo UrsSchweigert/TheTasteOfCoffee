@@ -654,6 +654,7 @@ extension AccountStore {
             }
         }
         context.rollback()
+        refetchAfterRollback(captures)
         let restores = captures.map { capture in
             SavedValuesRestore(
                 restoreAgain: { kind in capture.restore(kind, self) },
@@ -669,6 +670,26 @@ extension AccountStore {
         }
         lastDiscardReport = report
         return report
+    }
+
+    /// Fetches every captured model once through the live context, right after the rollback
+    /// and before anything reads or sets a relationship (M2-T83, ADR 0025 Addendum M2-T83).
+    ///
+    /// On iOS 27.2 a saved model that had a changed attribute and a changed inverse (a shelf
+    /// entry edited in the write that also added a brew to it) comes out of `rollback()` with
+    /// its to-many relationship as a value SwiftData cannot read: the getter, and the setter
+    /// too, stop the app ("Could not cast ... DefaultStoreSnapshotValueFuture"). A fetch of the
+    /// model through the same context makes the relationship readable again (probe E1 to E9,
+    /// 2026-12-01). The fetch is the one `confirmFoundAgain` runs later anyway; its answer is
+    /// not used here (a model the store does not have is simply not found). It runs on every
+    /// iOS and is expected to change nothing on the older ones (the pinned iOS 18.6 job checks
+    /// that). A model this fetch misses and a later one finds (seen once, Addendum M2-T36) no
+    /// longer shows as "found on a second fetch": `confirmFoundAgain` now runs after it.
+    /// `scripts/ios-scripts.test.mjs` keeps the call in its place, since no CI job runs iOS 27.
+    private func refetchAfterRollback(_ captures: [SavedValuesCapture]) {
+        for capture in captures {
+            _ = capture.isFoundAgain(self)
+        }
     }
 
     /// What the passes after a rollback ended with.
@@ -872,6 +893,8 @@ extension StoredShelfEntry: SavedValuesRestorable {
             .attribute("finished", \.finished),
             // Version 6 (M2-T78, ADR 0041).
             .attribute("position", \.position),
+            // Version 7 (M2-T104, ADR 0052).
+            .attribute("attributeOverridesData", \.attributeOverridesData),
             // The bean: a bean change (D14) is put back, which also puts the entry back into
             // the old bean's `shelfEntries` and out of the new one's.
             .toOne("bean", \.bean, id: \StoredBean.localID) { store, saved in store.liveBean(saved) },
