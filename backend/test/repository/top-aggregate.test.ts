@@ -151,6 +151,45 @@ describe('readTopRecipes: ranges from bucket edges (hand computed)', () => {
   });
 });
 
+describe('readTopRecipes: the outer edge of every set is never served (ADR 0047 point 7)', () => {
+  // The outer edges of the bucket file, which are also the schema bounds of low and high.
+  const OUTER = { ratio: [0, 3001], grind_normalised: [2, 21], water_temp_c: [80, 101], brew_time_s: [1, 172_801] } as const;
+
+  const sets = (['ratio', 'grind_normalised', 'water_temp_c', 'brew_time_s'] as const).flatMap((parameter) =>
+    HISTOGRAM_PARAMETERS[parameter].sets.map((set) => ({ parameter, set })),
+  );
+
+  it('every parameter has the outer edges the contract names, in every one of its sets', () => {
+    expect(sets.length).toBe(9);
+    for (const { parameter, set } of sets) {
+      expect(set.buckets[0]?.from, `${parameter} ${set.id}`).toBe(OUTER[parameter][0]);
+      expect(set.buckets[set.buckets.length - 1]?.to, `${parameter} ${set.id}`).toBe(OUTER[parameter][1]);
+    }
+  });
+
+  const serve = async (parameter: (typeof sets)[number]['parameter'], method: TopItem['method'], votes: Record<string, number>) => {
+    const { repo } = withTop(topItem({ method, raters: 9, over: { histograms: { [parameter]: counts(votes) }, raters_by_part: { histograms: { [parameter]: 9 } } } }));
+    const read = await repo.readTopRecipes(BEAN, method);
+    return read.kind === 'served' ? read.ranges : 'withheld';
+  };
+
+  it.each(sets.map(({ parameter, set }) => [`${parameter} ${set.id}`, parameter, set] as const))('%s: all weight in the first bucket has no low, all in the last has no high, both ends is withheld', async (_name, parameter, set) => {
+    const first = set.buckets[0];
+    const last = set.buckets[set.buckets.length - 1];
+    const method = set.methods[0];
+    if (first === undefined || last === undefined || method === undefined) throw new Error('empty set');
+    expect(await serve(parameter, method, { [first.id]: 20 })).toEqual({ [parameter]: { high: first.to } });
+    expect(await serve(parameter, method, { [last.id]: 20 })).toEqual({ [parameter]: { low: last.from } });
+    expect(await serve(parameter, method, { [first.id]: 10, [last.id]: 10 })).toBe('withheld');
+    // Served edges are never the outer ones, whatever the counts.
+    const middle = set.buckets[1];
+    if (middle !== undefined) {
+      const range = await serve(parameter, method, { [first.id]: 3, [middle.id]: 14, [last.id]: 3 });
+      expect(range).toEqual({ [parameter]: { low: middle.from, high: middle.to } });
+    }
+  });
+});
+
 describe('readTopRecipes: age and corrupt items', () => {
   const item = (runDay: string): TopItem => topItem({ runDay, raters: 9, over: { histograms: { ratio: counts({ [R[150] ?? '']: 10 }) }, raters_by_part: { histograms: { ratio: 9 } } } });
   const at = (day: string, time = '12:00:00Z') => () => new Date(`${day}T${time}`);

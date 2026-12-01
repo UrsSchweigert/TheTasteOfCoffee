@@ -53,7 +53,7 @@ export class AggregateRepository {
    * the one the same run's scan returned; `runDay` is the UTC day of the run.
    */
   public replaceAggregates(
-    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops?: readonly TopItem[] },
+    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport> {

@@ -89,6 +89,17 @@ describe('the top group of a method (ADR 0047 points 2 to 5)', () => {
     expect(result.counts.top_skipped_tie).toBe(1);
   });
 
+  it('a user with two cups on one day: each weighs L/2 in the method item and the group buckets hold exactly L/2 per cup (hand computed)', () => {
+    // u1 gives two cups of 10 on one day (one at 93 degrees, one at 95), 4 users give 9 (93 degrees), 15 give 3. Whole = 20 L.
+    // The cut is 9 (u1 alone is 1 L; with the four it is 5 L and 4 x 5 L = 20 L reaches a quarter). The group has 5 users.
+    const base = crowd(20, { overall: (u) => (u === 1 ? 10 : u <= 5 ? 9 : 3), extra: () => ({ parameters: { dose_dg: 150, water_g: 240, water_temp_c: 93 } }) });
+    const second = brew({ user: 'u1', id: 'u1second', at: T0 + 20 * 60_000, rating: rated(10), parameters: { dose_dg: 150, water_g: 240, water_temp_c: 95 } });
+    const top = must(rebuild(input({ brews: [...base.brews, second], shelfEntries: base.shelfEntries })).tops[0]);
+    expect(top.raters).toBe(5);
+    // 93 degrees: 4 other users (4 L) and one cup of u1 (L/2); 95 degrees: the other cup of u1 (L/2).
+    expect(top.histograms.water_temp_c).toEqual({ water_temp_c_hot_from_92: 4 * L + L / 2, water_temp_c_hot_from_94: L / 2 });
+  });
+
   it('a cup without a parameter adds to no bucket of it, and each part has its own distinct-rater count', () => {
     const scores = [10, 10, 10, 10, 10, 10, ...Array.from({ length: 14 }, () => 3)];
     // Six users in the group; only users 1 to 4 carry a temperature, all six carry the others.
@@ -123,6 +134,88 @@ describe('the top group of a method (ADR 0047 points 2 to 5)', () => {
     const brews = [a, b, c].flatMap((part, i) => part.brews.map((r) => ({ ...r, brew: { ...r.brew, brew_id: `${r.brew.brew_id}p${String(i)}`, values: { ...r.brew.values, shelf_entry_id: `e${String(i)}`, brewed_at: new Date(T0 + (i + 1) * 3_600_000).toISOString() } } })));
     const tops = rebuild(input({ brews, shelfEntries })).tops;
     expect(tops.map((t) => `${t.bean_id}/${t.method}`)).toEqual(['beanA/espresso', 'beanA/v60', 'beanB/espresso']);
+  });
+});
+
+describe('one user is one vote in the top group (ADR 0047 addendum)', () => {
+  const recipe = (temp: number | undefined) => ({ dose_dg: 150, water_g: 240, water_temp_c: temp, grind_normalised: 6, brew_time_s: 180 });
+
+  /** Heavy user "u1": one cup of 10 on each of `days` days, all at 85 degrees. Four single-day users score 10 at 93; the others score 3. */
+  function dominated(days: number, tempOfLight: (u: number) => number | undefined = () => 93) {
+    const heavy = Array.from({ length: days }, (_, d) => brew({ user: 'u1', id: `h${String(d)}`, at: T0 - d * 86_400_000, rating: rated(10), parameters: recipe(85) }));
+    // Enough low scorers that the group (days + 4 votes) is between a quarter and a half of the method, so the cut stays at 10.
+    const others = crowd(5 + Math.max(15, days + 4), { overall: (u) => (u <= 5 ? 10 : 3), extra: (u) => ({ parameters: recipe(tempOfLight(u)) }) });
+    const rest = others.brews.filter((b) => b.userId !== 'u1');
+    const shelf = others.shelfEntries;
+    // The heavy user's brews all sit on the shelf entry "e1" of u1.
+    return input({ brews: [...heavy, ...rest], shelfEntries: shelf });
+  }
+
+  it('one user on 20 days and four single-day users: the group has 5 raters, the heavy user holds exactly one vote and sets no edge', () => {
+    const top = must(rebuild(dominated(20)).tops[0]);
+    expect(top.raters).toBe(5);
+    // 85 degrees is the bucket 85-90 (one vote, L); the four others sit in 92-94 (4 L). Without the cap the heavy user would hold 20 L.
+    expect(top.histograms.water_temp_c).toEqual({ water_temp_c_hot_from_85: L, water_temp_c_hot_from_92: 4 * L });
+    expect(top.histograms.ratio && Object.values(top.histograms.ratio).reduce((a, b) => a + b, 0)).toBe(5 * L);
+    expect(top.raters_by_part.histograms.water_temp_c).toBe(5);
+  });
+
+  it('the heavy user does not set an edge of the range: the low edge comes from the four others, not from 85', async () => {
+    const { AggregateRepository } = await import('../../src/repository/index.ts');
+    const { FakeTable } = await import('../repository/fake-table.ts');
+    const { storedTop, BEAN } = await import('../repository/aggregate-fixtures.ts');
+    const top = { ...must(rebuild(dominated(20)).tops[0]), bean_id: BEAN, run_day: '2026-11-27' };
+    const table = new FakeTable();
+    table.put(storedTop(top));
+    const repo = new AggregateRepository({ client: table.client, tableName: 't', now: () => new Date('2026-11-27T12:00:00Z') });
+    // Quarter of 5 votes is 1.25: the first bucket (85, one vote) reaches 4 x L >= 5 L? no (4 < 5), so low is the 92 edge; the 85 bucket never sets one.
+    expect(await repo.readTopRecipes(BEAN, 'v60')).toMatchObject({ kind: 'served', ranges: { water_temp_c: { low: 92, high: 94 } } });
+  });
+
+  it('the independent oracle agrees on the capped groups (1, 3, 7, 11 and 20 days)', () => {
+    for (const days of [1, 3, 7, 11, 20]) {
+      const h = dominated(days);
+      expect(rebuild(h).tops, `${String(days)} days`).toEqual(oracle(h).tops);
+    }
+  });
+
+  it('is the same with 1 day or 20 days: the group item of the heavy user does not grow with the days', () => {
+    expect(must(rebuild(dominated(1)).tops[0]).histograms).toEqual(must(rebuild(dominated(20)).tops[0]).histograms);
+  });
+
+  it('the cap is exact when a day is split: a user with a day of 1/2 and a day of 1/2 in the group is one vote, and a user with 3 days gets L/3 per day', () => {
+    const top = must(rebuild(dominated(3)).tops[0]);
+    // 3 cups of weight L each, scaled by L/3L = 1/3: 840 each, all in one bucket: exactly L.
+    expect(top.histograms.water_temp_c?.water_temp_c_hot_from_85).toBe(L);
+  });
+
+  it('a cup count that does not divide L is rounded down per cup, so the user never passes one vote (7 days)', () => {
+    const top = must(rebuild(dominated(7)).tops[0]);
+    // floor(2520 x 2520 / 17640) = 360 per cup, 7 cups: 2520.
+    expect(top.histograms.water_temp_c?.water_temp_c_hot_from_85).toBe(L);
+    const nine = must(rebuild(dominated(9)).tops[0]);
+    // floor(2520 x 2520 / 22680) = 280 per cup, 9 cups: 2520.
+    expect(nine.histograms.water_temp_c?.water_temp_c_hot_from_85).toBe(L);
+    const eleven = must(rebuild(dominated(11)).tops[0]);
+    // floor(2520 x 2520 / 27720) = 229 per cup (228.99...), 11 cups: 2519, at most one vote.
+    expect(eleven.histograms.water_temp_c?.water_temp_c_hot_from_85).toBe(2519);
+  });
+
+  it('the per-part rater rule still holds: a part carried by the heavy user and only 3 others has 4 raters, and the reader withholds it', async () => {
+    const { AggregateRepository } = await import('../../src/repository/index.ts');
+    const { FakeTable } = await import('../repository/fake-table.ts');
+    const { storedTop, BEAN } = await import('../repository/aggregate-fixtures.ts');
+    // Users 2 to 4 carry a temperature, user 5 does not; the heavy user does. The group has 5 raters, the temperature part 4.
+    const top = { ...must(rebuild(dominated(20, (u) => (u === 5 ? undefined : 93))).tops[0]), bean_id: BEAN, run_day: '2026-11-27' };
+    expect(top.raters).toBe(5);
+    expect(top.raters_by_part.histograms.water_temp_c).toBe(4);
+    expect(top.raters_by_part.histograms.ratio).toBe(5);
+    const table = new FakeTable();
+    table.put(storedTop(top));
+    const repo = new AggregateRepository({ client: table.client, tableName: 't', now: () => new Date('2026-11-27T12:00:00Z') });
+    const read = await repo.readTopRecipes(BEAN, 'v60');
+    expect(read.kind).toBe('served');
+    if (read.kind === 'served') expect(Object.keys(read.ranges).sort()).toEqual(['brew_time_s', 'grind_normalised', 'ratio']);
   });
 });
 

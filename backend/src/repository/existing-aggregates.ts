@@ -80,7 +80,7 @@ export class ExistingAggregates {
    *   (yesterday's rankings, a bean that lost its raters).
    */
   public plan(
-    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops?: readonly TopItem[] },
+    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     runDay: string,
   ): WritePlan {
     const puts: PutItem[] = [];
@@ -108,7 +108,7 @@ export class ExistingAggregates {
     }
 
     // Top items (ADR 0047) follow the rules of the aggregates: changed-only, stamp refresh, stale ones deleted.
-    for (const item of next.tops ?? []) {
+    for (const item of next.tops) {
       if (item.run_day !== runDay) throw new InvalidValuesError('a top item is not stamped with the run day');
       const body = TopBody.safeParse(topBodyOf(item));
       if (!body.success) throw new InvalidValuesError('a top item does not match its schema');

@@ -455,23 +455,40 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
       topSkippedTie += 1;
       continue;
     }
-    const group = new Item();
-    for (const { c, w } of weighted) if (c.half.overall >= cut) group.add(c, w);
+    // One vote per user in the group: a user whose weights add up to more than one vote has each cup scaled by 1 / total,
+    // and each scaled cup is rounded down to whole 1/L units (floor of w x L), then added.
+    const inGroup = weighted.filter(({ c }) => c.half.overall >= cut);
+    const totalVotes = (user: string): Rat => inGroup.filter(({ c }) => c.user === user).reduce((total, { w }) => add(total, w), ZERO);
+    const bucketUnits = new Map<string, number>();
+    const bucketUsers = new Map<string, Set<string>>();
+    const groupUsers = new Set<string>();
+    for (const { c, w } of inGroup) {
+      const total = totalVotes(c.user);
+      const capped = compareRat(total, rat(1n)) > 0 ? mul(w, rat(total.d, total.n)) : w;
+      const units = Number((capped.n * BigInt(WEIGHT_DENOMINATOR)) / capped.d);
+      groupUsers.add(c.user);
+      for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+        const id = bucketId(parameter, c.row.brew);
+        if (id === undefined) continue;
+        bucketUnits.set(id, (bucketUnits.get(id) ?? 0) + units);
+        bucketUsers.set(parameter, (bucketUsers.get(parameter) ?? new Set<string>()).add(c.user));
+      }
+    }
     const histograms: Partial<Record<HistogramParameterId, Record<string, number>>> = {};
     const histogramRaters: Partial<Record<HistogramParameterId, number>> = {};
     for (const parameter of HISTOGRAM_PARAMETER_IDS) {
       const ids = HISTOGRAM_PARAMETERS[parameter].sets.flatMap((set) => set.buckets.map((b) => b.id));
-      const present = ids.filter((id) => group.buckets.has(id));
+      const present = ids.filter((id) => bucketUnits.has(id));
       if (present.length === 0) continue;
-      histograms[parameter] = Object.fromEntries(present.map((id) => [id, scaled(group.buckets.get(id) ?? ZERO)]));
-      histogramRaters[parameter] = group.bucketRaters.get(parameter)?.size ?? 0;
+      histograms[parameter] = Object.fromEntries(present.map((id) => [id, bucketUnits.get(id) ?? 0]));
+      histogramRaters[parameter] = bucketUsers.get(parameter)?.size ?? 0;
     }
     tops.push({
       bean_id: bean,
       method: method as Method,
       run_day: runDay,
       weight_denominator: WEIGHT_DENOMINATOR,
-      raters: group.raters.size,
+      raters: groupUsers.size,
       histograms,
       raters_by_part: { histograms: histogramRaters },
       cut_overall: cut,

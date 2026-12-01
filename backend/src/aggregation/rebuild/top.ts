@@ -50,14 +50,23 @@ export function topGroupOf(beanId: string, method: Method, cups: readonly Weight
   // A tie swallowed the quarter when the group weighs more than the allowed share.
   if (BigInt(group) * BigInt(PERCENT_DENOMINATOR) > BigInt(whole) * BigInt(TOP_MAX_SHARE_PERCENT)) return { kind: 'tie' };
 
+  // One user is one vote in the group (ADR 0047 addendum): a user's cups in the group weigh at most L in all. A user whose
+  // weights add up to more than L (several days) has each cup scaled by L / total, rounded down per cup, so the total never
+  // passes L and the result does not depend on the order of the cups.
+  const totalOf = new Map<string, number>();
+  for (const { cup, weight } of cups) {
+    if (cup.halfPoints.overall >= cut) totalOf.set(cup.userId, safeAdd(totalOf.get(cup.userId) ?? 0, weight, 'user weight in the top group'));
+  }
   const counts = new Map<string, number>();
   const raters = new Set<string>();
   const ratersByParameter = new Map<HistogramParameterId, Set<string>>();
   for (const { cup, weight } of cups) {
     if (cup.halfPoints.overall < cut) continue;
+    const total = totalOf.get(cup.userId) ?? 0;
+    const capped = total <= WEIGHT_DENOMINATOR ? weight : Number((BigInt(weight) * BigInt(WEIGHT_DENOMINATOR)) / BigInt(total));
     raters.add(cup.userId);
     for (const [parameter, bucket] of cup.buckets) {
-      counts.set(bucket, addWeight(counts.get(bucket) ?? 0, weight));
+      counts.set(bucket, safeAdd(counts.get(bucket) ?? 0, capped, 'top bucket weight'));
       let users = ratersByParameter.get(parameter);
       if (!users) {
         users = new Set();

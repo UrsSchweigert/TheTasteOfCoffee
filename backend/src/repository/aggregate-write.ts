@@ -66,7 +66,7 @@ export async function replaceAggregates(
   table: string,
   sleep: (ms: number) => Promise<void>,
   existing: ExistingAggregates,
-  next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops?: readonly TopItem[] },
+  next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
   runDay: string,
 ): Promise<WriteReport> {
   // The whole plan is made, and checked, before the first request.

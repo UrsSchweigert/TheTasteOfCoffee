@@ -44,7 +44,7 @@ export function newDynamoClient(): DynamoDBClient {
 export interface NightlyStore {
   scanForRebuild(): Promise<RebuildScan>;
   replaceAggregates(
-    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops?: readonly TopItem[] },
+    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport>;
