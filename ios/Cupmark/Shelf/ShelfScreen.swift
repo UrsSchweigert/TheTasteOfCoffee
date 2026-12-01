@@ -106,6 +106,10 @@ struct ShelfScreen: View {
         // The scan flow's close animation, and the store's save has reached the scene.
         try? await Task.sleep(for: .milliseconds(700))
         guard !Task.isCancelled else {
+            // Not announced twice when the task restarts (the shelf left and shown again).
+            if addedBag == added {
+                addedBag = nil
+            }
             return
         }
         if let row = model.sceneRows.first(where: { $0.id == added.bagID }) {
@@ -113,10 +117,9 @@ struct ShelfScreen: View {
             AccessibilityNotification.Announcement(L10n.homeBagAdded(name)).post()
         }
         try? await Task.sleep(for: .seconds(BagBurst.duration + 0.5))
-        guard !Task.isCancelled, addedBag == added else {
-            return
+        if addedBag == added {
+            addedBag = nil
         }
-        addedBag = nil
     }
 
     var body: some View {

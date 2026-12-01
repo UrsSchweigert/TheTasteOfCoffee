@@ -199,8 +199,15 @@ final class ShelfEntryEditorModel {
         guard draft.isComplete, failure != .notFound else {
             return false
         }
+        // A saved new bag cannot be saved again (a second tap would add a second bag).
+        if isAdding, didSave {
+            return false
+        }
         return isAdding || hasChanges
     }
+
+    /// True once an add mode wrote its entry.
+    private(set) var didSave = false
 
     // MARK: - Dates for the pickers
 
@@ -316,6 +323,7 @@ final class ShelfEntryEditorModel {
             failure = nil
             savedDraft = draft
             savedBeanLocalID = beanLocalID
+            didSave = true
             return localID
         } catch {
             failure = .saveFailed

@@ -3,7 +3,8 @@ import SwiftUI
 /// F1 steps 2 and 3 on screen (M2-T14): shows the state of a `LookupModel`. A known bean, an
 /// Open Food Facts hit to confirm or reject, or a message with the pick-list entry.
 /// `onPickListEntry` opens the pick-list entry (`ScanFlowView` pushes `BeanEntryScreen`, M2-T22).
-/// With a `shelf`, a bean gets "Add to Shelf" (M2-T18). A 401 asks the user to sign in again.
+/// With a `shelf` (M2-T101) the found bean, the Open Food Facts hit and the bag are one confirm screen with one
+/// Save, and a saved bag closes the flow. A 401 asks the user to sign in again.
 struct LookupScreen: View {
     @Bindable var model: LookupModel
     let vocabulary: VocabularyStore
@@ -15,6 +16,10 @@ struct LookupScreen: View {
     /// The Open Food Facts hit whose bean and bag are being saved together; set by the one button and kept
     /// while the lookup model moves on to `.bean`, so the form stays on screen until the bag is written.
     @State private var savingProduct: API.OpenFoodFactsProduct? = nil
+    /// The bean the one button created, kept when the bag could not be written, so a second tap only retries the bag.
+    @State private var createdBean: API.Bean? = nil
+    /// The one button is working (the bean, then the bag): a second tap does nothing.
+    @State private var isWorking = false
 
     var body: some View {
         content
@@ -49,7 +54,7 @@ struct LookupScreen: View {
         case .bean(let bean):
             if let savingProduct {
                 // The bean was just created by the one button: the form stays until the bag is written.
-                confirmView(savingProduct, isSaving: true)
+                confirmView(savingProduct, isSaving: isWorking)
             } else if let shelf {
                 // A bean the catalogue already has: the bag screen is the one confirm screen (M2-T101).
                 ShelfEntryEditorScreen(
@@ -72,7 +77,7 @@ struct LookupScreen: View {
         case .openFoodFacts(let product), .confirming(let product):
             // One branch for both, so the form keeps its identity (scroll position, image)
             // while the confirmation is sent.
-            confirmView(product, isSaving: model.state == .confirming(product))
+            confirmView(product, isSaving: model.state == .confirming(product) || isWorking)
         case .pickList(let reason):
             LookupFallbackView(
                 reason: reason,
@@ -116,16 +121,29 @@ struct LookupScreen: View {
             onConfirm: {
                 if let shelf, let bag {
                     // The one button: the bean first, then the bag, in one tap (M2-T101).
+                    guard !isWorking else {
+                        return
+                    }
+                    isWorking = true
                     savingProduct = product
                     Task {
-                        await model.confirm()
-                        if case .bean(let bean) = model.state, let localID = bag.save(confirmedBean: bean) {
-                            shelf.onSaved(localID)
+                        if createdBean == nil {
+                            await model.confirm()
+                            if case .bean(let bean) = model.state {
+                                createdBean = bean
+                            }
+                        }
+                        if let bean = createdBean {
+                            // A failed write leaves the form, the draft and `bag.failure` on screen; the next
+                            // tap retries the bag only (the bean exists).
+                            if let localID = bag.save(confirmedBean: bean) {
+                                shelf.onSaved(localID)
+                            }
                         } else {
-                            // Not saved: what the model shows now (the form again, or the bag screen for a
-                            // created bean) takes over, with its own message.
+                            // The bean was not created: the model shows the form again or its message.
                             savingProduct = nil
                         }
+                        isWorking = false
                     }
                 } else {
                     Task {

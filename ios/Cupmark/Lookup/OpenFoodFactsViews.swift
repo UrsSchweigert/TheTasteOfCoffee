@@ -131,6 +131,18 @@ struct OpenFoodFactsConfirmView: View {
             .surfaceRow()
             OpenFoodFactsSection(product: product, loadImage: loadImage)
             Section {
+                IndexedPickListRow(
+                    title: BeanAttributeField.origin.title,
+                    selection: $picks.origin,
+                    vocabulary: vocabulary,
+                    language: language,
+                    sections: { [vocabulary, language] in
+                        PickListSections.origins(locale: BeanEntryScreen.locale(for: language)) { origin in
+                            VocabularyLabels.label(for: origin, in: vocabulary, language: language)
+                        }
+                    }
+                )
+                .accessibilityIdentifier("lookup-origin")
                 OptionalVocabularyPicker(title: BeanAttributeField.species.title, selection: $picks.species, vocabulary: vocabulary, language: language)
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 // The roast level on the five swatches of the reference scale (M2-T97), next to the process.
@@ -148,8 +160,21 @@ struct OpenFoodFactsConfirmView: View {
             if let bag {
                 ShelfEntryDatesSection(model: bag, showsDaysSinceRoast: true)
                     .disabled(isSaving)
-                ShelfEntryBagSection(model: bag, vocabulary: vocabulary, language: language)
+                ShelfEntryBagSection(model: bag, vocabulary: vocabulary, language: language, showsOfflineNote: false)
                     .disabled(isSaving)
+                // A bag that could not be written after its bean was created: the draft stays, the reason shows.
+                if let failure = bag.failure {
+                    Section {
+                        Label {
+                            Text(ShelfEntryEditorScreen.message(for: failure))
+                        } icon: {
+                            ThemeGlyph(Theme.Art.iconWarning)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityIdentifier("shelf-entry-error")
+                    }
+                    .surfaceRow()
+                }
             }
         }
         .marbleScreen()

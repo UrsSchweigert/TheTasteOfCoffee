@@ -12,7 +12,8 @@ import Observation
 ///   that `APIClient` could not fix with its refresh: that is `signInRequired`, which asks the
 ///   user to sign in again instead of offering a retry that would fail the same way (M2-T18).
 ///
-/// From the bean the flow continues to the shelf entry (M2-T18, `AddToShelfBar`).
+/// From the bean the flow continues to the one confirm screen with the bag (M2-T101); "Add to Shelf Now" for a
+/// barcode that could not be looked up uses `AddToShelfBar`.
 @MainActor
 @Observable
 final class LookupModel {

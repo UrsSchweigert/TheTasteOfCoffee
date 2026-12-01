@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// F1 step 4 on screen (M2-T22): the pick lists for origin, species, process, variety and
-/// roast level, all optional, and Save. After the save it shows the catalogue bean.
+/// roast level, all optional, and Save ("Next" in the add flow). After the save it shows the catalogue bean, or with a
+/// shelf the one confirm screen of the bag (M2-T101).
 ///
 /// - Origin and variety are long lists: pushed `IndexedPickList`s with an A to Z index, the
 ///   origins grouped by country (ADR 0011). Species and process are short pushed lists.

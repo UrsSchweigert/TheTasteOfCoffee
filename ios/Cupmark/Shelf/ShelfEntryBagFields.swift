@@ -69,6 +69,9 @@ struct ShelfEntryBagSection: View {
     @Bindable var model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The note that a new bag is saved on the device and sent when online; not on the confirm screen of an Open
+    /// Food Facts hit, which needs the network to create the bean.
+    var showsOfflineNote = true
 
     var body: some View {
         Section {
@@ -79,7 +82,7 @@ struct ShelfEntryBagSection: View {
         } header: {
             ThemeBeanFormHeader(title: L10n.shelfEntryBagHeader)
         } footer: {
-            if model.isAdding {
+            if model.isAdding, showsOfflineNote {
                 Text(L10n.shelfEntryOfflineNote)
                     .sectionNotePlate()
             }

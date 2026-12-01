@@ -49,6 +49,7 @@ final class AddBagFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(element("ui-test-flow-saved", in: app).waitForExistence(timeout: 30), "the bag was not saved by the one tap")
         XCTAssertFalse(app.buttons["add-to-shelf"].exists, "the old bean screen with Add to Shelf appeared")
+        XCTAssertLessThanOrEqual(app.buttons.matching(identifier: "shelf-entry-save").count, 1, "no second add-bag screen")
     }
 
     /// A bag that is described: the describe screen with the swatches, then the one confirm screen.
@@ -74,5 +75,6 @@ final class AddBagFlowUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(element("ui-test-flow-saved", in: app).waitForExistence(timeout: 30), "the bag was not saved by the one tap")
         XCTAssertFalse(app.buttons["add-to-shelf"].exists, "no screen after the confirm screen")
+        XCTAssertLessThanOrEqual(app.buttons.matching(identifier: "shelf-entry-save").count, 1, "no second add-bag screen")
     }
 }

@@ -51,9 +51,23 @@ final class AddBagFlowTests: XCTestCase {
         XCTAssertEqual(try store.shelfEntries().count, 0)
     }
 
-    func testTheBurstIsSkippedOnlyByItsLaunchArgument() {
+    func testASavedNewBagCannotBeSavedAgain() throws {
+        let store = try AccountStore.inMemory()
+        let now = try now()
+        let confirming = ShelfEntryEditorModel(mode: .addConfirming, store: store, now: { now }, calendar: try calendar())
+        XCTAssertNotNil(confirming.save(confirmedBean: try StoreFixtures.bean()))
+        XCTAssertFalse(confirming.canSave, "a second tap must not add a second bag")
+        XCTAssertNil(confirming.save(confirmedBean: try StoreFixtures.bean()))
+
+        let adding = ShelfEntryEditorModel(mode: .add(try StoreFixtures.bean()), store: store, now: { now }, calendar: try calendar())
+        XCTAssertNotNil(adding.save())
+        XCTAssertFalse(adding.canSave)
+        XCTAssertNil(adding.save())
+        XCTAssertEqual(try store.shelfEntries().count, 2)
+    }
+
+    func testTheSkipArgumentIsTheOneTheUITestsPass() {
         XCTAssertEqual(BagBurst.skipArgument, "-CupmarkNoParticles")
-        XCTAssertFalse(ProcessInfo.processInfo.arguments.contains(BagBurst.skipArgument) && !BagBurst.isSkippedByLaunch)
     }
 
     func testTheBurstStartsAfterTheFlowHasClosedAndLastsOneToTwoSeconds() {

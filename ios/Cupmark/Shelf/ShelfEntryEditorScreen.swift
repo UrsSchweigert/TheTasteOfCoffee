@@ -196,8 +196,7 @@ struct ShelfEntryEditorScreen: View {
 
     private var beanSection: some View {
         Section {
-            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-bean")
+            // The bean picker (the change link) first, the characteristics below it (M2-T101, the layout half of M2-T96).
             if !model.isAdding {
                 NavigationLink {
                     ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language)
@@ -207,6 +206,8 @@ struct ShelfEntryEditorScreen: View {
                 .disabled(!model.canChangeBean)
                 .accessibilityIdentifier("shelf-entry-change-bean")
             }
+            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("shelf-entry-bean")
         } header: {
             ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader)
         } footer: {

@@ -4,17 +4,15 @@ import SwiftUI
 /// happens once an entry was saved (the shelf closes the flow).
 struct ShelfAddContext {
     let store: AccountStore
-    /// Called with the new entry's local id once the form has closed.
+    /// Called with the new entry's local id once the bag was saved: from a sheet after it has closed, from the one
+    /// confirm screen (M2-T101) right after the write.
     let onSaved: @MainActor (UUID) -> Void
 }
 
-/// The bar below a found, confirmed or created bean (F1 step 5): "Add to Shelf" opens the
-/// shelf entry form for that bean in a sheet. The sheet hangs off this bar, so it is
-/// presented by the screen the user sees, whichever screen of the scan flow that is.
-/// A scanned barcode without an answer (M2-T25) is added as a pending bean, and a bean saved
-/// offline by its local id; with
-/// `presentsAtOnce` the form opens as soon as the bar appears, so "Add to Shelf Now" on the
-/// lookup's fallback needs no second tap.
+/// The bar "Add to Shelf Now" for a scanned barcode the lookup could not answer (M2-T25): it opens the shelf entry
+/// form, which saves the pending bean with the entry, in a sheet. A found, confirmed or described bean no longer
+/// uses it: those lead to the one confirm screen (M2-T101). With `presentsAtOnce` the form opens as soon as the
+/// bar appears, so the fallback needs no second tap.
 struct AddToShelfBar: View {
     let mode: ShelfEntryEditorModel.Mode
     let context: ShelfAddContext
@@ -24,15 +22,6 @@ struct AddToShelfBar: View {
     @State private var isAdding = false
     @State private var savedID: UUID?
     @State private var didPresentAtOnce = false
-
-    /// A catalogue bean the API returned.
-    init(bean: API.Bean, context: ShelfAddContext, vocabulary: VocabularyStore, language: VocabularyLanguage) {
-        self.mode = .add(bean)
-        self.context = context
-        self.vocabulary = vocabulary
-        self.language = language
-        self.presentsAtOnce = false
-    }
 
     /// A barcode the lookup could not answer (M2-T25): the form saves the pending bean with the
     /// entry, so cancelling it stores nothing.
@@ -44,21 +33,6 @@ struct AddToShelfBar: View {
         presentsAtOnce: Bool = false
     ) {
         self.mode = .addScanned(barcode)
-        self.context = context
-        self.vocabulary = vocabulary
-        self.language = language
-        self.presentsAtOnce = presentsAtOnce
-    }
-
-    /// A bean in the local store, by its local id (a bean saved offline, M2-T25).
-    init(
-        storedBean localID: UUID,
-        context: ShelfAddContext,
-        vocabulary: VocabularyStore,
-        language: VocabularyLanguage,
-        presentsAtOnce: Bool = false
-    ) {
-        self.mode = .addStored(localID)
         self.context = context
         self.vocabulary = vocabulary
         self.language = language
