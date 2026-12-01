@@ -23,6 +23,11 @@ struct UITestLaunch: Equatable, Sendable {
     /// UI test sees the title screen as it was.
     static let nearbyArgument = "-CupmarkUITestNearby"
 
+    /// Optional argument (M4-T18): `-CupmarkUITestEntitlement <state>` with a state of the contract
+    /// (`API.EntitlementState`) gives the launch a fixed entitlement (`FixedEntitlementProvider`).
+    /// Without it, or with an unknown state, the launch is `free`, as an account without a profile.
+    static let entitlementArgument = "-CupmarkUITestEntitlement"
+
     /// The screens the UI tests audit (M2-T33 acceptance) and the other start states.
     enum Screen: String, CaseIterable, Sendable {
         /// Signed out: the sign-in screen, through `RootView` and `AuthGate`.
@@ -58,6 +63,8 @@ struct UITestLaunch: Equatable, Sendable {
     let animationsDisabled: Bool
     /// The nearby mode of the launch (`nearbyArgument`), nil for none.
     let nearby: UITestNearbyMode?
+    /// The fixed entitlement of the launch (`entitlementArgument`).
+    let entitlement: Entitlement
 
     /// The launch of `arguments` (`ProcessInfo.processInfo.arguments`), nil without the
     /// argument or with a value that names no screen; the app then starts as it always does.
@@ -76,6 +83,18 @@ struct UITestLaunch: Equatable, Sendable {
         } else {
             self.nearby = nil
         }
+        if let entitlementIndex = arguments.firstIndex(of: UITestLaunch.entitlementArgument),
+           entitlementIndex + 1 < arguments.endIndex,
+           let state = API.EntitlementState(rawValue: arguments[entitlementIndex + 1]) {
+            self.entitlement = Entitlement(state: state)
+        } else {
+            self.entitlement = .free
+        }
+    }
+
+    /// The entitlement provider of the launch: fixed, never a request.
+    var entitlementProvider: FixedEntitlementProvider {
+        FixedEntitlementProvider(entitlement)
     }
 
     /// Turns the UIKit animations off when the launch asked for it (the SwiftUI ones are turned

@@ -869,5 +869,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertFalse(SyncEngine.mayHaveActed(.unauthorized))
         XCTAssertFalse(SyncEngine.mayHaveActed(.conflict))
         XCTAssertFalse(SyncEngine.mayHaveActed(.notFound))
+        // M4-T18: a 403 `entitlement_required` refuses before the route writes anything.
+        XCTAssertFalse(SyncEngine.mayHaveActed(.entitlementRequired))
     }
 }

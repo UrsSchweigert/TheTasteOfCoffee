@@ -44,7 +44,6 @@ enum UITestKit {
         guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false
         }
-        print("T107 TAP", identifier, header.frame, "window", app.windows.firstMatch.frame)
         if (header.value as? String) == "Collapsed" {
             header.tap()
         }

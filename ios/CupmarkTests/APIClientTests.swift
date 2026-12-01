@@ -120,7 +120,13 @@ final class APIClientTests: XCTestCase {
         let brew = API.Brew(brewId: brewID.rawValue, values: brewInput)
         let recipeInput = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try makeParameters())
         let recipe = API.Recipe(recipeId: recipeID.rawValue, values: recipeInput)
-        let profile = API.Profile(locale: try first(VocabularyLanguage.self), consent: API.Consent(contributeToAggregates: true))
+        let profileInput = API.ProfileInput(locale: try first(VocabularyLanguage.self), consent: API.Consent(contributeToAggregates: true))
+        // The server's answer carries the entitlement it computes (ADR 0046); the PUT body never does.
+        let profile = API.Profile(
+            locale: profileInput.locale,
+            consent: profileInput.consent,
+            entitlement: API.Entitlement(state: .trial, trialEndsOn: API.CalendarDate(year: 2026, month: 12, day: 31))
+        )
         let csv = Data("\"item_type\"\r\n".utf8)
         let feedback = API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
@@ -219,8 +225,8 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .getProfile, method: "GET", path: "/profile", query: [:], requestBody: nil, response: try encoded(profile)) { client in
                 _ = try await client.getProfile()
             },
-            Route(endpoint: .putProfile, method: "PUT", path: "/profile", query: [:], requestBody: try encoded(profile), response: try encoded(profile)) { client in
-                _ = try await client.putProfile(profile)
+            Route(endpoint: .putProfile, method: "PUT", path: "/profile", query: [:], requestBody: try encoded(profileInput), response: try encoded(profile)) { client in
+                _ = try await client.putProfile(profileInput)
             },
             Route(endpoint: .postSubscriptionTransaction, method: "POST", path: "/subscription/transactions", query: [:], requestBody: try encoded(API.SubscriptionTransactionRequest(signedTransaction: "aGVhZGVy.cGF5bG9hZA.c2ln")), response: try encoded(API.Entitlement(state: .free))) { client in
                 _ = try await client.postSubscriptionTransaction("aGVhZGVy.cGF5bG9hZA.c2ln")
@@ -348,9 +354,8 @@ final class APIClientTests: XCTestCase {
         401: .unauthorized,
         404: .notFound,
         409: .conflict,
-        // M4-T3: the paid routes list a 403 (`entitlement_required`). The client keeps it as an unexpected
-        // status until the entitlement tasks (M4-T18 onwards) give it a case of its own and the paywall.
-        403: .unexpectedStatus(403),
+        // M4-T3: the paid routes list a 403 (`entitlement_required`); M4-T18 gives it its own case.
+        403: .entitlementRequired,
         429: .tooManyRequests,
         503: .serviceUnavailable,
     ]
@@ -390,13 +395,14 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(APIError(status: 503), .serviceUnavailable)
         XCTAssertEqual(APIError(status: 500), .server(status: 500))
         XCTAssertEqual(APIError(status: 504), .server(status: 504))
-        XCTAssertEqual(APIError(status: 403), .unexpectedStatus(403))
+        XCTAssertEqual(APIError(status: 403), .entitlementRequired)
         XCTAssertEqual(APIError(status: 200), .unexpectedStatus(200))
         XCTAssertTrue(APIError.tooManyRequests.isRetryable)
         XCTAssertTrue(APIError.server(status: 500).isRetryable)
         XCTAssertTrue(APIError.transport(.timedOut).isRetryable)
         XCTAssertFalse(APIError.badRequest.isRetryable)
         XCTAssertFalse(APIError.conflict.isRetryable)
+        XCTAssertFalse(APIError.entitlementRequired.isRetryable, "only a purchase changes the answer")
     }
 
     func testASuccessStatusOtherThanTheRoutesIsUnexpected() async throws {
