@@ -2357,9 +2357,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The owner's list of checks above reported pass or a fix task for each failure.
 
 ### M4-T33 ADR: the admin page, its login, hosting, audit records and the validation model
-- status: todo (owner answered decisions 1 to 4 on 2026-12-01: S3 + CloudFront default domain; separate Cognito operator pool with TOTP; audit in the existing table, 24 months, feedback 12 months; rules-only validation first)
+- status: done (ADR 0048, `docs/decisions/0048-admin-page-login-hosting-audit-and-validation.md`; owner answered decisions 1 to 4 on 2026-12-01: S3 + CloudFront default domain; separate Cognito operator pool with TOTP; audit in the existing table, 24 months, feedback 12 months; rules-only validation first)
 - owner: planner (the lead writes it under ADR 0014 after the owner's answers)
-- needs: human. Answer decisions 1 to 4 at the top of this section (hosting, operator login, audit store and retention, model or rules only). The ADR is not started until the owner approves the cost; nothing in T34 onwards is built or deployed before that.
 - depends: M4-T1
 - implements: owner request of 2026-11-30 (admin interface); ADR 0043; CLAUDE.md invariants 1, 5, 6, 7, 9
 - acceptance:
@@ -2368,7 +2367,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - It states that a user lookup is by opaque user id (no email, no name), and that feedback text is shown to the operator only on the feedback view.
 
 ### M4-T34 Contract: admin API and audit record vocabulary
-- status: blocked (waits for T33)
+- status: todo (ADR 0048 is done)
 - owner: contract-keeper
 - depends: M4-T33
 - implements: ADR 0048 (T33)
