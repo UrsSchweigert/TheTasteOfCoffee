@@ -674,4 +674,35 @@ enum L10n {
     static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
     static var settingsNearbyCoffeeShopRadius: LocalizedStringKey { "settings.nearby.coffee_shop_radius" }
     static var settingsNearbyFooter: LocalizedStringKey { "settings.nearby.footer" }
+    // Private notes (M4-T20).
+    static var noteHeader: LocalizedStringKey { "note.header" }
+    static var noteAdd: LocalizedStringKey { "note.add" }
+    static var noteAddHint: LocalizedStringKey { "note.add.hint" }
+    static var noteRowLabel: LocalizedStringKey { "note.row.label" }
+    static var noteRowEditHint: LocalizedStringKey { "note.row.edit_hint" }
+    static var noteRowReadHint: LocalizedStringKey { "note.row.read_hint" }
+    static var noteValueNone: LocalizedStringKey { "note.value.none" }
+    static var noteUpgrade: LocalizedStringKey { "note.upgrade" }
+    static var noteLoadFailed: LocalizedStringKey { "note.load_failed" }
+    static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
+    static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
+    static var noteCancel: LocalizedStringKey { "note.cancel" }
+    static var noteClose: LocalizedStringKey { "note.close" }
+    static var noteSave: LocalizedStringKey { "note.save" }
+    static var noteKeyboardDone: LocalizedStringKey { "note.keyboard_done" }
+    static var noteDelete: LocalizedStringKey { "note.delete" }
+    static var noteDeleteConfirmTitle: LocalizedStringKey { "note.delete.confirm_title" }
+    static var noteDeleteConfirm: LocalizedStringKey { "note.delete.confirm" }
+    static var noteDeleteConfirmMessage: LocalizedStringKey { "note.delete.confirm_message" }
+    static var noteSaveFailed: LocalizedStringKey { "note.save_failed" }
+    static var noteDeleteFailed: LocalizedStringKey { "note.delete_failed" }
+    static var noteCounterLabel: LocalizedStringKey { "note.counter.label" }
+    static func noteCounter(_ count: String, _ limit: String) -> String { String(localized: "note.counter \(count) \(limit)") }
+    static func noteCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "note.counter.spoken \(count) \(limit)") }
+    static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
+    static var settingsNotesHeader: LocalizedStringKey { "settings.notes.header" }
+    static var settingsNotesFooter: LocalizedStringKey { "settings.notes.footer" }
+    static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
+    static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
+    static var placeClose: LocalizedStringKey { "place.close" }
 }

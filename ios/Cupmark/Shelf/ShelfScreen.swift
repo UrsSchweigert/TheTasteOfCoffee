@@ -15,8 +15,33 @@ struct ShelfRoot: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     /// The nearby section's settings, position and search; the real ones unless a UI-test launch set others (M2-T73b).
     @Environment(\.nearbyServices) private var nearbyServices
+    /// A provider a UI-test launch set; without one the real provider of the account is made (M4-T20).
+    @Environment(\.entitlementProvider) private var injectedEntitlement
+    @Environment(\.apiClient) private var apiClient
 
     var body: some View {
+        let provider = entitlementProvider()
+        content
+            .environment(\.entitlementProvider, provider)
+            // The entitlement is read from the server once per account (`GET /profile`, the existing read; offline
+            // the cached value is used), so the private notes know whether they may be added or edited (M4-T20).
+            .task(id: account) {
+                _ = await provider?.refresh()
+            }
+    }
+
+    private func entitlementProvider() -> (any EntitlementProvider)? {
+        if let injectedEntitlement {
+            return injectedEntitlement
+        }
+        guard let apiClient else {
+            return nil
+        }
+        return ServerEntitlementProvider(account: account, client: apiClient)
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if let sync {
             // `account` is observed; the store is set in the same step as it (SyncHost.switchTo).
             if sync.account == account {
@@ -24,6 +49,7 @@ struct ShelfRoot: View {
                     // Onboarding first while the account has no profile (M2-T29).
                     OnboardingGate(store: store, sync: sync) {
                         ShelfScreen(store: store, vocabulary: vocabulary, language: language, nearby: nearbyServices)
+                            .environment(\.noteStore, store)
                     }
                     .id(ObjectIdentifier(store))
                 } else {

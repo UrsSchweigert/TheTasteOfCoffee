@@ -34,6 +34,9 @@ struct RatingScreen: View {
     let mode: Mode
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The store and the brew, for the private note row (M4-T20).
+    private let noteStore: AccountStore
+    private let brewLocalID: UUID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -53,6 +56,8 @@ struct RatingScreen: View {
         self.mode = mode
         self.vocabulary = vocabulary
         self.language = language
+        self.noteStore = store
+        self.brewLocalID = localID
     }
 
     var body: some View {
@@ -84,6 +89,10 @@ struct RatingScreen: View {
             // Photos stay on the device and belong to the saved brew, so they can be added and
             // deleted even when the rating is read-only (M2-T42b).
             BrewPhotosSection(model: photos)
+            // A private note of the brew (M4-T20, ADR 0044): on the device only, never sent.
+            if model.failure != .notFound {
+                NoteRowSection(store: noteStore, subject: .brew(brewLocalID))
+            }
             if model.failure != .notFound {
                 deleteSection
             }

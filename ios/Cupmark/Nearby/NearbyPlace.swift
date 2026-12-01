@@ -28,6 +28,10 @@ struct NearbyPlace: Identifiable, Equatable, Sendable {
     let coordinate: NearbyCoordinate
     /// Metres from the device's position when it was searched.
     let distanceMeters: Double
+    /// The raw value of `MKMapItem.identifier` (iOS 18 and later), nil without one. The only thing of a place
+    /// that is ever kept, and only when the user adds a private note to it (M4-T20, ADR 0044): the note's store
+    /// keeps this value and no name, address or position.
+    var mapItemIdentifier: String? = nil
 }
 
 /// Why a search gave no list.

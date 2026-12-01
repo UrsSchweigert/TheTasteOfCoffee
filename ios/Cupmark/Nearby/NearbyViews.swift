@@ -154,13 +154,23 @@ struct NearbyTiles: View {
     /// The tallest natural height of the tiles of this strip (M2-T99): every tile is made this tall, so a one-line
     /// name and a two-line name stand level, at any text size.
     @State private var tallest: CGFloat = 0
+    /// The place whose sheet is open (M4-T20): a place with an identifier opens its sheet with the private note
+    /// row; one without opens Apple Maps as before.
+    @State private var selected: NearbyPlace?
+    @Environment(\.noteStore) private var noteStore
 
     var body: some View {
         let width = min(scaledWidth, 240)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(places) { place in
-                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest)
+                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest) {
+                        if noteStore != nil, PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier) != nil {
+                            selected = place
+                        } else {
+                            NearbyMaps.open(place)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -172,6 +182,11 @@ struct NearbyTiles: View {
                 if abs(tallest - height) > 0.5 {
                     tallest = height
                 }
+            }
+        }
+        .sheet(item: $selected) { place in
+            if let store = noteStore {
+                PlaceSheet(place: place, store: store)
             }
         }
     }
@@ -186,12 +201,14 @@ struct NearbyTile: View {
     let locale: Locale
     /// The height of the tallest tile of the strip, 0 until it is measured (M2-T99).
     var equalHeight: CGFloat = 0
+    /// What a tap does: opens the place's sheet, or Apple Maps (M4-T20).
+    let open: @MainActor () -> Void
     @ScaledMetric(relativeTo: .footnote) private var beanSide: CGFloat = 28
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button {
-            NearbyMaps.open(place)
+            open()
         } label: {
             HStack(spacing: 8) {
                 // Opaque espresso under the amber bean, as on the other bean badges, whatever the photo is.

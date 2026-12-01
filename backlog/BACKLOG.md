@@ -2488,7 +2488,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note (done, 2026-12-01): `ios/Cupmark/Entitlement/`: `Entitlement` (the contract's state, `trialEndsOn`, `expiresOn`; a profile without one is `free`) with `canAddOrEditPaidContent()` and `canReadOrDeleteExistingContent()`, and `asOf(_:)` for a cached value on a later UTC day (lesser state only); `EntitlementProvider` with `ServerEntitlementProvider` (reads `APIClient.getProfile` only, keeps the answer, its fetch time and account under one `UserDefaults` key, offline and on a failed read uses the cache, 404 is `free`, the device day is never before the fetch day) and `FixedEntitlementProvider` (unit tests; UI-test launches with `-CupmarkUITestEntitlement <state>`). `APIError.entitlementRequired` for 403: `APIError(status:)`, `isRetryable`, `LookupModel`, `SyncEngine.mayHaveActed` (false), `ExportModel` (unavailable) and `APIClientTests` updated. The M4-T8 review point: `SyncEngine` compares the merged profile with the server's by locale and consent only (`API.Profile.input`), the `Puller` likewise, and `APIClient.putProfile` takes `API.ProfileInput`; two `OnboardingTests` pin it. The temporary `T107 TILES` / `T107 TAP` prints are removed. No screen uses the provider yet (T19 onwards) and nothing calls `forget()` yet. Written on Linux; the `ios` job has not run.
 
 ### M4-T19 iOS: private notes, store and migration
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer (the stronger model, as store tasks are)
 - depends: M2-T73b, M4-T18
 - implements: ADR 0044; ADR 0027 addendum; docs/04-specification.md
@@ -2498,10 +2498,10 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - "Remove local data" and account deletion delete all notes; sign-out keeps them (three tests). Deleting a brew or recipe deletes its note. An expired state reads and deletes but does not add or edit (uses T18's two functions; test).
   - The CSV export (server side) and the sync payloads contain no note (a test over a built export request and the outbox).
   - Mac: the `ios` job. Stands alone (store).
-- note (done, 2026-12-01): schema version 8 (`CupmarkSchemaV8`, lightweight stage from 7) adds `PrivateNote` (`Store/PrivateNoteModel.swift`: kind, subject key, text, created and updated; setters private to the file; `make`/`replaceText` refuse over 2,000 characters and blank text; `PlaceIdentifier` keeps only an identifier-shaped raw value) and `Store/AccountStore+PrivateNotes.swift` (one note per subject, add/edit through `canAddOrEditPaidContent()`, read/delete through `canReadOrDeleteExistingContent()`). The user's delete of a brew or recipe and every removal by sync (`deleteFromDevice`, now also for recipes in the pull and a discarded sync issue) remove its note. Tests: `PrivateNoteTests`, `PrivateNoteIsolationTests` (source check, outbox and sync requests, export request), `StoreMigrationTests` (V7 with data to V8), `AccountDeletionTests` (deletion removes, sign-out keeps), `FailedWriteTests`, `AccountStoreTests`; the source check also runs on Linux in `scripts/ios-scripts.test.mjs`. M4-T18's cached entitlement is now forgotten at every sign-out (`AuthModel`) and in account deletion's cleanup (`AccountLocalData.removeCaches`), with tests. ADR 0044 addendum. Written on Linux; the `ios` job has not run.
+- note (done, 2026-12-01): schema version 8 (`CupmarkSchemaV8`, lightweight stage from 7) adds `PrivateNote` (`Store/PrivateNoteModel.swift`: kind, subject key, text, created and updated; setters private to the file; `make`/`replaceText` refuse over 2,000 characters and blank text; `PlaceIdentifier` keeps only an identifier-shaped raw value) and `Store/AccountStore+PrivateNotes.swift` (one note per subject, add/edit through `canAddOrEditPaidContent()`, read/delete through `canReadOrDeleteExistingContent()`). The user's delete of a brew or recipe and every removal by sync (`deleteFromDevice`, now also for recipes in the pull and a discarded sync issue) remove its note. Tests: `PrivateNoteTests`, `PrivateNoteIsolationTests` (source check, outbox and sync requests, export request), `StoreMigrationTests` (V7 with data to V8), `AccountDeletionTests` (deletion removes, sign-out keeps), `FailedWriteTests`, `AccountStoreTests`; the source check also runs on Linux in `scripts/ios-scripts.test.mjs`. M4-T18's cached entitlement is now forgotten at every sign-out (`AuthModel`) and in account deletion's cleanup (`AccountLocalData.removeCaches`), with tests. ADR 0044 addendum. Written on Linux; the macOS `ios` job passed (PR #261).
 
 ### M4-T20 iOS: note editor and note rows
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M4-T7, M4-T19
 - implements: ADR 0044; docs/04-specification.md
@@ -2511,6 +2511,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Accessibility: 44-point targets, VoiceOver label and value for the row and the counter, Dynamic Type, theme colours, keyboard dismissal; a UI test adds, edits and deletes a note with the fake entitlement.
   - The settings text says the notes follow the device backup and are never sent anywhere (one sentence, en and de).
   - `scripts/check-no-free-text.sh` passes; Mac: the `ios` job.
+- note (written on Linux, 2026-12-01; the Swift is first compiled and run by the `ios` job): `Notes/` holds `NoteEditor` (the only `TextEditor`), `NoteRow` (`NoteRowSection`), `NoteRowModel`, `NoteRules` (`NoteActions`, `NoteDraft`, `PlaceNoteSubject`) and `PlaceSheet`. The place screen of M2-T73b did not exist (a tile opened Apple Maps), so a tile with a `MKMapItem` identifier now opens a small sheet with "Open in Apple Maps" and the note row (`NearbyPlace.mapItemIdentifier`, iOS 18 and later, nil before). The brew screen is `RatingScreen` (the saved brew). `ServerEntitlementProvider` is now made in `ShelfRoot` and refreshed once per account (`\.entitlementProvider`); nothing used it before. TODO M4-T22: T22's upgrade entry point does not exist, so for an expired or free user the add and edit actions are replaced by a plain line, `note-upgrade`, with nothing to tap; M4-T22 must turn it into the entry that opens the paywall (`NoteRow.swift`, `NoteEditor.swift`). Tests: `NoteRowModelTests`, `NoteEditorUITests`; the marble list in `scripts/ios-scripts.test.mjs` names the two new screens.
 
 ### M4-T21 iOS: StoreKit 2 purchase layer
 - status: todo
@@ -2534,6 +2535,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A trial banner shows the days left from the server entitlement; near the end (last 5 days) it offers the choice between staying free and subscribing; after the trial a free user sees the give-to-get teaser (T23) and the locked states, never a number.
   - Settings gains a "Subscription" row: state, expiry, "Manage subscription" (`AppStore.showManageSubscriptions` or the `itms-apps` link), restore.
   - All strings through the catalogue (en and de); VoiceOver, Dynamic Type, 44-point targets; no analytics or purchase event is sent anywhere but the transaction to the API.
+  - From M4-T20: the note row and the note editor show a plain, untappable line (`note-upgrade`, `Notes/NoteRow.swift`, `Notes/NoteEditor.swift`) where an expired or free user would add or edit a note; replace it with the entry that opens this paywall, and extend `NoteEditorUITests` (the free and expired test) to tap it.
   - Mac: the `ios` job.
 
 ### M4-T23 iOS: community numbers next to the user's own averages
