@@ -77,3 +77,4 @@ What this costs, what it rules out, when to revisit.
 - [0050 Taste reference data for scanned bags: CQI cupping statistics and roast tendencies](0050-taste-reference-from-cupping-data-and-roast-tendencies.md)
 - [0051 The admin API contract: a separate document, separate dry-run routes, audit lists outside the vocabulary](0051-admin-api-contract.md)
 - [0052 Editing a bag's bean characteristics after the bean exists: a per-user override on the shelf entry](0052-editing-bean-characteristics-after-creation.md)
+- [0053 CoffeeDB as a second catalogue source: scheduled import, roasters on beans, pick flow, offers, roasters near you by city](0053-coffeedb-as-a-second-catalogue-source.md)
