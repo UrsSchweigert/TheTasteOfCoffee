@@ -18,6 +18,7 @@ import { PlacementEventsRequestSchema } from '../generated/contract.ts';
 import type { PlacementEvent, PlacementEventsRequest } from '../generated/contract.ts';
 import type { Repository } from '../repository/index.ts';
 import { empty, parseBody } from './http.ts';
+import { retryAfterSeconds } from './retry-after.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 
 export type PlacementStore = Pick<Repository, 'addPlacementEvents' | 'registeredPlacementIds'>;
@@ -38,13 +39,6 @@ export function placementCapFromEnv(value: string | undefined): number | undefin
   if (!/^(?:0|[1-9][0-9]{0,4})$/.test(trimmed)) return undefined;
   const cap = Number(trimmed);
   return cap <= MAX_PLACEMENT_DAILY_CAP ? cap : undefined;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Seconds to the next UTC midnight, rounded up, at least 1 (Retry-After, RFC 9110 10.2.3). */
-export function retryAfterSeconds(now: Date): number {
-  return Math.max(1, Math.ceil((DAY_MS - (now.getTime() % DAY_MS)) / 1000));
 }
 
 export function parsePlacementEvents(event: ApiEvent): PlacementEventsRequest | undefined {

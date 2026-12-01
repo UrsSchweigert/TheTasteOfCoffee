@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PLACEMENT_DAILY_CAP, placementCapFromEnv } from '../../src/api/placement-events.ts';
 import type { PlacementStore } from '../../src/api/placement-events.ts';
+import { CorruptItemError } from '../../src/repository/index.ts';
 import { ALICE_SUB, BOB_SUB, harness } from './helpers.ts';
 
 class FakePlacements implements PlacementStore {
@@ -123,6 +124,14 @@ describe('the daily cap', () => {
     expect((await h.call('POST', '/placement_events', { sub: BOB_SUB, json: body([item('roaster_shelf')]) })).status).toBe(204);
   });
 
+  it('retry-after is the whole seconds to the next UTC midnight (injected clock)', async () => {
+    const placements = new FakePlacements();
+    const h = harness({ placements, placementConfig: { dailyCap: 0 }, now: () => new Date('2026-11-25T23:59:58.000Z') });
+    const response = await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) });
+    expect(response.status).toBe(429);
+    expect(response.result.headers?.['retry-after']).toBe('2');
+  });
+
   it('an invalid cap setting fails closed with 503 and nothing is read or written', async () => {
     const { h, placements } = setup({ dailyCap: undefined });
     expect((await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) })).status).toBe(503);
@@ -136,6 +145,17 @@ describe('the daily cap', () => {
     expect(placementCapFromEnv('0')).toBe(0);
     expect(placementCapFromEnv('250')).toBe(250);
     for (const bad of ['-1', '1.5', '01', 'abc', '10001', '1e3']) expect(placementCapFromEnv(bad)).toBeUndefined();
+  });
+});
+
+describe('a corrupt registry', () => {
+  it('is 500 with the error class in the log and nothing written', async () => {
+    const placements = new FakePlacements();
+    placements.registeredPlacementIds = () => Promise.reject(new CorruptItemError('stored placement registry is invalid'));
+    const h = harness({ placements });
+    expect((await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) })).status).toBe(500);
+    expect(h.logs.at(-1)).toEqual({ operation: 'postPlacementEvents', status: 500, request_id: 'request-1', error: 'CorruptItemError' });
+    expect(placements.writes).toEqual([]);
   });
 });
 
