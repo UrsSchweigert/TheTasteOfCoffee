@@ -855,6 +855,39 @@ export class Repository {
     );
   }
 
+  /**
+   * Give-to-get (M4-T11, ADR 0046 point 4): true if the caller has at least one
+   * brew of `beanId` that carries a rating. Reads only the caller's own
+   * partition (the UserId of the token). A brew's `beanId` is the bean of its
+   * shelf entry, which cannot change while a brew references the entry (D14),
+   * so this is "a rated brew on one of the caller's shelf entries of this
+   * bean". A removed brew is deleted, so it counts nowhere; an unrated brew or
+   * a shelf entry alone does not count; consent is not read. Strongly
+   * consistent, so a rating that just landed unlocks at once. Pages until the
+   * first match.
+   */
+  public async hasRatedBrewOfBean(user: UserId, beanId: string): Promise<boolean> {
+    const pk = userPk(user);
+    const bean = validValues(IdSchema, beanId, 'bean id');
+    let start: Record<string, unknown> | undefined;
+    do {
+      const input: QueryCommandInput = {
+        TableName: this.#table,
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+        FilterExpression: 'beanId = :bean AND attribute_exists(#values.#rating)',
+        ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
+        ExpressionAttributeValues: { ':pk': pk, ':prefix': PREFIX.brew, ':bean': bean },
+        Select: 'COUNT',
+        ConsistentRead: true,
+        ...(start === undefined ? {} : { ExclusiveStartKey: start }),
+      };
+      const result = await this.#client.send(new QueryCommand(input));
+      if ((result.Count ?? 0) > 0) return true;
+      start = result.LastEvaluatedKey;
+    } while (start !== undefined);
+    return false;
+  }
+
   // ---- recipes ----
 
   public async createRecipe(user: UserId, input: RecipeInput): Promise<Recipe> {

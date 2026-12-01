@@ -9,7 +9,10 @@
 // POST /beans/{bean_id}/label_photos and
 // POST /label_photos/{photo_id}/complete (task M1-T4d, label-photos.ts),
 // and the profile, export and account deletion: GET and PUT /profile,
-// GET /export (export.ts) and DELETE /account (account.ts) (task M1-T6).
+// GET /export (export.ts) and DELETE /account (account.ts) (task M1-T6),
+// and the community numbers of one bean GET /beans/{bean_id}/community (task
+// M4-T11, community.ts: 404, then the entitlement or give-to-get, 403 with no
+// body, then the numbers through readAggregate only).
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath` against the table. No match is 404 with no
@@ -70,6 +73,8 @@ import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
 import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
+import { getBeanCommunity } from './community.ts';
+import type { CommunityReader } from './community.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
 import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
 import { lookupOpenFoodFacts } from './open-food-facts.ts';
@@ -103,6 +108,8 @@ export interface ApiDependencies {
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
   readonly accountDeletion?: AccountDeletionConfig;
+  /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
+  readonly aggregates?: CommunityReader;
   readonly log?: (entry: LogEntry) => void;
   /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
   readonly now?: () => Date;
@@ -462,6 +469,28 @@ const accountRoutes: Route[] = [
   },
 ];
 
+/** The paid community numbers (M4-T11, ADR 0046). The caller is the token's subject; nothing about the caller comes from the request. */
+const communityRoutes: Route[] = [
+  {
+    method: 'GET',
+    segments: ['', 'beans', '{bean_id}', 'community'],
+    parameters: { bean_id: IdSchema },
+    operation: 'getBeanCommunity',
+    handle: async ({ event, user, params, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      // Fail closed: without the aggregate store nothing is answered.
+      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
+      const reader = deps.aggregates;
+      try {
+        return await getBeanCommunity(deps.store, reader, user, params.bean_id ?? '', (deps.now ?? defaultNow)());
+      } catch (error) {
+        // CorruptItemError and any store failure: 500 with no body; the log has the class name only.
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = [
   ...routesOf(shelfResource),
@@ -470,6 +499,7 @@ export const ROUTES: readonly Route[] = [
   ...catalogueRoutes,
   ...labelPhotoRoutes,
   ...accountRoutes,
+  ...communityRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;

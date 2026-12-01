@@ -2381,7 +2381,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: the notification URL is registered in App Store Connect by the owner after the dev deploy (T30, T31).
 
 ### M4-T11 Backend: community read for one bean, with give-to-get
-- status: todo
+- status: done
 - owner: backend-engineer
 - depends: M4-T3, M4-T8
 - implements: docs/04-specification.md F4 (bean page, give-to-get); ADR 0035 (single read path); ADR 0046; CLAUDE.md invariant 4
@@ -2393,6 +2393,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The 404 for an unknown bean and the "not enough ratings" body have the same timing-insensitive shape as other routes (no oracle on how many raters a bean has below the threshold).
   - `CorruptItemError` maps to a generic 500 that carries nothing about the bean (note of M3-T7).
   - Note (2026-12-01, from M4-T3): the response is `Community` (contract 0.11.0): intensities are per-level shares (`IntensityShares`, keys from `intensity_levels`), not means; the 404 is checked before the entitlement. A test pins the exact key set of the body per status (`ok`, `overall_only`, `not_enough_ratings`, `not_available`), so no field can leak below the threshold (invariant 4 guard). A bean page reads up to 12 `AGG#METHOD` items besides `AGG#ALL`: update docs/05 and the cost line of ADR 0046 (point 7, "Cost") in this task.
+- note (2026-12-01, done): `src/api/community.ts`, wired in the router and `handlers/api.ts` (an `AggregateRepository` on the same client); give-to-get is `Repository.hasRatedBrewOfBean` (a COUNT Query of the caller's own `BREW#` items, filter on `beanId` and a rating). The method breakdown (`methods`, each method withheld below 5 raters of that method, best first) is in this response already, so M4-T12 only needs the rankings route. Tests: `test/api/community.test.ts` (key set per status, 4/5 boundaries overall and per part and per method, MAX_AGE_DAYS, the entitlement and give-to-get matrix, 404 before the entitlement, no oracle, CorruptItemError 500, structural import check), `test/integration/community.test.ts` (DynamoDB Local, CI only). Not reachable through API Gateway until M4-T17 adds the route.
 
 ### M4-T12 Backend: method breakdown and rankings
 - status: todo
