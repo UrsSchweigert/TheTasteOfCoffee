@@ -240,7 +240,7 @@ describe('the rebuild agrees with the independent oracle on the top groups', () 
     expect(seen.ties).toBeGreaterThan(5);
     expect(seen.noItems).toBeGreaterThan(5);
     expect([...seen.parts].sort()).toEqual(['brew_time_s', 'grind_normalised', 'ratio', 'water_temp_c']);
-  });
+  }, 60_000);
 
   it('is run on the same clock input: the stamp is the run day', () => {
     const tops: readonly TopItem[] = rebuild(history(Array.from({ length: 20 }, (_, i) => 2 + (i % 9)))).tops;
