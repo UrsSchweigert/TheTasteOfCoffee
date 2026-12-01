@@ -41,11 +41,13 @@ export const VOCABULARY_KEYWORDS = [
  * The two documented exceptions to "no free text" and "bearer token on every
  * route". Both are listed here and nowhere else; see README.md, "Exceptions".
  *
- * 1. Response-only free text from Open Food Facts (ADR 0005). A string without
- *    enum, pattern or format is allowed only with `x-free-text-from: <source>`
- *    naming one of FREE_TEXT_SOURCES, `readOnly: true` and a `maxLength` of 1
- *    to FREE_TEXT_MAX_LENGTH, and only where no request body or parameter can
- *    reach it, through any number of `$ref`s.
+ * 1. Response-only free text from Open Food Facts (ADR 0005) and from
+ *    CoffeeDB (ADR 0053 point 3). A string without enum, pattern or format is
+ *    allowed only with `x-free-text-from: <source>` naming one of
+ *    FREE_TEXT_SOURCES, `readOnly: true` and a `maxLength` of 1 to
+ *    FREE_TEXT_MAX_LENGTH, and only where no request body or parameter can
+ *    reach it, through any number of `$ref`s. Both sources follow the same
+ *    rules.
  * 2. The health route (ADR 0007). Exactly the operations in
  *    UNAUTHENTICATED_ROUTES declare `security: []`; they take no parameters
  *    and no body, their path has no other operation, and they return the
@@ -55,8 +57,19 @@ export const VOCABULARY_KEYWORDS = [
  *    `x-health-status: true` holding only HEALTH_STATUS_VALUES.
  */
 export const FREE_TEXT_KEYWORD = 'x-free-text-from';
-export const FREE_TEXT_SOURCES = ['open_food_facts'];
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb'];
 export const FREE_TEXT_MAX_LENGTH = 200;
+/**
+ * Response-only values that are not free text (ADR 0053 point 3): a roaster's
+ * country code is served so the app can show the system's localised region
+ * name, but a request names a roaster country only by its server-generated
+ * `country_id`. A property of the key's name (after snake_case) must be
+ * exactly a `$ref` to the named schema; findRequestFreeText fails if any
+ * request reaches that schema, a property of that name or a parameter of that
+ * name. `readOnly` stays reserved for free text, so the generators are
+ * unchanged; the lint is what keeps the value out of requests.
+ */
+export const RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode' };
 /**
  * 3. Request-only free text: the feedback message (ADR 0043, CLAUDE.md
  *    invariant 1). A string without enum, pattern or format is allowed only
@@ -109,6 +122,9 @@ export const API_ENUMS = {
   subscription_source: ['apple_transaction'],
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
+  // How a roaster reached a bean (ADR 0053 points 2 and 6): the operator's
+  // confirmed brand link, or the catalogue coffee the bean was created from.
+  roaster_link_source: ['operator', 'catalogue'],
   ranking_status: ['ok', 'not_available'],
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
 };
@@ -496,8 +512,20 @@ export function findRequestFreeText(doc) {
       if (FREE_TEXT_KEYWORD in node) {
         problems.add(`${pointerOf(where)}: free text from ${node[FREE_TEXT_KEYWORD]} is reachable from ${label}; it is allowed in responses only`);
       }
+      if (isMap(node.properties)) {
+        for (const name of Object.keys(node.properties)) {
+          if (Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) {
+            problems.add(`${pointerOf([...where, 'properties', name])}: the response-only field ${name} is reachable from ${label}; requests carry only ids`);
+          }
+        }
+      }
+      if (typeof node.name === 'string' && typeof node.in === 'string' && Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(node.name))) {
+        problems.add(`${pointerOf(where)}: the response-only parameter ${node.name} is reachable from ${label}; requests carry only ids`);
+      }
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
+          const responseOnly = Object.values(RESPONSE_ONLY_FIELDS).find((schema) => child === SCHEMAS_PREFIX + schema);
+          if (responseOnly) problems.add(`${pointerOf(where)}: the response-only schema ${responseOnly} is reachable from ${label}; requests carry only ids`);
           if (seen.has(child)) continue;
           seen.add(child);
           const target = resolveRef(doc, child);
@@ -531,6 +559,30 @@ export function findRequestFreeText(doc) {
     }
   }
   return [...problems];
+}
+
+/**
+ * Each RESPONSE_ONLY_FIELDS property is exactly a `$ref` to its schema
+ * (a `description` aside), wherever it is defined, so the request check of
+ * findRequestFreeText sees every use. The schema itself must exist.
+ */
+export function checkResponseOnlyFields(doc) {
+  const problems = [];
+  for (const [field, schema] of Object.entries(RESPONSE_ONLY_FIELDS)) {
+    if (!isMap(doc?.components?.schemas?.[schema])) problems.push(`the response-only schema ${schema} of ${field} is missing`);
+  }
+  forEachSchema(doc, (schema, path) => {
+    if (!isMap(schema?.properties)) return;
+    for (const [name, child] of Object.entries(schema.properties)) {
+      if (!Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) continue;
+      const target = RESPONSE_ONLY_FIELDS[toSnakeCase(name)];
+      const extra = isMap(child) ? Object.keys(child).filter((k) => !['$ref', 'description'].includes(k)) : [];
+      if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + target || extra.length > 0) {
+        problems.push(`${pointerOf([...path, 'properties', name])}: ${name} must be exactly a $ref to ${SCHEMAS_PREFIX}${target} (response only)`);
+      }
+    }
+  });
+  return problems;
 }
 
 /**
@@ -1445,6 +1497,7 @@ export function checkOpenApi(doc, context) {
     ...checkStructure(doc),
     ...lintSchemas(doc),
     ...findRequestFreeText(doc),
+    ...checkResponseOnlyFields(doc),
     ...checkFeedbackText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),

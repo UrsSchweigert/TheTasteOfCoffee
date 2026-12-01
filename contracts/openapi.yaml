@@ -2,14 +2,15 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.14.0
+  version: 0.15.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
-    ISO date. There are two texts. One is response-only: the product name and
-    brand the server fetched from Open Food Facts, length-limited and marked
-    x-free-text-from (ADR 0005). The other is request-only: the feedback
+    ISO date. There are two kinds of text. One is response-only: the product name and
+    brand the server fetched from Open Food Facts, and the roaster's name, city
+    and website the server imported from CoffeeDB, each length-limited and marked
+    x-free-text-from with its source (ADR 0005, ADR 0053). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
     x-free-text: feedback; no response returns it. Open Food Facts images are served from the
     server's own stored copy (ADR 0011); the app never contacts Open Food
@@ -1652,6 +1653,98 @@ components:
           $ref: '#/components/schemas/BeanAttributes'
         operator_attributes:
           $ref: '#/components/schemas/BeanAttributes'
+        roaster:
+          description: >-
+            The roaster of this bean, joined by the server at read time from
+            its own CoffeeDB import (ADR 0053 points 2 and 6). Absent means no
+            roaster is known (also after the imported data is purged). Catalogue
+            data, not the user's: it is not in the CSV export.
+          $ref: '#/components/schemas/Roaster'
+
+    Roaster:
+      description: >-
+        A roaster from the server's CoffeeDB import (ADR 0053). Response-only:
+        no request schema may reach name, city or website, which the lint
+        checks. Every id is our own server-generated ULID; no CoffeeDB id is
+        part of the API. name, city and website are untrusted text, cleaned
+        and cut to maxLength code points by the server when imported, shown as
+        plain text only (never as markup), and never logged. Show it with the
+        per-record credit "Data by coffeeDB", linked to coffeedb_url. A field
+        CoffeeDB does not have is left out; country_id and country_code come
+        together.
+      type: object
+      additionalProperties: false
+      required: [roaster_id, name, coffeedb_url, link_source]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The roaster's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 120
+          readOnly: true
+          x-free-text-from: coffeedb
+        city:
+          description: The roaster's city as CoffeeDB has it, in the language CoffeeDB returned.
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        website:
+          description: >-
+            The roaster's website as CoffeeDB has it. Text, not a link the app
+            follows by itself: the app opens it in Safari only when the user
+            taps it, and only if it is an https URL.
+          type: string
+          minLength: 1
+          maxLength: 200
+          readOnly: true
+          x-free-text-from: coffeedb
+        country_id:
+          description: >-
+            The server-generated id of the roaster's country (ADR 0053 point 3).
+            This id, never a country code, is what a request names.
+          $ref: '#/components/schemas/Id'
+        country_code:
+          description: The roaster's country code, for the device's localised region name only.
+          $ref: '#/components/schemas/CountryCode'
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
+        link_source:
+          $ref: '#/components/schemas/RoasterLinkSource'
+      dependentRequired:
+        country_id: [country_code]
+        country_code: [country_id]
+
+    CountryCode:
+      description: >-
+        ISO 3166-1 alpha-2 code of a roaster's country, lower case (ADR 0053
+        point 3). Response only: no request body, parameter or query may
+        reach it, which the lint checks (RESPONSE_ONLY_FIELDS). Requests name
+        a roaster country by its country_id.
+      type: string
+      pattern: '^[a-z]{2}$'
+
+    CoffeeDbUrl:
+      description: >-
+        The CoffeeDB page of a roaster or a coffee, built by the server (ADR
+        0053 point 3). It is the target of the credit "Data by coffeeDB"; the
+        app opens it in Safari only when the user taps it and never loads it
+        by itself.
+      type: string
+      pattern: '^https://coffeedb\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$'
+
+    RoasterLinkSource:
+      description: >-
+        How the roaster reached this bean (ADR 0053 points 2 and 6): operator,
+        the operator's confirmed link of the bean's brand to the roaster;
+        catalogue, the bean was created from a catalogue coffee of that
+        roaster.
+      type: string
+      enum: [operator, catalogue]
+      x-api-enum: roaster_link_source
 
     OpenFoodFactsProduct:
       description: >-
