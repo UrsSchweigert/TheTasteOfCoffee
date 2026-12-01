@@ -20,6 +20,8 @@ import SwiftData
 // rules about `serverID`, `syncStateRaw` and `vocabularyVersion` do not apply to it. Version 5
 // (M2-T67, ADR 0038) adds `finished` to shelf entries, version 6 (M2-T78, ADR 0041) `position`,
 // version 7 (M2-T104, ADR 0052) the bag's own bean characteristics (`attributeOverridesData`).
+// Version 8 (M4-T19, ADR 0044) adds `PrivateNote`, a note the user typed that stays on the device;
+// like the brew photo it is not synced, so the sync rules above do not apply to it.
 //
 // `OutboxOperation` (M2-T16, ADR 0025) joined version 1 before any release: no store with
 // the shorter model list exists outside development, so no migration stage is needed.
@@ -1365,13 +1367,29 @@ enum CupmarkSchemaV7: VersionedSchema {
     }
 }
 
+/// Version 8 of the local schema (M4-T19, ADR 0044): version 7's models, unchanged, and
+/// `PrivateNote`, the user's own note on a recipe, a brew or a place, kept on the device only.
+///
+/// The note names its subject by a key (a recipe's or a brew's `localID`, or a place's
+/// `MKMapItem.Identifier` raw value), not by a relationship, so no model of version 7 changes its
+/// hash, and a store written by version 7 migrates with one lightweight stage that only adds the
+/// new entity (as version 4 added the brew photo). The model itself, its rules and its restore
+/// list are in `Store/PrivateNoteModel.swift`, so its setters can stay private to that file.
+enum CupmarkSchemaV8: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(8, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        CupmarkSchemaV7.models + [PrivateNote.self]
+    }
+}
+
 /// Migrations between local schema versions. A new version adds its schema to `schemas` and
 /// a `MigrationStage` here.
 enum CupmarkMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         [
             CupmarkSchemaV1.self, CupmarkSchemaV2.self, CupmarkSchemaV3.self, CupmarkSchemaV4.self, CupmarkSchemaV5.self,
-            CupmarkSchemaV6.self, CupmarkSchemaV7.self,
+            CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self,
         ]
     }
 
@@ -1380,7 +1398,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// changes none: lightweight. Version 4 to 5 adds one attribute with a default value
     /// (`StoredShelfEntry.finished`, false): lightweight. Version 5 to 6 adds one optional
     /// attribute (`StoredShelfEntry.position`, nil): lightweight. Version 6 to 7 adds one optional
-    /// attribute (`StoredShelfEntry.attributeOverridesData`, nil): lightweight.
+    /// attribute (`StoredShelfEntry.attributeOverridesData`, nil): lightweight. Version 7 to 8 adds
+    /// an entity (`PrivateNote`) and changes none: lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV1.self, toVersion: CupmarkSchemaV2.self),
@@ -1389,6 +1408,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV4.self, toVersion: CupmarkSchemaV5.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV5.self, toVersion: CupmarkSchemaV6.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV6.self, toVersion: CupmarkSchemaV7.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV7.self, toVersion: CupmarkSchemaV8.self),
         ]
     }
 }
@@ -1400,7 +1420,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
 // only that alias is new and the others stay where they are. Version 5 (M2-T67) changes
 // `StoredShelfEntry` and lists `StoredBean` and `StoredBrew` again for their relationships, so
 // those three aliases move to it. Version 6 (M2-T78) does the same for `position`, version 7
-// (M2-T104) for `attributeOverridesData`.
+// (M2-T104) for `attributeOverridesData`. Version 8 (M4-T19) changes none of them and adds the
+// private note, so only that alias is new.
 typealias StoredBean = CupmarkSchemaV7.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV7.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV7.StoredBrew
@@ -1409,3 +1430,4 @@ typealias StoredProfile = CupmarkSchemaV1.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV1.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV2.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV4.StoredBrewPhoto
+typealias PrivateNote = CupmarkSchemaV8.PrivateNote

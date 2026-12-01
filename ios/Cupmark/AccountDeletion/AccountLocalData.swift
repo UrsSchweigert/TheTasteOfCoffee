@@ -10,7 +10,10 @@ import Foundation
 /// - the account's brew photo folder, `BrewPhotos/<account id>/` (`BrewPhotoFolders`, M2-T42,
 ///   ADR 0033), which only the device ever had;
 /// - the cached catalogue images and any export file, which are not the account's alone but
-///   were loaded with its token.
+///   were loaded with its token;
+/// - the cached entitlement (`ServerEntitlementProvider`, M4-T18), the account's paid state.
+///
+/// The private notes (M4-T19, ADR 0044) are in the store, so they go with its files.
 ///
 /// Every step is safe to repeat: a file that is already gone is not an error, so a cleanup that
 /// was interrupted is simply run again.
@@ -20,19 +23,23 @@ struct AccountLocalData: Sendable {
     let brewPhotos: BrewPhotoFolders
     let catalogueImages: URL?
     let exports: ExportFileStore
+    /// Forgets the cached entitlement; the app's defaults in the app, a recorder in tests.
+    let forgetEntitlement: @Sendable () -> Void
 
     init(
         storesDirectory: URL = StoreLocation.defaultDirectory,
         labelPhotos: LabelPhotoFolders = .standard,
         brewPhotos: BrewPhotoFolders = .standard,
         catalogueImages: URL? = CatalogueImageCache.standardDirectory,
-        exports: ExportFileStore = ExportFileStore()
+        exports: ExportFileStore = ExportFileStore(),
+        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() }
     ) {
         self.storesDirectory = storesDirectory
         self.labelPhotos = labelPhotos
         self.brewPhotos = brewPhotos
         self.catalogueImages = catalogueImages
         self.exports = exports
+        self.forgetEntitlement = forgetEntitlement
     }
 
     /// The suffixes of a store's files after `<stem>.store`.
@@ -73,13 +80,15 @@ struct AccountLocalData: Sendable {
         }
     }
 
-    /// Deletes the cached catalogue images and every export file. Failures are ignored: both
-    /// are caches the system may also purge, and neither holds the account's own data.
+    /// Deletes the cached catalogue images and every export file, and forgets the cached
+    /// entitlement. Failures are ignored: the files are caches the system may also purge, and
+    /// none of it holds the account's own data.
     func removeCaches() {
         if let catalogueImages {
             try? FileManager.default.removeItem(at: catalogueImages)
         }
         exports.removeAll()
+        forgetEntitlement()
     }
 
     /// Removes `url`; a file or folder that is not there is not an error.

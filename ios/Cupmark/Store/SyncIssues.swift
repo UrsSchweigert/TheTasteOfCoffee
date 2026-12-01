@@ -302,10 +302,11 @@ extension AccountStore {
         case .shelfEntry:
             if let item = try shelfEntry(localID: localID) { context.delete(item) }
         case .brew:
-            // With its photos (M2-T42); their files go after the save.
+            // With its photos (M2-T42), whose files go after the save, and its note (M4-T19).
             if let item = try brew(localID: localID) { try deleteFromDevice(item) }
         case .recipe:
-            if let item = try recipe(localID: localID) { context.delete(item) }
+            // With its note (M4-T19).
+            if let item = try recipe(localID: localID) { try deleteFromDevice(item) }
         case .profile:
             break
         }

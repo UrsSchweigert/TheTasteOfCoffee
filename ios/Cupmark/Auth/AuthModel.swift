@@ -74,6 +74,9 @@ final class AuthModel {
     private let hostedUI: HostedUI
     private let authenticator: any WebAuthenticator
     private let makeRequest: @Sendable (HostedUI) throws -> AuthorizationRequest
+    /// Forgets the cached entitlement at every sign-out (M4-T18, M4-T19), so the device keeps no
+    /// paid state of an account that is not signed in.
+    private let forgetEntitlement: @Sendable () -> Void
     /// Not shown anywhere, so not observed.
     @ObservationIgnored private var started = false
 
@@ -82,12 +85,14 @@ final class AuthModel {
         hostedUI: HostedUI,
         session: AuthSession,
         authenticator: any WebAuthenticator,
-        makeRequest: @escaping @Sendable (HostedUI) throws -> AuthorizationRequest = { try AuthorizationRequest.make(hostedUI: $0) }
+        makeRequest: @escaping @Sendable (HostedUI) throws -> AuthorizationRequest = { try AuthorizationRequest.make(hostedUI: $0) },
+        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() }
     ) {
         self.hostedUI = hostedUI
         self.session = session
         self.authenticator = authenticator
         self.makeRequest = makeRequest
+        self.forgetEntitlement = forgetEntitlement
     }
 
     /// The model of the built stage: Cognito over HTTPS, the Keychain, the system web sheet.
@@ -179,9 +184,11 @@ final class AuthModel {
         await signOut(reason: nil)
     }
 
-    /// Signs out, and the sign-in screen shows `reason` (nil: no note).
+    /// Signs out, and the sign-in screen shows `reason` (nil: no note). The cached entitlement is
+    /// forgotten; the account's store, with its private notes (ADR 0044), stays on the device.
     func signOut(reason: Failure?) async {
         await session.signOut()
+        forgetEntitlement()
         if phase != .signingIn {
             phase = .signedOut
             failure = reason

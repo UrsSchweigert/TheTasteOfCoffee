@@ -3159,3 +3159,20 @@ test('the failed-write discard fetches the captured models between the rollback 
   assert.match(discard, /context\.rollback\(\)\n\s*refetchAfterRollback\(captures\)\n[\s\S]*repairAfterRollback\(restores\)/);
   assert.match(write, /private func refetchAfterRollback\(_ captures: \[SavedValuesCapture\]\) \{\s*for capture in captures \{\s*_ = capture\.isFoundAgain\(self\)\s*\}\s*\}/);
 });
+
+test('no sync, networking, export or API source names a private note (M4-T19, ADR 0044)', () => {
+  // The same check as PrivateNoteIsolationTests, so it also runs where no Mac is.
+  const app = join(repoRoot, 'ios', 'Cupmark');
+  const model = readFileSync(join(app, 'Store/PrivateNoteModel.swift'), 'utf8');
+  assert.match(model, /final class PrivateNote\b/, 'the note model is where the check expects it');
+  const files = ['Store/Outbox.swift', 'Store/SyncIssues.swift', 'Store/SyncState.swift', 'Store/StoredValues.swift'];
+  for (const folder of ['Sync', 'Networking', 'Export', 'Generated']) {
+    const swift = readdirSync(join(app, folder), { recursive: true }).filter((name) => String(name).endsWith('.swift'));
+    assert.ok(swift.length > 0, `${folder} has Swift sources`);
+    files.push(...swift.map((name) => join(folder, String(name))));
+  }
+  for (const rel of files) {
+    assert.doesNotMatch(readFileSync(join(app, rel), 'utf8'), /private_?note/i, `${rel} names a private note`);
+  }
+  assert.doesNotMatch(readFileSync(join(repoRoot, 'contracts/openapi.yaml'), 'utf8'), /private_?note/i, 'the API has no note field');
+});
