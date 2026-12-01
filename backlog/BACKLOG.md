@@ -117,6 +117,16 @@ Goal: the repo builds, tests and checks itself; the shared contract exists.
   - A test shows the check failing on a lockfile entry with a GPL or unknown licence.
   - This guards the Dependabot npm updates from M0-T8, which can bring in new transitive dependencies.
 
+### M0-T11 TypeScript 7 for backend and infra
+- status: blocked (2026-12-01, lead: the newest `typescript-eslint` (8.74.0) declares the peer range `typescript >=4.8.4 <6.1.0`, so `npm ci` fails with ERESOLVE on TypeScript 7.0.2 (Dependabot PRs #182 and #184, closed unmerged). Do not force it with `--legacy-peer-deps` or an override. Unblock: a `typescript-eslint` release whose peer range allows TypeScript 7; Dependabot opens the PRs again by itself.)
+- owner: infra-engineer (backend and infra together, one PR; contracts has its own lockfile, check it too)
+- depends: none
+- implements: Dependabot review of 2026-12-01 (the minor and patch updates #180, #181 and #183 were merged the same day)
+- acceptance:
+  - `typescript` is raised to 7.x in `backend/` and `infra/` with `npm ci` clean (no peer overrides), `tsc`, lint, tests and `cdk synth` passing, and the generated-code checks unchanged.
+  - Any compiler option or type change that TypeScript 7 requires is listed in the PR, with the strict-mode rules of CLAUDE.md kept (no `any`).
+  - The licence allowlist check (M0-T10) passes on the new lockfile.
+
 ---
 
 ## M1 Personal log, backend
