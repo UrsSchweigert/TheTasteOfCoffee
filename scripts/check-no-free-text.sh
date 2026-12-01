@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Invariant 1 in CLAUDE.md: no free text, in the app or in the API.
-# - The iOS sources must not contain a control that accepts typed text.
+# - The iOS sources must not contain a control that accepts typed text, except
+#   TextEditor/TextField in the two files listed in allowed_text_files (ADR 0043,
+#   0044). CHECK_NO_FREE_TEXT_ROOT overrides the repo root (used by the test).
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
@@ -10,19 +12,40 @@
 # Run from anywhere; exits 1 on any finding.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="${CHECK_NO_FREE_TEXT_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 ios_dir="$root/ios"
 contracts_dir="$root/contracts"
 failed=0
+
+# The only files that may hold a typed-text control (ADR 0043 feedback message,
+# ADR 0044 private notes). Paths relative to the repo root. Edit only here.
+allowed_text_files=(
+  "ios/Cupmark/Feedback/FeedbackScreen.swift"
+  "ios/Cupmark/Notes/NoteEditor.swift"
+)
 
 # ---- iOS sources ----
 if [ ! -d "$ios_dir" ]; then
   echo "check-no-free-text: no ios/ directory yet, nothing to check in the app"
 else
+  # Everywhere: any typed-text control or search field.
   pattern='\b(TextField|TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
-  if matches=$(grep -RnE --include='*.swift' "$pattern" "$ios_dir"); then
-    echo "check-no-free-text: FAILED. Typed-text controls are not allowed:"
-    echo "$matches"
+  # In an allowed file only TextEditor and TextField are tolerated.
+  allowed_pattern='\b(SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
+  matches=""
+  while IFS= read -r -d '' file; do
+    rel="${file#"$root"/}"
+    use="$pattern"
+    for allowed in "${allowed_text_files[@]}"; do
+      if [ "$rel" = "$allowed" ]; then use="$allowed_pattern"; fi
+    done
+    if found=$(grep -nE "$use" "$file"); then
+      matches+="$(printf '%s\n' "$found" | sed "s|^|$rel:|")"$'\n'
+    fi
+  done < <(find "$ios_dir" -type f -name '*.swift' -print0 | sort -z)
+  if [ -n "$matches" ]; then
+    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}):"
+    printf '%s' "$matches"
     failed=1
   else
     echo "check-no-free-text: ios ok"
