@@ -13,6 +13,10 @@ struct CupmarkApp: App {
     /// Account deletion, which goes on after a restart (M2-T31). Nil when the stage is not
     /// configured.
     private let deletion: AccountDeletionModel?
+    /// The StoreKit purchase layer (M4-T21). Its `Transaction.updates` listener starts here, at
+    /// launch; the signed-in shelf attaches the account's API route. Nil when the stage is not
+    /// configured.
+    private let subscriptions: StoreKitSubscriptionStore?
     #if DEBUG
     /// Set when the UI tests launched the app with `-CupmarkUITestScreen` (M2-T33,
     /// `UITestLaunch`): the window then shows `UITestRootView` instead, and nothing below runs,
@@ -31,6 +35,7 @@ struct CupmarkApp: App {
             apiClient = nil
             sync = nil
             deletion = nil
+            subscriptions = nil
             return
         }
         uiTestLaunch = nil
@@ -55,11 +60,15 @@ struct CupmarkApp: App {
                 auth: model,
                 sync: host
             )
+            let store = StoreKitSubscriptionStore()
+            store.startListening()
+            subscriptions = store
         } else {
             auth = nil
             apiClient = nil
             sync = nil
             deletion = nil
+            subscriptions = nil
         }
     }
 
@@ -92,6 +101,7 @@ struct CupmarkApp: App {
             .environment(\.apiClient, apiClient)
             .environment(sync)
             .environment(deletion)
+            .environment(\.subscriptionStore, subscriptions)
             .syncHost(sync, auth: auth)
             .accountDeletion(deletion, auth: auth)
     }

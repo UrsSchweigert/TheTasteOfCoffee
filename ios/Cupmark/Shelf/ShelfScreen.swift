@@ -18,6 +18,8 @@ struct ShelfRoot: View {
     /// A provider a UI-test launch set; without one the real provider of the account is made (M4-T20).
     @Environment(\.entitlementProvider) private var injectedEntitlement
     @Environment(\.apiClient) private var apiClient
+    /// The StoreKit purchase layer (M4-T21): the shelf attaches the account's API route to it.
+    @Environment(\.subscriptionStore) private var subscriptions
 
     /// The real provider of the account, kept across body evaluations (M4-T20).
     @State private var providers = EntitlementProviderCache()
@@ -38,6 +40,23 @@ struct ShelfRoot: View {
             .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
                 refreshAfterOnboarding()
             }
+            // The signed transactions go to this account's API from now on, and at once what is owed: the post at
+            // every launch of ADR 0046 (M4-T21). Signing out removes this view and stops the sending.
+            .task(id: account) {
+                await attachSubscriptions()
+            }
+            .onDisappear {
+                subscriptions?.detach()
+            }
+    }
+
+    /// Attaches the account's API route and entitlement provider to the subscription store; not in a UI-test
+    /// launch (an injected provider) and not without an API client.
+    private func attachSubscriptions() async {
+        guard let subscriptions, let apiClient, let server = serverProvider() else {
+            return
+        }
+        await subscriptions.attach(.live(client: apiClient, provider: server))
     }
 
     /// The real provider, or the one a UI-test launch set; nil without an API client.
@@ -76,6 +95,8 @@ struct ShelfRoot: View {
         awaitingProfile = false
         Task {
             _ = await server.refresh()
+            // A purchase made before the profile existed was refused (no profile); send it again now (M4-T21).
+            await attachSubscriptions()
         }
     }
 
