@@ -2443,6 +2443,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Retention: items past the retention are removed by the table's TTL; a test checks that every feedback item written has the TTL attribute and that the read paths ignore an item whose TTL has passed but which is not yet physically removed.
   - Docs: docs/05 and docs/04 list the new data and routes.
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
+  - Note (2026-12-01): done so far: deletion tests (API-level, with a failure part way and a retry; the deletion log holds no message), the DynamoDB Local scenario (`backend/test/integration/feedback.test.ts`, not run here: no DynamoDB Local) and the TTL tests. The export part and the read paths that ignore an expired item wait on a contract task (feedback item type, columns created_at/topic/satisfaction/message, `x-free-text: feedback` marker for the user's own export, CSV quoting including newlines, formula-prefix neutralisation) that contract-keeper does after PR #251 merges. Status stays todo.
 
 ### M4-T16 Backend: anonymous placement counters
 - status: done (backend tests only; unit and handler tests, no DynamoDB Local run)

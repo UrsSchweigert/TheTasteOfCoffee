@@ -142,6 +142,27 @@ describe('createFeedback', () => {
     expect(emulator.sk('FEEDBACK_DAILY#')[0]).toMatchObject({ messages: 1, type: 'FEEDBACK_DAILY', expires_at: Date.UTC(2026, 10, 27) / 1000 });
   });
 
+  it('every item a message writes, the message and the day counter, has a numeric TTL in the future (M4-T15)', async () => {
+    for (const iso of ['2026-01-31T00:00:00.000Z', '2026-11-25T23:59:59.999Z', '2028-02-29T12:00:00.000Z', '2026-12-31T12:00:00.000Z']) {
+      const { repo, emulator, clock } = repoAt(iso);
+      await repo.createFeedback(ALICE, ENTRY, 5);
+      const nowSeconds = Math.floor(clock.now.getTime() / 1000);
+      const items = [...emulator.items.values()];
+      expect(items).toHaveLength(2);
+      for (const item of items) {
+        expect(typeof item.expires_at, iso).toBe('number');
+        expect(Number.isInteger(item.expires_at), iso).toBe(true);
+        expect(Number(item.expires_at), iso).toBeGreaterThan(nowSeconds);
+      }
+      // The message outlives the counter: the counter is two days, the message about a year.
+      const message = emulator.sk('FEEDBACK#')[0];
+      const counter = emulator.sk('FEEDBACK_DAILY#')[0];
+      expect(Number(message?.expires_at) - nowSeconds).toBeGreaterThan(360 * 86400);
+      expect(Number(message?.expires_at) - nowSeconds).toBeLessThan(367 * 86400);
+      expect(Number(counter?.expires_at)).toBeLessThan(Number(message?.expires_at));
+    }
+  });
+
   it('the 6th message of a UTC day is refused and writes nothing; the next UTC day is open again', async () => {
     const { repo, emulator, clock } = repoAt('2026-11-25T23:59:59.999Z');
     for (let n = 0; n < 5; n += 1) expect(await repo.createFeedback(ALICE, ENTRY, 5)).toBe('stored');
