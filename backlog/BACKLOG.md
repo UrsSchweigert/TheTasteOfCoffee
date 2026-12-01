@@ -1683,6 +1683,31 @@ Planning notes (planned 2026-11-25):
   - The carousel, the pills and the other sections do not move; empty and error states ("shelf is empty", store error) still show when collapsed or are not hidden by the collapse (the lead's choice: the empty and error notes are always visible). Strings in en and de through the catalogue; tests: a unit test for the collapse state (default collapsed, toggles), UI tests expand before they look at bag rows (existing UI tests that read bag rows need the expand step), guard tests updated. Mac: the `ios` job, `needs-mac-verification`, then the owner's device check.
   - Result (2026-11-30): "Deine Packungen" and "Deine Tassen" (was "Letzte Fotos") renamed; both bag groups are `CollapsibleSectionHeader` buttons (`SectionCollapse`, collapsed by default, `@State`, template chevron in Accent) with ids `shelf-bags-header` / `shelf-finished-header`; empty and error notes stay visible; UI tests call `UITestKit.expandBags` / `expandFinished` first, plus one collapse/expand UI test. Unverified: no Xcode here; the `ios` job and the owner's device check remain.
 
+### M2-T93 The newest-Xcode job must not hide its failures
+- status: todo
+- owner: infra-engineer (CI only)
+- depends: M2-T84
+- implements: CI duration assessment of 2026-12-01 (`docs/design/ci-duration-assessment-2026-12-01.md`): the nightly `ios-newest` run 46570066087 failed on a `simctl` timeout and showed as green, because the job uses `continue-on-error`; nobody was told.
+- acceptance:
+  - A failure of `ios-newest` (on `main` and nightly) is visible without reading step logs: the job stays out of `ci-ok` and does not block, but its conclusion is not hidden (for example by moving it to its own workflow, or by a final step that opens or updates one GitHub issue "ios-newest failed" with the run link and closes it when it passes). A stall (a `simctl` timeout) is told apart from a test failure in the message.
+  - The workflow guards in `scripts/check-workflows.test.mjs` pin the new behaviour. Mac: the `ios` job; `needs-mac-verification` until it passes.
+
+### M2-T94 Full regression in its own workflow (the owner's idea of 2026-12-01)
+- status: blocked (owner decision: the coverage policy; the gate rule was decided on 2026-12-01 and is in the skill)
+- owner: infra-engineer (CI only)
+- depends: M2-T93
+- implements: CI duration assessment of 2026-12-01, step 2: the full UI suite and `ios-newest` move into a separate workflow that runs on every push to `main` with one fixed concurrency group (coalesced, nobody waits for it), nightly at 03:23 UTC and on demand (`workflow_dispatch`); `ci.yml` skips the `ios` job on pushes to `main`. A failure points at 1 to 3 commits within about 50 minutes (a pure nightly leaves about 15 candidates). Schedules run only on the default branch, can be delayed and stop after 60 days of repository inactivity.
+- acceptance:
+  - The owner has decided that pushes to `main` run only the light subset and the full suite runs coalesced and nightly. The new workflow reports failures as in M2-T93. About five guard tests in `scripts/check-workflows.test.mjs` change with it. Measure after it: the dev deploy starts about 22 minutes sooner; the cycle time of the next 10 app merges.
+
+### M2-T95 Shard the pull request iOS job (an experiment)
+- status: blocked (owner decision: several macOS jobs per run)
+- owner: infra-engineer (CI only)
+- depends: M2-T94
+- implements: CI duration assessment of 2026-12-01, step 3: split the PR `ios` job into a build-for-testing job, a unit job and two UI shards on separate runners (each runner stays serial with one simulator, unlike the reverted M2-T62), about 13 to 14 minutes instead of about 23 (an estimate; one trial run settles the fixed cost of a shard). Optional later: three shards that run the full suite on every PR (the skip list goes), and a unit-only tier for PRs that change only generated code and unit tests.
+- acceptance:
+  - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
