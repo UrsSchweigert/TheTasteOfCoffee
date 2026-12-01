@@ -2419,7 +2419,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
 
 ### M4-T14 Backend: feedback route, write-only, rate limited
-- status: todo
+- status: done (backend branch task/m4-t14-feedback-route: route, repository write with the atomic daily counter, tests; the 429 carries `retry-after` in whole seconds to the next UTC midnight (the contract's 429 does not declare the header yet: M4-T43); `FEEDBACK_DAILY_LIMIT` env; infra route and env are M4-T17, export and deletion are M4-T15)
 - owner: backend-engineer
 - depends: M4-T6
 - implements: ADR 0043; docs/05-system-design.md
@@ -2427,6 +2427,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - `POST /feedback` stores one item per message under the user (user id from the token), with a server timestamp, the app version, the topic id, the optional satisfaction and the message; the message is length-checked (1 to 1,000 characters, trimmed; control characters other than newline refused; 400 otherwise) and never logged (a test over the logger's captured output).
   - No route returns a message to a user; no aggregate, ranking or placement reads feedback items (a test greps the repository layer: only the admin read of T36 and the user's export read them).
   - Rate limit per user per day (default 5, a stage configuration value; the 6th is 429 with a retry-after in whole days, tested with an injected clock across the UTC day boundary); the counter is an atomic conditional write, so two parallel requests cannot pass the limit.
+    - Note (review, 2026-12-01): 'retry-after in whole days' became whole seconds to the next UTC midnight, the standard HTTP unit (RFC 9110).
   - A TTL attribute (retention, default 12 months from the timestamp) is set on each item (the deletion itself is T15 and infra T17).
   - No device id is stored.
 
@@ -2440,6 +2441,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Account deletion deletes the user's feedback items and the rate-limit counters (tests extend the deletion test; a failure part way is retried, as ADR 0017); the deletion log still holds no message.
   - Retention: items past the retention are removed by the table's TTL; a test checks that every feedback item written has the TTL attribute and that the read paths ignore an item whose TTL has passed but which is not yet physically removed.
   - Docs: docs/05 and docs/04 list the new data and routes.
+  - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
 
 ### M4-T16 Backend: anonymous placement counters
 - status: todo
@@ -2580,6 +2582,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - `ios/Cupmark/Feedback/FeedbackScreen.swift` is reached from Settings, holds the only typed-text control of this feature (one `TextEditor`, limit 1,000 characters with a counter), the topic pick list and the optional satisfaction control from vocabulary v5, the notice "Do not write personal data you do not want me to read" (en and de) and the statement that the operator reads the message.
   - Send is disabled for an empty message; success and the daily-limit answer (429) have their own messages; an offline send is refused with a retry message (feedback is never queued in the sync outbox, so the text is not kept in the store); the typed text is cleared after a successful send; nothing is logged.
+  - Note (review of T14): normalise `\r\n` and `\r` to `\n` and a tab to a space before sending; the route refuses `\r` and tab (400). Read the optional `Retry-After` header (seconds, M4-T43) of the 429.
   - The model has tests for validation, limit, the 429 mapping and offline; a UI test with a fixed fake client; accessibility as elsewhere; `check-no-free-text.sh` passes.
   - Mac: the `ios` job.
 
@@ -2671,6 +2674,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Read routes of T34 behind the operator authorizer (T38): counters per placement id and day, feedback (paged, newest first; the only place a message is returned), per-user subscription, trial and data-request state by user id, nightly rebuild status from the audit log, audit log paging, moderation lists. No aggregate below 5 raters is returned even to the operator (they read through `readAggregate`).
   - A request without the operator claim is 403 for every route (table test); the app's pool tokens never pass (a test with an app-pool token).
   - No write exists in this task.
+  - Note (review of T14): decide BEFORE the first deploy (T31) whether each feedback item gets a `gsi1` key (existing index, no new resource; projection ALL copies the message into the index and it is removed with the base item), so the newest-first list needs no backfill.
 
 ### M4-T37 Backend: admin write routes with confirmation and audit
 - status: blocked (waits for T36)
@@ -2729,6 +2733,14 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - A short document (`docs/09-engagement-research.md`) lists, for communities and for roasters, what agents could do, which channels exist, what each platform's rules allow, how each fits the invariants (no SDK, data stays in the EU, nothing posted or sent in the owner's name without the owner's approval), and the cost; each claim is marked as docs/08 marks them (V, R, E, A). No account is touched and nothing is posted.
   - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
+
+### M4-T43 Contract: Retry-After header on the feedback 429
+- status: todo
+- owner: contract-keeper
+- depends: M4-T6
+- implements: ADR 0043; M4-T14 review
+- acceptance:
+  - `contracts/openapi.yaml` declares an optional `Retry-After` header (integer, seconds) on the `/feedback` 429 response only (additive); must land before the iOS feedback screen (M4-T27) reads it.
 
 ### M4 Proposed additions (not in the queue; the owner or lead decides)
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.

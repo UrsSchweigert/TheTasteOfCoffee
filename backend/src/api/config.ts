@@ -28,6 +28,9 @@
 //   (or PHOTO_BUCKET) is missing or invalid, DELETE /account answers 500 with
 //   a fixed code before it changes anything; every other route keeps working.
 //
+// - FEEDBACK_DAILY_LIMIT: feedback messages per user and UTC day, default 5
+//   (feedbackLimitFromEnv in feedback.ts; a bad value makes POST /feedback 503).
+//
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
 // 60 seconds at the earliest.
@@ -43,6 +46,7 @@ export const ENV = {
   photoBucket: 'PHOTO_BUCKET',
   deletionLogBucket: 'DELETION_LOG_BUCKET',
   userPoolId: 'USER_POOL_ID',
+  feedbackDailyLimit: 'FEEDBACK_DAILY_LIMIT',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */

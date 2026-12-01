@@ -68,6 +68,8 @@ import type { CatalogueImageStore } from '../images/catalogue-store.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
+import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
+import type { FeedbackConfig } from './feedback.ts';
 import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -103,6 +105,8 @@ export interface ApiDependencies {
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
   readonly accountDeletion?: AccountDeletionConfig;
+  /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
+  readonly feedback?: FeedbackConfig;
   readonly log?: (entry: LogEntry) => void;
   /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
   readonly now?: () => Date;
@@ -462,6 +466,26 @@ const accountRoutes: Route[] = [
   },
 ];
 
+/** The feedback message (M4-T14, ADR 0043). Write-only: nothing here returns a message, and nothing logs one. */
+const feedbackRoutes: Route[] = [
+  {
+    method: 'POST',
+    segments: ['', 'feedback'],
+    parameters: {},
+    operation: 'postFeedback',
+    handle: async ({ event, user, deps }) => {
+      const input = noQuery(event) ? parseFeedback(event) : undefined;
+      if (input === undefined) return BAD_REQUEST;
+      const config = deps.feedback ?? { dailyLimit: DEFAULT_FEEDBACK_DAILY_LIMIT };
+      try {
+        return await attempt(() => postFeedback(deps.store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = [
   ...routesOf(shelfResource),
@@ -470,6 +494,7 @@ export const ROUTES: readonly Route[] = [
   ...catalogueRoutes,
   ...labelPhotoRoutes,
   ...accountRoutes,
+  ...feedbackRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;

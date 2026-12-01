@@ -89,6 +89,7 @@ const WRITES: [string, (repo: Repository) => Promise<unknown>][] = [
   ['createBean (as a caller)', (r) => r.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} }, ALICE)],
   ['countLookup', (r) => r.countLookup(ALICE, 5)],
   ['countLabelPhotoUpload', (r) => r.countLabelPhotoUpload(ALICE, 5)],
+  ['createFeedback', (r) => r.createFeedback(ALICE, { vocabularyVersion: 5, topic: 'wish', appVersion: '1.0', message: 'x' }, 5)],
   ['createPendingLabelPhoto', (r) => r.createPendingLabelPhoto(ALICE, ID)],
   ['completeLabelPhoto', (r) => r.completeLabelPhoto(ALICE, ID, ID)],
 ];
