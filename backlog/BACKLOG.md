@@ -920,7 +920,7 @@ Planning notes (planned 2026-11-25):
   - When their parts pass, M2-T11, M2-T13, M2-T23 and M2-T24 move from `needs-mac-verification` to `done`.
 
 ### M2-T38 Companion page: overview, tester call, terms and privacy (draft in the repo)
-- status: done (the draft is in `site/`; publishing is M2-T39)
+- status: done (the draft is in `site/`; publishing is M2-T39; updated 2026-12-01 for ADR 0043 to 0053)
 - owner: lead
 - depends: M2-T29
 - implements: docs/07-open-questions.md D1, D2, D10, D11, D12; issue #37
