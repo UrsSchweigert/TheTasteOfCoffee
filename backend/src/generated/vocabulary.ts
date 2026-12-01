@@ -1931,5 +1931,133 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
     }
   },
   "SignedTransaction": {},
-  "SignedNotification": {}
+  "SignedNotification": {},
+  "CommunityStatus": {},
+  "ScoreMean": {},
+  "ScoreSpread": {},
+  "Share": {},
+  "IntensityMean": {},
+  "RaterTotal": {},
+  "CriterionStats": {
+    "properties": {
+      "mean": {
+        "ref": "ScoreMean"
+      },
+      "spread": {
+        "ref": "ScoreSpread"
+      }
+    }
+  },
+  "CommunityCriteria": {
+    "properties": {
+      "aroma": {
+        "ref": "CriterionStats"
+      },
+      "flavour": {
+        "ref": "CriterionStats"
+      },
+      "aftertaste": {
+        "ref": "CriterionStats"
+      },
+      "acidity": {
+        "ref": "CriterionStats"
+      },
+      "body": {
+        "ref": "CriterionStats"
+      },
+      "sweetness": {
+        "ref": "CriterionStats"
+      },
+      "balance": {
+        "ref": "CriterionStats"
+      },
+      "overall": {
+        "ref": "CriterionStats"
+      }
+    },
+    "keys": "criteria"
+  },
+  "CommunityIntensities": {
+    "properties": {
+      "acidity": {
+        "ref": "IntensityMean"
+      },
+      "body": {
+        "ref": "IntensityMean"
+      },
+      "bitterness": {
+        "ref": "IntensityMean"
+      }
+    },
+    "keys": "intensity_dimensions"
+  },
+  "MethodOverall": {
+    "properties": {
+      "method": {
+        "ref": "Method"
+      },
+      "overall": {
+        "ref": "ScoreMean"
+      }
+    }
+  },
+  "Community": {
+    "properties": {
+      "status": {
+        "ref": "CommunityStatus"
+      },
+      "verified": {},
+      "overall": {
+        "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
+      },
+      "criteria": {
+        "ref": "CommunityCriteria"
+      },
+      "buy_again_share": {
+        "ref": "Share"
+      },
+      "intensities": {
+        "ref": "CommunityIntensities"
+      },
+      "flavour_notes": {
+        "items": {
+          "ref": "FlavourNote"
+        },
+        "maxItems": "flavour_notes.max_picks"
+      },
+      "methods": {
+        "items": {
+          "ref": "MethodOverall"
+        }
+      }
+    }
+  },
+  "RankingItem": {
+    "properties": {
+      "bean_id": {
+        "ref": "Id"
+      },
+      "overall": {
+        "ref": "ScoreMean"
+      }
+    }
+  },
+  "RankingPage": {
+    "properties": {
+      "status": {
+        "ref": "CommunityStatus"
+      },
+      "items": {
+        "items": {
+          "ref": "RankingItem"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  }
 };

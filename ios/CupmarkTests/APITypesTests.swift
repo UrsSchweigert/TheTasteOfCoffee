@@ -525,6 +525,26 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.documentedErrorStatuses, [400, 401, 409, 429])
     }
 
+    // MARK: - Community and rankings (M4-T3, ADR 0046)
+
+    func testTheCommunityAnswersDecodeWithOnlyTheirStatusAndTheRoutesAreGetsWithAPaid403() throws {
+        let none = try JSONDecoder().decode(API.Community.self, from: Data(#"{"status":"not_enough_ratings"}"#.utf8))
+        XCTAssertEqual(none.status, .notEnoughRatings)
+        XCTAssertNil(none.overall)
+        XCTAssertNil(none.raters)
+        let overallOnly = try JSONDecoder().decode(
+            API.Community.self, from: Data(#"{"status":"overall_only","verified":false,"overall":7.4,"raters":5}"#.utf8))
+        XCTAssertEqual(overallOnly.status, .overallOnly)
+        XCTAssertEqual(overallOnly.raters, 5)
+        XCTAssertNil(overallOnly.criteria)
+        XCTAssertEqual(API.CommunityStatus.allCases.map(\.rawValue), ["ok", "overall_only", "not_enough_ratings", "not_available"])
+        XCTAssertEqual(API.Endpoint.getBeanCommunity.responseSchema, "Community")
+        XCTAssertEqual(API.Endpoint.getBeanCommunity.documentedErrorStatuses, [400, 401, 403, 404, 429])
+        XCTAssertEqual(API.Endpoint.listRankings.responseSchema, "RankingPage")
+        XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429])
+        XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall"])
+    }
+
     // MARK: - Endpoints
 
     func testEveryEndpointNamesGeneratedSchemas() {

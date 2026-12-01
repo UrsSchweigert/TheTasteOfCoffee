@@ -29,9 +29,9 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
 
 /**
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
- * Each leaves this list in the task that implements it: M4-T10.
+ * Each leaves this list in the task that implements it: M4-T10 (subscription, notification), the community and rankings read tasks.
  */
-const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications'];
+const CONTRACT_ONLY_PATHS = ['/subscription/transactions', '/apple/notifications', '/beans/{bean_id}/community', '/rankings'];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {

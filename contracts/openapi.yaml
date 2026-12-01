@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.10.0
+  version: 0.11.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -17,7 +17,7 @@ info:
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
     token except GET /health (ADR 0007) and POST /apple/notifications (ADR
-    0046). The entitlement and subscription routes are in (M4-T2); the
+    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
@@ -134,6 +134,105 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /beans/{bean_id}/community:
+    get:
+      operationId: getBeanCommunity
+      summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
+      description: >-
+        Paid (Explore, ADR 0046). Reads only through readAggregate, so every
+        number comes from at least 5 distinct raters (invariant 4). The
+        status says what the body holds. ok: the full view; every part with
+        its own rater count below 5 (buy_again, an intensity, the notes, a
+        method of the breakdown) is left out and the response does not say
+        which or why. overall_only: the caller is not entitled but has a rated
+        brew of this bean (derived by the server from the caller's own items,
+        never sent), so the body holds the overall and the rater count only.
+        not_enough_ratings: the bean has fewer than 5 raters; the body holds
+        no number at all. not_available: the stored numbers are too old
+        (ADR 0035 point 7a). A caller who is not entitled and has not rated
+        the bean gets 403 entitlement_required, whatever the bean holds. The
+        numbers are rebuilt nightly and up to a day old. The caller is the
+        token's subject.
+      parameters:
+        - $ref: '#/components/parameters/BeanIdPath'
+      responses:
+        '200':
+          description: The community numbers, or a typed answer that holds none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Community'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rankings:
+    get:
+      operationId: listRankings
+      summary: Top beans, filtered by vocabulary ids (paid).
+      description: >-
+        Paid (Explore, ADR 0046); there is no give-to-get here, so a caller
+        who is not entitled gets 403 entitlement_required. Every filter is a
+        vocabulary id, all optional, and a filter that is sent narrows the
+        list. origin ranks by country: a region id ranks as its country
+        (the vocabulary names it). Origin, process and roast level rank only
+        beans whose attributes are operator-verified (ADR 0035 point 14). A
+        bean can appear under several price bands. Items are in rank order,
+        each with a bean id and the overall mean, only for beans with at
+        least 5 raters; the page continues with the cursor. An empty list
+        means nothing ranks yet. not_available means the stored ranking is too
+        old.
+      parameters:
+        - name: origin
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Origin'
+        - name: process
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Process'
+        - name: roast_level
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RoastLevel'
+        - name: method
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Method'
+        - name: price_band
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/PriceBand'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of the ranking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RankingPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -933,6 +1032,12 @@ components:
         in the catalogue. A rejected bean counts as not found everywhere.
     TooManyRequests:
       description: Throttled.
+    EntitlementRequired:
+      description: >-
+        entitlement_required (ADR 0046): the route is paid and the caller's
+        entitlement is not trial or subscribed (and, on the community route,
+        the caller has no rated brew of the bean). No body, and nothing about
+        whether data exists.
 
   parameters:
     BarcodePath:
@@ -1874,3 +1979,170 @@ components:
       type: string
       maxLength: 32768
       pattern: '^[A-Za-z0-9_-]{1,32768}\.[A-Za-z0-9_-]{1,32768}\.[A-Za-z0-9_-]{1,32768}$'
+
+    # ---- Paid tier: community numbers and rankings (F4, ADR 0046) ----
+
+    CommunityStatus:
+      description: >-
+        ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
+        the overall and the rater count only. not_enough_ratings: fewer than 5
+        raters, no number. not_available: the stored numbers are too old. A
+        ranking page is ok or not_available.
+      type: string
+      enum: [ok, overall_only, not_enough_ratings, not_available]
+      x-api-enum: community_status
+
+    ScoreMean:
+      description: A mean on the score scale, rounded to one decimal by the server.
+      type: number
+      minimum: 1
+      maximum: 10
+
+    ScoreSpread:
+      description: The standard deviation of the scores, rounded to one decimal by the server.
+      type: number
+      minimum: 0
+      maximum: 5
+
+    Share:
+      description: A share of the raters, from 0 to 1, rounded to two decimals by the server.
+      type: number
+      minimum: 0
+      maximum: 1
+
+    IntensityMean:
+      description: The mean intensity with low as 1, medium as 2 and high as 3, rounded to one decimal.
+      type: number
+      minimum: 1
+      maximum: 3
+
+    RaterTotal:
+      description: Distinct users behind the numbers, never cups. Served only when 5 or more.
+      type: integer
+      minimum: 5
+      maximum: 10000000
+
+    CriterionStats:
+      type: object
+      additionalProperties: false
+      required: [mean, spread]
+      properties:
+        mean:
+          $ref: '#/components/schemas/ScoreMean'
+        spread:
+          $ref: '#/components/schemas/ScoreSpread'
+
+    CommunityCriteria:
+      description: Mean and spread of each of the eight criteria.
+      type: object
+      additionalProperties: false
+      x-vocabulary-keys: criteria
+      required: [aroma, flavour, aftertaste, acidity, body, sweetness, balance, overall]
+      properties:
+        aroma:
+          $ref: '#/components/schemas/CriterionStats'
+        flavour:
+          $ref: '#/components/schemas/CriterionStats'
+        aftertaste:
+          $ref: '#/components/schemas/CriterionStats'
+        acidity:
+          $ref: '#/components/schemas/CriterionStats'
+        body:
+          $ref: '#/components/schemas/CriterionStats'
+        sweetness:
+          $ref: '#/components/schemas/CriterionStats'
+        balance:
+          $ref: '#/components/schemas/CriterionStats'
+        overall:
+          $ref: '#/components/schemas/CriterionStats'
+
+    CommunityIntensities:
+      description: Mean intensity per dimension; a dimension below 5 raters is left out.
+      type: object
+      additionalProperties: false
+      x-vocabulary-keys: intensity_dimensions
+      properties:
+        acidity:
+          $ref: '#/components/schemas/IntensityMean'
+        body:
+          $ref: '#/components/schemas/IntensityMean'
+        bitterness:
+          $ref: '#/components/schemas/IntensityMean'
+
+    MethodOverall:
+      type: object
+      additionalProperties: false
+      required: [method, overall]
+      properties:
+        method:
+          $ref: '#/components/schemas/Method'
+        overall:
+          $ref: '#/components/schemas/ScoreMean'
+
+    Community:
+      description: >-
+        The answer of GET /beans/{bean_id}/community. Only status is always
+        present. With ok: verified, overall, raters and criteria are present
+        and every other part is optional because it can be withheld. With
+        overall_only: verified, overall and raters only. With
+        not_enough_ratings and not_available: nothing else. verified lets the
+        app label an unverified bean "not verified" (ADR 0046). overall is the
+        overall mean, equal to criteria.overall.mean.
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/CommunityStatus'
+        verified:
+          type: boolean
+        overall:
+          $ref: '#/components/schemas/ScoreMean'
+        raters:
+          $ref: '#/components/schemas/RaterTotal'
+        criteria:
+          $ref: '#/components/schemas/CommunityCriteria'
+        buy_again_share:
+          $ref: '#/components/schemas/Share'
+        intensities:
+          $ref: '#/components/schemas/CommunityIntensities'
+        flavour_notes:
+          description: The most-picked notes, most picked first.
+          type: array
+          uniqueItems: true
+          maxItems: 5
+          x-vocabulary-max-items: flavour_notes.max_picks
+          items:
+            $ref: '#/components/schemas/FlavourNote'
+        methods:
+          description: The overall mean per method, best first; a method below 5 raters is left out.
+          type: array
+          uniqueItems: true
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/MethodOverall'
+
+    RankingItem:
+      type: object
+      additionalProperties: false
+      required: [bean_id, overall]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        overall:
+          $ref: '#/components/schemas/ScoreMean'
+
+    RankingPage:
+      type: object
+      additionalProperties: false
+      required: [status, items]
+      properties:
+        status:
+          $ref: '#/components/schemas/CommunityStatus'
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RankingItem'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'

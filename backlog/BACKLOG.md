@@ -2041,7 +2041,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01): added the 409 for an original transaction owned by another account on `POST /subscription/transactions` (ADR 0046 point 7; the bullets above omit it). Other points the bullets did not say: `PUT /profile` takes the new `ProfileInput` and `Profile` carries the optional `entitlement` (also with `subscription`: product, expiry, source, environment); the closed lists are `x-api-enum` lists in `contracts/lib/openapi.mjs`, not a vocabulary version (ADR 0049); the lint gained the notification route as a second unauthenticated route (ADR 0049), so "no new exception" holds only for free text; the routes are contract only until M4-T10 and M4-T17.
 
 ### M4-T3 Contract: community and Explore read routes
-- status: todo
+- status: needs-mac-verification (2026-12-01: contract 0.11.0, backend and generated Swift done and checked on Linux; the Swift generated file and `APITypesTests` need a macOS run)
 - owner: contract-keeper
 - depends: M4-T1, M4-T2
 - implements: docs/04-specification.md F4 (bean page, method breakdown, rankings); ADR 0035; ADR 0046
@@ -2051,6 +2051,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Numbers are decimals with `minimum` and `maximum`, never counts or sums of a criterion; a test fails if any response schema has a property named `sum`, `count`, `weighted_count` or `sum_squares` (rater count excepted by name).
   - Responses carry an `entitlement_required` error (403) for a free user, except the overall for a bean the user rated (give-to-get), which returns only the overall and the rater count.
   - Generated types updated; lint, `check-no-free-text.sh` pass. Stands alone (contract).
+  - Note (2026-12-01): the typed answers need no `oneOf` (the generators reject it): `Community` is one object with a required `status` (`x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and optional parts. Rater count is `raters` (5 to 10,000,000), served only with numbers. Means have no `multipleOf` (one-decimal rounding is the server's). `findAggregateCounters` in `contracts/lib/openapi.mjs` is the forbidden-name test and runs in `checkOpenApi`. The rankings page has a `status` (`ok` or `not_available`) so a stale ranking is not an empty list. 403 `entitlement_required` is a bodiless response, like every error. The routes are contract only (`CONTRACT_ONLY_PATHS`, `CONTRACT_ONLY`) until the backend and infra tasks.
 
 ### M4-T4 ADR: top recipes from the community
 - status: todo

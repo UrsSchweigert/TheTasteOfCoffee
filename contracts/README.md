@@ -152,7 +152,7 @@ Adding a list means: add it to a vocabulary file, extend that file's schema, add
 
 ## The API
 
-`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. The entitlement and subscription routes of the paid tier are in it (M4-T2); the other paid and aggregate routes are not yet. Every route requires the bearer token except `GET /health` and `POST /apple/notifications` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
+`openapi.yaml` holds the free-tier routes: barcode lookup in the catalogue and, for an unknown barcode, at Open Food Facts through the server; bean create and read, the stored copy of a catalogue image, label photo upload and completion, shelf, brews with ratings, recipes, profile, CSV export, account deletion, and the health route. The entitlement and subscription routes (M4-T2) and the community and rankings read routes (M4-T3) of the paid tier are in it; the other paid routes are not yet. Every route requires the bearer token except `GET /health` and `POST /apple/notifications` (see "Exceptions"). The reasons for the choices below are in `docs/decisions/0004-api-representation-of-vocabulary-values.md`.
 
 ### Rules the lint enforces
 
@@ -226,7 +226,7 @@ Enums and ranges are written by hand in `openapi.yaml` and tagged with the vocab
 | `x-vocabulary-version: true` | integer | minimum 1, maximum the latest published version |
 | `x-free-text-from: open_food_facts` | string | see "Exceptions"; not a vocabulary tag |
 | `x-health-status: true` | string enum | see "Exceptions"; only on `HealthStatus.status` |
-| `x-api-enum: <name>` | string enum | a closed list of the paid-tier protocol (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`), equal in ids and order. Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
+| `x-api-enum: <name>` | string enum | a closed list of the paid-tier protocol (`API_ENUMS` in `lib/openapi.mjs`: `entitlement_state`, `subscription_product`, `subscription_source`, `subscription_environment`, `community_status`), equal in ids and order. Not coffee vocabulary: no version, no i18n label, never picked in a form (ADR 0049) |
 
 An enum without a tag fails, so does an unknown `x-vocabulary*` keyword, a vocabulary range that no schema uses, and a list of the latest published version that no `x-vocabulary` or `x-vocabulary-keys` binds (`UNBOUND_LISTS` names the one exception, `flavour_categories`, which only groups the notes for display). Only published versions feed the enums; a list that exists only in a draft version cannot be bound until that version is published (`x-vocabulary <name> is only in draft vocabulary v<N>; bind it when v<N> is published`), because its ids may still change and no request can name it in `vocabulary_version`. Every request body that holds a vocabulary value has a required top-level `vocabulary_version`; the server validates each value against that version (task M1-T5). Where the enum spans versions it is the union of their ids, since ids are never reused.
 
@@ -243,6 +243,14 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - `POST /apple/notifications` (no token): see "Exceptions". 200 with an empty body.
 - Product ids are placeholders (`explore_annual`, `explore_monthly`) until the owner creates the products (M4-T30); changing them is a contract change. Environments are `sandbox` and `production` (the backend maps Apple's `Sandbox` and `Production`).
 - Until a handler exists the routes are contract only: `backend/test/api/router.test.ts` and `infra/test/api.test.ts` list them in `CONTRACT_ONLY_PATHS` / `CONTRACT_ONLY` and drop them there when M4-T10 and M4-T17 implement them.
+
+### Community and Explore read routes (M4-T3, ADR 0046, ADR 0035)
+
+- `GET /beans/{bean_id}/community` answers 200 with `Community`: a `status` (`CommunityStatus`, `x-api-enum: community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`) and nothing else required. `ok` carries `verified` (so the app labels an unverified bean "not verified"), `overall`, `raters` (distinct users, 5 or more, never cups), `criteria` (mean and spread of all eight), and the parts that can be withheld below 5 raters, all optional: `buy_again_share`, `intensities` (a dimension may be missing), `flavour_notes` (ids, most picked first), `methods` (overall per method, a method below 5 may be missing). A withheld part is absent with no reason. `overall_only` is give-to-get: `verified`, `overall` and `raters` only. `not_enough_ratings` and `not_available` carry no number. 403 `entitlement_required` (`components.responses.EntitlementRequired`, no body) for a caller who is not trial or subscribed and has not rated the bean; the server derives "rated" from the caller's own items, no request field says it.
+- `GET /rankings`: optional query `origin`, `process`, `roast_level`, `method`, `price_band` (vocabulary ids only) plus `cursor` and `limit`. `RankingPage` is `status` (`ok` or `not_available`), `items` (`bean_id` and `overall`, in rank order, at most 100) and `next_cursor`. No give-to-get: 403 for a free user. A region id in `origin` ranks as its country.
+- Numbers are decimals with `minimum` and `maximum` and no `multipleOf` (rounding to one decimal is the server's, and 0.1 is not exact in binary; ADR 0004): means 1 to 10, spread 0 to 5, intensity means 1 to 3 (low 1, medium 2, high 3), share 0 to 1.
+- `findAggregateCounters` (part of `checkOpenApi`) fails any schema property named `sum`, `count`, `weighted_count`, `sum_squares` or `sum_of_squares`. The rater count is `raters`, so it passes by name.
+- Until the handlers exist the routes are contract only: `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` and `CONTRACT_ONLY` in `infra/test/api.test.ts` list them.
 
 ### Shapes
 
