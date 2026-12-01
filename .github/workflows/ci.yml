@@ -310,7 +310,7 @@ jobs:
             -destination "$SIMULATOR_DESTINATION" \
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
-      # M2-T75: boot the pinned simulator and wait for it (`simctl bootstatus <udid> -b`, 180 s
+      # M2-T75: boot the pinned simulator and wait for it (`simctl bootstatus <udid> -b`, 150 s
       # limit of its own) before the test steps, so the boot time is not part of the watchdog's
       # silence window and a boot that never finishes fails here, early, with a clear message.
       - name: Boot simulator

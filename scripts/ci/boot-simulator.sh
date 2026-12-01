@@ -11,7 +11,7 @@
 #   1. `xcrun simctl list devices available` (30 s, 2 attempts: it hung for 2 minutes on main)
 #   2. find the UDID of the device named <name> under the runtime header `-- iOS <OS> --`
 #   3. `xcrun simctl boot <udid>` (an already booted device is fine)
-#   4. `xcrun simctl bootstatus <udid> -b` (BOOT_TIMEOUT seconds, default 180, one attempt)
+#   4. `xcrun simctl bootstatus <udid> -b` (BOOT_TIMEOUT seconds, default 150, one attempt)
 # Exit codes: 0 ready; 1 device not found or boot failed; 3 the boot did not finish in time.
 # LIST_TIMEOUT overrides step 1's limit. Tolerates macOS bash 3.2.
 
@@ -22,7 +22,7 @@ fi
 here="$(cd "$(dirname "$0")" && pwd)"
 bounded="$here/bounded.sh"
 destination="$1"
-boot_timeout="${BOOT_TIMEOUT:-180}"
+boot_timeout="${BOOT_TIMEOUT:-150}"
 list_timeout="${LIST_TIMEOUT:-30}"
 
 name=""
