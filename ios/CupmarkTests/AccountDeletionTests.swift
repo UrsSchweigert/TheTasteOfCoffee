@@ -27,8 +27,18 @@ final class AccountDeletionTests: XCTestCase {
     private var images: URL { root.appending(path: "CatalogueImages", directoryHint: .isDirectory) }
     private var exports: ExportFileStore { ExportFileStore(root: root.appending(path: "CupmarkExport", directoryHint: .isDirectory)) }
     private var brewPhotos: BrewPhotoFolders { BrewPhotoFolders(root: root.appending(path: "BrewPhotos", directoryHint: .isDirectory)) }
+    /// How often the cached entitlement was forgotten, by the cleanup or a sign-out (M4-T19).
+    private let entitlementForgets = DeletionCounter()
     private var localData: AccountLocalData {
-        AccountLocalData(storesDirectory: stores, labelPhotos: photos, brewPhotos: brewPhotos, catalogueImages: images, exports: exports)
+        let forgets = entitlementForgets
+        return AccountLocalData(
+            storesDirectory: stores,
+            labelPhotos: photos,
+            brewPhotos: brewPhotos,
+            catalogueImages: images,
+            exports: exports,
+            forgetEntitlement: { forgets.increment() }
+        )
     }
 
     // MARK: - Harness
@@ -54,10 +64,12 @@ final class AccountDeletionTests: XCTestCase {
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in }
     ) async throws -> Launch {
         let session = AuthSession(endpoint: endpoint, store: credentials, isSendingHeld: { records.holdsSending })
+        let forgets = entitlementForgets
         let auth = AuthModel(
             hostedUI: try AuthFixtures.devHostedUI(),
             session: session,
-            authenticator: authenticator ?? FakeWebAuthenticator(respond: respond)
+            authenticator: authenticator ?? FakeWebAuthenticator(respond: respond),
+            forgetEntitlement: { forgets.increment() }
         )
         let client = APIClient(baseURL: server.baseURL, tokenProvider: session, session: server.makeSession(), imageCache: nil)
         let stores = self.stores
@@ -422,6 +434,85 @@ final class AccountDeletionTests: XCTestCase {
         XCTAssertEqual(app.auth.phase, .signedOut)
         XCTAssertEqual(app.auth.failure, .accountDeleted)
         XCTAssertNil(records.record)
+    }
+
+    // MARK: - Private notes (M4-T19, ADR 0044)
+
+    /// Notes in `account`'s store on disk: on a new recipe, on a place, and on the newest brew
+    /// when the store has one. Answers how many.
+    @discardableResult
+    private func seedPrivateNotes(of account: AccountID) throws -> Int {
+        let paid = Entitlement(state: .subscribed)
+        let store = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
+        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(recipe)
+        try store.savePrivateNote("Recipe note", for: .recipe(recipe.localID), entitlement: paid)
+        try store.savePrivateNote("Place note", for: .place(try XCTUnwrap(PlaceIdentifier(rawValue: "I6FD7682FD36BB3BE"))), entitlement: paid)
+        if let brew = try store.brewsNewestFirst().first {
+            try store.savePrivateNote("Brew note", for: .brew(brew.localID), entitlement: paid)
+        }
+        return try store.allPrivateNotes(entitlement: paid).count
+    }
+
+    /// The notes in `account`'s store on disk, opened again.
+    private func privateNoteCount(of account: AccountID) throws -> Int {
+        let store = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
+        return try store.allPrivateNotes(entitlement: .free).count
+    }
+
+    /// Account deletion deletes every note of the account (they are in its store), forgets the
+    /// cached entitlement, and leaves another account's notes on the device.
+    func testAccountDeletionDeletesThePrivateNotesAndKeepsAnotherAccountsNotes() async throws {
+        let script = DeleteScript([204])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let credentials = signedIn(account)
+        let records = FakeAccountDeletionStore()
+        try seedLocalData(of: account)
+        XCTAssertEqual(try seedPrivateNotes(of: account), 3)
+        XCTAssertEqual(try seedPrivateNotes(of: bystander), 2)
+        let app = try await launch(server: server, credentials: credentials, records: records)
+        XCTAssertEqual(try app.host.store?.allPrivateNotes(entitlement: .free).count, 3, "the open store reads them")
+
+        app.deletion.start()
+        await app.deletion.running?.value
+        await settle()
+
+        XCTAssertNil(records.record)
+        XCTAssertEqual(app.auth.failure, .accountDeleted)
+        try assertLocalDataGone(of: account)
+        XCTAssertGreaterThanOrEqual(entitlementForgets.count, 1, "the cached entitlement is forgotten")
+        XCTAssertEqual(try privateNoteCount(of: account), 0, "a store opened again for the account starts without notes")
+        XCTAssertEqual(try privateNoteCount(of: bystander), 2, "another account's notes stay")
+        for request in server.requests {
+            let body = String(decoding: request.body ?? Data(), as: UTF8.self)
+            for text in ["Recipe note", "Place note", "Brew note"] {
+                XCTAssertFalse(body.contains(text), "\(request.method) \(request.path) carries a note")
+            }
+        }
+    }
+
+    /// A sign-out keeps the notes (they are local, like the rest of the store) and forgets the
+    /// cached entitlement; the next sign-in of the account finds them.
+    func testSignOutKeepsThePrivateNotes() async throws {
+        let script = DeleteScript([])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let credentials = signedIn(account)
+        let records = FakeAccountDeletionStore()
+        XCTAssertEqual(try seedPrivateNotes(of: account), 2)
+        let app = try await launch(server: server, credentials: credentials, records: records)
+        XCTAssertEqual(entitlementForgets.count, 0)
+
+        await app.auth.signOut()
+        app.host.switchTo(app.auth.accountID)
+        await settle()
+
+        XCTAssertEqual(app.auth.phase, .signedOut)
+        XCTAssertNil(app.host.store, "the store is closed")
+        XCTAssertEqual(entitlementForgets.count, 1)
+        for url in try localData.storeFiles(of: account).prefix(1) {
+            XCTAssertTrue(exists(url), "the store file stays")
+        }
+        XCTAssertEqual(try privateNoteCount(of: account), 2, "the notes are still there")
     }
 
     // MARK: - A different or unknown account (ADR 0031)

@@ -353,7 +353,8 @@ final class Puller {
         if fetched.brews.undecodableItems.isEmpty {
             for local in localBrews where isGone(local, from: serverBrewIDs) && !isPending(local) {
                 removedBrews.insert(local.localID)
-                // With its photos (M2-T42); their files go after the save.
+                // With its photos (M2-T42), whose files go after the save, and what else is the
+                // device's own.
                 try store.deleteFromDevice(local)
                 report.removed += 1
             }
@@ -412,7 +413,8 @@ final class Puller {
         }
         if fetched.recipes.undecodableItems.isEmpty {
             for local in localRecipes where isGone(local, from: serverRecipeIDs) && !isPending(local) {
-                context.delete(local)
+                // Through the store, which removes what is the device's own with it (M4-T19).
+                try store.deleteFromDevice(local)
                 report.removed += 1
             }
         }

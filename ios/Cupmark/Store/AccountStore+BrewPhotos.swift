@@ -140,13 +140,15 @@ extension AccountStore {
     }
 
     /// Deletes `item` from the context. A brew takes its photo records with it, and their files
-    /// go after the save (M2-T42). The sync engine, the pull and a discarded sync issue remove
-    /// items through here; the user's delete (`markDeleted`) calls `removeBrewPhotos` itself,
-    /// since it may keep the brew as `pendingDelete`. Does not save.
+    /// go after the save (M2-T42); a brew or a recipe takes its private note with it (M4-T19,
+    /// ADR 0044). The sync engine, the pull and a discarded sync issue remove brews and recipes
+    /// through here; the user's delete (`markDeleted`) calls `removeBrewPhotos` and
+    /// `removePrivateNote` itself, since it may keep the item as `pendingDelete`. Does not save.
     func deleteFromDevice<Model: PersistentModel>(_ item: Model) throws {
         if let brew = item as? StoredBrew {
             try removeBrewPhotos(ofBrewLocalID: brew.localID)
         }
+        try removePrivateNote(ofRemoved: item)
         context.delete(item)
     }
 

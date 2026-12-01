@@ -25,3 +25,12 @@ After the feedback exception (ADR 0043) the owner asked for a paid-tier feature:
 - New tasks (M4, after the planner's pass): the entitlement (M4), the store schema version and note model with tests (store tasks run on the stronger model), the editor and the note rows on the recipe, brew and place screens, the check script allowance, the privacy and companion texts, and a deletion test (remove local data, account deletion).
 - No cloud cost, no contract change, no backend work.
 - Revisit if users ask for notes to follow them to a new phone (a sync field, end-to-end encrypted, would be a new ADR).
+
+## Addendum M4-T19: the store (lead, ADR 0014)
+
+- **Schema.** Local schema version 8 adds `PrivateNote` (`localID`, `kindRaw`, `subjectKey`, `text`, `createdAt`, `updatedAt`) and changes no other model, so version 7 migrates with one lightweight stage. The subject is a key, not a relationship: a recipe's or brew's local id, or a place's `MKMapItem.Identifier` raw value. No sync field.
+- **Limits in the model.** The setters are private to the model's file; a note is made and changed only through functions that refuse a text over 2,000 characters (`String.count`, what the user sees) and a blank text. A longer text is refused, never cut; removing a note is a delete, not an empty save.
+- **Place identifier.** Opaque, but refused when empty, over 256 characters or outside printable ASCII (a space included), so a place's name or address passed by mistake is not stored.
+- **Entitlement.** The store's add and edit ask "can add or edit paid content", read and delete ask "can read or delete what exists" (ADR 0046); the caller passes the entitlement it has.
+- **Removal.** Every path that removes a brew or a recipe from the device (the user's delete, also while it waits as `pendingDelete`, and every removal by sync) removes its note in the same save. A place note stays until the user deletes it. Sign-out keeps the notes; account deletion and "Remove Data of Other Accounts" delete the store file with them.
+- **Entitlement cache.** Every sign-out and account deletion's cleanup forget the cached entitlement (M4-T18 left it unwired).

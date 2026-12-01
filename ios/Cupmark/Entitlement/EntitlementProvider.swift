@@ -104,6 +104,14 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
 
     /// Forgets the cached answer (sign-out of this account, account deletion).
     func forget() {
+        ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
+    }
+
+    /// Forgets the cached answer of whichever account it belongs to, without a provider: called
+    /// by every sign-out (`AuthModel.signOut`) and by account deletion's cleanup
+    /// (`AccountLocalData.removeCaches`), where no provider of the account is at hand. Safe to
+    /// repeat; the next `refresh()` reads the server again.
+    static func forgetCachedEntitlement(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: ServerEntitlementProvider.cacheKey)
     }
 

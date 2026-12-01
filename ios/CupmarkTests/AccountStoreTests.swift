@@ -7,7 +7,7 @@ import XCTest
 final class AccountStoreTests: XCTestCase {
     // MARK: - Schema
 
-    func testTheSchemaIsAtVersion7WithLightweightStagesFromVersions1To6() {
+    func testTheSchemaIsAtVersion8WithLightweightStagesFromVersions1To7() {
         XCTAssertEqual(CupmarkSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
         XCTAssertEqual(CupmarkSchemaV2.versionIdentifier, Schema.Version(2, 0, 0))
         XCTAssertEqual(CupmarkSchemaV3.versionIdentifier, Schema.Version(3, 0, 0))
@@ -15,14 +15,15 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(CupmarkSchemaV5.versionIdentifier, Schema.Version(5, 0, 0))
         XCTAssertEqual(CupmarkSchemaV6.versionIdentifier, Schema.Version(6, 0, 0))
         XCTAssertEqual(CupmarkSchemaV7.versionIdentifier, Schema.Version(7, 0, 0))
-        XCTAssertEqual(CupmarkMigrationPlan.schemas.count, 7)
+        XCTAssertEqual(CupmarkSchemaV8.versionIdentifier, Schema.Version(8, 0, 0))
+        XCTAssertEqual(CupmarkMigrationPlan.schemas.count, 8)
         XCTAssertTrue(CupmarkMigrationPlan.schemas.first == CupmarkSchemaV1.self)
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV7.self)
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 6)
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV8.self)
+        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 7)
         // The app opens stores with the newest version's entities.
         XCTAssertEqual(
             Set(AccountStore.schema.entities.map(\.name)),
-            Set(CupmarkSchemaV7.models.map { model in String(describing: model) })
+            Set(CupmarkSchemaV8.models.map { model in String(describing: model) })
         )
         let names = Set(CupmarkSchemaV1.models.map { model in String(describing: model) })
         // `OutboxOperation` joined version 1 before any release (M2-T16, ADR 0025).
@@ -47,9 +48,13 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(CupmarkSchemaV6.models.count, CupmarkSchemaV5.models.count)
         // Version 7 (M2-T104, ADR 0052) has the same entities; shelf entries gain the bag's own
         // bean characteristics.
-        let current = Set(CupmarkSchemaV7.models.map { model in String(describing: model) })
-        XCTAssertEqual(current, sixth)
+        let seventh = Set(CupmarkSchemaV7.models.map { model in String(describing: model) })
+        XCTAssertEqual(seventh, sixth)
         XCTAssertEqual(CupmarkSchemaV7.models.count, CupmarkSchemaV6.models.count)
+        // Version 8 (M4-T19, ADR 0044) keeps every model of version 7 and adds the private note.
+        let current = Set(CupmarkSchemaV8.models.map { model in String(describing: model) })
+        XCTAssertEqual(current, seventh.union(["PrivateNote"]))
+        XCTAssertEqual(CupmarkSchemaV8.models.count, CupmarkSchemaV7.models.count + 1)
         let shelfEntry = AccountStore.schema.entities.first { entity in entity.name == "StoredShelfEntry" }
         XCTAssertTrue(shelfEntry?.attributes.contains { attribute in attribute.name == "finished" } ?? false)
         XCTAssertTrue(shelfEntry?.attributes.contains { attribute in attribute.name == "position" } ?? false)
@@ -219,7 +224,7 @@ final class AccountStoreTests: XCTestCase {
     func testOnlyBeansShelfEntriesBrewsAndRecipesCanBeDeleted() {
         // `markDeleted` takes `LocalDeletable` models only, so the profile does not compile
         // as an argument. This pins the list of conforming models.
-        let deletable = CupmarkSchemaV7.models
+        let deletable = CupmarkSchemaV8.models
             .filter { model in model is any LocalDeletable.Type }
             .map { model in String(describing: model) }
         XCTAssertEqual(Set(deletable), ["StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe"])

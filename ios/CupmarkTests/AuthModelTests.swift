@@ -126,6 +126,38 @@ final class AuthModelTests: XCTestCase {
         XCTAssertEqual(calls.last, .revoke("refresh-1"))
     }
 
+    /// Every sign-out forgets the cached entitlement (M4-T18, M4-T19); an expired session does
+    /// not, since the same account signs in again.
+    func testSignOutForgetsTheCachedEntitlement() async throws {
+        let forgets = DeletionCounter()
+        let model = AuthModel(
+            hostedUI: try AuthFixtures.devHostedUI(),
+            session: AuthSession(endpoint: FakeTokenEndpoint(), store: FakeCredentialStore()),
+            authenticator: FakeWebAuthenticator(respond: FakeWebAuthenticator.returningCode("code-1")),
+            forgetEntitlement: { forgets.increment() }
+        )
+        await model.start()
+        await model.signIn()
+        XCTAssertEqual(forgets.count, 0)
+
+        await model.signOut()
+
+        XCTAssertEqual(forgets.count, 1)
+        XCTAssertEqual(model.phase, .signedOut)
+    }
+
+    /// The default forgets the provider's cache key in the app's defaults.
+    func testTheStaticForgetRemovesTheCacheKey() throws {
+        let suite = "AuthModelTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(Data("cached".utf8), forKey: ServerEntitlementProvider.cacheKey)
+
+        ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
+
+        XCTAssertNil(defaults.object(forKey: ServerEntitlementProvider.cacheKey))
+    }
+
     func testAnExpiredSessionShowsTheSignInScreenWithANote() async throws {
         let endpoint = FakeTokenEndpoint(refresh: { throw AuthError.invalidGrant })
         let store = FakeCredentialStore(StoredCredential(refreshToken: "refresh-1", accountID: account))
