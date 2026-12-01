@@ -1837,7 +1837,7 @@ Planning notes (planned 2026-11-25):
   - Contract tests: a valid override passes; an unknown key and a free string fail; the lint passes unchanged.
 
 ### M2-T103 Backend: store and validate the shelf entry's attribute override
-- status: todo
+- status: done (2026-12-01: the shelf routes and `ShelfItem` already used the generated `ShelfEntryInputSchema` from M2-T102, so no source change was needed; proven by `backend/test/api/shelf-attribute-overrides.test.ts` (round trip, v1 rejection of origin/species/variety, unknown ids, clear on PUT, another user 404, export columns, rebuild unchanged by overrides); `docs/05-system-design.md` names the field)
 - owner: backend-engineer
 - depends: M2-T102
 - implements: ADR 0052. Stands alone: it touches the shelf write path.
