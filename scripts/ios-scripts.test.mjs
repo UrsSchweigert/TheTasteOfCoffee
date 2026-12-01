@@ -2056,6 +2056,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Statistics', 'StatisticsMethodChoice.swift'),
     // M2-T73b: the two radius ids, the switch and the asked flag of the nearby section (reason CA92.1).
     join('Nearby', 'NearbySettings.swift'),
+    // M4-T18: the last entitlement the server answered, with its fetch time and account (reason CA92.1).
+    join('Entitlement', 'EntitlementProvider.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));

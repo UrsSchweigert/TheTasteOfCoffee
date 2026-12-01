@@ -39,6 +39,23 @@ final class UITestSupportTests: XCTestCase {
         XCTAssertEqual(Set(UITestLaunch.Screen.allCases.map(\.rawValue)).count, UITestLaunch.Screen.allCases.count)
     }
 
+    /// M4-T18: a launch gets a fixed entitlement from `-CupmarkUITestEntitlement <state>`; without
+    /// it, or with a state the contract does not know, the launch is free.
+    func testTheEntitlementArgumentGivesTheLaunchAFixedEntitlement() async {
+        let screen = [UITestLaunch.argument, "shelf"]
+        XCTAssertEqual(UITestLaunch(arguments: screen)?.entitlement, Entitlement.free)
+        XCTAssertEqual(UITestLaunch(arguments: screen + [UITestLaunch.entitlementArgument])?.entitlement, Entitlement.free)
+        XCTAssertEqual(UITestLaunch(arguments: screen + [UITestLaunch.entitlementArgument, "lifetime"])?.entitlement, Entitlement.free)
+        for state in API.EntitlementState.allCases {
+            let launch = UITestLaunch(arguments: screen + [UITestLaunch.entitlementArgument, state.rawValue])
+            XCTAssertEqual(launch?.entitlement.state, state)
+            let provided = await launch?.entitlementProvider.current()
+            XCTAssertEqual(provided?.state, state)
+        }
+        // The argument alone starts nothing.
+        XCTAssertNil(UITestLaunch(arguments: [UITestLaunch.entitlementArgument, "trial"]))
+    }
+
     // MARK: - Fixtures
 
     @MainActor
