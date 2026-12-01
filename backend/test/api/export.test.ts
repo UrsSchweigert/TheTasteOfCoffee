@@ -204,6 +204,7 @@ describe('GET /export', () => {
       brews: [],
       recipes: [],
       labelPhotos: [],
+      feedback: [],
     });
     const [header, row] = parseCsv(csv);
     expect(row?.[(header ?? []).indexOf('finished')]).toBe('false');
@@ -295,7 +296,7 @@ describe('GET /export', () => {
     const store = new FakeStore();
     const brew = BrewSchema.parse({ brew_id: PHOTO_A, values: { ...brewBody(PHOTO_A) } });
     const brews = Array.from({ length: 25_000 }, (_, index) => ({ ...brew, brew_id: `01JDQ8Z6V3W4X5Y6Z7A${String(index).padStart(7, '0')}` }));
-    store.exportItems = () => Promise.resolve({ shelfEntries: [], brews, recipes: [], labelPhotos: [] });
+    store.exportItems = () => Promise.resolve({ shelfEntries: [], brews, recipes: [], labelPhotos: [], feedback: [] });
     const h = harness({ store });
     const response = await h.call('GET', '/export');
     expect(response.status).toBe(500);
@@ -305,13 +306,13 @@ describe('GET /export', () => {
 
   it('the documented capacity holds: a full brew row is under 400 bytes, so over 13,000 brews fit', () => {
     const brew = BrewSchema.parse({ brew_id: PHOTO_A, values: brewBody(PHOTO_A) });
-    const one = exportCsv({ shelfEntries: [], brews: [brew], recipes: [], labelPhotos: [] });
-    const header = exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [] });
+    const one = exportCsv({ shelfEntries: [], brews: [brew], recipes: [], labelPhotos: [], feedback: [] });
+    const header = exportCsv({ shelfEntries: [], brews: [], recipes: [], labelPhotos: [], feedback: [] });
     const row = Buffer.byteLength(one) - Buffer.byteLength(header);
     expect(row).toBeLessThan(400);
     expect(Math.floor((MAX_EXPORT_BYTES - Buffer.byteLength(header)) / 400)).toBeGreaterThan(13_000);
     expect(MAX_EXPORT_BYTES).toBeLessThan(6_000_000);
-    expect(() => exportCsv({ shelfEntries: [], brews: [brew, { ...brew, brew_id: PHOTO_B }], recipes: [], labelPhotos: [] }, Buffer.byteLength(one))).toThrow(
+    expect(() => exportCsv({ shelfEntries: [], brews: [brew, { ...brew, brew_id: PHOTO_B }], recipes: [], labelPhotos: [], feedback: [] }, Buffer.byteLength(one))).toThrow(
       ExportTooLargeError,
     );
   });

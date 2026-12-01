@@ -2435,7 +2435,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No device id is stored.
 
 ### M4-T15 Backend: feedback in the export, deletion and retention
-- status: todo
+- status: done (backend branch task/m4-t15-feedback-export-retention: the export's `feedback` rows with the contract's message quoting and reverse rule, the TTL-aware read, deletion and retention tests, the DynamoDB Local scenario in `backend/test/integration/feedback.test.ts` (needs a run with DynamoDB Local); docs 04 and 05)
 - owner: backend-engineer
 - depends: M4-T14
 - implements: ADR 0043 (export, deletion, retention); ADR 0017
@@ -2445,6 +2445,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Retention: items past the retention are removed by the table's TTL; a test checks that every feedback item written has the TTL attribute and that the read paths ignore an item whose TTL has passed but which is not yet physically removed.
   - Docs: docs/05 and docs/04 list the new data and routes.
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
+  - Note (2026-12-01): done so far: deletion tests (API-level, with a failure part way and a retry; the deletion log holds no message), the DynamoDB Local scenario (`backend/test/integration/feedback.test.ts`, not run here: no DynamoDB Local) and the TTL tests. The export part and the read paths that ignore an expired item wait on a contract task (feedback item type, columns created_at/topic/satisfaction/message, `x-free-text: feedback` marker for the user's own export, CSV quoting including newlines, formula-prefix neutralisation) that contract-keeper does after PR #251 merges. Status stays todo.
   - Note (contract part landed, contract 0.16.0, branch task/m4-t43-feedback-contract): `x-csv-item-types` now ends with `feedback` and `x-csv-columns` with `created_at`, `topic`, `satisfaction`, `message`; `EXPORT_CSV_*` are regenerated and `rowsByType` in `backend/src/api/export.ts` has a placeholder `feedback: () => []` for T15 to fill (and the structural test of `test/repository/feedback.test.ts` now allows `api/export.ts` to name feedback). Rows sorted by ascending `created_at`; the app version is not exported. Quoting is stated in the `/export` description and contracts/README.md: only `message` is quoted for content: first character `=`, `+`, `-` or `@` gets a single quote `'` in front, then `"` is doubled, then the value is enclosed in double quotes; LF stays inside; rows end with CRLF; the exporter must also lift the "no value contains a quote, comma, CR or LF" assumption for that column only. The ORACLE in `backend/test/api/export.test.ts` already lists the four feedback columns.
 
 ### M4-T16 Backend: anonymous placement counters

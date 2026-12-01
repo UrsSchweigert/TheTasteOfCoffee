@@ -131,6 +131,7 @@ describe('attribute_overrides in the export', () => {
       brews: [],
       recipes: [],
       labelPhotos: [],
+      feedback: [],
     });
     const [header, row] = csv.split('\r\n').map((l) => l.slice(1, -1).split('","'));
     const value = (a: string): string | undefined => row?.[(header ?? []).indexOf(`attribute_overrides_${a}`)];
