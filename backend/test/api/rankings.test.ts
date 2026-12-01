@@ -179,6 +179,39 @@ describe('the filters', () => {
     expect(response.body).toEqual({ status: 'ok', items: [] });
   });
 
+  it.each(['sumatra', 'java', 'indonesia'])('origin=%s reads the list of its country (indonesia)', async (origin) => {
+    const w = world();
+    w.entitle('trial');
+    w.list({ kind: 'origin', value: 'indonesia' }, [bean(1)]);
+    w.agg(bean(1));
+    expect(ids(await w.get(`origin=${origin}`))).toEqual([bean(1)]);
+  });
+
+  it('an unranked value with a cursor is 400 and nothing is read', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.list({ kind: 'all' }, [bean(1), bean(2)]);
+    w.agg(bean(1));
+    w.agg(bean(2));
+    const cursor = page(await w.get('limit=1')).next_cursor ?? '';
+    expect(cursor).not.toBe('');
+    const queries = w.table.queryCalls;
+    const gets = w.table.getCalls;
+    expect((await w.get(`origin=blend&cursor=${cursor}`)).status).toBe(400);
+    expect(w.table.queryCalls).toBe(queries);
+    expect(w.table.getCalls).toBe(gets);
+  });
+
+  it('a list that names a bean twice is corrupt: 500 with no body', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.list({ kind: 'all' }, [bean(1), bean(1)]);
+    w.agg(bean(1));
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body ?? '').toBe('');
+  });
+
   it('a list stored under a facet is read only for that value', async () => {
     const w = world();
     w.entitle('trial');

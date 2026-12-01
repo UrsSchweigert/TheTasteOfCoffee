@@ -39,6 +39,7 @@ export async function readRankingList(client: DynamoDBDocumentClient, table: str
   if (decoded?.pk !== pk || decoded.sk !== decoded.body.run_day) {
     throw new CorruptItemError('a stored ranking does not match its schema or its key');
   }
+  if (new Set(decoded.body.bean_ids).size !== decoded.body.bean_ids.length) throw new CorruptItemError('a stored ranking lists a bean twice');
   if (!isServable(decoded.body.run_day, utcDay(now.getTime()))) return { kind: 'stale' };
   return { kind: 'list', beanIds: decoded.body.bean_ids };
 }
