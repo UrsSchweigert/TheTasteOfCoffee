@@ -51,8 +51,7 @@ final class HomeScreenUITests: XCTestCase {
     }
 
     @MainActor
-    func testTheScanTileIsFirstAndTheArrowsPageTheCarousel() throws {
-        let app = requireShelf()
+    private func stepTheScanTileIsFirstAndTheArrowsPageTheCarousel(_ app: XCUIApplication) throws {
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10))
         XCTAssertEqual(scan.label, "Scan a bag", "the tile keeps the label of the old row")
@@ -77,8 +76,7 @@ final class HomeScreenUITests: XCTestCase {
     /// the page value follows what is seen, and the last bag ends at the leading side of the
     /// carousel instead of being stuck at the right.
     @MainActor
-    func testTheNextArrowReachesTheLastBagAndThePageValueFollows() throws {
-        let app = requireShelf()
+    private func stepTheNextArrowReachesTheLastBagAndThePageValueFollows(_ app: XCUIApplication) throws {
         let pages = UITestKit.element("home-carousel-pages", in: app)
         XCTAssertTrue(pages.waitForExistence(timeout: 10))
         let start = pages.value as? String ?? ""
@@ -113,6 +111,33 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-carousel-next"].isEnabled)
     }
 
+    /// M2-T76: the five tests that only read the title screen run on ONE launch (they were five launches).
+    /// Their bodies are the `step...` functions below, unchanged, in an order in which none of them changes
+    /// what the next one reads: the geometry first (the carousel on its first page), then the paging (the
+    /// arrows move the carousel to its last page, which the geometry steps would not tolerate), and the
+    /// step that leaves the screen (Add Brew opens the brew sheet) last. Every step is a named activity, so
+    /// a failure says which of the five old tests it came from; `continueAfterFailure` is false, so a failing
+    /// step ends the test, as the first failing assertion ended each old test.
+    @MainActor
+    func testTheTitleScreenReadOnlyChecksOnOneLaunch() throws {
+        let app = requireShelf()
+        try XCTContext.runActivity(named: "the arrows are not cut off at the edges") { _ in
+            try stepTheArrowsAreNotCutOffAtTheEdges(app)
+        }
+        try XCTContext.runActivity(named: "the shelf scene is at most a fifth of the screen") { _ in
+            try stepTheShelfSceneIsAtMostAFifthOfTheScreen(app)
+        }
+        try XCTContext.runActivity(named: "the scan tile is first and the arrows page the carousel") { _ in
+            try stepTheScanTileIsFirstAndTheArrowsPageTheCarousel(app)
+        }
+        try XCTContext.runActivity(named: "the next arrow reaches the last bag and the page value follows") { _ in
+            try stepTheNextArrowReachesTheLastBagAndThePageValueFollows(app)
+        }
+        try XCTContext.runActivity(named: "the Cup Shot and Add Brew are there, Add Brew opens the brew form") { _ in
+            try stepCupShotAndAddBrewAreThere(app)
+        }
+    }
+
     /// A bag tile opens the same entry screen as its card (a value link in the carousel).
     @MainActor
     func testABagTileOpensTheBagScreen() throws {
@@ -124,8 +149,7 @@ final class HomeScreenUITests: XCTestCase {
     }
 
     @MainActor
-    func testCupShotAndAddBrewAreThere() throws {
-        let app = requireShelf()
+    private func stepCupShotAndAddBrewAreThere(_ app: XCUIApplication) throws {
         let cupShot = app.buttons["home-cup-shot"]
         let addBrew = app.buttons["home-add-brew"]
         XCTAssertTrue(cupShot.waitForExistence(timeout: 10))
@@ -278,11 +302,17 @@ final class HomeScreenUITests: XCTestCase {
         // The navigation title of the title screen is the back button's label.
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertEqual(back.label, "Cupmark", "the back button of Settings; identifier \(back.identifier)")
+        // M2-T76: the smoke check of the settings screen (it was AccessibilityVoiceOverTests.testSettingsAppear,
+        // a launch of its own): the consent switch is on the screen, which is what that test waited for.
+        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 15), "Settings did not show its consent switch")
         let statistics = UITestKit.element("shelf-statistics", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(statistics, in: app), "the Statistics row did not come into view")
         XCTAssertGreaterThanOrEqual(statistics.frame.height, Self.minimumTarget)
         statistics.tap()
         XCTAssertTrue(UITestKit.element("statistics", in: app).waitForExistence(timeout: 15), "Statistics did not open")
+        // M2-T76: the smoke check of the statistics (it was AccessibilityVoiceOverTests.testStatisticsAppear): the
+        // first row of the list, the total of brews, is built (the fixture has brews).
+        XCTAssertTrue(UITestKit.element("statistics-brews-total", in: app).waitForExistence(timeout: 15), "Statistics did not show the total of brews")
         // M2-T64: the list's own first-section gap is gone (at most 4 points of rounding and margin).
         XCTAssertLessThanOrEqual(listGap, 4, report)
     }
@@ -290,8 +320,7 @@ final class HomeScreenUITests: XCTestCase {
     /// M2-T60: the outline of both arrows is not cut off: each arrow lies completely inside the window,
     /// with the margin the row keeps, at the ends of the row.
     @MainActor
-    func testTheArrowsAreNotCutOffAtTheEdges() throws {
-        let app = requireShelf()
+    private func stepTheArrowsAreNotCutOffAtTheEdges(_ app: XCUIApplication) throws {
         let window = app.windows.firstMatch.frame
         let previous = app.buttons["home-carousel-previous"]
         let next = app.buttons["home-carousel-next"]
@@ -308,8 +337,7 @@ final class HomeScreenUITests: XCTestCase {
     /// M2-T59: the whole scene (bags, shelf) takes at most 20 % of the screen's height, and a bag stands on
     /// the shelf with the scan tile first.
     @MainActor
-    func testTheShelfSceneIsAtMostAFifthOfTheScreen() throws {
-        let app = requireShelf()
+    private func stepTheShelfSceneIsAtMostAFifthOfTheScreen(_ app: XCUIApplication) throws {
         let window = app.windows.firstMatch.frame
         let scan = app.buttons["shelf-scan"]
         let bag = app.buttons.matching(identifier: "home-bag-tile").firstMatch

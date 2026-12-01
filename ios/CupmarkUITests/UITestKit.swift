@@ -225,4 +225,77 @@ enum UITestKit {
         _ = anywhere.waitForExistence(timeout: timeout)
         return inSheet.exists ? inSheet : anywhere
     }
+
+    // MARK: - The delete confirmation of a brew (moved here from AveragesInContextUITests, M2-T76)
+
+    /// The Cancel button of the confirmation: it exists only while the confirmation is open (the
+    /// brew list and the rating screen have no other Cancel). Whatever the presentation (action
+    /// sheet, alert, popover or a menu-like list on newer iOS), the Cancel is a button; the scoped
+    /// queries are tried first.
+    @MainActor
+    static func confirmationCancel(in app: XCUIApplication) -> XCUIElement {
+        for scoped in [app.sheets.buttons["Cancel"], app.alerts.buttons["Cancel"], app.popovers.buttons["Cancel"]] {
+            let candidate = scoped.firstMatch
+            if candidate.exists {
+                return candidate
+            }
+        }
+        return app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).allElementsBoundByIndex.last(where: { $0.exists })
+            ?? app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+    }
+
+    /// Waits (bounded) until the confirmation is open: a Cancel button exists, in any presentation.
+    @MainActor
+    static func waitForConfirmation(in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if confirmationCancel(in: app).exists {
+                return true
+            }
+            _ = app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 0.5)
+        } while Date() < deadline
+        return confirmationCancel(in: app).exists
+    }
+
+    /// Waits until the confirmation is open (its Cancel is on screen), then returns the button
+    /// named `title`. `confirmIdentifier` is the confirm button's own identifier (nil for Cancel).
+    /// The lookup order: the identifier (may not survive inside a system dialog), then the sheet,
+    /// alert or popover, then the LAST hittable button with the title that is not the delete
+    /// button behind the dialog. The dialog is presented above, so it comes last. A wrong pick
+    /// fails an assertion afterwards; it does not pass silently. `onMissing` is called with a
+    /// short name when nothing was found (the callers attach the accessibility tree).
+    @MainActor
+    static func confirmationButton(
+        _ title: String,
+        confirmIdentifier: String? = nil,
+        in app: XCUIApplication,
+        onMissing: (String) -> Void = { _ in }
+    ) -> XCUIElement? {
+        guard waitForConfirmation(in: app) else {
+            onMissing("missing: the delete confirmation")
+            return nil
+        }
+        if title == "Cancel" {
+            return confirmationCancel(in: app)
+        }
+        if let confirmIdentifier {
+            let byIdentifier = element(confirmIdentifier, in: app)
+            if byIdentifier.exists && byIdentifier.isHittable {
+                return byIdentifier
+            }
+        }
+        for scoped in [app.sheets.buttons[title], app.alerts.buttons[title], app.popovers.buttons[title]] {
+            let candidate = scoped.firstMatch
+            if candidate.exists && candidate.isHittable {
+                return candidate
+            }
+        }
+        let behind: Set<String> = ["rating-delete", "brew-list-delete"]
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+        if let last = matches.last(where: { $0.exists && $0.isHittable && !behind.contains($0.identifier) }) {
+            return last
+        }
+        onMissing("missing: the confirmation button \(title)")
+        return nil
+    }
 }

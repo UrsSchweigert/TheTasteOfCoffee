@@ -1499,7 +1499,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job on the pull request (lighter) and the run on `main` after the merge (full, first time with the list); `needs-mac-verification` until the post-merge run has passed.
 
 ### M2-T75 CI: boot the simulator before the tests, and capture diagnostics inside the watchdog
-- status: needs-mac-verification
+- status: done (merged in #209; the post-merge main run 46567983983 passed on ios and ios-newest on 2026-12-01; the stall record in ios/README.md still waits for the next real stall)
 - owner: ios-engineer (CI only; the lead decides when, only after the next stall)
 - depends: M2-T69
 - implements: Fable investigation of PR #156 (run 46321692166, 2026-11-29): both attempts of the unit step stalled before any test started (the app launch was still pending after 5 minutes: `Failed to launch app ... "wait_for_debugger" = 1 ... (ipc/mig) server died`); the watchdog's recovery (`simctl shutdown all`, killing CoreSimulatorService) did not clear it, and the diagnostics step ran after everything was dead, so it could not show the stalled state.
@@ -1576,7 +1576,7 @@ Planning notes (planned 2026-11-25):
   - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
 
 ### M2-T76 More UI test merges
-- status: todo
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
 - owner: ios-engineer
 - depends: M2-T63
 - implements: the parts of M2-T63 that were not delivered; the Fable analysis in M2-T63
@@ -1586,6 +1586,14 @@ Planning notes (planned 2026-11-25):
   - The home-screen read-only tests on one launch (26 to 30 s, worst diagnostics), back-from-rating with the rating delete test (11 s), the two photo tests and the two slider tests (about 16 s). No assertion lost; the total `XCTAssert` count does not go down except duplicated set-up checks; the before and after counts are stated. Keep `scripts/ci/pr-skipped-ui-tests.txt` and its guard consistent.
   - Optional, a launch screen that opens the gallery or the viewer directly (the follow-up named in M2-T54).
   - Mac: the `ios` job; `needs-mac-verification` until it passes.
+- **Done (2026-12-01, needs a Mac run):**
+  - Statistics picker: `scan` now stops at an anchor row, `statistics-best-bean` (the row that follows `statistics-best-method` in its section), when it is on the screen, instead of walking to the end of the list (the buy-again section and the two swipes that prove the end); the absence assertions stay, and every scan now asserts that it reached the anchor (3 new assertions). No fast swipes, no app change.
+  - Home screen: five read-only tests (scan tile and paging, next arrow to the last bag, Cup Shot and Add Brew, arrows not cut off, scene at most a fifth) are one test `testTheTitleScreenReadOnlyChecksOnOneLaunch`, five named activities, the geometry first, the paging next, Add Brew (leaves the screen) last. 4 launches fewer.
+  - Back-from-rating and the rating delete: `AveragesInContextUITests.testTheRatingScreenHasAVisibleDeleteButtonThatAsksFirst` moved into `AccessibilityVoiceOverTests.testBackFromARatingShowsTheBrewList` (the delete flow continues from the open brew list); the confirmation helpers moved to `UITestKit`; its skip-list entry is gone (the flow now runs on pull requests).
+  - Photos: the two `BrewPhotoUITests` tests are one (add, show, delete, then six photos and the limit); one skip-list entry.
+  - Sliders: the marker test moved into `testARatingScoreHasALabelAndAValueOnItsScale` (same launch of the rating screen; the duplicated set-up checks are gone).
+  - VoiceOver smoke tests: `testSettingsAppear` and `testStatisticsAppear` are checked inside `HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings` (the consent switch and the brew total), which runs on pull requests; the guard in `scripts/check-workflows.test.mjs` checks that and that the six gate-only smoke tests stay. `testRecipesAppear` is NOT merged: its only longer test (`StartingPointsUITests`) is skipped on pull requests, so a merge would remove the recipes screen's gate from them.
+  - Launches fewer: 9 (4 + 1 + 1 + 1 + 2). Tests 66 to 57. XCTAssert/XCTFail/XCTUnwrap lines in the UI test classes 485 to 484: the one fewer is the duplicated set-up wait for `rating-save` in the second photo test (the marker test's four duplicated set-up checks were counted against 3 new anchor assertions, 2 new smoke assertions and the others that moved). Not done: the optional launch screen.
 
 ### M2-T79 The marble look behind every screen
 - status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is in code and needs-mac-verification, then the owner's device check; done when all three are done)

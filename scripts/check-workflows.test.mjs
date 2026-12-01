@@ -661,7 +661,28 @@ test('the skipped class holds only the 13 audits; the navigation and VoiceOver t
   const audited = [...bodyOf('AccessibilityAuditTests').matchAll(/auditAtBothSizes\(\.(\w+)/g)].map((m) => m[1]);
   const smoked = new Set([...bodyOf('AccessibilityVoiceOverTests').matchAll(/(?:appears|launch)\(\.(\w+)/g)].map((m) => m[1]));
   assert.equal(audited.length, 13);
+  // M2-T76: the settings and statistics smoke checks run inside the home-screen gear test, which opens both screens
+  // through the app's own navigation on every pull request (HomeScreenUITests is not in the skip list except for the
+  // largest-text test). The check is the same one the smoke test made: the settings screen shows its consent switch
+  // and the statistics show the total of brews. Recipes stay a smoke test of their own: their longer test
+  // (StartingPointsUITests) is skipped on pull requests, so a merge there would take the gate away.
+  const home = readFileSync(join(root, 'ios', 'CupmarkUITests', 'HomeScreenUITests.swift'), 'utf8');
+  const gear = home.slice(home.indexOf('func testTheGearOpensSettingsAndStatisticsIsARowInSettings'));
+  const gearEnd = gear.indexOf('\n    @MainActor');
+  const gearBody = gearEnd === -1 ? gear : gear.slice(0, gearEnd);
+  const skipped = readFileSync(join(root, 'scripts', 'ci', 'pr-skipped-ui-tests.txt'), 'utf8').split('\n').map((l) => l.trim());
+  assert.ok(!skipped.includes('HomeScreenUITests') && !skipped.includes('HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsARowInSettings'), 'the gear test must run on pull requests');
+  assert.match(gearBody, /app\.switches\["settings-consent"\]\.waitForExistence/, 'the gear test no longer checks the settings screen');
+  assert.match(gearBody, /"statistics-brews-total"/, 'the gear test no longer checks the statistics screen');
+  smoked.add('settings');
+  smoked.add('statistics');
   for (const screen of audited) assert.ok(smoked.has(screen), `no smoke test launches ${screen} in the gating class`);
+  for (const merged of ['testSettingsAppear', 'testStatisticsAppear']) {
+    assert.ok(!bodyOf('AccessibilityVoiceOverTests').includes(`func ${merged}(`), `${merged} came back next to the merged gear test`);
+  }
+  for (const stay of ['testSignInAppears', 'testNotConfiguredAppears', 'testOnboardingAppears', 'testScannerFallbackAppears', 'testLookupResultAppears', 'testTimerStarts', 'testRecipesAppear']) {
+    assert.ok(gating.includes(stay), `${stay} is the only gate of its screen and must stay`);
+  }
   // The skipped class asserts nothing: CI does not run it, so an assertion there would not gate.
   assert.doesNotMatch(bodyOf('AccessibilityAuditTests'), /XCTAssert|XCTFail|XCTUnwrap|did not appear|did not start/);
   assert.doesNotMatch(bodyOf('AccessibilityVoiceOverTests'), /performAccessibilityAudit/);

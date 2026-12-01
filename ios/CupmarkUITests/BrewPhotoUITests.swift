@@ -85,8 +85,11 @@ final class BrewPhotoUITests: XCTestCase {
         wait(for: [gone], timeout: timeout)
     }
 
+    /// M2-T76: the two photo tests on ONE launch (they were two launches of the same screen). The photo is
+    /// added, shown and deleted first, which leaves the brew with no photo (the test asserts "0 of 6"), so the
+    /// second part starts from the same state as its own launch did: it adds six and reads the limit.
     @MainActor
-    func testAFixturePhotoIsAddedShownAndDeletedAfterAConfirmation() throws {
+    func testAFixturePhotoIsAddedShownAndDeletedAndTheAddControlIsDisabledAtSixPhotosAndSaysWhy() throws {
         let app = launchRating()
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating did not appear")
 
@@ -123,13 +126,8 @@ final class BrewPhotoUITests: XCTestCase {
         waitUntilGone(element("brew-photo-thumbnail", in: app))
         XCTAssertEqual(element("brew-photos-summary", in: app).label, "Brew photos, 0 of 6")
         XCTAssertTrue(element("brew-photos-empty", in: app).exists)
-    }
 
-    @MainActor
-    func testTheAddControlIsDisabledAtSixPhotosAndSaysWhy() throws {
-        let app = launchRating()
-        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating did not appear")
-
+        // Part two, on the same screen: six photos, then the add control is disabled and says why.
         for count in 1...6 {
             addFixturePhoto(app, expecting: count)
         }
