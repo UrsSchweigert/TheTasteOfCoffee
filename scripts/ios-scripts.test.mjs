@@ -698,11 +698,11 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'CriterionStats',
     'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
-    'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
+    'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['RoasterLinkSource', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');

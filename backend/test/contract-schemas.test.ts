@@ -8,6 +8,7 @@ import {
   IdSchema,
   ProfileSchema,
   RecipeInputSchema,
+  RoasterSchema,
   ScoreSchema,
   ShelfEntryInputSchema,
 } from '../src/generated/contract.ts';
@@ -18,6 +19,7 @@ import {
   validBrewPage,
   validProfile,
   validRecipeInput,
+  validRoaster,
   validShelfEntryInput,
 } from './fixtures.ts';
 
@@ -182,6 +184,42 @@ describe('Open Food Facts text (ADR 0005)', () => {
   });
   it('is never accepted in a request', () => {
     expect(BeanCreateSchema.safeParse({ ...validBeanCreate(), open_food_facts: { name: 'Ethiopia Guji' } }).success).toBe(false);
+  });
+});
+
+describe('Roaster on a bean (ADR 0053, contract 0.15.0)', () => {
+  it('is optional on a bean: absent means no roaster known', () => {
+    expect(BeanSchema.safeParse(validBean()).success).toBe(true);
+    expect(BeanSchema.safeParse({ ...validBean(), roaster: validRoaster() }).success).toBe(true);
+  });
+  it('needs only its id, name, credit link and link source', () => {
+    const { roaster_id, name, coffeedb_url, link_source } = validRoaster();
+    expect(RoasterSchema.safeParse({ roaster_id, name, coffeedb_url, link_source }).success).toBe(true);
+  });
+  it.each([
+    ['a CoffeeDB UUID as the roaster id', { roaster_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }],
+    ['a country code as the country id', { country_id: 'DE' }],
+    ['an upper-case country code', { country_code: 'DE' }],
+    ['a credit link to another host', { coffeedb_url: 'https://coffeedb.pro.example.com/roasters/x' }],
+    ['a credit link over http', { coffeedb_url: 'http://coffeedb.pro/roasters/x' }],
+    ['an unknown link source', { link_source: 'user' }],
+    ['a name over 120', { name: 'x'.repeat(121) }],
+    ['an empty city', { city: '' }],
+    ['a website over 200', { website: 'x'.repeat(201) }],
+    ['an unknown field', { logo: 'https://example.com/logo.png' }],
+  ])('rejects %s', (_name, fields) => {
+    expect(RoasterSchema.safeParse({ ...validRoaster(), ...fields }).success).toBe(false);
+  });
+  it('carries the country id and code together', () => {
+    const withoutCode: Mutable = validRoaster();
+    delete withoutCode.country_code;
+    expect(RoasterSchema.safeParse(withoutCode).success).toBe(false);
+    const withoutId: Mutable = validRoaster();
+    delete withoutId.country_id;
+    expect(RoasterSchema.safeParse(withoutId).success).toBe(false);
+  });
+  it('is never accepted in a request', () => {
+    expect(BeanCreateSchema.safeParse({ ...validBeanCreate(), roaster: validRoaster() }).success).toBe(false);
   });
 });
 

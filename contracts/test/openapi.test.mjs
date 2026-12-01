@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   FEEDBACK_MAX_LENGTH,
   FREE_TEXT_MAX_LENGTH,
+  FREE_TEXT_SOURCES,
+  RESPONSE_ONLY_FIELDS,
   API_ENUMS,
   SIGNED_STRING_SCHEMAS,
   UNAUTHENTICATED_ROUTES,
@@ -12,6 +16,7 @@ import {
   checkCsvExport,
   checkFeedbackText,
   checkOpenApi,
+  checkResponseOnlyFields,
   checkStructure,
   csvExportColumns,
   checkVocabularyBindings,
@@ -19,6 +24,7 @@ import {
   findAggregateCounters,
   findIdentityFields,
   findRequestFreeText,
+  forEachSchema,
   isIdentityName,
   lintSchemas,
   loadOpenApi,
@@ -28,6 +34,7 @@ import {
 } from '../lib/openapi.mjs';
 import { collectIds, loadVocabulary } from '../lib/vocabulary.mjs';
 
+const CONTRACTS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = loadOpenApi();
 const context = loadVocabularyContext();
 const clone = (value) => structuredClone(value);
@@ -462,7 +469,9 @@ test('openapi.yaml: ShelfEntryInput.attribute_overrides is an optional BeanAttri
   for (const fragment of ['ADR 0052', 'absent means no override', 'for this bag only', 'never feeds an aggregate', 'must always send the current `attribute_overrides`']) {
     assert.ok(field.description.includes(fragment), `description says ${fragment}`);
   }
-  assert.equal(doc.info.version, '0.14.0');
+  // Added in 0.14.0; later minors keep it.
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 14, doc.info.version);
 });
 
 test('schemas: a shelf entry with a valid attribute override passes; an unknown key or a free string fails', () => {
@@ -1658,4 +1667,248 @@ test('feedback lint fails: POST /feedback missing or taking another body', () =>
 test('feedback lint: the whole lint (checkOpenApi) fails on each of these', () => {
   assertProblem(checkOpenApi(broken((d) => { schemas(d).Profile.properties.last_message = message(); }), context), 'reaches the feedback text');
   assertProblem(checkOpenApi(broken((d) => { delete messageSchema(d)['x-free-text']; }), context), 'string without enum, pattern or format');
+});
+
+// ---- CoffeeDB: response-only text and the roaster on a bean (M7-T3, ADR 0053) ----
+
+const coffeedbText = (extra = {}) => freeText({ 'x-free-text-from': 'coffeedb', ...extra });
+const ROASTER_URL = '^https://coffeedb\\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$';
+
+test('coffeedb is the second response-only text source, with the rules of open_food_facts', () => {
+  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb']);
+  // Added in 0.15.0; later minors keep it.
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 15, doc.info.version);
+});
+
+test('coffeedb text: a marked field in a response passes', () => {
+  const changed = broken((d) => {
+    d.paths['/profile'].get.responses['200'].content['application/json'].schema = {
+      type: 'object', additionalProperties: false, properties: { title: coffeedbText() },
+    };
+  });
+  assert.deepEqual(lintSchemas(changed), []);
+  assert.deepEqual(findRequestFreeText(changed), []);
+});
+
+test('coffeedb text: the same field reachable from a request fails, through $ref, inline or a parameter', () => {
+  const problems = findRequestFreeText(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+    schemas(d).BrewParameters.properties.label = coffeedbText();
+    d.components.parameters.CursorQuery.schema = coffeedbText();
+  }));
+  for (const fragment of [
+    '#/components/schemas/Roaster/properties/name: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/Roaster/properties/city: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/Roaster/properties/website: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/BrewParameters/properties/label: free text from coffeedb is reachable from the POST /brews request body',
+    '#/components/parameters/CursorQuery/schema: free text from coffeedb is reachable from GET /shelf parameters',
+  ]) assertProblem(problems, fragment);
+  assertProblem(checkOpenApi(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+  }), context), 'free text from coffeedb is reachable from the POST /beans request body');
+});
+
+test('coffeedb text: an unknown source, a missing readOnly and an unbounded length fail', () => {
+  const problems = lintSchemas(broken((d) => {
+    const r = schemas(d).Roaster.properties;
+    r.name['x-free-text-from'] = 'coffee_db';
+    delete r.city.readOnly;
+    r.website.maxLength = FREE_TEXT_MAX_LENGTH + 1;
+    r.extra = coffeedbText({ maxLength: 0 });
+  }));
+  const at = (name) => `#/components/schemas/Roaster/properties/${name}`;
+  for (const fragment of [
+    `${at('name')}: x-free-text-from "coffee_db" is not one of open_food_facts, coffeedb`,
+    `${at('city')}: free text needs readOnly: true`,
+    `${at('website')}: free text needs a maxLength from 1 to ${FREE_TEXT_MAX_LENGTH}`,
+    `${at('extra')}: free text needs a maxLength from 1 to ${FREE_TEXT_MAX_LENGTH}`,
+  ]) assertProblem(problems, fragment);
+});
+
+test('Bean gains an optional read-only roaster: our ids, coffeedb text, the country by id and code, the credit link and the link source', () => {
+  const s = schemas(doc);
+  assert.equal(s.Bean.properties.roaster.$ref, '#/components/schemas/Roaster');
+  assert.ok(!s.Bean.required.includes('roaster'), 'absent means no roaster known');
+  assert.ok(s.Bean.properties.roaster.description.includes('Absent means no roaster is known'));
+  const roaster = s.Roaster;
+  assert.equal(roaster.additionalProperties, false);
+  assert.deepEqual(Object.keys(roaster.properties), ['roaster_id', 'name', 'city', 'website', 'country_id', 'country_code', 'coffeedb_url', 'link_source']);
+  assert.deepEqual(roaster.required, ['roaster_id', 'name', 'coffeedb_url', 'link_source']);
+  assert.deepEqual(roaster.dependentRequired, { country_id: ['country_code'], country_code: ['country_id'] });
+  for (const name of ['roaster_id', 'country_id']) assert.equal(roaster.properties[name].$ref, '#/components/schemas/Id', name);
+  for (const name of ['name', 'city', 'website']) {
+    const field = roaster.properties[name];
+    assert.equal(field.type, 'string', name);
+    assert.equal(field['x-free-text-from'], 'coffeedb', name);
+    assert.equal(field.readOnly, true, name);
+    assert.ok(field.maxLength >= 1 && field.maxLength <= FREE_TEXT_MAX_LENGTH, name);
+  }
+  assert.equal(roaster.properties.country_code.$ref, '#/components/schemas/CountryCode');
+  assert.deepEqual({ type: s.CountryCode.type, pattern: s.CountryCode.pattern }, { type: 'string', pattern: '^[a-z]{2}$' });
+  assert.equal(roaster.properties.coffeedb_url.$ref, '#/components/schemas/CoffeeDbUrl');
+  assert.deepEqual({ type: s.CoffeeDbUrl.type, pattern: s.CoffeeDbUrl.pattern }, { type: 'string', pattern: ROASTER_URL });
+  assert.equal(roaster.properties.link_source.$ref, '#/components/schemas/RoasterLinkSource');
+  assert.deepEqual(s.RoasterLinkSource.enum, ['operator', 'catalogue']);
+  assert.equal(s.RoasterLinkSource['x-api-enum'], 'roaster_link_source');
+  assert.deepEqual(API_ENUMS.roaster_link_source, ['operator', 'catalogue']);
+  // Response only: no request reaches the roaster or any part of it.
+  assert.equal(s.BeanCreate.properties.roaster, undefined);
+  assert.equal(s.BeanAttributes.properties.roaster, undefined);
+  assert.deepEqual(checkResponseOnlyFields(doc), []);
+});
+
+test('Roaster: the schema accepts a full and a minimal roaster and rejects what ADR 0053 forbids', () => {
+  const full = {
+    roaster_id: ID, name: 'Rösterei am Fluss', city: 'Köln', website: 'https://example.com/',
+    country_id: '01JD8Z5Y3V9Q6M2K4N7P8R0S1V', country_code: 'de',
+    coffeedb_url: 'https://coffeedb.pro/roasters/roesterei-am-fluss', link_source: 'operator',
+  };
+  assert.deepEqual(validate('Roaster', full), []);
+  const minimal = { roaster_id: ID, name: 'R', coffeedb_url: 'https://coffeedb.pro/roasters/r', link_source: 'catalogue' };
+  assert.deepEqual(validate('Roaster', minimal), []);
+  assert.deepEqual(validate('Bean', { ...validBean(), roaster: full }), []);
+  assert.deepEqual(validate('Bean', validBean()), [], 'a bean without a roaster');
+  const rejects = (value, why) => assert.notDeepEqual(validate('Roaster', value), [], why);
+  rejects({ ...full, roaster_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }, 'a CoffeeDB id is not our id');
+  rejects({ ...full, country_id: 'DE' }, 'a country is named by our id, not a code');
+  rejects({ ...full, country_code: 'DE' }, 'the code is lower case');
+  rejects({ ...full, country_code: 'deu' }, 'two letters');
+  const { country_code: _code, ...withoutCode } = full;
+  rejects(withoutCode, 'country_id comes with country_code');
+  const { country_id: _id, ...withoutId } = full;
+  rejects(withoutId, 'country_code comes with country_id');
+  rejects({ ...full, coffeedb_url: 'http://coffeedb.pro/roasters/r' }, 'https only');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro.evil.example/roasters/r' }, 'the host is fixed');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/roasters/r?x=1' }, 'no query');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/roasters/R' }, 'lower case');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/admin' }, 'roasters or coffees only');
+  rejects({ ...full, link_source: 'user' }, 'operator or catalogue');
+  rejects({ ...full, name: '' }, 'an empty name');
+  rejects({ ...full, name: 'x'.repeat(121) }, 'a long name');
+  rejects({ ...full, logo: 'https://example.com/logo.png' }, 'no other field');
+  const { name: _name, ...withoutName } = full;
+  rejects(withoutName, 'the name is required');
+  assert.deepEqual(validate('Roaster', { ...full, coffeedb_url: 'https://coffeedb.pro/coffees/3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }), []);
+});
+
+test('country_code: no request body, parameter or query reaches it (requests carry only country_id)', () => {
+  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode' });
+  assert.deepEqual(findRequestFreeText(doc), []);
+  const problems = findRequestFreeText(broken((d) => {
+    const s = schemas(d);
+    // The schema put into a request body through $ref.
+    s.BrewParameters.properties.origin_code = { $ref: '#/components/schemas/CountryCode' };
+    // A property of that name inline in a request body, with its own pattern.
+    s.ProfileInput.properties.country_code = { type: 'string', pattern: '^[a-z]{2}$' };
+    // A query parameter, inline on an operation and as a component.
+    d.paths['/rankings'].get.parameters.push({ name: 'country_code', in: 'query', schema: { type: 'string', pattern: '^[a-z]{2}$' } });
+    d.components.parameters.CountryQuery = { name: 'countryCode', in: 'query', schema: { type: 'string', pattern: '^[a-z]{2}$' } };
+  }));
+  for (const fragment of [
+    'the response-only schema CountryCode is reachable from the POST /brews request body',
+    '#/components/schemas/ProfileInput/properties/country_code: the response-only field country_code is reachable from the PUT /profile request body',
+    'the response-only parameter country_code is reachable from GET /rankings parameters',
+    'the response-only parameter countryCode is reachable from components.parameters.CountryQuery',
+  ]) assertProblem(problems, fragment);
+  // The roaster itself, in a request, fails on its country code as well as on its text.
+  assertProblem(findRequestFreeText(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+  })), 'the response-only field country_code is reachable from the POST /beans request body');
+  // A request naming a roaster country by our id passes.
+  const byId = broken((d) => {
+    d.paths['/rankings'].get.parameters.push({ name: 'country_id', in: 'query', schema: { $ref: '#/components/schemas/Id' } });
+  });
+  assert.deepEqual(findRequestFreeText(byId), []);
+});
+
+test('country_code: a property of that name must be the CountryCode schema, which must exist', () => {
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { type: 'string', pattern: '^[a-z]{2}$' };
+  })), '#/components/schemas/Roaster/properties/country_code: country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Community.properties.countryCode = { $ref: '#/components/schemas/Id' };
+  })), 'countryCode must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkOpenApi(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/Id' };
+  }), context), 'country_code must be exactly a $ref');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', pattern: '^[a-z]{2}$' };
+  })), '#/components/schemas/Roaster/properties/country_code: country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', readOnly: true };
+  })), 'country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assert.deepEqual(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', description: 'A description is allowed.' };
+  })), []);
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    delete schemas(d).CountryCode;
+  })), 'the response-only schema CountryCode of country_code is missing');
+});
+
+test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug', () => {
+  // The contract is every file under contracts/ but the tests and the npm files.
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!['node_modules', 'test'].includes(entry.name)) walk(path);
+      } else if (!['package.json', 'package-lock.json'].includes(entry.name)) files.push(path);
+    }
+  };
+  walk(CONTRACTS);
+  assert.ok(files.some((f) => f.endsWith('openapi.yaml')));
+  const UUID_VALUE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
+  // A pattern shaped like a UUID: 8 hex then a dash, or 36 characters of hex and dashes.
+  const UUID_PATTERN = /\[0-9a-f(A-F)?\]\{8\}-|\[0-9a-f(A-F)?-\]\{36\}|format: uuid/;
+  // Cognito's subject is a UUID: the admin API's opaque account id (not CoffeeDB's).
+  const ADMIN_SUBJECT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  for (const file of files) {
+    let text = readFileSync(file, 'utf8');
+    assert.doesNotMatch(text, /slug/i, `${file} names a slug`);
+    assert.doesNotMatch(text, UUID_VALUE, `${file} holds a UUID value`);
+    if (file.endsWith('admin.openapi.yaml')) {
+      assert.ok(text.includes(ADMIN_SUBJECT));
+      text = text.replaceAll(ADMIN_SUBJECT, '');
+    }
+    // The one link pattern: a coffee page's address ends in CoffeeDB's id, so
+    // the API carries it only inside the credit link, never as an id field.
+    if (file.endsWith(`${sep}openapi.yaml`) && !file.endsWith('admin.openapi.yaml')) {
+      assert.equal(text.split(ROASTER_URL).length - 1, 1, 'the link pattern is in openapi.yaml once');
+      text = text.replace(ROASTER_URL, '');
+    }
+    assert.doesNotMatch(text, UUID_PATTERN, `${file} has a UUID-shaped pattern`);
+  }
+  // And by meaning: no string schema of the app API accepts a bare UUID, but
+  // the opaque cursor, which the server rejects unless it signed it.
+  const uuid = '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f';
+  const accepting = [];
+  forEachSchema(doc, (schema, path) => {
+    if (schema?.type === 'string' && typeof schema.pattern === 'string' && new RegExp(schema.pattern, 'u').test(uuid)) accepting.push(path.join('/'));
+  });
+  assert.deepEqual(accepting, ['#/components/schemas/Cursor']);
+  for (const name of Object.keys(schemas(doc))) assert.doesNotMatch(name, /uuid|slug/i);
+});
+
+test('the CSV export is unchanged by the roaster: catalogue data, not the user\'s', () => {
+  assert.deepEqual(csvMedia(doc)['x-csv-columns'], EXPORT_COLUMNS);
+  for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /roaster|coffeedb|country/);
+  assert.deepEqual(Object.values(CSV_EXPORT.itemTypes).map((t) => t.schema).filter(Boolean), ['ProfileInput', 'ShelfEntry', 'Brew', 'Recipe']);
+  // No exported schema reaches the roaster or the Bean that carries it.
+  const reached = new Set();
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node === null || typeof node !== 'object') return;
+    for (const [key, child] of Object.entries(node)) {
+      if (key === '$ref' && typeof child === 'string' && !reached.has(child)) {
+        reached.add(child);
+        visit(doc.components.schemas[child.replace('#/components/schemas/', '')]);
+      } else visit(child);
+    }
+  };
+  for (const { schema } of Object.values(CSV_EXPORT.itemTypes)) if (schema) visit(schemas(doc)[schema]);
+  for (const name of ['Bean', 'Roaster', 'CountryCode', 'CoffeeDbUrl', 'RoasterLinkSource']) {
+    assert.ok(!reached.has(`#/components/schemas/${name}`), `the export reaches ${name}`);
+  }
 });

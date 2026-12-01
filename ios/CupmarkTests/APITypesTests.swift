@@ -130,6 +130,16 @@ final class APITypesTests: XCTestCase {
     private func samples() throws -> [any APIObject] {
         let attributes = try makeAttributes()
         let product = API.OpenFoodFactsProduct(name: "Example product", brand: "Example roaster", imageId: id(1))
+        let roaster = try API.Roaster(
+            roasterId: id(7),
+            name: "Example roaster",
+            city: "Example city",
+            website: "https://example.com/",
+            countryId: id(8),
+            countryCode: "de",
+            coffeedbUrl: "https://coffeedb.pro/roasters/example-roaster",
+            linkSource: XCTUnwrap(API.RoasterLinkSource.allCases.first)
+        )
         let bean = API.Bean(
             beanId: id(2),
             vocabularyVersion: Vocabulary.version,
@@ -138,7 +148,8 @@ final class APITypesTests: XCTestCase {
             openFoodFactsMatch: true,
             openFoodFacts: product,
             pickedAttributes: attributes,
-            operatorAttributes: API.BeanAttributes()
+            operatorAttributes: API.BeanAttributes(),
+            roaster: roaster
         )
         let create = API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
@@ -233,6 +244,7 @@ final class APITypesTests: XCTestCase {
         all.append(API.BeanAttributes())
         all.append(create)
         all.append(bean)
+        all.append(roaster)
         all.append(product)
         all.append(fields)
         all.append(form)
@@ -340,7 +352,7 @@ final class APITypesTests: XCTestCase {
 
     func testPropertyNamesMatchTheContractShape() {
         let types: [any APIObject.Type] = [
-            API.BeanAttributes.self, API.BeanCreate.self, API.Bean.self, API.OpenFoodFactsProduct.self,
+            API.BeanAttributes.self, API.BeanCreate.self, API.Bean.self, API.Roaster.self, API.OpenFoodFactsProduct.self,
             API.LabelPhotoUpload.self, API.LabelPhotoUploadForm.self, API.LabelPhotoUploadFields.self,
             API.ShelfEntryInput.self, API.ShelfEntry.self, API.ShelfEntryPage.self,
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,
@@ -581,6 +593,29 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.SubscriptionSource.allCases.map(\.rawValue), ["apple_transaction"])
         XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.responseSchema, "Entitlement")
         XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.documentedErrorStatuses, [400, 401, 409, 429])
+    }
+
+    // MARK: - The roaster on a bean (M7-T3, ADR 0053)
+
+    func testABeanDecodesWithAndWithoutItsRoaster() throws {
+        let base = #"{"bean_id":"01JDQ6Y8Z5W4V3T2S1R0P9N8M2","vocabulary_version":1,"verified":false,"open_food_facts_match":false,"#
+            + #""picked_attributes":{},"operator_attributes":{}"#
+        let bare = try JSONDecoder().decode(API.Bean.self, from: Data((base + "}").utf8))
+        XCTAssertNil(bare.roaster, "absent means no roaster known")
+        let withRoaster = base + #","roaster":{"roaster_id":"01JDQ6Y8Z5W4V3T2S1R0P9N8M7","name":"Example roaster","#
+            + #""coffeedb_url":"https://coffeedb.pro/roasters/example-roaster","link_source":"catalogue"}}"#
+        let bean = try JSONDecoder().decode(API.Bean.self, from: Data(withRoaster.utf8))
+        let roaster = try XCTUnwrap(bean.roaster)
+        XCTAssertEqual(roaster.linkSource, .catalogue)
+        XCTAssertNil(roaster.city)
+        XCTAssertNil(roaster.countryCode)
+        XCTAssertEqual(API.RoasterLinkSource.allCases.map(\.rawValue), ["operator", "catalogue"])
+        XCTAssertEqual(
+            API.Schemas.properties["Roaster"],
+            ["roaster_id", "name", "city", "website", "country_id", "country_code", "coffeedb_url", "link_source"]
+        )
+        // The roaster is response-only: the request to create a bean has no such field.
+        XCTAssertEqual(API.Schemas.properties["BeanCreate"]?.contains("roaster"), false)
     }
 
     // MARK: - Community and rankings (M4-T3, ADR 0046)
