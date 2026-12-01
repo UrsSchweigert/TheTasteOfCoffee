@@ -2445,7 +2445,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
 
 ### M4-T16 Backend: anonymous placement counters
-- status: todo
+- status: done (backend tests only; unit and handler tests, no DynamoDB Local run)
 - owner: backend-engineer
 - depends: M4-T6
 - implements: ADR 0043 (placement counters)
@@ -2455,6 +2455,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A per-user daily cap on events is enforced without storing the user in the counter item (the cap counter is a separate, TTL-limited item keyed by user and day, deleted with the account); tests at the cap.
   - Counter items are deleted after the retention in ADR 0046 (default 24 months) by TTL.
   - Nothing returns counters to an app user; only the admin read (T36) does.
+  - Note (review): the registry item `CONFIG#PLACEMENTS` / `META` holds `placementIds: string[]` for now; T36/T37 must migrate the reader (`Repository.registeredPlacementIds`) to ADR 0048's richer shape (id, kind, region, active flag) and drop inactive ids. A DynamoDB Local scenario for the counters (parallel batches sum, cap at the limit, like T15's) is not written yet; add it with T15's or T36's integration tests.
 
 ### M4-T17 Infra: routes, permissions and TTL for the M4 backend
 - status: todo

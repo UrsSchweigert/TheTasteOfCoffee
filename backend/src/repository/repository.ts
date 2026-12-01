@@ -46,6 +46,8 @@ import {
   FeedbackRequestSchema,
   IdSchema,
   OpenFoodFactsProductSchema,
+  PlacementEventSchema,
+  PlacementIdSchema,
   ProfileInputSchema,
   RecipeInputSchema,
   ShelfEntryInputSchema,
@@ -61,6 +63,7 @@ import type {
   Brew,
   BrewInput,
   OpenFoodFactsProduct,
+  PlacementEvent,
   Profile,
   ProfileInput,
   Recipe,
@@ -107,6 +110,9 @@ import {
   brewSortKey,
   feedbackDailyKey,
   feedbackKey,
+  placementCapKey,
+  placementCounterKey,
+  placementRegistryKey,
   parseBrewSortKey,
   parseRecipeSortKey,
   parseReviewQueueSortKey,
@@ -178,6 +184,9 @@ export const LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
 /** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */
 export const FEEDBACK_RETENTION_MONTHS = 12;
 
+/** Placement counter items expire this many calendar months after the end of their day (ADR 0046 default; the deletion is the table's TTL). */
+export const PLACEMENT_COUNTER_RETENTION_MONTHS = 24;
+
 /** What `createFeedback` stores. The message is already trimmed and checked by the API. */
 export interface NewFeedback {
   readonly vocabularyVersion: number;
@@ -205,6 +214,9 @@ export const ITEM_TYPE = {
   labelPhotoUploads: 'PHOTO_UPLOADS',
   feedback: 'FEEDBACK',
   feedbackDaily: 'FEEDBACK_DAILY',
+  placementCounter: 'PLACEMENT_COUNTER',
+  placementCap: 'PLACEMENT_CAP',
+  placementRegistry: 'PLACEMENT_REGISTRY',
   tombstone: 'ACCOUNT_TOMBSTONE',
 } as const;
 
@@ -332,6 +344,7 @@ const OpenFoodFactsCacheItem = z.discriminatedUnion('result', [
 const PendingLabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string(), expires_at: EpochSeconds });
 const LabelPhotoItem = KeyAttributes.extend({ photoId: IdSchema, beanId: IdSchema, createdAt: z.string() });
 const LabelPhotoCountItem = KeyAttributes.extend({ beanId: IdSchema, photos: z.number().int().nonnegative() });
+const PlacementRegistryItem = KeyAttributes.extend({ placementIds: z.array(PlacementIdSchema) });
 const LastKey = z.object({ pk: z.string(), sk: z.string(), gsi1sk: z.string().optional() });
 const TombstoneItem = KeyAttributes.extend({
   deletedAt: z.string(),
@@ -1238,6 +1251,89 @@ export class Repository {
       const failed = failedConditions(error);
       if (failed?.includes(0)) return 'limit';
       if (failed?.length) throw new ItemExistsError('item exists');
+      throw error;
+    }
+  }
+
+  // ---- placement counters (M4-T16; ADR 0043) ----
+
+  /**
+   * The placement ids the operator has registered, from the one configuration
+   * item (`CONFIG#PLACEMENTS` / `META`, attribute `placementIds`). Empty if the
+   * item does not exist. An item that does not parse is CorruptItemError.
+   */
+  public async registeredPlacementIds(): Promise<ReadonlySet<string>> {
+    const item = await this.#get(placementRegistryKey());
+    if (item === undefined) return new Set();
+    const parsed = PlacementRegistryItem.safeParse(item);
+    if (!parsed.success) throw new CorruptItemError('stored placement registry is invalid');
+    return new Set(parsed.data.placementIds);
+  }
+
+  /**
+   * Adds a batch of already registered placement events (counts per placement
+   * and event) to the anonymous counters of the current UTC day, and counts
+   * their total against the caller's daily cap, in one transaction: the cap
+   * item is `USER#<sub>` / `PLACEMENT_CAP#<day>` (TTL), updated on the
+   * condition that the new total stays within `dailyCap`; each counter item
+   * `PLACEMENT#<id>` / `DAY#<day>` gets an atomic `ADD` per event id and holds
+   * only the placement id, the day, the counters, the type and `expires_at`
+   * (the end of the day plus PLACEMENT_COUNTER_RETENTION_MONTHS). Returns
+   * 'cap' and writes nothing if the cap would be exceeded.
+   */
+  public async addPlacementEvents(user: UserId, counts: ReadonlyMap<string, Readonly<Partial<Record<PlacementEvent, number>>>>, dailyCap: number): Promise<'stored' | 'cap'> {
+    if (!Number.isSafeInteger(dailyCap) || dailyCap < 0) throw new InvalidValuesError('invalid placement cap');
+    let total = 0;
+    const updates: TransactItems = [];
+    const now = this.#now();
+    const day = utcOf(now).slice(0, 10);
+    const dayStart = new Date(`${day}T00:00:00.000Z`);
+    const expires = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    expires.setUTCMonth(expires.getUTCMonth() + PLACEMENT_COUNTER_RETENTION_MONTHS);
+    for (const [placementId, events] of counts) {
+      const names: Record<string, string> = { '#type': 'type', '#placement': 'placementId', '#day': 'day' };
+      const values: Record<string, unknown> = { ':type': ITEM_TYPE.placementCounter, ':placement': placementId, ':day': day, ':expires': epochSeconds(expires) };
+      const adds: string[] = [];
+      for (const [index, event] of PlacementEventSchema.options.entries()) {
+        const count = events[event];
+        if (count === undefined || count === 0) continue;
+        if (!Number.isSafeInteger(count) || count < 0) throw new InvalidValuesError('invalid placement event count');
+        total += count;
+        names[`#e${String(index)}`] = event;
+        values[`:n${String(index)}`] = count;
+        adds.push(`#e${String(index)} :n${String(index)}`);
+      }
+      if (adds.length === 0) continue;
+      updates.push({
+        Update: {
+          TableName: this.#table,
+          Key: placementCounterKey(placementId, day),
+          UpdateExpression: `SET #type = :type, #placement = :placement, #day = :day, expires_at = :expires ADD ${adds.join(', ')}`,
+          ExpressionAttributeNames: names,
+          ExpressionAttributeValues: values,
+        },
+      });
+    }
+    if (total === 0) return 'stored';
+    if (total > dailyCap) return 'cap';
+    const capExpires = epochSeconds(dayStart) + LOOKUP_COUNTER_TTL_SECONDS;
+    try {
+      await this.#transactAs(user, [
+        {
+          Update: {
+            TableName: this.#table,
+            Key: placementCapKey(user, day),
+            UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #count :n',
+            ConditionExpression: 'attribute_not_exists(#count) OR #count <= :room',
+            ExpressionAttributeNames: { '#type': 'type', '#count': 'events' },
+            ExpressionAttributeValues: { ':type': ITEM_TYPE.placementCap, ':expires': capExpires, ':n': total, ':room': dailyCap - total },
+          },
+        },
+        ...updates,
+      ]);
+      return 'stored';
+    } catch (error) {
+      if (failedConditions(error)?.includes(0)) return 'cap';
       throw error;
     }
   }

@@ -16,6 +16,7 @@ import { FeedbackRequestSchema } from '../generated/contract.ts';
 import type { FeedbackRequest } from '../generated/contract.ts';
 import type { Repository } from '../repository/index.ts';
 import { empty, parseBody } from './http.ts';
+import { retryAfterSeconds } from './retry-after.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 
 export type FeedbackStore = Pick<Repository, 'createFeedback'>;
@@ -70,16 +71,7 @@ export function parseFeedback(event: ApiEvent): FeedbackRequest | undefined {
   return message === undefined ? undefined : { ...parsed, message };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The limit counts per UTC day, so a refused caller may send again at the next
- * UTC midnight: the seconds left, rounded up, at least 1 (HTTP Retry-After is
- * in seconds, RFC 9110 10.2.3).
- */
-export function retryAfterSeconds(now: Date): number {
-  return Math.max(1, Math.ceil((DAY_MS - (now.getTime() % DAY_MS)) / 1000));
-}
+export { retryAfterSeconds };
 
 export interface FeedbackOutcome {
   readonly result: ApiResult;
