@@ -11618,13 +11618,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bitte melde dich erneut an, um Feedback zu senden."
+            "value" : "Bitte melde dich erneut an, um Feedback zu senden. Deine Nachricht wird nicht aufbewahrt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please sign in again to send feedback."
+            "value" : "Please sign in again to send feedback. Your message is not kept."
           }
         }
       }

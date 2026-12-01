@@ -27,7 +27,9 @@ enum FeedbackDelivery: Equatable, Sendable {
     /// 204: the message is stored.
     case sent
     /// 429: the per-user daily limit is used up (or the route is throttled). `retryAfterSeconds`
-    /// is the optional `Retry-After` header, whole seconds from 1 to 86,400.
+    /// is the optional `Retry-After` header, whole seconds from 1 to 86,400. `nil` means the
+    /// answer had no usable `Retry-After`: a throttle, not the daily limit, so callers must not
+    /// present it as the daily limit.
     case dailyLimit(retryAfterSeconds: Int?)
 }
 

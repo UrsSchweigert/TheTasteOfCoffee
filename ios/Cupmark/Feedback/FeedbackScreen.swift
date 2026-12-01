@@ -240,12 +240,11 @@ struct FeedbackScreen: View {
         case .rejected:
             errorLabel { Text(L10n.feedbackRejected) }
         case .signInRequired:
-            errorLabel {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.feedbackSignInRequired)
-                    // Signs out like the scan flow's sign-in message; the typed text is lost with the screen.
-                    SignInAgainButton()
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                errorLabel { Text(L10n.feedbackSignInRequired) }
+                // Its own element below the message. It signs out like the scan flow's sign-in
+                // message; the typed text is not kept and is lost with the screen.
+                SignInAgainButton()
             }
         case .failed:
             errorLabel { Text(L10n.feedbackFailed) }
@@ -262,8 +261,7 @@ struct FeedbackScreen: View {
         .font(.footnote)
         .foregroundStyle(Theme.errorText)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // `contain`, not `combine`: the sign-in message holds a button of its own.
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .combine)
         .accessibilityFocused($statusFocused)
         .accessibilityIdentifier("feedback-status")
     }
