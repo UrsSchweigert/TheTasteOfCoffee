@@ -1,0 +1,1406 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Cupmark admin API
+  version: 0.1.0
+  description: >-
+    The operator API behind the admin page (ADR 0048, task M4-T34). It is a
+    separate contract: the app never calls it and it is not part of
+    contracts/openapi.yaml; no Swift is generated from it. Every route needs
+    the bearer token of the operator pool (a separate Cognito pool, one
+    operator, TOTP); a token of the app's pool is refused. Read routes come
+    first. Every write is two calls: POST <route>/dry_run validates the
+    request, changes nothing and returns the exact effect and a
+    confirmation_id; POST <route> with the same body fields and that
+    confirmation_id applies it. The confirmation_id is single use, valid for
+    10 minutes and bound to the operator, the action and the body (a replayed,
+    expired or mismatched one is 409). No request or response carries free
+    text except one field: the feedback message, response-only on GET
+    /admin/feedback, marked x-free-text: feedback. Every other string is an id
+    from contracts/audit/v1/audit.json (or an API enum of contracts/openapi.yaml),
+    a server-generated id with an anchored pattern, or a timestamp. Rules for
+    this file are in contracts/README.md, "The admin API".
+
+security:
+  - bearerAuth: []
+
+paths:
+  /admin/placements:
+    get:
+      operationId: adminListPlacements
+      summary: The placement registry.
+      responses:
+        '200':
+          description: Every registered placement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacementList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminEditPlacement
+      summary: Apply a registry edit (create or change one placement) confirmed by a dry run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlacementEditConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/placement_counters:
+    get:
+      operationId: adminListPlacementCounters
+      summary: Anonymous counters per placement and UTC day (ADR 0043).
+      parameters:
+        - $ref: '#/components/parameters/FromDay'
+        - $ref: '#/components/parameters/ToDay'
+        - $ref: '#/components/parameters/PlacementFilter'
+      responses:
+        '200':
+          description: Counters in the range, oldest day first. No user id, device id or time finer than the day exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacementCounterList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/feedback:
+    get:
+      operationId: adminListFeedback
+      summary: Feedback, newest first. The only route that returns a message.
+      description: >-
+        The one response in this API that holds typed text. The page renders it
+        as text content, never as markup. The sender's id is not returned.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of feedback items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/subscriptions/{lookup_id}:
+    get:
+      operationId: adminGetSubscription
+      summary: Entitlement, trial and subscription record of one account, read only.
+      description: >-
+        The lookup key is the opaque account id; no search by email, name or
+        Apple id exists. The route never calls Apple and cannot set an
+        entitlement.
+      parameters:
+        - $ref: '#/components/parameters/LookupIdPath'
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/data_requests/{lookup_id}:
+    get:
+      operationId: adminGetDataRequests
+      summary: Profile summary and data-request history of one account, read only.
+      description: >-
+        Deletion, export and consent withdrawal stay automatic; this route only
+        shows them. Nothing the user typed is returned.
+      parameters:
+        - $ref: '#/components/parameters/LookupIdPath'
+      responses:
+        '200':
+          description: The summary and the audit records of the account's requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/rebuild_status:
+    get:
+      operationId: adminGetRebuildStatus
+      summary: Status and health of the nightly rebuild, from its own audit records.
+      responses:
+        '200':
+          description: The last run, or none yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RebuildStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/audit:
+    get:
+      operationId: adminListAudit
+      summary: The audit log, newest first, filtered by closed ids.
+      parameters:
+        - $ref: '#/components/parameters/ProcessFilter'
+        - $ref: '#/components/parameters/DecisionFilter'
+        - $ref: '#/components/parameters/ActorFilter'
+        - $ref: '#/components/parameters/SubjectKindFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of audit records. Expired records are not returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/proposals:
+    get:
+      operationId: adminListProposals
+      summary: Rules proposals not yet confirmed, rejected or overridden.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of records with mode proposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/moderated_beans:
+    get:
+      operationId: adminListModeratedBeans
+      summary: Beans that are hidden or blocked.
+      parameters:
+        - $ref: '#/components/parameters/BeanStateFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page. No aggregate is returned here; aggregates are read only through readAggregate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratedBeanPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/thresholds:
+    get:
+      operationId: adminListThresholds
+      summary: The plausibility thresholds with their bounds.
+      responses:
+        '200':
+          description: Every threshold the operator may change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThresholdList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminChangeThreshold
+      summary: Change one threshold inside its bounds, confirmed by a dry run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThresholdChangeConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/thresholds/dry_run:
+    post:
+      operationId: adminChangeThresholdDryRun
+      summary: Dry run of a threshold change; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThresholdChange'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          description: Unknown setting, or the value is outside the bounds of that setting.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/placements/dry_run:
+    post:
+      operationId: adminEditPlacementDryRun
+      summary: Dry run of a registry edit; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlacementEdit'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/bean_states:
+    post:
+      operationId: adminSetBeanState
+      summary: Hide, block or show a bean, confirmed by a dry run.
+      description: >-
+        Hiding removes the bean from rankings and community reads at the next
+        read and deletes no user data. Blocking also stops new shelf entries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeanStateChangeConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/bean_states/dry_run:
+    post:
+      operationId: adminSetBeanStateDryRun
+      summary: Dry run of a bean state change; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeanStateChange'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/proposal_decisions:
+    post:
+      operationId: adminDecideProposal
+      summary: Confirm or reject a rules proposal, confirmed by a dry run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalDecisionConfirmed'
+      responses:
+        '200':
+          description: Applied; the second record (mode decided, actor operator) written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/proposal_decisions/dry_run:
+    post:
+      operationId: adminDecideProposalDryRun
+      summary: Dry run of a proposal decision; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalDecision'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/overrides:
+    post:
+      operationId: adminOverrideDecision
+      summary: Override an automated decision, confirmed by a dry run.
+      description: >-
+        The original record is never changed. The override is a new record
+        (actor operator, process operator_write, decision override) that points
+        at the original in overrides.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverrideConfirmed'
+      responses:
+        '200':
+          description: Applied; the new audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/overrides/dry_run:
+    post:
+      operationId: adminOverrideDecisionDryRun
+      summary: Dry run of an override; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Override'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Access token of the operator pool (cupmark-<stage>-operator), issued to
+        the operator app client only. The operator id is its subject and is never
+        sent any other way. A token of the app's pool is refused.
+
+  responses:
+    BadRequest:
+      description: A field is outside its list, pattern or range, or an unknown property was sent.
+    Unauthorized:
+      description: Missing, invalid or expired token.
+    Forbidden:
+      description: The token is valid but is not an access token of the operator client.
+    NotFound:
+      description: No such item.
+    ConfirmationRefused:
+      description: >-
+        The confirmation_id is unknown, already used, expired (10 minutes), or
+        bound to another operator, action or body. Nothing was changed.
+    TooManyRequests:
+      description: Throttled.
+
+  parameters:
+    LookupIdPath:
+      name: lookup_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/OpaqueId'
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Limit'
+    FromDay:
+      name: from
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Day'
+    ToDay:
+      name: to
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Day'
+    PlacementFilter:
+      name: placement_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/PlacementId'
+    ProcessFilter:
+      name: process_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Process'
+    DecisionFilter:
+      name: decision_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Decision'
+    ActorFilter:
+      name: actor
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Actor'
+    SubjectKindFilter:
+      name: subject_kind
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/SubjectKind'
+    BeanStateFilter:
+      name: state
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/BeanState'
+
+  schemas:
+    Id:
+      description: Server-generated ULID (Crockford base32, upper case), for a bean id, an audit id or a run id.
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+
+    OpaqueId:
+      description: >-
+        The opaque account id, the subject of an app token (a lowercase UUID).
+        A lookup key for the operator's read routes only; it names no account
+        to any app route.
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+
+    ConfirmationId:
+      description: Server-generated, single use, valid for 10 minutes, returned by a dry run.
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
+
+    PlacementId:
+      description: A placement id the operator registers (lowercase snake_case).
+      type: string
+      pattern: '^[a-z][a-z0-9_]{2,39}$'
+
+    RegionId:
+      description: A region id of the placement registry (lowercase snake_case).
+      type: string
+      pattern: '^[a-z][a-z0-9_]{1,31}$'
+
+    SubjectId:
+      description: >-
+        What a record is about, by its kind: an opaque account id (user), a
+        ULID (bean, run), a placement id (placement) or a setting id (setting).
+        Never a brew id.
+      type: string
+      pattern: '^([0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{2,39})$'
+
+    RuleVersion:
+      description: The rule or model version that decided; none for an operator write.
+      type: string
+      pattern: '^[a-z0-9._-]{1,32}$'
+
+    AppVersion:
+      description: The app version that sent a feedback message.
+      type: string
+      pattern: '^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$'
+
+    Cursor:
+      description: Server-generated paging cursor.
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,512}$'
+
+    Limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+
+    Day:
+      description: A UTC day.
+      type: string
+      format: date
+
+    Timestamp:
+      description: A server time in UTC.
+      type: string
+      format: date-time
+
+    Counter:
+      type: integer
+      minimum: 0
+      maximum: 1000000000
+
+    Satisfaction:
+      description: The optional satisfaction score of a feedback message.
+      type: integer
+      minimum: 1
+      maximum: 5
+
+    ThresholdValue:
+      description: >-
+        A threshold value. The bounds here span every setting; each setting has
+        its own bounds in audit/v1/audit.json settings, and the server answers
+        400 outside them.
+      type: integer
+      x-audit-settings-range: true
+      minimum: 0
+      maximum: 3600000
+
+    Locale:
+      description: The profile's language.
+      type: string
+      x-i18n-languages: true
+      enum:
+        - de
+        - en
+
+    EntitlementState:
+      type: string
+      x-api-enum: entitlement_state
+      enum:
+        - trial
+        - subscribed
+        - expired
+        - free
+
+    SubscriptionProduct:
+      type: string
+      x-api-enum: subscription_product
+      enum:
+        - explore_annual
+        - explore_monthly
+
+    SubscriptionSource:
+      type: string
+      x-api-enum: subscription_source
+      enum:
+        - apple_transaction
+
+    SubscriptionEnvironment:
+      type: string
+      x-api-enum: subscription_environment
+      enum:
+        - sandbox
+        - production
+
+    Actor:
+      description: Closed list audit/v1/audit.json actors.
+      type: string
+      x-audit-list: actors
+      enum:
+        - job
+        - rule
+        - user_request
+        - payload
+        - operator
+
+    Process:
+      description: Closed list audit/v1/audit.json processes.
+      type: string
+      x-audit-list: processes
+      enum:
+        - nightly_rebuild
+        - account_deletion
+        - export
+        - consent_withdrawal
+        - subscription_transaction
+        - subscription_notification
+        - bean_rules_validation
+        - operator_write
+
+    SubjectKind:
+      description: Closed list audit/v1/audit.json subject_kinds.
+      type: string
+      x-audit-list: subject_kinds
+      enum:
+        - user
+        - bean
+        - placement
+        - run
+        - setting
+
+    Mode:
+      description: Closed list audit/v1/audit.json modes.
+      type: string
+      x-audit-list: modes
+      enum:
+        - decided
+        - proposed
+
+    Decision:
+      description: Closed list audit/v1/audit.json decisions.
+      type: string
+      x-audit-list: decisions
+      enum:
+        - rebuild_completed
+        - rebuild_failed
+        - brews_excluded
+        - request_completed
+        - request_failed
+        - payload_applied
+        - payload_ignored
+        - payload_rejected
+        - flag_unverified
+        - suggest_hide
+        - suggest_block
+        - suggest_verify
+        - hide
+        - unhide
+        - block
+        - unblock
+        - verify
+        - override
+        - confirm_proposal
+        - reject_proposal
+        - threshold_changed
+        - placement_changed
+
+    Reason:
+      description: Closed list audit/v1/audit.json reasons.
+      type: string
+      x-audit-list: reasons
+      enum:
+        - no_consent
+        - unrated
+        - brewed_in_future
+        - brewed_before_roast
+        - burst
+        - bag_dose_exceeded
+        - straight_lining
+        - daily_cap_exceeded
+        - none
+        - run_error
+        - wrong_environment
+        - unknown_user
+        - older_signed_date
+        - bad_signature
+        - unknown_vocabulary_id
+        - impossible_combination
+        - duplicate_barcode
+        - false_positive
+        - confirmed_abuse
+        - data_error
+        - owner_decision
+        - restored
+
+    BeanState:
+      description: Closed list audit/v1/audit.json bean_states.
+      type: string
+      x-audit-list: bean_states
+      enum:
+        - visible
+        - hidden
+        - blocked
+
+    PlacementKind:
+      description: Closed list audit/v1/audit.json placement_kinds.
+      type: string
+      x-audit-list: placement_kinds
+      enum:
+        - premium
+        - affiliate
+
+    FeedbackTopic:
+      description: Closed list audit/v1/audit.json feedback_topics.
+      type: string
+      x-audit-list: feedback_topics
+      enum:
+        - wish
+        - problem
+        - praise
+        - other
+
+    SettingId:
+      description: Closed list audit/v1/audit.json settings, the plausibility thresholds the operator may change.
+      type: string
+      x-audit-list: settings
+      enum:
+        - daily_cap
+        - future_skew_ms
+        - burst_window_ms
+        - burst_count
+        - bag_dose_margin_percent
+        - straight_lining_min_brews
+        - max_age_days
+        - refresh_after_days
+
+    Counts:
+      description: Non-negative whole numbers by closed key (audit/v1/audit.json count_keys); every key is optional.
+      type: object
+      additionalProperties: false
+      x-audit-keys: count_keys
+      properties:
+        no_consent:
+          $ref: '#/components/schemas/Counter'
+        unrated:
+          $ref: '#/components/schemas/Counter'
+        brewed_in_future:
+          $ref: '#/components/schemas/Counter'
+        brewed_before_roast:
+          $ref: '#/components/schemas/Counter'
+        burst:
+          $ref: '#/components/schemas/Counter'
+        bag_dose_exceeded:
+          $ref: '#/components/schemas/Counter'
+        straight_lining:
+          $ref: '#/components/schemas/Counter'
+        daily_cap_exceeded:
+          $ref: '#/components/schemas/Counter'
+        brews_seen:
+          $ref: '#/components/schemas/Counter'
+        brews_counted:
+          $ref: '#/components/schemas/Counter'
+        beans_seen:
+          $ref: '#/components/schemas/Counter'
+        beans_with_aggregates:
+          $ref: '#/components/schemas/Counter'
+        beans_ranked:
+          $ref: '#/components/schemas/Counter'
+        applied:
+          $ref: '#/components/schemas/Counter'
+        ignored:
+          $ref: '#/components/schemas/Counter'
+        rejected:
+          $ref: '#/components/schemas/Counter'
+        duration_s:
+          $ref: '#/components/schemas/Counter'
+
+    AuditRecord:
+      description: One audit record (ADR 0048 point 4). Ids, numbers and timestamps only.
+      type: object
+      additionalProperties: false
+      required: [audit_id, at, actor, process_id, subject_kind, subject_id, mode, decision_id, reason_id, version]
+      properties:
+        audit_id:
+          $ref: '#/components/schemas/Id'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        actor:
+          $ref: '#/components/schemas/Actor'
+        process_id:
+          $ref: '#/components/schemas/Process'
+        subject_kind:
+          $ref: '#/components/schemas/SubjectKind'
+        subject_id:
+          $ref: '#/components/schemas/SubjectId'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        decision_id:
+          $ref: '#/components/schemas/Decision'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        version:
+          $ref: '#/components/schemas/RuleVersion'
+        counts:
+          $ref: '#/components/schemas/Counts'
+        overrides:
+          $ref: '#/components/schemas/Id'
+        operator_id:
+          $ref: '#/components/schemas/OpaqueId'
+
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AuditRecord'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    Placement:
+      description: One entry of the placement registry.
+      type: object
+      additionalProperties: false
+      required: [placement_id, kind, active]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        kind:
+          $ref: '#/components/schemas/PlacementKind'
+        region_id:
+          $ref: '#/components/schemas/RegionId'
+        active:
+          type: boolean
+
+    PlacementList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/Placement'
+
+    PlacementEventCounts:
+      description: Counters by placement event id, for one placement and one day.
+      type: object
+      additionalProperties: false
+      x-audit-keys: placement_events
+      required: [shown, tapped, opened_in_store]
+      properties:
+        shown:
+          $ref: '#/components/schemas/Counter'
+        tapped:
+          $ref: '#/components/schemas/Counter'
+        opened_in_store:
+          $ref: '#/components/schemas/Counter'
+
+    PlacementCounterDay:
+      type: object
+      additionalProperties: false
+      required: [placement_id, day, counts]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        day:
+          $ref: '#/components/schemas/Day'
+        counts:
+          $ref: '#/components/schemas/PlacementEventCounts'
+
+    PlacementCounterList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/PlacementCounterDay'
+
+    FeedbackItem:
+      description: One feedback message. The user's id is not part of it.
+      type: object
+      additionalProperties: false
+      required: [topic, app_version, at, message]
+      properties:
+        topic:
+          $ref: '#/components/schemas/FeedbackTopic'
+        satisfaction:
+          $ref: '#/components/schemas/Satisfaction'
+        app_version:
+          $ref: '#/components/schemas/AppVersion'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        message:
+          description: The typed message (ADR 0043). Show it as text, never as markup.
+          type: string
+          readOnly: true
+          minLength: 1
+          maxLength: 1000
+          x-free-text: feedback
+
+    FeedbackPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FeedbackItem'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    SubscriptionRecord:
+      description: The stored subscription record (ADR 0046).
+      type: object
+      additionalProperties: false
+      required: [product, expires_at, environment, source]
+      properties:
+        product:
+          $ref: '#/components/schemas/SubscriptionProduct'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        environment:
+          $ref: '#/components/schemas/SubscriptionEnvironment'
+        revoked_at:
+          $ref: '#/components/schemas/Timestamp'
+        source:
+          $ref: '#/components/schemas/SubscriptionSource'
+
+    SubscriptionState:
+      type: object
+      additionalProperties: false
+      required: [state, recent]
+      properties:
+        state:
+          $ref: '#/components/schemas/EntitlementState'
+        trial_ends_on:
+          $ref: '#/components/schemas/Day'
+        profile_created_at:
+          $ref: '#/components/schemas/Timestamp'
+        subscription:
+          $ref: '#/components/schemas/SubscriptionRecord'
+        recent:
+          description: Recent subscription audit records (applied, ignored, rejected).
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/AuditRecord'
+
+    ItemCounts:
+      description: Numbers of the account's items by kind. Counts of items, never content.
+      type: object
+      additionalProperties: false
+      required: [shelf_entries, brews, recipes, label_photos, feedback_messages]
+      properties:
+        shelf_entries:
+          $ref: '#/components/schemas/Counter'
+        brews:
+          $ref: '#/components/schemas/Counter'
+        recipes:
+          $ref: '#/components/schemas/Counter'
+        label_photos:
+          $ref: '#/components/schemas/Counter'
+        feedback_messages:
+          $ref: '#/components/schemas/Counter'
+
+    AccountSummary:
+      type: object
+      additionalProperties: false
+      required: [profile_exists, requests]
+      properties:
+        profile_exists:
+          type: boolean
+        locale:
+          $ref: '#/components/schemas/Locale'
+        consent:
+          type: boolean
+        item_counts:
+          $ref: '#/components/schemas/ItemCounts'
+        requests:
+          description: Deletion, export and consent withdrawal records of the account.
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AuditRecord'
+
+    RebuildRun:
+      type: object
+      additionalProperties: false
+      required: [run_id, at, outcome, duration_s, counts, alarm]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/Id'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        outcome:
+          $ref: '#/components/schemas/Decision'
+        duration_s:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        counts:
+          $ref: '#/components/schemas/Counts'
+        alarm:
+          description: The run's own alarm state as recorded, not read from the AWS console.
+          type: boolean
+
+    RebuildStatus:
+      type: object
+      additionalProperties: false
+      required: [healthy]
+      properties:
+        healthy:
+          type: boolean
+        last_run:
+          $ref: '#/components/schemas/RebuildRun'
+
+    ModeratedBean:
+      type: object
+      additionalProperties: false
+      required: [bean_id, state, audit_id, since]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/BeanState'
+        audit_id:
+          $ref: '#/components/schemas/Id'
+        since:
+          $ref: '#/components/schemas/Timestamp'
+
+    ModeratedBeanPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ModeratedBean'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    Threshold:
+      type: object
+      additionalProperties: false
+      required: [setting_id, value, minimum, maximum]
+      properties:
+        setting_id:
+          $ref: '#/components/schemas/SettingId'
+        value:
+          $ref: '#/components/schemas/ThresholdValue'
+        minimum:
+          $ref: '#/components/schemas/ThresholdValue'
+        maximum:
+          $ref: '#/components/schemas/ThresholdValue'
+
+    ThresholdList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/Threshold'
+
+    Effect:
+      description: What an applied write would change. Numbers and ids only.
+      type: object
+      additionalProperties: false
+      required: [items_affected]
+      properties:
+        items_affected:
+          $ref: '#/components/schemas/Counter'
+        from_state:
+          $ref: '#/components/schemas/BeanState'
+        to_state:
+          $ref: '#/components/schemas/BeanState'
+        from_value:
+          $ref: '#/components/schemas/ThresholdValue'
+        to_value:
+          $ref: '#/components/schemas/ThresholdValue'
+
+    DryRun:
+      description: The answer of every dry-run route.
+      type: object
+      additionalProperties: false
+      required: [confirmation_id, expires_at, effect]
+      properties:
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        effect:
+          $ref: '#/components/schemas/Effect'
+
+    Applied:
+      description: The answer of every applied write.
+      type: object
+      additionalProperties: false
+      required: [audit_id]
+      properties:
+        audit_id:
+          $ref: '#/components/schemas/Id'
+
+    PlacementEdit:
+      type: object
+      additionalProperties: false
+      required: [placement]
+      properties:
+        placement:
+          $ref: '#/components/schemas/Placement'
+
+    PlacementEditConfirmed:
+      type: object
+      additionalProperties: false
+      required: [placement, confirmation_id]
+      properties:
+        placement:
+          $ref: '#/components/schemas/Placement'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    ThresholdChange:
+      type: object
+      additionalProperties: false
+      required: [setting_id, value, reason_id]
+      properties:
+        setting_id:
+          $ref: '#/components/schemas/SettingId'
+        value:
+          $ref: '#/components/schemas/ThresholdValue'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    ThresholdChangeConfirmed:
+      type: object
+      additionalProperties: false
+      required: [setting_id, value, reason_id, confirmation_id]
+      properties:
+        setting_id:
+          $ref: '#/components/schemas/SettingId'
+        value:
+          $ref: '#/components/schemas/ThresholdValue'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    BeanStateChange:
+      type: object
+      additionalProperties: false
+      required: [bean_id, state, reason_id]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/BeanState'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    BeanStateChangeConfirmed:
+      type: object
+      additionalProperties: false
+      required: [bean_id, state, reason_id, confirmation_id]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/BeanState'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    ProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [proposal_id, confirm, reason_id]
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        confirm:
+          description: true confirms the proposal and applies it, false rejects it.
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    ProposalDecisionConfirmed:
+      type: object
+      additionalProperties: false
+      required: [proposal_id, confirm, reason_id, confirmation_id]
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        confirm:
+          description: true confirms the proposal and applies it, false rejects it.
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    Override:
+      type: object
+      additionalProperties: false
+      required: [overrides, reason_id]
+      properties:
+        overrides:
+          $ref: '#/components/schemas/Id'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    OverrideConfirmed:
+      type: object
+      additionalProperties: false
+      required: [overrides, reason_id, confirmation_id]
+      properties:
+        overrides:
+          $ref: '#/components/schemas/Id'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'

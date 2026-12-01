@@ -7,8 +7,10 @@ Everything the app and the backend agree on. Owned by the `contract-keeper` agen
 - `vocabulary/schema/`: one JSON Schema per vocabulary file (`<name>.schema.json` for `<name>.json`), plus `common.schema.json` with the shared shapes.
 - `i18n/<lang>.json`: display labels for every id, German and English. Vocabulary files hold no display text.
 - `openapi.yaml`: the API, OpenAPI 3.1. See "The API" below.
+- `admin.openapi.yaml`: the operator API behind the admin page (ADR 0048, ADR 0051), a separate contract the app never calls. See "The admin API" below.
+- `audit/v<N>/audit.json`: the closed lists of the audit records and the admin API. Not vocabulary, not the app's API.
 - `aggregation/v<N>/`: the plausibility reason ids and histogram buckets of the nightly aggregates, plus the aggregate item shapes (documented below). Not vocabulary, not API.
-- `lib/`, `test/`, `bin/`, `package.json`: the checks, the lock tool and the API lint (`bin/lint-openapi.mjs`, also run by `scripts/check-no-free-text.sh`). Run `npm ci && npm test` here (Node 22).
+- `lib/`, `test/`, `bin/`, `package.json`: the checks, the lock tool and the API lint (`bin/lint-openapi.mjs` and `bin/lint-admin.mjs`, also run by `scripts/check-no-free-text.sh`). Run `npm ci && npm test` here (Node 22).
 
 ## Vocabulary v1
 
@@ -262,3 +264,41 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - Label photos (F1 step 4, ADR 0016): `POST /beans/{bean_id}/label_photos` (no body) returns `LabelPhotoUpload`: a `photo_id`, a presigned S3 POST (`upload.url`, `upload.fields`), `expires_at` (10 minutes) and `max_bytes` (8 MiB). The app posts the JPEG straight to S3, then calls `POST /label_photos/{photo_id}/complete` (no body, 204), where the server checks the JPEG, strips all metadata (D12) and records the photo. 409 when the bean is not unverified or the caller already has 3 photos for it; 400 on completion rejects the photo for good. Label photos are never shown to other users, and no route returns them.
 - Presigned POST fields are server-generated, not user text, and need no exception: `LabelPhotoUploadFields` is a closed object, and every value has a `maxLength` and a narrow anchored `pattern` (`uploads/<ULID>.jpg`, a `cupmark-` bucket, `image/jpeg`, base64 policy and token, `AWS4-HMAC-SHA256`, a credential scoped to `eu-central-1/s3`, a basic ISO 8601 date, a 64-hex signature). `upload.url` must be `https://cupmark-<...>.s3.eu-central-1.amazonaws.com/`. The generators need snake_case property names, so each property's description starts with `Form field <name>.`, naming the S3 form field it is sent as (`Content-Type`, `Policy`, `X-Amz-*`, `key`, `bucket`); a test pins that mapping. `x_amz_security_token` is optional (present whenever the server signs with temporary credentials, as in Lambda).
 - Error responses have no body; the status code is the answer.
+
+## The admin API
+
+`admin.openapi.yaml` is the operator API of ADR 0048 (task M4-T34, decisions in ADR 0051). It is separate from `openapi.yaml`: its own document, its own lint (`lib/admin.mjs`, `bin/lint-admin.mjs`), no Swift generated, no app route in it. Every route is under `/admin`, needs the bearer token of the operator pool (there is no route without a token), and answers 401 and 403. The user id never comes from a body: an account id the operator types is the lookup key `{lookup_id}` of two read routes only.
+
+Routes, read first: placements, placement counters per day, feedback, subscription and trial state per account, data requests per account, nightly rebuild status, audit log, proposals, hidden and blocked beans, thresholds. Writes: edit a placement, change a threshold inside its bounds, hide, block or show a bean, confirm or reject a rules proposal, override an automated decision. No write exists for an entitlement, a user's data, consent, deletion, export, feedback or a vocabulary list.
+
+**Writes are two calls.** `POST /admin/<route>/dry_run` validates, changes nothing and returns `DryRun`: the exact `effect` (numbers and ids) and a `confirmation_id`. `POST /admin/<route>` takes the same fields plus a required `confirmation_id` and returns `Applied` (the `audit_id`). A confirmation is single use, valid for 10 minutes and bound to the operator, the action and the body; a refused one is 409. The lint (`checkAdminStructure`) fails when a POST that is not a dry run lacks a required `confirmation_id` (the `ConfirmationId` schema), answers no 409 or returns anything but `Applied`; when a write has no `<route>/dry_run` sibling or a dry run has no write; when a dry run takes `confirmation_id`, or its fields differ from the write's; when `DryRun` does not carry one; and when a request holds a field the server owns (`operator_id`, `actor`, `audit_id`, `at`, `version`, `expires_at`). Only POST writes exist.
+
+**Free text.** The same rules as `openapi.yaml` (the generic schema lint is the one of `lib/openapi.mjs`), with one exception, ADR 0043: the feedback message, `FeedbackItem.message`, marked `x-free-text: feedback`, `readOnly: true`, `maxLength` 1 to 1000. `checkAdminFreeText` fails when the marker is anywhere else or more than once, when the field is not a read-only string within the bound or has an enum, pattern or format, when any request body, parameter or callback reaches `FeedbackItem` through any `$ref`, when any operation but `adminListFeedback` returns it, and when any other property is named like text (`message`, `text`, `note`, `comment`, `name`, `email`, `label`, ...). Every other string is an `x-audit-list` enum, an `x-api-enum` or i18n-language enum, a server-generated id with an anchored bounded pattern, or a date or timestamp.
+
+**The audit lists** are `audit/v1/audit.json` (schema in `audit/schema/`), ids only, snake_case, stable, never reused; a new id is `audit/v2/` and a note here; removing or renaming one needs an ADR. Like the aggregation lists they are not vocabulary: no version of `vocabulary/`, no i18n labels (the operator page maps ids to its own labels). The lists, bound by `x-audit-list` (an enum equal to the list, in order) or `x-audit-keys` (property names equal to the list):
+
+| List | Used for |
+| --- | --- |
+| `actors` | who decided: `job`, `rule`, `user_request`, `payload`, `operator` |
+| `processes` | which process wrote the record, for example `nightly_rebuild`, `account_deletion`, `operator_write` |
+| `subject_kinds` | what the record is about: `user`, `bean`, `placement`, `run`, `setting` |
+| `modes` | `decided` or `proposed` |
+| `decisions` | what was decided, for example `rebuild_completed`, `payload_applied`, `suggest_hide`, `hide`, `override` |
+| `reasons` | why; starts with the eight plausibility reasons of ADR 0035, then run, payload, validation and operator override reasons |
+| `count_keys` | the keys of `Counts` (plausibility counts and run totals, whole numbers) |
+| `settings` | the thresholds the operator may change, each with its bounds and the `config.ts` constant it names |
+| `bean_states` | `visible`, `hidden`, `blocked` |
+| `placement_kinds` | `premium`, `affiliate` (docs/08) |
+| `placement_events` | `shown`, `tapped`, `opened_in_store` (the keys of the placement counters) |
+| `feedback_topics` | `wish`, `problem`, `praise`, `other` |
+
+`placement_events` and `feedback_topics` are also planned as vocabulary v5 lists (M4-T6). Until v5 is published they live here; once a published vocabulary version has a list of the same name, `checkMirroredLists` requires equal ids. The `settings` bounds are the contract's (the backend's `config.ts` holds only the current values): `checkSettingsAgainstConfig` reads `backend/src/aggregation/config.ts` and fails if a named constant is missing or its value is outside the bounds or off the step. `ThresholdValue` spans every setting's bounds (`x-audit-settings-range`); the server answers 400 outside a setting's own bounds. The minimum number of raters (invariant 4) is never a setting.
+
+| Tag | On | The test requires |
+| --- | --- | --- |
+| `x-audit-list: <name>` | string enum | the enum equals the ids of that list in `audit.json`, in order |
+| `x-audit-keys: <name>` | object | the property names equal that list |
+| `x-audit-settings-range: true` | integer | the bounds span the bounds of every setting |
+| `x-free-text: feedback` | string | see "Free text" above; only on `FeedbackItem.message` |
+
+`x-api-enum` and `x-i18n-languages` work as in `openapi.yaml`. Tests: `test/admin.test.mjs`.

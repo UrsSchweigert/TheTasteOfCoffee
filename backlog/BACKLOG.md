@@ -2473,7 +2473,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - It states that a user lookup is by opaque user id (no email, no name), and that feedback text is shown to the operator only on the feedback view.
 
 ### M4-T34 Contract: admin API and audit record vocabulary
-- status: todo (ADR 0048 is done)
+- status: done (contract only, no deploy; `contracts/admin.openapi.yaml`, `contracts/audit/v1/audit.json`, `contracts/lib/admin.mjs`, `contracts/bin/lint-admin.mjs`, `contracts/test/admin.test.mjs`; ADR 0051: audit lists outside the vocabulary, dry run as a sibling `/dry_run` route)
 - owner: contract-keeper
 - depends: M4-T33
 - implements: ADR 0048 (T33)
