@@ -166,7 +166,7 @@ test('typical ranges describe the published recipes and are not ratings', () => 
 
 const committed = JSON.parse(readFileSync(join(root, 'contracts', 'reference', 'recipes.v1.json'), 'utf8'));
 
-test('the committed set is on vocabulary v4 and inside its ranges and field rules', () => {
+test('the committed set is on vocabulary v5 and inside its ranges and field rules', () => {
   assert.equal(committed.kind, 'reference_recipes');
   assert.equal(committed.vocabulary_version, 5);
   assert.ok(committed.recipes.length >= 100);
