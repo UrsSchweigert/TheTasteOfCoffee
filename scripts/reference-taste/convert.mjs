@@ -113,23 +113,26 @@ export const ROAST_ORDER = ['light', 'medium_light', 'medium', 'medium_dark', 'd
 export const DIMENSIONS = ['acidity', 'body', 'bitterness'];
 
 /**
- * ESTIMATES, not data: the well known direction (acidity falls, bitterness rises, body rises and then
- * plateaus as the roast gets darker), kept conservative. `level` is the typical level, `also` an
- * adjacent level when the tendency spans two. The reasons are in docs/decisions/0050. Process is left
- * out on purpose (see there). Robusta overrides every roast.
+ * ESTIMATES, not data: the direction the roast takes (acidity falls, bitterness rises as the roast gets
+ * darker; Münchow et al. 2020, eight descriptive-panel studies), interpolated between the light and the dark
+ * end. `level` is the typical level, `also` an adjacent level when the tendency spans two. BODY is not
+ * roast dependent: the same eight studies found no effect of roast colour or time on body, so every row says
+ * medium with `roast_independent` and the card does not show a body tendency. The reasons are in
+ * docs/decisions/0050. Process is left out on purpose (see there). Robusta overrides acidity and
+ * bitterness at every roast; it has no body override (no measurement behind it).
  */
 export const ROAST_TENDENCIES = {
   status: 'estimate_pending_expert_review',
   source_id: 'hand_authored_estimate_v1',
   by_roast: {
-    light: { acidity: { level: 'high' }, body: { level: 'low' }, bitterness: { level: 'low' } },
-    medium_light: { acidity: { level: 'medium', also: 'high' }, body: { level: 'low', also: 'medium' }, bitterness: { level: 'low' } },
-    medium: { acidity: { level: 'medium' }, body: { level: 'medium' }, bitterness: { level: 'medium' } },
-    medium_dark: { acidity: { level: 'low', also: 'medium' }, body: { level: 'medium', also: 'high' }, bitterness: { level: 'medium', also: 'high' } },
-    dark: { acidity: { level: 'low' }, body: { level: 'medium', also: 'high' }, bitterness: { level: 'high' } },
+    light: { acidity: { level: 'high' }, body: { level: 'medium', roast_independent: true }, bitterness: { level: 'low' } },
+    medium_light: { acidity: { level: 'medium', also: 'high' }, body: { level: 'medium', roast_independent: true }, bitterness: { level: 'low', also: 'medium' } },
+    medium: { acidity: { level: 'medium' }, body: { level: 'medium', roast_independent: true }, bitterness: { level: 'medium' } },
+    medium_dark: { acidity: { level: 'low', also: 'medium' }, body: { level: 'medium', roast_independent: true }, bitterness: { level: 'medium', also: 'high' } },
+    dark: { acidity: { level: 'low' }, body: { level: 'medium', roast_independent: true }, bitterness: { level: 'high' } },
   },
   species_overrides: {
-    robusta: { acidity: { level: 'low' }, body: { level: 'high' }, bitterness: { level: 'high' } },
+    robusta: { acidity: { level: 'low' }, bitterness: { level: 'high' } },
   },
 };
 

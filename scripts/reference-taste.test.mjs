@@ -157,7 +157,8 @@ test('the tendency table is complete for 5 roast levels x 3 dimensions, on vocab
   assert.deepEqual(Object.keys(t.by_roast), roastIds);
   const check = (entry, where) => {
     assert.ok(levelIds.includes(entry.level), where);
-    assert.deepEqual(Object.keys(entry).filter((k) => k !== 'level' && k !== 'also'), [], where);
+    assert.deepEqual(Object.keys(entry).filter((k) => k !== 'level' && k !== 'also' && k !== 'roast_independent'), [], where);
+    if (entry.roast_independent !== undefined) assert.equal(entry.roast_independent, true, where);
     if (entry.also !== undefined) assert.equal(Math.abs(levelIds.indexOf(entry.also) - levelIds.indexOf(entry.level)), 1, `${where}: also is adjacent`);
   };
   for (const roast of roastIds) {
@@ -166,11 +167,13 @@ test('the tendency table is complete for 5 roast levels x 3 dimensions, on vocab
   }
   for (const [species, o] of Object.entries(t.species_overrides)) {
     assert.ok(speciesIds.includes(species));
-    assert.deepEqual(Object.keys(o), dimensionIds);
-    for (const d of dimensionIds) check(o[d], `${species}.${d}`);
+    assert.deepEqual(Object.keys(o), ['acidity', 'bitterness'], 'an override has no body: body does not depend on the roast');
+    for (const d of Object.keys(o)) check(o[d], `${species}.${d}`);
   }
-  assert.deepEqual(t.species_overrides.robusta, { acidity: { level: 'low' }, body: { level: 'high' }, bitterness: { level: 'high' } });
-  // the direction the roast takes: acidity never rises and bitterness never falls as the roast gets darker (body is the least certain row and is not asserted)
+  assert.deepEqual(t.species_overrides.robusta, { acidity: { level: 'low' }, bitterness: { level: 'high' } });
+  // body does not move with the roast (Münchow et al. 2020): every roast says medium and roast_independent
+  for (const roast of roastIds) assert.deepEqual(t.by_roast[roast].body, { level: 'medium', roast_independent: true }, `${roast}.body`);
+  // the direction the roast takes: acidity never rises and bitterness never falls as the roast gets darker (body is roast independent and is asserted as such above)
   const rank = (e) => levelIds.indexOf(e.level) + (e.also ? (levelIds.indexOf(e.also) - levelIds.indexOf(e.level)) / 2 : 0);
   for (let i = 1; i < roastIds.length; i += 1) {
     assert.ok(rank(t.by_roast[roastIds[i]].acidity) <= rank(t.by_roast[roastIds[i - 1]].acidity), 'acidity falls');

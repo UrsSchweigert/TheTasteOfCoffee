@@ -1639,7 +1639,8 @@
           "level": "high"
         },
         "body": {
-          "level": "low"
+          "level": "medium",
+          "roast_independent": true
         },
         "bitterness": {
           "level": "low"
@@ -1651,11 +1652,12 @@
           "also": "high"
         },
         "body": {
-          "level": "low",
-          "also": "medium"
+          "level": "medium",
+          "roast_independent": true
         },
         "bitterness": {
-          "level": "low"
+          "level": "low",
+          "also": "medium"
         }
       },
       "medium": {
@@ -1663,7 +1665,8 @@
           "level": "medium"
         },
         "body": {
-          "level": "medium"
+          "level": "medium",
+          "roast_independent": true
         },
         "bitterness": {
           "level": "medium"
@@ -1676,7 +1679,7 @@
         },
         "body": {
           "level": "medium",
-          "also": "high"
+          "roast_independent": true
         },
         "bitterness": {
           "level": "medium",
@@ -1689,7 +1692,7 @@
         },
         "body": {
           "level": "medium",
-          "also": "high"
+          "roast_independent": true
         },
         "bitterness": {
           "level": "high"
@@ -1700,9 +1703,6 @@
       "robusta": {
         "acidity": {
           "level": "low"
-        },
-        "body": {
-          "level": "high"
         },
         "bitterness": {
           "level": "high"

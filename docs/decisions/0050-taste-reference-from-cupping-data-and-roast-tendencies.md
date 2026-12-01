@@ -20,7 +20,7 @@ When a bag is scanned and its species, origin and process are known, together wi
 5. **Source 2: roast tendencies, hand authored estimates, not data.** For each roast level (light, medium_light, medium, medium_dark, dark) and each intensity dimension (acidity, body, bitterness) a typical level (low, medium, high) and optionally an adjacent second level when the tendency spans two. The table is marked `status: estimate_pending_expert_review` and the app labels it an estimate. Rationale (kept here, not in the data file):
    - Acidity falls as the roast gets darker (organic acids break down): light high; medium_light medium to high; medium medium; medium_dark low to medium; dark low.
    - Bitterness rises with the roast (more roast compounds): light low; medium_light low; medium medium; medium_dark medium to high; dark high.
-   - Body as perceived: it rises and then plateaus or slips at the darkest roasts (light low; medium_light low to medium; medium medium; medium_dark medium to high; dark medium, possibly high). Dark body was changed from "high" to "medium to high" on 2026-12-01 after the evidence check below. It remains the least certain row, and an expert may change it without touching the test.
+   - Body: NOT roast dependent. The eight descriptive-panel studies of Münchow et al. 2020 (full text read on 2026-12-01) found no effect of roast colour or roasting time on perceived body, with a very high-powered analysis and two studies built to map mouthfeel, against the popular belief. Every roast level therefore says medium with `roast_independent`, and the card shows no body tendency (the CQI quality range for body still shows).
    - Robusta override at every roast: low acidity, high bitterness, high body (the species is known for it and roast moves it little).
    - **Process is left out of the tendencies.** The usual claims (natural: more body and sweetness; washed: clearer acidity) are tendencies of the green coffee that vary with the farm, and the table has no source for their size; a nudge would invent a precision. The CQI process groups carry that signal as measured ranges instead.
    - The `roast_scale` block lists the five roast ids in order with a swatch colour (light #B98B54, medium_light #96653A, medium #70462A, medium_dark #4C2E1C, dark #2C1B12) and a label id per level; the app localises the labels, the file holds no text.
@@ -38,6 +38,10 @@ A research agent searched for published support for the 15 arabica cells and the
 - Processing: controlled cupping data seen in the search (Applied Food Research 2024, an Ethiopian Jimma study) does not support the trade claim that naturals have more body, so no process nudge is made (point 4 stands).
 - No reputable numeric mapping of the five roast names to Agtron or SCA colour numbers was found (Coffee Review gives light above 70 and medium-light 61 to 70). The swatches stay a drawn proposal.
 - Consequence: the table stays marked `estimate_pending_expert_review`. A roaster or sensory expert should check it (issue "Confirm the taste reference sources"); the cells with no source are the first to look at.
+
+### Full-text finding of 2026-12-01 (Münchow et al. 2020, Beverages 6(2):29, open access)
+
+The full text was read (the snippet-level check above came first and is superseded where they differ). Eight studies with trained (six) or semi-trained (two) panels, roast colour 46 to 99 Agtron (mean 79), roast colour a stronger predictor than roasting time. Darker roasts: acidity, fruitiness and sweetness fall, bitterness rises. Body: no effect of colour or time (slopes very close to zero). So the acidity and bitterness rows stand (direction from eight studies, the levels in between interpolated), and the body rows and the robusta body override were removed as unsupported. The paper's roast colours are Agtron Gourmet values, but no reputable mapping from our five roast names to Agtron bands was found, so the swatches stay a proposal.
 
 ## Consequences
 
