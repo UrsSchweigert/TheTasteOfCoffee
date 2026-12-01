@@ -58,6 +58,24 @@ export interface AggregateItem {
   };
 }
 
+/**
+ * `AGG#TOP#<method>` of one bean (ADR 0047): bucket counts of the top-scoring
+ * quarter of cups of a method, nothing else. `bean_id` and `method` name the key
+ * and are not stored attributes. `cut_overall` (half-points) is for tests and
+ * logs and is never served.
+ */
+export interface TopItem {
+  readonly bean_id: string;
+  readonly method: Method;
+  readonly run_day: string;
+  readonly weight_denominator: number;
+  /** Distinct users with at least one cup in the top group. */
+  readonly raters: number;
+  readonly histograms: Readonly<Partial<Record<HistogramParameterId, Readonly<Record<string, number>>>>>;
+  readonly raters_by_part: { readonly histograms: Readonly<Partial<Record<HistogramParameterId, number>>> };
+  readonly cut_overall: number;
+}
+
 /** A ranking list: `RANK#ALL`, `RANK#METHOD#<method>`, process, roast level, price band, or origin (by country). */
 export type RankFacet =
   | { readonly kind: 'all' }
@@ -85,6 +103,10 @@ export interface RebuildCounts {
   readonly reasons: Readonly<Record<ReasonId, number>>;
   readonly beans_with_aggregates: number;
   readonly beans_ranked: number;
+  /** Top items written (ADR 0047): methods with enough raters whose quarter was not swallowed by a tie. */
+  readonly top_items: number;
+  /** Methods with enough raters that got no top item because a tie swallowed the quarter. */
+  readonly top_skipped_tie: number;
 }
 
 export interface RebuildResult {
@@ -92,6 +114,8 @@ export interface RebuildResult {
   readonly aggregates: readonly AggregateItem[];
   /** Sorted by facet. Lists that would be empty are not here. */
   readonly rankings: readonly RankingItem[];
+  /** Sorted by bean id, then method id. */
+  readonly tops: readonly TopItem[];
   readonly counts: RebuildCounts;
 }
 

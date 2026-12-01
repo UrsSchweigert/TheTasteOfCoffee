@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   FEEDBACK_MAX_LENGTH,
   FREE_TEXT_MAX_LENGTH,
+  FREE_TEXT_SOURCES,
+  RESPONSE_ONLY_FIELDS,
   API_ENUMS,
   SIGNED_STRING_SCHEMAS,
   UNAUTHENTICATED_ROUTES,
@@ -12,6 +16,7 @@ import {
   checkCsvExport,
   checkFeedbackText,
   checkOpenApi,
+  checkResponseOnlyFields,
   checkStructure,
   csvExportColumns,
   checkVocabularyBindings,
@@ -19,6 +24,7 @@ import {
   findAggregateCounters,
   findIdentityFields,
   findRequestFreeText,
+  forEachSchema,
   isIdentityName,
   lintSchemas,
   loadOpenApi,
@@ -28,6 +34,7 @@ import {
 } from '../lib/openapi.mjs';
 import { collectIds, loadVocabulary } from '../lib/vocabulary.mjs';
 
+const CONTRACTS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const doc = loadOpenApi();
 const context = loadVocabularyContext();
 const clone = (value) => structuredClone(value);
@@ -280,8 +287,9 @@ const EXPORT_COLUMNS = [
   'method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk',
   'scores_aroma', 'scores_flavour', 'scores_aftertaste', 'scores_acidity', 'scores_body', 'scores_sweetness', 'scores_balance', 'scores_overall',
   'intensities_acidity', 'intensities_body', 'intensities_bitterness', 'flavour_notes', 'buy_again', 'recipe_id', 'photo_id',
+  'created_at', 'topic', 'satisfaction', 'message',
 ];
-const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo'];
+const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo', 'feedback'];
 const csvMedia = (d) => d.paths['/export'].get.responses['200'].content['text/csv'];
 
 test('openapi.yaml: the export header is pinned in x-csv-columns and in the description, and they agree', () => {
@@ -302,6 +310,7 @@ test('openapi.yaml: every field of the exported resources has exactly one column
   assert.deepEqual(Object.keys(byType), EXPORT_ITEM_TYPES);
   assert.deepEqual(byType.profile, ['item_type', 'locale', 'contribute_to_aggregates']);
   assert.deepEqual(byType.label_photo, ['item_type', 'photo_id', 'bean_id']);
+  assert.deepEqual(byType.feedback, ['item_type', 'created_at', 'topic', 'satisfaction', 'message']);
   // vocabulary_version is carried by the items that carry it, and only those.
   assert.deepEqual(EXPORT_ITEM_TYPES.filter((t) => byType[t].includes('vocabulary_version')), ['shelf_entry', 'brew', 'recipe']);
   // Counters and pending uploads are not resources of the contract, so they have no column.
@@ -317,8 +326,8 @@ test('CSV export check fails when a resource gains a field without a column, or 
     csvMedia(d)['x-csv-columns'] = csvMedia(d)['x-csv-columns'].filter((c) => c !== 'milk');
   })), 'x-csv-columns lacks the field columns milk');
   assertProblem(checkCsvExport(broken((d) => {
-    csvMedia(d)['x-csv-columns'].push('created_at');
-  })), 'has columns no exported resource has: created_at');
+    csvMedia(d)['x-csv-columns'].push('updated_at');
+  })), 'has columns no exported resource has: updated_at');
   assertProblem(checkCsvExport(broken((d) => {
     schemas(d).Rating.properties.extra = { type: 'object', additionalProperties: false, properties: {} };
   })), 'Brew.values.rating.extra: nested object is neither a CSV wrapper');
@@ -346,7 +355,7 @@ test('CSV export check fails on a malformed header list or item type list', () =
     [(m) => { m['x-csv-columns'] = ['item_type', 'Locale']; }, 'x-csv-columns entry "Locale" is not snake_case'],
     [(m) => { m['x-csv-columns'].push('locale'); }, 'x-csv-columns repeats locale'],
     [(m) => { m['x-csv-columns'] = [...m['x-csv-columns'].slice(1), 'item_type']; }, 'the first column must be item_type'],
-    [(m) => { m['x-csv-item-types'] = ['brew', 'profile', 'shelf_entry', 'recipe', 'label_photo']; }, 'x-csv-item-types must be profile, shelf_entry, brew, recipe, label_photo'],
+    [(m) => { m['x-csv-item-types'] = ['brew', 'profile', 'shelf_entry', 'recipe', 'label_photo', 'feedback']; }, 'x-csv-item-types must be profile, shelf_entry, brew, recipe, label_photo, feedback'],
     [(m) => { delete m['x-csv-columns']; }, 'x-csv-columns must be a non-empty list'],
   ];
   for (const [mutate, fragment] of cases) assertProblem(checkCsvExport(broken((d) => mutate(csvMedia(d)))), fragment);
@@ -462,7 +471,9 @@ test('openapi.yaml: ShelfEntryInput.attribute_overrides is an optional BeanAttri
   for (const fragment of ['ADR 0052', 'absent means no override', 'for this bag only', 'never feeds an aggregate', 'must always send the current `attribute_overrides`']) {
     assert.ok(field.description.includes(fragment), `description says ${fragment}`);
   }
-  assert.equal(doc.info.version, '0.14.0');
+  // Added in 0.14.0; later minors keep it.
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 14, doc.info.version);
 });
 
 test('schemas: a shelf entry with a valid attribute override passes; an unknown key or a free string fails', () => {
@@ -1555,7 +1566,8 @@ test('feedback: the message is the one marked free text, 1,000 characters at mos
   assert.deepEqual(Object.keys(schemas(doc).FeedbackRequest.properties), ['vocabulary_version', 'topic', 'satisfaction', 'app_version', 'message']);
   assert.deepEqual(schemas(doc).FeedbackRequest.required, ['vocabulary_version', 'topic', 'app_version', 'message']);
   // The marker is on exactly one node of the whole document.
-  assert.equal(readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8').match(/^\s+x-free-text: feedback$/gm).length, 1);
+  // Two nodes in the whole document: the request field and, since 0.16.0, the media type of the user's own export.
+  assert.equal(readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8').match(/^\s+x-free-text: feedback$/gm).length, 2);
   // No route answers with a body, and nothing returns a message.
   for (const route of ['/feedback', '/placement_events']) {
     for (const [status, response] of Object.entries(doc.paths[route].post.responses)) assert.equal(response.content, undefined, `${route} ${status}`);
@@ -1658,4 +1670,418 @@ test('feedback lint fails: POST /feedback missing or taking another body', () =>
 test('feedback lint: the whole lint (checkOpenApi) fails on each of these', () => {
   assertProblem(checkOpenApi(broken((d) => { schemas(d).Profile.properties.last_message = message(); }), context), 'reaches the feedback text');
   assertProblem(checkOpenApi(broken((d) => { delete messageSchema(d)['x-free-text']; }), context), 'string without enum, pattern or format');
+});
+
+// ---- CoffeeDB: response-only text and the roaster on a bean (M7-T3, ADR 0053) ----
+
+const coffeedbText = (extra = {}) => freeText({ 'x-free-text-from': 'coffeedb', ...extra });
+const ROASTER_URL = '^https://coffeedb\\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$';
+
+test('coffeedb is the second response-only text source, with the rules of open_food_facts', () => {
+  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb']);
+  // Added in 0.15.0; later minors keep it.
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 15, doc.info.version);
+});
+
+test('coffeedb text: a marked field in a response passes', () => {
+  const changed = broken((d) => {
+    d.paths['/profile'].get.responses['200'].content['application/json'].schema = {
+      type: 'object', additionalProperties: false, properties: { title: coffeedbText() },
+    };
+  });
+  assert.deepEqual(lintSchemas(changed), []);
+  assert.deepEqual(findRequestFreeText(changed), []);
+});
+
+test('coffeedb text: the same field reachable from a request fails, through $ref, inline or a parameter', () => {
+  const problems = findRequestFreeText(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+    schemas(d).BrewParameters.properties.label = coffeedbText();
+    d.components.parameters.CursorQuery.schema = coffeedbText();
+  }));
+  for (const fragment of [
+    '#/components/schemas/Roaster/properties/name: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/Roaster/properties/city: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/Roaster/properties/website: free text from coffeedb is reachable from the POST /beans request body',
+    '#/components/schemas/BrewParameters/properties/label: free text from coffeedb is reachable from the POST /brews request body',
+    '#/components/parameters/CursorQuery/schema: free text from coffeedb is reachable from GET /shelf parameters',
+  ]) assertProblem(problems, fragment);
+  assertProblem(checkOpenApi(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+  }), context), 'free text from coffeedb is reachable from the POST /beans request body');
+});
+
+test('coffeedb text: an unknown source, a missing readOnly and an unbounded length fail', () => {
+  const problems = lintSchemas(broken((d) => {
+    const r = schemas(d).Roaster.properties;
+    r.name['x-free-text-from'] = 'coffee_db';
+    delete r.city.readOnly;
+    r.website.maxLength = FREE_TEXT_MAX_LENGTH + 1;
+    r.extra = coffeedbText({ maxLength: 0 });
+  }));
+  const at = (name) => `#/components/schemas/Roaster/properties/${name}`;
+  for (const fragment of [
+    `${at('name')}: x-free-text-from "coffee_db" is not one of open_food_facts, coffeedb`,
+    `${at('city')}: free text needs readOnly: true`,
+    `${at('website')}: free text needs a maxLength from 1 to ${FREE_TEXT_MAX_LENGTH}`,
+    `${at('extra')}: free text needs a maxLength from 1 to ${FREE_TEXT_MAX_LENGTH}`,
+  ]) assertProblem(problems, fragment);
+});
+
+test('Bean gains an optional read-only roaster: our ids, coffeedb text, the country by id and code, the credit link and the link source', () => {
+  const s = schemas(doc);
+  assert.equal(s.Bean.properties.roaster.$ref, '#/components/schemas/Roaster');
+  assert.ok(!s.Bean.required.includes('roaster'), 'absent means no roaster known');
+  assert.ok(s.Bean.properties.roaster.description.includes('Absent means no roaster is known'));
+  const roaster = s.Roaster;
+  assert.equal(roaster.additionalProperties, false);
+  assert.deepEqual(Object.keys(roaster.properties), ['roaster_id', 'name', 'city', 'website', 'country_id', 'country_code', 'coffeedb_url', 'link_source']);
+  assert.deepEqual(roaster.required, ['roaster_id', 'name', 'coffeedb_url', 'link_source']);
+  assert.deepEqual(roaster.dependentRequired, { country_id: ['country_code'], country_code: ['country_id'] });
+  for (const name of ['roaster_id', 'country_id']) assert.equal(roaster.properties[name].$ref, '#/components/schemas/Id', name);
+  for (const name of ['name', 'city', 'website']) {
+    const field = roaster.properties[name];
+    assert.equal(field.type, 'string', name);
+    assert.equal(field['x-free-text-from'], 'coffeedb', name);
+    assert.equal(field.readOnly, true, name);
+    assert.ok(field.maxLength >= 1 && field.maxLength <= FREE_TEXT_MAX_LENGTH, name);
+  }
+  assert.equal(roaster.properties.country_code.$ref, '#/components/schemas/CountryCode');
+  assert.deepEqual({ type: s.CountryCode.type, pattern: s.CountryCode.pattern }, { type: 'string', pattern: '^[a-z]{2}$' });
+  assert.equal(roaster.properties.coffeedb_url.$ref, '#/components/schemas/CoffeeDbUrl');
+  assert.deepEqual({ type: s.CoffeeDbUrl.type, pattern: s.CoffeeDbUrl.pattern }, { type: 'string', pattern: ROASTER_URL });
+  assert.equal(roaster.properties.link_source.$ref, '#/components/schemas/RoasterLinkSource');
+  assert.deepEqual(s.RoasterLinkSource.enum, ['operator', 'catalogue']);
+  assert.equal(s.RoasterLinkSource['x-api-enum'], 'roaster_link_source');
+  assert.deepEqual(API_ENUMS.roaster_link_source, ['operator', 'catalogue']);
+  // Response only: no request reaches the roaster or any part of it.
+  assert.equal(s.BeanCreate.properties.roaster, undefined);
+  assert.equal(s.BeanAttributes.properties.roaster, undefined);
+  assert.deepEqual(checkResponseOnlyFields(doc), []);
+});
+
+test('Roaster: the schema accepts a full and a minimal roaster and rejects what ADR 0053 forbids', () => {
+  const full = {
+    roaster_id: ID, name: 'Rösterei am Fluss', city: 'Köln', website: 'https://example.com/',
+    country_id: '01JD8Z5Y3V9Q6M2K4N7P8R0S1V', country_code: 'de',
+    coffeedb_url: 'https://coffeedb.pro/roasters/roesterei-am-fluss', link_source: 'operator',
+  };
+  assert.deepEqual(validate('Roaster', full), []);
+  const minimal = { roaster_id: ID, name: 'R', coffeedb_url: 'https://coffeedb.pro/roasters/r', link_source: 'catalogue' };
+  assert.deepEqual(validate('Roaster', minimal), []);
+  assert.deepEqual(validate('Bean', { ...validBean(), roaster: full }), []);
+  assert.deepEqual(validate('Bean', validBean()), [], 'a bean without a roaster');
+  const rejects = (value, why) => assert.notDeepEqual(validate('Roaster', value), [], why);
+  rejects({ ...full, roaster_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }, 'a CoffeeDB id is not our id');
+  rejects({ ...full, country_id: 'DE' }, 'a country is named by our id, not a code');
+  rejects({ ...full, country_code: 'DE' }, 'the code is lower case');
+  rejects({ ...full, country_code: 'deu' }, 'two letters');
+  const { country_code: _code, ...withoutCode } = full;
+  rejects(withoutCode, 'country_id comes with country_code');
+  const { country_id: _id, ...withoutId } = full;
+  rejects(withoutId, 'country_code comes with country_id');
+  rejects({ ...full, coffeedb_url: 'http://coffeedb.pro/roasters/r' }, 'https only');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro.evil.example/roasters/r' }, 'the host is fixed');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/roasters/r?x=1' }, 'no query');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/roasters/R' }, 'lower case');
+  rejects({ ...full, coffeedb_url: 'https://coffeedb.pro/admin' }, 'roasters or coffees only');
+  rejects({ ...full, link_source: 'user' }, 'operator or catalogue');
+  rejects({ ...full, name: '' }, 'an empty name');
+  rejects({ ...full, name: 'x'.repeat(121) }, 'a long name');
+  rejects({ ...full, logo: 'https://example.com/logo.png' }, 'no other field');
+  const { name: _name, ...withoutName } = full;
+  rejects(withoutName, 'the name is required');
+  assert.deepEqual(validate('Roaster', { ...full, coffeedb_url: 'https://coffeedb.pro/coffees/3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }), []);
+});
+
+test('country_code: no request body, parameter or query reaches it (requests carry only country_id)', () => {
+  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode' });
+  assert.deepEqual(findRequestFreeText(doc), []);
+  const problems = findRequestFreeText(broken((d) => {
+    const s = schemas(d);
+    // The schema put into a request body through $ref.
+    s.BrewParameters.properties.origin_code = { $ref: '#/components/schemas/CountryCode' };
+    // A property of that name inline in a request body, with its own pattern.
+    s.ProfileInput.properties.country_code = { type: 'string', pattern: '^[a-z]{2}$' };
+    // A query parameter, inline on an operation and as a component.
+    d.paths['/rankings'].get.parameters.push({ name: 'country_code', in: 'query', schema: { type: 'string', pattern: '^[a-z]{2}$' } });
+    d.components.parameters.CountryQuery = { name: 'countryCode', in: 'query', schema: { type: 'string', pattern: '^[a-z]{2}$' } };
+  }));
+  for (const fragment of [
+    'the response-only schema CountryCode is reachable from the POST /brews request body',
+    '#/components/schemas/ProfileInput/properties/country_code: the response-only field country_code is reachable from the PUT /profile request body',
+    'the response-only parameter country_code is reachable from GET /rankings parameters',
+    'the response-only parameter countryCode is reachable from components.parameters.CountryQuery',
+  ]) assertProblem(problems, fragment);
+  // The roaster itself, in a request, fails on its country code as well as on its text.
+  assertProblem(findRequestFreeText(broken((d) => {
+    schemas(d).BeanCreate.properties.roaster = { $ref: '#/components/schemas/Roaster' };
+  })), 'the response-only field country_code is reachable from the POST /beans request body');
+  // A request naming a roaster country by our id passes.
+  const byId = broken((d) => {
+    d.paths['/rankings'].get.parameters.push({ name: 'country_id', in: 'query', schema: { $ref: '#/components/schemas/Id' } });
+  });
+  assert.deepEqual(findRequestFreeText(byId), []);
+});
+
+test('country_code: a property of that name must be the CountryCode schema, which must exist', () => {
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { type: 'string', pattern: '^[a-z]{2}$' };
+  })), '#/components/schemas/Roaster/properties/country_code: country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Community.properties.countryCode = { $ref: '#/components/schemas/Id' };
+  })), 'countryCode must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkOpenApi(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/Id' };
+  }), context), 'country_code must be exactly a $ref');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', pattern: '^[a-z]{2}$' };
+  })), '#/components/schemas/Roaster/properties/country_code: country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', readOnly: true };
+  })), 'country_code must be exactly a $ref to #/components/schemas/CountryCode');
+  assert.deepEqual(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Roaster.properties.country_code = { $ref: '#/components/schemas/CountryCode', description: 'A description is allowed.' };
+  })), []);
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    delete schemas(d).CountryCode;
+  })), 'the response-only schema CountryCode of country_code is missing');
+});
+
+test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug', () => {
+  // The contract is every file under contracts/ but the tests and the npm files.
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!['node_modules', 'test'].includes(entry.name)) walk(path);
+      } else if (!['package.json', 'package-lock.json'].includes(entry.name)) files.push(path);
+    }
+  };
+  walk(CONTRACTS);
+  assert.ok(files.some((f) => f.endsWith('openapi.yaml')));
+  const UUID_VALUE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
+  // A pattern shaped like a UUID: 8 hex then a dash, or 36 characters of hex and dashes.
+  const UUID_PATTERN = /\[0-9a-f(A-F)?\]\{8\}-|\[0-9a-f(A-F)?-\]\{36\}|format: uuid/;
+  // Cognito's subject is a UUID: the admin API's opaque account id (not CoffeeDB's).
+  const ADMIN_SUBJECT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  for (const file of files) {
+    let text = readFileSync(file, 'utf8');
+    assert.doesNotMatch(text, /slug/i, `${file} names a slug`);
+    assert.doesNotMatch(text, UUID_VALUE, `${file} holds a UUID value`);
+    if (file.endsWith('admin.openapi.yaml')) {
+      assert.ok(text.includes(ADMIN_SUBJECT));
+      text = text.replaceAll(ADMIN_SUBJECT, '');
+    }
+    // The one link pattern: a coffee page's address ends in CoffeeDB's id, so
+    // the API carries it only inside the credit link, never as an id field.
+    if (file.endsWith(`${sep}openapi.yaml`) && !file.endsWith('admin.openapi.yaml')) {
+      assert.equal(text.split(ROASTER_URL).length - 1, 1, 'the link pattern is in openapi.yaml once');
+      text = text.replace(ROASTER_URL, '');
+    }
+    assert.doesNotMatch(text, UUID_PATTERN, `${file} has a UUID-shaped pattern`);
+  }
+  // And by meaning: no string schema of the app API accepts a bare UUID, but
+  // the opaque cursor, which the server rejects unless it signed it.
+  const uuid = '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f';
+  const accepting = [];
+  forEachSchema(doc, (schema, path) => {
+    if (schema?.type === 'string' && typeof schema.pattern === 'string' && new RegExp(schema.pattern, 'u').test(uuid)) accepting.push(path.join('/'));
+  });
+  assert.deepEqual(accepting, ['#/components/schemas/Cursor']);
+  for (const name of Object.keys(schemas(doc))) assert.doesNotMatch(name, /uuid|slug/i);
+});
+
+test('the CSV export is unchanged by the roaster: catalogue data, not the user\'s', () => {
+  assert.deepEqual(csvMedia(doc)['x-csv-columns'], EXPORT_COLUMNS);
+  for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /roaster|coffeedb|country/);
+  assert.deepEqual(Object.values(CSV_EXPORT.itemTypes).map((t) => t.schema).filter(Boolean), ['ProfileInput', 'ShelfEntry', 'Brew', 'Recipe']);
+  // No exported schema reaches the roaster or the Bean that carries it.
+  const reached = new Set();
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node === null || typeof node !== 'object') return;
+    for (const [key, child] of Object.entries(node)) {
+      if (key === '$ref' && typeof child === 'string' && !reached.has(child)) {
+        reached.add(child);
+        visit(doc.components.schemas[child.replace('#/components/schemas/', '')]);
+      } else visit(child);
+    }
+  };
+  for (const { schema } of Object.values(CSV_EXPORT.itemTypes)) if (schema) visit(schemas(doc)[schema]);
+  for (const name of ['Bean', 'Roaster', 'CountryCode', 'CoffeeDbUrl', 'RoasterLinkSource']) {
+    assert.ok(!reached.has(`#/components/schemas/${name}`), `the export reaches ${name}`);
+  }
+});
+
+// ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
+
+test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
+  assert.equal(doc.info.version, '0.16.0');
+  const response = doc.components.responses.FeedbackTooManyRequests;
+  assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
+  const header = response.headers['Retry-After'];
+  assert.notEqual(header.required, true, 'optional');
+  assert.deepEqual(header.schema, { type: 'integer', minimum: 1, maximum: 86400 });
+  assert.equal(response.content, undefined, 'no body');
+  // Every other 429 stays the plain shared response, and no other response declares a header.
+  let others = 0;
+  for (const [route, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (!op?.responses) continue;
+      for (const [code, r] of Object.entries(op.responses)) {
+        if (code === '429' && !(route === '/feedback' && method === 'post')) {
+          others += 1;
+          assert.notEqual(r.$ref, '#/components/responses/FeedbackTooManyRequests', `${method} ${route} 429`);
+        }
+        assert.equal(r.headers, undefined, `${method} ${route} ${code} declares no headers`);
+      }
+    }
+  }
+  assert.ok(others > 10);
+  assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['FeedbackTooManyRequests']);
+  assert.equal(doc.components.responses.TooManyRequests.headers, undefined);
+  // The lint covers the header schema: an unbounded integer fails.
+  assertProblem(lintSchemas(broken((d) => { delete d.components.responses.FeedbackTooManyRequests.headers['Retry-After'].schema.maximum; })), 'integer without maximum');
+  assert.deepEqual(checkOpenApi(doc, context), []);
+});
+
+// ---- 0.16.0: the user's own feedback in the CSV export (M4-T15 contract part, ADR 0043, ADR 0017) ----
+
+const csvFeedbackSpec = (itemTypes, freeText = CSV_EXPORT.freeText) => ({ ...CSV_EXPORT, itemTypes, freeText });
+
+test('export feedback: item type, columns, the topic and satisfaction ids of the request, and the one free-text column', () => {
+  assert.deepEqual(CSV_EXPORT.itemTypes.feedback, { columns: ['created_at', 'topic', 'satisfaction', 'message'] });
+  assert.deepEqual(CSV_EXPORT.freeText, { itemType: 'feedback', column: 'message' });
+  assert.deepEqual(csvMedia(doc)['x-csv-item-types'].at(-1), 'feedback');
+  assert.deepEqual(csvMedia(doc)['x-csv-columns'].slice(-4), ['created_at', 'topic', 'satisfaction', 'message']);
+  assert.equal(csvMedia(doc)['x-free-text'], 'feedback');
+  assert.equal(csvMedia(doc)['x-csv-free-text-column'], 'message');
+  // topic and satisfaction are the schemas of the request (vocabulary v5), not new lists.
+  const request = schemas(doc).FeedbackRequest.properties;
+  assert.equal(request.topic.$ref, '#/components/schemas/FeedbackTopic');
+  assert.equal(request.satisfaction.$ref, '#/components/schemas/FeedbackSatisfaction');
+  const table = doc.paths['/export'].get.description;
+  assert.match(table, /\| `topic` \| feedback \| FeedbackTopic \|/);
+  assert.match(table, /\| `satisfaction` \| feedback \| FeedbackSatisfaction /);
+  assert.match(table, /\| `message` \| feedback \| /);
+  // Only the feedback type fills any of the four new columns; the raw body schema is unchanged.
+  const { byType } = csvExportColumns(doc);
+  for (const column of ['created_at', 'topic', 'satisfaction', 'message']) {
+    assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes(column)), ['feedback'], column);
+  }
+  assert.deepEqual(csvMedia(doc).schema, { type: 'string', contentMediaType: 'text/csv' });
+  assert.deepEqual(checkFeedbackText(doc), []);
+  assert.deepEqual(checkCsvExport(doc), []);
+  assert.deepEqual(checkOpenApi(doc, context), []);
+});
+
+// The reference of the rule the description states, so the backend test can pin the same bytes.
+const NEUTRALISED = /^[=+\-@\t\r']/;
+const csvMessageCell = (message) => `"${(NEUTRALISED.test(message) ? `'${message}` : message).replaceAll('"', '""')}"`;
+const csvMessageRead = (cell) => {
+  assert.ok(cell.startsWith('"') && cell.endsWith('"') && cell.length >= 2, 'enclosed in double quotes');
+  const value = cell.slice(1, -1).replaceAll('""', '"');
+  return value.startsWith("'") ? value.slice(1) : value;
+};
+
+test('export feedback: the description states the RFC 4180 quoting and the formula rule exactly', () => {
+  const description = doc.paths['/export'].get.description.replace(/\s+/g, ' ');
+  for (const fragment of [
+    'if its first character is `=`, `+`, `-`, `@`, TAB, CR or the apostrophe `\'`, one single quote character `\'` (U+0027) is put in front of it',
+    'every double quote in it is doubled',
+    'Commas and line breaks stay as they are inside the quotes',
+    'a line break is a single LF',
+    'removes exactly one leading `\'` if the value starts with one',
+    'the message `=SUM(A1)` is written as `"\'=SUM(A1)"`',
+  ]) assert.ok(description.includes(fragment), fragment);
+  assert.equal(csvMessageCell('=SUM(A1)'), '"\'=SUM(A1)"');
+  assert.equal(csvMessageCell('+1'), '"\'+1"');
+  assert.equal(csvMessageCell('-2'), '"\'-2"');
+  assert.equal(csvMessageCell('@x'), '"\'@x"');
+  assert.equal(csvMessageCell('a=b - c @d'), '"a=b - c @d"');
+  assert.equal(csvMessageCell('He said "hi", then\nleft'), '"He said ""hi"", then\nleft"');
+  assert.equal(csvMessageCell('="x"'), '"\'=""x"""');
+  // The apostrophe, TAB and CR are covered too, so the rule is exactly reversible.
+  assert.equal(csvMessageCell("'=x"), `"''=x"`);
+  assert.equal(csvMessageCell("'x"), `"''x"`);
+  assert.equal(csvMessageCell('x'), '"x"');
+  assert.equal(csvMessageCell('=x'), `"'=x"`);
+  assert.equal(csvMessageCell('\tx'), `"'\tx"`);
+  assert.equal(csvMessageCell('\rx'), `"'\rx"`);
+  assert.equal(csvMessageCell("a'b"), `"a'b"`);
+});
+
+test('export feedback: the quoting rule round-trips exactly over a set of strings', () => {
+  const alphabet = ["'", '"', '=', '+', '-', '@', '\t', '\r', '\n', ',', ' ', 'a'];
+  const values = [];
+  // Every string of up to 4 characters over the alphabet.
+  const grow = (prefix, depth) => {
+    values.push(prefix);
+    if (depth > 0) for (const c of alphabet) grow(prefix + c, depth - 1);
+  };
+  grow('', 4);
+  for (const value of values) {
+    const cell = csvMessageCell(value);
+    assert.equal(csvMessageRead(cell), value, JSON.stringify(value));
+    // No cell starts with a formula character (or TAB, CR) inside the quotes.
+    assert.doesNotMatch(cell.slice(1), /^[=+\-@\t\r]/, JSON.stringify(value));
+  }
+});
+
+test('export feedback lint fails: the marker on another column, another source, a second place, or gone', () => {
+  const full = (d) => checkOpenApi(d, context);
+  // Moved to another column of the export.
+  for (const column of ['topic', 'created_at', 'photo_id', 'item_type']) {
+    const d = broken((x) => { csvMedia(x)['x-csv-free-text-column'] = column; });
+    assertProblem(checkCsvExport(d), `x-csv-free-text-column must be message, the one free-text column, got "${column}"`);
+    assertProblem(full(d), 'x-csv-free-text-column must be message');
+  }
+  assertProblem(checkCsvExport(broken((d) => { delete csvMedia(d)['x-csv-free-text-column']; })), 'x-csv-free-text-column must be message');
+  assertProblem(checkCsvExport(broken((d) => { delete csvMedia(d)['x-free-text']; })), 'must carry x-free-text: feedback');
+  assertProblem(checkFeedbackText(broken((d) => { delete csvMedia(d)['x-free-text']; })), 'does not carry the marker');
+  assertProblem(checkFeedbackText(broken((d) => { csvMedia(d)['x-free-text'] = 'note'; })), 'x-free-text must be feedback');
+  // The column name moved in the contract only: no longer a column of the feedback item.
+  assertProblem(checkCsvExport(broken((d) => { csvMedia(d)['x-csv-free-text-column'] = 'message'; csvMedia(d)['x-csv-columns'] = csvMedia(d)['x-csv-columns'].filter((c) => c !== 'message'); })), 'is not in x-csv-columns');
+  // The spec moves the free-text column, or another item type fills it.
+  assertProblem(checkCsvExport(doc, csvFeedbackSpec(CSV_EXPORT.itemTypes, { itemType: 'feedback', column: 'topic' })), 'x-csv-free-text-column must be topic');
+  assertProblem(checkCsvExport(doc, csvFeedbackSpec({ ...CSV_EXPORT.itemTypes, label_photo: { columns: ['photo_id', 'bean_id', 'message'] } })), 'item type label_photo must not fill the free-text column message');
+  assertProblem(checkCsvExport(doc, csvFeedbackSpec({ ...CSV_EXPORT.itemTypes, feedback: { columns: ['created_at', 'topic', 'satisfaction'] } })), 'item type feedback does not have the free-text column message');
+  assertProblem(checkCsvExport(broken((d) => { schemas(d).ShelfEntryInput.properties.message = { $ref: '#/components/schemas/FeedbackTopic' }; })), 'item type shelf_entry must not fill the free-text column message');
+  // Another source: the marker on any other media type, response, schema or request.
+  const elsewhere = {
+    'another response': (d) => { d.paths['/profile'].get.responses['200'].content['application/json']['x-free-text'] = 'feedback'; },
+    'the export JSON-less 401': (d) => { d.paths['/export'].get.responses['401'] = { description: 'x', 'x-free-text': 'feedback' }; },
+    'the export operation': (d) => { d.paths['/export'].get['x-free-text'] = 'feedback'; },
+    'the csv schema': (d) => { csvMedia(d).schema['x-free-text'] = 'feedback'; },
+    'a component schema': (d) => { schemas(d).Brew.properties.note = { type: 'string', maxLength: 1000, 'x-free-text': 'feedback' }; },
+    'a shared response': (d) => { d.components.responses.Unauthorized['x-free-text'] = 'feedback'; },
+  };
+  for (const [name, mutate] of Object.entries(elsewhere)) {
+    assertProblem(checkFeedbackText(broken(mutate)), 'x-free-text is allowed only on', name);
+    assertProblem(full(broken(mutate)), 'x-free-text is allowed only on');
+  }
+  // A response that reaches the request field still fails; only the export media object is exempt.
+  assertProblem(checkFeedbackText(broken((d) => { csvMedia(d).schema = message(); })), 'GET /export: a response reaches the feedback text');
+  assertProblem(checkFeedbackText(broken((d) => { d.paths['/profile'].get.responses['200'].content['application/json'].schema = message(); })), 'GET /profile: a response reaches the feedback text');
+  // A $ref into the export response from another route does not get the exemption.
+  const refMutations = {
+    'the response object': (d) => { d.paths['/profile'].get.responses['200'] = { $ref: '#/paths/~1export/get/responses/200' }; },
+    'the media type object': (d) => { d.paths['/profile'].get.responses['200'].content['application/json'].schema = { $ref: '#/paths/~1export/get/responses/200/content/text~1csv' }; },
+    'a shared response': (d) => { d.components.responses.Echo = { $ref: '#/paths/~1export/get/responses/200' }; },
+  };
+  for (const [name, mutate] of Object.entries(refMutations)) {
+    const problems = checkFeedbackText(broken(mutate));
+    assert.ok(problems.some((p) => p.includes('reaches the feedback text')), `${name}: ${problems.join('; ')}`);
+  }
+  // The marker never moves into a request: the export route takes no body, and no request reaches it.
+  assertProblem(checkFeedbackText(broken((d) => { d.paths['/export'].get.parameters = [{ name: 'q', in: 'query', schema: message() }]; })), 'parameters reach the feedback text');
+  // No other free string appeared: the lint of the schemas is as strict as before.
+  assert.deepEqual(lintSchemas(doc), []);
+  assertProblem(lintSchemas(broken((d) => { schemas(d).FeedbackRequest.properties.subject = { type: 'string', maxLength: 100 }; })), 'string without enum, pattern or format');
+  assert.equal(csvMedia(doc)['x-csv-free-text-column'], 'message');
+  // x-csv-free-text-column is only allowed on the export's media type.
+  assertProblem(checkCsvExport(broken((d) => { d.paths['/profile'].get.responses['200'].content['application/json']['x-csv-free-text-column'] = 'message'; })), 'x-csv-free-text-column is only allowed on the text/csv response of GET /export');
 });

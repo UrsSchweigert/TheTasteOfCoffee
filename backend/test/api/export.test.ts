@@ -67,6 +67,8 @@ const ORACLE: Record<string, Record<string, string>> = {
     ...Object.fromEntries(PARAMETERS.map((f) => [f, `values.parameters.${f}`])),
   },
   label_photo: { photo_id: 'photo_id', bean_id: 'bean_id' },
+  // Contract 0.16.0: the caller's own feedback; the rows and their test come with M4-T15 (no feedback exists in this harness).
+  feedback: { created_at: 'created_at', topic: 'topic', satisfaction: 'satisfaction', message: 'message' },
 };
 
 function at(value: unknown, path: string): unknown {

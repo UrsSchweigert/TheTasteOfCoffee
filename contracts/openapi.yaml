@@ -2,16 +2,20 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.14.0
+  version: 0.16.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
-    ISO date. There are two texts. One is response-only: the product name and
-    brand the server fetched from Open Food Facts, length-limited and marked
-    x-free-text-from (ADR 0005). The other is request-only: the feedback
+    ISO date. There are two kinds of text. One is response-only: the product name and
+    brand the server fetched from Open Food Facts, and the roaster's name, city
+    and website the server imported from CoffeeDB, each length-limited and marked
+    x-free-text-from with its source (ADR 0005, ADR 0053). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
-    x-free-text: feedback; no response returns it. Open Food Facts images are served from the
+    x-free-text: feedback; no route returns it to any user. The one place it comes back is the
+    caller's own CSV export (GET /export, ADR 0043, ADR 0017): the `message` column of the
+    `feedback` item type, marked the same way on the export's text/csv media type. It never
+    appears in any other response, any request or any aggregate. Open Food Facts images are served from the
     server's own stored copy (ADR 0011); the app never contacts Open Food
     Facts. Label photos (M1-T4d, ADR 0016) are uploaded straight to S3 with
     a server-generated presigned POST, then stripped of metadata by the API;
@@ -850,13 +854,16 @@ paths:
       description: >-
         The one route that takes typed text (ADR 0043, CLAUDE.md invariant 1):
         the message, at most 1,000 characters, marked x-free-text: feedback.
+        The server trims the message and refuses control characters except
+        LF (400).
         It is write-only: no route returns a message to any user, and it is in
         no aggregate. The server stores it under the caller (the user is the
         token's subject), with a server timestamp, the topic, the optional
         satisfaction and the app version; it is length-checked, never logged
-        and never shown to another user. The caller's own CSV export may
-        include it later (M4-T15); the account deletion removes it. 429 when
-        the per-user daily limit is reached. The answer has no body.
+        and never shown to another user. The caller's own CSV export
+        includes it (GET /export, item type `feedback`); the account deletion
+        removes it. 429 when the per-user daily limit is reached, with the
+        optional `Retry-After` header in whole seconds. The answer has no body.
       requestBody:
         required: true
         content:
@@ -871,7 +878,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/FeedbackTooManyRequests'
 
   /placement_events:
     post:
@@ -927,8 +934,11 @@ paths:
       summary: Export every item of the caller as CSV.
       description: |-
         All of the caller's items as one CSV file (ADR 0017). Every value is an
-        id, a vocabulary id, a number, a boolean, a date or a timestamp, so the
-        file holds no free text.
+        id, a vocabulary id, a number, a boolean, a date or a timestamp, with
+        one exception: the `message` column of the `feedback` item type holds
+        the caller's own feedback text (ADR 0043). It is the only free text in
+        the file, it is the caller's own, and it is never in any other
+        response.
 
         Format:
 
@@ -937,10 +947,33 @@ paths:
         - The first row is the header. Every row, the last one included, ends
           with CRLF.
         - Every field is enclosed in double quotes, the header too. No value
-          can contain a double quote, comma, CR or LF.
+          can contain a double quote, comma, CR or LF, except `message` (next
+          bullet).
+        - `message` (item type `feedback`) is written as follows, in this
+          order. First, if its first character is `=`, `+`, `-`, `@`, TAB,
+          CR or the apostrophe `'`, one single quote character `'` (U+0027)
+          is put in front of it, so a spreadsheet cannot read it as a formula
+          and the rule can be undone exactly. Second, every double quote in
+          it is doubled (`"` becomes `""`), as RFC 4180 says. Third, the
+          result is enclosed in double quotes like every other field.
+          Commas and line breaks stay as they are inside the quotes; a line
+          break is a single LF, because the stored message holds no CR (the
+          message is trimmed and POST /feedback refuses control characters
+          except LF, so the TAB and CR cases cannot occur today; the rule
+          holds if that ever changes). The row still ends with CRLF. For
+          example the message `=SUM(A1)` is written as `"'=SUM(A1)"`, the
+          message `'x` as `"''x"`, and `He said "hi", then` followed by a
+          line break and `left` is written as
+          `"He said ""hi"", then` LF `left"`. Only a leading character from
+          that list is changed, so a `-` or `@` inside the text is not.
+          To reverse it, a reader removes the enclosing quotes, turns every
+          `""` back into `"`, and then removes exactly one leading `'` if
+          the value starts with one. Every value that starts with `'` in the
+          file was given its `'` by this rule, so the reverse is exact.
         - One row per item. The column `item_type` says which kind of item a
           row is. Rows come in the order of `item_types` below, and each type
-          is sorted by ascending id. The profile row is left out while there
+          is sorted by ascending id (`feedback` rows, which have no id, by
+          ascending `created_at`). The profile row is left out while there
           is no profile. A caller with no items gets the header row only.
         - A field that the row's item type does not have, or that the item
           leaves out, is the empty string `""`.
@@ -968,9 +1001,9 @@ paths:
           and that it holds exactly one column for every field of the
           exported resources (contracts/README.md, "CSV export").
 
-        item_types: profile,shelf_entry,brew,recipe,label_photo
+        item_types: profile,shelf_entry,brew,recipe,label_photo,feedback
 
-        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id
+        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message
 
         Item types:
 
@@ -981,13 +1014,20 @@ paths:
         - `label_photo`: a label photo that is still linked to the caller
           (D10, ADR 0016). The row holds its photo_id and bean_id only. The
           image bytes are not in the file.
+        - `feedback`: a feedback message the caller sent with POST /feedback
+          (ADR 0043), the caller's own only. The row holds `created_at` (the
+          server timestamp), `topic`, `satisfaction` (empty when the caller
+          gave none) and `message`. Rows are sorted by ascending
+          `created_at`, equal times in the order they were stored. The app
+          version is not exported. Feedback past its retention (12 months)
+          or removed with the account is not in the file.
 
         The columns, the item types that fill each one, and the value
         each one holds:
 
         | column | item types | value |
         |---|---|---|
-        | `item_type` | profile, shelf_entry, brew, recipe, label_photo | one of the item types |
+        | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback | one of the item types |
         | `locale` | profile | Locale |
         | `contribute_to_aggregates` | profile | boolean |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
@@ -1032,8 +1072,12 @@ paths:
         | `buy_again` | brew | boolean |
         | `recipe_id` | recipe | Id |
         | `photo_id` | label_photo | Id |
+        | `created_at` | feedback | Timestamp (the server's time when the message was stored) |
+        | `topic` | feedback | FeedbackTopic |
+        | `satisfaction` | feedback | FeedbackSatisfaction (empty when not answered) |
+        | `message` | feedback | The caller's own feedback text, the one free-text column; quoted as described above |
 
-        Not exported: the daily lookup counters, the label-photo cap
+        Not exported: the app version of a feedback message, the daily lookup counters, the feedback and placement caps, the label-photo cap
         counters, pending label photo uploads and any other server state.
         Rate-limit state and unfinished uploads are not the caller's data.
       responses:
@@ -1046,7 +1090,9 @@ paths:
               schema:
                 type: string
                 contentMediaType: text/csv
-              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo]
+              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo, feedback]
+              x-free-text: feedback
+              x-csv-free-text-column: message
               x-csv-columns:
                 - item_type
                 - locale
@@ -1093,6 +1139,10 @@ paths:
                 - buy_again
                 - recipe_id
                 - photo_id
+                - created_at
+                - topic
+                - satisfaction
+                - message
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -1162,6 +1212,20 @@ components:
         in the catalogue. A rejected bean counts as not found everywhere.
     TooManyRequests:
       description: Throttled.
+    FeedbackTooManyRequests:
+      description: >-
+        The per-user daily feedback limit is reached (ADR 0043), or the route
+        is throttled. No body. `Retry-After` is the whole seconds until the
+        limit resets (the next UTC midnight); a client that does not read it
+        waits for the next day.
+      headers:
+        Retry-After:
+          description: Whole seconds until the daily limit resets (RFC 9110), rounded up and clamped to 1..86400, never 0. Optional; the throttle answer may omit it.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 86400
     EntitlementRequired:
       description: >-
         entitlement_required (ADR 0046): the route is paid and the caller's
@@ -1315,7 +1379,9 @@ components:
         app_version:
           $ref: '#/components/schemas/AppVersion'
         message:
-          description: The text the user typed. Write-only.
+          description: >-
+            The text the user typed. Write-only. The server trims it and
+            refuses control characters except LF (400).
           type: string
           minLength: 1
           maxLength: 1000
@@ -1652,6 +1718,98 @@ components:
           $ref: '#/components/schemas/BeanAttributes'
         operator_attributes:
           $ref: '#/components/schemas/BeanAttributes'
+        roaster:
+          description: >-
+            The roaster of this bean, joined by the server at read time from
+            its own CoffeeDB import (ADR 0053 points 2 and 6). Absent means no
+            roaster is known (also after the imported data is purged). Catalogue
+            data, not the user's: it is not in the CSV export.
+          $ref: '#/components/schemas/Roaster'
+
+    Roaster:
+      description: >-
+        A roaster from the server's CoffeeDB import (ADR 0053). Response-only:
+        no request schema may reach name, city or website, which the lint
+        checks. Every id is our own server-generated ULID; no CoffeeDB id is
+        part of the API. name, city and website are untrusted text, cleaned
+        and cut to maxLength code points by the server when imported, shown as
+        plain text only (never as markup), and never logged. Show it with the
+        per-record credit "Data by coffeeDB", linked to coffeedb_url. A field
+        CoffeeDB does not have is left out; country_id and country_code come
+        together.
+      type: object
+      additionalProperties: false
+      required: [roaster_id, name, coffeedb_url, link_source]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The roaster's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 120
+          readOnly: true
+          x-free-text-from: coffeedb
+        city:
+          description: The roaster's city as CoffeeDB has it, in the language CoffeeDB returned.
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        website:
+          description: >-
+            The roaster's website as CoffeeDB has it. Text, not a link the app
+            follows by itself: the app opens it in Safari only when the user
+            taps it, and only if it is an https URL.
+          type: string
+          minLength: 1
+          maxLength: 200
+          readOnly: true
+          x-free-text-from: coffeedb
+        country_id:
+          description: >-
+            The server-generated id of the roaster's country (ADR 0053 point 3).
+            This id, never a country code, is what a request names.
+          $ref: '#/components/schemas/Id'
+        country_code:
+          description: The roaster's country code, for the device's localised region name only.
+          $ref: '#/components/schemas/CountryCode'
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
+        link_source:
+          $ref: '#/components/schemas/RoasterLinkSource'
+      dependentRequired:
+        country_id: [country_code]
+        country_code: [country_id]
+
+    CountryCode:
+      description: >-
+        ISO 3166-1 alpha-2 code of a roaster's country, lower case (ADR 0053
+        point 3). Response only: no request body, parameter or query may
+        reach it, which the lint checks (RESPONSE_ONLY_FIELDS). Requests name
+        a roaster country by its country_id.
+      type: string
+      pattern: '^[a-z]{2}$'
+
+    CoffeeDbUrl:
+      description: >-
+        The CoffeeDB page of a roaster or a coffee, built by the server (ADR
+        0053 point 3). It is the target of the credit "Data by coffeeDB"; the
+        app opens it in Safari only when the user taps it and never loads it
+        by itself.
+      type: string
+      pattern: '^https://coffeedb\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$'
+
+    RoasterLinkSource:
+      description: >-
+        How the roaster reached this bean (ADR 0053 points 2 and 6): operator,
+        the operator's confirmed link of the bean's brand to the roaster;
+        catalogue, the bean was created from a catalogue coffee of that
+        roaster.
+      type: string
+      enum: [operator, catalogue]
+      x-api-enum: roaster_link_source
 
     OpenFoodFactsProduct:
       description: >-

@@ -68,9 +68,8 @@ Goal: the repo builds, tests and checks itself; the shared contract exists.
   - A macOS CI job builds and tests the app.
 
 ### M0-T7 Accounts and secrets
-- status: blocked
+- status: done (2026-12-01: the deploy role and stack work, deploys run through GitHub OIDC; issue #203 closed on that evidence; the owner stores the `.p8` in Parameter Store when needed for Cognito sign-in: if that is still open, reopen #203)
 - owner: human
-- needs: human
 - depends: none
 - acceptance:
   - Apple Developer Program membership active (done, 2026-11-25). App ID `app.cupmark.Cupmark` with Sign in with Apple and the App Store Connect app record created (done, 2026-11-25). Services ID `app.cupmark.signin` and the Sign in with Apple key created (done, 2026-11-25). The owner holds the `.p8`, and stores it in Parameter Store as a SecureString when M1-T2 is deployed.
@@ -1522,7 +1521,7 @@ Planning notes (planned 2026-11-25):
   - Device check: long press a tile, it gets the star and moves first; a swipe on the carousel does nothing, the arrows page it; a tap still opens the bag; a long press held a long time and released does not open the bag; swipe through the tiles with VoiceOver and confirm the page follows (tiles of another page are hidden, use the page dots and the arrows); check once with the Right-to-Left pseudolanguage that the page offset moves the right way (the manual flip may double); tap and long press on iOS 26 (CI covers iOS 18.6 only); VoiceOver: swipe through the bag tiles; the reading order must be left to right (the UI tests found the accessibility order of the tiles reversed on iOS 18.6; if it is reversed on the phone, fix it with accessibilitySortPriority and a containing element or by dropping the zIndex and drawing the shadows in a separate row).
 
 ### M2-T83 The failed-write rollback crashes on the newest iOS (SwiftData)
-- status: in-progress (2026-12-01, lead on the owner's Mac, Xcode 27.2 / iOS 27.2 simulator: reproduced on main 8ecfe49, 2 crashes and 1 failure; the probe E1 to E9, run on the Mac and not in `ios-newest`, says H2; fixed by one fetch of every captured model right after `rollback()` (a refetch, not gated by OS version); with the fix 1295 unit tests, 0 failures, no crash on iOS 27.2. ADR 0025 Addendum M2-T83. Done when the pull request's pinned `ios` job passes on iOS 18.6. Was blocked 2026-11-30: no runner image has Xcode 27.)
+- status: done (2026-12-01: PR #234 merged as 2452e9c, pinned `ios` job passed; owner re-ran unit tests on the Mac with Xcode 27.2 / iOS 27.2 on main b05d3c9: 1335 tests, 0 failures, no crash, issue #235 stays open only for a runner image with Xcode 27. Earlier notes: lead on the owner's Mac, Xcode 27.2 / iOS 27.2 simulator: reproduced on main 8ecfe49, 2 crashes and 1 failure; the probe E1 to E9, run on the Mac and not in `ios-newest`, says H2; fixed by one fetch of every captured model right after `rollback()` (a refetch, not gated by OS version); with the fix 1295 unit tests, 0 failures, no crash on iOS 27.2. ADR 0025 Addendum M2-T83. Done when the pull request's pinned `ios` job passes on iOS 18.6. Was blocked 2026-11-30: no runner image has Xcode 27.)
 - owner: ios-engineer (opus: it changes the store), `reviewer` (opus); ADR 0025 addendum
 - depends: M2-T78, M2-T84
 - implements: owner's Mac run of 2026-11-30 (Xcode 27.2, iOS 27.2 simulator; CI is Xcode 16.4, iOS 18.6 and passes): 714 unit tests, 1 failure and 3 crashes of the test app, all in the failed-save rollback. The owner's phone runs iOS 26.7.3 (whether iOS 26 is affected is not yet known).
@@ -2407,7 +2406,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01, from M4-T3): at most one filter per request, more than one is 400 (the nightly rebuild stores one ranked list per single facet, `backend/src/aggregation/rebuild/types.ts` `RankFacet`); no filter reads `RANK#ALL`. `RankingItem.overall` is the bean's all-methods overall (`AGG#ALL`), for the price band and method facets too, and the order follows the stored list; no rebuild change. Blend, other and unknown origin and other and unknown process or roast level return an empty `ok` page (ADR 0035 point 14). `RankingPage.status` is `ok` or `not_available` (a stale list). A page reads up to 100 aggregates: update docs/05 and the cost line of ADR 0046 here.
 
 ### M4-T13 Backend: top recipes (rebuild extension and route)
-- status: todo
+- status: done
 - owner: backend-engineer
 - depends: M4-T5, M4-T11
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); ADR 0035
@@ -2418,6 +2417,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (changes the aggregate store shape).
   - Review notes of M4-T5 (2026-12-01): the omitted outer edges follow the general rule of `contracts/README.md` (every outer edge of a bucket set is omitted: ratio from 0 and to 3001, grind from 2 and to 21, temperature from 80 and to 101, time from 1 and to 172801), pinned in tests, not the shorter list in ADR 0047 point 7. ADR 0047 says a single user never sets an edge, but ADR 0035 gives one vote per user per day, so one user with many days can hold most of a 5-rater part: limit each user to one vote inside the top group (a test with one user on many days) or soften the ADR wording. The docs/04 F4 and docs/05 (`AGG#TOP#` item) updates are part of this task.
 - note: a deployed rebuild change takes effect at the next successful nightly run; the owner deploys in T31.
+- result: replay on the M3-T10 load fixture (19,599 brews, 20,765 items scanned), re-measured after the one-vote cap: first run about 1.4 s (1.05 to 1.4 s over runs; 1.3 s before the change), share_of_timeout 0.005, peak heap 145.8 MB (146.6 MB first measure), top_items=12, second run on the same day wrote 0.
 
 ### M4-T14 Backend: feedback route, write-only, rate limited
 - status: done (backend branch task/m4-t14-feedback-route: route, repository write with the atomic daily counter, tests; the 429 carries `retry-after` in whole seconds to the next UTC midnight (the contract's 429 does not declare the header yet: M4-T43); `FEEDBACK_DAILY_LIMIT` env; infra route and env are M4-T17, export and deletion are M4-T15)
@@ -2444,6 +2444,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Docs: docs/05 and docs/04 list the new data and routes.
   - Note (review of T14): add a DynamoDB Local scenario for `createFeedback` (limit, TTL attribute, deletion) when extending the deletion integration test.
   - Note (2026-12-01): done so far: deletion tests (API-level, with a failure part way and a retry; the deletion log holds no message), the DynamoDB Local scenario (`backend/test/integration/feedback.test.ts`, not run here: no DynamoDB Local) and the TTL tests. The export part and the read paths that ignore an expired item wait on a contract task (feedback item type, columns created_at/topic/satisfaction/message, `x-free-text: feedback` marker for the user's own export, CSV quoting including newlines, formula-prefix neutralisation) that contract-keeper does after PR #251 merges. Status stays todo.
+  - Note (contract part landed, contract 0.16.0, branch task/m4-t43-feedback-contract): `x-csv-item-types` now ends with `feedback` and `x-csv-columns` with `created_at`, `topic`, `satisfaction`, `message`; `EXPORT_CSV_*` are regenerated and `rowsByType` in `backend/src/api/export.ts` has a placeholder `feedback: () => []` for T15 to fill (and the structural test of `test/repository/feedback.test.ts` now allows `api/export.ts` to name feedback). Rows sorted by ascending `created_at`; the app version is not exported. Quoting is stated in the `/export` description and contracts/README.md: only `message` is quoted for content: first character `=`, `+`, `-` or `@` gets a single quote `'` in front, then `"` is doubled, then the value is enclosed in double quotes; LF stays inside; rows end with CRLF; the exporter must also lift the "no value contains a quote, comma, CR or LF" assumption for that column only. The ORACLE in `backend/test/api/export.test.ts` already lists the four feedback columns.
 
 ### M4-T16 Backend: anonymous placement counters
 - status: done (backend tests only; unit and handler tests, no DynamoDB Local run)
@@ -2739,7 +2740,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - If a build is worthwhile it is proposed as tasks for the owner to approve, not added to the queue.
 
 ### M4-T43 Contract: Retry-After header on the feedback 429
-- status: todo
+- status: done (contract 0.16.0: `components.responses.FeedbackTooManyRequests` with the optional `Retry-After`, used by the `/feedback` 429 only)
 - owner: contract-keeper
 - depends: M4-T6
 - implements: ADR 0043; M4-T14 review
@@ -2886,7 +2887,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The owner reports that both parameters exist (names only).
 
 ### M7-T3 Contract: CoffeeDB as a response-only text source; the roaster on a bean
-- status: todo
+- status: done (2026-12-01: `FREE_TEXT_SOURCES` gains `coffeedb` (same rules as `open_food_facts`); optional `Bean.roaster` (`Roaster`: `roaster_id`, `coffeedb` text `name`/`city`/`website`, `country_id` with `country_code` (`CountryCode`), `coffeedb_url` (`CoffeeDbUrl`), `link_source` (`x-api-enum: roaster_link_source`)); `RESPONSE_ONLY_FIELDS` and `checkResponseOnlyFields` keep `country_code` out of every request; tests for the source, the request walk, the UUID and id grep and the unchanged CSV export; `info.version` 0.15.0; backend zod and Swift types regenerated, the backend generator accepts `coffeedb`, Swift round-trip samples and the backend differential fixture cover `Roaster`; no vocabulary change)
 - owner: contract-keeper
 - depends: M7-T1
 - implements: ADR 0053 points 2, 3 and 6; ADR 0005; `contracts/README.md` "Exceptions"

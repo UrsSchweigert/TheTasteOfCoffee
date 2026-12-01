@@ -49,6 +49,10 @@ export const EXPORT_CSV_COLUMNS = [
   'buy_again',
   'recipe_id',
   'photo_id',
+  'created_at',
+  'topic',
+  'satisfaction',
+  'message',
 ] as const;
 export type ExportCsvColumn = (typeof EXPORT_CSV_COLUMNS)[number];
 
@@ -59,5 +63,6 @@ export const EXPORT_CSV_ITEM_TYPES = [
   'brew',
   'recipe',
   'label_photo',
+  'feedback',
 ] as const;
 export type ExportCsvItemType = (typeof EXPORT_CSV_ITEM_TYPES)[number];

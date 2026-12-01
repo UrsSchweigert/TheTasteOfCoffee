@@ -19,7 +19,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { utcDay } from '../aggregation/age.ts';
 import { rebuild as rebuildAggregates } from '../aggregation/rebuild/rebuild.ts';
-import type { AggregateItem, RankingItem, RebuildInput, RebuildResult } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, RankingItem, RebuildInput, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
 import { AggregateRepository } from '../repository/index.ts';
 import type { ExistingAggregates, RebuildScan, WriteReport } from '../repository/index.ts';
@@ -44,7 +44,7 @@ export function newDynamoClient(): DynamoDBClient {
 export interface NightlyStore {
   scanForRebuild(): Promise<RebuildScan>;
   replaceAggregates(
-    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[] },
+    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport>;
@@ -122,6 +122,8 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           reasons,
           beans_with_aggregates: result.counts.beans_with_aggregates,
           beans_ranked: result.counts.beans_ranked,
+          top_items: result.counts.top_items,
+          top_skipped_tie: result.counts.top_skipped_tie,
           items_written: report?.written ?? 0,
           items_deleted: report?.deleted ?? 0,
         }),

@@ -365,4 +365,7 @@ export const expectedCounts = {
   reasons: { no_consent: 3, unrated: 1, brewed_in_future: 1, brewed_before_roast: 1, burst: 1, bag_dose_exceeded: 1, straight_lining: 0, daily_cap_exceeded: 0 },
   beans_with_aggregates: 4,
   beans_ranked: 3,
+  // No method has the 20 raters a top item needs (8 users), so there is no top item (ADR 0047 point 5).
+  top_items: 0,
+  top_skipped_tie: 0,
 } as const;

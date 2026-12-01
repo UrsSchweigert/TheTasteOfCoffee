@@ -232,15 +232,15 @@ const code = (file: string): string => readFileSync(file, 'utf8').replace(/^\s*(
 const FEEDBACK = /feedback/i;
 
 describe('feedback is write-only in the code (ADR 0043)', () => {
-  /** Files that may name feedback: its keys, the one writer, the route, the types and the generated contract. */
-  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts']);
+  /** Files that may name feedback: its keys, the one writer, the route, the types, the generated contract and, since contract 0.16.0, the caller's own export (M4-T15 fills it). */
+  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts']);
 
-  it('only the listed files mention feedback; the aggregation, scan, aggregate and paid read paths and the export do not', () => {
+  it('only the listed files mention feedback; the aggregation, scan, aggregate and paid read paths do not', () => {
     expect(files.length).toBeGreaterThan(40);
     const generated = (f: string): boolean => rel(f).startsWith('generated/');
     const offenders = files.filter((f) => !generated(f) && !ALLOWED.has(rel(f)) && FEEDBACK.test(code(f))).map(rel);
     expect(offenders).toEqual([]);
-    for (const name of ['repository/scan.ts', 'repository/aggregate-read.ts', 'repository/aggregate-write.ts', 'repository/aggregate-repository.ts', 'repository/existing-aggregates.ts', 'api/export.ts', 'api/paid.ts']) {
+    for (const name of ['repository/scan.ts', 'repository/aggregate-read.ts', 'repository/aggregate-write.ts', 'repository/aggregate-repository.ts', 'repository/existing-aggregates.ts', 'api/paid.ts']) {
       expect(FEEDBACK.test(code(join(SRC, name))), name).toBe(false);
     }
     expect(files.filter((f) => rel(f).startsWith('aggregation/')).length).toBeGreaterThan(3);

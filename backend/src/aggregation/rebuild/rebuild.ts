@@ -11,13 +11,14 @@ import { ORIGIN_COUNTRY, BAG_SIZE_GRAMS } from '../../generated/vocabulary-facts
 import { OriginSchema, TimestampSchema } from '../../generated/contract.ts';
 import type { Bean, Brew, Method, PriceBand, ShelfEntry } from '../../generated/contract.ts';
 import { utcDay } from '../age.ts';
-import { MIN_RATERS, HALF_POINTS_PER_POINT, MAX_HALF_POINTS, MIN_HALF_POINTS } from '../config.ts';
+import { MIN_RATERS, HALF_POINTS_PER_POINT, MAX_HALF_POINTS, MIN_HALF_POINTS, TOP_MIN_METHOD_RATERS } from '../config.ts';
 import { weightOf } from '../arithmetic.ts';
 import { judgeBrews } from '../plausibility/judge.ts';
 import type { PlausibilityBrew, PlausibilityShelfEntry } from '../plausibility/types.ts';
 import { bucketsOf } from './buckets.ts';
 import { CRITERIA, INTENSITY_DIMENSIONS, ItemBuilder, type CountedCup } from './item-builder.ts';
-import { RebuildInputError, type AggregateItem, type Criterion, type RankFacet, type RankingItem, type RebuildInput, type RebuildResult } from './types.ts';
+import { topGroupOf, type WeightedCup } from './top.ts';
+import { RebuildInputError, type AggregateItem, type Criterion, type RankFacet, type RankingItem, type RebuildInput, type RebuildResult, type TopItem } from './types.ts';
 
 const SEPARATOR = '\u0000';
 const key = (...parts: readonly string[]): string => parts.join(SEPARATOR);
@@ -206,7 +207,7 @@ export function rebuild(input: RebuildInput): RebuildResult {
   const weight = (k: string): number => weightOf(sizes.get(k) ?? 0);
 
   const allBuilders = new Map<string, ItemBuilder>();
-  const methodBuilders = new Map<string, { beanId: string; method: Method; builder: ItemBuilder }>();
+  const methodBuilders = new Map<string, { beanId: string; method: Method; builder: ItemBuilder; cups: WeightedCup[] }>();
   const bandBuilders = new Map<string, { beanId: string; band: PriceBand; builder: ItemBuilder }>();
   const builderFor = <T>(map: Map<string, T>, k: string, make: () => T): T => {
     let found = map.get(k);
@@ -218,7 +219,10 @@ export function rebuild(input: RebuildInput): RebuildResult {
   };
   for (const cup of cups) {
     builderFor(allBuilders, cup.beanId, () => new ItemBuilder()).add(cup, weight(allKey(cup)));
-    builderFor(methodBuilders, key(cup.beanId, cup.method), () => ({ beanId: cup.beanId, method: cup.method, builder: new ItemBuilder() })).builder.add(cup, weight(methodKey(cup)));
+    const methodWeight = weight(methodKey(cup));
+    const methodEntry = builderFor(methodBuilders, key(cup.beanId, cup.method), () => ({ beanId: cup.beanId, method: cup.method, builder: new ItemBuilder(), cups: [] as WeightedCup[] }));
+    methodEntry.builder.add(cup, methodWeight);
+    methodEntry.cups.push({ cup, weight: methodWeight });
     if (cup.priceBand !== undefined) {
       const band = cup.priceBand;
       builderFor(bandBuilders, key(cup.beanId, band), () => ({ beanId: cup.beanId, band, builder: new ItemBuilder() })).builder.add(cup, weight(bandKey(cup)));
@@ -229,6 +233,17 @@ export function rebuild(input: RebuildInput): RebuildResult {
     ...[...allBuilders.entries()].map(([beanId, builder]) => builder.toItem(beanId, undefined, runDay)),
     ...[...methodBuilders.values()].map(({ beanId, method, builder }) => builder.toItem(beanId, method, runDay)),
   ].sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method ?? '', b.method ?? ''));
+
+  // The top group of every method with enough raters (ADR 0047), from the same cups and weights as the method item.
+  const tops: TopItem[] = [];
+  let topSkippedTie = 0;
+  for (const { beanId, method, builder, cups: methodCups } of methodBuilders.values()) {
+    if (builder.raters < TOP_MIN_METHOD_RATERS) continue;
+    const top = topGroupOf(beanId, method, methodCups, runDay);
+    if (top.kind === 'tie') topSkippedTie += 1;
+    else tops.push(top.item);
+  }
+  tops.sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method, b.method));
 
   const rankings = new Rankings();
   for (const [beanId, builder] of allBuilders) {
@@ -242,6 +257,7 @@ export function rebuild(input: RebuildInput): RebuildResult {
   return {
     aggregates,
     rankings: rankingItems,
+    tops,
     counts: {
       users_seen: usersSeen,
       brews_seen: decoded.length,
@@ -250,6 +266,8 @@ export function rebuild(input: RebuildInput): RebuildResult {
       reasons,
       beans_with_aggregates: allBuilders.size,
       beans_ranked: new Set(rankingItems.flatMap((r) => r.bean_ids)).size,
+      top_items: tops.length,
+      top_skipped_tie: topSkippedTie,
     },
   };
 }

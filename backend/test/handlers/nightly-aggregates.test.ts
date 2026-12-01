@@ -67,6 +67,8 @@ const FIXED_KEYS = [
   'reasons',
   'share_of_timeout',
   'status',
+  'top_items',
+  'top_skipped_tie',
   'users_seen',
 ];
 
@@ -140,6 +142,8 @@ describe('success', () => {
       brews_orphaned: 0,
       beans_with_aggregates: 1,
       beans_ranked: 1,
+      top_items: 0,
+      top_skipped_tie: 0,
     });
     expect(line.items_scanned).toBe(itemsBefore);
     expect(line.items_written).toBeGreaterThan(0);
@@ -300,7 +304,7 @@ describe('dry run', () => {
     const wet = logged(real);
     expect(Object.keys(dry).sort()).toEqual(FIXED_KEYS);
     expect(dry).toMatchObject({ dry_run: true, items_written: 0, items_deleted: 0 });
-    for (const key of ['items_scanned', 'users_seen', 'brews_seen', 'brews_counted', 'brews_orphaned', 'reasons', 'beans_with_aggregates', 'beans_ranked']) {
+    for (const key of ['items_scanned', 'users_seen', 'brews_seen', 'brews_counted', 'brews_orphaned', 'reasons', 'beans_with_aggregates', 'beans_ranked', 'top_items', 'top_skipped_tie']) {
       expect(dry[key]).toEqual(wet[key]);
     }
   });

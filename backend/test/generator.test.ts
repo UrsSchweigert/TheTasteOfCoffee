@@ -117,7 +117,7 @@ describe('generator', () => {
     [
       'free text from another source',
       { A: { type: 'string', maxLength: 10, readOnly: true, 'x-free-text-from': 'user' } },
-      /must be open_food_facts/,
+      /must be one of open_food_facts, coffeedb/,
     ],
     [
       'free text with a pattern',

@@ -42,6 +42,7 @@ export const PREFIX = {
   barcode: 'BARCODE#',
   aggregate: 'AGG#',
   aggregateMethod: 'AGG#METHOD#',
+  aggregateTop: 'AGG#TOP#',
   ranking: 'RANK#',
   lookups: 'LOOKUPS#',
   labelPhoto: 'PHOTO#',
@@ -302,6 +303,11 @@ export function aggregateMethodKey(beanId: string, brewMethod: Method): Key {
   return { pk: beanPk(beanId), sk: `${PREFIX.aggregateMethod}${method(brewMethod)}` };
 }
 
+/** `AGG#TOP#<method>`: the top-scoring quarter of cups of a bean and method (ADR 0047). */
+export function aggregateTopKey(beanId: string, brewMethod: Method): Key {
+  return { pk: beanPk(beanId), sk: `${PREFIX.aggregateTop}${method(brewMethod)}` };
+}
+
 /**
  * A ranking facet (docs/04 F4: filtered by origin, process, roast level, method,
  * price band). Origin is ranked by country (ADR 0035 point 14).
@@ -415,9 +421,15 @@ export function parseBeanPk(pk: string): string | undefined {
   return BEAN_PK.exec(pk)?.[1];
 }
 
-/** The kind (and method) of an aggregate sort key `AGG#ALL` or `AGG#METHOD#<method>`, or undefined. */
-export function parseAggregateSortKey(sk: string): { readonly kind: 'all' } | { readonly kind: 'method'; readonly method: Method } | undefined {
+/** The kind (and method) of an aggregate sort key `AGG#ALL`, `AGG#METHOD#<method>` or `AGG#TOP#<method>`, or undefined. */
+export function parseAggregateSortKey(
+  sk: string,
+): { readonly kind: 'all' } | { readonly kind: 'method'; readonly method: Method } | { readonly kind: 'top'; readonly method: Method } | undefined {
   if (sk === SORT_KEY.aggregateAll) return { kind: 'all' };
+  if (sk.startsWith(PREFIX.aggregateTop)) {
+    const top = MethodSchema.safeParse(sk.slice(PREFIX.aggregateTop.length));
+    return top.success ? { kind: 'top', method: top.data } : undefined;
+  }
   if (!sk.startsWith(PREFIX.aggregateMethod)) return undefined;
   const parsed = MethodSchema.safeParse(sk.slice(PREFIX.aggregateMethod.length));
   return parsed.success ? { kind: 'method', method: parsed.data } : undefined;

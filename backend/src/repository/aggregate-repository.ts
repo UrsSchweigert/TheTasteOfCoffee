@@ -3,10 +3,10 @@
 // returns aggregate data. A class of its own so `Repository` never touches
 // aggregate keys.
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import type { AggregateItem, RankingItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
 import type { Method } from '../generated/contract.ts';
-import { readAggregate } from './aggregate-read.ts';
-import type { AggregateRead } from './aggregate-read.ts';
+import { readAggregate, readTopAggregate } from './aggregate-read.ts';
+import type { AggregateRead, TopRead } from './aggregate-read.ts';
 import { readRankingList } from './ranking-read.ts';
 import type { RankingFacet } from './keys.ts';
 import { replaceAggregates } from './aggregate-write.ts';
@@ -53,7 +53,7 @@ export class AggregateRepository {
    * the one the same run's scan returned; `runDay` is the UTC day of the run.
    */
   public replaceAggregates(
-    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[] },
+    next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
     runDay: string,
   ): Promise<WriteReport> {
@@ -63,6 +63,11 @@ export class AggregateRepository {
   /** The only function that returns aggregate data: behind the 5-rater threshold and the age limit. */
   public readAggregate(beanId: string, method?: Method): Promise<AggregateRead> {
     return readAggregate(this.#client, this.#table, this.#now(), beanId, method);
+  }
+
+  /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the 5-rater minimum per part and the age limit. */
+  public readTopRecipes(beanId: string, method: Method): Promise<TopRead> {
+    return readTopAggregate(this.#client, this.#table, this.#now(), beanId, method);
   }
 
   /**

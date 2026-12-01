@@ -41,11 +41,13 @@ export const VOCABULARY_KEYWORDS = [
  * The two documented exceptions to "no free text" and "bearer token on every
  * route". Both are listed here and nowhere else; see README.md, "Exceptions".
  *
- * 1. Response-only free text from Open Food Facts (ADR 0005). A string without
- *    enum, pattern or format is allowed only with `x-free-text-from: <source>`
- *    naming one of FREE_TEXT_SOURCES, `readOnly: true` and a `maxLength` of 1
- *    to FREE_TEXT_MAX_LENGTH, and only where no request body or parameter can
- *    reach it, through any number of `$ref`s.
+ * 1. Response-only free text from Open Food Facts (ADR 0005) and from
+ *    CoffeeDB (ADR 0053 point 3). A string without enum, pattern or format is
+ *    allowed only with `x-free-text-from: <source>` naming one of
+ *    FREE_TEXT_SOURCES, `readOnly: true` and a `maxLength` of 1 to
+ *    FREE_TEXT_MAX_LENGTH, and only where no request body or parameter can
+ *    reach it, through any number of `$ref`s. Both sources follow the same
+ *    rules.
  * 2. The health route (ADR 0007). Exactly the operations in
  *    UNAUTHENTICATED_ROUTES declare `security: []`; they take no parameters
  *    and no body, their path has no other operation, and they return the
@@ -55,16 +57,31 @@ export const VOCABULARY_KEYWORDS = [
  *    `x-health-status: true` holding only HEALTH_STATUS_VALUES.
  */
 export const FREE_TEXT_KEYWORD = 'x-free-text-from';
-export const FREE_TEXT_SOURCES = ['open_food_facts'];
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb'];
 export const FREE_TEXT_MAX_LENGTH = 200;
 /**
- * 3. Request-only free text: the feedback message (ADR 0043, CLAUDE.md
- *    invariant 1). A string without enum, pattern or format is allowed only
- *    with `x-free-text: feedback`, a `maxLength` of FEEDBACK_MAX_LENGTH, and
- *    only in the one field FEEDBACK_FIELD names, which only the request body
- *    of POST /feedback may reach. checkFeedbackText fails if the marker sits
- *    anywhere else, on a second field, or in anything a response (the export
- *    included) reaches. No response returns a message.
+ * Response-only values that are not free text (ADR 0053 point 3): a roaster's
+ * country code is served so the app can show the system's localised region
+ * name, but a request names a roaster country only by its server-generated
+ * `country_id`. A property of the key's name (after snake_case) must be
+ * exactly a `$ref` to the named schema; findRequestFreeText fails if any
+ * request reaches that schema, a property of that name or a parameter of that
+ * name. `readOnly` stays reserved for free text, so the generators are
+ * unchanged; the lint is what keeps the value out of requests.
+ */
+export const RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode' };
+/**
+ * 3. Feedback free text: the feedback message (ADR 0043, CLAUDE.md
+ *    invariant 1), in the request of POST /feedback and, since 0.16.0, in the
+ *    caller's own CSV export only (the `message` column of the `feedback` item
+ *    type, marked on the text/csv media type, CSV_EXPORT.freeText). A string
+ *    without enum, pattern or format is allowed only with `x-free-text:
+ *    feedback`, a `maxLength` of FEEDBACK_MAX_LENGTH, and only in the one field
+ *    FEEDBACK_FIELD names, which only the request body of POST /feedback may
+ *    reach. checkFeedbackText fails if the marker sits anywhere else, on a
+ *    second field, or in anything a response reaches. The one response place
+ *    is the media type object of the export, which names its column; no other
+ *    response, and no schema, returns a message.
  */
 export const FEEDBACK_KEYWORD = 'x-free-text';
 export const FEEDBACK_MARKER = 'feedback';
@@ -109,6 +126,9 @@ export const API_ENUMS = {
   subscription_source: ['apple_transaction'],
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
+  // How a roaster reached a bean (ADR 0053 points 2 and 6): the operator's
+  // confirmed brand link, or the catalogue coffee the bean was created from.
+  roaster_link_source: ['operator', 'catalogue'],
   ranking_status: ['ok', 'not_available'],
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
 };
@@ -496,8 +516,20 @@ export function findRequestFreeText(doc) {
       if (FREE_TEXT_KEYWORD in node) {
         problems.add(`${pointerOf(where)}: free text from ${node[FREE_TEXT_KEYWORD]} is reachable from ${label}; it is allowed in responses only`);
       }
+      if (isMap(node.properties)) {
+        for (const name of Object.keys(node.properties)) {
+          if (Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) {
+            problems.add(`${pointerOf([...where, 'properties', name])}: the response-only field ${name} is reachable from ${label}; requests carry only ids`);
+          }
+        }
+      }
+      if (typeof node.name === 'string' && typeof node.in === 'string' && Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(node.name))) {
+        problems.add(`${pointerOf(where)}: the response-only parameter ${node.name} is reachable from ${label}; requests carry only ids`);
+      }
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
+          const responseOnly = Object.values(RESPONSE_ONLY_FIELDS).find((schema) => child === SCHEMAS_PREFIX + schema);
+          if (responseOnly) problems.add(`${pointerOf(where)}: the response-only schema ${responseOnly} is reachable from ${label}; requests carry only ids`);
           if (seen.has(child)) continue;
           seen.add(child);
           const target = resolveRef(doc, child);
@@ -534,6 +566,30 @@ export function findRequestFreeText(doc) {
 }
 
 /**
+ * Each RESPONSE_ONLY_FIELDS property is exactly a `$ref` to its schema
+ * (a `description` aside), wherever it is defined, so the request check of
+ * findRequestFreeText sees every use. The schema itself must exist.
+ */
+export function checkResponseOnlyFields(doc) {
+  const problems = [];
+  for (const [field, schema] of Object.entries(RESPONSE_ONLY_FIELDS)) {
+    if (!isMap(doc?.components?.schemas?.[schema])) problems.push(`the response-only schema ${schema} of ${field} is missing`);
+  }
+  forEachSchema(doc, (schema, path) => {
+    if (!isMap(schema?.properties)) return;
+    for (const [name, child] of Object.entries(schema.properties)) {
+      if (!Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) continue;
+      const target = RESPONSE_ONLY_FIELDS[toSnakeCase(name)];
+      const extra = isMap(child) ? Object.keys(child).filter((k) => !['$ref', 'description'].includes(k)) : [];
+      if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + target || extra.length > 0) {
+        problems.push(`${pointerOf([...path, 'properties', name])}: ${name} must be exactly a $ref to ${SCHEMAS_PREFIX}${target} (response only)`);
+      }
+    }
+  });
+  return problems;
+}
+
+/**
  * The request-only free text of the feedback message. Fails if
  * - the marker `x-free-text` sits anywhere but FEEDBACK_FIELD, or nowhere
  *   (a second field carrying it, or the field losing it);
@@ -550,6 +606,10 @@ export function checkFeedbackText(doc) {
   const problems = [];
   const field = FEEDBACK_FIELD;
   const expected = `components/schemas/${field.schema}/properties/${field.property}`;
+  // The user's own export is the one response that may carry the marker: on the media type object
+  // of GET /export 200 text/csv, naming one column (checkCsvExport pins which).
+  const exportMarkerAt = ['paths', CSV_EXPORT.route, CSV_EXPORT.method, 'responses', CSV_EXPORT.code, 'content', CSV_MEDIA_TYPE].join('/');
+  const exportMedia = doc?.paths?.[CSV_EXPORT.route]?.[CSV_EXPORT.method]?.responses?.[CSV_EXPORT.code]?.content?.[CSV_MEDIA_TYPE];
 
   // Where the marker sits, in the raw document.
   const marked = [];
@@ -564,18 +624,23 @@ export function checkFeedbackText(doc) {
   };
   scan(doc, []);
   if (!marked.includes(expected)) problems.push(`${FEEDBACK_KEYWORD}: ${expected} does not carry the marker`);
+  if (!marked.includes(exportMarkerAt)) problems.push(`${FEEDBACK_KEYWORD}: ${exportMarkerAt} does not carry the marker`);
   for (const where of marked) {
-    if (where !== expected) problems.push(`${where}: ${FEEDBACK_KEYWORD} is allowed only on ${expected}`);
+    if (where !== expected && where !== exportMarkerAt) problems.push(`${where}: ${FEEDBACK_KEYWORD} is allowed only on ${expected} and on ${exportMarkerAt}`);
   }
+  if (isMap(exportMedia) && exportMedia[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) problems.push(`${exportMarkerAt}: ${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
 
   // What a start node reaches, through $ref.
-  const reaches = (start) => {
+  // `exempt` is true only for the responses of GET /export itself: its marked media type object is the
+  // one node a response may carry. From any other start (another route, a $ref into #/paths/...) it counts.
+  const reaches = (start, exempt = false) => {
     const seen = new Set();
     let found = false;
     const walk = (node) => {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isMap(node)) return;
-      if (FEEDBACK_KEYWORD in node) found = true;
+      // The export's media type object is the one marked place a response may reach.
+      if (FEEDBACK_KEYWORD in node && !(exempt && node === exportMedia)) found = true;
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
           if (seen.has(child)) continue;
@@ -611,7 +676,8 @@ export function checkFeedbackText(doc) {
       const op = item[method];
       if (!isMap(op)) continue;
       const where = `${method.toUpperCase()} ${route}`;
-      if (op.responses !== undefined && reaches(op.responses)) problems.push(`${where}: a response reaches the feedback text; no route returns a message`);
+      const isExportOperation = route === CSV_EXPORT.route && method === CSV_EXPORT.method;
+      if (op.responses !== undefined && reaches(op.responses, isExportOperation)) problems.push(`${where}: a response reaches the feedback text; no route returns a message`);
       if (op.callbacks !== undefined && reaches(op.callbacks)) problems.push(`${where}: callbacks reach the feedback text`);
       if (op.parameters !== undefined && reaches(op.parameters)) problems.push(`${where}: parameters reach the feedback text`);
       const isFeedbackRoute = route === field.route && method === field.method;
@@ -1271,6 +1337,7 @@ export function compileComponentSchemas(doc) {
  */
 export const CSV_COLUMNS_KEYWORD = 'x-csv-columns';
 export const CSV_ITEM_TYPES_KEYWORD = 'x-csv-item-types';
+export const CSV_FREE_TEXT_COLUMN_KEYWORD = 'x-csv-free-text-column';
 export const CSV_ITEM_TYPE_COLUMN = 'item_type';
 export const CSV_EXPORT = {
   method: 'get',
@@ -1283,7 +1350,16 @@ export const CSV_EXPORT = {
     recipe: { schema: 'Recipe' },
     // The user-side PHOTO# item (ADR 0016, backend/README.md); no route returns it as JSON.
     label_photo: { columns: ['photo_id', 'bean_id'] },
+    // The caller's own feedback (ADR 0043, ADR 0017); no route returns it as JSON. Its columns are
+    // the stored fields of POST /feedback (topic and satisfaction are FeedbackRequest's schemas)
+    // and the server timestamp; the app version is not exported.
+    feedback: { columns: ['created_at', 'topic', 'satisfaction', 'message'] },
   },
+  // The one free-text column of the export (ADR 0043): the feedback message of the user's own
+  // export, marked on the text/csv media type with `x-free-text: feedback` and
+  // `x-csv-free-text-column: <column>`. checkFeedbackText and checkCsvExport fail if the marker is
+  // anywhere else, names another column, or the column is filled by another item type.
+  freeText: { itemType: 'feedback', column: 'message' },
   wrappers: ['values', 'parameters', 'rating', 'consent'],
   // Nested objects whose fields take the object's name as a prefix although
   // their keys are not a vocabulary list: the per-bag attribute override
@@ -1374,7 +1450,7 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
     }
     if (!isMap(node)) return;
     for (const [key, child] of Object.entries(node)) {
-      if ([CSV_COLUMNS_KEYWORD, CSV_ITEM_TYPES_KEYWORD].includes(key) && JSON.stringify(path) !== JSON.stringify(expectedPath)) {
+      if ([CSV_COLUMNS_KEYWORD, CSV_ITEM_TYPES_KEYWORD, CSV_FREE_TEXT_COLUMN_KEYWORD].includes(key) && JSON.stringify(path) !== JSON.stringify(expectedPath)) {
         problems.push(`${pointer(path)}: ${key} is only allowed on the ${CSV_MEDIA_TYPE} response of ${exportSpec.method.toUpperCase()} ${exportSpec.route}`);
       }
       walk(child, [...path, key]);
@@ -1406,6 +1482,26 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
   const expectedTypes = Object.keys(exportSpec.itemTypes);
   if (JSON.stringify(itemTypes) !== JSON.stringify(expectedTypes)) {
     problems.push(`${where}: ${CSV_ITEM_TYPES_KEYWORD} must be ${expectedTypes.join(', ')} (CSV_EXPORT in lib/openapi.mjs)`);
+  }
+
+  // The one free-text column: the marker names exactly the feedback message and nothing else.
+  const free = exportSpec.freeText;
+  if (free !== undefined) {
+    if (media[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) problems.push(`${where}: the ${CSV_MEDIA_TYPE} response must carry ${FEEDBACK_KEYWORD}: ${FEEDBACK_MARKER}`);
+    if (media[CSV_FREE_TEXT_COLUMN_KEYWORD] !== free.column) {
+      problems.push(`${where}: ${CSV_FREE_TEXT_COLUMN_KEYWORD} must be ${free.column}, the one free-text column, got ${JSON.stringify(media[CSV_FREE_TEXT_COLUMN_KEYWORD])}`);
+    }
+    if (!columns.includes(free.column)) problems.push(`${where}: the free-text column ${free.column} is not in ${CSV_COLUMNS_KEYWORD}`);
+    const itemColumns = exportSpec.itemTypes[free.itemType]?.columns;
+    if (!Array.isArray(itemColumns) || !itemColumns.includes(free.column)) problems.push(`${where}: item type ${free.itemType} does not have the free-text column ${free.column}`);
+    for (const [type, source] of Object.entries(exportSpec.itemTypes)) {
+      if (type !== free.itemType && (source.columns ?? []).includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
+    }
+    for (const [type, cols] of Object.entries(csvExportColumns(doc, exportSpec).byType)) {
+      if (type !== free.itemType && cols.includes(free.column)) problems.push(`${where}: item type ${type} must not fill the free-text column ${free.column}`);
+    }
+  } else if (media[CSV_FREE_TEXT_COLUMN_KEYWORD] !== undefined) {
+    problems.push(`${where}: ${CSV_FREE_TEXT_COLUMN_KEYWORD} is not allowed here`);
   }
 
   // The description pins the same lists.
@@ -1445,6 +1541,7 @@ export function checkOpenApi(doc, context) {
     ...checkStructure(doc),
     ...lintSchemas(doc),
     ...findRequestFreeText(doc),
+    ...checkResponseOnlyFields(doc),
     ...checkFeedbackText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),

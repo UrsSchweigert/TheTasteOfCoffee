@@ -305,11 +305,11 @@ describe('replaceAggregates', () => {
     const repo = repoOf(table);
     const empty = (await repo.scanForRebuild()).existing;
     const ok = aggItem();
-    await expect(repo.replaceAggregates({ aggregates: [aggItem({ runDay: '2026-11-26' })], rankings: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
-    await expect(repo.replaceAggregates({ aggregates: [ok, ok], rankings: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
-    await expect(repo.replaceAggregates({ aggregates: [aggItem({ over: { notes: { not_a_note: 1 } as never } })], rankings: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
-    await expect(repo.replaceAggregates({ aggregates: [], rankings: [{ facet: { kind: 'all' }, run_day: '2026-11-26', bean_ids: [BEAN] }] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
-    await expect(repo.replaceAggregates({ aggregates: [], rankings: [{ facet: { kind: 'all' }, run_day: RUN_DAY, bean_ids: ['not an id'] }] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repo.replaceAggregates({ aggregates: [aggItem({ runDay: '2026-11-26' })], rankings: [], tops: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repo.replaceAggregates({ aggregates: [ok, ok], rankings: [], tops: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repo.replaceAggregates({ aggregates: [aggItem({ over: { notes: { not_a_note: 1 } as never } })], rankings: [], tops: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repo.replaceAggregates({ aggregates: [], rankings: [{ facet: { kind: 'all' }, run_day: '2026-11-26', bean_ids: [BEAN] }], tops: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repo.replaceAggregates({ aggregates: [], rankings: [{ facet: { kind: 'all' }, run_day: RUN_DAY, bean_ids: ['not an id'] }], tops: [] }, empty, RUN_DAY)).rejects.toThrow(InvalidValuesError);
     expect(table.batchCalls).toBe(0);
   });
 
@@ -327,7 +327,7 @@ describe('replaceAggregates', () => {
       // The new night: every bean fell to 4 raters (must not be served), written in two batches; the second fails.
       table.failBatchOnCall = 2;
       const next = beans.map((bean) => aggItem({ bean, raters: 4 }));
-      await expect(repo.replaceAggregates({ aggregates: next, rankings: [] }, empty, RUN_DAY)).rejects.toThrow('injected batch failure');
+      await expect(repo.replaceAggregates({ aggregates: next, rankings: [], tops: [] }, empty, RUN_DAY)).rejects.toThrow('injected batch failure');
       const reads: AggregateRead['kind'][] = [];
       for (const bean of beans) reads.push((await repo.readAggregate(bean)).kind);
       // First batch (25 items) is new: not enough raters. The rest are still the old items: served.
@@ -340,7 +340,7 @@ describe('replaceAggregates', () => {
       }
       // The next night repairs it.
       table.failBatchOnCall = undefined;
-      await repo.replaceAggregates({ aggregates: next, rankings: [] }, (await repo.scanForRebuild()).existing, RUN_DAY);
+      await repo.replaceAggregates({ aggregates: next, rankings: [], tops: [] }, (await repo.scanForRebuild()).existing, RUN_DAY);
       for (const bean of beans) expect((await repo.readAggregate(bean)).kind).toBe('not_enough_raters');
     });
   });
@@ -598,7 +598,7 @@ describe('the delete guard', () => {
     const table = new FakeTable();
     const key = { pk, sk };
     const existing = new ExistingAggregates(new Map([[keyText(key), { key, body: undefined }]]), new Map());
-    await expect(repoOf(table).replaceAggregates({ aggregates: [], rankings: [] }, existing, RUN_DAY)).rejects.toThrow(InvalidValuesError);
+    await expect(repoOf(table).replaceAggregates({ aggregates: [], rankings: [], tops: [] }, existing, RUN_DAY)).rejects.toThrow(InvalidValuesError);
     expect(table.batchCalls).toBe(0);
   });
 });
