@@ -424,7 +424,8 @@ final class Puller {
             if let local = try store.profile() {
                 if isPending(local) {
                     report.keptPending += 1
-                } else if (try? local.apiProfile()) != server {
+                } else if (try? local.apiProfile())?.input != server.input {
+                    // Locale and consent only: the entitlement is the server's and not stored.
                     local.apply(server)
                     report.updated += 1
                 }

@@ -49,6 +49,8 @@ export const PREFIX = {
   labelPhotoCount: 'BEANPHOTOS#',
   labelPhotoUploads: 'PHOTO_UPLOADS#',
   deletedAccount: 'DELETED#',
+  feedback: 'FEEDBACK#',
+  feedbackDaily: 'FEEDBACK_DAILY#',
 } as const;
 
 export const SORT_KEY = {
@@ -191,6 +193,21 @@ export function labelPhotoCountKey(user: UserId, beanId: string): Key {
 /** `PHOTO_UPLOADS#<YYYY-MM-DD>`: the label photo uploads the caller started that UTC day; TTL `expires_at`. */
 export function labelPhotoUploadCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.labelPhotoUploads}${calendarDate(utcDay, 'upload day')}` };
+}
+
+// ---- feedback (M4-T14; ADR 0043) ----
+// Write-only for users. Only Repository.createFeedback uses these builders now;
+// the admin read (M4-T36) and the user's export (M4-T15) are the only readers
+// to come (a structural test pins both).
+
+/** `FEEDBACK#<feedbackId>`: one feedback message of the caller. TTL `expires_at`. */
+export function feedbackKey(user: UserId, feedbackId: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.feedback}${id(feedbackId, 'feedback id')}` };
+}
+
+/** `FEEDBACK_DAILY#<YYYY-MM-DD>`: the messages the caller sent that UTC day (the rate limit); TTL `expires_at`. */
+export function feedbackDailyKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.feedbackDaily}${calendarDate(utcDay, 'feedback day')}` };
 }
 
 // ---- account deletion (M1-T6; ADR 0017, Addendum) ----

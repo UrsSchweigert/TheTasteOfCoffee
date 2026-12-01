@@ -37,8 +37,8 @@ import {
   shelfEntryKey,
   userPk,
 } from '../../src/repository/index.ts';
-import type { BeanRecord, ListOptions, NewBean, OpenFoodFactsCacheEntry, Page } from '../../src/repository/index.ts';
-import { InvalidValuesError, OPEN_FOOD_FACTS_MISS_TTL_SECONDS, lookupCounterKey, openFoodFactsCacheKey } from '../../src/repository/index.ts';
+import type { BeanRecord, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page } from '../../src/repository/index.ts';
+import { FEEDBACK_RETENTION_MONTHS, InvalidValuesError, OPEN_FOOD_FACTS_MISS_TTL_SECONDS, feedbackDailyKey, feedbackKey, lookupCounterKey, openFoodFactsCacheKey } from '../../src/repository/index.ts';
 import {
   LABEL_PHOTOS_PER_BEAN,
   LabelPhotoCapReachedError,
@@ -94,6 +94,10 @@ export class FakeStore implements ApiStore {
   public readonly beanPhotos = new Map<string, { createdAt: string }>();
   public readonly photoCounts = new Map<string, number>();
   public readonly uploadCounters = new Map<string, number>();
+  /** Feedback items (write-only: no method of the store reads them) by `pk|sk`, with the TTL the repository would set. */
+  public readonly feedbackItems = new Map<string, { topic: string; satisfaction?: number; appVersion: string; message: string; createdAt: string; expiresAt: number }>();
+  /** Feedback counters by `pk|sk` of the daily counter key. */
+  public readonly feedbackCounters = new Map<string, number>();
   /** Photo ids to hand out first, for tests; then fresh ULIDs. */
   public readonly photoIds: string[] = [];
   /** If set, completeLabelPhoto fails with it (a transaction failure after the S3 write). */
@@ -384,6 +388,30 @@ export class FakeStore implements ApiStore {
     return Promise.resolve(true);
   }
 
+  // ---- feedback (M4-T14) ----
+
+  public createFeedback(user: UserId, feedback: NewFeedback, dailyLimit: number): Promise<'stored' | 'limit'> {
+    this.calls.push('createFeedback');
+    return this.#write(user, () => {
+      if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 0) return Promise.reject(new InvalidValuesError('invalid feedback limit'));
+      const counter = keyId(feedbackDailyKey(user, this.now.toISOString().slice(0, 10)));
+      const count = this.feedbackCounters.get(counter) ?? 0;
+      if (count >= dailyLimit) return Promise.resolve('limit' as const);
+      const expires = new Date(this.now.getTime());
+      expires.setUTCMonth(expires.getUTCMonth() + FEEDBACK_RETENTION_MONTHS);
+      this.feedbackCounters.set(counter, count + 1);
+      this.feedbackItems.set(keyId(feedbackKey(user, this.#newId())), {
+        topic: feedback.topic,
+        ...(feedback.satisfaction === undefined ? {} : { satisfaction: feedback.satisfaction }),
+        appVersion: feedback.appVersion,
+        message: feedback.message,
+        createdAt: this.now.toISOString(),
+        expiresAt: Math.floor(expires.getTime() / 1000),
+      });
+      return Promise.resolve('stored' as const);
+    });
+  }
+
   // ---- label photos (M1-T4d) ----
 
   public countLabelPhotoUpload(user: UserId, cap: number): Promise<boolean> {
@@ -579,7 +607,7 @@ export class FakeStore implements ApiStore {
     this.#partitions.delete(pk);
     if (this.profiles.delete(pk)) deleted += 1;
     this.profileMeta.delete(pk);
-    for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters] as Map<string, unknown>[]) {
+    for (const map of [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters] as Map<string, unknown>[]) {
       for (const id of [...map.keys()]) {
         if (id.startsWith(`${pk}|`)) {
           map.delete(id);
@@ -594,7 +622,7 @@ export class FakeStore implements ApiStore {
   public partitionIsEmpty(user: UserId): boolean {
     const pk = userPk(user);
     const p = this.#partitions.get(pk);
-    const inMaps = [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters].some((map) =>
+    const inMaps = [this.lookupCounters, this.pendingPhotos, this.userPhotos, this.photoCounts, this.uploadCounters, this.feedbackItems, this.feedbackCounters].some((map) =>
       [...(map as Map<string, unknown>).keys()].some((id) => id.startsWith(`${pk}|`)),
     );
     return (p === undefined || p.shelf.size + p.brews.size + p.recipes.size === 0) && !this.profiles.has(pk) && !this.profileMeta.has(pk) && !inMaps;

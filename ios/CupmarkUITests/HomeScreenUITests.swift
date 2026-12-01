@@ -149,7 +149,6 @@ final class HomeScreenUITests: XCTestCase {
         let next = app.buttons["home-carousel-next"]
         let previous = app.buttons["home-carousel-previous"]
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10))
-        print("T107 TILES", UITestKit.element("home-carousel-pages", in: app).value as? String ?? "no pages", app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.map { "\($0.label) \($0.frame) hittable=\($0.isHittable)" })
         XCTAssertEqual(tiles.count, 1, "page 1 shows the scan tile and one bag, not the second bag")
         XCTAssertTrue(scan.isHittable)
         let firstLabel = tiles.firstMatch.label
@@ -212,7 +211,6 @@ final class HomeScreenUITests: XCTestCase {
         let app = requireShelf()
         let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "no bag tile")
-        print("T107 TILES", UITestKit.element("home-carousel-pages", in: app).value as? String ?? "no pages", app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.map { "\($0.label) \($0.frame) hittable=\($0.isHittable)" })
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "tapping the bag tile did not open the bag screen")
     }
@@ -453,7 +451,6 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(link.label, "Photo Gallery")
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
         XCTAssertTrue(app.staticTexts["Your Brew Shots"].exists, "the section header")
-        print("T107 TAP", "shelf-photo-gallery", link.frame, "window", app.windows.firstMatch.frame)
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
     }

@@ -949,7 +949,9 @@ final class SyncEngine {
                 let resolved = SyncEngine.resolvedProfile(server: server, localConsent: current.contributeToAggregates)
                 let adopted = try store.write { () throws -> Bool in
                     current.apply(resolved)
-                    if resolved == server {
+                    // Locale and consent only: the server's answer also carries the entitlement
+                    // it computes (ADR 0046), which a client never writes.
+                    if resolved.input == server.input {
                         try store.removeOutboxOperations(for: localID)
                         current.syncState = .synced
                         try store.save()
@@ -984,9 +986,9 @@ final class SyncEngine {
         guard let profile = try store.profile(), profile.localID == localID else {
             return try drop(sequence)
         }
-        let body: API.Profile
+        let body: API.ProfileInput
         do {
-            body = try profile.apiProfile()
+            body = try profile.apiProfile().input
         } catch {
             return try park(sequence, .notSendable, resource: .profile, localID: localID)
         }
@@ -1012,7 +1014,9 @@ final class SyncEngine {
     }
 
     /// The profile after `GET /profile` found one for a profile the server never confirmed
-    /// (ADR 0025 Addendum M2-T29): the server's locale, and consent only if both agree.
+    /// (ADR 0025 Addendum M2-T29): the server's locale, and consent only if both agree. It has
+    /// no entitlement (the server's own, never written by a client), so compare it with the
+    /// server's profile by `input` (locale and consent), never as a whole (M4-T18).
     nonisolated static func resolvedProfile(server: API.Profile, localConsent: Bool) -> API.Profile {
         API.Profile(
             locale: server.locale,
@@ -1093,7 +1097,7 @@ final class SyncEngine {
 
     /// Whether the server may have done the write although this error came back: the
     /// request was lost on the way back (transport), or the server failed while working
-    /// (5xx), or the answer could not be read. 400, 401, 404, 409 and 429 say it did nothing,
+    /// (5xx), or the answer could not be read. 400, 401, 403, 404, 409 and 429 say it did nothing,
     /// and so do the transport failures in `neverSentCodes` (no connection was made).
     nonisolated static let neverSentCodes: Set<URLError.Code> = [
         .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
@@ -1106,7 +1110,8 @@ final class SyncEngine {
             return !SyncEngine.neverSentCodes.contains(code)
         case .server, .serviceUnavailable, .undecodable, .invalidResponse, .unexpectedStatus:
             return true
-        case .badRequest, .unauthorized, .notFound, .conflict, .tooManyRequests, .invalidRequest:
+        case .badRequest, .unauthorized, .entitlementRequired, .notFound, .conflict, .tooManyRequests, .invalidRequest:
+            // A 403 `entitlement_required` is a refusal before the route does anything (ADR 0046).
             return false
         }
     }

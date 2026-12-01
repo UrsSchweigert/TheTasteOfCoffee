@@ -9,10 +9,9 @@
 // POST /beans/{bean_id}/label_photos and
 // POST /label_photos/{photo_id}/complete (task M1-T4d, label-photos.ts),
 // and the profile, export and account deletion: GET and PUT /profile,
-// GET /export (export.ts) and DELETE /account (account.ts) (task M1-T6),
-// and the community numbers of one bean GET /beans/{bean_id}/community (task
-// M4-T11, community.ts: 404, then the entitlement or give-to-get, 403 with no
-// body, then the numbers through readAggregate only).
+// GET /export (export.ts) and DELETE /account (account.ts) (task M1-T6).
+// (M4-T11) the community numbers of one bean GET /beans/{bean_id}/community (community.ts: 404, then the
+// entitlement or give-to-get, 403 with no body, then the numbers through readAggregate only).
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath` against the table. No match is 404 with no
@@ -71,10 +70,12 @@ import type { CatalogueImageStore } from '../images/catalogue-store.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
-import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
-import { getCatalogueImage } from './catalogue-images.ts';
 import { getBeanCommunity } from './community.ts';
 import type { CommunityReader } from './community.ts';
+import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
+import type { FeedbackConfig } from './feedback.ts';
+import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
+import { getCatalogueImage } from './catalogue-images.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
 import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
 import { lookupOpenFoodFacts } from './open-food-facts.ts';
@@ -108,6 +109,8 @@ export interface ApiDependencies {
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
   readonly accountDeletion?: AccountDeletionConfig;
+  /** The daily limit of POST /feedback. Absent: the default (5); present with an undefined limit (a bad setting): the route is 503. */
+  readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
   readonly aggregates?: CommunityReader;
   readonly log?: (entry: LogEntry) => void;
@@ -491,6 +494,26 @@ const communityRoutes: Route[] = [
   },
 ];
 
+/** The feedback message (M4-T14, ADR 0043). Write-only: nothing here returns a message, and nothing logs one. */
+const feedbackRoutes: Route[] = [
+  {
+    method: 'POST',
+    segments: ['', 'feedback'],
+    parameters: {},
+    operation: 'postFeedback',
+    handle: async ({ event, user, deps }) => {
+      const input = noQuery(event) ? parseFeedback(event) : undefined;
+      if (input === undefined) return BAD_REQUEST;
+      const config = deps.feedback ?? { dailyLimit: DEFAULT_FEEDBACK_DAILY_LIMIT };
+      try {
+        return await attempt(() => postFeedback(deps.store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = [
   ...routesOf(shelfResource),
@@ -500,6 +523,7 @@ export const ROUTES: readonly Route[] = [
   ...labelPhotoRoutes,
   ...accountRoutes,
   ...communityRoutes,
+  ...feedbackRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;
