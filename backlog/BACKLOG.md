@@ -1785,6 +1785,89 @@ Planning notes (planned 2026-11-25):
   - The characteristics sit below the bean picker (the layout half of M2-T96). Editing them after the bean exists is NOT part of this task (it needs the contract and store change of M2-T96).
   - Stands alone if it touches the add flow's models or the store; no contract change.
 
+### M2-T96 Bag screen: characteristics below the bean picker, editable while brews exist
+- status: superseded by ADR 0052 and M2-T102 to T104 (the layout half is in M2-T101)
+- owner: ios-engineer
+- depends: none
+- implements: owner feedback of 2026-12-01 (device check of the reference values): "on the package screen, i want the characteristics below the bean picker, not above; i want to be able to edit the bean characteristics even if there are brews".
+- acceptance:
+  - On the bag screen (`ShelfEntryEditorScreen`) the bean characteristics (species, origin, process, roast level, and the reference card) come below the bean picker, not above it.
+  - The characteristics stay editable while brews reference the entry. Only the bean change and the removal stay locked (D14, ADR 0012); the lock reason text says so. First read how the attributes are stored and synced (on the bean or on the entry, which write and outbox operation carries a change, and what the server does with an attribute change on a bean other users also have): if editing them with brews needs a store, sync or contract change, stop and raise it (CLAUDE.md: such a task stands alone and the lead decides).
+  - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; a UI test finds the characteristics after the picker.
+- **Finding (2026-12-01, read-only investigation, nothing implemented): editing the characteristics needs a contract and store change, so this task must stand alone and the lead decides.**
+  - Where they live: on the bean, not on the shelf entry. `StoredBean` holds `pickedAttributeIDs` and `operatorAttributeIDs` (`ios/Cupmark/Store/StoredValues.swift`); the contract's `Bean` has `picked_attributes` and `operator_attributes` (`contracts/openapi.yaml`). A bean is a catalogue entry shared by every user who has the same barcode; the bag (`ShelfEntry`) only points at it by `bean_id`. The bag screen reads them through `ShelfBeanSummary.attributes` and shows them read-only (`beanSection`); the picks can be written only once, when the bean is created (`POST /beans`, sync operation `(.bean, .create)`, or described offline, M2-T25).
+  - Write and outbox operation: none exists for changing them. `SyncEngine` knows only `bean.create`, `bean.lookUp`, `bean.awaitConfirmation` and `bean.awaitDescription`; the contract has `GET /beans/{id}` and `POST /beans`, no `PUT` or `PATCH` on a bean. The only bean change a bag can make is pointing at another bean (`entry.bean = chosen`, `PUT /shelf/{id}` with a new `bean_id`).
+  - What blocks it with brews: the attributes do not. D14 (ADR 0012) locks only the `bean_id` change and the delete while `brewCount` > 0 (`ShelfEntryEditorModel.lockReason`, 409 from the server). Attributes are simply not editable at any time today, with or without brews.
+  - Needed: yes, a contract change and a store and sync change. Options for the lead: (a) a per-user override of the five attributes on the shelf entry (new optional field group on `ShelfEntryInput`, new stored fields, replaced by the existing `PUT /shelf/{id}`; no effect on other users; the aggregator would have to decide whether it reads the bean's or the override, ADR 0012 and M3); (b) a `PUT /beans/{id}/picked_attributes` that changes the shared bean (every user of the barcode sees the change; needs an abuse rule, a conflict rule between users and the operator's values, and a re-aggregation story). Option (a) fits the "my bag" wording and the aggregates; it still needs an ADR. The layout part (characteristics below the bean picker) needs no contract change and can be done first.
+
+### M2-T97 Confirm-a-bag screen: roast level as the swatch slider; more bags get reference values
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- owner: ios-engineer
+- depends: M2-T92
+- implements: owner feedback of 2026-12-01: "in the scan package add bean process, i would have expected the swatch slider; i added a bean and it didn't have reference values".
+- acceptance:
+  - On the confirm-a-bag screen (`OpenFoodFactsConfirmView`) and on the bag screen the roast level is chosen on the five-swatch scale of the reference card (a slider or a row of the five swatches with the vocabulary's labels), not a plain picker; the process picker sits next to it. VoiceOver reads "Roast level, <label>" and adjusts by swipe; "not set" stays possible.
+  - A bag whose species is not set still gets a reference: it shows the arabica reference, labelled "Assumed arabica" (most coffee is arabica; the owner changes the species and the label goes). A bag with another species (liberica, excelsa, blend, other) shows no card and a one-line caption that no reference exists for it. Robusta stays "Standard robusta". The caption of the card says which group it is (species, origin, process).
+  - Tests in `TasteReferenceTests` for the assumed-arabica fallback and the no-reference caption; a UI test on the confirm screen for the slider.
+  - Owner follow-up (2026-12-01, an arabica, light roast bean showed no reference): the reference shows wherever the bean's attributes are shown or edited: the confirm screen, the manual bean entry (live from the picks), the bean detail, the add-bag screen (every mode that has a bean) and the saved bag before any brew exists (the card lists the ranges itself when there are no averages). A unit test: exactly arabica and light with no origin or process matches the species-level group, and the bundled set is non-empty.
+- **Done (2026-12-01, needs a Mac run):** `RoastLevelPicker` (`BeanEntry/PickListViews.swift`) is now a row of the five swatches of the reference scale (colours from the bundled file via `Theme.swatch`, names from the vocabulary) plus a "Not set" button; the chosen swatch has a thick edge, a triangle and the selected trait, its name is written beside the title (not colour alone); each swatch is a button with the level's label (identifiers `roast-swatch-<id>`, `roast-swatch-none`, group `roast-level-picker`); without the reference file it falls back to the plain pick list. Used on the confirm screen and the manual bean entry. For VoiceOver the swatch row is one adjustable element ("Roast level", value the level or "Not set"; up steps from Not set to Light and stops at Dark, down steps back to Not set); the swatches are touch-only buttons; "Not set" is its own button. The species `unknown` counts as not set (assumed arabica); the assumed note names how to set the species only where it can be set (confirm, manual entry); the ranges are read "assumed arabica reference range x to y". Review round: ADR 0050 addendum of 2026-12-01. `TasteReferenceSet.match(for:)` treats no species as arabica (`assumedArabica`: "Assumed arabica" first in the card, with a note, in the card's VoiceOver summary); `unavailableSpecies(for:)` gives the one-line "There are no reference values for <species>" for liberica, excelsa, a blend, other and unknown (`reference-unavailable`); new `TasteReferenceSection` used on the confirm screen, `BeanEntryScreen`, `BeanDetailView` and the add-bag screen; the saved bag lists the ranges itself while there are no averages. 3 new catalogue keys. Tests: `TasteReferenceTests` (assumed arabica, no-reference, bundled set loads, arabica and light species-level match), `ReferenceConfirmUITests` (swatches and Not set), `CoffeeAveragesUITests` (the empty bag now shows the assumed card).
+- Cause of "no reference for my arabica, light roast bean" (found by reading, to be confirmed on the Mac): not the data. `taste.v1.json` is in the Xcode project's Resources phase, is valid (kind, format 1, vocabulary 4, 37 groups, arabica species group n 1307), and a species-only query matches the species level in `bestGroup`. The card was drawn only on the confirm screen and inside the averages section of a saved bag opened with a brew route, so a bag being added, the manual bean entry and the bean detail never drew it.
+- Device check (owner): (1) confirm screen and manual bean entry: tap each roast swatch, the mark and the card move; "Not set" clears; (2) add an arabica light bean by hand: the card appears while picking and on the saved bean; (3) the add-bag screen and a saved bag with no brew: card with range rows; (4) a bag with no species: "Assumed arabica"; a liberica bag: the one-line note; (5) VoiceOver on the swatches and at the largest text size.
+
+### M2-T98 Photo viewer title: bag and bean, then the photo
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- owner: ios-engineer
+- depends: none
+- implements: owner feedback of 2026-12-01: "on the screen that appears when you open a photo the titles shall indicate what bag and what bean followed by the photo".
+- acceptance:
+  - The viewer (`BrewPhotoRoute`) shows a title that names the bag and the bean first, then the photo (for example "Ethiopia Yirgacheffe, Kochere" and below or after it the photo position), from the brew's shelf entry and bean (vocabulary labels and the bean's catalogue name, no free text). A photo whose brew was removed shows what is known. Long names truncate or wrap without clipping at the largest text sizes; VoiceOver reads the title first.
+  - A UI test opens a cup shot from the title screen and checks the title text.
+- **Done (2026-12-01, needs a Mac run):** `BrewPhotoViewerContent` has `title` (the bag's bean as the shelf names it, or "Brew without a bag") and `caption` (method and day); the viewer shows both as its first row (headline, wraps, header trait, identifiers `gallery-viewer-title` and `gallery-viewer-caption`) and the bar title is the bean line. A removed bag gives the plain title. Catalogue key `viewer.title.no_bag`. Tests: two in `BrewPhotoViewerModelTests`, and the title and caption checked in the home-screen photo-tile test of `HomeScreenUITests`.
+- Device check (owner): open a cup shot from the title screen: the first row names the bag and bean, then the method and day; at the largest text size the title wraps and nothing is cut; VoiceOver reads the title first.
+
+### M2-T99 Nearby tiles: equal height
+- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- owner: ios-engineer
+- depends: M2-T89
+- implements: owner feedback of 2026-12-01: "on the title screen make the tiles equally tall (for roasters and locations)".
+- acceptance:
+  - All tiles in the nearby strip have the same height whatever the name length (two-line name and city, one-line name, large Dynamic Type): the height is the tallest tile's, or a fixed height per text size, with text truncated at the largest sizes only after wrapping to two lines. No clipping of the bean icon or the distance.
+  - A unit or UI test with a short and a long name checks both tiles report the same height.
+- **Done (2026-12-01, needs a Mac run):** `NearbyTile` measures its natural height (a preference), `NearbyTiles` takes the tallest and gives every tile of the strip that minimum, so a one-line and a two-line name stand level at any text size; the background photo fills the stretched tile. UI-test mode `-CupmarkUITestNearby uneven` (a short and a long name in each strip); `NearbyUITests.testTilesWithShortAndLongNamesAreEquallyTall`. No new unit test (the rule is layout, not logic).
+- Device check (owner): roaster and coffee shop strips with short and long names, at the default and the largest text size: all tiles in a strip are as tall as the tallest.
+
+### M2-T102 Contract: per-bag attribute override on the shelf entry
+- status: todo
+- owner: contract-keeper
+- depends: none
+- implements: ADR 0052 (the owner's wish of 2026-12-01 to edit bean characteristics even when brews exist). Stands alone: it changes the contract.
+- acceptance:
+  - `ShelfEntryInput` gets the optional property `attribute_overrides` of the existing `BeanAttributes` schema (process, roast level, origin, species, variety: ids only); the description says that absent means no override, a present attribute replaces the bean's value for this bag only, the field never feeds an aggregate, and a PUT must send the current value. `info.version` becomes 0.13.0. No vocabulary change.
+  - The generated app and backend types are regenerated; `contracts/README.md` is updated.
+  - Contract tests: a valid override passes; an unknown key and a free string fail; the lint passes unchanged.
+
+### M2-T103 Backend: store and validate the shelf entry's attribute override
+- status: todo
+- owner: backend-engineer
+- depends: M2-T102
+- implements: ADR 0052. Stands alone: it touches the shelf write path.
+- acceptance:
+  - `POST /shelf` and `PUT /shelf/{id}` validate `attribute_overrides` against the request's vocabulary version (generated zod schema; origin, species and variety need version 2 or later, as for `POST /beans`) and store it in the shelf item; `GET` and the export return it; the user id still comes from the token.
+  - No new resource, route handler beyond the two, table or index (invariant 5).
+  - Tests: round trip; an unknown id and a version-1 request with a version-2 field are 400; another user's entry is 404; a PUT without the field clears the override; the aggregation rebuild gives the same output with and without overrides (they never feed aggregates; invariant 4 untouched). `docs/05-system-design.md` names the field.
+
+### M2-T104 iOS: edit the bag's bean characteristics, brews or not
+- status: todo
+- owner: ios-engineer
+- depends: M2-T102, M2-T103, M2-T101
+- implements: ADR 0052; replaces the model half of M2-T96. Stands alone: it changes the store schema and the sync body. Ends `needs-mac-verification` until a Mac run opens a V6 store.
+- acceptance:
+  - `CupmarkSchemaV7` adds one optional attribute on `StoredShelfEntry` for the override ids, with a lightweight stage V6 to V7; the aliases move. A test opens a V6 store and finds the override `nil`.
+  - The shelf entry's sync body (`PUT` and the create) carries the override from the item's current values; the answer is stored back; an entry with no override sends none. No new outbox operation.
+  - On the bag screen the characteristics (species, origin, process, roast level swatches, variety) are editable below the bean picker with `brewCount` > 0 and without; each shows the value in use, marks an own value, and has "Use the bean's value" to clear it. Only the bean change and the delete stay locked; the lock reason says the characteristics can still be changed. Closed pick lists only, no text.
+  - The reference card and the "Assumed arabica" fallback read the effective attributes: the override, then the operator's, then the picked ones.
+  - Tests: the model allows an attribute edit with `brewCount` > 0 and still refuses the bean change and the delete; the effective-attributes order; the sync body with and without an override; the V6 to V7 migration; a UI test edits the roast level on a bag with a brew and sees the card change. VoiceOver and the largest text size as for M2-T97.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
@@ -2178,16 +2261,17 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: the client method `APIClient.getBeanTopRecipes(_:method:)`, its `Route` entry in `APIClientTests` and the type and decode tests in `APITypesTests` are written (on Linux, not compiled); the `ios` job compiles them first. The response carries no rater count (decided here, see contracts/README.md).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
-- status: todo
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T1
 - implements: ADR 0043; CLAUDE.md invariant 1
 - acceptance:
   - A new vocabulary version v5 is added and locked (v1 to v4 untouched): `feedback_topics` (`wish`, `problem`, `praise`, `other`), `feedback_satisfaction` (1 to 5, optional), `placement_events` (`shown`, `tapped`, `opened_in_store`); labels in en and de; the lists are in the API only as ids; `VocabularyVersion.maximum` is 5 and the backend accepts versions 1 to 5 (the deploy order note of M2-T73a applies: backend before app).
-  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement-events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
+  - `POST /feedback` (authenticated, write-only): body `topic`, optional `satisfaction`, `app_version` (a pattern), and `message` with `maxLength` 1000 and the marker `x-free-text: feedback`. `POST /placement_events` (authenticated or not as ADR 0046 decides; recommendation: authenticated to allow a rate limit, the user id is not stored): a list of at most 20 items of `placement_id` (pattern) and `event` (enum). No response schema returns a message.
   - The API lint (`contracts/bin/lint-openapi.mjs`) accepts a free string only with `x-free-text: feedback` and only in that one request field; it fails if the marked field appears in any response schema, in the export schema of another user's data, or if a second field carries the marker (tests for each).
   - Must keep the `feedback_topics` and `placement_events` ids identical to `contracts/audit/v1/audit.json` (a mirror test exists), or drop them from the audit lists in `audit/v2`.
   - Generated types updated (backend and Swift); `check-no-free-text.sh` still passes (the iOS allowance is T7). Stands alone (contract).
+- note: done on Linux; the Swift (generated files, the two `APIClient` methods and the test samples) first compiles on the macOS run. The route is `/placement_events`, not `/placement-events`: the lint allows only snake_case path segments (like `/label_photos`). Both requests carry the required `vocabulary_version` (every request with vocabulary values does, and the lists exist from v5), so T14 and T16 reject a version below 5 through `conformsToVocabulary`. `feedback_topics` and `placement_events` stay in `audit/v1/audit.json` as a mirror (`checkMirroredLists` plus a vocabulary test). The Xcode project bundles `v5`, and the reference recipe and taste sets are re-stamped `vocabulary_version` 5 (the app tests need them equal to the bundled version). Deploy order (M2-T73a): backend before app. `POST /feedback` answers 204 with no body. Contract 0.13.0 (minor, not breaking).
 
 ### M4-T7 Check script: typed text only in the two named files
 - status: todo
@@ -2302,7 +2386,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T6
 - implements: ADR 0043 (placement counters)
 - acceptance:
-  - `POST /placement-events` adds the counts of a batch to one item per placement id and UTC day with an atomic add (tests: two parallel batches sum correctly); the item holds the placement id, the day and one counter per event id and nothing else: no user id, no device id, no time finer than the day (a test asserts the stored attribute names).
+  - `POST /placement_events` adds the counts of a batch to one item per placement id and UTC day with an atomic add (tests: two parallel batches sum correctly); the item holds the placement id, the day and one counter per event id and nothing else: no user id, no device id, no time finer than the day (a test asserts the stored attribute names).
   - A batch over 20 items, an unknown event id or a malformed placement id is 400; a placement id the operator has not registered is accepted silently with no write (so a client cannot create items); the registry is read from one configuration item (the admin page's placement view, T36, edits it later).
   - A per-user daily cap on events is enforced without storing the user in the counter item (the cap counter is a separate, TTL-limited item keyed by user and day, deleted with the account); tests at the cap.
   - Counter items are deleted after the retention in ADR 0046 (default 24 months) by TTL.

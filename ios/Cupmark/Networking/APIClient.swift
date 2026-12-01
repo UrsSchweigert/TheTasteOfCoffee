@@ -322,6 +322,19 @@ final class APIClient: Sendable {
         return try decode(API.Entitlement.self, from: data)
     }
 
+    /// `POST /feedback`: one feedback message, write-only (ADR 0043). Answers 204 with no body; 429
+    /// when the daily limit is reached. Nothing in the app calls it until the feedback screen
+    /// (M4-T19) exists.
+    func postFeedback(_ request: API.FeedbackRequest) async throws {
+        _ = try await send(.postFeedback, body: encode(request))
+    }
+
+    /// `POST /placement_events`: a batch of at most 20 anonymous placement events (ADR 0043). The
+    /// token is for the server's rate limit only; the counter stores no user. Answers 204.
+    func postPlacementEvents(_ request: API.PlacementEventsRequest) async throws {
+        _ = try await send(.postPlacementEvents, body: encode(request))
+    }
+
     /// `GET /export`: the CSV file, as received.
     func exportData() async throws -> Data {
         try await send(.exportData)

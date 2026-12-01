@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// - Origin and variety are long lists: pushed `IndexedPickList`s with an A to Z index, the
 ///   origins grouped by country (ADR 0011). Species and process are short pushed lists.
-///   Roast level is a segmented control.
+///   Roast level is a row of the five roast swatches (M2-T97).
 /// - Every list offers "Not set" and the vocabulary's own `other` and `unknown` entries where
 ///   the list has them. No roaster list (ADR 0006) and no search field (invariant 1).
 /// - The label photo (M2-T23) follows the picks when the device has a camera
@@ -159,6 +159,8 @@ struct BeanEntryScreen: View {
             }
             .surfaceRow()
             .disabled(!model.isEditable)
+            // The taste reference for the picks so far, following each change (M2-T97).
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true)
 
             LabelPhotoSection(draft: model.labelPhoto, availability: cameraAvailability)
                 .disabled(!model.isEditable)

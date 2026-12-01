@@ -135,23 +135,44 @@ struct NearbyNote: View {
     }
 }
 
+/// The natural height of a tile (its text and padding, before it is made as tall as the tallest), read by
+/// `NearbyTiles` (M2-T99).
+private struct NearbyTileHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// The tiles of a strip, in a horizontal scroll view inside the list row (the row does not take
 /// the vertical scroll: the scroll view is horizontal only).
 struct NearbyTiles: View {
     let places: [NearbyPlace]
     @ScaledMetric(relativeTo: .caption) private var scaledWidth: CGFloat = 150
     @Environment(\.locale) private var locale
+    /// The tallest natural height of the tiles of this strip (M2-T99): every tile is made this tall, so a one-line
+    /// name and a two-line name stand level, at any text size.
+    @State private var tallest: CGFloat = 0
 
     var body: some View {
         let width = min(scaledWidth, 240)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(places) { place in
-                    NearbyTile(place: place, width: width, locale: locale)
+                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
+        }
+        .onPreferenceChange(NearbyTileHeightKey.self) { height in
+            // Runs on the main thread during layout; assumed isolated so the write is immediate.
+            MainActor.assumeIsolated {
+                if abs(tallest - height) > 0.5 {
+                    tallest = height
+                }
+            }
         }
     }
 }
@@ -163,6 +184,8 @@ struct NearbyTile: View {
     let place: NearbyPlace
     let width: CGFloat
     let locale: Locale
+    /// The height of the tallest tile of the strip, 0 until it is measured (M2-T99).
+    var equalHeight: CGFloat = 0
     @ScaledMetric(relativeTo: .footnote) private var beanSide: CGFloat = 28
 
     var body: some View {
@@ -196,7 +219,13 @@ struct NearbyTile: View {
             }
             .frame(width: width, alignment: .leading)
             .padding(10)
-            .frame(minHeight: 44, alignment: .leading)
+            // The natural height is measured here, before the tile is stretched to the tallest one.
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: NearbyTileHeightKey.self, value: proxy.size.height)
+                }
+            }
+            .frame(minHeight: max(44, equalHeight), alignment: .leading)
             .background { NearbyTileBackground(name: place.name) }
             .clipShape(shape)
             .overlay {

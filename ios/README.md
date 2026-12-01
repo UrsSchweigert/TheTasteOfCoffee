@@ -145,7 +145,7 @@ node scripts/generate-ios-api.mjs
   - origin: `IndexedPickList`, grouped by country through `Vocabulary.Origin.country` (`Vocabulary.Origin.groupedByCountry`, ADR 0011): countries sorted by label in A to Z sections, each followed by its regions, indented;
   - variety: `IndexedPickList`, sorted by label in A to Z sections;
   - species and process: short lists (`Picker` with the `navigationLink` style);
-  - roast level: a segmented control with a "Clear" button, a pushed list at accessibility text sizes.
+  - roast level: a row of the five roast swatches of the taste reference (M2-T97) with a "Not set" button; for VoiceOver the row is one adjustable element, "Roast level"; a pushed list when the reference file has no colours.
   The long lists have a tappable A to Z index on the trailing edge instead of a search field: `.searchable` is typed text (invariant 1). `PickListSections` sorts in the label language, ignoring case and diacritics, so "Äthiopien" is under A.
 - There is no roaster list (ADR 0006).
 - The camera stops while the entry covers the scanner: `ScannerViewModel.consume` stops its source when the run is cancelled (the screen's `.task` ends when another screen is pushed), and `ScannerScreen` stops it in `.onDisappear` too. Going back starts a new run with a new source.

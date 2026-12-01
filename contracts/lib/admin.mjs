@@ -51,10 +51,11 @@ export const AUDIT_LISTS = [
 ];
 
 /**
- * Lists the vocabulary will define once the feedback and counter task (M4-T6,
- * vocabulary v5) is published. Until then audit.json holds them; once a
- * published version has a list of the same name, the ids must be equal, so the
- * two cannot drift.
+ * Lists that vocabulary v5 (M4-T6) also defines, in `feedback.json`.
+ * audit.json keeps its own copy, so the admin lint needs no vocabulary
+ * version; `checkMirroredLists` requires the ids and their order to be equal,
+ * so the two cannot drift. A change is a new vocabulary version and
+ * `audit/v2/`.
  */
 export const MIRRORED_VOCABULARY_LISTS = ['feedback_topics', 'placement_events'];
 

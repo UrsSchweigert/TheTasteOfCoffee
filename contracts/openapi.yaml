@@ -2,14 +2,16 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.12.0
+  version: 0.13.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
-    ISO date. The only text is response-only: the product name and brand the
-    server fetched from Open Food Facts, length-limited and marked
-    x-free-text-from (ADR 0005). Open Food Facts images are served from the
+    ISO date. There are two texts. One is response-only: the product name and
+    brand the server fetched from Open Food Facts, length-limited and marked
+    x-free-text-from (ADR 0005). The other is request-only: the feedback
+    message of POST /feedback (ADR 0043), length-limited and marked
+    x-free-text: feedback; no response returns it. Open Food Facts images are served from the
     server's own stored copy (ADR 0011); the app never contacts Open Food
     Facts. Label photos (M1-T4d, ADR 0016) are uploaded straight to S3 with
     a server-generated presigned POST, then stripped of metadata by the API;
@@ -17,7 +19,7 @@ info:
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
     token except GET /health (ADR 0007) and POST /apple/notifications (ADR
-    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) are in; the
+    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
@@ -841,6 +843,64 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /feedback:
+    post:
+      operationId: postFeedback
+      summary: Send one feedback message to the operator. Write-only.
+      description: >-
+        The one route that takes typed text (ADR 0043, CLAUDE.md invariant 1):
+        the message, at most 1,000 characters, marked x-free-text: feedback.
+        It is write-only: no route returns a message to any user, and it is in
+        no aggregate. The server stores it under the caller (the user is the
+        token's subject), with a server timestamp, the topic, the optional
+        satisfaction and the app version; it is length-checked, never logged
+        and never shown to another user. The caller's own CSV export may
+        include it later (M4-T15); the account deletion removes it. 429 when
+        the per-user daily limit is reached. The answer has no body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '204':
+          description: The message is stored. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /placement_events:
+    post:
+      operationId: postPlacementEvents
+      summary: Send a batch of anonymous placement events (shown, tapped, opened in the store).
+      description: >-
+        Counts how often a placed or affiliate entry was shown, tapped or
+        opened in the store (ADR 0043). The route needs the token so the
+        server can rate-limit, but the counter stores no user id, no device id
+        and no time finer than the UTC day. At most 20 items per request; an
+        item is a placement id and an event id, never a count. A placement id
+        the operator has not registered is accepted and ignored. The answer
+        has no body, and no route returns counters to an app user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlacementEventsRequest'
+      responses:
+        '204':
+          description: The batch is accepted. No body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /health:
     get:
       operationId: getHealth
@@ -1190,8 +1250,88 @@ components:
       description: Published vocabulary version the values were picked from. Maximum is the latest published version.
       type: integer
       minimum: 1
-      maximum: 4
+      maximum: 5
       x-vocabulary-version: true
+
+    # ---- Feedback and placement counters (M4-T6, ADR 0043) ----
+
+    FeedbackTopic:
+      description: What a feedback message is about, from vocabulary v5.
+      type: string
+      enum: [wish, problem, praise, other]
+      x-vocabulary: feedback_topics
+
+    FeedbackSatisfaction:
+      description: Optional satisfaction with the app, 1 (lowest) to 5, from vocabulary v5.
+      type: integer
+      minimum: 1
+      maximum: 5
+      x-vocabulary-range: feedback.ranges.feedback_satisfaction
+
+    PlacementEvent:
+      description: What happened to a placement, from vocabulary v5.
+      type: string
+      enum: [shown, tapped, opened_in_store]
+      x-vocabulary: placement_events
+
+    PlacementId:
+      description: A placement id the operator registers (lowercase snake_case).
+      type: string
+      pattern: '^[a-z][a-z0-9_]{2,39}$'
+
+    AppVersion:
+      description: The app version that sent a feedback message, such as 1.2 or 1.2.3.
+      type: string
+      pattern: '^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$'
+
+    FeedbackRequest:
+      description: >-
+        One feedback message. The message is the only free text a client
+        sends (ADR 0043): at most 1,000 characters, trimmed and checked by
+        the server. It is write-only and appears in no response schema.
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, topic, app_version, message]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        topic:
+          $ref: '#/components/schemas/FeedbackTopic'
+        satisfaction:
+          $ref: '#/components/schemas/FeedbackSatisfaction'
+        app_version:
+          $ref: '#/components/schemas/AppVersion'
+        message:
+          description: The text the user typed. Write-only.
+          type: string
+          minLength: 1
+          maxLength: 1000
+          x-free-text: feedback
+
+    PlacementEventItem:
+      type: object
+      additionalProperties: false
+      required: [placement_id, event]
+      properties:
+        placement_id:
+          $ref: '#/components/schemas/PlacementId'
+        event:
+          $ref: '#/components/schemas/PlacementEvent'
+
+    PlacementEventsRequest:
+      description: A batch of at most 20 placement events. No user id and no count.
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, items]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/PlacementEventItem'
 
     HealthStatus:
       description: The fixed body of GET /health, {"status":"ok"} (ADR 0007). Used nowhere else.

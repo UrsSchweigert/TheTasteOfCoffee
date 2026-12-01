@@ -12,6 +12,9 @@ enum UITestNearbyMode: String, CaseIterable, Sendable {
     case roastersOnly = "roasters-only"
     /// Location allowed; one name is in both strips (in another case): it stays once, where it is closer.
     case duplicates
+    /// Location allowed; two roasters, one with a short name and one with a name that wraps to two lines: the
+    /// tiles must be equally tall (M2-T99).
+    case uneven
     /// Location allowed; the searches fail (offline).
     case error
     /// Location refused: the permission tile.
@@ -85,6 +88,18 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         ],
     ], error: nil)
 
+    /// A short name and a long one that wraps (M2-T99).
+    static let uneven = FakeNearbySearch(places: [
+        .roaster: [
+            place(.roaster, "Short Roastery", 1_000, city: "Ulm"),
+            place(.roaster, "A Roastery With A Remarkably Long Name That Wraps Over Two Lines", 2_000),
+        ],
+        .coffeeShop: [
+            place(.coffeeShop, "Brief Cafe", 100, city: "Ulm"),
+            place(.coffeeShop, "A Coffee Shop With A Remarkably Long Name That Wraps Over Two Lines", 200),
+        ],
+    ], error: nil)
+
     /// Only roasters: the coffee shop search finds nothing.
     static let roastersOnly = FakeNearbySearch(places: [
         .roaster: [place(.roaster, "Fixture Roastery A", 1_200)],
@@ -137,6 +152,9 @@ extension NearbyServices {
             authorization = .allowed
         case .duplicates:
             search = .duplicates
+            authorization = .allowed
+        case .uneven:
+            search = .uneven
             authorization = .allowed
         case .error:
             search = FakeNearbySearch(places: [:], error: .failure(.offline))

@@ -28,6 +28,10 @@ struct BrewPhotoViewerContent: Equatable, Sendable {
     let fileURL: URL?
     /// The same label as the photo's cell in the gallery.
     let accessibilityLabel: String
+    /// The bag as the gallery names it, the bean and the purchase date, so two bags of one bean differ, or "Brew without a bag" (M2-T98).
+    let title: String
+    /// The photo after it: the method and the day, "Espresso, 12 Nov 2026".
+    let caption: String
     /// The brew's local id: the link to its rating screen.
     let brewLocalID: UUID
     /// The brew's bag; nil (no link) when the brew has none or the bag was removed.
@@ -145,6 +149,8 @@ final class BrewPhotoViewerModel {
             createdAt: photo.createdAt,
             fileURL: url,
             accessibilityLabel: texts.photoLabel(method: brew.method, bag: brew.shelfEntry, date: photo.createdAt),
+            title: bag.map { entry in texts.bagTitle(of: entry) } ?? L10n.viewerTitleNoBag(bundle: bundle),
+            caption: texts.photoCaption(method: brew.method, date: photo.createdAt),
             brewLocalID: brew.localID,
             shelfEntryID: bag?.localID,
             recipeID: try matchingRecipe(of: brew)?.localID,

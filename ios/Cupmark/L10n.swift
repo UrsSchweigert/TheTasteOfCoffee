@@ -523,6 +523,8 @@ enum L10n {
 
     // Brew photo viewer (M2-T43b)
     static var viewerTitle: LocalizedStringKey { "viewer.title" }
+    /// The viewer's title for a photo whose brew has no bag (or whose bag was removed) (M2-T98).
+    static func viewerTitleNoBag(bundle: Bundle = .main) -> String { String(localized: "viewer.title.no_bag", bundle: bundle) }
     static var viewerDetailsHeader: LocalizedStringKey { "viewer.details.header" }
     static func viewerDetailMethod(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.method", bundle: bundle) }
     static func viewerDetailDose(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.dose", bundle: bundle) }
@@ -584,6 +586,13 @@ enum L10n {
     static func referenceLevelSpeciesProcess(species: String, process: String, count: String) -> String { String(localized: "reference_card.level_sp \(species) \(process) \(count)") }
     /// Species, number of coffees: only the species matched.
     static func referenceLevelSpecies(species: String, count: String) -> String { String(localized: "reference_card.level_s \(species) \(count)") }
+    /// No species is set: the arabica reference is shown, and the card says so (M2-T97).
+    static var referenceAssumedArabica: LocalizedStringKey { "reference_card.assumed_arabica" }
+    static var referenceAssumedHint: LocalizedStringKey { "reference_card.assumed_hint" }
+    /// Only where the species can be set.
+    static var referenceAssumedSetHint: LocalizedStringKey { "reference_card.assumed_set_hint" }
+    /// `%@` is the species' label: no reference exists for it.
+    static func referenceUnavailable(species: String) -> String { String(localized: "reference_card.unavailable \(species)") }
     static var referenceStandardRobusta: LocalizedStringKey { "reference_card.standard_robusta" }
     static var referenceNote: LocalizedStringKey { "reference_card.note" }
     static var referenceLegend: LocalizedStringKey { "reference_card.legend" }
@@ -595,6 +604,8 @@ enum L10n {
     static func referenceTendencySpan(from: String, to: String) -> String { String(localized: "reference_card.tendency_span \(from) \(to)") }
     /// A range beside a criterion: "7.0 to 8.0".
     static func referenceBandRange(low: String, high: String) -> String { String(localized: "reference_band.range \(low) \(high)") }
+    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 7.0 to 8.0".
+    static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
     /// The spoken range of a criterion: "reference range 7.0 to 8.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.

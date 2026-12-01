@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  FEEDBACK_MAX_LENGTH,
   FREE_TEXT_MAX_LENGTH,
   API_ENUMS,
   SIGNED_STRING_SCHEMAS,
@@ -9,6 +10,7 @@ import {
   buildVocabularyContext,
   CSV_EXPORT,
   checkCsvExport,
+  checkFeedbackText,
   checkOpenApi,
   checkStructure,
   csvExportColumns,
@@ -58,9 +60,9 @@ test('openapi.yaml: no field, parameter or path segment names a user', () => {
   assert.deepEqual(findIdentityFields(doc), []);
 });
 
-test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v4)', () => {
-  assert.equal(context.latestPublished, 4);
-  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4]);
+test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v5)', () => {
+  assert.equal(context.latestPublished, 5);
+  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4, 5]);
   assert.deepEqual(checkVocabularyBindings(doc, context), []);
 });
 
@@ -68,7 +70,7 @@ test('openapi.yaml: all checks together, as the CLI runs them', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
 });
 
-test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T3 and M4-T5, all behind the bearer token but GET /health and POST /apple/notifications', () => {
+test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T3, M4-T5 and M4-T6, all behind the bearer token but GET /health and POST /apple/notifications', () => {
   const expected = [
     'GET /barcodes/{barcode}', 'GET /barcodes/{barcode}/open_food_facts',
     'GET /health',
@@ -84,6 +86,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'POST /subscription/transactions', 'POST /apple/notifications',
     'GET /beans/{bean_id}/community', 'GET /rankings',
     'GET /beans/{bean_id}/recipes/top',
+    'POST /feedback', 'POST /placement_events',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -464,7 +467,7 @@ test('schemas reject what the specification forbids', () => {
   rejects('BrewInput', brewWith((b) => { b.note = 'tasty'; }), 'unknown property');
   rejects('BrewInput', brewWith((b) => { b.user_id = 'abc'; }), 'user id in the body');
   rejects('BrewInput', brewWith((b) => { delete b.vocabulary_version; }), 'missing vocabulary version');
-  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 5; }), 'unpublished vocabulary version');
+  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 6; }), 'unpublished vocabulary version');
   rejects('BrewInput', brewWith((b) => { delete b.parameters.method; }), 'method is required');
   rejects('BrewInput', brewWith((b) => { b.parameters.method = 'pour_over'; }), 'unknown method');
   rejects('BrewInput', brewWith((b) => { b.parameters.dose_dg = 49; }), 'dose below 5.0 g');
@@ -702,7 +705,7 @@ test('vocabulary binding fails on wrong ranges, steps, keys, limits and versions
   assertProblem(problems, '#/components/schemas/GrindNormalised: step 0.5 is fractional, so type must be number');
   assertProblem(problems, '#/components/schemas/BrewTimeS: step 1 is whole, so type must be integer');
   assertProblem(problems, 'maxItems 6 differs from vocabulary flavour_notes.max_picks 5');
-  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 4');
+  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 5');
   assertProblem(problems, '#/components/schemas/Intensities: properties acidity, body differ from vocabulary intensity_dimensions');
   assertProblem(problems, '#/components/schemas/WaterG: unknown keyword x-vocabulary-rnage');
 });
@@ -1059,7 +1062,7 @@ test('the signed strings are bounded by pattern and length, and are the only new
   // Every other string of the document that is new in this task is an enum, a date or an id: the
   // free-text lint passes with no new exception, and no string schema other than these two is a JWS.
   assert.deepEqual(lintSchemas(doc), []);
-  const jwsLike = Object.entries(s).filter(([, v]) => typeof v.pattern === 'string' && v.pattern.includes('\\.')).map(([k]) => k);
+  const jwsLike = Object.entries(s).filter(([, v]) => typeof v.pattern === 'string' && v.maxLength !== undefined && v.pattern.includes('\\.')).map(([k]) => k);
   assert.deepEqual(jwsLike.sort(), [...SIGNED_STRING_SCHEMAS].sort());
 });
 
@@ -1147,9 +1150,9 @@ test('raw body check fails: a JPEG or CSV body anywhere a client sends data (req
 
 // ---- Vocabulary v2: published on 2026-11-25 and bound (ADR 0004, 0006, 0011) ----
 
-test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 4', () => {
+test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 5', () => {
   const s = schemas(doc);
-  assert.equal(s.VocabularyVersion.maximum, 4);
+  assert.equal(s.VocabularyVersion.maximum, 5);
   assert.deepEqual(s.BeanAttributes.properties, {
     process: { $ref: '#/components/schemas/Process' },
     roast_level: { $ref: '#/components/schemas/RoastLevel' },
@@ -1174,33 +1177,33 @@ test('v2 bean attributes: the schema accepts v2 ids and rejects anything else', 
   rejects({ vocabulary_version: 2, attributes: { variety: 'robusta' } }, 'robusta is a species, not a variety');
   rejects({ vocabulary_version: 2, attributes: { species: 'canephora' } }, 'not a species id');
   rejects({ vocabulary_version: 2, attributes: { country: 'indonesia' } }, 'the country is derived from the vocabulary, never sent');
-  rejects({ vocabulary_version: 5, attributes: {} }, 'v5 is not published');
+  rejects({ vocabulary_version: 6, attributes: {} }, 'v6 is not published');
   // The schema is the union over versions, so origin with version 1 passes
   // here; the server rejects it, because v1 has no origins (ADR 0004, M1-T5).
   assert.deepEqual(validate('BeanCreate', { vocabulary_version: 1, attributes: { origin: 'kenya' } }), []);
 });
 
 test('once a later version is published, the contract fails until it is bound and allowed', () => {
-  // A made-up v5 that adds a list, published.
-  const v5 = clone(loadVocabulary(4));
-  for (const file of Object.values(v5)) { file.version = 5; file.status = 'published'; }
-  v5.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
-  const versions = [1, 2, 3, 4].map((version) => ({ version, files: loadVocabulary(version) }));
-  const published = buildVocabularyContext([...versions, { version: 5, files: v5 }], context.languages);
-  assert.equal(published.latestPublished, 5);
+  // A made-up v6 that adds a list, published.
+  const v6 = clone(loadVocabulary(5));
+  for (const file of Object.values(v6)) { file.version = 6; file.status = 'published'; }
+  v6.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
+  const versions = [1, 2, 3, 4, 5].map((version) => ({ version, files: loadVocabulary(version) }));
+  const published = buildVocabularyContext([...versions, { version: 6, files: v6 }], context.languages);
+  assert.equal(published.latestPublished, 6);
   const problems = checkVocabularyBindings(doc, published);
   assertProblem(problems, 'vocabulary list altitudes is not used by any schema');
-  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 5');
+  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 6');
   // While it is a draft, its new list cannot be bound.
-  for (const file of Object.values(v5)) file.status = 'draft';
-  const draft = buildVocabularyContext([...versions, { version: 5, files: v5 }], context.languages);
-  assert.equal(draft.latestPublished, 4);
-  assert.deepEqual(draft.draftLists, { altitudes: 5 });
+  for (const file of Object.values(v6)) file.status = 'draft';
+  const draft = buildVocabularyContext([...versions, { version: 6, files: v6 }], context.languages);
+  assert.equal(draft.latestPublished, 5);
+  assert.deepEqual(draft.draftLists, { altitudes: 6 });
   const bound = broken((d) => {
     schemas(d).Altitude = { type: 'string', enum: ['low', 'high'], 'x-vocabulary': 'altitudes' };
     schemas(d).BeanAttributes.properties.altitude = { $ref: '#/components/schemas/Altitude' };
   });
-  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v5; bind it when v5 is published');
+  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v6; bind it when v6 is published');
 });
 
 test('v2 lists must stay bound and in step with the vocabulary', () => {
@@ -1224,7 +1227,7 @@ test('v2 lists must stay bound and in step with the vocabulary', () => {
   assertProblem(drifted, '#/components/schemas/Variety: enum differs from vocabulary varieties; not in vocabulary robusta');
   assertProblem(drifted, '#/components/schemas/Species: enum differs from vocabulary species; order differs');
   const stale = checkVocabularyBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 1; }), context);
-  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 4');
+  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 5');
 });
 
 test('every list of the latest published version is bound, except the documented ones', () => {
@@ -1486,4 +1489,125 @@ test('top recipes: cut_overall and the raw counter names are forbidden in every 
   assertProblem(checkVocabularyBindings(broken((d) => { schemas(d).TopRecipesStatus.enum.reverse(); }), context), 'enum differs from x-api-enum top_recipes_status');
   assertProblem(lintSchemas(broken((d) => { delete schemas(d).RatioRange.properties.low.maximum; })), 'RatioRange');
   assert.deepEqual(lintSchemas(doc), []);
+});
+
+// ---- Request-only free text: the feedback message (M4-T6, ADR 0043) ----
+
+const messageSchema = (d) => schemas(d).FeedbackRequest.properties.message;
+const message = () => ({ $ref: '#/components/schemas/FeedbackRequest' });
+
+test('feedback: the message is the one marked free text, 1,000 characters at most, in the request of POST /feedback', () => {
+  assert.deepEqual(checkFeedbackText(doc), []);
+  assert.deepEqual(lintSchemas(doc), []);
+  assert.equal(FEEDBACK_MAX_LENGTH, 1000);
+  const text = schemas(doc).FeedbackRequest.properties.message;
+  assert.equal(text['x-free-text'], 'feedback');
+  assert.equal(text.type, 'string');
+  assert.equal(text.maxLength, 1000);
+  assert.deepEqual(Object.keys(schemas(doc).FeedbackRequest.properties), ['vocabulary_version', 'topic', 'satisfaction', 'app_version', 'message']);
+  assert.deepEqual(schemas(doc).FeedbackRequest.required, ['vocabulary_version', 'topic', 'app_version', 'message']);
+  // The marker is on exactly one node of the whole document.
+  assert.equal(readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8').match(/^\s+x-free-text: feedback$/gm).length, 1);
+  // No route answers with a body, and nothing returns a message.
+  for (const route of ['/feedback', '/placement_events']) {
+    for (const [status, response] of Object.entries(doc.paths[route].post.responses)) assert.equal(response.content, undefined, `${route} ${status}`);
+    assert.equal(doc.paths[route].post.security, undefined, `${route} needs the token`);
+  }
+});
+
+test('feedback: the schemas accept a message and reject what ADR 0043 forbids', () => {
+  const ok = { vocabulary_version: 5, topic: 'wish', satisfaction: 4, app_version: '1.2.3', message: 'More grinders please' };
+  assert.deepEqual(validate('FeedbackRequest', ok), []);
+  assert.deepEqual(validate('FeedbackRequest', { ...ok, satisfaction: undefined }), []);
+  assert.deepEqual(validate('FeedbackRequest', { ...ok, message: 'x'.repeat(1000) }), []);
+  const rejects = (value, why) => assert.notDeepEqual(validate('FeedbackRequest', value), [], why);
+  rejects({ ...ok, message: 'x'.repeat(1001) }, 'over 1,000 characters');
+  rejects({ ...ok, message: '' }, 'empty message');
+  rejects({ ...ok, message: undefined }, 'message is required');
+  rejects({ ...ok, topic: 'rant' }, 'topic is an id');
+  rejects({ ...ok, satisfaction: 0 }, 'satisfaction from 1');
+  rejects({ ...ok, satisfaction: 6 }, 'satisfaction to 5');
+  rejects({ ...ok, satisfaction: 2.5 }, 'whole steps');
+  rejects({ ...ok, app_version: '1.2.3.4' }, 'app version pattern');
+  rejects({ ...ok, app_version: 'beta' }, 'app version pattern');
+  rejects({ ...ok, user_id: 'abc' }, 'no user id in the body');
+  rejects({ ...ok, email: 'a@b.c' }, 'no second text field');
+  rejects({ ...ok, vocabulary_version: 6 }, 'unpublished vocabulary version');
+});
+
+test('placement events: at most 20 items of a placement id and an event id, no user id, no count', () => {
+  const item = { placement_id: 'roaster_one', event: 'shown' };
+  const ok = { vocabulary_version: 5, items: [item] };
+  assert.deepEqual(validate('PlacementEventsRequest', ok), []);
+  assert.deepEqual(validate('PlacementEventsRequest', { ...ok, items: Array.from({ length: 20 }, () => item) }), []);
+  const rejects = (value, why) => assert.notDeepEqual(validate('PlacementEventsRequest', value), [], why);
+  rejects({ ...ok, items: Array.from({ length: 21 }, () => item) }, '21 items');
+  rejects({ ...ok, items: [] }, 'no items');
+  rejects({ ...ok, items: [{ ...item, event: 'clicked' }] }, 'unknown event id');
+  rejects({ ...ok, items: [{ ...item, placement_id: 'Roaster One' }] }, 'placement id pattern');
+  rejects({ ...ok, items: [{ ...item, count: 5 }] }, 'no count');
+  rejects({ ...ok, user_id: 'abc' }, 'no user id');
+});
+
+test('feedback lint fails: a free string without the marker, a wrong marker value or limit, the marker on a non-string', () => {
+  assertProblem(lintSchemas(broken((d) => { delete messageSchema(d)['x-free-text']; })), 'string without enum, pattern or format');
+  assertProblem(lintSchemas(broken((d) => { messageSchema(d)['x-free-text'] = 'note'; })), 'x-free-text must be feedback');
+  assertProblem(lintSchemas(broken((d) => { messageSchema(d).maxLength = 5000; })), 'feedback text needs maxLength 1000');
+  assertProblem(lintSchemas(broken((d) => { delete messageSchema(d).maxLength; })), 'feedback text needs maxLength 1000');
+  assertProblem(lintSchemas(broken((d) => { messageSchema(d).pattern = '^[a-z]{1,1000}$'; })), 'only for a string without enum, pattern');
+  assertProblem(lintSchemas(broken((d) => { messageSchema(d).readOnly = true; })), 'readOnly is only used on response-only free text');
+  assertProblem(lintSchemas(broken((d) => { messageSchema(d)['x-free-text-from'] = 'open_food_facts'; messageSchema(d).readOnly = true; })), 'only for a string without enum, pattern');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).FeedbackSatisfaction['x-free-text'] = 'feedback'; })), 'x-free-text is only allowed on a string');
+  // The marker on any other string is a defect, and the string stays free text.
+  const elsewhere = lintSchemas(broken((d) => { schemas(d).FeedbackRequest.properties.subject = { type: 'string', maxLength: 1000, 'x-free-text': 'feedback' }; }));
+  assertProblem(elsewhere, 'x-free-text is only allowed on #/components/schemas/FeedbackRequest/properties/message');
+  assertProblem(elsewhere, 'string without enum, pattern or format');
+  // Any other free string stays a defect.
+  assertProblem(lintSchemas(broken((d) => { schemas(d).FeedbackRequest.properties.subject = { type: 'string', maxLength: 100 }; })), 'string without enum, pattern or format');
+});
+
+test('feedback lint fails: the marked field in a response schema', () => {
+  // Directly in a response body.
+  assertProblem(checkFeedbackText(broken((d) => {
+    d.paths['/feedback'].post.responses['204'] = { description: 'x', content: { 'application/json': { schema: message() } } };
+  })), 'POST /feedback 204: a feedback response has no body');
+  assertProblem(checkFeedbackText(broken((d) => {
+    d.paths['/profile'].get.responses['200'].content['application/json'].schema = message();
+  })), 'GET /profile: a response reaches the feedback text');
+  // Through a property of a schema a response uses, however deep.
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).Profile.properties.last_message = message(); })), 'GET /profile: a response reaches the feedback text');
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).Entitlement.properties.feedback = message(); })), 'a response reaches the feedback text');
+  // Through a shared response.
+  assertProblem(checkFeedbackText(broken((d) => {
+    d.components.responses.Echo = { description: 'x', content: { 'application/json': { schema: message() } } };
+  })), 'components.responses.Echo: a response reaches the feedback text');
+});
+
+test('feedback lint fails: the marked field in the export schema, which is every column of the CSV of the caller', () => {
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).ProfileInput.properties.message = message(); })), 'the export schema ProfileInput (profile) reaches the feedback text');
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).Brew.properties.feedback = message(); })), 'the export schema Brew (brew) reaches the feedback text');
+});
+
+test('feedback lint fails: a second field carries the marker', () => {
+  const second = { type: 'string', maxLength: 1000, 'x-free-text': 'feedback' };
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).FeedbackRequest.properties.subject = clone(second); })), 'components/schemas/FeedbackRequest/properties/subject: x-free-text is allowed only on');
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).ProfileInput.properties.note = clone(second); })), 'components/schemas/ProfileInput/properties/note: x-free-text is allowed only on');
+  // Another request body that holds the marker is a second place that takes the text.
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).PlacementEventsRequest.properties.note = clone(second); })), 'x-free-text is allowed only on');
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).PlacementEventsRequest.properties.note = message(); })), 'POST /placement_events: the request body reaches the feedback text; only POST /feedback takes it');
+  assertProblem(checkFeedbackText(broken((d) => { schemas(d).ShelfEntryInput.properties.note = message(); })), 'the request body reaches the feedback text');
+  // The marker also fails in a query parameter and elsewhere in the document.
+  assertProblem(checkFeedbackText(broken((d) => { d.components.parameters.Free = { name: 'q', in: 'query', schema: clone(second) }; })), 'x-free-text is allowed only on');
+  // Moved to another schema, or dropped, the one field is missing its marker.
+  assertProblem(checkFeedbackText(broken((d) => { delete messageSchema(d)['x-free-text']; })), 'does not carry the marker');
+});
+
+test('feedback lint fails: POST /feedback missing or taking another body', () => {
+  assertProblem(checkFeedbackText(broken((d) => { delete d.paths['/feedback']; })), 'POST /feedback is missing');
+  assertProblem(checkFeedbackText(broken((d) => { d.paths['/feedback'].post.requestBody.content['application/json'].schema = { $ref: '#/components/schemas/ProfileInput' }; })), 'the request body must be FeedbackRequest');
+});
+
+test('feedback lint: the whole lint (checkOpenApi) fails on each of these', () => {
+  assertProblem(checkOpenApi(broken((d) => { schemas(d).Profile.properties.last_message = message(); }), context), 'reaches the feedback text');
+  assertProblem(checkOpenApi(broken((d) => { delete messageSchema(d)['x-free-text']; }), context), 'string without enum, pattern or format');
 });

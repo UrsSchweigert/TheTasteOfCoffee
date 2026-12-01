@@ -194,6 +194,9 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertEqual(empty.label, "Rate a brew to see your averages here")
         XCTAssertFalse(element("coffee-averages-count", in: app).exists, "no count without rated brews")
         XCTAssertFalse(element("coffee-average-row", in: app).exists, "no rows, and no zeros, without rated brews")
-        XCTAssertFalse(element("reference-card", in: app).exists, "a bag without a species has no reference card")
+        // M2-T97: a bag without a species gets the arabica reference, and the card says it is assumed.
+        let card = element("reference-card", in: app)
+        XCTAssertTrue(scrollToMiddle(card, in: app), "a bag without a species shows the assumed arabica card")
+        XCTAssertTrue(card.label.contains("Assumed arabica"), "the card says the species is assumed: \(card.label)")
     }
 }

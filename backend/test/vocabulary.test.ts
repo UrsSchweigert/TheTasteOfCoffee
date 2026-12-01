@@ -12,7 +12,7 @@ import {
   parseOpenApi,
 } from '../scripts/codegen/paths.ts';
 import { VocabularyGenerationError, generateVocabularySource, readVocabularyDir } from '../scripts/codegen/vocabulary.ts';
-import { BeanCreateSchema, BrewInputSchema } from '../src/generated/contract.ts';
+import { BeanCreateSchema, BrewInputSchema, FeedbackRequestSchema, PlacementEventsRequestSchema } from '../src/generated/contract.ts';
 import { publishedVocabularies, vocabularyBindings } from '../src/generated/vocabulary.ts';
 import { conformsToVocabulary, publishedVocabulary } from '../src/vocabulary/check.ts';
 import type { PublishedVocabulary } from '../src/vocabulary/types.ts';
@@ -31,8 +31,8 @@ describe('src/generated/vocabulary.ts', () => {
     expect(committed === generateVocabularyFromContract(), 'run `npm run generate` and commit the result').toBe(true);
   });
 
-  it('holds v1 to v4, the published versions', () => {
-    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4']);
+  it('holds v1 to v5, the published versions', () => {
+    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5']);
     const lists = publishedVocabularies[1]?.lists ?? {};
     expect(lists.methods).toEqual(ids(v1('brew').methods));
     expect(lists.milk_types).toEqual(ids(v1('brew').milk_types));
@@ -58,6 +58,30 @@ describe('src/generated/vocabulary.ts', () => {
     // v1 and v2 share every other list.
     for (const namespace of Object.keys(publishedVocabularies[1]?.lists ?? {})) {
       expect(lists[namespace], namespace).toEqual(publishedVocabularies[1]?.lists[namespace]);
+    }
+  });
+
+  it('carries the v5 feedback lists and the satisfaction range, and v1 to v4 carry none (M4-T6)', () => {
+    const feedback = vocabularyFile(5, 'feedback') as { feedback_topics: unknown; placement_events: unknown };
+    expect(publishedVocabularies[5]?.lists.feedback_topics).toEqual(ids(feedback.feedback_topics));
+    expect(publishedVocabularies[5]?.lists.placement_events).toEqual(ids(feedback.placement_events));
+    expect(publishedVocabularies[5]?.ranges['feedback.ranges.feedback_satisfaction@1']).toEqual({ minimum: 1, maximum: 5, multipleOf: 1 });
+    for (const version of [1, 2, 3, 4]) {
+      expect(publishedVocabularies[version]?.lists, `v${String(version)}`).not.toHaveProperty('feedback_topics');
+      expect(publishedVocabularies[version]?.lists, `v${String(version)}`).not.toHaveProperty('placement_events');
+      expect(publishedVocabularies[version]?.ranges, `v${String(version)}`).not.toHaveProperty('feedback.ranges.feedback_satisfaction@1');
+    }
+  });
+
+  it('checks a feedback request and a placement batch against the version they name: only v5 has the lists', () => {
+    const feedback = { vocabulary_version: 5, topic: 'wish', satisfaction: 5, app_version: '1.0', message: 'Hello' };
+    const batch = { vocabulary_version: 5, items: [{ placement_id: 'roaster_one', event: 'shown' }] };
+    expect(conformsToVocabulary('FeedbackRequest', FeedbackRequestSchema.parse(feedback), 5)).toBe(true);
+    expect(conformsToVocabulary('FeedbackRequest', FeedbackRequestSchema.parse({ ...feedback, satisfaction: undefined }), 5)).toBe(true);
+    expect(conformsToVocabulary('PlacementEventsRequest', PlacementEventsRequestSchema.parse(batch), 5)).toBe(true);
+    for (const version of [1, 2, 3, 4]) {
+      expect(conformsToVocabulary('FeedbackRequest', FeedbackRequestSchema.parse({ ...feedback, vocabulary_version: version }), version), `feedback v${String(version)}`).toBe(false);
+      expect(conformsToVocabulary('PlacementEventsRequest', PlacementEventsRequestSchema.parse({ ...batch, vocabulary_version: version }), version), `batch v${String(version)}`).toBe(false);
     }
   });
 
@@ -111,11 +135,11 @@ describe('conformsToVocabulary', () => {
   });
 
   it('rejects an unpublished or unknown version', () => {
-    expect(publishedVocabulary(4)).toBeDefined();
-    expect(publishedVocabulary(5)).toBeUndefined();
+    expect(publishedVocabulary(5)).toBeDefined();
+    expect(publishedVocabulary(6)).toBeUndefined();
     expect(publishedVocabulary(0)).toBeUndefined();
     expect(publishedVocabulary(1.5)).toBeUndefined();
-    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 5 }, 5)).toBe(false);
+    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 6 }, 6)).toBe(false);
     expect(conformsToVocabulary('NoSuchSchema', brew, 1)).toBe(false);
   });
 
@@ -204,18 +228,18 @@ describe('the vocabulary generator', () => {
   });
 
   it('leaves out a draft version, and refuses one that is half published', () => {
-    // A draft v5, copied from v4 as contracts/README.md "Publishing a version" says.
+    // A draft v6, copied from v5 as contracts/README.md "Publishing a version" says.
     const root = copy();
-    cpSync(join(root, 'v4'), join(root, 'v5'), { recursive: true });
-    for (const name of ['bean', 'brew', 'criteria', 'flavour_notes', 'shelf']) {
-      const file = join(root, 'v5', `${name}.json`);
-      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 4', '"version": 5').replace('"status": "published"', '"status": "draft"'));
+    cpSync(join(root, 'v5'), join(root, 'v6'), { recursive: true });
+    for (const name of ['bean', 'brew', 'criteria', 'feedback', 'flavour_notes', 'shelf']) {
+      const file = join(root, 'v6', `${name}.json`);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 5', '"version": 6').replace('"status": "published"', '"status": "draft"'));
     }
     const source = generateVocabularySource(contract, readVocabularyDir(root));
-    expect(source).toContain('"4"');
-    expect(source).not.toContain('"5"');
+    expect(source).toContain('"5"');
+    expect(source).not.toContain('"6"');
     expect(source).toBe(generateVocabularyFromContract());
-    const file = join(root, 'v5', 'bean.json');
+    const file = join(root, 'v6', 'bean.json');
     writeFileSync(file, readFileSync(file, 'utf8').replace('"status": "draft"', '"status": "published"'));
     expect(() => generateVocabularySource(contract, readVocabularyDir(root))).toThrow(/some files are published/);
   });

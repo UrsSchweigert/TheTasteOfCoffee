@@ -1,7 +1,7 @@
 {
   "kind": "reference_taste",
   "format_version": 1,
-  "vocabulary_version": 4,
+  "vocabulary_version": 5,
   "generated_from": {
     "source_id": "cqi_cupping_2018_01",
     "collected": "2018-01"

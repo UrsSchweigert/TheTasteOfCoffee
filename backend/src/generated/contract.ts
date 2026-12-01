@@ -19,8 +19,44 @@ export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 export const TimestampSchema = z.string().refine(isDateTime, { error: 'Invalid date-time' });
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(4);
+export const VocabularyVersionSchema = z.int().min(1).max(5);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
+
+export const FeedbackTopicSchema = z.enum(['wish', 'problem', 'praise', 'other']);
+export type FeedbackTopic = z.infer<typeof FeedbackTopicSchema>;
+
+export const FeedbackSatisfactionSchema = z.int().min(1).max(5);
+export type FeedbackSatisfaction = z.infer<typeof FeedbackSatisfactionSchema>;
+
+export const PlacementEventSchema = z.enum(['shown', 'tapped', 'opened_in_store']);
+export type PlacementEvent = z.infer<typeof PlacementEventSchema>;
+
+export const PlacementIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{2,39}$', 'u'));
+export type PlacementId = z.infer<typeof PlacementIdSchema>;
+
+export const AppVersionSchema = z.string().regex(new RegExp('^[0-9]{1,3}(\\.[0-9]{1,3}){0,2}$', 'u'));
+export type AppVersion = z.infer<typeof AppVersionSchema>;
+
+export const FeedbackRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  topic: FeedbackTopicSchema,
+  satisfaction: FeedbackSatisfactionSchema.optional(),
+  app_version: AppVersionSchema,
+  message: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 1000, { error: 'Too long' }),
+});
+export type FeedbackRequest = z.infer<typeof FeedbackRequestSchema>;
+
+export const PlacementEventItemSchema = z.strictObject({
+  placement_id: PlacementIdSchema,
+  event: PlacementEventSchema,
+});
+export type PlacementEventItem = z.infer<typeof PlacementEventItemSchema>;
+
+export const PlacementEventsRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  items: z.array(PlacementEventItemSchema).min(1).max(20),
+});
+export type PlacementEventsRequest = z.infer<typeof PlacementEventsRequestSchema>;
 
 export const HealthStatusSchema = z.strictObject({
   status: z.enum(['ok']),
@@ -694,6 +730,14 @@ export const componentSchemas = {
   CalendarDate: CalendarDateSchema,
   Timestamp: TimestampSchema,
   VocabularyVersion: VocabularyVersionSchema,
+  FeedbackTopic: FeedbackTopicSchema,
+  FeedbackSatisfaction: FeedbackSatisfactionSchema,
+  PlacementEvent: PlacementEventSchema,
+  PlacementId: PlacementIdSchema,
+  AppVersion: AppVersionSchema,
+  FeedbackRequest: FeedbackRequestSchema,
+  PlacementEventItem: PlacementEventItemSchema,
+  PlacementEventsRequest: PlacementEventsRequestSchema,
   HealthStatus: HealthStatusSchema,
   Locale: LocaleSchema,
   Method: MethodSchema,

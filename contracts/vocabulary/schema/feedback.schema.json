@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "feedback.schema.json",
+  "title": "Feedback and placement counter vocabulary, from version 5: topics, the optional satisfaction scale, counter events",
+  "type": "object",
+  "required": ["version", "status", "feedback_topics", "ranges", "placement_events"],
+  "properties": {
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "status": { "$ref": "common.schema.json#/$defs/status" },
+    "feedback_topics": { "$ref": "common.schema.json#/$defs/id_list" },
+    "ranges": {
+      "type": "object",
+      "required": ["feedback_satisfaction"],
+      "properties": {
+        "feedback_satisfaction": { "$ref": "common.schema.json#/$defs/range" }
+      },
+      "additionalProperties": false
+    },
+    "placement_events": { "$ref": "common.schema.json#/$defs/id_list" }
+  },
+  "additionalProperties": false
+}

@@ -98,7 +98,7 @@ test('no raw text leaks into the output: only ids, numbers and fixed constants',
   const text = JSON.stringify(dataset);
   for (const leak of ['Finca', 'Secreta', 'LOT-777', 'Washed', 'Colombia', 'Arabica']) assert.ok(!text.includes(leak), leak);
   assert.equal(dataset.kind, 'reference_taste');
-  assert.equal(dataset.vocabulary_version, 4);
+  assert.equal(dataset.vocabulary_version, 5);
   assert.doesNotMatch(text, /"(min|max|minimum_score|maximum_score|rater|raters|rating|ratings)"/);
 });
 
@@ -107,10 +107,10 @@ test('no raw text leaks into the output: only ids, numbers and fixed constants',
 const committed = JSON.parse(readFileSync(join(root, 'contracts', 'reference', 'taste.v1.json'), 'utf8'));
 const ID = /^[a-z][a-z0-9_]*$/;
 
-test('the committed set is on vocabulary v4 with its blocks', () => {
+test('the committed set is on vocabulary v5 with its blocks', () => {
   assert.equal(committed.kind, 'reference_taste');
   assert.equal(committed.format_version, 1);
-  assert.equal(committed.vocabulary_version, 4);
+  assert.equal(committed.vocabulary_version, 5);
   assert.deepEqual(Object.keys(committed.generated_from).sort(), ['collected', 'source_id']);
   assert.match(committed.generated_from.collected, /^\d{4}-\d{2}$/);
   assert.ok(Array.isArray(committed.limits) && committed.limits.length >= 4);
