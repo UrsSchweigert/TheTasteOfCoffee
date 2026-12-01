@@ -21,8 +21,11 @@ final class FeedbackModel {
         case sending
         /// 204. The text and the picks are cleared.
         case sent
-        /// 429: the daily limit. `retryAfterSeconds` is the optional `Retry-After` header.
-        case dailyLimit(retryAfterSeconds: Int?)
+        /// 429 of the route with a usable `Retry-After` (whole seconds): the daily limit.
+        case dailyLimit(retryAfterSeconds: Int)
+        /// A 429 that is not known to be the daily limit (no usable `Retry-After`, a throttle, or
+        /// the token refresh): a neutral "try again later".
+        case tryLater
         /// No connection (a transport failure): refused with a retry message, nothing queued.
         case offline
         /// 400: the route did not accept the message.
@@ -107,7 +110,7 @@ final class FeedbackModel {
                 topic = FeedbackModel.defaultTopic
                 status = .sent
             case .dailyLimit(let seconds):
-                status = .dailyLimit(retryAfterSeconds: seconds)
+                status = seconds.map { Status.dailyLimit(retryAfterSeconds: $0) } ?? .tryLater
             }
         } catch is CancellationError {
             status = .editing
@@ -121,7 +124,7 @@ final class FeedbackModel {
         switch status {
         case .editing, .sending:
             break
-        case .sent, .dailyLimit, .offline, .rejected, .signInRequired, .failed:
+        case .sent, .dailyLimit, .tryLater, .offline, .rejected, .signInRequired, .failed:
             status = .editing
         }
     }
@@ -136,7 +139,7 @@ final class FeedbackModel {
         case .unauthorized?:
             return .signInRequired
         case .tooManyRequests?:
-            return .dailyLimit(retryAfterSeconds: nil)
+            return .tryLater
         default:
             return .failed
         }

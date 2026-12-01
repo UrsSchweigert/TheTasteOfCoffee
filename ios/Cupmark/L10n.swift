@@ -722,6 +722,7 @@ enum L10n {
     static var feedbackSent: LocalizedStringKey { "feedback.sent" }
     static var feedbackLimit: LocalizedStringKey { "feedback.limit" }
     static func feedbackLimitRetry(_ duration: String) -> String { String(localized: "feedback.limit.retry \(duration)") }
+    static var feedbackTryLater: LocalizedStringKey { "feedback.try_later" }
     static var feedbackOffline: LocalizedStringKey { "feedback.offline" }
     static var feedbackFailed: LocalizedStringKey { "feedback.failed" }
     static var feedbackRejected: LocalizedStringKey { "feedback.rejected" }

@@ -47,6 +47,9 @@ final class FeedbackTests: XCTestCase {
 
     func testTheMessageIsTrimmedAsTheServerTrims() {
         XCTAssertEqual(FeedbackRules.prepared("  \n\t hello \r\n "), "hello")
+        // JavaScript's trim() removes the byte order mark too.
+        XCTAssertEqual(FeedbackRules.prepared("\u{FEFF} hello\u{FEFF}"), "hello")
+        XCTAssertFalse(FeedbackRules.canSend("\u{FEFF}"))
         XCTAssertEqual(FeedbackRules.prepared("\t\r\n  "), "")
     }
 
@@ -182,9 +185,10 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(model.message, "A wish")
         XCTAssertTrue(model.canSend, "the user may try again")
 
+        // A 429 without a usable Retry-After is not shown as the daily limit.
         sender.setOutcome { .dailyLimit(retryAfterSeconds: nil) }
         await model.send()
-        XCTAssertEqual(model.status, .dailyLimit(retryAfterSeconds: nil))
+        XCTAssertEqual(model.status, .tryLater)
     }
 
     func testAnOfflineSendIsRefusedAndKeepsTheTextInMemoryOnly() async {
@@ -207,7 +211,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertEqual(FeedbackModel.status(for: APIError.transport(.cancelled)), .editing)
         XCTAssertEqual(FeedbackModel.status(for: APIError.badRequest), .rejected)
         XCTAssertEqual(FeedbackModel.status(for: APIError.unauthorized), .signInRequired)
-        XCTAssertEqual(FeedbackModel.status(for: APIError.tooManyRequests), .dailyLimit(retryAfterSeconds: nil))
+        XCTAssertEqual(FeedbackModel.status(for: APIError.tooManyRequests), .tryLater, "a throttle or the token refresh is neutral")
         XCTAssertEqual(FeedbackModel.status(for: APIError.serviceUnavailable), .failed)
         XCTAssertEqual(FeedbackModel.status(for: APIError.server(status: 500)), .failed)
         XCTAssertEqual(FeedbackModel.status(for: APIError.unexpectedStatus(418)), .failed)

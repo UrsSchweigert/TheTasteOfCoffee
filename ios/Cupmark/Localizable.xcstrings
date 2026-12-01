@@ -11222,13 +11222,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nachricht geht nur an den Entwickler, nie an andere Personen."
+            "value" : "Deine Nachricht geht nur an den Betreiber von Cupmark, nie an andere Personen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message goes to the developer only, never to other people."
+            "value" : "Your message goes to the operator of Cupmark only, never to other people."
           }
         }
       }
@@ -11535,6 +11535,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Please try again in about %@."
+          }
+        }
+      }
+    },
+    "feedback.try_later" : {
+      "comment" : "Shown when feedback could not be sent for a reason that is not known to be the daily limit (a throttle, or no Retry-After).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht konnte gerade nicht gesendet werden. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your message could not be sent right now. Please try again later."
           }
         }
       }

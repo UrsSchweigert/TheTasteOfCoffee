@@ -14,7 +14,7 @@ enum FeedbackRules {
     /// - characters the route refuses (other control characters, the line and paragraph
     ///   separators, the bidirectional embedding, override and isolate controls, noncharacters)
     ///   are dropped;
-    /// - leading and trailing white space and newlines are removed, as the server trims.
+    /// - leading and trailing white space, newlines and U+FEFF are removed, as the server trims.
     static func prepared(_ text: String) -> String {
         var result = String.UnicodeScalarView()
         var previousWasCarriageReturn = false
@@ -36,7 +36,10 @@ enum FeedbackRules {
                 }
             }
         }
-        return String(result).trimmingCharacters(in: .whitespacesAndNewlines)
+        // The server's JavaScript trim() also removes U+FEFF, which `.whitespacesAndNewlines` lacks.
+        var trimSet = CharacterSet.whitespacesAndNewlines
+        trimSet.insert("\u{FEFF}")
+        return String(result).trimmingCharacters(in: trimSet)
     }
 
     /// The number of code points of the message as it is sent (`prepared`).

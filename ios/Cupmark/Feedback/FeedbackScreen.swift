@@ -103,6 +103,17 @@ struct FeedbackScreen: View {
     }
 
     private var topicPicker: some View {
+        LabeledContent {
+            topicMenu
+        } label: {
+            // The menu below carries the label for VoiceOver, so it is not read twice.
+            Text(L10n.feedbackTopicLabel)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private var topicMenu: some View {
         Picker(selection: $model.topic) {
             ForEach(Vocabulary.FeedbackTopic.allCases) { topic in
                 Text(verbatim: VocabularyLabels.label(for: topic, in: vocabulary, language: language))
@@ -111,26 +122,39 @@ struct FeedbackScreen: View {
         } label: {
             Text(L10n.feedbackTopicLabel)
         }
+        .labelsHidden()
         .pickerStyle(.menu)
-        .frame(minHeight: 44)
         .disabled(model.isSending)
+        .accessibilityLabel(Text(L10n.feedbackTopicLabel))
         .accessibilityIdentifier("feedback-topic")
     }
 
     private var satisfactionPicker: some View {
+        LabeledContent {
+            satisfactionMenu
+        } label: {
+            // The menu below carries the label for VoiceOver, so it is not read twice.
+            Text(L10n.feedbackSatisfactionLabel)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private var satisfactionMenu: some View {
         Picker(selection: $model.satisfaction) {
             Text(L10n.feedbackSatisfactionNone)
-                .tag(API.FeedbackSatisfaction?.none)
+                .tag(nil as API.FeedbackSatisfaction?)
             ForEach(FeedbackModel.satisfactionValues, id: \.self) { value in
                 Text(verbatim: satisfactionText(value))
-                    .tag(API.FeedbackSatisfaction?.some(value))
+                    .tag(value as API.FeedbackSatisfaction?)
             }
         } label: {
             Text(L10n.feedbackSatisfactionLabel)
         }
+        .labelsHidden()
         .pickerStyle(.menu)
-        .frame(minHeight: 44)
         .disabled(model.isSending)
+        .accessibilityLabel(Text(L10n.feedbackSatisfactionLabel))
         .accessibilityIdentifier("feedback-satisfaction")
     }
 
@@ -206,17 +230,23 @@ struct FeedbackScreen: View {
             errorLabel {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.feedbackLimit)
-                    if let seconds {
-                        Text(L10n.feedbackLimitRetry(waitText(seconds)))
-                    }
+                    Text(L10n.feedbackLimitRetry(waitText(seconds)))
                 }
             }
+        case .tryLater:
+            errorLabel { Text(L10n.feedbackTryLater) }
         case .offline:
             errorLabel { Text(L10n.feedbackOffline) }
         case .rejected:
             errorLabel { Text(L10n.feedbackRejected) }
         case .signInRequired:
-            errorLabel { Text(L10n.feedbackSignInRequired) }
+            errorLabel {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.feedbackSignInRequired)
+                    // Signs out like the scan flow's sign-in message; the typed text is lost with the screen.
+                    SignInAgainButton()
+                }
+            }
         case .failed:
             errorLabel { Text(L10n.feedbackFailed) }
         }
@@ -232,7 +262,8 @@ struct FeedbackScreen: View {
         .font(.footnote)
         .foregroundStyle(Theme.errorText)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        // `contain`, not `combine`: the sign-in message holds a button of its own.
+        .accessibilityElement(children: .contain)
         .accessibilityFocused($statusFocused)
         .accessibilityIdentifier("feedback-status")
     }
