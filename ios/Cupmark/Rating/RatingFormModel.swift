@@ -68,7 +68,9 @@ final class RatingFormModel {
     /// cannot be changed.
     private(set) var isReadOnly = false
 
-    /// The community's means by criterion (M4 sets them; nothing does yet, no server call).
+    /// The server id of the brew's bean, for the community read (M4-T23); nil while the bean has none yet.
+    private(set) var beanServerID: String?
+    /// The community's means by criterion (M4-T23: `RatingScreen` sets them from the server's answer, for the session only).
     private(set) var communityValues: [Vocabulary.Criterion: CommunityValue] = [:]
     /// The user's other rated brews of this shelf entry (M2-T48).
     private(set) var otherBrews = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
@@ -92,6 +94,7 @@ final class RatingFormModel {
         let brew = try? store.brew(localID: localID)
         if let brew, brew.syncState != .pendingDelete {
             bean = ShelfBeanSummary(brew.shelfEntry?.bean)
+            beanServerID = brew.shelfEntry?.bean?.serverID
             method = brew.method
             brewedAt = brew.brewedAt
             let stored = brew.rating
@@ -261,8 +264,8 @@ final class RatingFormModel {
         return SliderMarkers(own: own, community: community)
     }
 
-    /// Sets the community's values (M4). The slider then shows a second marker for each,
-    /// once its score is set.
+    /// Sets the community's values (M4-T23, from `CommunityState.values`, never stored). The slider then
+    /// shows a second marker for each, once its score is set.
     func setCommunityValues(_ values: [Vocabulary.Criterion: CommunityValue]) {
         communityValues = values
     }
@@ -346,6 +349,7 @@ final class RatingFormModel {
             return
         }
         bean = ShelfBeanSummary(brew.shelfEntry?.bean)
+        beanServerID = brew.shelfEntry?.bean?.serverID
         method = brew.method
         brewedAt = brew.brewedAt
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: brewLocalID, store: store)

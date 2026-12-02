@@ -33,6 +33,10 @@ struct ShelfEntryEditorScreen: View {
     /// "Choose a different bean" on a stored bag without brews (M2-T110): the shelf removes this bag once the
     /// replacement is saved, and opens the scan flow. Nil where the screen has no shelf behind it.
     private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
+    /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
+    @State private var community = CommunityModel()
+    @Environment(\.communityLoader) private var communityLoader
+    @Environment(\.entitlementProvider) private var entitlementProvider
 
     init(
         store: AccountStore,
@@ -124,7 +128,8 @@ struct ShelfEntryEditorScreen: View {
             }
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
-                CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup)
+                // The rows carry the bean's community numbers when the server gave them (M4-T23).
+                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, community: community.state, expansion: $averagesGroup)
             } else if model.hasBean {
                 // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
@@ -206,6 +211,28 @@ struct ShelfEntryEditorScreen: View {
             // A pull or the engine may have added a brew or set a flag meanwhile.
             model.refresh()
         }
+        // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
+        // hidden while offline or on a failed read. Again when the entitlement changes (a purchase).
+        .task(id: communityReadKey) {
+            await loadCommunity()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
+            Task {
+                await loadCommunity()
+            }
+        }
+    }
+
+    /// The bean the community read is for; nil for a bag being added (no averages there, T24 shows the bean).
+    private var communityReadKey: String? {
+        brewRoute == nil ? nil : model.beanServerID
+    }
+
+    private func loadCommunity() async {
+        guard communityReadKey != nil else {
+            return
+        }
+        await community.load(bean: model.beanServerID, loader: communityLoader, provider: entitlementProvider)
     }
 
     // MARK: - Sections
