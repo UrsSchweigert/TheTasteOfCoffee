@@ -35,7 +35,7 @@ enum PurchaseOutcome: Equatable, Sendable {
 }
 
 /// What a restore ended in, for the paywall and the settings row (M4-T22).
-enum RestoreOutcome: Equatable, Sendable {
+enum SubscriptionRestoreOutcome: Equatable, Sendable {
     /// The API accepted a restored transaction: the server's entitlement after the last one.
     case restored(Entitlement)
     /// The App Store has no current subscription for this Apple ID.
@@ -93,7 +93,7 @@ protocol SubscriptionStore: AnyObject {
     /// Buys a plan.
     func purchase(_ product: StoreProduct) async -> PurchaseOutcome
     /// Restore Purchases: `AppStore.sync()`, then sends what the account is entitled to.
-    func restore() async -> RestoreOutcome
+    func restore() async -> SubscriptionRestoreOutcome
     /// Binds the store to the signed-in account's sink, nil when no one is signed in. Driven by
     /// the account's lifetime (`CupmarkApp`), never by a screen appearing: the same account again
     /// changes nothing; a new account cancels the running pass and starts one for it (the post
@@ -332,7 +332,7 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         }
     }
 
-    func restore() async -> RestoreOutcome {
+    func restore() async -> SubscriptionRestoreOutcome {
         do {
             try await service.sync()
         } catch StoreKitServiceError.userCancelled {
