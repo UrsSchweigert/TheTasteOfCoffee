@@ -235,8 +235,11 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
             case .found(let transaction):
                 pass.add(await send(transaction))
             case .absent:
-                // A complete read of the history lacks it: there is nothing left to send.
-                removeOwed(id)
+                // A complete read of the history lacks it: there is nothing left to send. Not when
+                // the pass was cancelled meanwhile: the answer may come from a read cut short.
+                if !Task.isCancelled {
+                    removeOwed(id)
+                }
             case .unknown:
                 // The history was not read to its end: keep it for the next pass.
                 break

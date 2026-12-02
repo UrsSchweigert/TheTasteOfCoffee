@@ -17,6 +17,7 @@ final class FakeStoreKitService: StoreKitService, @unchecked Sendable {
     private var history: [UInt64: Stored] = [:]
     private var finishedIDs: [UInt64] = []
     private var historyUnreadable = false
+    private var lookupHook: (@Sendable () async -> Void)?
     private var continuations: [AsyncStream<StoreTransaction>.Continuation] = []
 
     /// A transaction as the fake keeps it.
@@ -138,12 +139,23 @@ final class FakeStoreKitService: StoreKitService, @unchecked Sendable {
     }
 
     func transaction(id: UInt64) async -> StoreTransactionLookup {
-        let (known, unreadable) = lock.withLock { (history[id] != nil, historyUnreadable) }
+        // The answer is taken first, then the hook runs: like a read that finished its loop just as
+        // its task was cancelled.
+        let (known, unreadable, hook) = lock.withLock { (history[id] != nil, historyUnreadable, lookupHook) }
+        if let hook {
+            await hook()
+        }
         if unreadable {
             // Like a read of `Transaction.all` cut short by the time limit.
             return .unknown
         }
         return known ? .found(transaction(for: id)) : .absent
+    }
+
+    /// Runs inside each look-up by id, after its answer is taken (to switch accounts while a pass
+    /// reads).
+    func setLookupHook(_ hook: (@Sendable () async -> Void)?) {
+        lock.withLock { lookupHook = hook }
     }
 
     /// Reads of the history are cut short (`unknown`) while true.

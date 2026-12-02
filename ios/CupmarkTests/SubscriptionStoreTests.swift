@@ -329,6 +329,42 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(api.posted, [])
     }
 
+    func testAPassCancelledByANewBindKeepsAnOwedIDTheHistoryLacks() async throws {
+        // A cancelled read may end early and look like "absent": the cancelled pass must not drop it.
+        let service = FakeStoreKitService()
+        service.add(id: 28, unfinished: false, current: false)
+        let failing = FakeSubscriptionAPI(failing: true)
+        let first = launch(service)
+        await first.attach(failing.sink)
+        try await waitForListener(service)
+        service.yield(service.add(id: 28, revoked: true, unfinished: false, current: false))
+        try await waitUntil { first.owedIDs() == [28] }
+        first.detach()
+        first.stopListening()
+        service.forget(28)
+
+        let apiA = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountA)
+        let apiB = FakeSubscriptionAPI(account: FakeSubscriptionAPI.accountB)
+        let second = launch(service)
+        // While A's pass looks the id up (and gets "absent"), B is bound, which cancels A's pass.
+        // B's own reads are cut short, so only A's cancelled pass could drop the id.
+        service.setLookupHook { @MainActor in
+            service.setLookupHook(nil)
+            service.setHistoryUnreadable(true)
+            second.bind(apiB.sink)
+        }
+        await second.attach(apiA.sink)
+        await second.attach(apiB.sink)
+
+        XCTAssertEqual(second.owedIDs(), [28], "a cancelled pass keeps it")
+
+        // A pass that is not cancelled and reads the whole history drops it.
+        second.detach()
+        service.setHistoryUnreadable(false)
+        await second.attach(apiA.sink)
+        XCTAssertEqual(second.owedIDs(), [])
+    }
+
     func testAnUnverifiedUpdateIsIgnored() async throws {
         let service = FakeStoreKitService()
         let api = FakeSubscriptionAPI()

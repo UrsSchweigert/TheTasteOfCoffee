@@ -150,8 +150,9 @@ actor LiveStoreKitService: StoreKitService {
         for await result in Transaction.all where result.unsafePayloadValue.id == id {
             return .found(StoreTransaction(result))
         }
-        // The loop ran to the end of the history: StoreKit does not have it.
-        return .absent
+        // A loop left because the task was cancelled (a new bind cancels the pass) did not see
+        // the end of the history: nothing is known. Otherwise StoreKit does not have it.
+        return Task.isCancelled ? .unknown : .absent
     }
 
     nonisolated func updates() -> AsyncStream<StoreTransaction> {
