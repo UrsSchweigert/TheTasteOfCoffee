@@ -585,8 +585,9 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
   // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.
   assert.match(ui.run, /-maximum-test-execution-time-allowance 300\b/);
-  // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6 of 16; UI 7 + about 22 of 34).
-  assert.equal(unit['timeout-minutes'], 16);
+  // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6, plus the
+  // prime's warm-up read of at most about 3.5 (issue 270), of 20; UI 7 + about 22 of 34).
+  assert.equal(unit['timeout-minutes'], 20);
   assert.equal(ui['timeout-minutes'], 34);
   // M2-T69: the simulator is pinned to the newest iOS 18.x of the image, not `latest`.
   assert.equal(ci.jobs.ios.env.SIMULATOR_DESTINATION, 'platform=iOS Simulator,name=iPhone 16,OS=18.6');
@@ -599,10 +600,10 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  // 2 + 2 + 4 + 12 + 15 + 16 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // 2 + 2 + 4 + 12 + 15 + 20 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
   // takes about half of this; the room is for one watchdog retry in each test step.
-  assert.equal(budget, 88);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 88);
+  assert.equal(budget, 92);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 92);
   // M2-T75: the simulator list is bounded with one retry, the pinned simulator is booted and awaited
   // (own step, own timeout) after the build and before the first test step, and both test steps run
   // the diagnostics inside the watchdog, before it kills anything.
