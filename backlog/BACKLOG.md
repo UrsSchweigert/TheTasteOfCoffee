@@ -2586,7 +2586,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the `ios` job.
 
 ### M4-T27 iOS: feedback screen
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M4-T7, M4-T14
 - implements: ADR 0043; CLAUDE.md invariant 1 (first exception)

@@ -11197,6 +11197,438 @@
         }
       }
     },
+    "settings.feedback.row" : {
+      "comment" : "Row in Settings that opens the feedback screen (ADR 0043).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send Feedback"
+          }
+        }
+      }
+    },
+    "settings.feedback.footer" : {
+      "comment" : "Footer of the feedback row in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht geht nur an den Betreiber von Cupmark, nie an andere Personen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your message goes to the operator of Cupmark only, never to other people."
+          }
+        }
+      }
+    },
+    "feedback.title" : {
+      "comment" : "Title of the feedback screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedback"
+          }
+        }
+      }
+    },
+    "feedback.notice" : {
+      "comment" : "Notice above the feedback text (ADR 0043). Spoken by the developer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibe keine persönlichen Daten, die ich nicht lesen soll."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not write personal data you do not want me to read."
+          }
+        }
+      }
+    },
+    "feedback.operator_reads" : {
+      "comment" : "Statement on the feedback screen that the operator reads the message (ADR 0043).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Betreiber von Cupmark liest deine Nachricht. Sie wird mit deinem Konto gespeichert und anderen Personen nie angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The operator of Cupmark reads your message. It is stored with your account and is never shown to other people."
+          }
+        }
+      }
+    },
+    "feedback.topic.label" : {
+      "comment" : "Label of the topic picker on the feedback screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thema"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topic"
+          }
+        }
+      }
+    },
+    "feedback.satisfaction.label" : {
+      "comment" : "Label of the optional satisfaction picker on the feedback screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie zufrieden bist du? (optional)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How satisfied are you? (optional)"
+          }
+        }
+      }
+    },
+    "feedback.satisfaction.none" : {
+      "comment" : "The satisfaction picker's choice for no answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angegeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        }
+      }
+    },
+    "feedback.message.label" : {
+      "comment" : "VoiceOver label of the feedback text field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your message"
+          }
+        }
+      }
+    },
+    "feedback.counter %@ %@" : {
+      "comment" : "Visible character counter; %1$@ characters used, %2$@ the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "feedback.counter.label" : {
+      "comment" : "VoiceOver label of the character counter.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Characters"
+          }
+        }
+      }
+    },
+    "feedback.counter.spoken %@ %@" : {
+      "comment" : "VoiceOver value of the character counter; %1$@ used, %2$@ the limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ characters"
+          }
+        }
+      }
+    },
+    "feedback.too_long %@" : {
+      "comment" : "Shown under the counter when the text is over the limit; %@ is by how many characters. Worded so that one and many read the same (no plural form).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um %@ über dem Limit. Kürze deine Nachricht, um sie zu senden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over the limit by %@. Shorten your message to send it."
+          }
+        }
+      }
+    },
+    "feedback.keyboard_done" : {
+      "comment" : "Button on the keyboard bar that closes the keyboard on the feedback screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "feedback.send" : {
+      "comment" : "Button that sends the feedback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        }
+      }
+    },
+    "feedback.sending" : {
+      "comment" : "Shown on the send button while the message is on its way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        }
+      }
+    },
+    "feedback.sent" : {
+      "comment" : "Shown after the feedback was accepted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke. Deine Nachricht wurde gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank you. Your message was sent."
+          }
+        }
+      }
+    },
+    "feedback.limit" : {
+      "comment" : "Shown when the server answered 429 for the feedback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast das Limit für heute erreicht. Deine Nachricht wurde nicht gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have reached today's limit for feedback. Your message was not sent."
+          }
+        }
+      }
+    },
+    "feedback.limit.retry %@" : {
+      "comment" : "Second sentence of the daily-limit message; %@ is a duration such as 5 hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte versuche es in etwa %@ erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please try again in about %@."
+          }
+        }
+      }
+    },
+    "feedback.try_later" : {
+      "comment" : "Shown when feedback could not be sent for a reason that is not known to be the daily limit (a throttle, or no Retry-After).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht konnte gerade nicht gesendet werden. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your message could not be sent right now. Please try again later."
+          }
+        }
+      }
+    },
+    "feedback.offline" : {
+      "comment" : "Shown when the feedback could not be sent for lack of a connection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline, deshalb wurde nichts gesendet. Die Nachricht wird nicht gespeichert. Verbinde dich und tippe erneut auf Senden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are offline, so nothing was sent. The message is not saved. Connect and tap Send again."
+          }
+        }
+      }
+    },
+    "feedback.failed" : {
+      "comment" : "Shown when the feedback failed for any other reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Nachricht konnte nicht gesendet werden. Bitte versuche es später erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your message could not be sent. Please try again later."
+          }
+        }
+      }
+    },
+    "feedback.rejected" : {
+      "comment" : "Shown when the server refused the feedback with 400.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachricht wurde nicht angenommen. Entferne ungewöhnliche Zeichen und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The message was not accepted. Remove unusual characters and try again."
+          }
+        }
+      }
+    },
+    "feedback.sign_in_required" : {
+      "comment" : "Shown when the feedback was refused with 401.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte melde dich erneut an, um Feedback zu senden. Deine Nachricht wird nicht aufbewahrt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please sign in again to send feedback. Your message is not kept."
+          }
+        }
+      }
+    },
     "place.sheet.title" : {
       "comment" : "Title of the sheet of a nearby place.",
       "extractionState" : "manual",

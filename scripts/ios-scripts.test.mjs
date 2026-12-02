@@ -2635,6 +2635,7 @@ const SCREEN_STRUCTS = {
   'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
   'BrewPhoto/BrewPhotoViewerScreen.swift': ['BrewPhotoViewerScreen'],
   'Export/ExportScreen.swift': ['ExportScreen'],
+  'Feedback/FeedbackScreen.swift': ['FeedbackScreen'],
   'Lookup/BeanDetailView.swift': ['BeanDetailView'],
   'Lookup/LookupScreen.swift': ['LookupScreen'],
   'Lookup/OpenFoodFactsViews.swift': ['OpenFoodFactsConfirmView'],
