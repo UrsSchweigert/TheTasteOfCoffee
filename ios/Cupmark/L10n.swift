@@ -703,6 +703,30 @@ enum L10n {
     static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
     static var settingsNotesHeader: LocalizedStringKey { "settings.notes.header" }
     static var settingsNotesFooter: LocalizedStringKey { "settings.notes.footer" }
+    static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }
+    static var settingsFeedbackFooter: LocalizedStringKey { "settings.feedback.footer" }
+    static var feedbackTitle: LocalizedStringKey { "feedback.title" }
+    static var feedbackNotice: LocalizedStringKey { "feedback.notice" }
+    static var feedbackOperatorReads: LocalizedStringKey { "feedback.operator_reads" }
+    static var feedbackTopicLabel: LocalizedStringKey { "feedback.topic.label" }
+    static var feedbackSatisfactionLabel: LocalizedStringKey { "feedback.satisfaction.label" }
+    static var feedbackSatisfactionNone: LocalizedStringKey { "feedback.satisfaction.none" }
+    static var feedbackMessageLabel: LocalizedStringKey { "feedback.message.label" }
+    static func feedbackCounter(_ count: String, _ limit: String) -> String { String(localized: "feedback.counter \(count) \(limit)") }
+    static var feedbackCounterLabel: LocalizedStringKey { "feedback.counter.label" }
+    static func feedbackCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "feedback.counter.spoken \(count) \(limit)") }
+    static func feedbackTooLong(_ over: String) -> String { String(localized: "feedback.too_long \(over)") }
+    static var feedbackKeyboardDone: LocalizedStringKey { "feedback.keyboard_done" }
+    static var feedbackSend: LocalizedStringKey { "feedback.send" }
+    static var feedbackSending: LocalizedStringKey { "feedback.sending" }
+    static var feedbackSent: LocalizedStringKey { "feedback.sent" }
+    static var feedbackLimit: LocalizedStringKey { "feedback.limit" }
+    static func feedbackLimitRetry(_ duration: String) -> String { String(localized: "feedback.limit.retry \(duration)") }
+    static var feedbackTryLater: LocalizedStringKey { "feedback.try_later" }
+    static var feedbackOffline: LocalizedStringKey { "feedback.offline" }
+    static var feedbackFailed: LocalizedStringKey { "feedback.failed" }
+    static var feedbackRejected: LocalizedStringKey { "feedback.rejected" }
+    static var feedbackSignInRequired: LocalizedStringKey { "feedback.sign_in_required" }
     static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
     static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
     static var placeClose: LocalizedStringKey { "place.close" }

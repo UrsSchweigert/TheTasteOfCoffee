@@ -11,6 +11,8 @@ import Foundation
 ///   `GET /barcodes/<barcode>/open_food_facts` answers a product, so the lookup shows the confirm screen.
 /// - With `UITestFixtures.beanCreatedArgument` or the Open Food Facts hit (M2-T101), `POST /beans` answers 201 with the
 ///   catalogue bean, so a described or confirmed bean is created.
+/// - `POST /feedback` answers 204 (M4-T27); with `UITestFixtures.feedbackLimitArgument` it answers 429 with
+///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -33,6 +35,18 @@ enum UITestAPI {
         )
     }
 
+    /// The `Retry-After` seconds of the daily-limit answer of `POST /feedback`.
+    static let feedbackRetryAfterSeconds = 7_200
+
+    /// The headers of an answer: JSON, and `Retry-After` on the daily-limit answer of `POST /feedback`.
+    static func headers(method: String, path: String, status: Int) -> [String: String] {
+        var headers = ["Content-Type": "application/json"]
+        if method == "POST", path == "/feedback", status == 429 {
+            headers["Retry-After"] = String(feedbackRetryAfterSeconds)
+        }
+        return headers
+    }
+
     /// The status and body for a request.
     static func answer(method: String, path: String) -> (status: Int, body: Data) {
         if method == "GET", ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
@@ -49,6 +63,12 @@ enum UITestAPI {
             || ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument),
            let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
             return (201, body)
+        }
+        if method == "POST", path == "/feedback" {
+            if ProcessInfo.processInfo.arguments.contains(UITestFixtures.feedbackLimitArgument) {
+                return (429, Data())
+            }
+            return (204, Data())
         }
         if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
            let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
@@ -82,12 +102,14 @@ final class UITestStubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        let answer = UITestAPI.answer(method: request.httpMethod ?? "GET", path: url.path(percentEncoded: true))
+        let method = request.httpMethod ?? "GET"
+        let path = url.path(percentEncoded: true)
+        let answer = UITestAPI.answer(method: method, path: path)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
             httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
+            headerFields: UITestAPI.headers(method: method, path: path, status: answer.status)
         ) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return

@@ -30,6 +30,10 @@ enum UITestFixtures {
     /// the one-flow UI tests that describe a bean and for the Open Food Facts hit; without it the stub says 503.
     static let beanCreatedArgument = "-CupmarkUITestBeanCreated"
 
+    /// Launch argument (M4-T27): the stub answers `POST /feedback` with the daily limit (429 and a `Retry-After`)
+    /// instead of 204, so the limit message is on the screen.
+    static let feedbackLimitArgument = "-CupmarkUITestFeedbackLimit"
+
     static let catalogueBeanID = "01JD00000000000000000000B1"
     static let describedBeanID = "01JD00000000000000000000B2"
     static let shelfEntryID = "01JD00000000000000000000S1"
