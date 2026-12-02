@@ -212,7 +212,16 @@ final class CommunityNumbersTests: XCTestCase {
     }
 
     func testSigningOutDropsTheLoaderAndItsSessionCache() throws {
-        let client = try XCTUnwrap(UITestAPI.makeClient())
+        struct NoTokens: TokenProvider {
+            func currentAccessToken() async throws -> String { "token" }
+            func refresh() async throws {}
+        }
+        let client = APIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://api.cupmark.test")),
+            tokenProvider: NoTokens(),
+            session: URLSession(configuration: .ephemeral),
+            imageCache: nil
+        )
         let cache = CommunityLoaderCache()
         let account = AccountID(subject: "community-test")
         let first = cache.loader(for: account, client: client)
