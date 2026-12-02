@@ -1,7 +1,7 @@
-# UI tests that a pull request skips (M2-T74). The `ios` job in .github/workflows/ci.yml
-# passes one `-skip-testing:CupmarkUITests/<entry>` per line when the event is a
-# pull_request. A push to main runs the full suite, so a failure there is a regression
-# to fix at once.
+# UI tests that the lighter suite skips (M2-T74). Since ADR 0056 the UI tests run on the
+# Mac only: scripts/local-check.sh passes one `-skip-testing:CupmarkUITests/<entry>` per
+# line for `--ui`; `--ui-full` skips none. CI no longer runs them. Run `--ui-full` when a
+# change touches a test listed here or shared UI-test support.
 #
 # Why: these are the slowest UI tests (about 500 s of the 1090 s), and the unit tests
 # already cover the numbers and the rules; the UI tests only show the screen wiring.
