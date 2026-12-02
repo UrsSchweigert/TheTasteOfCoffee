@@ -595,7 +595,11 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
     assert.match(step.run, /-test-timeouts-enabled YES/);
     assert.match(step.run, /set -euo pipefail/);
   }
-  assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests']);
+  // ADR 0055: the StoreKit tests (and their prime) run on the Mac only; this is the one skipped unit test class.
+  assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests', '-skip-testing:CupmarkTests/StoreKitTestSessionTests']);
+  assert.doesNotMatch(unit.run, /^"[^\n]*prime-storekit\.sh"/m);
+  assert.doesNotMatch(stepOf('ios-newest', 'Unit tests').run, /^"[^\n]*prime-storekit\.sh"/m);
+  assert.deepEqual(stepOf('ios-newest', 'Unit tests').run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests', '-skip-testing:CupmarkTests/StoreKitTestSessionTests']);
   // M2-T74: the fixed flags are the same on every event; the list entries are added only for a pull request.
   assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), [
     '-skip-testing:CupmarkUITests/$entry")',
@@ -608,14 +612,14 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.match(ui.run, /\$\{SKIP_ARGS\[@\]\+"\$\{SKIP_ARGS\[@\]\}"\} \\\n/);
   assert.doesNotMatch(unit.run, /SKIP_ARGS|pr-skipped/);
   assert.match(unit.run, /xcodebuild-watchdog\.sh" 300 2 --/);
-  // M4-T21: the StoreKit warm-up test may take up to 180 s, still under the unit silence window.
+  // The allowance stays: the unit tests keep their 180 s ceiling (the Mac still runs the StoreKit warm-up test).
   assert.match(unit.run, /-maximum-test-execution-time-allowance 180\b/);
   assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
   // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.
   assert.match(ui.run, /-maximum-test-execution-time-allowance 300\b/);
   // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6, plus the
-  // prime's warm-up read of at most about 3.5 (issue 270), of 20; UI 7 + about 22 of 34).
-  assert.equal(unit['timeout-minutes'], 20);
+  // ADR 0055: no prime and no StoreKit tests in CI, so the unit step is back to 16 (was 20 for the prime's warm-up read); UI 7 + about 22 of 34).
+  assert.equal(unit['timeout-minutes'], 16);
   assert.equal(ui['timeout-minutes'], 34);
   // M2-T69: the simulator is pinned to the newest iOS 18.x of the image, not `latest`.
   assert.equal(ci.jobs.ios.env.SIMULATOR_DESTINATION, 'platform=iOS Simulator,name=iPhone 16,OS=18.6');
@@ -628,10 +632,10 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  // 2 + 2 + 4 + 12 + 15 + 20 + 34 + 3. macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // 2 + 2 + 4 + 12 + 15 + 16 + 34 + 3 (ADR 0055: 92 before the StoreKit tests left CI). macOS jobs are pay-per-minute only on runs that stall: a normal run
   // takes about half of this; the room is for one watchdog retry in each test step.
-  assert.equal(budget, 92);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 92);
+  assert.equal(budget, 88);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 88);
   // M2-T75: the simulator list is bounded with one retry, the pinned simulator is booted and awaited
   // (own step, own timeout) after the build and before the first test step, and both test steps run
   // the diagnostics inside the watchdog, before it kills anything.

@@ -289,8 +289,10 @@ if [ "$run_ios" = 1 ]; then
   # The arguments of the CI steps (ci.yml, job ios), with the local destination.
   xc_args='-project Cupmark.xcodeproj -scheme Cupmark -configuration Debug -destination "$SIM_DESTINATION" -derivedDataPath "$DERIVED_DATA"'
   step ios ios "xcodebuild build-for-testing $xc_args CODE_SIGNING_ALLOWED=NO"
-  # A fresh install sends the first StoreKit purchase to the Sandbox (issue 267): the CI
-  # prime runs first, unchanged, when the branch has it.
+  # ADR 0055: the StoreKit tests (StoreKitTestSessionTests) run on the Mac only; CI skips them
+  # and no longer runs the prime. A fresh install sends the first StoreKit purchase to the
+  # Sandbox (issue 267), so the prime runs first when the branch has it, and the unit step
+  # below runs the class (it skips nothing).
   if [ -x scripts/ci/prime-storekit.sh ]; then
     step ios ios "\"\$LOCAL_CHECK_ROOT/scripts/ci/prime-storekit.sh\" $xc_args"
   fi

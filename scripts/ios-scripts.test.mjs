@@ -1889,7 +1889,11 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 3); // ios (unit, UI) and ios-newest (unit, M2-T84)
   assert.doesNotMatch(workflow, /-testPlan/);
   assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests', '-only-testing:CupmarkTests']);
-  assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
+  assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), [
+    '-skip-testing:CupmarkTests/StoreKitTestSessionTests', // ADR 0055: Mac only, in ios and ios-newest
+    '-skip-testing:CupmarkUITests/AccessibilityAuditTests',
+    '-skip-testing:CupmarkTests/StoreKitTestSessionTests',
+  ]);
   // M2-T62: parallel testing was tried once and reverted; no flag of it anywhere in ci.yml.
   assert.doesNotMatch(workflow, /parallel-testing/);
 });
