@@ -95,6 +95,8 @@ final class UITestHarness {
     private let recipes: BrewStartModel?
     /// The fixed position and search of the nearby section (M2-T73b).
     private let nearby: NearbyServices
+    /// The stand-in for StoreKit (M4-T22): fixture plans, no purchase.
+    private let subscriptions = UITestSubscriptionStore()
 
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
@@ -124,7 +126,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .recipes, .statistics, .settings:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .recipes, .statistics, .settings:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -160,17 +162,20 @@ final class UITestHarness {
                     .environment(\.apiClient, client)
                     .environment(\.nearbyServices, nearby)
                     .environment(\.entitlementProvider, launch.entitlementProvider)
+                    .environment(\.subscriptionStore, subscriptions)
                     .environment(sync)
                     .syncHost(sync, auth: auth)
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .recipes, .statistics, .settings:
+        case .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .recipes, .statistics, .settings:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
                     // The fixed entitlement of the launch, so the private notes row is testable (M4-T20).
                     .environment(\.entitlementProvider, launch.entitlementProvider)
+                    // A fixed store with fixture plans, so the paywall and the Settings row are testable (M4-T22).
+                    .environment(\.subscriptionStore, subscriptions)
                     // The system photo picker cannot be driven here: a fixture photo stands in (M2-T42b).
                     .environment(\.uiTestBrewPhotoPicker, UITestBrewPhotoPicker())
             } else {
@@ -212,6 +217,17 @@ final class UITestHarness {
         case .rating:
             NavigationStack {
                 RatingScreen(store: seeded.store, brew: seeded.unratedBrew, mode: .afterBrew, vocabulary: vocabulary, language: language)
+            }
+        case .noteRowLater, .noteRowAfterBrew:
+            // The rating's note row on its own, with the paywall access the rating gives it in that mode (M4-T22).
+            let mode: RatingScreen.Mode = launch.screen == .noteRowLater ? .later : .afterBrew
+            NavigationStack {
+                Form {
+                    NoteRowSection(store: seeded.store, subject: .brew(seeded.unratedBrew), paywall: mode.paywallAccess)
+                }
+                .marbleScreen()
+                .navigationTitle(Text(L10n.ratingTitle))
+                .navigationBarTitleDisplayMode(.inline)
             }
         case .recipes:
             if let recipes {

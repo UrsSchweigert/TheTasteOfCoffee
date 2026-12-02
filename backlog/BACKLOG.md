@@ -2526,7 +2526,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Real products need App Store Connect (T30); until then only the local test configuration works. Mac: the `ios` job.
 
 ### M4-T22 iOS: paywall, trial banner and the subscription settings
-- status: in-progress
+- status: done
 - owner: ios-engineer
 - depends: M4-T21
 - implements: ADR 0039 (trial, honest wording); docs/08 (paywall placement: contextual, never at onboarding, never in the logging flow)
@@ -2537,6 +2537,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - All strings through the catalogue (en and de); VoiceOver, Dynamic Type, 44-point targets; no analytics or purchase event is sent anywhere but the transaction to the API.
   - From M4-T20: the note row and the note editor show a plain, untappable line (`note-upgrade`, `Notes/NoteRow.swift`, `Notes/NoteEditor.swift`) where an expired or free user would add or edit a note; replace it with the entry that opens this paywall, and extend `NoteEditorUITests` (the free and expired test) to tap it. The entry must not open the paywall from the rating screen's `.afterBrew` mode (the logging flow, docs/08: never in the logging flow); there the plain line may stay as text.
   - Mac: the `ios` job.
+- note (2026-12-02): `Subscription/` gains `PaywallSheet` and `PaywallModel`, `PaywallAccess` and `UpgradeEntry`, `TrialBannerSection` and `TrialChoice`, `SubscriptionSettingsSection` and `SubscriptionRowModel`, and `LegalLinks` (`CUPMARK_TERMS_URL` and `CUPMARK_PRIVACY_URL`, empty until M4-T29); see ios/README.md. The paywall states coverage only as the sentence "at least 5 raters"; docs/08's coverage as a number belongs to M4-T23 or M4-T25. The trial banner's "Subscribe" in the last 5 days is the one entry to the paywall besides a locked state, a stretch of "opened only from a paid feature's locked state" that the trial banner bullet asks for; it is not a precedent for more entry points. No UI test covers the trial banner yet (follow-up; `TrialBannerState` is unit-tested). The locked-note UI tests use the launch routes `note-row-later` and `note-row-after-brew` (the rating's note row with each mode's access), because on iOS 27.2 the row below the rating's sliders was not reliably reachable by scrolling. Five existing UI tests fail on a clean main on iOS 27.2 (issue #275), unchanged by this task.
 
 ### M4-T23 iOS: community numbers next to the user's own averages
 - status: todo

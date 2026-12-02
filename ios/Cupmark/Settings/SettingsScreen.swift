@@ -25,6 +25,8 @@ struct SettingsScreen: View {
     @State private var isConfirmingSignOut = false
     /// For the sign-out row (M2-T51); nil in previews and the UI-test screen, which show no row.
     @Environment(AuthModel.self) private var auth: AuthModel?
+    /// The StoreKit purchase layer (M4-T21); nil in a build without a stage configuration.
+    @Environment(\.subscriptionStore) private var subscriptions
 
     /// `account` is the signed-in account; without it the export and local data sections are
     /// left out and the consent still works. `backup` and `folders` are the device's brew photo
@@ -53,6 +55,7 @@ struct SettingsScreen: View {
             privacySection
             nearbySection
             brewPhotoBackupSection
+            subscriptionSection
             notesSection
             feedbackSection
             exportSection
@@ -142,6 +145,11 @@ struct SettingsScreen: View {
                 .sectionNotePlate()
         }
         .cardRow()
+    }
+
+    /// The subscription (M4-T22): state, date, Manage subscription and Restore Purchases.
+    private var subscriptionSection: some View {
+        SubscriptionSettingsSection(store: subscriptions)
     }
 
     /// Where private notes live (M4-T20, ADR 0044): one sentence, no control.

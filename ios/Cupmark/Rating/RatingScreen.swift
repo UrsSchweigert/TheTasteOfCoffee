@@ -25,6 +25,17 @@ struct RatingScreen: View {
         case afterBrew
         /// Pushed from the brew list: the back button leaves it.
         case later
+
+        /// Whether a locked paid feature on the rating may open the paywall (M4-T22): never straight after
+        /// a brew, which is the logging flow (docs/08); from the brew list it may.
+        var paywallAccess: PaywallAccess {
+            switch self {
+            case .afterBrew:
+                .notInLoggingFlow
+            case .later:
+                .allowed
+            }
+        }
     }
 
     @State private var model: RatingFormModel
@@ -91,7 +102,8 @@ struct RatingScreen: View {
             BrewPhotosSection(model: photos)
             // A private note of the brew (M4-T20, ADR 0044): on the device only, never sent.
             if model.failure != .notFound {
-                NoteRowSection(store: noteStore, subject: .brew(brewLocalID))
+                // The rating straight after a brew is the logging flow: no paywall there (docs/08, M4-T22).
+                NoteRowSection(store: noteStore, subject: .brew(brewLocalID), paywall: mode.paywallAccess)
             }
             if model.failure != .notFound {
                 deleteSection

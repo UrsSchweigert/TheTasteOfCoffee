@@ -41,6 +41,8 @@ class AccessibilityUITestCase: XCTestCase {
         case brewForm = "brew-form"
         case timer
         case rating
+        case noteRowLater = "note-row-later"
+        case noteRowAfterBrew = "note-row-after-brew"
         case recipes
         case statistics
         case settings
@@ -142,6 +144,17 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     @MainActor
     func testRatingPassesTheAudit() throws {
         try auditAtBothSizes(.rating) { app in app.buttons["rating-save"] }
+    }
+
+    /// The paywall sheet (M4-T22), opened from the locked note of the rating outside the logging flow.
+    @MainActor
+    func testPaywallPassesTheAudit() throws {
+        try auditAtBothSizes(.noteRowLater, prepare: { app in
+            let upgrade = app.buttons["note-upgrade"]
+            try scrollUntilHittable(upgrade, in: app)
+            upgrade.tap()
+            _ = app.buttons["paywall-plan-annual"].waitForExistence(timeout: 10)
+        }, ready: { app in app.buttons["note-upgrade"] })
     }
 
     @MainActor
@@ -317,6 +330,12 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         try scrollUntilHittable(start, in: app)
         start.tap()
         XCTAssertTrue(app.buttons["brew-timer-stop"].waitForExistence(timeout: 5), "the timer did not start")
+    }
+
+    /// The launch of the paywall's audit (M4-T22): the locked note row whose entry opens the paywall.
+    @MainActor
+    func testTheLockedNoteRowAppears() throws {
+        appears(.noteRowLater) { app in app.buttons["note-upgrade"] }
     }
 
     @MainActor

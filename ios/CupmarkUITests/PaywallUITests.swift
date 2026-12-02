@@ -1,0 +1,71 @@
+import XCTest
+
+/// The paywall (M4-T22, ADR 0039, docs/08): never at launch or at onboarding, opened from a locked
+/// paid feature, with both plans (the prices come from the store: in a UI-test launch a stand-in that gives fixture
+/// prices), Restore Purchases, the two links and "Not now"; and the Subscription row of Settings.
+final class PaywallUITests: XCTestCase {
+    private let entitlementArgument = "-CupmarkUITestEntitlement"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    /// The paywall appears at neither start of the app, whatever the entitlement.
+    @MainActor
+    func testThePaywallIsNotShownAtLaunchOrAtOnboarding() throws {
+        for state in ["free", "expired", "trial"] {
+            let shelf = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, state])
+            XCTAssertTrue(shelf.buttons["shelf-scan"].waitForExistence(timeout: 30), "\(state): the shelf did not appear")
+            XCTAssertFalse(UITestKit.element("paywall", in: shelf).waitForExistence(timeout: 2), "\(state): no paywall at launch")
+            XCTAssertFalse(shelf.buttons["paywall-not-now"].exists, "\(state): no paywall at launch")
+            shelf.terminate()
+
+            let onboarding = UITestKit.launch(screen: "onboarding", extraArguments: [entitlementArgument, state])
+            XCTAssertTrue(onboarding.buttons["onboarding-next"].waitForExistence(timeout: 30), "\(state): onboarding did not appear")
+            XCTAssertFalse(UITestKit.element("paywall", in: onboarding).waitForExistence(timeout: 2), "\(state): no paywall at onboarding")
+            XCTAssertFalse(onboarding.buttons["paywall-not-now"].exists, "\(state): no paywall at onboarding")
+            onboarding.terminate()
+        }
+    }
+
+    /// The sheet from a locked note: both plans with the store's prices, the terms, Restore, both links, Not now.
+    @MainActor
+    func testThePaywallShowsBothPlansWithTheStoresPricesAndTheRequiredLinks() throws {
+        // The rating's note row with the access of the rating opened from the brew list (see NoteEditorUITests).
+        let app = UITestKit.launch(screen: "note-row-later", extraArguments: [entitlementArgument, "free"])
+        let upgrade = app.buttons["note-upgrade"]
+        XCTAssertTrue(upgrade.waitForExistence(timeout: 30), "the locked note entry")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(upgrade, in: app), "the locked note entry is in reach")
+        upgrade.tap()
+        let annual = app.buttons["paywall-plan-annual"]
+        let monthly = app.buttons["paywall-plan-monthly"]
+        XCTAssertTrue(annual.waitForExistence(timeout: 10), "the yearly plan")
+        XCTAssertTrue(monthly.exists, "the monthly plan")
+        // The price in the button is the one the store gave.
+        XCTAssertTrue(annual.label.contains("FIXTURE-PRICE-YEAR"), "the yearly price comes from the store: \(annual.label)")
+        XCTAssertTrue(monthly.label.contains("FIXTURE-PRICE-MONTH"), "the monthly price comes from the store: \(monthly.label)")
+        XCTAssertTrue(UITestKit.element("paywall-terms-text", in: app).exists, "the renewal and cancellation terms")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["paywall-restore"], in: app, attempts: 10), "Restore Purchases")
+        XCTAssertTrue(app.buttons["paywall-manage"].exists, "Manage subscription (ADR 0046 point 8)")
+        XCTAssertTrue(UITestKit.element("paywall-terms", in: app).exists, "the link to the terms")
+        XCTAssertTrue(UITestKit.element("paywall-privacy", in: app).exists, "the link to the privacy policy")
+        // Restore on the stand-in finds nothing and says so.
+        app.buttons["paywall-restore"].tap()
+        XCTAssertTrue(UITestKit.element("paywall-notice", in: app).waitForExistence(timeout: 10), "restore says what happened")
+        XCTAssertTrue(app.buttons["paywall-not-now"].isHittable, "Not now is within reach")
+        app.buttons["paywall-not-now"].tap()
+        XCTAssertFalse(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 2), "the paywall is closed")
+    }
+
+    /// Settings gains the Subscription row: the state, Manage subscription and Restore.
+    @MainActor
+    func testSettingsShowsTheSubscriptionRow() throws {
+        let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "free"])
+        let state = UITestKit.element("settings-subscription-state", in: app)
+        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-subscription-manage"], in: app, attempts: 25), "Manage subscription")
+        XCTAssertTrue(app.buttons["settings-subscription-restore"].exists, "Restore Purchases")
+        XCTAssertFalse(UITestKit.element("paywall", in: app).exists, "Settings does not open the paywall")
+    }
+}

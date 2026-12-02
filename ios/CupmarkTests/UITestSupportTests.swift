@@ -34,8 +34,8 @@ final class UITestSupportTests: XCTestCase {
     }
 
     func testEveryAuditedScreenOfTheTaskHasAValue() {
-        // The twelve screens of the acceptance, plus not configured.
-        XCTAssertEqual(UITestLaunch.Screen.allCases.count, 13)
+        // The twelve screens of the acceptance, plus not configured and the rating's note row in both modes (M4-T22).
+        XCTAssertEqual(UITestLaunch.Screen.allCases.count, 15)
         XCTAssertEqual(Set(UITestLaunch.Screen.allCases.map(\.rawValue)).count, UITestLaunch.Screen.allCases.count)
     }
 

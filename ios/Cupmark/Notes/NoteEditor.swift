@@ -11,7 +11,7 @@ import SwiftUI
 ///   removing a note is Delete, with a confirmation.
 /// - Entitlement: with `NoteActions.canWrite` the text is editable. Without it (an ended
 ///   subscription) the note is read as plain text, Delete still works, and the upgrade entry
-///   (TODO M4-T22: the paywall) replaces the editing.
+///   (M4-T22: opens the paywall, or plain text in the logging flow) replaces the editing.
 /// - Accessibility: every control 44 points or more, Dynamic Type, theme colours; the counter reads
 ///   "Characters, 12 of 2,000 characters"; the keyboard closes with "Done" on its bar, by dragging
 ///   the text down, and when the sheet is left.
@@ -20,14 +20,16 @@ import SwiftUI
 /// `note-editor-delete`, `note-editor-delete-confirm`, `note-editor-error`.
 struct NoteEditor: View {
     let model: NoteRowModel
+    let paywall: PaywallAccess
     @State private var draft: NoteDraft
     @State private var confirmingDelete = false
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    init(model: NoteRowModel) {
+    init(model: NoteRowModel, paywall: PaywallAccess) {
         self.model = model
+        self.paywall = paywall
         _draft = State(initialValue: NoteDraft(text: model.text ?? ""))
     }
 
@@ -42,11 +44,7 @@ struct NoteEditor: View {
                     } else {
                         readOnlyText
                         if actions.showsUpgrade {
-                            // TODO(M4-T22): the entry that opens the paywall replaces this line.
-                            Text(L10n.noteUpgrade)
-                                .font(.footnote)
-                                .secondaryText()
-                                .accessibilityIdentifier("note-upgrade")
+                            UpgradeEntry(text: L10n.noteUpgrade, access: paywall, identifier: "note-editor-upgrade")
                         }
                     }
                     if model.failure == .saveFailed || model.failure == .deleteFailed {

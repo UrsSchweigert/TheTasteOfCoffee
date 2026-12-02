@@ -10838,7 +10838,7 @@
       }
     },
     "note.upgrade" : {
-      "comment" : "Replaces adding and editing a note when the subscription does not allow it. TODO M4-T22: becomes the entry that opens the paywall.",
+      "comment" : "Replaces adding and editing a note when the subscription does not allow it. A button that opens the paywall (M4-T22), plain text in the logging flow.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -11697,6 +11697,816 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the place with your note."
+          }
+        }
+      }
+    },
+    "paywall.title" : {
+      "comment" : "Navigation title of the paywall sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        }
+      }
+    },
+    "paywall.intro.title" : {
+      "comment" : "Heading of the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entdecke, was andere bewerten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore what others rate"
+          }
+        }
+      }
+    },
+    "paywall.intro.body" : {
+      "comment" : "What the subscription pays for and what stays free (ADR 0039, ADR 0044, docs/08). Honest wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einem Abo siehst du die Community-Durchschnitte zu Kaffees und die Ranglisten und kannst private Notizen anlegen. Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export bleiben kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A subscription shows community averages for coffees and the rankings, and lets you add private notes. Logging, rating, photos, your own statistics and the export stay free."
+          }
+        }
+      }
+    },
+    "paywall.coverage" : {
+      "comment" : "Honest note that most coffees have no community data yet (the 5-rater rule, docs/08).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 5 Bewertenden, deshalb haben viele Kaffees noch keine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community data appears only for coffees with at least 5 raters, so many coffees have none yet."
+          }
+        }
+      }
+    },
+    "paywall.situation.trial" : {
+      "comment" : "Status line of the paywall during the free first month, without an end date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gratismonat läuft. Es wird nichts abgebucht, solange du kein Abo abschließt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free month is running. Nothing is charged unless you subscribe."
+          }
+        }
+      }
+    },
+    "paywall.situation.trial_days %@" : {
+      "comment" : "Status line of the paywall during the free first month; the argument is the number of days left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbleibende Tage deines Gratismonats: %@. Es wird nichts abgebucht, solange du kein Abo abschließt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left in your free month: %@. Nothing is charged unless you subscribe."
+          }
+        }
+      }
+    },
+    "paywall.situation.free" : {
+      "comment" : "Status line of the paywall when there is no free month or it is over.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gratismonat läuft nicht. Community-Daten und private Notizen brauchen ein Abo; alles andere bleibt kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free month is not running. Community data and private notes need a subscription; everything else stays free."
+          }
+        }
+      }
+    },
+    "paywall.situation.subscribed" : {
+      "comment" : "Status line of the paywall when already subscribed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast ein Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are subscribed."
+          }
+        }
+      }
+    },
+    "paywall.loading" : {
+      "comment" : "VoiceOver label of the spinner while the plans load.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarife werden geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading plans"
+          }
+        }
+      }
+    },
+    "paywall.unavailable" : {
+      "comment" : "Shown when StoreKit returned no plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tarife und Preise sind gerade nicht verfügbar. Prüfe deine Verbindung und öffne diesen Bildschirm erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plans and prices are not available right now. Check your connection and open this screen again."
+          }
+        }
+      }
+    },
+    "paywall.subscribe.year %@" : {
+      "comment" : "Button of the yearly plan; the argument is the price StoreKit gives, with its currency.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren für %@ pro Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe for %@ per year"
+          }
+        }
+      }
+    },
+    "paywall.subscribe.month %@" : {
+      "comment" : "Button of the monthly plan; the argument is the price StoreKit gives.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren für %@ pro Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe for %@ per month"
+          }
+        }
+      }
+    },
+    "paywall.renewal.year %@" : {
+      "comment" : "Renewal line of the yearly plan; the argument is the price StoreKit gives.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlängert sich jedes Jahr zu %@, bis du kündigst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews every year at %@ until you cancel."
+          }
+        }
+      }
+    },
+    "paywall.renewal.month %@" : {
+      "comment" : "Renewal line of the monthly plan; the argument is the price StoreKit gives.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlängert sich jeden Monat zu %@, bis du kündigst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews every month at %@ until you cancel."
+          }
+        }
+      }
+    },
+    "paywall.terms" : {
+      "comment" : "Renewal and cancellation terms (Apple's paywall rules, docs/08 section 7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlung wird deiner Apple-ID belastet, wenn du den Kauf bestätigst. Das Abo verlängert sich automatisch um denselben Zeitraum zum angezeigten Preis, außer du kündigst mindestens 24 Stunden vor Ende des laufenden Zeitraums. Du kannst es jederzeit unter Einstellungen, Abo, oder in den Einstellungen deiner Apple-ID verwalten oder kündigen. Mit der Kündigung enden nur die bezahlten Funktionen; deine eigenen Daten bleiben deine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment is charged to your Apple ID when you confirm the purchase. The subscription renews automatically for the same period at the price shown, unless you cancel at least 24 hours before the current period ends. You can manage or cancel it at any time under Settings, Subscription, or in your Apple ID settings. Cancelling stops the paid features only; your own data stays yours."
+          }
+        }
+      }
+    },
+    "paywall.restore" : {
+      "comment" : "Restore Purchases button (paywall and Settings).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käufe wiederherstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Purchases"
+          }
+        }
+      }
+    },
+    "paywall.terms_link" : {
+      "comment" : "Link row to the terms of use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzungsbedingungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        }
+      }
+    },
+    "paywall.privacy_link" : {
+      "comment" : "Link row to the privacy policy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutzerklärung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
+    "paywall.link_unavailable" : {
+      "comment" : "VoiceOver hint of a legal link row whose page address is not set yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite ist noch nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page is not available yet."
+          }
+        }
+      }
+    },
+    "paywall.not_now" : {
+      "comment" : "Closes the paywall without buying.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "paywall.notice.not_confirmed" : {
+      "comment" : "The purchase went through with Apple but the server did not confirm it yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kauf ist bei Apple durchgegangen, aber Cupmark konnte ihn noch nicht bestätigen. Er wird erneut gesendet, sobald du online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your purchase went through with Apple, but Cupmark could not confirm it yet. It will be sent again when you are online."
+          }
+        }
+      }
+    },
+    "paywall.notice.refused" : {
+      "comment" : "The server refused the transaction for good.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark hat diesen Kauf nicht akzeptiert. Er gehört möglicherweise zu einem anderen Cupmark-Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupmark did not accept this purchase. It may belong to another Cupmark account."
+          }
+        }
+      }
+    },
+    "paywall.notice.pending" : {
+      "comment" : "Ask to Buy: waiting for approval.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kauf wartet auf Genehmigung. Die bezahlten Funktionen werden freigeschaltet, sobald er genehmigt ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your purchase is waiting for approval. The paid features unlock once it is approved."
+          }
+        }
+      }
+    },
+    "paywall.notice.failed" : {
+      "comment" : "The purchase or the restore failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That did not work. Please try again."
+          }
+        }
+      }
+    },
+    "paywall.notice.nothing_to_restore" : {
+      "comment" : "Restore found no active subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Apple-ID wurde kein aktives Abo gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No active subscription was found for this Apple ID."
+          }
+        }
+      }
+    },
+    "upgrade_entry.hint" : {
+      "comment" : "VoiceOver hint of a locked paid feature's entry that opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Abo-Tarife."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the subscription plans."
+          }
+        }
+      }
+    },
+    "trial_banner.days %@" : {
+      "comment" : "Trial banner on the title screen; the argument is the number of days left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbleibende Tage deines Gratismonats: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left in your free month: %@"
+          }
+        }
+      }
+    },
+    "trial_banner.ending.title" : {
+      "comment" : "Heading of the banner in the last days of the trial.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gratismonat endet bald"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free month ends soon"
+          }
+        }
+      }
+    },
+    "trial_banner.ending.body %@" : {
+      "comment" : "Body of the banner in the last days of the trial; the argument is the number of days left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbleibende Tage: %@. Bleib kostenlos oder schließe ein Abo ab; es wird nichts abgebucht, solange du kein Abo abschließt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left: %@. Stay free or subscribe; nothing is charged unless you subscribe."
+          }
+        }
+      }
+    },
+    "trial_banner.stay_free" : {
+      "comment" : "Button that hides the banner and keeps the free tier.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenlos bleiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay free"
+          }
+        }
+      }
+    },
+    "trial_banner.stay_free.hint" : {
+      "comment" : "VoiceOver hint of Stay free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet diese Meldung aus. Deine eigenen Daten bleiben kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides this message. Your own data stays free."
+          }
+        }
+      }
+    },
+    "trial_banner.subscribe" : {
+      "comment" : "Button of the banner that opens the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe"
+          }
+        }
+      }
+    },
+    "settings.subscription.header" : {
+      "comment" : "Header of the subscription section of Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        }
+      }
+    },
+    "settings.subscription.state" : {
+      "comment" : "Label of the subscription status row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "settings.subscription.state.trial" : {
+      "comment" : "Status: in the free first month.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratismonat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free month"
+          }
+        }
+      }
+    },
+    "settings.subscription.state.subscribed" : {
+      "comment" : "Status: subscribed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonniert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed"
+          }
+        }
+      }
+    },
+    "settings.subscription.state.expired" : {
+      "comment" : "Status: the subscription has ended.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended"
+          }
+        }
+      }
+    },
+    "settings.subscription.state.free" : {
+      "comment" : "Status: free tier.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenlos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        }
+      }
+    },
+    "settings.subscription.trial_ends %@" : {
+      "comment" : "Date line during the trial; the argument is a date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gratismonat endet am %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free month ends on %@."
+          }
+        }
+      }
+    },
+    "settings.subscription.active_until %@" : {
+      "comment" : "Date line of a subscription; the argument is a date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiv bis %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active until %@."
+          }
+        }
+      }
+    },
+    "settings.subscription.ended_on %@" : {
+      "comment" : "Date line of an ended subscription; the argument is a date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet am %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended on %@."
+          }
+        }
+      }
+    },
+    "settings.subscription.manage" : {
+      "comment" : "Opens the system's subscription management.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo verwalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage subscription"
+          }
+        }
+      }
+    },
+    "settings.subscription.manage.hint" : {
+      "comment" : "VoiceOver hint of Manage subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet deine Abos, in denen du sie ändern oder kündigen kannst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your subscriptions, where you can change or cancel."
+          }
+        }
+      }
+    },
+    "settings.subscription.restored" : {
+      "comment" : "Shown after Restore Purchases found a subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Abo wurde wiederhergestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription was restored."
+          }
+        }
+      }
+    },
+    "settings.subscription.footer" : {
+      "comment" : "Footer of the subscription section of Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos werden über deine Apple-ID verwaltet. Mit der Kündigung enden nur die bezahlten Funktionen; deine eigenen Daten bleiben deine."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions are managed through your Apple ID. Cancelling stops the paid features only; your own data stays yours."
           }
         }
       }
