@@ -112,6 +112,24 @@ test('the StoreKit prime of CI runs before the unit tests when the branch has it
   }
 });
 
+// ADR 0055: the StoreKit tests are Mac-only. This is the one allow-listed difference between the CI
+// unit step and the local one: the same arguments, except that CI skips exactly this class and has no prime.
+test('the StoreKit tests are Mac-only: CI skips exactly that class, the local check runs it', () => {
+  const MAC_ONLY = '-skip-testing:CupmarkTests/StoreKitTestSessionTests';
+  for (const jobId of ['ios', 'ios-newest']) {
+    const unit = ci.jobs[jobId].steps.find((s) => s.name === 'Unit tests');
+    assert.deepEqual(unit.run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests', MAC_ONLY], jobId);
+    assert.doesNotMatch(unit.run, /^"[^\n]*prime-storekit\.sh"/m, jobId);
+  }
+  const local = list(['--only', 'ios', '--ios']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkTests'));
+  assert.ok(!local.cmd.includes('-skip-testing:'), 'the Mac check skips no unit test');
+  // Everything else equals CI's unit command: dropping the one allowed flag from CI's gives the local arguments.
+  const ciUnit = ci.jobs.ios.steps.find((s) => s.name === 'Unit tests').run;
+  for (const flag of ['-test-timeouts-enabled YES', '-default-test-execution-time-allowance 60', '-maximum-test-execution-time-allowance 180']) {
+    assert.ok(ciUnit.includes(flag) && local.cmd.includes(flag), flag);
+  }
+});
+
 test('usage errors exit 2 and run nothing', () => {
   for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios']]) {
     const r = list(args);

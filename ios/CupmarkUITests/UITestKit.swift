@@ -197,32 +197,6 @@ enum UITestKit {
         scrollToMiddle(element, in: app, band: 0...0.9, attempts: attempts)
     }
 
-    /// Scrolls a form with sliders (the rating) until `element` can be tapped, by dragging in the strip at the
-    /// right of the cards, beside the sliders (a swipe from the middle of the window can move a slider instead of the
-    /// form), and not on the scroll indicator at the very edge, which scrubs the list. Stops when a drag moves nothing. (M4-T22)
-    @MainActor
-    static func scrollFormUntilHittable(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 30) -> Bool {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: 0.8))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: 0.3))
-        // The form is built once the first row is there; a drag before that moves nothing.
-        _ = app.cells.firstMatch.waitForExistence(timeout: 30)
-        var lastMiddle: CGFloat?
-        for _ in 0..<attempts {
-            if element.exists, element.isHittable, element.frame.midY < app.windows.firstMatch.frame.height * 0.85 {
-                return true
-            }
-            if element.exists {
-                if let lastMiddle, abs(lastMiddle - element.frame.midY) < 1 {
-                    break
-                }
-                lastMiddle = element.frame.midY
-            }
-            // Held at the end, so the form does not coast on past the element.
-            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.3)
-        }
-        return element.exists && element.isHittable
-    }
-
     /// The bottom edge of what a tap can reach on the shelf: the window's. Since M2-T59 nothing floats
     /// over the shelf (no bottom bar, no pinned photo strip: the photos are the last rows of the list),
     /// so this is the window's bottom edge; it stays a function so the tests that log the geometry of a

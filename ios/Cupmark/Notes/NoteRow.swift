@@ -18,9 +18,13 @@ struct NoteRowSection: View {
     /// Whether the upgrade entry opens the paywall; the caller says, so a screen of the logging flow cannot forget.
     let paywall: PaywallAccess
 
+    /// The row's id in its form, for a scroll to it (`ScrollViewProxy.scrollTo`).
+    static let anchor = "note-row-section"
+
     var body: some View {
         Section {
             NoteRowCard(store: store, subject: subject, paywall: paywall)
+                .id(NoteRowSection.anchor)
         } header: {
             ThemeFormHeader(title: L10n.noteHeader)
         }

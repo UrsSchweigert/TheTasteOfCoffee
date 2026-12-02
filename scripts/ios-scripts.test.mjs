@@ -1901,7 +1901,11 @@ test('check-xcode-project: the scheme tests both test targets, so the ios job ru
   assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 3); // ios (unit, UI) and ios-newest (unit, M2-T84)
   assert.doesNotMatch(workflow, /-testPlan/);
   assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests', '-only-testing:CupmarkTests']);
-  assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-skip-testing:CupmarkUITests/AccessibilityAuditTests']);
+  assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), [
+    '-skip-testing:CupmarkTests/StoreKitTestSessionTests', // ADR 0055: Mac only, in ios and ios-newest
+    '-skip-testing:CupmarkUITests/AccessibilityAuditTests',
+    '-skip-testing:CupmarkTests/StoreKitTestSessionTests',
+  ]);
   // M2-T62: parallel testing was tried once and reverted; no flag of it anywhere in ci.yml.
   assert.doesNotMatch(workflow, /parallel-testing/);
 });
@@ -2016,7 +2020,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 15);
+  assert.equal(app.length, 16);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.
