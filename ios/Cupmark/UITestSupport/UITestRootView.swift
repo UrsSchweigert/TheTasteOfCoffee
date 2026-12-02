@@ -126,7 +126,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .recipes, .statistics, .settings:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -168,7 +168,7 @@ final class UITestHarness {
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .recipes, .statistics, .settings:
+        case .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
@@ -218,6 +218,11 @@ final class UITestHarness {
             NavigationStack {
                 RatingScreen(store: seeded.store, brew: seeded.unratedBrew, mode: .afterBrew, vocabulary: vocabulary, language: language)
             }
+        case .ratingAtNote:
+            NavigationStack {
+                RatingScreen(store: seeded.store, brew: seeded.unratedBrew, mode: .afterBrew, vocabulary: vocabulary, language: language)
+            }
+            .environment(\.uiTestRatingStartsAtNote, true)
         case .noteRowLater, .noteRowAfterBrew:
             // The rating's note row on its own, with the paywall access the rating gives it in that mode (M4-T22).
             let mode: RatingScreen.Mode = launch.screen == .noteRowLater ? .later : .afterBrew

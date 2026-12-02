@@ -119,13 +119,18 @@ final class NoteEditorUITests: XCTestCase {
     }
 
     /// In the logging flow (the rating straight after a brew, `.afterBrew`) the locked state is plain text: it is not a
-    /// button and tapping it opens nothing (docs/08: never a paywall in the logging flow, M4-T22).
+    /// button and tapping it opens nothing (docs/08: never a paywall in the logging flow, M4-T22). The real rating
+    /// screen, started scrolled to its note row (`rating-at-note`): dragging there past the sliders ran out of drags on
+    /// iOS 18.6 and 27.2.
     @MainActor
     func testWithoutASubscriptionTheRatingAfterABrewShowsPlainTextAndNoPaywall() throws {
         for state in ["free", "expired"] {
-            let app = launchRating(entitlement: state)
+            let app = UITestKit.launch(screen: "rating-at-note", extraArguments: [entitlementArgument, state])
+            // The rating straight after a brew: its "Later" button is there only in `.afterBrew`.
+            XCTAssertTrue(app.buttons["rating-later"].waitForExistence(timeout: 30), "\(state): the rating after a brew")
             let upgrade = element("note-upgrade", in: app)
-            XCTAssertTrue(UITestKit.scrollFormUntilHittable(upgrade, in: app), "\(state): the upgrade line replaces adding a note")
+            XCTAssertTrue(upgrade.waitForExistence(timeout: 30), "\(state): the upgrade line replaces adding a note")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(upgrade, in: app, attempts: 6), "\(state): the upgrade line is in reach")
             XCTAssertFalse(app.buttons["note-upgrade"].exists, "\(state): in the logging flow it is not a button")
             XCTAssertFalse(element("note-add", in: app).exists, "\(state): no add action")
             XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")

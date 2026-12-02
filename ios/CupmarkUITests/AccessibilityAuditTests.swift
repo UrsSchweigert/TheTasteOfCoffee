@@ -43,6 +43,7 @@ class AccessibilityUITestCase: XCTestCase {
         case rating
         case noteRowLater = "note-row-later"
         case noteRowAfterBrew = "note-row-after-brew"
+        case ratingAtNote = "rating-at-note"
         case recipes
         case statistics
         case settings
