@@ -72,6 +72,7 @@ final class StoreKitTestSessionTests: XCTestCase {
         return try XCTUnwrap(store.products.first { $0.plan == .exploreAnnual })
     }
 
+    /// Only after a purchase of `productID`: without a transaction the call may never return.
     private func latestTransactionID(for productID: String) async throws -> UInt64 {
         let result = await Transaction.latest(for: productID)
         return try XCTUnwrap(result).unsafePayloadValue.id
@@ -114,14 +115,13 @@ final class StoreKitTestSessionTests: XCTestCase {
         }
     }
 
-    /// The first StoreKit work of a fresh simulator can be slow: load the products and read the
-    /// history once, bounded, before the purchase that is measured.
+    /// The first StoreKit work of a fresh simulator can be slow: load the products once, bounded,
+    /// before the purchase that is measured. No history read here: `Transaction.latest(for:)` for
+    /// a product with no transaction yet never returned in the StoreKitTest environment and
+    /// stalled StoreKit for the rest of the run (5adb652). The history is read only after a
+    /// purchase (`latestTransactionID`, renewal test).
     private func warmUp(_ store: StoreKitSubscriptionStore) async throws {
         try await step("warm-up: load products", seconds: 20) { await store.loadProducts() }
-        let productID = SubscriptionProductIDs.placeholder.productIDs.first ?? ""
-        _ = try await step("warm-up: Transaction.latest", seconds: 20) {
-            await Transaction.latest(for: productID)?.unsafePayloadValue.id
-        }
     }
 
     /// Polls `condition` until it holds, for at most 15 seconds.
