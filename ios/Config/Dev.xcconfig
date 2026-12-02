@@ -21,7 +21,7 @@ CUPMARK_API_URL = https:/$()/lars2krigg.execute-api.eu-central-1.amazonaws.com
 CUPMARK_REDIRECT_URL = cupmark:/$()/auth
 CUPMARK_SIGN_OUT_URL = cupmark:/$()/signout
 
-// The pages the paywall links to (M4-T22, LegalLinks). Empty until the owner's pages exist (M4-T29):
-// the paywall then shows the two rows without a link. An https address when set.
-CUPMARK_TERMS_URL =
-CUPMARK_PRIVACY_URL =
+// The pages the paywall links to (M4-T22, LegalLinks): the owner's companion page, one address for
+// both rows (2026-12-02). An https address, or empty (the paywall then shows the rows without a link).
+CUPMARK_TERMS_URL = https:/$()/www.derschweigert.de/cupmark
+CUPMARK_PRIVACY_URL = https:/$()/www.derschweigert.de/cupmark

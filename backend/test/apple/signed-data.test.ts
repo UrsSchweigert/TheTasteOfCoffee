@@ -1,9 +1,10 @@
 // Apple signed-data verification (M4-T9). The chains are generated here with node:crypto
 // and a small DER writer; no Apple certificate and no secret is involved.
-import { sign } from 'node:crypto';
+import { X509Certificate, createHash, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   APPLE_ROOT_CA_G3_DER_BASE64,
+  APPLE_ROOT_CA_G3_SHA256,
   MAX_JWS_LENGTH,
   APP_BUNDLE_ID,
   AppleSignedDataError,
@@ -261,14 +262,35 @@ describe('verifyTransaction', () => {
 });
 
 describe('the embedded Apple root', () => {
-  it('fails closed with root_not_configured while no certificate and fingerprint are embedded', () => {
-    expect(APPLE_ROOT_CA_G3_DER_BASE64).toBe('');
+  it('embeds a certificate that hashes to the pinned fingerprint (Apple Root CA - G3)', () => {
+    const der = Buffer.from(APPLE_ROOT_CA_G3_DER_BASE64, 'base64');
+    expect(createHash('sha256').update(der).digest('hex')).toBe(APPLE_ROOT_CA_G3_SHA256);
+    expect(APPLE_ROOT_CA_G3_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    const cert = new X509Certificate(der);
+    expect(cert.subject).toContain('CN=Apple Root CA - G3');
+    expect(cert.issuer).toBe(cert.subject);
+    expect(cert.verify(cert.publicKey)).toBe(true);
+  });
+
+  it('refuses a chain that ends at another root than the embedded one (wrong_root)', () => {
     const chain = makeChain();
     const options: VerifyOptions = { environments: ['Sandbox'], now: NOW };
-    expect(codeOf(() => verifyTransaction(jws(chain, TX), options))).toBe('root_not_configured');
+    expect(codeOf(() => verifyTransaction(jws(chain, TX), options))).toBe('wrong_root');
   });
-  // TODO once the root is embedded (human issue #236): a test that a chain with another
-  // root gives wrong_root, and that the embedded bytes hash to the published fingerprint.
+
+  it('accepts the pinned anchor by its own fingerprint and refuses a wrong fingerprint', () => {
+    const chain = makeChain();
+    const fingerprint = createHash('sha256').update(chain.root.der).digest('hex');
+    expect(verifyTransaction(jws(chain, TX), opts(chain, { root: { der: chain.root.der, sha256: fingerprint } })).productId).toBe('explore_monthly');
+    const wrong = (fingerprint.startsWith('0') ? '1' : '0') + fingerprint.slice(1);
+    expect(codeOf(() => verifyTransaction(jws(chain, TX), opts(chain, { root: { der: chain.root.der, sha256: wrong } })))).toBe('root_not_configured');
+  });
+
+  it('stays closed while a root certificate or its fingerprint is empty', () => {
+    const chain = makeChain();
+    const empty = { der: Buffer.alloc(0), sha256: '' };
+    expect(codeOf(() => verifyTransaction(jws(chain, TX), opts(chain, { root: empty })))).toBe('root_not_configured');
+  });
 
   it('rejects a supplied root whose bytes do not match the given fingerprint', () => {
     const chain = makeChain();
