@@ -59,7 +59,8 @@ struct BrewPhotoViewerScreen: View {
         .marbleScreen()
         .navigationTitle(model.content.map { content in Text(verbatim: content.title) } ?? Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
+        .alert(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 model.confirmDelete()
             } label: {

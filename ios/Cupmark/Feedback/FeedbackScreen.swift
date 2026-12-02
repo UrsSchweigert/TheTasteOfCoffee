@@ -103,62 +103,37 @@ struct FeedbackScreen: View {
     }
 
     private var topicPicker: some View {
-        LabeledContent {
-            topicMenu
-        } label: {
-            // The menu below carries the label for VoiceOver, so it is not read twice.
-            Text(L10n.feedbackTopicLabel)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-    }
-
-    private var topicMenu: some View {
-        Picker(selection: $model.topic) {
+        MenuPickerRow(
+            title: L10n.feedbackTopicLabel,
+            valueText: Text(verbatim: VocabularyLabels.label(for: model.topic, in: vocabulary, language: language)),
+            identifier: "feedback-topic",
+            selection: $model.topic
+        ) {
             ForEach(Vocabulary.FeedbackTopic.allCases) { topic in
                 Text(verbatim: VocabularyLabels.label(for: topic, in: vocabulary, language: language))
                     .tag(topic)
             }
-        } label: {
-            Text(L10n.feedbackTopicLabel)
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
         .disabled(model.isSending)
-        .accessibilityLabel(Text(L10n.feedbackTopicLabel))
-        .accessibilityIdentifier("feedback-topic")
     }
 
     private var satisfactionPicker: some View {
-        LabeledContent {
-            satisfactionMenu
-        } label: {
-            // The menu below carries the label for VoiceOver, so it is not read twice.
-            Text(L10n.feedbackSatisfactionLabel)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-    }
-
-    private var satisfactionMenu: some View {
-        Picker(selection: $model.satisfaction) {
+        MenuPickerRow(
+            title: L10n.feedbackSatisfactionLabel,
+            valueText: model.satisfaction.map { Text(verbatim: satisfactionText($0)) } ?? Text(L10n.feedbackSatisfactionNone),
+            identifier: "feedback-satisfaction",
+            selection: $model.satisfaction
+        ) {
             Text(L10n.feedbackSatisfactionNone)
                 .tag(nil as API.FeedbackSatisfaction?)
             ForEach(FeedbackModel.satisfactionValues, id: \.self) { value in
                 Text(verbatim: satisfactionText(value))
                     .tag(value as API.FeedbackSatisfaction?)
             }
-        } label: {
-            Text(L10n.feedbackSatisfactionLabel)
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
         .disabled(model.isSending)
-        .accessibilityLabel(Text(L10n.feedbackSatisfactionLabel))
-        .accessibilityIdentifier("feedback-satisfaction")
     }
 
-    /// "3 of 5", read the same way by VoiceOver; the top comes from the vocabulary range.
     private func satisfactionText(_ value: Int) -> String {
         let top = Int(Vocabulary.Ranges.feedbackSatisfaction.maximum.rounded())
         return L10n.valueOfScale(value.formatted(.number.locale(locale)), of: top.formatted(.number.locale(locale)))

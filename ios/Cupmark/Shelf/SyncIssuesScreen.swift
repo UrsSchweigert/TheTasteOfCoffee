@@ -61,13 +61,13 @@ struct SyncIssuesScreen: View {
         .marbleScreen()
         .navigationTitle(Text(L10n.syncIssuesTitle))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
+        .alert(
             L10n.syncIssuesDiscardConfirmTitle,
             isPresented: isConfirmingDiscard,
-            titleVisibility: .visible,
             presenting: pendingDiscard
         ) { item in
             Button(role: .destructive) {
+            Button(L10n.commonCancel, role: .cancel) {}
                 if model.discard(item) {
                     sync?.requestPull()
                 }

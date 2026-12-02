@@ -98,9 +98,9 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(change.isHittable, "the bean choice is in plain sight too")
         XCTAssertTrue(change.label.contains("Choose a different bean"), "the link says what it does: \(change.label)")
 
-        // It asks first; the system's cancel keeps the bag.
+        // It asks first (Cancel is tested on its own below).
         remove.tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Remove this bag")).allElementsBoundByIndex.last
+        let confirm = UITestKit.confirmationButton("Remove this bag", in: app)
         XCTAssertNotNil(confirm, "no confirmation")
         XCTAssertTrue(app.staticTexts["Remove this bag from your shelf?"].waitForExistence(timeout: 5), "the confirmation asks first")
         confirm?.tap()
@@ -109,6 +109,32 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", before - 1), object: rows)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the bag is still on the shelf: \(rows.count) of \(before)")
+    }
+
+    /// Cancel on the removal of a bag keeps it (M2-T113): the confirmation has its own Cancel button; the bag screen
+    /// stays, and the shelf still has every bag after going back.
+    @MainActor
+    func testCancelOnTheBagRemovalKeepsTheBag() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        let before = rows.count
+        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+
+        let remove = app.buttons["shelf-entry-delete"]
+        remove.tap()
+        XCTAssertTrue(UITestKit.waitForConfirmation(in: app), "no confirmation")
+        XCTAssertTrue(UITestKit.confirmationCancel(in: app).exists, "the confirmation has a Cancel button")
+        XCTAssertTrue(UITestKit.cancelConfirmation(in: app))
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: UITestKit.confirmationCancel(in: app))
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "the confirmation did not close")
+        XCTAssertTrue(app.buttons["shelf-entry-delete"].exists, "Cancel left the bag screen")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open again")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(rows.count, before, "Cancel removed a bag")
     }
 
     /// A bag with brews keeps the rule of M2-T104: the bean change and the removal are off, the reason is shown.

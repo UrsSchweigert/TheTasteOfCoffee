@@ -112,7 +112,8 @@ struct NoteEditor: View {
                     }
                 }
             }
-            .confirmationDialog(L10n.noteDeleteConfirmTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+            .alert(L10n.noteDeleteConfirmTitle, isPresented: $confirmingDelete) {
+                Button(L10n.commonCancel, role: .cancel) {}
                 Button(role: .destructive) {
                     delete()
                 } label: {

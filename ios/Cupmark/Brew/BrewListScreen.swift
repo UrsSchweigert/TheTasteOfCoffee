@@ -108,7 +108,7 @@ struct BrewListScreen: View {
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
-        .confirmationDialog(
+        .alert(
             L10n.brewListDeleteConfirmTitle,
             isPresented: Binding(
                 get: { brewToDelete != nil },
@@ -118,11 +118,11 @@ struct BrewListScreen: View {
                     }
                 }
             ),
-            titleVisibility: .visible,
             presenting: brewToDelete
         ) { brewID in
             Button(role: .destructive) {
                 model.delete(brewID)
+            Button(L10n.commonCancel, role: .cancel) {}
             } label: {
                 Text(L10n.brewListDeleteConfirm)
             }

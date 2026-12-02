@@ -105,6 +105,29 @@ enum UITestKit {
         return "\(cells.count)|\(first.frame)|\(last.frame)"
     }
 
+    /// The drag of the scroll helpers (M2-T113): in the right margin, x about 0.945 of the window, outside every
+    /// slider. On iOS 27 a drag that starts on a slider moves the slider and does not scroll the form, so a swipe from
+    /// the window's centre was intermittent on the rating form. Top and bottom 0.7 and 0.3 of the height, like a swipe.
+    @MainActor
+    private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity) {
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: from))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: to))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
+    }
+
+    /// Scrolls the content up (the finger moves up), in the right margin.
+    @MainActor
+    static func scrollUp(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default) {
+        marginDrag(app, from: 0.7, to: 0.3, velocity: velocity)
+    }
+
+    /// Scrolls the content down (the finger moves down), in the right margin.
+    @MainActor
+    static func scrollDown(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default) {
+        marginDrag(app, from: 0.3, to: 0.7, velocity: velocity)
+    }
+
     /// Swipes up and returns whether the content moved. False means the end of the scroll, and
     /// only after TWO swipes in a row moved nothing: a single swipe can be swallowed (right
     /// after a menu closed, during a scroll in progress), and the "absent" proofs of the tests
@@ -115,12 +138,12 @@ enum UITestKit {
     @discardableResult
     static func swipeUpIfPossible(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default) -> Bool {
         let before = fingerprint(app)
-        app.swipeUp(velocity: velocity)
+        scrollUp(app, velocity: velocity)
         let after = fingerprint(app)
         if before.isEmpty || before != after {
             return true
         }
-        app.swipeUp(velocity: velocity)
+        scrollUp(app, velocity: velocity)
         return fingerprint(app) != after
     }
 
@@ -140,7 +163,7 @@ enum UITestKit {
             if top.exists && top.isHittable {
                 return
             }
-            app.swipeDown()
+            scrollDown(app)
         }
     }
 
@@ -200,9 +223,9 @@ enum UITestKit {
             // In the band but not hittable (behind a bar): away from the nearer edge.
             let up = position > band.upperBound || (band.contains(position) && position > 0.5)
             if up {
-                app.swipeUp(velocity: velocity)
+                scrollUp(app, velocity: velocity)
             } else {
-                app.swipeDown(velocity: velocity)
+                scrollDown(app, velocity: velocity)
             }
         }
         return element.exists && element.isHittable
@@ -240,7 +263,7 @@ enum UITestKit {
                 return true
             }
             if row.exists, row.frame.midY < app.windows.firstMatch.frame.minY + 80 {
-                app.swipeDown(velocity: .slow)
+                scrollDown(app, velocity: .slow)
                 continue
             }
             if !swipeUpIfPossible(app, velocity: .slow) {
@@ -265,10 +288,17 @@ enum UITestKit {
 
     // MARK: - The delete confirmation of a brew (moved here from AveragesInContextUITests, M2-T76)
 
-    /// The Cancel button of the confirmation: it exists only while the confirmation is open (the
-    /// brew list and the rating screen have no other Cancel). Whatever the presentation (action
-    /// sheet, alert, popover or a menu-like list on newer iOS), the Cancel is a button; the scoped
-    /// queries are tried first.
+    /// The popover form of a confirmation (iOS 26 and 27 on iPhone): a full-screen dismiss region behind the bubble.
+    /// A tap on it outside the bubble cancels. Kept as the fallback of the Cancel button (M2-T113).
+    @MainActor
+    static func popoverDismissRegion(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "PopoverDismissRegion").firstMatch
+    }
+
+    /// The Cancel button of the confirmation: every confirmation of the app has one (M2-T113), in whatever
+    /// presentation (action sheet, alert, popover, a menu-like list). The scoped queries are tried first; the
+    /// popover's dismiss region is the answer only when no Cancel button exists at all, so a missing button is
+    /// found out by `cancelConfirmation` and the tests, not hidden.
     @MainActor
     static func confirmationCancel(in app: XCUIApplication) -> XCUIElement {
         for scoped in [app.sheets.buttons["Cancel"], app.alerts.buttons["Cancel"], app.popovers.buttons["Cancel"]] {
@@ -277,21 +307,46 @@ enum UITestKit {
                 return candidate
             }
         }
-        return app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).allElementsBoundByIndex.last(where: { $0.exists })
-            ?? app.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+        let flat = app.buttons.matching(NSPredicate(format: "label == %@", "Cancel"))
+        return flat.allElementsBoundByIndex.last(where: { $0.exists }) ?? flat.firstMatch
     }
 
-    /// Waits (bounded) until the confirmation is open: a Cancel button exists, in any presentation.
+    /// Whether a confirmation is open now: a Cancel button exists, or, as the fallback, the popover's dismiss region.
+    @MainActor
+    static func isConfirmationOpen(in app: XCUIApplication) -> Bool {
+        confirmationCancel(in: app).exists || popoverDismissRegion(in: app).exists
+    }
+
+    /// Cancels the open confirmation: the Cancel button first; when there is none (a popover without one), a tap
+    /// outside the bubble on the dismiss region, at its leading edge. Returns whether either was found.
+    @MainActor
+    @discardableResult
+    static func cancelConfirmation(in app: XCUIApplication) -> Bool {
+        let cancel = confirmationCancel(in: app)
+        if cancel.exists {
+            cancel.tap()
+            return true
+        }
+        let region = popoverDismissRegion(in: app)
+        if region.exists {
+            region.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+            return true
+        }
+        return false
+    }
+
+    /// Waits (bounded) until the confirmation is open: a Cancel button exists, in any presentation, or the popover's
+    /// dismiss region does.
     @MainActor
     static func waitForConfirmation(in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
-            if confirmationCancel(in: app).exists {
+            if isConfirmationOpen(in: app) {
                 return true
             }
             _ = app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 0.5)
         } while Date() < deadline
-        return confirmationCancel(in: app).exists
+        return isConfirmationOpen(in: app)
     }
 
     /// Waits until the confirmation is open (its Cancel is on screen), then returns the button
@@ -313,7 +368,9 @@ enum UITestKit {
             return nil
         }
         if title == "Cancel" {
-            return confirmationCancel(in: app)
+            // The popover form may have no Cancel button on an older build: the dismiss region then stands for it.
+            let cancel = confirmationCancel(in: app)
+            return cancel.exists ? cancel : popoverDismissRegion(in: app)
         }
         if let confirmIdentifier {
             let byIdentifier = element(confirmIdentifier, in: app)

@@ -151,7 +151,8 @@ struct RatingScreen: View {
         }
         .marbleScreen()
         .brewPhotoPresentations(photos)
-        .confirmationDialog(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+        .alert(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 deleteBrew()
             } label: {

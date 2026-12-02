@@ -196,7 +196,8 @@ struct ShelfEntryEditorScreen: View {
                 .accessibilityIdentifier("shelf-entry-save")
             }
         }
-        .confirmationDialog(L10n.shelfEntryDeleteConfirmTitle, isPresented: $confirmingDelete, titleVisibility: .visible) {
+        .alert(L10n.shelfEntryDeleteConfirmTitle, isPresented: $confirmingDelete) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 delete()
             } label: {

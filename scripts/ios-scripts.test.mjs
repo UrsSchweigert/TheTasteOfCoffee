@@ -1825,7 +1825,7 @@ test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
   assert.match(settings, /@Environment\(AuthModel\.self\) private var auth: AuthModel\?/);
   assert.match(settings, /await auth\.signOut\(\)/);
   assert.match(raw('ios/Cupmark/Settings/SettingsScreen.swift'), /accessibilityIdentifier\("settings-sign-out"\)/);
-  assert.match(settings, /confirmationDialog\(L10n\.accountSignOutConfirmTitle/);
+  assert.match(settings, /\.alert\(L10n\.accountSignOutConfirmTitle/);
   // Sign-out sits in the account section, before the account deletion.
   const account = settings.slice(settings.indexOf('private var accountSection'));
   assert.ok(account.includes('isConfirmingSignOut'), 'the account section holds the sign-out row');
@@ -3234,4 +3234,29 @@ test('no sync, networking, export or API source names a private note (M4-T19, AD
     assert.doesNotMatch(readFileSync(join(app, rel), 'utf8'), /private_?note/i, `${rel} names a private note`);
   }
   assert.doesNotMatch(readFileSync(join(repoRoot, 'contracts/openapi.yaml'), 'utf8'), /private_?note/i, 'the API has no note field');
+});
+
+// M2-T113: on iOS 26 and 27 a `confirmationDialog` is a popover that DROPS its `role: .cancel` button (tapping outside
+// cancels), so a confirmation of a deletion or another irreversible step is an `.alert`, which always shows Cancel; and
+// every such alert has the explicit Cancel button.
+test('every confirmation of a destructive step is an alert with an explicit Cancel button (M2-T113)', () => {
+  const raw = (path) => readFileSync(join(repoRoot, path), 'utf8');
+  const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+  let found = 0;
+  for (const file of walk('ios/Cupmark')) {
+    const text = raw(file);
+    assert.doesNotMatch(
+      text.replace(/\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)[\s\S]*?\n        \}\n/, ''),
+      /\.confirmationDialog\(/,
+      `${file}: a confirmation is an .alert (a popover confirmation dialog has no Cancel button)`
+    );
+    const lines = text.split('\n');
+    lines.forEach((line, index) => {
+      if (!/\.alert\(/.test(line)) return;
+      found += 1;
+      const body = lines.slice(index, index + 14).join('\n');
+      assert.match(body, /Button\(L10n\.commonCancel, role: \.cancel\)/, `${file}:${index + 1}: the alert has an explicit Cancel`);
+    });
+  }
+  assert.ok(found >= 10, `the audit found ${found} alerts`);
 });

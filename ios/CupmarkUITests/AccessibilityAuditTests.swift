@@ -405,11 +405,11 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
 
         // Cancel keeps the brew: the screen stays.
         delete.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        guard let cancel = UITestKit.confirmationButton("Cancel", in: app, onMissing: { name in attachTree(app, name) }) else {
+        guard UITestKit.confirmationButton("Cancel", in: app, onMissing: { name in attachTree(app, name) }) != nil else {
             XCTFail("the confirmation did not appear")
             return
         }
-        cancel.tap()
+        XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
         waitUntilGone(UITestKit.confirmationCancel(in: app))
         XCTAssertFalse(UITestKit.confirmationCancel(in: app).exists, "the confirmation did not close")
         XCTAssertTrue(app.buttons["rating-save"].exists, "Cancel left the rating screen")

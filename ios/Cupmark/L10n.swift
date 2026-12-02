@@ -705,6 +705,8 @@ enum L10n {
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }
+    /// The Cancel button of every confirmation of a deletion or another irreversible step (M2-T113).
+    static var commonCancel: LocalizedStringKey { "common.cancel" }
     static var noteClose: LocalizedStringKey { "note.close" }
     static var noteSave: LocalizedStringKey { "note.save" }
     static var noteKeyboardDone: LocalizedStringKey { "note.keyboard_done" }

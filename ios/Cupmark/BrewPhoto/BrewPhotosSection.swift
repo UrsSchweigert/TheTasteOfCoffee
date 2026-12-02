@@ -248,7 +248,8 @@ private struct BrewPhotoPresentations: ViewModifier {
                 )
                 .ignoresSafeArea()
             }
-            .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
+            .alert(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete) {
+                Button(L10n.commonCancel, role: .cancel) {}
                 Button(role: .destructive) {
                     model.confirmDelete()
                 } label: {

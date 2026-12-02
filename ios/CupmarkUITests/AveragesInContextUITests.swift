@@ -205,8 +205,14 @@ final class AveragesInContextUITests: XCTestCase {
         func swipeToDelete() -> Bool {
             // The swipe action is a plain tinted button (no destructive role); found by its
             // label, as identifiers do not survive on swipe actions.
-            let delete = app.buttons.matching(NSPredicate(format: "label == %@", "Delete Brew")).firstMatch
+            // By its identifier too: the confirm button of the dialog is also labelled "Delete Brew"
+            // (`brew-list-delete-confirm`), and a retry must never tap that one (M2-T113).
+            let delete = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Delete Brew", "brew-list-delete")).firstMatch
             for attempt in 0..<4 {
+                // A confirmation that is already open means the tap landed: do not swipe or tap again.
+                if UITestKit.isConfirmationOpen(in: app) {
+                    return true
+                }
                 let row = list.element(boundBy: 0)
                 if !delete.exists {
                     if attempt % 2 == 0 {
@@ -233,11 +239,12 @@ final class AveragesInContextUITests: XCTestCase {
         // Asking deletes nothing; Cancel keeps the brew.
         XCTAssertTrue(swipeToDelete(), "the swipe did not show Delete Brew and the confirmation")
         XCTAssertEqual(list.count, 4, "asking removed a brew")
-        guard let cancel = confirmationButton("Cancel", in: app) else {
+        guard confirmationButton("Cancel", in: app) != nil else {
             XCTFail("the confirmation did not appear")
             return
         }
-        cancel.tap()
+        // The Cancel button; the popover's dismiss region if a build has none (M2-T113).
+        XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
         XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "Cancel removed a brew")
         waitUntilGone(confirmationCancel(in: app))
         XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")

@@ -67,7 +67,8 @@ struct SettingsScreen: View {
         .navigationTitle(Text(L10n.settingsTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("settings")
-        .confirmationDialog(L10n.localDataConfirmTitle, isPresented: $isConfirmingRemoval, titleVisibility: .visible) {
+        .alert(L10n.localDataConfirmTitle, isPresented: $isConfirmingRemoval) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 localData?.removeOtherAccounts()
             } label: {
@@ -239,28 +240,28 @@ struct SettingsScreen: View {
                 .tint(Theme.accent)
                 .minimumTapTarget()
                 .accessibilityIdentifier("settings-nearby-toggle")
-                Picker(selection: Binding(get: { nearby.roasterRadius }, set: { nearby.selectRoasterRadius($0) })) {
+                MenuPickerRow(
+                    title: L10n.settingsNearbyRoasterRadius,
+                    valueText: Text(verbatim: VocabularyLabels.label(for: nearby.roasterRadius, in: vocabulary, language: language)),
+                    identifier: "settings-nearby-roaster-radius",
+                    selection: Binding(get: { nearby.roasterRadius }, set: { nearby.selectRoasterRadius($0) })
+                ) {
                     ForEach(Vocabulary.RoasterRadius.allCases) { radius in
                         Text(verbatim: VocabularyLabels.label(for: radius, in: vocabulary, language: language))
                             .tag(radius)
                     }
-                } label: {
-                    Text(L10n.settingsNearbyRoasterRadius)
                 }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("settings-nearby-roaster-radius")
-                Picker(selection: Binding(get: { nearby.coffeeShopRadius }, set: { nearby.selectCoffeeShopRadius($0) })) {
+                MenuPickerRow(
+                    title: L10n.settingsNearbyCoffeeShopRadius,
+                    valueText: Text(verbatim: VocabularyLabels.label(for: nearby.coffeeShopRadius, in: vocabulary, language: language)),
+                    identifier: "settings-nearby-coffee-shop-radius",
+                    selection: Binding(get: { nearby.coffeeShopRadius }, set: { nearby.selectCoffeeShopRadius($0) })
+                ) {
                     ForEach(Vocabulary.CoffeeShopRadius.allCases) { radius in
                         Text(verbatim: VocabularyLabels.label(for: radius, in: vocabulary, language: language))
                             .tag(radius)
                     }
-                } label: {
-                    Text(L10n.settingsNearbyCoffeeShopRadius)
                 }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("settings-nearby-coffee-shop-radius")
             } header: {
                 ThemeFormHeader(title: L10n.settingsNearbyHeader)
             } footer: {
@@ -310,7 +311,8 @@ struct SettingsScreen: View {
                 }
                 .minimumTapTarget()
                 .accessibilityIdentifier("settings-sign-out")
-                .confirmationDialog(L10n.accountSignOutConfirmTitle, isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+                .alert(L10n.accountSignOutConfirmTitle, isPresented: $isConfirmingSignOut) {
+                    Button(L10n.commonCancel, role: .cancel) {}
                     Button(role: .destructive) {
                         Task {
                             await auth.signOut()
