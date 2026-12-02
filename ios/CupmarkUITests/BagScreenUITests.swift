@@ -88,6 +88,7 @@ final class BagScreenUITests: XCTestCase {
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         let before = rows.count
+        let labelsBefore = rows.allElementsBoundByIndex.map(\.label)
         XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
 
         let remove = app.buttons["shelf-entry-delete"]
@@ -109,6 +110,10 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == %d", before - 1), object: rows)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the bag is still on the shelf: \(rows.count) of \(before)")
+        // The other bags are still there, in their order (M2-T112: the cards below close the gap, none is redrawn away).
+        let labelsAfter = rows.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labelsAfter.count, before - 1)
+        XCTAssertTrue(labelsAfter.allSatisfy { labelsBefore.contains($0) }, "a bag other than the removed one changed: \(labelsAfter) from \(labelsBefore)")
     }
 
     /// Cancel on the removal of a bag keeps it (M2-T113): the confirmation has its own Cancel button; the bag screen

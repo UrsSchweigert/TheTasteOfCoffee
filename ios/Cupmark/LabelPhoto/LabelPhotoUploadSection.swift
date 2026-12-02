@@ -34,6 +34,7 @@ struct LabelPhotoUploadSection: View {
                 InfoNote(L10n.labelPhotoUploadsFooter, identifier: "info-label-photo-uploads-footer")
             }
             .surfaceRow()
+            .animatesRemovals(of: model.photos.map(\.id))
             .accessibilityIdentifier("label-photo-uploads")
             .fullScreenCover(isPresented: $isCapturing) {
                 LabelPhotoCamera(

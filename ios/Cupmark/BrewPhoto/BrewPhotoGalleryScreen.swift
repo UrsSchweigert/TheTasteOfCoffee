@@ -244,6 +244,8 @@ struct BrewPhotoGalleryScreen: View {
                 .accessibilityIdentifier("gallery-photo")
             }
         }
+        // A deleted photo goes and the tiles after it move up (M2-T112).
+        .animatesRemovals(of: model.items.map(\.id))
     }
 }
 

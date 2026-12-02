@@ -66,6 +66,8 @@ struct BrewStartSection: View {
             }
         }
         .surfaceRow()
+        // A removed recipe goes and the rows below move up (M2-T112).
+        .animatesRemovals(of: model.inlineRecipes.map(\.id))
         .onAppear {
             model.reload()
         }
@@ -133,6 +135,7 @@ struct RecipeListScreen: View {
             }
         }
         .listSectionSpacing(.compact)
+        .animatesRemovals(of: model.recipes.map(\.id))
         .marbleScreen()
         .navigationTitle(Text(L10n.recipeListTitle))
         .navigationBarTitleDisplayMode(.inline)

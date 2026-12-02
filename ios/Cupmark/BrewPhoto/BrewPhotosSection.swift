@@ -41,6 +41,8 @@ struct BrewPhotosSection: View {
                     .sectionNotePlate()
             }
             .surfaceRow()
+            // A deleted photo goes and the rows below move up (M2-T112).
+            .animatesRemovals(of: model.items.map(\.id))
         }
     }
 

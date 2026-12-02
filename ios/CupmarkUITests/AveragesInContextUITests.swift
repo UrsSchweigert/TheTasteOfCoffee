@@ -255,11 +255,19 @@ final class AveragesInContextUITests: XCTestCase {
             XCTFail("the confirmation did not appear the second time")
             return
         }
+        // The rule of M2-T112: the removed brew goes and the one below takes its place (same label, now at the
+        // removed row's top), not a redrawn list. The slide itself is off in UI tests (animations are disabled).
+        let removedTop = list.element(boundBy: 0).frame.minY
+        let belowLabel = list.element(boundBy: 1).label
+        let belowTop = list.element(boundBy: 1).frame.minY
+        XCTAssertGreaterThan(belowTop, removedTop, "the second row is below the first")
         confirm.tap()
         if !waitForRows(list, count: 3) {
             attachDiagnostics(app, "the list after confirming")
         }
         XCTAssertEqual(list.count, 3, "the brew was not removed")
+        XCTAssertEqual(list.element(boundBy: 0).label, belowLabel, "the brew below took the removed brew's place")
+        XCTAssertEqual(list.element(boundBy: 0).frame.minY, removedTop, accuracy: 2, "the brew below moved up to where the removed one was")
         XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation stayed open")
     }
 }

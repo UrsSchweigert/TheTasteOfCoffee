@@ -253,6 +253,8 @@ struct HomeRecentPhotosView: View {
             }
         }
         .padding(.vertical, 2)
+        // A deleted photo goes and the tiles after it move up (M2-T112).
+        .animatesRemovals(of: shown.map(\.id))
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .background {
             GeometryReader { proxy in

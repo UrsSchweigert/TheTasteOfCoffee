@@ -99,6 +99,8 @@ enum ShelfSplit {
 final class ShelfModel {
     /// Every bag, in the store's order (latest purchase first).
     private(set) var rows: [ShelfRow] = []
+    /// Whether the last reload took a bag away (M2-T112): the list animates that and nothing else.
+    private(set) var removals = RemovalTracker<UUID>()
     /// How many items have a sync issue (`AccountStore.syncIssues()`).
     private(set) var issueCount = 0
     /// How many pending beans on the shelf wait for the user's answer: an Open Food Facts hit
@@ -220,6 +222,7 @@ final class ShelfModel {
                     averages: averages[entry.localID] ?? .none
                 )
             }
+            removals.update(rows.map(\.id))
             let byID = Dictionary(rows.map { row in (row.id, row) }, uniquingKeysWith: { first, _ in first })
             sceneRows = ShelfOrder.current(entries).compactMap { entry in byID[entry.localID] }
             issueCount = try store.syncIssues().count
