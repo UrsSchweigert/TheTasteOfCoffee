@@ -243,6 +243,8 @@ jobs:
         run: node --test scripts/ci/bounded.test.mjs
       - name: PR skipped UI tests list tests
         run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
+      - name: StoreKit prime and log script tests
+        run: node --test scripts/ci/prime-storekit.test.mjs
 
   # Builds the app and runs its unit tests and, from M2-T33, its UI tests
   # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
@@ -263,7 +265,7 @@ jobs:
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 4 + Boot simulator 12 +
-    # build 15 + unit 16 + UI 34 + diagnostics 3 = 88, so a step timeout always fires (and the
+    # build 15 + unit 20 + UI 34 + diagnostics 3 = 92, so a step timeout always fires (and the
     # diagnostics run) before this job timeout does. The unit and UI steps each allow
     # one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so their
     # timeouts hold a stall at the START of the step plus a full second run (UI: 7 min of
@@ -271,7 +273,7 @@ jobs:
     # step timeout ends it). The step timeout cannot reach the watchdog's separate process
     # group; the runner's process-tree kill at the end of the step does. macOS minutes are paid per minute,
     # but the extra budget is spent only on runs that stall.
-    timeout-minutes: 88
+    timeout-minutes: 92
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       # Pinned to the newest iOS 18.x of the runner image (iOS 17 is the app minimum, Xcode
@@ -347,13 +349,29 @@ jobs:
       # or 420 s (UI) of silence, resets the simulator service and runs the step once more;
       # the log then shows `watchdog:` lines (ios/README.md says how to read them).
       - name: Unit tests
-        timeout-minutes: 16
+        # 20: the prime's non-gating warm-up read (issue 270) may take up to about 3.5 minutes.
+        timeout-minutes: 20
         env:
           WATCHDOG_DIAGNOSE: ${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # M4-T21, issue 267: the first process after an install sends purchases to the Sandbox
+          # (a sign-in prompt, no answer). One StoreKit test that buys nothing runs first, in a
+          # process of its own, so the unit tests below buy from the local configuration. Issue 270
+          # (experiment): then test00WarmUpStoreKit runs once more in its own process, not gating and
+          # bounded to 200 s, so the log says whether the slow first transaction read happens once
+          # per simulator or once per process ("prime: warm-up read ..."; see the script).
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
+          "$GITHUB_WORKSPACE/scripts/ci/prime-storekit.sh" \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA"
           # Silence of 300 s: kill, reset the simulator service, retry once. A test failure is not retried.
+          # The maximum allowance (180 s) is for the StoreKit warm-up test (M4-T21), which may wait for
+          # the StoreKit daemon of a fresh simulator; it stays under the 300 s silence window.
           "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
           xcodebuild test-without-building \
             -project Cupmark.xcodeproj \
@@ -364,7 +382,7 @@ jobs:
             -only-testing:CupmarkTests \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 60 \
-            -maximum-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 180 \
             CODE_SIGNING_ALLOWED=NO
       # Serial on purpose: a parallel trial (M2-T62, two clones) stalled and was reverted,
       # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit is 34 (one stall
@@ -435,6 +453,7 @@ jobs:
           ls -lt "$DERIVED_DATA/Logs/Test" || true
           ls -lt ~/Library/Logs/DiagnosticReports || true
           xcrun simctl spawn booted log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -150 || true
+          "$GITHUB_WORKSPACE/scripts/ci/storekit-log.sh" 12 600 || true
           for udid in $(xcrun simctl --set testing list devices booted | grep -oE '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' || true); do xcrun simctl --set testing spawn "$udid" log show --last 3m --style compact --predicate 'process == "Cupmark" OR process == "CupmarkUITests-Runner" OR process == "testmanagerd"' | tail -100 || true; done || true
 
   # M2-T84: the unit tests on the NEWEST Xcode and iOS simulator of the runner image, so a
@@ -452,14 +471,14 @@ jobs:
   # Unit tests only (-only-testing:CupmarkTests): the UI tests stay on the pinned job.
   # Xcode and runtime are chosen at run time (highest release Xcode_*.app, highest installed
   # iOS runtime) and printed in the log. Step budgets: checkout 2 + Select Xcode and
-  # simulator 4 + Available simulators 2 + build 15 + unit 16 + diagnostics 3 = 42.
+  # simulator 4 + Available simulators 2 + build 15 + unit 20 + diagnostics 3 = 46.
   ios-newest:
     name: ios-newest
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && needs.changes.outputs.ios == 'true')) }}
     runs-on: macos-15
     continue-on-error: true
-    timeout-minutes: 42
+    timeout-minutes: 46
     env:
       DERIVED_DATA: ${{ github.workspace }}/ios/DerivedData
     defaults:
@@ -524,11 +543,25 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             CODE_SIGNING_ALLOWED=NO
       - name: Unit tests
-        timeout-minutes: 16
+        # 20: the prime's non-gating warm-up read (issue 270) may take up to about 3.5 minutes.
+        timeout-minutes: 20
         env:
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # M4-T21, issue 267: the first process after an install sends purchases to the Sandbox
+          # (a sign-in prompt, no answer). One StoreKit test that buys nothing runs first, in a
+          # process of its own, so the unit tests below buy from the local configuration. Issue 270
+          # (experiment): then test00WarmUpStoreKit runs once more in its own process, not gating and
+          # bounded to 200 s, so the log says whether the slow first transaction read happens once
+          # per simulator or once per process ("prime: warm-up read ..."; see the script).
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
+          "$GITHUB_WORKSPACE/scripts/ci/prime-storekit.sh" \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA"
           "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
           xcodebuild test-without-building \
             -project Cupmark.xcodeproj \
@@ -539,7 +572,7 @@ jobs:
             -only-testing:CupmarkTests \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 60 \
-            -maximum-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 180 \
             CODE_SIGNING_ALLOWED=NO
       - name: Diagnostics after a failed test step
         if: failure()

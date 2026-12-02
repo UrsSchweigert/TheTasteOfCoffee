@@ -1,0 +1,89 @@
+{
+  "identifier" : "5C0FFEE1",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "DEU"
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21000001",
+      "localizations" : [
+
+      ],
+      "name" : "Cupmark Explore",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "19.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6700000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Local test product. Not a real App Store product.",
+              "displayName" : "Explore, yearly (test)",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Lokales Testprodukt. Kein echtes App-Store-Produkt.",
+              "displayName" : "Explore, jährlich (Test)",
+              "locale" : "de_DE"
+            }
+          ],
+          "productID" : "placeholder.explore.annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Explore annual (placeholder)",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6700000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Local test product. Not a real App Store product.",
+              "displayName" : "Explore, monthly (test)",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Lokales Testprodukt. Kein echtes App-Store-Produkt.",
+              "displayName" : "Explore, monatlich (Test)",
+              "locale" : "de_DE"
+            }
+          ],
+          "productID" : "placeholder.explore.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Explore monthly (placeholder)",
+          "subscriptionGroupID" : "21000001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

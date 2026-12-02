@@ -2058,6 +2058,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Nearby', 'NearbySettings.swift'),
     // M4-T18: the last entitlement the server answered, with its fetch time and account (reason CA92.1).
     join('Entitlement', 'EntitlementProvider.swift'),
+    // M4-T21: the ids of StoreKit transactions whose send to the API is owed, never the payload (reason CA92.1).
+    join('Subscription', 'SubscriptionStore.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));

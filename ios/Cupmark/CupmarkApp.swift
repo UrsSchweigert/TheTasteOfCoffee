@@ -13,6 +13,11 @@ struct CupmarkApp: App {
     /// Account deletion, which goes on after a restart (M2-T31). Nil when the stage is not
     /// configured.
     private let deletion: AccountDeletionModel?
+    /// The StoreKit purchase layer (M4-T21). Its `Transaction.updates` listener starts here, at
+    /// launch; `subscriptionBinding` binds it to the signed-in account. Nil when the stage is not
+    /// configured and when the app hosts the unit tests (they make their own stores, and the
+    /// simulator's defaults stay untouched).
+    private let subscriptions: StoreKitSubscriptionStore?
     #if DEBUG
     /// Set when the UI tests launched the app with `-CupmarkUITestScreen` (M2-T33,
     /// `UITestLaunch`): the window then shows `UITestRootView` instead, and nothing below runs,
@@ -31,6 +36,7 @@ struct CupmarkApp: App {
             apiClient = nil
             sync = nil
             deletion = nil
+            subscriptions = nil
             return
         }
         uiTestLaunch = nil
@@ -55,11 +61,19 @@ struct CupmarkApp: App {
                 auth: model,
                 sync: host
             )
+            if CupmarkApp.isUnitTestHost {
+                subscriptions = nil
+            } else {
+                let store = StoreKitSubscriptionStore()
+                store.startListening()
+                subscriptions = store
+            }
         } else {
             auth = nil
             apiClient = nil
             sync = nil
             deletion = nil
+            subscriptions = nil
         }
     }
 
@@ -92,8 +106,16 @@ struct CupmarkApp: App {
             .environment(\.apiClient, apiClient)
             .environment(sync)
             .environment(deletion)
+            .environment(\.subscriptionStore, subscriptions)
             .syncHost(sync, auth: auth)
             .accountDeletion(deletion, auth: auth)
+            .subscriptionBinding(subscriptions, client: apiClient, sync: sync)
+    }
+
+    /// True when the app runs as the host of the unit tests (XCTest sets this variable in the host
+    /// process only).
+    private static var isUnitTestHost: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 }
 
