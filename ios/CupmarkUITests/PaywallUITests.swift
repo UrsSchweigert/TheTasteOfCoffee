@@ -68,4 +68,16 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-subscription-restore"].exists, "Restore Purchases")
         XCTAssertFalse(UITestKit.element("paywall", in: app).exists, "Settings does not open the paywall")
     }
+
+    /// A trial user finds "View plans" in Settings and it opens the paywall with both plans.
+    @MainActor
+    func testViewPlansInSettingsOpensThePaywallForATrialUser() throws {
+        let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "trial"])
+        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        let plans = app.buttons["settings-subscription-plans"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(plans, in: app, attempts: 25), "View plans")
+        plans.tap()
+        XCTAssertTrue(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 10), "the yearly plan")
+        XCTAssertTrue(app.buttons["paywall-plan-monthly"].exists, "the monthly plan")
+    }
 }

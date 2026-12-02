@@ -745,6 +745,8 @@ enum L10n {
     static func settingsSubscriptionEndedOn(_ value: String) -> String { String(localized: "settings.subscription.ended_on \(value)") }
     static var settingsSubscriptionManage: LocalizedStringKey { "settings.subscription.manage" }
     static var settingsSubscriptionManageHint: LocalizedStringKey { "settings.subscription.manage.hint" }
+    static var settingsSubscriptionPlans: LocalizedStringKey { "settings.subscription.plans" }
+    static var settingsSubscriptionPlansHint: LocalizedStringKey { "settings.subscription.plans.hint" }
     static var settingsSubscriptionRestored: LocalizedStringKey { "settings.subscription.restored" }
     static var settingsSubscriptionFooter: LocalizedStringKey { "settings.subscription.footer" }
     static var settingsNotesHeader: LocalizedStringKey { "settings.notes.header" }

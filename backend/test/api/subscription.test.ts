@@ -318,7 +318,7 @@ describe('POST /subscription/transactions', () => {
     for (const [target, token] of [
       [w, tampered(good)],
       [w, jws(foreign, tx())],
-      // No pinned Apple root is configured in the repository yet: every payload fails closed.
+      // The default (embedded Apple root) applies: a chain that does not end at it fails closed.
       [unconfigured, jws(unconfigured.chain, tx())],
     ] as const) {
       const before = target.snapshot();
@@ -329,7 +329,7 @@ describe('POST /subscription/transactions', () => {
       expect(target.snapshot()).toBe(before);
       expect(target.table.gets).toBe(reads);
     }
-    expect(unconfigured.logs.at(-1)).toMatchObject({ error: 'AppleSignedDataError', reason: 'root_not_configured' });
+    expect(unconfigured.logs.at(-1)).toMatchObject({ error: 'AppleSignedDataError', reason: 'wrong_root' });
     expectCleanLogs(w);
   });
 

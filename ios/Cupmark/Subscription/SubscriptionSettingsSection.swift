@@ -4,18 +4,22 @@ import SwiftUI
 
 /// The "Subscription" section of Settings (M4-T22, ADR 0046, docs/08 section 7): the state and
 /// its date from the server's entitlement, "Manage subscription" (the system sheet, which is also
-/// the way to cancel), and Restore Purchases. There is no purchase button here: the paywall opens
-/// only from a locked paid feature.
+/// the way to cancel), Restore Purchases, and "View plans" while the user is not subscribed (trial,
+/// free or ended), which opens the paywall sheet. Settings is a place the owner opens on purpose,
+/// so the paywall may open here (ADR 0039); it never opens at launch, onboarding or in logging.
 ///
 /// Identifiers: `settings-subscription-state`, `settings-subscription-date`,
-/// `settings-subscription-manage`, `settings-subscription-restore`, `settings-subscription-result`.
+/// `settings-subscription-plans`, `settings-subscription-manage`, `settings-subscription-restore`, `settings-subscription-result`.
 struct SubscriptionSettingsSection: View {
     @Environment(\.entitlementProvider) private var provider
     @Environment(\.locale) private var locale
     @State private var model: SubscriptionRowModel
     @State private var isManaging = false
+    @State private var isShowingPaywall = false
+    private let store: (any SubscriptionStore)?
 
     init(store: (any SubscriptionStore)?) {
+        self.store = store
         _model = State(initialValue: SubscriptionRowModel(store: store))
     }
 
@@ -43,6 +47,27 @@ struct SubscriptionSettingsSection: View {
                 line
                     .secondaryText()
                     .accessibilityIdentifier("settings-subscription-date")
+            }
+            if model.showsViewPlans {
+                Button {
+                    isShowingPaywall = true
+                } label: {
+                    Label {
+                        Text(L10n.settingsSubscriptionPlans)
+                    } icon: {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .accessibilityHint(Text(L10n.settingsSubscriptionPlansHint))
+                .accessibilityIdentifier("settings-subscription-plans")
+                .sheet(isPresented: $isShowingPaywall) {
+                    PaywallSheet(store: store)
+                }
             }
             Button {
                 isManaging = true
