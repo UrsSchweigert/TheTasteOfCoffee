@@ -56,7 +56,7 @@ struct SubscriptionTransactionSink: Sendable {
     let account: AccountID
     /// `POST /subscription/transactions` with the signed transaction; answers the entitlement.
     let post: @Sendable (API.SignedTransaction) async throws -> API.Entitlement
-    /// Keeps the server's answer with the time its request started
+    /// Keeps the server's answer with the time it arrived, when the server's write is committed
     /// (`ServerEntitlementProvider.record(_:requestedAt:)`).
     let record: @Sendable (Entitlement, Date) -> Void
     /// Whether the account's profile is on the server. A 400 before that is the backend's
@@ -134,6 +134,8 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
     @ObservationIgnored private var pass: Task<Void, Never>?
     /// Sends running now, by account and transaction.
     @ObservationIgnored private var inFlight: [SendKey: Task<SendResult, Never>] = [:]
+    /// How often a caller waited for a send already running (a test hook; never shown).
+    @ObservationIgnored private(set) var sharedSendWaits = 0
 
     init(
         service: any StoreKitService = LiveStoreKitService(),
@@ -376,6 +378,7 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
         }
         let key = SendKey(account: sink.account, transaction: transaction.id)
         if let running = inFlight[key] {
+            sharedSendWaits += 1
             return await running.value
         }
         let task = Task { await self.perform(transaction, sink: sink) }
@@ -391,12 +394,13 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
             addOwed(transaction.id)
             return .failed
         }
-        let requestedAt = Date()
+        // Read before the post: a profile written while the post is out must not make its 400 final.
+        let profileKnown = sink.hasServerProfile()
         let answer: API.Entitlement
         do {
             answer = try await sink.post(transaction.signedTransaction)
         } catch {
-            if StoreKitSubscriptionStore.isRefusedForGood(error, hasServerProfile: sink.hasServerProfile()) {
+            if StoreKitSubscriptionStore.isRefusedForGood(error, hasServerProfile: profileKnown) {
                 removeOwed(transaction.id)
                 await transaction.finish()
                 return .refused
@@ -404,10 +408,13 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
             addOwed(transaction.id)
             return .failed
         }
+        // The server's write is committed when the answer arrives: a `GET /profile` that started
+        // before this instant may predate it, one that started after sees it.
+        let answeredAt = Date()
         let entitlement = Entitlement(answer)
         if isBound(sink) {
             // Another account bound meanwhile: its cache never takes this answer.
-            sink.record(entitlement, requestedAt)
+            sink.record(entitlement, answeredAt)
         }
         removeOwed(transaction.id)
         await transaction.finish()

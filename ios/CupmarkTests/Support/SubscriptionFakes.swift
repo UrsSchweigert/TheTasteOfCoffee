@@ -184,6 +184,7 @@ final class FakeSubscriptionAPI: @unchecked Sendable {
     private let lock = NSLock()
     private var postedPayloads: [String] = []
     private var recordedEntitlements: [Entitlement] = []
+    private var recordedTimes: [Date] = []
     private var answer: API.Entitlement
     private var failure: (any Error)?
     private var holding = false
@@ -249,11 +250,16 @@ final class FakeSubscriptionAPI: @unchecked Sendable {
         lock.withLock { recordedEntitlements }
     }
 
+    /// The time passed with each recorded answer.
+    var recordedAt: [Date] {
+        lock.withLock { recordedTimes }
+    }
+
     var sink: SubscriptionTransactionSink {
         SubscriptionTransactionSink(
             account: account,
             post: { [self] signed in try await self.post(signed) },
-            record: { [self] entitlement, _ in self.record(entitlement) },
+            record: { [self] entitlement, time in self.record(entitlement, at: time) },
             hasServerProfile: { [self] in self.lock.withLock { self.profileOnServer } }
         )
     }
@@ -276,7 +282,10 @@ final class FakeSubscriptionAPI: @unchecked Sendable {
         }
     }
 
-    private func record(_ entitlement: Entitlement) {
-        lock.withLock { recordedEntitlements.append(entitlement) }
+    private func record(_ entitlement: Entitlement, at time: Date) {
+        lock.withLock {
+            recordedEntitlements.append(entitlement)
+            recordedTimes.append(time)
+        }
     }
 }

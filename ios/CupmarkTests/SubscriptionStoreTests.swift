@@ -427,9 +427,8 @@ final class SubscriptionStoreTests: XCTestCase {
         try await waitUntil { api.waitingCount == 1 }
 
         let restoring = Task { await store.restore() }
-        try await waitUntil { service.syncCount == 1 }
-        // Let the restore's pass reach the running send before it ends.
-        try await Task.sleep(nanoseconds: 200_000_000)
+        // The restore's pass is waiting for the running send before it ends.
+        try await waitUntil { store.sharedSendWaits == 1 }
         api.release()
         let outcome = await restoring.value
 
@@ -493,6 +492,42 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(service.finished, [58])
         XCTAssertEqual(api.recorded, [Entitlement(state: .subscribed)])
         XCTAssertEqual(store.owedIDs(), [])
+    }
+
+    func testA400IsJudgedByTheProfileStateWhenThePostWasSent() async throws {
+        // The profile's PUT completes while the post is out: the 400 was still `no_profile`.
+        let service = FakeStoreKitService()
+        service.add(id: 59)
+        let api = FakeSubscriptionAPI(hasServerProfile: false)
+        api.setFailure(APIError.badRequest)
+        api.hold()
+        let store = launch(service)
+        store.bind(api.sink)
+        try await waitUntil { api.waitingCount == 1 }
+
+        api.setHasServerProfile(true)
+        api.release()
+        try await waitUntil { store.owedIDs() == [59] }
+
+        XCTAssertEqual(service.finished, [], "retried, not refused for good")
+        XCTAssertEqual(service.unfinishedNow, [59])
+    }
+
+    func testAnAnswerIsRecordedWithTheTimeItArrived() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 60)
+        let api = FakeSubscriptionAPI()
+        api.hold()
+        let store = launch(service)
+        store.bind(api.sink)
+        try await waitUntil { api.waitingCount == 1 }
+
+        let beforeAnswer = Date()
+        api.release()
+        try await waitUntil { api.recorded.count == 1 }
+
+        let recordedAt = try XCTUnwrap(api.recordedAt.first)
+        XCTAssertGreaterThanOrEqual(recordedAt, beforeAnswer, "the answer's arrival, not the start of the post")
     }
 
     func testOnlyAConflictAndABadRequestWithAProfileAreRefusedForGood() {
