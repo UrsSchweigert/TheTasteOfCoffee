@@ -341,8 +341,8 @@ jobs:
       # running: a runner or simulator that never starts (run 46253630447: 37 minutes
       # of silence after the unit tests) is stopped by the watchdog first (below), and by the step timeout as the last resort. The
       # diagnostics step then prints the simulator and process state. From M2-T69 the
-      # watchdog (scripts/ci/xcodebuild-watchdog.sh) stops such a stall after 300 s (unit)
-      # of silence, resets the simulator service and runs the step once more;
+      # watchdog (scripts/ci/xcodebuild-watchdog.sh) stops such a stall after 300 s of silence
+      # (unit), resets the simulator service and runs the step once more;
       # the log then shows `watchdog:` lines (ios/README.md says how to read them).
       - name: Unit tests
         timeout-minutes: 16
