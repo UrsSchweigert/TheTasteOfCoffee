@@ -24,3 +24,7 @@
 ## What would bring them back
 
 A newer runner image with Xcode 27 (issue #235), where the tests can be shown to run reliably, or a found cause of the stall on 18.6.
+
+## Note added at review
+
+The prime script's own test (`scripts/ci/prime-storekit.test.mjs`) stays in the scripts job of CI, because the Mac check still uses the prime. StoreKit coverage now depends on the lead running `scripts/local-check.sh` for every change under `ios/Cupmark/Subscription/` and anything else that touches the purchase layer, and on reading its last line in the pull request.
