@@ -340,6 +340,16 @@ jobs:
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # M4-T21, issue 267: the first process after an install sends purchases to the Sandbox
+          # (a sign-in prompt, no answer). One StoreKit test that buys nothing runs first, in a
+          # process of its own, so the unit tests below buy from the local configuration.
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
+          "$GITHUB_WORKSPACE/scripts/ci/prime-storekit.sh" \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA"
           # Silence of 300 s: kill, reset the simulator service, retry once. A test failure is not retried.
           # The maximum allowance (180 s) is for the StoreKit warm-up test (M4-T21), which may wait for
           # the StoreKit daemon of a fresh simulator; it stays under the 300 s silence window.
@@ -518,6 +528,16 @@ jobs:
           WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
         run: |
           set -euo pipefail
+          # M4-T21, issue 267: the first process after an install sends purchases to the Sandbox
+          # (a sign-in prompt, no answer). One StoreKit test that buys nothing runs first, in a
+          # process of its own, so the unit tests below buy from the local configuration.
+          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
+          "$GITHUB_WORKSPACE/scripts/ci/prime-storekit.sh" \
+            -project Cupmark.xcodeproj \
+            -scheme Cupmark \
+            -configuration Debug \
+            -destination "$SIMULATOR_DESTINATION" \
+            -derivedDataPath "$DERIVED_DATA"
           "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 300 2 -- \
           xcodebuild test-without-building \
             -project Cupmark.xcodeproj \

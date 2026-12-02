@@ -13,6 +13,13 @@ import XCTest
 /// (`waitUntil`), so they fail instead of hanging. The first test to run
 /// (`testAPurchaseIsFinishedOnlyAfterTheAPIAcceptedIt`) warms StoreKit up and names each of its
 /// awaits as a bounded `step`.
+///
+/// These tests need a primed simulator (issue 267): in the first process after the app is
+/// installed, StoreKit sends `Product.purchase()` to the Sandbox, which asks for an Apple Account
+/// and never answers, whatever the test session does in that process. A process started after a
+/// test session has saved the configuration once buys from the local file. So CI first runs one
+/// test of this class on its own (`scripts/ci/prime-storekit.sh`), then the unit tests; on a Mac,
+/// run the class a second time if the first run after an install hangs at a purchase.
 @MainActor
 final class StoreKitTestSessionTests: XCTestCase {
     // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
@@ -88,6 +95,19 @@ final class StoreKitTestSessionTests: XCTestCase {
     private func latestTransactionID(for productID: String) async throws -> UInt64 {
         let result = await Transaction.latest(for: productID)
         return try XCTUnwrap(result).unsafePayloadValue.id
+    }
+
+    /// The transaction id inside a signed transaction (the JWS payload's `transactionId`).
+    private func transactionID(ofSigned signed: String) throws -> String {
+        let parts = signed.split(separator: ".")
+        XCTAssertEqual(parts.count, 3, "a JWS")
+        var payload = String(try XCTUnwrap(parts.dropFirst().first))
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        let data = try XCTUnwrap(Data(base64Encoded: payload))
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        return try XCTUnwrap(object["transactionId"] as? String)
     }
 
     /// A step that did not finish in time.
@@ -234,7 +254,10 @@ final class StoreKitTestSessionTests: XCTestCase {
             }
         }
 
-        XCTAssertEqual(api.posted.first, failing.posted.first)
+        // The same transaction, not the same text: StoreKit signs the transaction again each time
+        // it gives it (the signed date and the device nonce differ; seen on Xcode 27.2, issue 267).
+        let owed = try transactionID(ofSigned: try XCTUnwrap(failing.posted.first))
+        XCTAssertEqual(try transactionID(ofSigned: try XCTUnwrap(api.posted.first)), owed)
         XCTAssertEqual(api.recorded.first, Entitlement(state: .subscribed))
         withExtendedLifetime(session) {}
     }
