@@ -15,12 +15,15 @@ import SwiftUI
 struct InfoButton: View {
     let text: LocalizedStringKey
     let identifier: String
+    /// The title of the section the icon explains; VoiceOver says "More about <section>" (M2-T115).
+    let section: LocalizedStringKey
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ text: LocalizedStringKey, identifier: String) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
         self.text = text
         self.identifier = identifier
+        self.section = section
     }
 
     var body: some View {
@@ -34,7 +37,7 @@ struct InfoButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(L10n.infoLabel))
+        .accessibilityLabel(L10n.infoLabel(section: section))
         .accessibilityHint(Text(L10n.infoHint))
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isShowing) {
@@ -88,15 +91,17 @@ private struct InfoOverlay: View {
 struct InfoNote: View {
     let text: LocalizedStringKey
     let identifier: String
+    let section: LocalizedStringKey
 
-    init(_ text: LocalizedStringKey, identifier: String) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
         self.text = text
         self.identifier = identifier
+        self.section = section
     }
 
     var body: some View {
         HStack {
-            InfoButton(text, identifier: identifier)
+            InfoButton(text, identifier: identifier, section: section)
             Spacer(minLength: 0)
         }
         .textCase(nil)
@@ -120,10 +125,12 @@ struct InfoSpec {
 /// accent colour of the other header controls (the chevron of `CollapsibleSectionHeader`).
 struct HeaderInfoButton: View {
     let spec: InfoSpec?
+    /// The header's own title, which the icon's VoiceOver label names.
+    let section: LocalizedStringKey
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier)
+            InfoButton(spec.text, identifier: spec.identifier, section: section)
         }
     }
 }
@@ -133,11 +140,12 @@ struct HeaderInfoButton: View {
 struct InfoRow<Extra: View>: View {
     let text: LocalizedStringKey
     let identifier: String
+    let section: LocalizedStringKey
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
         HStack(spacing: 0) {
-            InfoButton(text, identifier: identifier)
+            InfoButton(text, identifier: identifier, section: section)
             extra()
             Spacer(minLength: 0)
         }
@@ -145,8 +153,8 @@ struct InfoRow<Extra: View>: View {
 }
 
 extension InfoRow where Extra == EmptyView {
-    init(_ text: LocalizedStringKey, identifier: String) {
-        self.init(text: text, identifier: identifier) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
+        self.init(text: text, identifier: identifier, section: section) {
             EmptyView()
         }
     }

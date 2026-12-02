@@ -385,13 +385,16 @@ struct ThemeSectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     let titleStyle: Font.TextStyle
     let singleLine: Bool
+    /// The title only is hidden from VoiceOver (the navigation title says it, M2-T81); a trailing icon stays.
+    let hidesTitleFromVoiceOver: Bool
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, @ViewBuilder trailing: () -> Trailing) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.titleStyle = titleStyle
         self.singleLine = singleLine
+        self.hidesTitleFromVoiceOver = hidesTitleFromVoiceOver
         self.trailing = trailing()
     }
 
@@ -408,6 +411,7 @@ struct ThemeSectionHeader<Trailing: View>: View {
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityHidden(hidesTitleFromVoiceOver)
                 // Last, so no wrapper above it can hide the priority from the stack (M2-T88: the title was cut
                 // to "Deine Packun..." although the rule beside it was wide).
                 .layoutPriority(singleLine ? 1 : 0)
@@ -429,8 +433,8 @@ struct ThemeSectionHeader<Trailing: View>: View {
 }
 
 extension ThemeSectionHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true) {
-        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false) {
+        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
             EmptyView()
         }
     }

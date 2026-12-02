@@ -102,6 +102,12 @@ export function keysInL10n(source) {
   for (const match of source.matchAll(pattern)) {
     keys.push(match[1] ?? match[2].replace(/\\\([A-Za-z_][A-Za-z0-9_]*\)/g, '%@'));
   }
+  // A `Text` member that interpolates the Text of a LocalizedStringKey parameter (M2-T115, the info icon's label
+  // "More about <section>"): `func f(section: LocalizedStringKey) -> Text { Text("a.b \(Text(section))") }` is `a.b %@`.
+  const textPattern = /->\s*Text\s*\{\s*Text\(\s*"((?:[^"\\]|\\\(Text\([A-Za-z_][A-Za-z0-9_]*\)\))+)"\s*\)\s*\}/g;
+  for (const match of source.matchAll(textPattern)) {
+    keys.push(match[1].replace(/\\\(Text\([A-Za-z_][A-Za-z0-9_]*\)\)/g, '%@'));
+  }
   return keys;
 }
 
@@ -185,10 +191,25 @@ export function checkExplanations(catalog, l10nSource, sources, perLine = CHARS_
 export const HEADER_MAX_CHARS = 24;
 
 /**
+ * Titles that are not built with a header view (M2-T115): the navigation titles of the paywall, the account deletion
+ * screen and the statistics, and the title views of the paywall's intro card, the deletion progress and the sign-in
+ * screen. Each is one line at the default text size in English and German, so it is held to the header limit. The
+ * check reads these keys by name; a key that is gone from the catalogue fails, so the list cannot go stale.
+ */
+export const TITLE_KEYS = [
+  'paywall.title',
+  'paywall.intro.title',
+  'account_deletion.title',
+  'account_deletion.progress.title',
+  'sign_in.title',
+  'statistics.title',
+];
+
+/**
  * Problems with header titles: every `L10n.<name>` given as the title of a section header, a collapsible group or a
  * form header, in English and German, may be at most `max` characters. `sources` are as for checkExplanations.
  */
-export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHARS) {
+export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHARS, titleKeys = TITLE_KEYS) {
   const problems = [];
   const names = new Map([...l10nNames(l10nSource)].map(([key, name]) => [name, key]));
   const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
@@ -202,6 +223,13 @@ export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHAR
         const value = catalog?.strings?.[key]?.localizations?.[lang]?.stringUnit?.value ?? '';
         if (value.length > max) problems.push(`${file}: header ${key} (${lang}) is ${value.length} characters, over ${max}: it would wrap to two lines on the smallest phone; shorten it`);
       }
+    }
+  }
+  for (const key of titleKeys) {
+    for (const lang of ['en', 'de']) {
+      const value = catalog?.strings?.[key]?.localizations?.[lang]?.stringUnit?.value;
+      if (value === undefined) problems.push(`title ${key} (${lang}) is not in the catalogue`);
+      else if (value.length > max) problems.push(`title ${key} (${lang}) is ${value.length} characters, over ${max}: it would wrap to two lines on the smallest phone; shorten it`);
     }
   }
   return problems;

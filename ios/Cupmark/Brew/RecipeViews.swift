@@ -54,7 +54,7 @@ struct BrewStartSection: View {
                     .secondaryText()
             }
             if model.lastBrew != nil || !model.recipes.isEmpty {
-                InfoRow(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer")
+                InfoRow(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer", section: L10n.brewRepeatHeader)
             }
         } header: {
             Text(L10n.brewRepeatHeader)

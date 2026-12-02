@@ -95,7 +95,7 @@ struct TasteReferenceCard: View {
             Text(verbatim: caption)
                 .font(.footnote)
                 .secondaryText()
-            InfoRow(L10n.referenceNote, identifier: "info-reference-note")
+            InfoRow(L10n.referenceNote, identifier: "info-reference-note", section: L10n.referenceLabel)
             Text(L10n.referenceLegend)
                 .font(.footnote)
                 .secondaryText()

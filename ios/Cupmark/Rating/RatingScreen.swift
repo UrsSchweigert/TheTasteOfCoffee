@@ -314,7 +314,7 @@ struct RatingScreen: View {
                 }
                 .buttonStyle(.titlePill(.dark))
                 .accessibilityIdentifier("rating-use-last")
-                InfoButton(L10n.ratingUseLastFooter, identifier: "info-rating-use-last-footer")
+                InfoButton(L10n.ratingUseLastFooter, identifier: "info-rating-use-last-footer", section: L10n.ratingUseLast)
             }
         }
         .themePillRow()

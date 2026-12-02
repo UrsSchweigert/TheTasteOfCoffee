@@ -301,7 +301,7 @@ struct ThemeFormHeader: View {
 
     var body: some View {
         ThemeSectionHeader(title: title) {
-            HeaderInfoButton(spec: info)
+            HeaderInfoButton(spec: info, section: title)
         }
             .textCase(nil)
             .padding(.vertical, 4)
@@ -432,12 +432,14 @@ struct ThemeBeanFormHeader: View {
     var icon: String = Theme.Art.iconBeanAmber
     /// One line at the usual text sizes (M2-T110, every header since M2-T114): the title shrinks before it would wrap.
     var singleLine = true
+    /// The title is not read by VoiceOver (the screen's navigation title says it); the icon stays (M2-T115).
+    var hidesTitleFromVoiceOver = false
     /// An explanation behind an icon at the header's trailing end (M2-T114).
     var info: InfoSpec?
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
-        ThemeSectionHeader(title: title, singleLine: singleLine) {
+        ThemeSectionHeader(title: title, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
             let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
             Image(decorative: icon)
                 .resizable()
@@ -449,7 +451,7 @@ struct ThemeBeanFormHeader: View {
                 .padding(ThemeBlockMetrics.headerGlyphPadding)
                 .background(Theme.espresso, in: Circle())
                 .accessibilityHidden(true)
-            HeaderInfoButton(spec: info)
+            HeaderInfoButton(spec: info, section: title)
         }
         .textCase(nil)
         .padding(.vertical, 4)

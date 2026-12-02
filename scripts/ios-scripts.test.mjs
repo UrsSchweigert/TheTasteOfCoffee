@@ -41,6 +41,7 @@ import {
   wrappedLines,
   CHARS_PER_LINE,
   HEADER_MAX_CHARS,
+  TITLE_KEYS,
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
@@ -432,9 +433,28 @@ test('checkHeaders: a header title that would wrap on the smallest phone fails, 
   const catalog = { strings: { 'a.header': entry('Short', 'Kurz'), 'b.header': entry('Short', 'Ein sehr langer deutscher Titel'), 'c.header': entry('x'.repeat(HEADER_MAX_CHARS), 'y') } };
   const l10n = ['a', 'b', 'c'].map((n) => `static var ${n}Header: LocalizedStringKey { "${n}.header" }`).join('\n');
   const text = 'ThemeFormHeader(title: L10n.aHeader)\nThemeBeanFormHeader(title: L10n.bHeader, icon: x)\nCollapsibleFormSection(title: L10n.cHeader, identifier: "i")';
-  const problems = checkHeaders(catalog, l10n, [{ file: 'H.swift', text }]);
+  const problems = checkHeaders(catalog, l10n, [{ file: 'H.swift', text }], HEADER_MAX_CHARS, []);
   assert.equal(problems.length, 1, problems.join('\n'));
   assert.match(problems[0], /b\.header \(de\)/);
+});
+
+test('keysInL10n reads a Text label that interpolates a section title (M2-T115)', () => {
+  const source = 'static func infoLabel(section: LocalizedStringKey) -> Text { Text("info.label \\(Text(section))") }';
+  assert.deepEqual(keysInL10n(source), ['info.label %@']);
+});
+
+test('checkHeaders: the titles built without a header view are held to the limit, a missing key fails (M2-T115)', () => {
+  const entry = (en, de) => ({ localizations: { en: { stringUnit: { value: en } }, de: { stringUnit: { value: de } } } });
+  const catalog = { strings: { 'a.title': entry('Short', 'Kurz'), 'b.title': entry('Short', 'Ein sehr langer deutscher Titel') } };
+  const problems = checkHeaders(catalog, '', [], HEADER_MAX_CHARS, ['a.title', 'b.title', 'gone.title']);
+  assert.equal(problems.filter((p) => /b\.title \(de\)/.test(p)).length, 1, problems.join('\n'));
+  assert.equal(problems.filter((p) => /gone\.title/.test(p)).length, 2, problems.join('\n'));
+  assert.equal(problems.length, 3, problems.join('\n'));
+});
+
+test('the real catalogue passes the title check for the paywall, account deletion, sign-in and statistics (M2-T115)', () => {
+  const catalog = JSON.parse(readFileSync(resolve(repoRoot, 'ios/Cupmark/Localizable.xcstrings'), 'utf8'));
+  assert.deepEqual(checkHeaders(catalog, '', [], HEADER_MAX_CHARS, TITLE_KEYS), []);
 });
 
 test('checkCatalog accepts a complete catalog and names each gap', () => {
@@ -3219,8 +3239,8 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
   assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)[\s\S]*?\.layoutPriority\(singleLine \? 1 : 0\)[\s\S]*?\.layoutPriority\(singleLine \? -1 : 0\)/);
-  assert.match(themeSrc, /singleLine: Bool = true, @ViewBuilder/);
-  assert.match(themeSrc, /singleLine: Bool = true\) \{/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   assert.match(shelf, /title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3/);

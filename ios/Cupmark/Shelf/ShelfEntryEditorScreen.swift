@@ -264,7 +264,7 @@ struct ShelfEntryEditorScreen: View {
                 .accessibilityIdentifier("shelf-entry-delete")
                 if model.lockReason != nil {
                     // Why the two actions above are off: the info icon holds the text, in the card (M2-T109, M2-T114).
-                    InfoRow(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason")
+                    InfoRow(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason", section: L10n.shelfEntryBeanHeader)
                 }
             }
         } header: {
@@ -283,7 +283,7 @@ struct ShelfEntryEditorScreen: View {
             .tint(Theme.accent)
             .frame(minHeight: 44)
             .accessibilityIdentifier("shelf-entry-finished")
-            InfoRow(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer")
+            InfoRow(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer", section: L10n.shelfEntryFinished)
         }
         .surfaceRow()
     }
@@ -393,7 +393,7 @@ struct ShelfBeanChoiceList: View {
                     }
                     .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))
                     .accessibilityIdentifier("shelf-entry-replace-bean")
-                    InfoRow(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer")
+                    InfoRow(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer", section: L10n.shelfEntryScanDifferent)
                 }
                 .surfaceRow()
             }
