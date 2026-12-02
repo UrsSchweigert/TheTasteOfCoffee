@@ -39,7 +39,11 @@ jobs:
   # ios=true when a changed path starts with one of IOS_PATHS; a path ending
   # in `/` is a directory prefix. Markdown directly under ios/ (the README) is not
   # part of the app and is skipped; Markdown deeper down is not, because the app
-  # folders are synchronized and Xcode bundles every file in them. IOS_PATHS covers ios/ and everything the iOS
+  # folders are synchronized and Xcode bundles every file in them. The Node tests
+  # directly under scripts/ci/ (`*.test.mjs`) are skipped too: the contracts job runs
+  # them on every change and no step of the macOS jobs reads them, so a change to them
+  # alone needs no macOS run (scripts/check-workflows.test.mjs checks both halves).
+  # IOS_PATHS covers ios/ and everything the iOS
   # generators read: the scripts themselves, the contracts/lib modules they
   # import, and their inputs (M2-T6). scripts/check-workflows.test.mjs derives
   # that list from the scripts and fails if an entry is missing.
@@ -118,6 +122,12 @@ jobs:
               if [[ "$path" == ios/*.md && "$path" != ios/*/* ]]; then
                 continue
               fi
+              # The Node tests of the CI helper scripts: the contracts job runs them, the macOS
+              # jobs never do. Only `*.test.mjs` directly under scripts/ci/; the scripts
+              # themselves and the skip list still start the ios job.
+              if [[ "$path" == scripts/ci/*.test.mjs && "$path" != scripts/ci/*/* ]]; then
+                continue
+              fi
               for prefix in $IOS_PATHS; do
                 if [[ "$path" == "$prefix" ]] || [[ "$prefix" == */ && "$path" == "$prefix"* ]]; then
                   ios=true
@@ -152,6 +162,9 @@ jobs:
           set -euo pipefail
           node --test scripts/check-workflows.test.mjs
           node --test scripts/deploy-gate.test.mjs
+          # The Mac lead's pre-push check and its CI wait loop (next-task skill).
+          node --test scripts/local-check.test.mjs
+          node --test scripts/wait-checks.test.mjs
           node scripts/check-workflows.mjs
 
   contracts:
@@ -638,7 +651,8 @@ jobs:
   # (a newer push superseded it), ci-ok is skipped and shows grey instead of a
   # misleading red. A job that fails or times out still runs ci-ok and fails it.
   # GitHub counts a skipped required check as passing, so the lead merges only
-  # when ci-ok concluded `success` on the head commit (next-task skill, step 5).
+  # when ci-ok concluded `success` on the head commit (next-task skill, step 7;
+  # scripts/wait-checks.mjs exits 0 only then).
   ci-ok:
     name: ci-ok
     if: ${{ !cancelled() && github.event_name != 'schedule' }}

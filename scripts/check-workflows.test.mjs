@@ -520,6 +520,34 @@ test('path filter: only Markdown directly under ios/ is not an app change', () =
   assert.equal(filterAfter(editing('contracts/i18n/NOTES.md')).ios, 'true');
 });
 
+test('path filter: the Node tests directly under scripts/ci/ start no macOS run, and only they', () => {
+  assert.equal(filterAfter(editing('scripts/ci/bounded.test.mjs')).ios, 'false');
+  assert.equal(filterAfter(editing('scripts/ci/new.test.mjs', 'docs/README.md', 'scripts/local-check.sh')).ios, 'false');
+  // The scripts the macOS jobs run, and the skip list they read, still start it.
+  assert.equal(filterAfter(editing('scripts/ci/boot-simulator.sh')).ios, 'true');
+  assert.equal(filterAfter(editing('scripts/ci/pr-skipped-ui-tests.txt')).ios, 'true');
+  assert.equal(filterAfter(editing('scripts/ci/bounded.test.mjs', 'scripts/ci/bounded.sh')).ios, 'true');
+  assert.equal(filterAfter(editing('scripts/ci/bounded.test.mjs', 'ios/Cupmark/RootView.swift')).ios, 'true');
+  // Nothing broader than `*.test.mjs` in that one directory.
+  assert.equal(filterAfter(editing('scripts/ci/helpers/a.test.mjs')).ios, 'true');
+  assert.equal(filterAfter(editing('scripts/ci/a.test.mjs.sh')).ios, 'true');
+  assert.equal(filterAfter(editing('scripts/ci/a.mjs')).ios, 'true');
+  assert.equal(filterAfter(editing('ios/a.test.mjs')).ios, 'true');
+  // Why the skip is safe: no step of a macOS job reads a test file, and the contracts job
+  // (a need of ci-ok) runs every one of them.
+  const audits = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readWorkflow('ios-audits.yml'));
+  const macJobs = [...Object.values(ci.jobs), ...Object.values(audits.jobs)].filter((job) => String(job['runs-on']).startsWith('macos'));
+  assert.ok(macJobs.length >= 3, 'ios, ios-newest and the audits job');
+  for (const job of macJobs) assert.doesNotMatch(JSON.stringify(job), /\.test\.mjs/);
+  const contractsRuns = ci.jobs.contracts.steps.map((s) => s.run ?? '').join('\n');
+  const helperTests = readdirSync(join(root, 'scripts', 'ci')).filter((f) => f.endsWith('.test.mjs'));
+  assert.ok(helperTests.length >= 3);
+  for (const file of helperTests) {
+    assert.ok(contractsRuns.includes(`node --test scripts/ci/${file}`), `the contracts job does not run scripts/ci/${file}`);
+  }
+  assert.ok(ci.jobs['ci-ok'].needs.includes('contracts'));
+});
+
 test('path filter: a push to main is compared with the commit it replaced', () => {
   const push = (change) => filterAfter(change, { event: 'push' });
   assert.equal(push(editing('docs/README.md', 'backend/src/a.ts')).ios, 'false');
