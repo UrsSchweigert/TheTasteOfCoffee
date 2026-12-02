@@ -12,6 +12,10 @@ describe('looksLikeCoffee (category tags)', () => {
     ['coffee', ['en:beverages', 'en:hot-beverages', 'en:coffees', 'en:roasted-coffees']],
     ['coffee beans, one tag', ['en:coffee-beans']],
     ['coffee with a German prefix', ['de:kaffee', 'en:ground-coffees']],
+    ['instant coffee', ['en:instant-coffees']],
+    ['decaffeinated coffee', ['en:decaffeinated-coffees']],
+    ['coffee capsules', ['en:coffee-capsules']],
+    ['iced coffee (the word iced is not ice)', ['en:iced-coffees']],
   ])('%s is yes', (_name, tags) => {
     expect(looksLikeCoffee(tags)).toBe('yes');
   });
@@ -20,9 +24,15 @@ describe('looksLikeCoffee (category tags)', () => {
     ['tea', ['en:beverages', 'en:hot-beverages', 'en:teas', 'en:black-teas']],
     ['juice', ['en:beverages', 'en:fruit-juices', 'en:orange-juices']],
     ['a soda', ['en:beverages', 'en:sodas']],
+    ['a coffee substitute', ['en:coffee-substitutes']],
+    ['chicory', ['en:chicory-roots']],
     ['a coffee creamer (has the word, is not coffee)', ['en:dairies', 'en:coffee-creamers']],
   ])('%s is no', (_name, tags) => {
     expect(looksLikeCoffee(tags)).toBe('no');
+  });
+
+  it('rice and slice are not the word ice', () => {
+    expect(looksLikeCoffee(['en:rices', 'en:slices'])).toBe('unknown');
   });
 
   it('a list with both coffee and tea is unknown', () => {

@@ -1850,7 +1850,7 @@ components:
             Added in 0.17.0 (M2-T111), additive: older apps ignore it. The
             server's decision whether the product looks like coffee, made only
             from the Open Food Facts category tags, never from the name: yes
-            (a coffee tag and no tea or other drink tag), no (tags that name
+            (a coffee tag and no tea or other food or drink tag), no (tags that name
             another kind of food or drink and no coffee tag), unknown (no
             category tags, tags that say nothing, or both coffee and tea). Left
             out on an entry cached before this field existed: read that as

@@ -1924,7 +1924,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(doc.info.version === '0.16.0' || doc.info.version === '0.17.0', doc.info.version);
+  assert.ok(['0.16.0', '0.17.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.17.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2089,4 +2089,13 @@ test('export feedback lint fails: the marker on another column, another source, 
   assert.equal(csvMedia(doc)['x-csv-free-text-column'], 'message');
   // x-csv-free-text-column is only allowed on the export's media type.
   assertProblem(checkCsvExport(broken((d) => { d.paths['/profile'].get.responses['200'].content['application/json']['x-csv-free-text-column'] = 'message'; })), 'x-csv-free-text-column is only allowed on the text/csv response of GET /export');
+});
+
+// ---- 0.17.0: looks_like_coffee (M2-T111) ----
+
+test('0.17.0: the version is pinned and looks_like_coffee is optional', () => {
+  assert.equal(doc.info.version, '0.17.0');
+  const product = doc.components.schemas.OpenFoodFactsProduct;
+  assert.ok(product.properties.looks_like_coffee);
+  assert.ok(!(product.required ?? []).includes('looks_like_coffee'));
 });
