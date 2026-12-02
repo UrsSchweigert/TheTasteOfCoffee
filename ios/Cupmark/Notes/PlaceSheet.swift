@@ -43,7 +43,7 @@ struct PlaceSheet: View {
                 }
                 .cardRow()
                 if let subject = PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier) {
-                    NoteRowSection(store: store, subject: subject)
+                    NoteRowSection(store: store, subject: subject, paywall: .allowed)
                 }
             }
             .listSectionSpacing(.compact)

@@ -701,6 +701,52 @@ enum L10n {
     static func noteCounter(_ count: String, _ limit: String) -> String { String(localized: "note.counter \(count) \(limit)") }
     static func noteCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "note.counter.spoken \(count) \(limit)") }
     static func noteTooLong(_ over: String) -> String { String(localized: "note.too_long \(over)") }
+    // Paywall, trial banner and the subscription row of Settings (M4-T22).
+    static var paywallTitle: LocalizedStringKey { "paywall.title" }
+    static var paywallIntroTitle: LocalizedStringKey { "paywall.intro.title" }
+    static var paywallIntroBody: LocalizedStringKey { "paywall.intro.body" }
+    static var paywallCoverage: LocalizedStringKey { "paywall.coverage" }
+    static var paywallSituationTrial: LocalizedStringKey { "paywall.situation.trial" }
+    static func paywallSituationTrialDays(_ value: String) -> String { String(localized: "paywall.situation.trial_days \(value)") }
+    static var paywallSituationFree: LocalizedStringKey { "paywall.situation.free" }
+    static var paywallSituationSubscribed: LocalizedStringKey { "paywall.situation.subscribed" }
+    static var paywallLoading: LocalizedStringKey { "paywall.loading" }
+    static var paywallUnavailable: LocalizedStringKey { "paywall.unavailable" }
+    static func paywallSubscribeYear(_ value: String) -> String { String(localized: "paywall.subscribe.year \(value)") }
+    static func paywallSubscribeMonth(_ value: String) -> String { String(localized: "paywall.subscribe.month \(value)") }
+    static func paywallRenewalYear(_ value: String) -> String { String(localized: "paywall.renewal.year \(value)") }
+    static func paywallRenewalMonth(_ value: String) -> String { String(localized: "paywall.renewal.month \(value)") }
+    static var paywallTerms: LocalizedStringKey { "paywall.terms" }
+    static var paywallRestore: LocalizedStringKey { "paywall.restore" }
+    static var paywallTermsLink: LocalizedStringKey { "paywall.terms_link" }
+    static var paywallPrivacyLink: LocalizedStringKey { "paywall.privacy_link" }
+    static var paywallLinkUnavailable: LocalizedStringKey { "paywall.link_unavailable" }
+    static var paywallNotNow: LocalizedStringKey { "paywall.not_now" }
+    static var paywallNoticeNotConfirmed: LocalizedStringKey { "paywall.notice.not_confirmed" }
+    static var paywallNoticeRefused: LocalizedStringKey { "paywall.notice.refused" }
+    static var paywallNoticePending: LocalizedStringKey { "paywall.notice.pending" }
+    static var paywallNoticeFailed: LocalizedStringKey { "paywall.notice.failed" }
+    static var paywallNoticeNothingToRestore: LocalizedStringKey { "paywall.notice.nothing_to_restore" }
+    static var upgradeEntryHint: LocalizedStringKey { "upgrade_entry.hint" }
+    static func trialBannerDays(_ value: String) -> String { String(localized: "trial_banner.days \(value)") }
+    static var trialBannerEndingTitle: LocalizedStringKey { "trial_banner.ending.title" }
+    static func trialBannerEndingBody(_ value: String) -> String { String(localized: "trial_banner.ending.body \(value)") }
+    static var trialBannerStayFree: LocalizedStringKey { "trial_banner.stay_free" }
+    static var trialBannerStayFreeHint: LocalizedStringKey { "trial_banner.stay_free.hint" }
+    static var trialBannerSubscribe: LocalizedStringKey { "trial_banner.subscribe" }
+    static var settingsSubscriptionHeader: LocalizedStringKey { "settings.subscription.header" }
+    static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
+    static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }
+    static var settingsSubscriptionStateSubscribed: LocalizedStringKey { "settings.subscription.state.subscribed" }
+    static var settingsSubscriptionStateExpired: LocalizedStringKey { "settings.subscription.state.expired" }
+    static var settingsSubscriptionStateFree: LocalizedStringKey { "settings.subscription.state.free" }
+    static func settingsSubscriptionTrialEnds(_ value: String) -> String { String(localized: "settings.subscription.trial_ends \(value)") }
+    static func settingsSubscriptionActiveUntil(_ value: String) -> String { String(localized: "settings.subscription.active_until \(value)") }
+    static func settingsSubscriptionEndedOn(_ value: String) -> String { String(localized: "settings.subscription.ended_on \(value)") }
+    static var settingsSubscriptionManage: LocalizedStringKey { "settings.subscription.manage" }
+    static var settingsSubscriptionManageHint: LocalizedStringKey { "settings.subscription.manage.hint" }
+    static var settingsSubscriptionRestored: LocalizedStringKey { "settings.subscription.restored" }
+    static var settingsSubscriptionFooter: LocalizedStringKey { "settings.subscription.footer" }
     static var settingsNotesHeader: LocalizedStringKey { "settings.notes.header" }
     static var settingsNotesFooter: LocalizedStringKey { "settings.notes.footer" }
     static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }

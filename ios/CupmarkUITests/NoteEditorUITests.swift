@@ -118,14 +118,58 @@ final class NoteEditorUITests: XCTestCase {
         assertValue(reach("note-row", in: app), "Keep me")
     }
 
+    /// In the logging flow (the rating straight after a brew, `.afterBrew`) the locked state is plain text: it is not a
+    /// button and tapping it opens nothing (docs/08: never a paywall in the logging flow, M4-T22).
     @MainActor
-    func testWithoutASubscriptionTheRowOffersTheUpgradeAndNoEditor() throws {
+    func testWithoutASubscriptionTheRatingAfterABrewShowsPlainTextAndNoPaywall() throws {
         for state in ["free", "expired"] {
             let app = launchRating(entitlement: state)
-            XCTAssertTrue(reach("note-upgrade", in: app).exists, "\(state): the upgrade entry replaces adding a note")
+            let upgrade = element("note-upgrade", in: app)
+            XCTAssertTrue(UITestKit.scrollFormUntilHittable(upgrade, in: app), "\(state): the upgrade line replaces adding a note")
+            XCTAssertFalse(app.buttons["note-upgrade"].exists, "\(state): in the logging flow it is not a button")
             XCTAssertFalse(element("note-add", in: app).exists, "\(state): no add action")
             XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")
+            upgrade.tap()
+            XCTAssertFalse(element("paywall", in: app).waitForExistence(timeout: 2), "\(state): no paywall in the logging flow")
+            XCTAssertFalse(app.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
             app.terminate()
+        }
+    }
+
+    /// Outside the logging flow (the rating opened from the brew list, `.later`) the same entry is a button that opens the
+    /// paywall (M4-T22); there is still no editor. With the access of the logging flow (`.afterBrew`) the same row stays
+    /// plain text and opens nothing. The rating's note row is shown on its own here, with the access the rating gives it
+    /// in each mode (`RatingScreen.Mode.paywallAccess`, unit-tested in `PaywallTests`): on the rating it sits below the
+    /// sliders, where drags land on a slider (iOS 27) and reaching it took up to the whole scroll budget.
+    @MainActor
+    func testWithoutASubscriptionTheUpgradeEntryOpensThePaywallOutsideTheLoggingFlow() throws {
+        for state in ["free", "expired"] {
+            let app = UITestKit.launch(screen: "note-row-later", extraArguments: [entitlementArgument, state])
+            let upgrade = app.buttons["note-upgrade"]
+            XCTAssertTrue(upgrade.waitForExistence(timeout: 30), "\(state): outside the logging flow the entry is a button")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(upgrade, in: app), "\(state): the upgrade entry is in reach")
+            XCTAssertFalse(element("note-add", in: app).exists, "\(state): no add action")
+            XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")
+            upgrade.tap()
+            XCTAssertTrue(app.buttons["paywall-not-now"].waitForExistence(timeout: 10), "\(state): the entry opens the paywall")
+            XCTAssertTrue(element("paywall", in: app).exists, "\(state): the paywall sheet is open")
+            XCTAssertTrue(app.buttons["paywall-plan-annual"].exists, "\(state): the plans are listed")
+            app.buttons["paywall-not-now"].tap()
+            XCTAssertTrue(app.buttons["note-upgrade"].waitForExistence(timeout: 10), "\(state): Not now returns to the row")
+            XCTAssertFalse(app.buttons["paywall-not-now"].waitForExistence(timeout: 2), "\(state): the paywall is closed")
+            app.terminate()
+
+            // The same row with the logging flow's access: a line of text, no button, and a tap opens nothing.
+            let logging = UITestKit.launch(screen: "note-row-after-brew", extraArguments: [entitlementArgument, state])
+            let line = element("note-upgrade", in: logging)
+            XCTAssertTrue(line.waitForExistence(timeout: 30), "\(state): the upgrade line replaces adding a note")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(line, in: logging), "\(state): the upgrade line is in reach")
+            XCTAssertFalse(logging.buttons["note-upgrade"].exists, "\(state): in the logging flow it is not a button")
+            XCTAssertFalse(element("note-add", in: logging).exists, "\(state): no add action")
+            line.tap()
+            XCTAssertFalse(element("paywall", in: logging).waitForExistence(timeout: 2), "\(state): no paywall in the logging flow")
+            XCTAssertFalse(logging.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
+            logging.terminate()
         }
     }
 

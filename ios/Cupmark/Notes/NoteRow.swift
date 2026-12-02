@@ -6,19 +6,21 @@ import SwiftUI
 ///
 /// Where the entitlement does not allow add or edit (an ended subscription, or never subscribed)
 /// the row still shows and deletes an existing note, and add and edit are replaced by the upgrade
-/// entry. TODO(M4-T22): the paywall and its entry point do not exist yet; until they do, the
-/// upgrade entry is a plain line of text that says a subscription is needed, with nothing to tap.
-/// M4-T22 replaces it with the entry that opens the paywall sheet.
+/// entry (M4-T22): a button that opens the paywall sheet (`UpgradeEntry`). In the logging flow (the
+/// rating straight after a brew, `PaywallAccess.notInLoggingFlow`) it stays a plain line of text,
+/// as docs/08 says the paywall never appears there.
 ///
 /// Taps: one to open the editor (the text is typed, then Save), so a note is added in two taps
 /// and the typing. Identifiers: `note-row`, `note-add`, `note-upgrade`.
 struct NoteRowSection: View {
     let store: AccountStore
     let subject: PrivateNoteSubject
+    /// Whether the upgrade entry opens the paywall; the caller says, so a screen of the logging flow cannot forget.
+    let paywall: PaywallAccess
 
     var body: some View {
         Section {
-            NoteRowCard(store: store, subject: subject)
+            NoteRowCard(store: store, subject: subject, paywall: paywall)
         } header: {
             ThemeFormHeader(title: L10n.noteHeader)
         }
@@ -31,9 +33,11 @@ struct NoteRowCard: View {
     @State private var model: NoteRowModel
     @State private var isEditing = false
     @Environment(\.entitlementProvider) private var provider
+    private let paywall: PaywallAccess
 
-    init(store: AccountStore, subject: PrivateNoteSubject) {
+    init(store: AccountStore, subject: PrivateNoteSubject, paywall: PaywallAccess) {
         _model = State(initialValue: NoteRowModel(store: store, subject: subject))
+        self.paywall = paywall
     }
 
     var body: some View {
@@ -63,7 +67,7 @@ struct NoteRowCard: View {
             }
         }
         .sheet(isPresented: $isEditing) {
-            NoteEditor(model: model)
+            NoteEditor(model: model, paywall: paywall)
         }
     }
 
@@ -116,12 +120,8 @@ struct NoteRowCard: View {
         }
     }
 
-    /// The upgrade entry that replaces add and edit (TODO M4-T22: a button that opens the paywall).
+    /// The upgrade entry that replaces add and edit: opens the paywall, or is plain text in the logging flow.
     private var upgradeEntry: some View {
-        Text(L10n.noteUpgrade)
-            .font(.footnote)
-            .secondaryText()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("note-upgrade")
+        UpgradeEntry(text: L10n.noteUpgrade, access: paywall, identifier: "note-upgrade")
     }
 }
