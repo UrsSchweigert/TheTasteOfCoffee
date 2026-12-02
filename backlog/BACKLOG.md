@@ -1409,7 +1409,7 @@ Planning notes (planned 2026-11-25):
   - The backend stores and returns `position` on create, read, list and replace (PUT) as given (absent stays absent), keeps every other rule unchanged, and the nightly aggregates are unaffected; unit and DynamoDB Local tests cover each route. The export has the column (M2-T71a); add a test that an entry without a position exports an empty cell. No AWS resource changes.
 
 ### M2-T78 Bag order: store, sync and screens
-- status: needs-mac-verification (one pull request, #174: store and sync, schema 6 with its migration test and `ShelfOrderTests`; the screens: the default mark, "Move up" / "Move down" on the bag screen (the visible path for touch), drag and drop and the "Move up" / "Move down" accessibility actions on the tiles (the long-press context menu was dropped after three macOS runs showed it unreliable next to the drag); `BagOrderUITests`; then the owner's device check, which also checks the drag)
+- status: done (2026-12-02: the owner confirmed on the phone that the bag order works, the drag and the move actions; #174 and the in-carousel gesture fix)
 - owner: ios-engineer (model: opus for the store and sync)
 - depends: M2-T77
 - implements: ADR 0041
@@ -1418,7 +1418,7 @@ Planning notes (planned 2026-11-25):
   - The store (new schema version, migration test), sync (always send the current `position`, absent read as none; conflict rules of ADR 0025) and the screens of M2-T71 below: the order in the shelf scene by drag and drop and by "Move up" / "Move down", the default bag for Add Brew, new bags at the front, finished bags leave the order. Mac: the `ios` job.
 
 ### M2-T71 Order the bags on the shelf; the first bag is the default for Add Brew
-- status: todo (umbrella: the contract is M2-T71a and the backend M2-T77 are done; the app is M2-T78, one pull request, waiting for the macOS `ios` job; this task is done when M2-T78 is, after the owner's device check)
+- status: done (2026-12-02: the contract M2-T71a, the backend M2-T77 and the app M2-T78 are done; the owner confirmed the order of the bags on the phone)
 - adr: docs/decisions/0041-bag-order-on-the-shelf.md (accepted 2026-11-30): optional integer position, synced, new bags at the front, finished bags leave the order; next step contract-keeper (minor version), then backend, then ios (opus) as separate PRs
 - owner: ios-engineer (store and sync on the stronger model if it changes them)
 - depends: M2-T78
