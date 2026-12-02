@@ -1925,7 +1925,7 @@ Planning notes (planned 2026-11-25):
 
 
 ### M2-T112 iOS: a removed row animates, the rows below move up (a rule for every list)
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T110
 - implements: owner decision 2026-12-02 (device check: a deleted brew is gone after the confirmation, but the rows below jump): **a rule for the whole app: whenever something is deleted from a list, the filling and moving up of the rows below is animated** (a short, calm slide; Reduce Motion: a plain fade or none). Applies to every future list too; the rule is in the next-task skill "Lessons" and the reviewers check it.
@@ -1934,6 +1934,33 @@ Planning notes (planned 2026-11-25):
   - Each removal animates the rows below moving up (and, in a carousel or scene, the neighbours closing the gap); one shared modifier or helper, so the look is the same everywhere (about 0.25 s; Reduce Motion: a fade, no movement). A list that is rebuilt from the store must keep stable row identities so the move is a move and not a redraw (check the `ForEach` ids).
   - A removal that fails (the write fails and rolls back) does not animate the row away and back wrongly: the row stays or returns without a jump.
   - Tests: a unit test for the helper's Reduce Motion rule; a UI test that deletes a brew (swipe, confirm) and sees the next row take its place (frame of the row below moves up, not a disappearance and reappearance), one for a bag removal; the existing delete tests stay green.
+  - Mac: the local check and the `ios` job.
+
+### M2-T113 iOS: explicit Cancel on every delete confirmation, whole-row pickers, and the UI-test harness for iOS 26 and 27
+- status: in-progress
+- owner: ios-engineer
+- depends: M2-T110
+- implements: the diagnosis of issue #275 (Fable agent, 2026-12-02) and the owner's answers from the phone (iOS 26.7.3): the delete confirmation has no Cancel button (the owner: "you can add one"); the radius pickers react only to a tap on the value, the owner wants the whole row to be the target. Batch with M2-T112 and M2-T114.
+- acceptance:
+  - **Cancel everywhere:** every `confirmationDialog` and alert of the app that confirms a deletion or another irreversible step gets an explicit Cancel button (`Button(role: .cancel)`); audit all of them (brews, bags, notes, brew photos, account deletion, sign-out, anything else), list them in the task note. The popover form of iOS 26 and 27 must show the button; tapping outside still cancels.
+  - **Whole-row pickers:** the two radius pickers in Settings (roasters within, coffee shops within) and any other menu picker of the same pattern become whole-row targets of at least 44 points (the row is the label of a `Menu`, with a content shape), still pick lists, identifiers unchanged. Also check the rating sliders' reported 31-point frame (`rating-score-*`) for the touch target: fix it if a finger cannot reach it in a 44-point band, or say in the note why not.
+  - **Test harness (the five test problems of the diagnosis), no assertion weakened:** (1) `UITestKit.waitForConfirmation` and `cancelConfirmation` find the confirmation by its Cancel button and, as a fallback, by the popover (`PopoverDismissRegion`), cancel by the Cancel button first; (2) the `swipeToDelete` retry in `AveragesInContextUITests` can never tap the confirm button (`brew-list-delete-confirm`); (3) `BrewPhotoViewerUITests.backToViewer` and step 5 use any row of the viewer as the marker, not the lazy photo row; (4) the scroll helpers (`swipeUpIfPossible`, `scrollToMiddle`) drag in the right margin (x about 0.945), outside every slider; (5) `NoteEditorUITests.reach()` waits for `rating-save`, not for a row a lazy form never builds. The six tests of #275 pass on the Mac (run each alone, then the classes), or the note says which does not and why.
+  - Tests: a UI test per Cancel path (cancel keeps the item, confirm removes it) for brews and bags; picker taps on the row label and 20 points above the centre open the menu; the existing tests stay green.
+  - Mac: the local check and the `ios` job.
+
+### M2-T114 iOS: info icons done right, one-line headers everywhere, small-phone layout, the describe screen opens its characteristics
+- status: in-progress
+- owner: ios-engineer
+- depends: M2-T109, M2-T110
+- implements: the owner's device check of the UI batch build, 2026-12-02 evening (screenshots from an iPhone of the size 750 x 1334, an iPhone SE or 8 class phone, iOS 26.7.3): (a) the info icon floated alone below the Subscription card, not inside what it explains; (b) the consent text of "Share ratings anonymously" is a wall of about 20 lines with no icon; (c) the note card under "Private notes" is four lines and stayed visible; (d) the headers "Private notes" and "Places nearby" wrap onto two lines in Settings; (e) when a bean is described, the characteristics group should start open. Batch with M2-T112 and M2-T113.
+- acceptance:
+  - **The icon sits inside what it explains:** at the trailing end of the section header or in the row the text belongs to, never alone under a card; one placement rule in the shared `InfoButton` component, used everywhere. Check every one of the 15 moved texts of M2-T109 on the smallest supported phone.
+  - **The rule counts lines, not characters:** a note or footer that takes more than two lines at the default text size on the smallest supported phone (the iPhone SE class, 375 points wide) goes behind the icon, in en and de. Replace the character thresholds of `checkExplanations` (110 and 130) by a check that measures the text, or by a stricter, lower threshold derived from the SE width, with a test; list in the task note which texts moved or were shortened.
+  - **The consent text (owner decision 2026-12-02):** in Settings, "Share ratings anonymously" shows ONE short summary sentence next to the toggle with the info icon in that row; the full text opens from the icon. The onboarding consent screen, where people agree, keeps the full text. The privacy summary in the task note asks the owner's lawyer (issue #37) to confirm that the short form is acceptable; the full text stays unchanged.
+  - **One-line headers on every screen** (not only the bag screens): Settings, the paywall, the statistics, the account screens; shorten a title or reduce the header style, never two lines at the default text size on the SE-class phone and in German; `LocalizationTests` checks the length of every header string of the app (en and de), not only the bag screens'. Accessibility sizes may stack as before (M2-T86).
+  - **The describe screen:** when a bean is described (`BeanEntryScreen`), the characteristics group starts open; the builder's earlier choice to start it closed is overruled.
+  - **Small-phone layout check:** the UI tests of this task run on an iPhone SE-sized simulator (install one if missing: `xcrun simctl create` with the SE device type of the installed runtime) for the screens named above (Settings, the bag screens, the paywall); a test fails if a header is two lines or an info icon is outside the frame of its section.
+  - Tests: unit tests for the line rule and header lengths; UI tests for the icon placement (the icon is inside the section frame) and for the open characteristics; strings en and de; the accessibility audit stays as it is.
   - Mac: the local check and the `ios` job.
 
 ### M2-T108 iOS: the shelf page change animates
