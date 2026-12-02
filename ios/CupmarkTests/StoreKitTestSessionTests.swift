@@ -10,7 +10,9 @@ import XCTest
 ///
 /// StoreKit is called directly from the test, on the main actor, as at 09831fe where these
 /// purchases passed. Waits for something StoreKit delivers later are bounded polls
-/// (`waitUntil`), so they fail instead of hanging.
+/// (`waitUntil`), so they fail instead of hanging. The first test to run
+/// (`testAPurchaseIsFinishedOnlyAfterTheAPIAcceptedIt`) warms StoreKit up and names each of its
+/// awaits as a bounded `step`.
 @MainActor
 final class StoreKitTestSessionTests: XCTestCase {
     // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
@@ -75,6 +77,53 @@ final class StoreKitTestSessionTests: XCTestCase {
         return try XCTUnwrap(result).unsafePayloadValue.id
     }
 
+    /// A step that did not finish in time.
+    private struct StepTimedOut: Error {}
+
+    /// Runs one of the test's own awaits (not the app's StoreKit reads inside it) and fails the
+    /// test with the step's name, instead of hanging the run, if it does not finish within
+    /// `seconds`. The operation runs on the main actor, like a direct call.
+    private func step<T: Sendable>(
+        _ name: String,
+        seconds: Double = 15,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ operation: @escaping @MainActor @Sendable () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, any Error>) in
+                let once = ResumeOnce(continuation)
+                let timer = Task.detached {
+                    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                    once.resume(.failure(StepTimedOut()))
+                }
+                Task { @MainActor in
+                    do {
+                        let value = try await operation()
+                        timer.cancel()
+                        once.resume(.success(value))
+                    } catch {
+                        timer.cancel()
+                        once.resume(.failure(error))
+                    }
+                }
+            }
+        } catch is StepTimedOut {
+            XCTFail("step '\(name)' did not finish within \(Int(seconds)) s", file: file, line: line)
+            throw StepTimedOut()
+        }
+    }
+
+    /// The first StoreKit work of a fresh simulator can be slow: load the products and read the
+    /// history once, bounded, before the purchase that is measured.
+    private func warmUp(_ store: StoreKitSubscriptionStore) async throws {
+        try await step("warm-up: load products", seconds: 20) { await store.loadProducts() }
+        let productID = SubscriptionProductIDs.placeholder.productIDs.first ?? ""
+        _ = try await step("warm-up: Transaction.latest", seconds: 20) {
+            await Transaction.latest(for: productID)?.unsafePayloadValue.id
+        }
+    }
+
     /// Polls `condition` until it holds, for at most 15 seconds.
     private func waitUntil(
         _ condition: () -> Bool,
@@ -106,13 +155,19 @@ final class StoreKitTestSessionTests: XCTestCase {
     }
 
     func testAPurchaseIsFinishedOnlyAfterTheAPIAcceptedIt() async throws {
+        // The first StoreKit test of a fresh simulator: every await of the test is a named,
+        // bounded step, so a stall names where it is instead of hitting the one-minute allowance.
         let session = try makeSession()
         let store = makeStore()
+        try await warmUp(store)
         let failing = FakeSubscriptionAPI(failing: true)
-        await store.attach(failing.sink)
-        let annual = try await annualProduct(of: store)
+        try await step("attach the failing API") { await store.attach(failing.sink) }
+        let annual = try await step("load products") { () -> StoreProduct in
+            await store.loadProducts()
+            return try XCTUnwrap(store.products.first { $0.plan == .exploreAnnual })
+        }
 
-        let outcome = await store.purchase(annual)
+        let outcome = try await step("purchase") { await store.purchase(annual) }
 
         XCTAssertEqual(outcome, .notConfirmed)
         XCTAssertGreaterThanOrEqual(failing.posted.count, 1)
@@ -125,13 +180,16 @@ final class StoreKitTestSessionTests: XCTestCase {
 
         // The next launch: StoreKit gives the unfinished transaction again and the API accepts
         // it. That it was still unfinished shows in the pass finding and sending it; the test
-        // does not read `Transaction.unfinished` itself (the read at 09831fe hung here).
-        // The pass reads StoreKit's sequences; the test waits for its effect with a bounded poll
-        // instead of awaiting the pass, so a read that does not end fails the test, not the run.
+        // does not read `Transaction.unfinished` itself (the read at 09831fe hung here). The test
+        // waits for the pass's effect with a bounded poll instead of awaiting the pass.
         let api = FakeSubscriptionAPI()
         let next = makeStore()
         next.bind(api.sink)
-        try await waitUntil { !api.recorded.isEmpty && next.owedIDs().isEmpty }
+        try await step("next launch: the pass sends and records") {
+            while api.recorded.isEmpty || !next.owedIDs().isEmpty {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+        }
 
         XCTAssertEqual(api.posted.first, failing.posted.first)
         XCTAssertEqual(api.recorded.first, Entitlement(state: .subscribed))
