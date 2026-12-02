@@ -133,6 +133,7 @@ export async function lookupOpenFoodFacts(
     ...(name === undefined ? {} : { name }),
     ...(brand === undefined ? {} : { brand }),
     ...(imageId === undefined ? {} : { image_id: imageId }),
+    looks_like_coffee: fetched.looksLikeCoffee,
   };
   return answer(await store.cacheOpenFoodFactsResult(ean, { kind: 'hit', product }), image);
 }

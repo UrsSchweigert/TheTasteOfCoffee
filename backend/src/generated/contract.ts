@@ -384,10 +384,14 @@ export const BeanCreateSchema = z.strictObject({
 });
 export type BeanCreate = z.infer<typeof BeanCreateSchema>;
 
+export const LooksLikeCoffeeSchema = z.enum(['yes', 'no', 'unknown']);
+export type LooksLikeCoffee = z.infer<typeof LooksLikeCoffeeSchema>;
+
 export const OpenFoodFactsProductSchema = z.strictObject({
   name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
   brand: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' }).optional(),
   image_id: IdSchema.optional(),
+  looks_like_coffee: LooksLikeCoffeeSchema.optional(),
 });
 export type OpenFoodFactsProduct = z.infer<typeof OpenFoodFactsProductSchema>;
 
@@ -799,6 +803,7 @@ export const componentSchemas = {
   CoffeeDbUrl: CoffeeDbUrlSchema,
   RoasterLinkSource: RoasterLinkSourceSchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
+  LooksLikeCoffee: LooksLikeCoffeeSchema,
   LabelPhotoUpload: LabelPhotoUploadSchema,
   LabelPhotoUploadForm: LabelPhotoUploadFormSchema,
   LabelPhotoUploadFields: LabelPhotoUploadFieldsSchema,

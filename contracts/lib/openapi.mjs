@@ -129,6 +129,8 @@ export const API_ENUMS = {
   // How a roaster reached a bean (ADR 0053 points 2 and 6): the operator's
   // confirmed brand link, or the catalogue coffee the bean was created from.
   roaster_link_source: ['operator', 'catalogue'],
+  // Whether a scanned product looks like coffee (M2-T111), from Open Food Facts category tags.
+  looks_like_coffee: ['yes', 'no', 'unknown'],
   ranking_status: ['ok', 'not_available'],
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
 };

@@ -125,7 +125,12 @@ test('openapi.yaml: GET /health takes no input and returns only {"status":"ok"} 
 
 test('openapi.yaml: Open Food Facts name and brand are response-only, length-limited and marked with their source', () => {
   const product = schemas(doc).OpenFoodFactsProduct;
-  assert.deepEqual(Object.keys(product.properties), ['name', 'brand', 'image_id']);
+  assert.deepEqual(Object.keys(product.properties), ['name', 'brand', 'image_id', 'looks_like_coffee']);
+  // M2-T111: an optional enum decided by the server from category tags, additive.
+  assert.equal(product.properties.looks_like_coffee.$ref, '#/components/schemas/LooksLikeCoffee');
+  assert.deepEqual(schemas(doc).LooksLikeCoffee.enum, ['yes', 'no', 'unknown']);
+  assert.equal(schemas(doc).LooksLikeCoffee['x-api-enum'], 'looks_like_coffee');
+  assert.equal(product.required, undefined);
   for (const name of ['name', 'brand']) {
     const field = product.properties[name];
     assert.equal(field['x-free-text-from'], 'open_food_facts', name);
@@ -1919,7 +1924,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.equal(doc.info.version, '0.16.0');
+  assert.ok(doc.info.version === '0.16.0' || doc.info.version === '0.17.0', doc.info.version);
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];

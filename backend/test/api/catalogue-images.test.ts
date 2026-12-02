@@ -84,12 +84,12 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
     const h = setup();
     const response = await lookup(h);
     expect(response.status).toBe(200);
-    expect(OpenFoodFactsProductSchema.parse(response.body)).toEqual({ name: NAME, image_id: IMAGE_ID });
-    expect(h.fetched).toEqual([`https://world.openfoodfacts.org/api/v2/product/${EAN13}.json?fields=product_name,brands,image_front_url`, IMAGE]);
+    expect(OpenFoodFactsProductSchema.parse(response.body)).toEqual({ name: NAME, image_id: IMAGE_ID, looks_like_coffee: 'unknown' });
+    expect(h.fetched).toEqual([`https://world.openfoodfacts.org/api/v2/product/${EAN13}.json?fields=product_name,brands,image_front_url,categories_tags`, IMAGE]);
     const stored = h.images.objects.get(IMAGE_ID);
     expect(stored?.[0]).toBe(0xff);
     for (const secret of ['Exif', 'GPSLatitude', 'XMP-AUTHOR', 'ICC_PROFILE', 'COMMENT-SECRET']) expect(contains(stored ?? new Uint8Array(), secret)).toBe(false);
-    expect(h.store.openFoodFactsCache.get(EAN13)?.entry).toEqual({ kind: 'hit', product: { name: NAME, image_id: IMAGE_ID } });
+    expect(h.store.openFoodFactsCache.get(EAN13)?.entry).toEqual({ kind: 'hit', product: { name: NAME, image_id: IMAGE_ID, looks_like_coffee: 'unknown' } });
     expect(h.logs.at(-1)).toEqual({ operation: 'lookupOpenFoodFacts', status: 200, request_id: 'request-1', image: 'stored' });
   });
 
@@ -97,7 +97,7 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
     const h = setup();
     await lookup(h);
     const again = await lookup(h, BOB_SUB);
-    expect(again.body).toEqual({ name: NAME, image_id: IMAGE_ID });
+    expect(again.body).toEqual({ name: NAME, image_id: IMAGE_ID, looks_like_coffee: 'unknown' });
     expect(h.fetched).toHaveLength(2);
     expect(h.images.calls).toEqual(['put']);
     expect(h.logs.at(-1)).toEqual({ operation: 'lookupOpenFoodFacts', status: 200, request_id: 'request-1' });
@@ -108,7 +108,7 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
     await lookup(h);
     const created = await h.call('POST', '/beans', { json: beanBody({ barcode: EAN13, open_food_facts_confirmed: true }) });
     expect(created.status).toBe(201);
-    expect(BeanSchema.parse(created.body).open_food_facts).toEqual({ name: NAME, image_id: IMAGE_ID });
+    expect(BeanSchema.parse(created.body).open_food_facts).toEqual({ name: NAME, image_id: IMAGE_ID, looks_like_coffee: 'unknown' });
   });
 
   it.each<[string, Parameters<typeof setup>[0], string]>([
@@ -126,8 +126,8 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
     const h = setup(options);
     const response = await lookup(h);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ name: NAME });
-    expect(h.store.openFoodFactsCache.get(EAN13)?.entry).toEqual({ kind: 'hit', product: { name: NAME } });
+    expect(response.body).toEqual({ name: NAME, looks_like_coffee: 'unknown' });
+    expect(h.store.openFoodFactsCache.get(EAN13)?.entry).toEqual({ kind: 'hit', product: { name: NAME, looks_like_coffee: 'unknown' } });
     expect(h.images.objects.size).toBe(0);
     expect(h.logs.at(-1)).toEqual({ operation: 'lookupOpenFoodFacts', status: 200, request_id: 'request-1', image: code });
     // The hit is not retried for its image: the next lookup is a cache answer.
@@ -151,7 +151,7 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
   ])('an image URL with %s is never fetched; the hit has no image', async (_name, url) => {
     const h = setup({ product: { product_name: NAME, image_front_url: url } });
     const response = await lookup(h);
-    expect(response.body).toEqual({ name: NAME });
+    expect(response.body).toEqual({ name: NAME, looks_like_coffee: 'unknown' });
     expect(h.fetched).toHaveLength(1);
     expect(h.logs.at(-1)?.image).toBe('none');
   });
@@ -160,7 +160,7 @@ describe('the image copy in GET /barcodes/{barcode}/open_food_facts', () => {
     const h = setup({ product: { image_front_url: IMAGE } });
     const response = await lookup(h);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ image_id: IMAGE_ID });
+    expect(response.body).toEqual({ image_id: IMAGE_ID, looks_like_coffee: 'unknown' });
   });
 
   describe('a product with only a front image whose copy fails', () => {

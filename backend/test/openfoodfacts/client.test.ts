@@ -18,7 +18,7 @@ import { InvalidKeyError } from '../../src/repository/index.ts';
 const CONTACT = 'operator@example.org';
 const EAN13 = '4006381333931';
 const UPC_A = '036000291452';
-const EXPECTED_URL = `https://world.openfoodfacts.org/api/v2/product/${EAN13}.json?fields=product_name,brands,image_front_url`;
+const EXPECTED_URL = `https://world.openfoodfacts.org/api/v2/product/${EAN13}.json?fields=product_name,brands,image_front_url,categories_tags`;
 
 interface Recorded {
   readonly url: string;
@@ -55,7 +55,7 @@ describe('request', () => {
     expect(calls[0]?.url).toBe(EXPECTED_URL);
     expect(new URL(calls[0]?.url ?? '').origin).toBe(OPEN_FOOD_FACTS_ORIGIN);
     expect(calls[0]?.init.method).toBe('GET');
-    expect(productUrl(UPC_A)).toBe(`https://world.openfoodfacts.org/api/v2/product/0${UPC_A}.json?fields=product_name,brands,image_front_url`);
+    expect(productUrl(UPC_A)).toBe(`https://world.openfoodfacts.org/api/v2/product/0${UPC_A}.json?fields=product_name,brands,image_front_url,categories_tags`);
   });
 
   it('sends User-Agent Cupmark/<version> (<contact>) and no other identifying header', async () => {
@@ -118,12 +118,12 @@ describe('the contact (OFF_CONTACT)', () => {
 describe('answers', () => {
   it('a product with name and brands is a hit with the cleaned name and the first brand', async () => {
     const { outcome } = await lookup(() => product({ product_name: '  Ethiopia\nGuji\u0000 ', brands: 'Rösterei Beispiel, Big Group' }));
-    expect(outcome).toEqual({ kind: 'hit', product: { name: 'Ethiopia Guji', brand: 'Rösterei Beispiel' } });
+    expect(outcome).toEqual({ kind: 'hit', product: { name: 'Ethiopia Guji', brand: 'Rösterei Beispiel' }, looksLikeCoffee: 'unknown' });
   });
 
   it('a name alone or a brand alone is a hit with only that field', async () => {
-    expect((await lookup(() => product({ product_name: 'Guji' }))).outcome).toEqual({ kind: 'hit', product: { name: 'Guji' } });
-    expect((await lookup(() => product({ product_name: '   ', brands: 'Acme' }))).outcome).toEqual({ kind: 'hit', product: { brand: 'Acme' } });
+    expect((await lookup(() => product({ product_name: 'Guji' }))).outcome).toEqual({ kind: 'hit', product: { name: 'Guji' }, looksLikeCoffee: 'unknown' });
+    expect((await lookup(() => product({ product_name: '   ', brands: 'Acme' }))).outcome).toEqual({ kind: 'hit', product: { brand: 'Acme' }, looksLikeCoffee: 'unknown' });
   });
 
   it('long text is cut to the contract limits in code points', async () => {
@@ -136,7 +136,7 @@ describe('answers', () => {
 
   it('only the asked fields are read; anything else in the product is ignored', async () => {
     const { outcome } = await lookup(() => product({ product_name: 'Guji', image_front_url: 'https://evil.example/x.jpg', ingredients_text: 'x', __proto__: { brand: 'y' } }));
-    expect(outcome).toEqual({ kind: 'hit', product: { name: 'Guji' } });
+    expect(outcome).toEqual({ kind: 'hit', product: { name: 'Guji' }, looksLikeCoffee: 'unknown' });
   });
 
   it.each([
