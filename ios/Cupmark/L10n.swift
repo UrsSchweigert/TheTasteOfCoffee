@@ -733,7 +733,11 @@ enum L10n {
     static func trialBannerEndingBody(_ value: String) -> String { String(localized: "trial_banner.ending.body \(value)") }
     static var trialBannerStayFree: LocalizedStringKey { "trial_banner.stay_free" }
     static var trialBannerStayFreeHint: LocalizedStringKey { "trial_banner.stay_free.hint" }
-    static var trialBannerSubscribe: LocalizedStringKey { "trial_banner.subscribe" }
+    static var trialBannerViewPlans: LocalizedStringKey { "trial_banner.view_plans" }
+    static var trialBannerViewPlansHint: LocalizedStringKey { "trial_banner.view_plans.hint" }
+    static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
+    static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
+    static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
     static var settingsSubscriptionHeader: LocalizedStringKey { "settings.subscription.header" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }

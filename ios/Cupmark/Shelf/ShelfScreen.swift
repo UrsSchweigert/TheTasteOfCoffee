@@ -135,6 +135,9 @@ struct ShelfScreen: View {
     @State private var finishedGroup = SectionCollapse()
     /// The nearby roasters and coffee shops (M2-T73b): the strips above the bag sections.
     @State private var nearby: NearbyModel
+    /// The trial banner's state (M4-T22, M4-T44); loaded here, on the list, because the banner itself is empty until it is.
+    @State private var trialBanner = TrialBannerModel()
+    @Environment(\.entitlementProvider) private var entitlementProvider
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
@@ -234,7 +237,7 @@ struct ShelfScreen: View {
                 .surfaceRow()
             }
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
-            TrialBannerSection()
+            TrialBannerSection(model: trialBanner)
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
             // Settings is the gear at the top right, in the top safe-area inset (there is no
@@ -451,6 +454,15 @@ struct ShelfScreen: View {
         }
         .task(id: addedBag) {
             await finishAddedBagEffect()
+        }
+        // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
+        .task {
+            await trialBanner.reload(from: entitlementProvider)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                await trialBanner.reload(from: entitlementProvider)
+            }
         }
         .onChange(of: cupShot.outcome) { _, outcome in
             if outcome == .saved {

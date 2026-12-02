@@ -55,6 +55,23 @@ enum TrialBannerState: Equatable, Sendable {
     /// The last days in which the banner offers the choice.
     static let choiceWindowDays = 5
 
+    /// Whether the banner can be collapsed to the hourglass chip: in every state in which it is shown
+    /// (owner decision 2026-12-02, M4-T44; before it the last days could not be collapsed), so "Hide"
+    /// is always one of the two choices and the chip always brings it back.
+    var isCollapsible: Bool {
+        switch self {
+        case .trial, .trialEnding:
+            return true
+        case .hidden, .afterTrial:
+            return false
+        }
+    }
+
+    /// The form the banner takes: the chip when it is collapsible and the user collapsed it.
+    func form(collapsed: Bool) -> TrialBannerForm {
+        isCollapsible && collapsed ? .chip : .banner
+    }
+
     /// The banner for `entitlement` on `today` (a UTC day). `stayedFree`: the user chose "Stay free".
     init(entitlement: Entitlement, today: API.CalendarDate, stayedFree: Bool) {
         switch entitlement.state {
@@ -77,4 +94,11 @@ enum TrialBannerState: Equatable, Sendable {
             }
         }
     }
+}
+
+/// How the trial banner is drawn (M4-T44): the full banner with its two choices, or the small chip with the
+/// hourglass that expands it again.
+enum TrialBannerForm: Equatable, Sendable {
+    case banner
+    case chip
 }

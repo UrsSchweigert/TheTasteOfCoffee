@@ -12259,24 +12259,6 @@
         }
       }
     },
-    "trial_banner.subscribe" : {
-      "comment" : "Button of the banner that opens the plans.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subscribe"
-          }
-        }
-      }
-    },
     "settings.subscription.header" : {
       "comment" : "Header of the subscription section of Settings.",
       "extractionState" : "manual",
@@ -12543,6 +12525,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subscriptions are managed through your Apple ID. Cancelling stops the paid features only; your own data stays yours."
+          }
+        }
+      }
+    },
+    "trial_banner.view_plans" : {
+      "comment" : "Button of the trial banner that opens the plans (the paywall); it opens the plans, it does not buy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pläne ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View plans"
+          }
+        }
+      }
+    },
+    "trial_banner.view_plans.hint" : {
+      "comment" : "VoiceOver hint of the banner's View plans button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Pläne. Es wird noch nichts gekauft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the plans. Nothing is bought yet."
+          }
+        }
+      }
+    },
+    "trial_banner.hide" : {
+      "comment" : "Button of the trial banner that collapses it to the hourglass chip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        }
+      }
+    },
+    "trial_banner.hide.hint" : {
+      "comment" : "VoiceOver hint of the banner's Hide button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt das zur Sanduhr zusammen. Tippe auf die Sanduhr, um es wieder zu zeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapses this to the hourglass. Tap the hourglass to show it again."
+          }
+        }
+      }
+    },
+    "trial_banner.chip.hint" : {
+      "comment" : "VoiceOver hint of the hourglass chip the trial banner collapses to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt den Hinweis wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the banner again."
           }
         }
       }

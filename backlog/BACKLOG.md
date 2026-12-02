@@ -2800,7 +2800,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
 ### M4-T44 iOS: the trial banner collapses to the hourglass chip
-- status: in-progress
+- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
 - owner: ios-engineer
 - depends: M4-T22
 - implements: owner request 2026-12-02 (device check of M4-T22: "can it reduce to the egg timer when clicked, as an animation?"); the owner agreed to the rules below. Batch with M2-T108, M2-T109 and M2-T110.
@@ -2811,6 +2811,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - The collapsed state is remembered per trial (stored locally against the trial end date, like "Stay free", cleared by `forgetCachedEntitlement`), so it does not reopen on every launch.
   - Tests: unit tests for the collapse rules (collapsible before the last 5 days, never in them, remembered per trial end date, cleared at sign-out); a UI test for collapse and expand, which also adds the trial-banner UI test from issue #276.
   - Mac: the local check and the `ios` job.
+- note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. The banner (`TrialBannerSection`) has "View plans" (`trial-banner-view-plans`, opens the paywall, replaces "Subscribe") and "Hide" (`trial-banner-hide`) before and in the last 5 days, and "Stay free" only in the last 5. Hide collapses to a hourglass chip (`trial-banner-chip`, VoiceOver label = days left, hint "Shows the banner again"; the whole row is the target) with a short scale-and-fade (0.25 s), none with Reduce Motion. `TrialChoice` keeps the collapse against the trial end date (`trialBannerCollapsed`), `forgetCachedEntitlement` clears it. Found: the banner never appeared in the UI-test launch, because its `.task` and `.onReceive` sat on a view that is empty until the entitlement is read, and a modifier on an empty view does not run (this is very likely issue #276). The state now lives in `TrialBannerModel`, loaded by the title screen's list. Also found: a plain button in a list row fills the row, so the chip needs a content shape to take taps over its blank part. UI-test launches get a trial end date with `-CupmarkUITestTrialDaysLeft <n>` and forget the banner's choices at launch. Tests: `PaywallTests` (collapsible in every shown state, per end date, cleared at sign-out), `UITestSupportTests`, `PaywallUITests.testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall` (20 days and 3 days left).
 
 ## M5 Hardening
 
