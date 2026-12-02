@@ -295,6 +295,37 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(second.owedIDs(), [])
     }
 
+    func testAnOwedIDIsKeptWhenTheHistoryReadIsCutShortAndDroppedOnlyWhenACompleteReadLacksIt() async throws {
+        let service = FakeStoreKitService()
+        service.add(id: 27, unfinished: false, current: false)
+        let failing = FakeSubscriptionAPI(failing: true)
+        let first = launch(service)
+        await first.attach(failing.sink)
+        try await waitForListener(service)
+        service.yield(service.add(id: 27, revoked: true, unfinished: false, current: false))
+        try await waitUntil { first.owedIDs() == [27] }
+        first.detach()
+        first.stopListening()
+
+        // The next launch cannot read the history to its end: the id stays owed.
+        service.setHistoryUnreadable(true)
+        let api = FakeSubscriptionAPI()
+        let second = launch(service)
+        await second.attach(api.sink)
+        XCTAssertEqual(second.owedIDs(), [27], "unknown keeps it")
+        XCTAssertEqual(api.posted, [])
+
+        // A complete read that lacks it: nothing is left to send.
+        second.detach()
+        second.stopListening()
+        service.setHistoryUnreadable(false)
+        service.forget(27)
+        let third = launch(service)
+        await third.attach(api.sink)
+        XCTAssertEqual(third.owedIDs(), [], "absent after a complete read drops it")
+        XCTAssertEqual(api.posted, [])
+    }
+
     func testAnUnverifiedUpdateIsIgnored() async throws {
         let service = FakeStoreKitService()
         let api = FakeSubscriptionAPI()

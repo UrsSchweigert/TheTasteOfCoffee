@@ -38,6 +38,16 @@ enum StorePurchaseResult: Sendable {
     case userCancelled
 }
 
+/// The answer of a look-up by id in the account's history.
+enum StoreTransactionLookup: Sendable {
+    /// StoreKit has it.
+    case found(StoreTransaction)
+    /// The whole history was read and it is not in it.
+    case absent
+    /// The history could not be read to its end in time: nothing is known.
+    case unknown
+}
+
 enum StoreKitServiceError: Error, Equatable, Sendable {
     /// StoreKit does not know the product id.
     case unknownProduct
@@ -59,7 +69,7 @@ protocol StoreKitService: Sendable {
     /// The transactions that entitle the account now (`Transaction.currentEntitlements`).
     func currentEntitlements() async -> [StoreTransaction]
     /// A transaction by id, in its current state, from the account's history (`Transaction.all`).
-    func transaction(id: UInt64) async -> StoreTransaction?
+    func transaction(id: UInt64) async -> StoreTransactionLookup
     /// The transactions StoreKit delivers while the app runs: renewals, refunds, Ask to Buy
     /// approvals, purchases on another device (`Transaction.updates`).
     func updates() -> AsyncStream<StoreTransaction>
@@ -115,15 +125,27 @@ actor LiveStoreKitService: StoreKitService {
     }
 
     func unfinished() async -> [StoreTransaction] {
-        await LiveStoreKitService.collect { Transaction.unfinished }
+        await LiveStoreKitService.collect { Transaction.unfinished }.items
     }
 
     func currentEntitlements() async -> [StoreTransaction] {
-        await LiveStoreKitService.collect { Transaction.currentEntitlements }
+        await LiveStoreKitService.collect { Transaction.currentEntitlements }.items
     }
 
-    func transaction(id: UInt64) async -> StoreTransaction? {
-        await LiveStoreKitService.collect { Transaction.all }.first { $0.id == id }
+    func transaction(id: UInt64) async -> StoreTransactionLookup {
+        let read = await LiveStoreKitService.collect { Transaction.all }
+        if let transaction = read.items.first(where: { $0.id == id }) {
+            return .found(transaction)
+        }
+        // Absent only after a complete read; a read cut short knows nothing.
+        return read.complete ? .absent : .unknown
+    }
+
+    /// What one bounded read of a transaction sequence got.
+    struct Read: Sendable {
+        let items: [StoreTransaction]
+        /// The sequence ended within the limit, so `items` is all of it.
+        let complete: Bool
     }
 
     /// How long one read of a transaction sequence may take.
@@ -133,7 +155,7 @@ actor LiveStoreKitService: StoreKitService {
     /// The sequences end once they emitted what StoreKit has; the bound keeps a launch pass (and
     /// a test) from waiting for ever if one does not end, which was seen as a hang of a test
     /// with an unfinished transaction (M4-T21). What was emitted until then is returned.
-    static func collect(_ makeSequence: @escaping @Sendable () -> Transaction.Transactions) async -> [StoreTransaction] {
+    static func collect(_ makeSequence: @escaping @Sendable () -> Transaction.Transactions) async -> Read {
         let box = CollectedTransactions()
         _ = try? await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let once = ResumeOnce(continuation)
@@ -145,13 +167,17 @@ actor LiveStoreKitService: StoreKitService {
                 for await result in makeSequence() {
                     box.append(StoreTransaction(result))
                 }
+                // A loop left because the read was cancelled (the limit) did not see the end.
+                if !Task.isCancelled {
+                    box.markComplete()
+                }
                 timer.cancel()
                 once.resume(.success(()))
             }
             box.setReader(reader)
         }
         box.cancelReader()
-        return box.items
+        return box.snapshot()
     }
 
     nonisolated func updates() -> AsyncStream<StoreTransaction> {
@@ -212,10 +238,17 @@ private final class CollectedTransactions: @unchecked Sendable {
     // Every property is guarded by `lock`.
     private let lock = NSLock()
     private var collected: [StoreTransaction] = []
+    private var complete = false
     private var reader: Task<Void, Never>?
 
-    var items: [StoreTransaction] {
-        lock.withLock { collected }
+    /// The items and whether the sequence ended, read together: `complete` is set only after
+    /// the last item was added.
+    func snapshot() -> LiveStoreKitService.Read {
+        lock.withLock { LiveStoreKitService.Read(items: collected, complete: complete) }
+    }
+
+    func markComplete() {
+        lock.withLock { complete = true }
     }
 
     func append(_ transaction: StoreTransaction) {

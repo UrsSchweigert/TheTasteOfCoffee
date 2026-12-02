@@ -231,11 +231,15 @@ final class StoreKitSubscriptionStore: SubscriptionStore {
                 return pass
             }
             seen.insert(id)
-            if let transaction = await service.transaction(id: id) {
+            switch await service.transaction(id: id) {
+            case .found(let transaction):
                 pass.add(await send(transaction))
-            } else {
-                // StoreKit no longer has it: there is nothing left to send.
+            case .absent:
+                // A complete read of the history lacks it: there is nothing left to send.
                 removeOwed(id)
+            case .unknown:
+                // The history was not read to its end: keep it for the next pass.
+                break
             }
         }
         return pass

@@ -16,6 +16,7 @@ final class FakeStoreKitService: StoreKitService, @unchecked Sendable {
     private var current: [UInt64] = []
     private var history: [UInt64: Stored] = [:]
     private var finishedIDs: [UInt64] = []
+    private var historyUnreadable = false
     private var continuations: [AsyncStream<StoreTransaction>.Continuation] = []
 
     /// A transaction as the fake keeps it.
@@ -136,9 +137,27 @@ final class FakeStoreKitService: StoreKitService, @unchecked Sendable {
         return ids.map { transaction(for: $0) }
     }
 
-    func transaction(id: UInt64) async -> StoreTransaction? {
-        let known = lock.withLock { history[id] != nil }
-        return known ? transaction(for: id) : nil
+    func transaction(id: UInt64) async -> StoreTransactionLookup {
+        let (known, unreadable) = lock.withLock { (history[id] != nil, historyUnreadable) }
+        if unreadable {
+            // Like a read of `Transaction.all` cut short by the time limit.
+            return .unknown
+        }
+        return known ? .found(transaction(for: id)) : .absent
+    }
+
+    /// Reads of the history are cut short (`unknown`) while true.
+    func setHistoryUnreadable(_ value: Bool) {
+        lock.withLock { historyUnreadable = value }
+    }
+
+    /// StoreKit forgets a transaction (for example a test session cleared).
+    func forget(_ id: UInt64) {
+        lock.withLock {
+            history[id] = nil
+            unfinishedIDs.removeAll { $0 == id }
+            current.removeAll { $0 == id }
+        }
     }
 
     func updates() -> AsyncStream<StoreTransaction> {
