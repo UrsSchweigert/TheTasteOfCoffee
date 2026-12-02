@@ -91,7 +91,12 @@ final class SubscriptionStoreTests: XCTestCase {
         XCTAssertEqual(SubscriptionProductIDs.placeholder.plan(for: annual), .exploreAnnual)
         XCTAssertEqual(SubscriptionProductIDs.placeholder.plan(for: monthly), .exploreMonthly)
         XCTAssertNil(SubscriptionProductIDs.placeholder.plan(for: "other.product"))
-        XCTAssertEqual(SubscriptionProductIDs.current, .placeholder)
+        // The real ids of the owner's App Store products (M4-T30); "cupmpark" is spelled so in App Store Connect.
+        XCTAssertEqual(SubscriptionProductIDs.current.productIDs, ["cupmpark_explore_yearly", "cupmpark_explore_monthly"])
+        XCTAssertEqual(SubscriptionProductIDs.current.plan(for: "cupmpark_explore_yearly"), .exploreAnnual)
+        XCTAssertEqual(SubscriptionProductIDs.current.plan(for: "cupmpark_explore_monthly"), .exploreMonthly)
+        XCTAssertNotEqual(SubscriptionProductIDs.current, .placeholder)
+        XCTAssertEqual(Set(SubscriptionProductIDs.current.entries.map(\.plan)), Set(API.SubscriptionProduct.allCases))
         XCTAssertEqual(Set(SubscriptionProductIDs.placeholder.entries.map(\.plan)), Set(API.SubscriptionProduct.allCases))
     }
 

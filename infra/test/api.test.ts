@@ -453,6 +453,8 @@ describe.each(STAGES)('stage %s', (stage) => {
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
+        // The owner's App Store products (M4-T30), committed in cdk.json.
+        SUBSCRIPTION_PRODUCTS: 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly',
         NODE_OPTIONS: '--enable-source-maps',
       },
     });
@@ -461,7 +463,8 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('sets the optional M4 variables only when given in context', () => {
     const variables = (apiFn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
-    expect(variables).not.toHaveProperty('SUBSCRIPTION_PRODUCTS');
+    // cdk.json carries the owner's real product ids (M4-T30); the placement cap and the feedback limit are not set.
+    expect(variables).toHaveProperty('SUBSCRIPTION_PRODUCTS', 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly');
     expect(variables).not.toHaveProperty('PLACEMENT_DAILY_CAP');
     expect(variables).not.toHaveProperty('FEEDBACK_DAILY_LIMIT');
     const { stages } = testApp({

@@ -849,11 +849,13 @@ const LEGAL_SETTINGS = {
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
   for (const [file, stage] of [['Dev.xcconfig', 'dev'], ['Prod.xcconfig', 'prod']]) {
     const settings = readXcconfig(file);
-    // M4-T22: the two page addresses of the paywall, empty until the owner's pages exist (M4-T29).
+    // M4-T22: the two page addresses of the paywall: the owner's companion page (2026-12-02), or empty.
     assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS)].sort(), file);
     for (const name of Object.values(LEGAL_SETTINGS)) {
       assert.ok(settings[name] === '' || /^https:\/\/[^\s/]+(\/\S*)?$/.test(settings[name]), `${file}: ${name} is empty or an https address`);
     }
+    assert.equal(settings.CUPMARK_TERMS_URL, 'https://www.derschweigert.de/cupmark', `${file}: terms address`);
+    assert.equal(settings.CUPMARK_PRIVACY_URL, 'https://www.derschweigert.de/cupmark', `${file}: privacy address`);
     assert.equal(settings.CUPMARK_STAGE, stage);
     assert.equal(settings.CUPMARK_HOSTED_DOMAIN, `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`);
     assert.equal(settings.CUPMARK_REDIRECT_URL, 'cupmark://auth');
