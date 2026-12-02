@@ -1,0 +1,208 @@
+// Tests for scripts/local-check.sh, the Mac lead's pre-push check. Run:
+//   node --test scripts/local-check.test.mjs   (needs `npm ci` in contracts/ for the yaml package)
+// They use --list only (the plan, nothing is run), so they need no Xcode and pass on Linux.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = join(root, 'scripts', 'local-check.sh');
+const ci = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(
+  readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'),
+);
+
+function list(args = [], { script = SCRIPT, env = {} } = {}) {
+  const r = spawnSync('bash', [script, '--list', ...args], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: process.env.HOME ?? '', ...env },
+  });
+  const steps = r.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const m = /^(\w+): \(([^)]+)\) (.*)$/.exec(line);
+      assert.ok(m, `not a step line: ${line}`);
+      return { group: m[1], dir: m[2], cmd: m[3] };
+    });
+  return { status: r.status, steps, err: r.stderr };
+}
+
+/** The commands of a CI job: one entry per line of every `run`, with the step's directory. */
+function ciCommands(jobId) {
+  const job = ci.jobs[jobId];
+  const out = [];
+  for (const step of job.steps) {
+    if (!step.run) continue;
+    const dir = step['working-directory'] ?? job.defaults?.run?.['working-directory'] ?? '.';
+    for (const line of step.run.split('\n').map((l) => l.trim())) {
+      if (/^(node |npm |scripts\/)/.test(line)) out.push({ dir, cmd: line });
+    }
+  }
+  return out;
+}
+
+test('the plan holds every check of the Linux CI jobs, in the same directory', () => {
+  const plan = list(['--no-ios'], { env: { DYNAMODB_ENDPOINT: 'http://localhost:8000' } });
+  assert.equal(plan.status, 0, plan.err);
+  const has = (dir, cmd) => plan.steps.some((s) => s.dir === dir && s.cmd === cmd);
+  let checked = 0;
+  for (const jobId of ['workflow-lint', 'contracts', 'backend', 'infra']) {
+    for (const { dir, cmd } of ciCommands(jobId)) {
+      if (cmd === 'npm ci') continue; // installed on demand, when node_modules is older than the lockfile
+      checked += 1;
+      const testFile = /^node --test (scripts\/(?:ci\/)?[^/ ]+\.test\.mjs)$/.exec(cmd)?.[1];
+      if (testFile) {
+        // The script tests run through two globs, so a new test file needs no edit here.
+        const glob = testFile.startsWith('scripts/ci/') ? 'scripts/ci/*.test.mjs' : 'scripts/*.test.mjs';
+        assert.ok(plan.steps.some((s) => s.dir === '.' && s.cmd.startsWith('node --test') && s.cmd.endsWith(glob)), `${jobId}: ${cmd}`);
+      } else if (/^npm run test:(integration|replay)$/.test(cmd)) {
+        assert.ok(has(dir, `REQUIRE_DYNAMODB_LOCAL=1 ${cmd}`), `${jobId}: ${cmd}`);
+      } else {
+        assert.ok(has(dir, cmd), `${jobId}: (${dir}) ${cmd} is not in the local check`);
+      }
+    }
+  }
+  assert.ok(checked >= 30, `only ${checked} CI commands found: the derivation is broken`);
+  // Without a DynamoDB Local endpoint the two suites that need one are left to CI.
+  const without = list(['--no-ios']);
+  assert.ok(!without.steps.some((s) => /test:(integration|replay)/.test(s.cmd)));
+});
+
+test('the ios group runs the CI unit step, and the UI suites only when asked', () => {
+  const unitOnly = list(['--only', 'ios', '--ios']).steps;
+  assert.ok(unitOnly.every((s) => s.group === 'ios' && s.dir === 'ios'));
+  const build = unitOnly.find((s) => s.cmd.startsWith('xcodebuild build-for-testing'));
+  const unit = unitOnly.find((s) => s.cmd.includes('-only-testing:CupmarkTests'));
+  assert.ok(build && unit);
+  assert.ok(unitOnly.indexOf(build) < unitOnly.indexOf(unit));
+  for (const s of [build, unit]) {
+    assert.match(s.cmd, /-project Cupmark\.xcodeproj -scheme Cupmark -configuration Debug -destination "\$SIM_DESTINATION" -derivedDataPath "\$DERIVED_DATA"/);
+    assert.match(s.cmd, /CODE_SIGNING_ALLOWED=NO$/);
+  }
+  assert.match(unit.cmd, /-test-timeouts-enabled YES/);
+  assert.ok(!unitOnly.some((s) => s.cmd.includes('CupmarkUITests')));
+
+  const entries = readFileSync(join(root, 'scripts', 'ci', 'pr-skipped-ui-tests.txt'), 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+  assert.ok(entries.length > 0);
+  const pr = list(['--only', 'ios', '--ui']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.ok(pr, '--ui implies the ios group');
+  assert.match(pr.cmd, /-skip-testing:CupmarkUITests\/AccessibilityAuditTests/);
+  for (const entry of entries) assert.ok(pr.cmd.includes(` -skip-testing:CupmarkUITests/${entry} `), entry);
+  assert.equal(pr.cmd.match(/-skip-testing:/g).length, entries.length + 1);
+  const full = list(['--only', 'ios', '--ui-full']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.equal(full.cmd.match(/-skip-testing:/g).length, 1, 'the full suite skips only the report-only audits');
+});
+
+test('the StoreKit prime of CI runs before the unit tests when the branch has it', () => {
+  const steps = list(['--only', 'ios', '--ios']).steps;
+  const prime = steps.findIndex((s) => s.cmd.includes('scripts/ci/prime-storekit.sh'));
+  const hasPrime = readdirSync(join(root, 'scripts', 'ci')).includes('prime-storekit.sh');
+  assert.equal(prime >= 0, hasPrime);
+  if (hasPrime) {
+    assert.ok(prime > steps.findIndex((s) => s.cmd.startsWith('xcodebuild build-for-testing')));
+    assert.ok(prime < steps.findIndex((s) => s.cmd.includes('-only-testing:CupmarkTests')));
+  }
+});
+
+test('usage errors exit 2 and run nothing', () => {
+  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios']]) {
+    const r = list(args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.deepEqual(r.steps, []);
+  }
+  assert.equal(list(['--only', 'contracts']).steps.length, 1);
+});
+
+// The automatic ios decision, in a throwaway repository that holds the script and ci.yml.
+const GIT_ENV = {
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'local-check-test',
+  GIT_AUTHOR_EMAIL: 'local-check-test@example.invalid',
+  GIT_COMMITTER_NAME: 'local-check-test',
+  GIT_COMMITTER_EMAIL: 'local-check-test@example.invalid',
+};
+function iosAfter(change, { base = 'main' } = {}) {
+  const repo = mkdtempSync(join(tmpdir(), 'local-check-'));
+  const git = (...args) => {
+    const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, ...GIT_ENV } });
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  };
+  const write = (path, text = 'x\n') => {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), text, { flag: 'a' });
+  };
+  try {
+    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', '.nvmrc']) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      copyFileSync(join(root, f), join(repo, f));
+    }
+    git('init', '-q', '-b', 'main');
+    write('ios/Cupmark/RootView.swift');
+    write('ios/README.md');
+    write('docs/a.md');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    git('switch', '-q', '-c', 'task/x');
+    change({ write, git });
+    const r = list(['--base', base], { script: join(repo, 'scripts', 'local-check.sh'), env: GIT_ENV });
+    assert.equal(r.status, 0, r.err);
+    return r.steps.some((s) => s.group === 'ios');
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+const committed = (...paths) => ({ write, git }) => {
+  for (const p of paths) write(p);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'change');
+};
+
+test('without --ios the ios group runs exactly when the change would start the macOS job in CI', () => {
+  assert.equal(iosAfter(() => {}), false, 'no change');
+  assert.equal(iosAfter(committed('docs/a.md', 'backend/src/a.ts', 'scripts/local-check.sh')), false);
+  assert.equal(iosAfter(committed('ios/README.md')), false, 'Markdown directly under ios/');
+  assert.equal(iosAfter(committed('scripts/ci/bounded.test.mjs')), false, 'a Node test of the CI helpers');
+  assert.equal(iosAfter(committed('ios/Cupmark/RootView.swift')), true);
+  assert.equal(iosAfter(committed('ios/Cupmark/Notes.md')), true, 'Markdown inside a synchronized folder');
+  assert.equal(iosAfter(committed('contracts/vocabulary/v9/brew.json')), true);
+  assert.equal(iosAfter(committed('contracts/openapi.yaml')), true);
+  assert.equal(iosAfter(committed('scripts/ci/boot-simulator.sh')), true);
+  assert.equal(iosAfter(committed('.github/workflows/ci.yml')), true);
+  // Work that is not committed yet counts: the check runs before the commit too.
+  assert.equal(iosAfter(({ write }) => write('ios/Cupmark/RootView.swift')), true, 'an edited tracked file');
+  assert.equal(iosAfter(({ write }) => write('ios/Cupmark/New.swift')), true, 'an untracked file');
+  assert.equal(iosAfter(({ write }) => write('docs/new.md')), false);
+  // Any doubt runs it.
+  assert.equal(iosAfter(committed('docs/a.md'), { base: 'no-such-ref' }), true);
+});
+
+test('the path list is the one of ci.yml, not a copy', () => {
+  const text = readFileSync(SCRIPT, 'utf8');
+  for (const entry of ci.jobs.changes.steps.find((s) => s.id === 'diff').env.IOS_PATHS.split(/\s+/)) {
+    // The contracts entries are run by no step, so any mention would be a copied list.
+    if (!entry.startsWith('contracts/')) continue;
+    assert.ok(!text.includes(entry), `${entry} is hard-coded in local-check.sh`);
+  }
+  assert.match(text, /IOS_PATHS: >-/);
+});
+
+test('the script cannot reach AWS and never deploys', () => {
+  const text = readFileSync(SCRIPT, 'utf8');
+  assert.match(text, /unset AWS_PROFILE .*AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN/);
+  assert.match(text, /export AWS_CONFIG_FILE=\/dev\/null/);
+  assert.match(text, /export AWS_SHARED_CREDENTIALS_FILE=\/dev\/null/);
+  const code = text.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  assert.doesNotMatch(code, /cdk\s+(deploy|destroy|bootstrap)|\baws\s|git push|gh /);
+  for (const s of list(['--ios', '--ui-full'], { env: { DYNAMODB_ENDPOINT: 'x' } }).steps) {
+    assert.doesNotMatch(s.cmd, /deploy|destroy|bootstrap|push/);
+  }
+});

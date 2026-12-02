@@ -1,0 +1,329 @@
+#!/usr/bin/env bash
+# The checks of CI, run on the Mac before a push (next-task skill, "Local first").
+#
+# It runs what the CI jobs run, in the same order, and stops at the first failure:
+#   scripts    the workflow-lint job and the script checks of the contracts job
+#   contracts  npm test in contracts/
+#   backend    licences, lint, unit tests, build, generated contract
+#   infra      licences, lint, tests, offline synth (--no-lookups)
+#   ios        build-for-testing, the StoreKit prime when scripts/ci/prime-storekit.sh
+#              exists, then the unit tests, on a local simulator
+#
+# A green run here is NOT the merge gate. The Mac has the newest Xcode and iOS; the gate
+# is the `ci-ok` check of the pull request's head commit (Xcode 16.4, iOS 18.6 on the
+# runner). This run only keeps a failure that the Mac can see from costing a macOS run.
+#
+# Usage: scripts/local-check.sh [options]
+#   --ios          run the ios group even when no changed path affects the app
+#   --no-ios       never run the ios group
+#   --ui           also run the UI tests, the lighter pull-request suite
+#                  (scripts/ci/pr-skipped-ui-tests.txt); implies --ios
+#   --ui-full      also run the full UI suite, as the push to main does; implies --ios
+#   --only <group> run only this group (repeatable): scripts contracts backend infra ios
+#   --base <ref>   the commit to compare with for the ios decision (default origin/main)
+#   --list         print the steps that would run, one per line, and run nothing
+#   --verbose      show every step's output while it runs (default: only on failure)
+#
+# Without --ios or --no-ios the ios group runs when a path changed since the merge base
+# with --base (committed, uncommitted or untracked) that starts the macOS job in CI: the
+# IOS_PATHS list and the two exceptions are read from .github/workflows/ci.yml, so there is
+# one list. Any doubt (no merge base, a failed diff) means the ios group runs.
+#
+# Environment:
+#   CUPMARK_SIM_DESTINATION  the xcodebuild destination; default: an iPhone on the newest
+#                            installed iOS runtime (a booted one first)
+#   CUPMARK_DERIVED_DATA     default ios/DerivedData (ignored by git)
+#   LOCAL_CHECK_LOG_DIR      where each step's full output goes (default: a folder per
+#                            checkout under ${TMPDIR:-/tmp}/cupmark-local-check)
+#   DYNAMODB_ENDPOINT        when set, the backend group also runs the integration and replay
+#                            tests against it (`npm run dynamodb:start` in backend/, Docker)
+#
+# Never touches AWS: every step runs without AWS credentials (the variables are unset and
+# the config files point to /dev/null), and nothing here deploys. Exit codes: 0 all steps
+# passed, 1 a step failed, 2 usage. Tolerates macOS bash 3.2 (no mapfile, no associative
+# arrays).
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+ios_mode=auto
+ui_mode=none
+list_only=0
+verbose=0
+base_ref=origin/main
+only=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --ios) ios_mode=yes ;;
+    --no-ios) ios_mode=no ;;
+    --ui) ui_mode=pr ;;
+    --ui-full) ui_mode=full ;;
+    --list) list_only=1 ;;
+    --verbose) verbose=1 ;;
+    --base)
+      [ "$#" -ge 2 ] || { echo "local-check: --base needs a ref" >&2; exit 2; }
+      base_ref="$2"; shift ;;
+    --only)
+      [ "$#" -ge 2 ] || { echo "local-check: --only needs a group" >&2; exit 2; }
+      case "$2" in
+        scripts|contracts|backend|infra|ios) only="$only $2" ;;
+        *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
+      esac
+      shift ;;
+    -h|--help) sed -n '2,46p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
+    *) echo "local-check: unknown option $1 (see --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ "$ui_mode" != none ] && [ "$ios_mode" = no ]; then
+  echo "local-check: --ui and --ui-full need the ios group; drop --no-ios" >&2
+  exit 2
+fi
+if [ "$ui_mode" != none ]; then
+  ios_mode=yes
+fi
+
+wanted() {
+  [ -z "$only" ] && return 0
+  case " $only " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
+# ---- No AWS from here on (CLAUDE.md: never touch a real account) ----
+unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_ROLE_ARN AWS_WEB_IDENTITY_TOKEN_FILE
+export AWS_CONFIG_FILE=/dev/null
+export AWS_SHARED_CREDENTIALS_FILE=/dev/null
+export AWS_EC2_METADATA_DISABLED=true
+
+# ---- Does the change start the macOS job in CI? Same rule as the `changes` job. ----
+ios_reason=""
+affects_ios() {
+  local paths merge_base list path prefix
+  # The folded IOS_PATHS scalar of ci.yml: the indented lines after `IOS_PATHS: >-`.
+  paths="$(awk '
+    /^ +IOS_PATHS: >-$/ { on = 1; indent = match($0, /[^ ]/) ; next }
+    on { if (match($0, /[^ ]/) > indent && $0 !~ /^ *#/) { sub(/^ +/, ""); print } else { exit } }
+  ' .github/workflows/ci.yml)"
+  if [ -z "$paths" ]; then
+    ios_reason="IOS_PATHS not found in ci.yml"
+    return 0
+  fi
+  if ! merge_base="$(git merge-base "$base_ref" HEAD 2>/dev/null)" || [ -z "$merge_base" ]; then
+    ios_reason="no merge base with $base_ref"
+    return 0
+  fi
+  list="$(mktemp)"
+  if ! { git diff --name-only --no-renames -z "$merge_base" && git ls-files --others --exclude-standard -z; } > "$list"; then
+    rm -f "$list"
+    ios_reason="git diff failed"
+    return 0
+  fi
+  while IFS= read -r -d '' path; do
+    [ -n "$path" ] || continue
+    # The two exceptions of the `changes` job: Markdown directly under ios/, and the Node
+    # tests of the CI helper scripts (the contracts job runs them, the macOS job does not).
+    if [[ "$path" == ios/*.md && "$path" != ios/*/* ]]; then
+      continue
+    fi
+    if [[ "$path" == scripts/ci/*.test.mjs && "$path" != scripts/ci/*/* ]]; then
+      continue
+    fi
+    for prefix in $paths; do
+      if [[ "$path" == "$prefix" ]] || [[ "$prefix" == */ && "$path" == "$prefix"* ]]; then
+        rm -f "$list"
+        ios_reason="$path changed"
+        return 0
+      fi
+    done
+  done < "$list"
+  rm -f "$list"
+  ios_reason="no changed path affects the app"
+  return 1
+}
+
+run_ios=0
+if wanted ios; then
+  case "$ios_mode" in
+    yes) run_ios=1; ios_reason="asked for" ;;
+    no) ios_reason="--no-ios" ;;
+    auto) if affects_ios; then run_ios=1; fi ;;
+  esac
+else
+  ios_reason="not in --only"
+fi
+
+# ---- Steps ----
+# One folder per checkout, so two worktrees can run at once without mixing their logs.
+log_dir="${LOCAL_CHECK_LOG_DIR:-${TMPDIR:-/tmp}/cupmark-local-check/$(basename "$root")}"
+step_count=0
+summary=""
+
+# step <group> <directory relative to the root> <command line>
+step() {
+  local group="$1" dir="$2" cmd="$3" log start code
+  if [ "$list_only" = 1 ]; then
+    printf '%s: (%s) %s\n' "$group" "$dir" "$cmd"
+    return 0
+  fi
+  step_count=$((step_count + 1))
+  log="$log_dir/$(printf '%02d' "$step_count")-$group.log"
+  printf 'local-check: [%s] %s\n' "$group" "$cmd"
+  start=$SECONDS
+  code=0
+  if [ "$verbose" = 1 ]; then
+    ( cd "$root/$dir" && eval "$cmd" ) 2>&1 | tee "$log" || code=$?
+  else
+    ( cd "$root/$dir" && eval "$cmd" ) > "$log" 2>&1 || code=$?
+  fi
+  if [ "$code" -ne 0 ]; then
+    if [ "$verbose" != 1 ]; then
+      # xcodebuild prints thousands of lines: the lines that name the failure first, then the end.
+      grep -nE "error:|\*\* .* FAILED \*\*|Test Case .* failed|: error |Testing failed|not ok " "$log" | head -40 || true
+      echo "local-check: last lines of $log:"
+      tail -40 "$log"
+    fi
+    echo "local-check: FAILED [$group] $cmd (exit $code, $((SECONDS - start)) s). Full output: $log"
+    exit 1
+  fi
+  # One line of proof for the test steps (xcodebuild's and node's totals).
+  grep -E "^\s*Executed [0-9]+ tests?, with|^# (tests|pass|fail) [0-9]+|^\s*Tests +[0-9]+ passed" "$log" | tail -1 || true
+  summary="$summary
+  ok  $((SECONDS - start)) s  [$group] $cmd"
+}
+
+# npm ci when node_modules is missing or older than the lockfile.
+deps() {
+  local dir="$1"
+  if [ "$list_only" = 1 ]; then
+    return 0
+  fi
+  if [ ! -f "$dir/node_modules/.package-lock.json" ] || [ "$dir/package-lock.json" -nt "$dir/node_modules/.package-lock.json" ]; then
+    step "$2" "$dir" "npm ci"
+  fi
+}
+
+if [ "$list_only" != 1 ]; then
+  mkdir -p "$log_dir"
+  rm -f "$log_dir"/*.log
+  want_node="$(cut -d. -f1 < .nvmrc)"
+  have_node="$(node -p 'process.versions.node.split(".")[0]')"
+  if [ "$want_node" != "$have_node" ]; then
+    echo "local-check: note: Node $have_node here, CI uses $(cat .nvmrc) (.nvmrc). CI decides."
+  fi
+fi
+
+if wanted scripts; then
+  deps contracts scripts
+  # Every Node test of the scripts. The CI helper tests are timing tests: one file at a time.
+  step scripts . "node --test scripts/*.test.mjs"
+  step scripts . "node --test --test-concurrency=1 scripts/ci/*.test.mjs"
+  step scripts . "node scripts/check-workflows.mjs"
+  step scripts . "node scripts/check-licences.mjs contracts"
+  step scripts . "scripts/check-no-free-text.sh"
+  step scripts . "node scripts/generate-ios-vocabulary.mjs --check"
+  step scripts . "node scripts/generate-ios-api.mjs --check"
+  step scripts . "node scripts/check-ios-strings.mjs"
+  step scripts . "node scripts/check-xcode-project.mjs"
+  step scripts . "node scripts/check-ios-accessibility.mjs"
+  step scripts . "node scripts/check-ios-colours.mjs"
+fi
+
+if wanted contracts; then
+  deps contracts contracts
+  step contracts contracts "npm test"
+fi
+
+if wanted backend; then
+  deps backend backend
+  step backend . "node scripts/check-licences.mjs backend"
+  step backend backend "npm run lint"
+  step backend backend "npm test"
+  if [ -n "${DYNAMODB_ENDPOINT:-}" ]; then
+    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:integration"
+    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:replay"
+  elif [ "$list_only" != 1 ]; then
+    echo "local-check: note: DYNAMODB_ENDPOINT is not set, so the integration and replay tests run only in CI."
+  fi
+  step backend backend "npm run build"
+  step backend backend "npm run check:generated"
+fi
+
+if wanted infra; then
+  # The Lambda code is the backend's bundle, as in the infra job.
+  deps backend infra
+  wanted backend || step infra backend "npm run build"
+  deps infra infra
+  step infra . "node scripts/check-licences.mjs infra"
+  step infra infra "npm run lint"
+  step infra infra "npm test"
+  step infra infra "npm run synth"
+fi
+
+if [ "$run_ios" = 1 ]; then
+  export DERIVED_DATA="${CUPMARK_DERIVED_DATA:-$root/ios/DerivedData}"
+  export SIM_DESTINATION="${CUPMARK_SIM_DESTINATION:-}"
+  sim_label="$SIM_DESTINATION"
+  if [ "$list_only" != 1 ] && [ -z "$SIM_DESTINATION" ]; then
+    # The newest iOS runtime that has an iPhone; a booted one first (no boot to wait for).
+    devices="$(xcrun simctl list devices available)"
+    for v in $(printf '%s\n' "$devices" | sed -nE 's/^-- iOS ([0-9.]+) --$/\1/p' | sort -Vr | uniq); do
+      in_runtime="$(printf '%s\n' "$devices" | awk -v hdr="-- iOS $v --" '$0 == hdr { on = 1; next } /^-- / { on = 0 } on && /^ +iPhone /')"
+      line="$(printf '%s\n' "$in_runtime" | grep -m1 '(Booted)' || printf '%s\n' "$in_runtime" | head -1)"
+      udid="$(printf '%s\n' "$line" | grep -oE '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}' | head -1 || true)"
+      if [ -n "$udid" ]; then
+        SIM_DESTINATION="platform=iOS Simulator,id=$udid"
+        sim_label="$(printf '%s\n' "$line" | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/'), iOS $v"
+        break
+      fi
+    done
+    if [ -z "$SIM_DESTINATION" ]; then
+      echo "local-check: no iPhone simulator found (xcrun simctl list devices available). Set CUPMARK_SIM_DESTINATION."
+      exit 1
+    fi
+  fi
+  if [ "$list_only" != 1 ]; then
+    echo "local-check: ios on $sim_label with $(xcodebuild -version | tr '\n' ' ')($ios_reason)"
+  fi
+  # The arguments of the CI steps (ci.yml, job ios), with the local destination.
+  xc_args='-project Cupmark.xcodeproj -scheme Cupmark -configuration Debug -destination "$SIM_DESTINATION" -derivedDataPath "$DERIVED_DATA"'
+  step ios ios "xcodebuild build-for-testing $xc_args CODE_SIGNING_ALLOWED=NO"
+  # A fresh install sends the first StoreKit purchase to the Sandbox (issue 267): the CI
+  # prime runs first, unchanged, when the branch has it.
+  if [ -x scripts/ci/prime-storekit.sh ]; then
+    step ios ios "\"\$OLDPWD/scripts/ci/prime-storekit.sh\" $xc_args"
+  fi
+  step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkTests -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 180 CODE_SIGNING_ALLOWED=NO"
+  if [ "$ui_mode" != none ]; then
+    skip_args=""
+    if [ "$ui_mode" = pr ]; then
+      while read -r entry || [ -n "$entry" ]; do
+        entry="${entry%$'\r'}"
+        case "$entry" in ''|'#'*) continue ;; esac
+        skip_args="$skip_args -skip-testing:CupmarkUITests/$entry"
+      done < scripts/ci/pr-skipped-ui-tests.txt
+    fi
+    step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args -test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300 CODE_SIGNING_ALLOWED=NO"
+  fi
+elif [ "$list_only" != 1 ]; then
+  echo "local-check: ios group not run ($ios_reason)"
+fi
+
+if [ "$list_only" = 1 ]; then
+  exit 0
+fi
+
+head_sha="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+tree=clean
+if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+  tree="with uncommitted changes"
+fi
+ios_note="ios not run ($ios_reason)"
+if [ "$run_ios" = 1 ]; then
+  ios_note="ios unit tests"
+  [ "$ui_mode" = pr ] && ios_note="ios unit and UI tests (pull-request suite)"
+  [ "$ui_mode" = full ] && ios_note="ios unit and UI tests (full suite)"
+  ios_note="$ios_note on $sim_label"
+fi
+echo "local-check: steps:$summary"
+echo "local-check: OK at $head_sha ($tree), $step_count steps; $ios_note. Not the merge gate: ci-ok on the pushed head commit is."
