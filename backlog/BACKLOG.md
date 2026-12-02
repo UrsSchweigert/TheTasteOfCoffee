@@ -2605,7 +2605,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Device bug, fixed 2026-12-02 (branch task/m4-t22-settings-state-fix):** on the owner's phone Settings > Abo > Status said "Kostenlos" for a subscribed account (server entitlement was subscribed). Cause, proven by a UI test that failed on the old wiring: `ShelfRoot` injected `\.entitlementProvider` inside the root `NavigationStack`, and screens pushed with `.navigationDestination` (Settings, the rating opened from the brew list, the recipe screen, photo-viewer links) get the stack's environment, so they read nil = free; the note rows and the paywall's situation line on those screens were wrong too. The UI tests hid it because the test root injected a fixed provider above the stack. Fix: `RootView` makes the account's provider (or takes the UI-test override `entitlementProviderOverride`) and injects it above the stack; `ShelfRoot` only feeds it. Test: `PaywallUITests.testSettingsOpenedFromTheShelfShowsTheAccountsEntitlement`. The M4-T20 note "`ServerEntitlementProvider` is now made in `ShelfRoot`" is superseded by this.
 
 ### M4-T23 iOS: community numbers next to the user's own averages
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M4-T11, M4-T18, M4-T22, M2-T44, M2-T48
 - implements: docs/04-specification.md ("My brews of this coffee", "Averages in context"); ADR 0046; the M3 note "M4 reads, M3 never serves"
