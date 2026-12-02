@@ -129,7 +129,7 @@ final class APITypesTests: XCTestCase {
 
     private func samples() throws -> [any APIObject] {
         let attributes = try makeAttributes()
-        let product = API.OpenFoodFactsProduct(name: "Example product", brand: "Example roaster", imageId: id(1))
+        let product = API.OpenFoodFactsProduct(name: "Example product", brand: "Example roaster", imageId: id(1), looksLikeCoffee: .yes)
         let roaster = try API.Roaster(
             roasterId: id(7),
             name: "Example roaster",
