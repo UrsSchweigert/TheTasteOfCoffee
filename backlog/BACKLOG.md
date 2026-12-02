@@ -2475,7 +2475,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (2026-12-01, done): `infra/src/routes.ts` has the seven new routes; `POST /apple/notifications` is the only new route with no authorizer (`UNAUTHENTICATED_ROUTES`) and has its own route throttle (`NOTIFICATION_THROTTLE`: dev 2/5, prod 5/10 per second and burst, in `api.ts`); `POST /subscription/transactions` and the rest stay under the stage default throttle (pinned by a test). `CONTRACT_ONLY` in `infra/test/api.test.ts` is empty. All seven routes go to the one `cupmark-<stage>-api` function, so the role needed no new action: the repository uses GetItem, Query, PutItem, UpdateItem, DeleteItem, ConditionCheckItem, BatchWriteItem and (via TransactWriteItems) the per-item ones, all already in `API_TABLE_ACTIONS`; the Scan stays the nightly function's only. No new parameter is read. Environment: `APPLE_ENVIRONMENTS` fixed per stage in `STAGE_SETTINGS` (dev `Sandbox`, prod `Sandbox,Production`); `SUBSCRIPTION_PRODUCTS`, `PLACEMENT_DAILY_CAP`, `FEEDBACK_DAILY_LIMIT` only from the optional context keys `cupmark:subscriptionProducts`, `cupmark:placementDailyCap`, `cupmark:feedbackDailyLimit` (validated, the synth fails on a bad value; absent means the backend default, which for the products are the placeholder ids until M4-T30). The TTL attribute `expires_at` was already enabled on the table (M1). Cost: the new routes are pay per request, no fixed fee; docs/06 re-run for the paid reads (up to 13 aggregate reads a bean page, up to 100 a ranking page): about 2 USD a month more at 50,000 users (0.6 to 1.2 USD of read units doubled for large items, plus under 0.5 USD API Gateway and Lambda), under 0.5 USD at 10,000; the docs/06 DynamoDB line and total are updated. Owner (M4-T31): pass the products context key in the deploy workflow once the App Store products exist.
 
 ### M4-T18 iOS: entitlement on the device
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - depends: M4-T2
 - implements: ADR 0046, ADR 0044 (entitlement checked on the device); docs/05-system-design.md, Subscriptions
@@ -2501,7 +2501,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note (done, 2026-12-01): schema version 8 (`CupmarkSchemaV8`, lightweight stage from 7) adds `PrivateNote` (`Store/PrivateNoteModel.swift`: kind, subject key, text, created and updated; setters private to the file; `make`/`replaceText` refuse over 2,000 characters and blank text; `PlaceIdentifier` keeps only an identifier-shaped raw value) and `Store/AccountStore+PrivateNotes.swift` (one note per subject, add/edit through `canAddOrEditPaidContent()`, read/delete through `canReadOrDeleteExistingContent()`). The user's delete of a brew or recipe and every removal by sync (`deleteFromDevice`, now also for recipes in the pull and a discarded sync issue) remove its note. Tests: `PrivateNoteTests`, `PrivateNoteIsolationTests` (source check, outbox and sync requests, export request), `StoreMigrationTests` (V7 with data to V8), `AccountDeletionTests` (deletion removes, sign-out keeps), `FailedWriteTests`, `AccountStoreTests`; the source check also runs on Linux in `scripts/ios-scripts.test.mjs`. M4-T18's cached entitlement is now forgotten at every sign-out (`AuthModel`) and in account deletion's cleanup (`AccountLocalData.removeCaches`), with tests. ADR 0044 addendum. Written on Linux; the macOS `ios` job passed (PR #261).
 
 ### M4-T20 iOS: note editor and note rows
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - depends: M4-T7, M4-T19
 - implements: ADR 0044; docs/04-specification.md
@@ -2514,7 +2514,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note (written on Linux, 2026-12-01; the Swift is first compiled and run by the `ios` job): `Notes/` holds `NoteEditor` (the only `TextEditor`), `NoteRow` (`NoteRowSection`), `NoteRowModel`, `NoteRules` (`NoteActions`, `NoteDraft`, `PlaceNoteSubject`) and `PlaceSheet`. The place screen of M2-T73b did not exist (a tile opened Apple Maps), so a tile with a `MKMapItem` identifier opens a small sheet with "Open in Apple Maps" and the note row only when the user may write notes or the place already has a note (`PlaceNoteSubject.opensSheet`); otherwise, on iOS 17, or without an identifier, the tap opens Apple Maps as before (`NearbyPlace.mapItemIdentifier`, iOS 18 and later; the tile's hint says which). This changes M2-T73b's owner-specified tap and is recorded in an ADR 0044 addendum; DEVICE CHECK for the owner: confirm the sheet (a `human` issue is needed once the batch is merged). The brew screen is `RatingScreen` (the saved brew). `ServerEntitlementProvider` is now made in `ShelfRoot` (kept per account) and fed by the pull's own profile (`PullReport.entitlement`, no extra `GET /profile`); a new user's first pull finds no profile, so one `refresh()` runs when onboarding's profile is saved; the rows follow `ServerEntitlementProvider.didChangeNotification`. TODO M4-T22: T22's upgrade entry point does not exist, so for an expired or free user the add and edit actions are replaced by a plain line, `note-upgrade`, with nothing to tap; M4-T22 must turn it into the entry that opens the paywall (`NoteRow.swift`, `NoteEditor.swift`). Tests: `NoteRowModelTests`, `NoteEditorUITests`; the marble list in `scripts/ios-scripts.test.mjs` names the two new screens.
 
 ### M4-T21 iOS: StoreKit 2 purchase layer
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job, including the `StoreKitTest` suite; the node checks pass; real products wait for M4-T30)
+- status: done (merged 2026-12-02 in #265 and #268; the `ios` job ran the `StoreKitTest` suite on iOS 18.6, the first transaction read is slow once per simulator and the prime step absorbs it; real products wait for M4-T30)
 - owner: ios-engineer
 - depends: M4-T10, M4-T18
 - implements: docs/05-system-design.md, Subscriptions; CLAUDE.md invariant 7
@@ -2586,7 +2586,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the `ios` job.
 
 ### M4-T27 iOS: feedback screen
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - depends: M4-T7, M4-T14
 - implements: ADR 0043; CLAUDE.md invariant 1 (first exception)
