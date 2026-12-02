@@ -261,6 +261,7 @@ if wanted infra; then
 fi
 
 if [ "$run_ios" = 1 ]; then
+  export LOCAL_CHECK_ROOT="$root"
   export DERIVED_DATA="${CUPMARK_DERIVED_DATA:-$root/ios/DerivedData}"
   export SIM_DESTINATION="${CUPMARK_SIM_DESTINATION:-}"
   sim_label="$SIM_DESTINATION"
@@ -291,7 +292,7 @@ if [ "$run_ios" = 1 ]; then
   # A fresh install sends the first StoreKit purchase to the Sandbox (issue 267): the CI
   # prime runs first, unchanged, when the branch has it.
   if [ -x scripts/ci/prime-storekit.sh ]; then
-    step ios ios "\"\$OLDPWD/scripts/ci/prime-storekit.sh\" $xc_args"
+    step ios ios "\"\$LOCAL_CHECK_ROOT/scripts/ci/prime-storekit.sh\" $xc_args"
   fi
   step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkTests -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 180 CODE_SIGNING_ALLOWED=NO"
   if [ "$ui_mode" != none ]; then
