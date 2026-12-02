@@ -20,8 +20,20 @@ final class StoreKitTestSessionTests: XCTestCase {
     nonisolated(unsafe) private var defaults = UserDefaults.standard
     nonisolated(unsafe) private var stores: [StoreKitSubscriptionStore] = []
 
+    /// The first StoreKit use in a fresh CI simulator can take one to two minutes (the StoreKit
+    /// daemon starting); later ones take seconds. The warm-up test, which sorts first, gets the
+    /// most time; every other test gets two minutes, so one slow call cannot run into the next.
+    nonisolated static let warmUpAllowance: TimeInterval = 180
+    nonisolated static let testAllowance: TimeInterval = 120
+    nonisolated static let warmUpLimit: Double = 150
+    nonisolated static let stepLimit: Double = 60
+
     override func setUpWithError() throws {
         try super.setUpWithError()
+        // CI caps this at `-maximum-test-execution-time-allowance` (180 s for the unit tests).
+        executionTimeAllowance = name.contains("test00WarmUpStoreKit")
+            ? StoreKitTestSessionTests.warmUpAllowance
+            : StoreKitTestSessionTests.testAllowance
         suiteName = "cupmark-storekit-tests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
@@ -86,7 +98,7 @@ final class StoreKitTestSessionTests: XCTestCase {
     /// `seconds`. The operation runs on the main actor, like a direct call.
     private func step<T: Sendable>(
         _ name: String,
-        seconds: Double = 15,
+        seconds: Double = StoreKitTestSessionTests.stepLimit,
         file: StaticString = #filePath,
         line: UInt = #line,
         _ operation: @escaping @MainActor @Sendable () async throws -> T
@@ -124,13 +136,13 @@ final class StoreKitTestSessionTests: XCTestCase {
         try await step("warm-up: load products", seconds: 20) { await store.loadProducts() }
     }
 
-    /// Polls `condition` until it holds, for at most 15 seconds.
+    /// Polls `condition` until it holds, for at most the step limit.
     private func waitUntil(
         _ condition: () -> Bool,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async throws {
-        let deadline = Date().addingTimeInterval(15)
+        let deadline = Date().addingTimeInterval(StoreKitTestSessionTests.stepLimit)
         while !condition() {
             if Date() > deadline {
                 XCTFail("timed out", file: file, line: line)
@@ -141,6 +153,37 @@ final class StoreKitTestSessionTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    /// Runs first (`00` sorts before every letter): starts the StoreKit daemon of a fresh
+    /// simulator with the calls the other tests make (products, the transaction reads of a pass,
+    /// a purchase that is accepted and finished), with a generous bound, so the measured tests
+    /// that follow do not pay the start-up. It asserts what it does, like any other test.
+    func test00WarmUpStoreKit() async throws {
+        let session = try makeSession()
+        let store = makeStore()
+        let api = FakeSubscriptionAPI()
+        let phase = WarmUpPhase()
+
+        let outcome: PurchaseOutcome
+        do {
+            outcome = try await step("warm-up", seconds: StoreKitTestSessionTests.warmUpLimit) {
+                phase.name = "load products"
+                await store.loadProducts()
+                phase.name = "attach (Transaction.unfinished, currentEntitlements)"
+                await store.attach(api.sink)
+                phase.name = "purchase"
+                let monthly = try XCTUnwrap(store.products.first { $0.plan == .exploreMonthly })
+                return await store.purchase(monthly)
+            }
+        } catch {
+            XCTFail("the warm-up stopped at: \(phase.name)")
+            throw error
+        }
+
+        XCTAssertEqual(outcome, .purchased(Entitlement(state: .subscribed)), "accepted and finished")
+        XCTAssertEqual(store.owedIDs(), [])
+        withExtendedLifetime(session) {}
+    }
 
     func testTheLocalConfigurationSellsBothPlaceholderPlans() async throws {
         let session = try makeSession()
@@ -155,8 +198,8 @@ final class StoreKitTestSessionTests: XCTestCase {
     }
 
     func testAPurchaseIsFinishedOnlyAfterTheAPIAcceptedIt() async throws {
-        // The first StoreKit test of a fresh simulator: every await of the test is a named,
-        // bounded step, so a stall names where it is instead of hitting the one-minute allowance.
+        // Runs after `test00WarmUpStoreKit`. Every await of the test is a named, bounded step (the
+        // step limit), so a stall names where it is instead of hitting the allowance.
         let session = try makeSession()
         let store = makeStore()
         try await warmUp(store)
@@ -247,4 +290,10 @@ final class StoreKitTestSessionTests: XCTestCase {
         XCTAssertEqual(outcome, .restored(Entitlement(state: .subscribed)))
         withExtendedLifetime(session) {}
     }
+}
+
+/// Where the warm-up is, for its failure message.
+@MainActor
+private final class WarmUpPhase {
+    var name = "start"
 }

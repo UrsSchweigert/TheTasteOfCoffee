@@ -580,6 +580,8 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.match(ui.run, /\$\{SKIP_ARGS\[@\]\+"\$\{SKIP_ARGS\[@\]\}"\} \\\n/);
   assert.doesNotMatch(unit.run, /SKIP_ARGS|pr-skipped/);
   assert.match(unit.run, /xcodebuild-watchdog\.sh" 300 2 --/);
+  // M4-T21: the StoreKit warm-up test may take up to 180 s, still under the unit silence window.
+  assert.match(unit.run, /-maximum-test-execution-time-allowance 180\b/);
   assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
   // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.
   assert.match(ui.run, /-maximum-test-execution-time-allowance 300\b/);
