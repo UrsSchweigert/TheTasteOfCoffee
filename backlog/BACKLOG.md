@@ -1924,6 +1924,41 @@ Planning notes (planned 2026-11-25):
 - Device check (owner): (1) scan a bag Open Food Facts knows: one screen with the picks, the swatches, the reference, dates, size and price band; one tap on "Ins Regal legen" and the shelf shows the bag with a burst of beans and sparkles from its tile; (2) scan a bag already in the catalogue: the bag screen, Save; (3) "Describe instead": swatches, Next, the confirm screen, Save; (4) Reduce Motion on: an outline fades, no particles; (5) VoiceOver: focus lands on the new bag, "Bag added, <name>" is read; touching the shelf during the burst still works; (6) offline: describe and add still work; (7) the burst is not clipped by the shelf row and VoiceOver focus lands on the new tile before the announcement (timing).
 
 
+### M2-T108 iOS: the shelf page change animates
+- status: todo
+- owner: ios-engineer
+- depends: M2-T107
+- implements: owner request 2026-12-02 (device check of the M4-T22 build): "animate the shelf page change". Batch with M2-T109, M2-T110 and M4-T44 in one pull request (all iOS UI, different files).
+- acceptance:
+  - The change from one shelf page to the next animates (a short, calm transition; Reduce Motion gives a plain cross-fade or none). First find out what the owner means: the swipe between the carousel's pages, or the content switch when the page changes after a reorder or a filter. If the swipe already animates, name what is abrupt in the task note and animate that.
+  - Tests: a UI test that the page change still lands on the right page (the animation must not break the existing reorder and paging tests); a unit test for the Reduce Motion path if there is logic.
+  - Mac: the local check and the `ios` job.
+
+### M2-T109 iOS: long explanation texts move behind an info icon
+- status: todo
+- owner: ios-engineer
+- depends: M2-T101
+- implements: owner request 2026-12-02. Batch with M2-T108, M2-T110 and M4-T44.
+- acceptance:
+  - Audit the whole app (every screen and sheet, both languages, at the default text size) for explanation texts longer than two small lines: headers' sub-lines, footers, hints, empty states, the paywall and settings texts. List what was found in the task note, with the screen and the text key.
+  - Each such text is replaced by a small (info) icon; the full text shows only as an overlay (popover or sheet, closes on tap outside) when the icon is pressed. One shared component, so the look is the same everywhere. Texts that carry a required legal statement (the paywall's renewal and cancellation terms, the consent text) stay visible and are named in the task note.
+  - Accessibility: the icon has a label and a hint, a 44-point target, and the overlay is read by VoiceOver and works at the largest text size. Strings stay in the catalogue (en, de); no new free text.
+  - Tests: a unit or script check that fails when a catalogue text marked as explanatory exceeds the limit without the info component, if that can be made cheap; a UI test that the icon opens and closes the overlay on one screen; the accessibility audit still passes.
+  - Mac: the local check and the `ios` job.
+
+### M2-T110 iOS: the add-bag screen, tidied (one swatch entry, one-line headers, sections collapsed, a wrong scan can be fixed)
+- status: todo
+- owner: ios-engineer
+- depends: M2-T101, M2-T104
+- implements: owner request 2026-12-02 (device check: "the add package flow is much better"). Batch with M2-T108, M2-T109 and M4-T44. Invariant 1 holds: there is NO rename, no typed text.
+- acceptance:
+  - The swatch colour chosen in the upper part of the add-bag screen is not shown again, read only, in the results below. One place to set it, no repeat (the characteristics section of M2-T104 keeps the editable swatches only where they are the control).
+  - Every section header on the bag screens (add flow, confirm screen, edit screen) is one line: shorten the text or move the rest into a footer or the info icon of M2-T109; check at the default and the largest text size, in en and de.
+  - All sections start collapsed by default (the user opens what they need); the state is not remembered across opens of the screen unless that already is the behaviour. UI tests that look for rows inside a section expand it first (`UITestKit.expandBags` style helper).
+  - A wrong scan (the owner scanned a package of orange juice and could neither change nor remove it): from a bag with no brews the screen offers a visible "Remove this bag" and "Choose a different bean" (picked from the lists or by scanning again). Check what the screen offers today and make both reachable without a hidden gesture; with brews the existing rules of M2-T104 stay (bean change and delete refused, explained). If the barcode lookup returned a product that is not coffee, say so on the confirm screen ("This does not look like coffee") with the same two actions. Names stay catalogue values: no rename. Tell the owner that a catalogue name can be corrected only by the operator (ADR 0006).
+  - Tests: a model test for the actions with and without brews; a UI test that a scanned test product can be removed or swapped; the section header and collapsed-default checks; strings in en and de.
+  - Mac: the local check and the `ios` job.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
@@ -2760,6 +2795,18 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.
 - **Family Sharing, lifetime purchase and a tip jar** are deferred by docs/08; not planned.
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
+
+### M4-T44 iOS: the trial banner collapses to the hourglass chip
+- status: todo
+- owner: ios-engineer
+- depends: M4-T22
+- implements: owner request 2026-12-02 (device check of M4-T22: "can it reduce to the egg timer when clicked, as an animation?"); the owner agreed to the rules below. Batch with M2-T108, M2-T109 and M2-T110.
+- acceptance:
+  - Tapping the trial banner collapses it with a short animation into a small chip with the hourglass icon (`IconHourglass`) at the same place on the shelf; tapping the chip expands it again. The chip's VoiceOver label carries the days left; Reduce Motion gives no movement.
+  - In the last 5 days of the trial, when the banner offers "Stay free" or "Subscribe", it stays expanded and cannot collapse, so the offer is not missed.
+  - The collapsed state is remembered per trial (stored locally against the trial end date, like "Stay free", cleared by `forgetCachedEntitlement`), so it does not reopen on every launch.
+  - Tests: unit tests for the collapse rules (collapsible before the last 5 days, never in them, remembered per trial end date, cleared at sign-out); a UI test for collapse and expand, which also adds the trial-banner UI test from issue #276.
+  - Mac: the local check and the `ios` job.
 
 ## M5 Hardening
 
