@@ -116,16 +116,26 @@ struct SettingsScreen: View {
     /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
     private var privacySection: some View {
         Section {
-            Toggle(isOn: Binding(
-                get: { model.contributesToAggregates },
-                set: { value in model.setContributesToAggregates(value) }
-            )) {
-                Text(L10n.settingsConsentToggle)
+            // One summary sentence beside the toggle and the full text behind the icon in the same row (owner,
+            // 2026-12-02, M2-T114). The onboarding consent screen, where people agree, keeps the full text.
+            HStack(alignment: .center, spacing: 4) {
+                Toggle(isOn: Binding(
+                    get: { model.contributesToAggregates },
+                    set: { value in model.setContributesToAggregates(value) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.settingsConsentToggle)
+                        Text(L10n.settingsConsentSummary)
+                            .font(.footnote)
+                            .secondaryText()
+                    }
+                }
+                .tint(Theme.accent)
+                .disabled(model.loadFailed)
+                .accessibilityHint(Text(L10n.settingsConsentHint))
+                .accessibilityIdentifier("settings-consent")
+                InfoButton(L10n.settingsConsentFooter, identifier: "info-settings-consent")
             }
-            .tint(Theme.accent)
-            .disabled(model.loadFailed)
-            .accessibilityHint(Text(L10n.settingsConsentHint))
-            .accessibilityIdentifier("settings-consent")
             if model.loadFailed {
                 Text(L10n.settingsLoadFailed)
                     .secondaryText()
@@ -141,9 +151,6 @@ struct SettingsScreen: View {
             }
         } header: {
             ThemeBeanFormHeader(title: L10n.settingsPrivacyHeader)
-        } footer: {
-            Text(L10n.settingsConsentFooter)
-                .sectionNotePlate()
         }
         .cardRow()
     }
@@ -155,12 +162,10 @@ struct SettingsScreen: View {
 
     /// Where private notes live (M4-T20, ADR 0044): one sentence, no control.
     private var notesSection: some View {
+        // The note is behind the header's icon (M2-T114): four lines on the smallest phone were a card of their own.
         Section {
-            Text(L10n.settingsNotesFooter)
-                .secondaryText()
-                .accessibilityIdentifier("settings-notes-note")
         } header: {
-            ThemeBeanFormHeader(title: L10n.settingsNotesHeader)
+            ThemeBeanFormHeader(title: L10n.settingsNotesHeader, info: InfoSpec(L10n.settingsNotesFooter, identifier: "info-settings-notes-note"))
         }
         .cardRow()
     }
@@ -197,7 +202,7 @@ struct SettingsScreen: View {
     /// Brew photos in the device backup (M2-T45, ADR 0033 addendum): per device, off by default,
     /// not synced. The footer says what the current state means.
     private var brewPhotoBackupSection: some View {
-        let footer = model.brewPhotosInBackup ? L10n.settingsPhotoBackupFooterOn : L10n.settingsPhotoBackupFooterOff
+        let info = InfoSpec(model.brewPhotosInBackup ? L10n.settingsPhotoBackupFooterOn : L10n.settingsPhotoBackupFooterOff, identifier: "info-settings-photo-backup-footer")
         return Section {
             Toggle(isOn: Binding(
                 get: { model.brewPhotosInBackup },
@@ -208,7 +213,7 @@ struct SettingsScreen: View {
             .tint(Theme.accent)
             .minimumTapTarget()
             .accessibilityLabel(Text(L10n.settingsPhotoBackupToggle))
-            .accessibilityHint(Text(footer))
+            .accessibilityHint(Text(info.text))
             .accessibilityIdentifier("settings-photo-backup")
             if model.backupApplyFailed {
                 Label {
@@ -220,10 +225,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         } header: {
-            ThemeFormHeader(title: L10n.settingsPhotosHeader)
-        } footer: {
-            Text(footer)
-                .sectionNotePlate()
+            ThemeFormHeader(title: L10n.settingsPhotosHeader, info: info)
         }
         .cardRow()
     }
@@ -263,9 +265,7 @@ struct SettingsScreen: View {
                     }
                 }
             } header: {
-                ThemeFormHeader(title: L10n.settingsNearbyHeader)
-            } footer: {
-                InfoNote(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer")
+                ThemeFormHeader(title: L10n.settingsNearbyHeader, info: InfoSpec(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer"))
             }
             .cardRow()
         }
@@ -334,8 +334,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(.red)
             }
             .accessibilityIdentifier("settings-delete-account")
-        } footer: {
-            InfoNote(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer")
+            InfoRow(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer")
         }
         .cardRow()
     }
@@ -368,10 +367,15 @@ struct SettingsScreen: View {
                     Text(L10n.localDataFailed)
                 }
             } header: {
-                ThemeFormHeader(title: L10n.localDataHeader)
+                ThemeFormHeader(
+                    title: L10n.localDataHeader,
+                    info: localData.otherAccountCount == 0 ? nil : InfoSpec(L10n.localDataFooter, identifier: "info-local-data-footer")
+                )
             } footer: {
-                Text(localData.otherAccountCount == 0 ? L10n.localDataNone : L10n.localDataFooter)
-                    .sectionNotePlate()
+                if localData.otherAccountCount == 0 {
+                    Text(L10n.localDataNone)
+                        .sectionNotePlate()
+                }
             }
             .cardRow()
         }

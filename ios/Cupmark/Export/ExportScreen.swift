@@ -33,11 +33,7 @@ struct ExportScreen: View {
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exportTitle)
-                // The navigation title says it; VoiceOver does not read it twice (M2-T81).
-                .accessibilityHidden(true)
-            } footer: {
-                InfoNote(L10n.exportFooter, identifier: "info-export-footer")
+                ThemeBeanFormHeader(title: L10n.exportTitle, info: InfoSpec(L10n.exportFooter, identifier: "info-export-footer"))
             }
             .cardRow()
             switch model.state {

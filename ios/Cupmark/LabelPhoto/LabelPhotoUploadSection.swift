@@ -29,9 +29,7 @@ struct LabelPhotoUploadSection: View {
                 }
                 footerContent
             } header: {
-                ThemeFormHeader(title: L10n.labelPhotoUploadsHeader)
-            } footer: {
-                InfoNote(L10n.labelPhotoUploadsFooter, identifier: "info-label-photo-uploads-footer")
+                ThemeFormHeader(title: L10n.labelPhotoUploadsHeader, info: InfoSpec(L10n.labelPhotoUploadsFooter, identifier: "info-label-photo-uploads-footer"))
             }
             .surfaceRow()
             .animatesRemovals(of: model.photos.map(\.id))

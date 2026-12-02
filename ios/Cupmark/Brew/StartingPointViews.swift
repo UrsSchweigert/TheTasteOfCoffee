@@ -41,9 +41,7 @@ struct StartingPointsSection: View {
                     .accessibilityIdentifier("starting-point-group")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.startingPointsTitle)
-            } footer: {
-                InfoNote(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
+                ThemeBeanFormHeader(title: L10n.startingPointsTitle, info: InfoSpec(L10n.startingPointsFooter, identifier: "info-starting-points-footer"))
             }
             .cardRow()
         }
@@ -70,8 +68,7 @@ struct StartingPointGroupScreen: View {
                     .accessibilityHint(Text(L10n.startingPointRowHint))
                     .accessibilityIdentifier("starting-point-row")
                 }
-            } footer: {
-                InfoNote(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
+                InfoRow(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
             }
             .cardRow()
         }
@@ -105,16 +102,14 @@ struct StartingPointScreen: View {
                 ForEach(numbers) { number in
                     StartingPointNumberRow(number: number)
                 }
+                InfoRow(text: L10n.startingPointFooter, identifier: "info-starting-point-footer") {
+                    if numbers.contains(where: \.isInferred) {
+                        InfoButton(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer")
+                    }
+                }
             } header: {
                 Text(verbatim: VocabularyLabels.label(for: model.recipe.method, in: vocabulary, language: language))
                     .sectionNotePlate()
-            } footer: {
-                HStack(spacing: 0) {
-                    InfoNote(L10n.startingPointFooter, identifier: "info-starting-point-footer")
-                    if numbers.contains(where: \.isInferred) {
-                        InfoNote(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer")
-                    }
-                }
             }
             .cardRow()
             copySection

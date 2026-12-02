@@ -63,6 +63,20 @@ final class AddBagFlowUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons.matching(identifier: "shelf-entry-save").count, 1, "no second add-bag screen")
     }
 
+    /// The describe screen opens its characteristics (M2-T114): the group starts open, the swatches are there at once.
+    @MainActor
+    func testTheDescribeScreenOpensItsCharacteristics() throws {
+        let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestBeanCreated"])
+        let describe = app.buttons["scanner-pick-list"]
+        XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scanner did not appear")
+        describe.tap()
+        XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
+        let header = app.buttons["form-picks-header"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, band: 0.12...0.8), "the characteristics header is not in reach")
+        XCTAssertEqual(header.value as? String, "Expanded", "the characteristics start open on the describe screen")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("roast-swatch-row", in: app), in: app), "the swatches are there without a tap")
+    }
+
     /// A bag that is described: the describe screen with the swatches, then the one confirm screen.
     @MainActor
     func testADescribedBagIsAddedOnOneConfirmScreen() throws {

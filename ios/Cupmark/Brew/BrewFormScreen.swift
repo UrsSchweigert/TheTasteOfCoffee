@@ -253,9 +253,7 @@ struct BrewFormScreen: View {
                 onReset: { model.resetTimer() }
             )
         } header: {
-            ThemeBeanFormHeader(title: L10n.brewTimerHeader)
-        } footer: {
-            InfoNote(L10n.brewTimerFooter, identifier: "info-brew-timer-footer")
+            ThemeBeanFormHeader(title: L10n.brewTimerHeader, info: InfoSpec(L10n.brewTimerFooter, identifier: "info-brew-timer-footer"))
         }
         // The timer is a card (M2-T56b): its own roomy row on `Surface`.
         .cardRow()
@@ -341,15 +339,15 @@ struct BrewFormScreen: View {
             .disabled(model.savedBrewID != nil)
             .accessibilityIdentifier("brew-keep-recipe")
         } header: {
-            ThemeBeanFormHeader(title: L10n.recipeHeader)
+            ThemeBeanFormHeader(
+                title: L10n.recipeHeader,
+                info: model.valuesAreAnotherRecipe ? nil : InfoSpec(L10n.recipeFooter, identifier: "info-recipe-footer")
+            )
         } footer: {
             if model.valuesAreAnotherRecipe {
                 // Keeping them keeps that recipe; two equal recipes are never made (ADR 0028).
                 Text(L10n.brewRecipeAlreadyKept)
                     .accessibilityIdentifier("brew-recipe-already-kept")
-                    .sectionNotePlate()
-            } else {
-                Text(L10n.recipeFooter)
                     .sectionNotePlate()
             }
         }

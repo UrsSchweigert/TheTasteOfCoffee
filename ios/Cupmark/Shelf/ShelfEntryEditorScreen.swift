@@ -262,14 +262,13 @@ struct ShelfEntryEditorScreen: View {
                 }
                 .disabled(!model.canDelete)
                 .accessibilityIdentifier("shelf-entry-delete")
+                if model.lockReason != nil {
+                    // Why the two actions above are off: the info icon holds the text, in the card (M2-T109, M2-T114).
+                    InfoRow(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason")
+                }
             }
         } header: {
             ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader, singleLine: true)
-        } footer: {
-            if model.lockReason != nil {
-                // Why the two actions above are off: the info icon holds the text (M2-T109).
-                InfoNote(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason")
-            }
         }
         .surfaceRow()
     }
@@ -284,9 +283,7 @@ struct ShelfEntryEditorScreen: View {
             .tint(Theme.accent)
             .frame(minHeight: 44)
             .accessibilityIdentifier("shelf-entry-finished")
-        } footer: {
-            Text(L10n.shelfEntryFinishedFooter)
-                .sectionNotePlate()
+            InfoRow(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer")
         }
         .surfaceRow()
     }
@@ -396,9 +393,7 @@ struct ShelfBeanChoiceList: View {
                     }
                     .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))
                     .accessibilityIdentifier("shelf-entry-replace-bean")
-                } footer: {
-                    Text(L10n.shelfEntryScanDifferentFooter)
-                        .sectionNotePlate()
+                    InfoRow(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer")
                 }
                 .surfaceRow()
             }

@@ -304,16 +304,18 @@ struct RatingScreen: View {
 
     private var lastRatingSection: some View {
         Section {
-            Button {
-                model.useLastRating()
-            } label: {
-                // The dark pill with the arrow-back symbol (the art set has no such picture, M2-T79c).
-                ThemePillLabel(kind: .dark, systemImage: "arrow.uturn.backward", title: lastRatingTitle)
+            // The icon is beside the button it explains, in its row (M2-T114).
+            HStack(spacing: 4) {
+                Button {
+                    model.useLastRating()
+                } label: {
+                    // The dark pill with the arrow-back symbol (the art set has no such picture, M2-T79c).
+                    ThemePillLabel(kind: .dark, systemImage: "arrow.uturn.backward", title: lastRatingTitle)
+                }
+                .buttonStyle(.titlePill(.dark))
+                .accessibilityIdentifier("rating-use-last")
+                InfoButton(L10n.ratingUseLastFooter, identifier: "info-rating-use-last-footer")
             }
-            .buttonStyle(.titlePill(.dark))
-            .accessibilityIdentifier("rating-use-last")
-        } footer: {
-            InfoNote(L10n.ratingUseLastFooter, identifier: "info-rating-use-last-footer")
         }
         .themePillRow()
     }
@@ -357,9 +359,7 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-scores-missing")
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.ratingScoresHeader)
-        } footer: {
-            InfoNote(L10n.ratingScoresFooter, identifier: "info-rating-scores-footer")
+            ThemeBeanFormHeader(title: L10n.ratingScoresHeader, info: InfoSpec(L10n.ratingScoresFooter, identifier: "info-rating-scores-footer"))
         }
         .surfaceRow()
     }

@@ -53,15 +53,15 @@ struct BrewStartSection: View {
                 Text(L10n.recipeDeleteFailed)
                     .secondaryText()
             }
+            if model.lastBrew != nil || !model.recipes.isEmpty {
+                InfoRow(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer")
+            }
         } header: {
             Text(L10n.brewRepeatHeader)
                 .sectionNotePlate()
         } footer: {
             if model.lastBrew == nil && model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
-                    .sectionNotePlate()
-            } else {
-                Text(L10n.brewRepeatFooter)
                     .sectionNotePlate()
             }
         }
@@ -118,13 +118,10 @@ struct RecipeListScreen: View {
                         }
                     }
                 } header: {
-                    ThemeBeanFormHeader(title: L10n.recipeListOwnHeader)
+                    ThemeBeanFormHeader(title: L10n.recipeListOwnHeader, info: InfoSpec(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer"))
                 } footer: {
                     if model.deleteFailed {
                         Text(L10n.recipeDeleteFailed)
-                            .sectionNotePlate()
-                    } else {
-                        Text(L10n.brewRepeatFooter)
                             .sectionNotePlate()
                     }
                 }

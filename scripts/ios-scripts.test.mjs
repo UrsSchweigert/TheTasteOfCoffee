@@ -37,6 +37,10 @@ import {
 import {
   checkCatalog,
   checkExplanations,
+  checkHeaders,
+  wrappedLines,
+  CHARS_PER_LINE,
+  HEADER_MAX_CHARS,
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
@@ -376,7 +380,7 @@ test('checkProject requires folder references to the generated version and i18n'
 const unit = (value, state = 'translated') => ({ stringUnit: { state, value } });
 const entry = (localizations) => ({ extractionState: 'manual', localizations });
 
-test('checkExplanations: a long footer must go through the info component (M2-T109)', () => {
+test('checkExplanations: more than two lines on the smallest phone goes through the info component (M2-T109, M2-T114)', () => {
   const entry = (en, de) => ({ localizations: { en: { stringUnit: { value: en } }, de: { stringUnit: { value: de } } } });
   const long = 'x'.repeat(120);
   const catalog = {
@@ -384,7 +388,7 @@ test('checkExplanations: a long footer must go through the info component (M2-T1
       'a.footer': entry(long, long),
       'b.footer': entry('short', 'kurz'),
       'c.note': entry(long, long),
-      'settings.consent.footer': entry(long, long),
+      'paywall.terms': entry(long, long),
       'd.message': entry(long, long),
     },
   };
@@ -392,20 +396,45 @@ test('checkExplanations: a long footer must go through the info component (M2-T1
     'static var aFooter: LocalizedStringKey { "a.footer" }',
     'static var bFooter: LocalizedStringKey { "b.footer" }',
     'static var cNote: LocalizedStringKey { "c.note" }',
-    'static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }',
+    'static var paywallTerms: LocalizedStringKey { "paywall.terms" }',
     'static var dMessage: LocalizedStringKey { "d.message" }',
   ].join('\n');
-  const plain = { file: 'A.swift', text: 'Text(L10n.aFooter)\nText(L10n.bFooter)\nText(L10n.cNote)\nText(L10n.settingsConsentFooter)\nText(L10n.dMessage)' };
+  const plain = { file: 'A.swift', text: 'Text(L10n.aFooter)\nText(L10n.bFooter)\nText(L10n.cNote)\nText(L10n.paywallTerms)\nText(L10n.dMessage)' };
   const problems = checkExplanations(catalog, l10n, [plain]);
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /A\.swift:1: a\.footer/);
   assert.match(problems[1], /A\.swift:3: c\.note/);
-  const wrapped = { file: 'B.swift', text: 'InfoNote(L10n.aFooter, identifier: "i")\nInfoButton(L10n.cNote, identifier: "j")' };
-  assert.deepEqual(checkExplanations(catalog, l10n, [wrapped]), []);
-  // German runs longer: 125 characters pass in German, 111 do not in English.
-  const mixed = { strings: { 'e.footer': entry('x'.repeat(111), 'x'.repeat(100)), 'f.footer': entry('x'.repeat(100), 'x'.repeat(125)) } };
+  for (const text of ['InfoNote(L10n.aFooter, identifier: "i")\nInfoButton(L10n.cNote, identifier: "j")', 'InfoRow(L10n.aFooter, identifier: "i")\nThemeFormHeader(title: L10n.x, info: InfoSpec(L10n.cNote, identifier: "j"))']) {
+    assert.deepEqual(checkExplanations(catalog, l10n, [{ file: 'B.swift', text }]), []);
+  }
+});
+
+test('wrappedLines counts lines on the smallest phone, by words, and the limits come from its width (M2-T114)', () => {
+  assert.equal(CHARS_PER_LINE, 47, 'a 375-point phone: (375 - 64) / 6.5');
+  assert.equal(wrappedLines('one two three'), 1);
+  assert.equal(wrappedLines('word '.repeat(10).trim()), 2, '10 words of 4 letters are 49 characters: two lines');
+  assert.equal(wrappedLines('x'.repeat(120)), 3, 'a word wider than a line is broken');
+  // A text that is two lines in English and three in German is moved: both languages count.
+  const entry = (en, de) => ({ localizations: { en: { stringUnit: { value: en } }, de: { stringUnit: { value: de } } } });
+  const two = 'word '.repeat(17).trim();
+  const three = 'word '.repeat(25).trim();
+  assert.equal(wrappedLines(two), 2);
+  assert.equal(wrappedLines(three), 3);
+  const catalog = { strings: { 'e.footer': entry(two, three), 'f.footer': entry(two, two) } };
   const names = 'static var eFooter: LocalizedStringKey { "e.footer" }\nstatic var fFooter: LocalizedStringKey { "f.footer" }';
-  assert.equal(checkExplanations(mixed, names, [{ file: 'C.swift', text: 'Text(L10n.eFooter)\nText(L10n.fFooter)' }]).length, 1);
+  const problems = checkExplanations(catalog, names, [{ file: 'C.swift', text: 'Text(L10n.eFooter)\nText(L10n.fFooter)' }]);
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /e\.footer takes more than 2 lines \(2 en, 3 de\)/);
+});
+
+test('checkHeaders: a header title that would wrap on the smallest phone fails, in both languages (M2-T114)', () => {
+  const entry = (en, de) => ({ localizations: { en: { stringUnit: { value: en } }, de: { stringUnit: { value: de } } } });
+  const catalog = { strings: { 'a.header': entry('Short', 'Kurz'), 'b.header': entry('Short', 'Ein sehr langer deutscher Titel'), 'c.header': entry('x'.repeat(HEADER_MAX_CHARS), 'y') } };
+  const l10n = ['a', 'b', 'c'].map((n) => `static var ${n}Header: LocalizedStringKey { "${n}.header" }`).join('\n');
+  const text = 'ThemeFormHeader(title: L10n.aHeader)\nThemeBeanFormHeader(title: L10n.bHeader, icon: x)\nCollapsibleFormSection(title: L10n.cHeader, identifier: "i")';
+  const problems = checkHeaders(catalog, l10n, [{ file: 'H.swift', text }]);
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /b\.header \(de\)/);
 });
 
 test('checkCatalog accepts a complete catalog and names each gap', () => {
@@ -2904,7 +2933,7 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
   assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
-  assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle\)/, 'export: a header with text on the first section (M2-T81)');
+  assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
@@ -3162,7 +3191,7 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
   const collapse = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
   // The pure state: collapsed when made, one toggle.
-  assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*mutating func toggle\(\)/);
+  assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*init\(isExpanded: Bool = false\) \{[^}]*\}\s*\n\s*mutating func toggle\(\)/);
   // Per screen instance, never stored or synced.
   assert.match(shelf, /@State private var bagsGroup = SectionCollapse\(\)/);
   assert.match(shelf, /@State private var finishedGroup = SectionCollapse\(\)/);
@@ -3190,8 +3219,8 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
   assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)[\s\S]*?\.layoutPriority\(singleLine \? 1 : 0\)[\s\S]*?\.layoutPriority\(singleLine \? -1 : 0\)/);
-  assert.match(themeSrc, /singleLine: Bool = false, @ViewBuilder/);
-  assert.match(themeSrc, /singleLine: Bool = false\) \{/);
+  assert.match(themeSrc, /singleLine: Bool = true, @ViewBuilder/);
+  assert.match(themeSrc, /singleLine: Bool = true\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   assert.match(shelf, /title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3/);
