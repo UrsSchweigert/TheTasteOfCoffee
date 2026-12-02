@@ -13,7 +13,7 @@
 - Only `CupmarkTests/StoreKitTestSessionTests` and the StoreKit prime leave CI. Both unit-test steps (`ios`, `ios-newest`) pass `-skip-testing:CupmarkTests/StoreKitTestSessionTests` and no longer run the prime. Every other unit test stays.
 - `scripts/local-check.sh` keeps the prime and runs the class. `scripts/local-check.test.mjs` encodes this as the one allow-listed difference between CI and the local plan.
 - This is a named exception to the skill rule against skipped tests; no other test may follow it. The unit step timeout goes back from 20 to 16 minutes (the prime's warm-up read is gone), the `ios` job from 92 to 88 and `ios-newest` from 46 to 42.
-- The UI-test step stays in CI for now. It follows after issue #275 is fixed (a separate decision).
+- The UI-test step stayed in CI at first; ADR 0056 (2026-12-02) then moved it to the Mac as well.
 
 ## Consequences
 

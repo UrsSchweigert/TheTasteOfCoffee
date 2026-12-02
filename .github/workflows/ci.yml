@@ -246,15 +246,12 @@ jobs:
       - name: StoreKit prime and log script tests
         run: node --test scripts/ci/prime-storekit.test.mjs
 
-  # Builds the app and runs its unit tests and, from M2-T33, its UI tests
-  # (CupmarkUITests) on the iOS Simulator (M0-T6). Both are in the Cupmark
-  # scheme's test action, which two `xcodebuild test-without-building` steps run (unit
-  # tests with `-only-testing:CupmarkTests`, UI tests with `-only-testing:CupmarkUITests`),
-  # except the report-only per-screen accessibility audits (class AccessibilityAuditTests,
-  # no assertions of its own): `-skip-testing:CupmarkUITests/AccessibilityAuditTests`.
-  # They are report-only and run weekly and on demand in ios-audits.yml. What gates
-  # here is everything else, including AccessibilityVoiceOverTests: the smoke tests
-  # (each screen appears in UI-test mode, the timer starts), navigation and VoiceOver.
+  # Builds the app and runs its unit tests on the iOS Simulator (M0-T6), with
+  # `xcodebuild test-without-building -only-testing:CupmarkTests`. The UI tests
+  # (CupmarkUITests) do NOT run here: ADR 0056 (owner, 2026-12-02) moved them to the Mac
+  # only (scripts/local-check.sh --ui, run before every push that touches a screen). The
+  # report-only per-screen accessibility audits (class AccessibilityAuditTests) still run
+  # weekly and on demand in ios-audits.yml.
   # The runner image and the Xcode version are pinned, so an upgrade is a
   # deliberate change here. Signing is off; no certificates or secrets.
   # Skipped when `changes` finds nothing that can affect the app (M0-T9).
@@ -265,15 +262,14 @@ jobs:
     runs-on: macos-15
     # Every step has its own timeout-minutes (scripts/check-workflows.test.mjs requires
     # it). Budgets: checkout 2 + Select Xcode 2 + Available simulators 4 + Boot simulator 12 +
-    # build 15 + unit 16 + UI 34 + diagnostics 3 = 88, so a step timeout always fires (and the
-    # diagnostics run) before this job timeout does. The unit and UI steps each allow
-    # one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so their
-    # timeouts hold a stall at the START of the step plus a full second run (UI: 7 min of
-    # silence + about 22 min run, in 34; a stall late in the step would not fit, and then the
-    # step timeout ends it). The step timeout cannot reach the watchdog's separate process
+    # build 15 + unit 16 + diagnostics 3 = 54 (ADR 0056: 88 before the UI tests left CI), so a step
+    # timeout always fires (and the diagnostics run) before this job timeout does. The unit step
+    # allows one watchdog retry after a stall (scripts/ci/xcodebuild-watchdog.sh), so its
+    # timeout holds a stall at the START of the step plus a full second run (a stall late in
+    # the step would not fit, and then the step timeout ends it). The step timeout cannot reach the watchdog's separate process
     # group; the runner's process-tree kill at the end of the step does. macOS minutes are paid per minute,
     # but the extra budget is spent only on runs that stall.
-    timeout-minutes: 88
+    timeout-minutes: 54
     env:
       XCODE_APP: /Applications/Xcode_16.4.app
       # Pinned to the newest iOS 18.x of the runner image (iOS 17 is the app minimum, Xcode
@@ -345,8 +341,8 @@ jobs:
       # running: a runner or simulator that never starts (run 46253630447: 37 minutes
       # of silence after the unit tests) is stopped by the watchdog first (below), and by the step timeout as the last resort. The
       # diagnostics step then prints the simulator and process state. From M2-T69 the
-      # watchdog (scripts/ci/xcodebuild-watchdog.sh) stops such a stall after 300 s (unit)
-      # or 420 s (UI) of silence, resets the simulator service and runs the step once more;
+      # watchdog (scripts/ci/xcodebuild-watchdog.sh) stops such a stall after 300 s of silence
+      # (unit), resets the simulator service and runs the step once more;
       # the log then shows `watchdog:` lines (ios/README.md says how to read them).
       - name: Unit tests
         timeout-minutes: 16
@@ -371,58 +367,6 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 60 \
             -maximum-test-execution-time-allowance 180 \
-            CODE_SIGNING_ALLOWED=NO
-      # Serial on purpose: a parallel trial (M2-T62, two clones) stalled and was reverted,
-      # see ios/README.md. Recent green runs took 19 to 22 minutes; the limit is 34 (one stall
-      # of 6 minutes plus a full second run), so a stall still fails before the diagnostics
-      # step and the job timeout (sum above).
-      - name: UI tests
-        timeout-minutes: 34
-        env:
-          WATCHDOG_DIAGNOSE: ${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh
-          WATCHDOG_RECOVER: xcrun simctl shutdown all; killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          # M2-T74: a pull request runs the lighter suite (the tests listed in
-          # scripts/ci/pr-skipped-ui-tests.txt are skipped); every other event, in
-          # particular the push to main, runs the full suite. This is bash 3.2 (macOS): an empty
-          # array expands only with the ${arr[@]+"${arr[@]}"} idiom under set -u. `read` trims
-          # blanks around an entry.
-          SKIP_ARGS=()
-          SKIPPED=0
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            SKIP_LIST="$GITHUB_WORKSPACE/scripts/ci/pr-skipped-ui-tests.txt"
-            if [ ! -f "$SKIP_LIST" ]; then
-              echo "missing $SKIP_LIST"
-              exit 1
-            fi
-            while read -r entry || [ -n "$entry" ]; do
-              entry="${entry%$'\r'}"
-              case "$entry" in
-                ''|'#'*) continue ;;
-              esac
-              SKIP_ARGS+=("-skip-testing:CupmarkUITests/$entry")
-              SKIPPED=$((SKIPPED + 1))
-            done < "$SKIP_LIST"
-            echo "UI tests: lighter suite for a pull request, skipping $SKIPPED entries from scripts/ci/pr-skipped-ui-tests.txt"
-          else
-            echo "UI tests: full suite ($EVENT_NAME), skipping 0 entries"
-          fi
-          # Silence of 420 s: the longest single test may take 300 s, so 420 s of silence is a stall, not a slow test.
-          "$GITHUB_WORKSPACE/scripts/ci/xcodebuild-watchdog.sh" 420 2 -- \
-          xcodebuild test-without-building \
-            -project Cupmark.xcodeproj \
-            -scheme Cupmark \
-            -configuration Debug \
-            -destination "$SIMULATOR_DESTINATION" \
-            -derivedDataPath "$DERIVED_DATA" \
-            -only-testing:CupmarkUITests \
-            -skip-testing:CupmarkUITests/AccessibilityAuditTests \
-            ${SKIP_ARGS[@]+"${SKIP_ARGS[@]}"} \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 180 \
-            -maximum-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO
       # What the simulator and the test processes were doing when a test step failed
       # or timed out. Every command tolerates failure; nothing here is a secret. Parallel

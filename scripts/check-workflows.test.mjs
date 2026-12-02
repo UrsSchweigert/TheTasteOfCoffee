@@ -584,10 +584,9 @@ test('ci.yml: the push compares github.event.before with github.sha, through env
 // The report-only accessibility audits are out of the pull request run; ios-audits.yml runs them.
 const iosAudits = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readWorkflow('ios-audits.yml'));
 
-test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, skipping only the audit class', () => {
+test('ci.yml: the ios job runs the unit bundle in one bounded step; the UI tests are Mac-only (ADR 0056)', () => {
   const unit = stepOf('ios', 'Unit tests');
-  const ui = stepOf('ios', 'UI tests');
-  for (const step of [unit, ui]) {
+  for (const step of [unit]) {
     assert.match(step.run, /xcodebuild test-without-building/);
     // M2-T69: both run under the stall watchdog, which retries only a stall, never a failure.
     assert.match(step.run, /scripts\/ci\/xcodebuild-watchdog\.sh" \d+ 2 -- \\\n\s*xcodebuild test-without-building/);
@@ -600,27 +599,18 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   assert.doesNotMatch(unit.run, /^"[^\n]*prime-storekit\.sh"/m);
   assert.doesNotMatch(stepOf('ios-newest', 'Unit tests').run, /^"[^\n]*prime-storekit\.sh"/m);
   assert.deepEqual(stepOf('ios-newest', 'Unit tests').run.match(/-(?:only|skip)-testing:\S+/g), ['-only-testing:CupmarkTests', '-skip-testing:CupmarkTests/StoreKitTestSessionTests']);
-  // M2-T74: the fixed flags are the same on every event; the list entries are added only for a pull request.
-  assert.deepEqual(ui.run.match(/-(?:only|skip)-testing:\S+/g), [
-    '-skip-testing:CupmarkUITests/$entry")',
-    '-only-testing:CupmarkUITests',
-    '-skip-testing:CupmarkUITests/AccessibilityAuditTests',
-  ]);
-  assert.equal(ui.env.EVENT_NAME, '${{ github.event_name }}');
-  assert.doesNotMatch(ui.run, /\$\{\{/, 'the event name goes through env, never inline in the script');
-  assert.match(ui.run, /if \[ "\$EVENT_NAME" = "pull_request" \]; then[\s\S]*pr-skipped-ui-tests\.txt[\s\S]*SKIP_ARGS\+=\([\s\S]*\nfi\n/);
-  assert.match(ui.run, /\$\{SKIP_ARGS\[@\]\+"\$\{SKIP_ARGS\[@\]\}"\} \\\n/);
+  // ADR 0056: the UI tests run on the Mac only (scripts/local-check.sh --ui); no CI job has a UI step or touches CupmarkUITests.
+  assert.equal(ci.jobs.ios.steps.some((st) => st.name === 'UI tests'), false);
+  for (const job of ['ios', 'ios-newest']) {
+    for (const st of ci.jobs[job].steps) assert.doesNotMatch(st.run ?? '', /-only-testing:CupmarkUITests|CupmarkUITests\//, `${job}: ${st.name}`);
+  }
   assert.doesNotMatch(unit.run, /SKIP_ARGS|pr-skipped/);
   assert.match(unit.run, /xcodebuild-watchdog\.sh" 300 2 --/);
   // The allowance stays: the unit tests keep their 180 s ceiling (the Mac still runs the StoreKit warm-up test).
   assert.match(unit.run, /-maximum-test-execution-time-allowance 180\b/);
-  assert.match(ui.run, /xcodebuild-watchdog\.sh" 420 2 --/);
-  // The longest allowed single test (300 s) is shorter than the UI silence window, so a slow test is not a stall.
-  assert.match(ui.run, /-maximum-test-execution-time-allowance 300\b/);
-  // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6, plus the
-  // ADR 0055: no prime and no StoreKit tests in CI, so the unit step is back to 16 (was 20 for the prime's warm-up read); UI 7 + about 22 of 34).
+  // A stall at the start of the step plus a full second run fits in the step timeout (unit 5 + about 6).
+  // ADR 0055: no prime and no StoreKit tests in CI, so the unit step is back to 16 (was 20 for the prime's warm-up read).
   assert.equal(unit['timeout-minutes'], 16);
-  assert.equal(ui['timeout-minutes'], 34);
   // M2-T69: the simulator is pinned to the newest iOS 18.x of the image, not `latest`.
   assert.equal(ci.jobs.ios.env.SIMULATOR_DESTINATION, 'platform=iOS Simulator,name=iPhone 16,OS=18.6');
   // M2-T62: parallel testing was tried once and reverted (ios/README.md); no step may use it unmeasured.
@@ -632,10 +622,10 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   }
   const budget = ci.jobs.ios.steps.reduce((sum, s) => sum + s['timeout-minutes'], 0);
   assert.ok(budget <= ci.jobs.ios['timeout-minutes'], `step budgets ${budget} exceed the job timeout`);
-  // 2 + 2 + 4 + 12 + 15 + 16 + 34 + 3 (ADR 0055: 92 before the StoreKit tests left CI). macOS jobs are pay-per-minute only on runs that stall: a normal run
-  // takes about half of this; the room is for one watchdog retry in each test step.
-  assert.equal(budget, 88);
-  assert.equal(ci.jobs.ios['timeout-minutes'], 88);
+  // 2 + 2 + 4 + 12 + 15 + 16 + 3 = 54 (ADR 0056: 88 before the UI tests left CI; ADR 0055: 92 before the StoreKit tests left CI). macOS jobs are pay-per-minute only on runs that stall: a normal run
+  // takes about half of this; the room is for one watchdog retry in the unit step.
+  assert.equal(budget, 54);
+  assert.equal(ci.jobs.ios['timeout-minutes'], 54);
   // M2-T75: the simulator list is bounded with one retry, the pinned simulator is booted and awaited
   // (own step, own timeout) after the build and before the first test step, and both test steps run
   // the diagnostics inside the watchdog, before it kills anything.
@@ -650,7 +640,7 @@ test('ci.yml: the ios job runs the unit and UI bundles in two bounded steps, ski
   const names = ci.jobs.ios.steps.map((st) => st.name);
   assert.ok(names.indexOf('Build for testing') < names.indexOf('Boot simulator'));
   assert.ok(names.indexOf('Boot simulator') < names.indexOf('Unit tests'));
-  for (const step of [unit, ui]) assert.equal(step.env.WATCHDOG_DIAGNOSE, '${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh');
+  for (const step of [unit]) assert.equal(step.env.WATCHDOG_DIAGNOSE, '${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh');
   assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/bounded\.test\.mjs/.test(st.run ?? '')));
   // The watchdog script and its tests are in the ios path filter and run in the contracts job.
   assert.ok(IOS_PATHS.includes('scripts/ci/'));
