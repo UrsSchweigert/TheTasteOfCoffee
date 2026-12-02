@@ -167,17 +167,28 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertEqual(community.count, 1, "only the slider that was set has a community marker")
     }
 
-    /// Straight after a brew (the logging flow) a locked community value is plain text: no button, no paywall.
+    /// Straight after a brew (the logging flow) a locked community value shows nothing: no line about a subscription,
+    /// no button, no paywall.
     @MainActor
-    func testALockedCommunityValueAfterABrewIsPlainText() throws {
+    func testALockedCommunityValueAfterABrewShowsNothing() throws {
         let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
-        let line = element("rating-community-upgrade", in: app)
-        if !line.waitForExistence(timeout: 15) {
-            attachTree(app, "missing: the locked line on the rating")
-        }
-        XCTAssertTrue(line.exists, "no locked line on the rating")
-        XCTAssertFalse(app.buttons["rating-community-upgrade"].exists, "the locked line is a button in the logging flow")
+        // Give the read time to arrive; the screen must stay without any community line.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(element("rating-community-upgrade", in: app).exists, "a locked line in the logging flow")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "subscri")).firstMatch.exists, "a subscription prompt in the logging flow")
         XCTAssertFalse(element("paywall", in: app).exists, "the paywall opened in the logging flow")
+    }
+
+    /// The rating opened from the brew list keeps the locked line as a button.
+    @MainActor
+    func testALockedCommunityValueOnTheRatingFromTheBrewListIsAButton() throws {
+        let app = UITestKit.launch(screen: "rating-later", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
+        let upgrade = app.buttons["rating-community-upgrade"]
+        if !upgrade.waitForExistence(timeout: 15) {
+            attachTree(app, "missing: the locked button on the rating from the brew list")
+        }
+        XCTAssertTrue(upgrade.exists, "no locked button on the rating from the brew list")
     }
 }

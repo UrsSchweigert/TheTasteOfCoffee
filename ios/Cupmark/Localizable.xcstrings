@@ -2882,19 +2882,19 @@
       }
     },
     "coffee_averages.community.upgrade" : {
-      "comment" : "Locked state of the community numbers: a button that opens the paywall (M4-T23), plain text in the logging flow.",
+      "comment" : "Locked state of the community numbers on the shelf entry screen and the rating opened from the brew list: a give-to-get line that is a button opening the paywall (M4-T23). Never shown straight after a brew.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Community-Durchschnitte dieser Bohne brauchen ein Abo."
+            "value" : "Bewerte eine Zubereitung dieser Bohne, um den Gesamtwert der Community zu sehen, oder abonniere für alle Kriterien."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community averages for this bean need a subscription."
+            "value" : "Rate a brew of this bean to see the community's overall, or subscribe for all criteria."
           }
         }
       }
@@ -5624,7 +5624,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Durchschnitt %1$@, von %2$@ Bewertenden"
+            "value" : "Community-Durchschnitt %1$@, bei %2$@ Bewertenden"
           }
         },
         "en" : {

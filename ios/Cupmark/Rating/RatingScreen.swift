@@ -195,6 +195,12 @@ struct RatingScreen: View {
         .task(id: model.beanServerID) {
             await loadCommunity()
         }
+        // Again when the entitlement changes (a purchase), as on the shelf entry screen.
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
+            Task {
+                await loadCommunity()
+            }
+        }
     }
 
     private func loadCommunity() async {
@@ -202,8 +208,8 @@ struct RatingScreen: View {
         model.setCommunityValues(community.state.values)
     }
 
-    /// The two states of the community numbers without a number, under the sliders: "not enough ratings yet", and
-    /// the locked line, a button to the paywall from the brew list and plain text straight after a brew (the logging
+    /// The two states of the community numbers without a number, above the sliders: "not enough ratings yet", and
+    /// the locked line, a button to the paywall from the brew list and nothing straight after a brew (the logging
     /// flow, `Mode.paywallAccess`).
     @ViewBuilder
     private var communityLine: some View {
@@ -215,7 +221,10 @@ struct RatingScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("rating-community-not-enough")
         case .locked:
-            UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: mode.paywallAccess, identifier: "rating-community-upgrade")
+            // Straight after a brew (the logging flow) nothing is shown: no purchase prompt, not even plain text.
+            if mode.paywallAccess == .allowed {
+                UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "rating-community-upgrade")
+            }
         case .hidden, .numbers:
             EmptyView()
         }

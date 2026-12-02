@@ -67,6 +67,9 @@ struct UITestLaunch: Equatable, Sendable {
         /// flow), started scrolled to its note row (`uiTestRatingStartsAtNote`), so the row is reached
         /// without dragging past the sliders.
         case ratingAtNote = "rating-at-note"
+        /// The rating of the same brew opened from the brew list (`.later`), where a locked community value is a
+        /// button to the paywall (M4-T23).
+        case ratingLater = "rating-later"
         /// Every recipe of the fixture bag.
         case recipes
         /// The personal statistics of the fixture data.

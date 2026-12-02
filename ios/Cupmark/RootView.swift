@@ -51,6 +51,8 @@ struct RootView: View {
     /// numbers then).
     private var communityLoader: CommunityLoader? {
         guard let account = auth?.accountID, let apiClient else {
+            // Signed out: the session cache goes with the sign-in.
+            communityLoaders.reset()
             return nil
         }
         return communityLoaders.loader(for: account, client: apiClient)

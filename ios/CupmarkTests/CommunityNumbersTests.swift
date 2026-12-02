@@ -145,7 +145,7 @@ final class CommunityNumbersTests: XCTestCase {
         )
         XCTAssertEqual(
             CommunitySpoken.text(value, locale: Locale(identifier: "de_DE"), bundle: try bundle(.de)),
-            "Community-Durchschnitt 7,4 von 10, von 12 Bewertenden"
+            "Community-Durchschnitt 7,4 von 10, bei 12 Bewertenden"
         )
     }
 
@@ -209,6 +209,17 @@ final class CommunityNumbersTests: XCTestCase {
         XCTAssertEqual(bad, .hidden)
         let calls = await reader.calls
         XCTAssertTrue(calls.isEmpty)
+    }
+
+    func testSigningOutDropsTheLoaderAndItsSessionCache() throws {
+        let client = try XCTUnwrap(UITestAPI.makeClient())
+        let cache = CommunityLoaderCache()
+        let account = AccountID(subject: "community-test")
+        let first = cache.loader(for: account, client: client)
+        XCTAssertTrue(cache.loader(for: account, client: client) === first, "the same account keeps its loader")
+        cache.reset()
+        XCTAssertFalse(cache.hasLoader)
+        XCTAssertFalse(cache.loader(for: account, client: client) === first, "a new sign-in starts with an empty cache")
     }
 
     func testTheModelIsHiddenWithoutALoaderAndAfterAFailedRead() async {

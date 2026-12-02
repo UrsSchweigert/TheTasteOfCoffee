@@ -72,6 +72,14 @@ final class CommunityLoaderCache {
     private var account: AccountID?
     private var loader: CommunityLoader?
 
+    /// Drops the loader and its session cache (sign-out), so the session is the sign-in session.
+    func reset() {
+        account = nil
+        loader = nil
+    }
+
+    var hasLoader: Bool { loader != nil }
+
     func loader(for account: AccountID, client: APIClient) -> CommunityLoader {
         if let loader, self.account == account {
             return loader
