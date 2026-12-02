@@ -12475,6 +12475,42 @@
         }
       }
     },
+    "settings.subscription.plans" : {
+      "comment" : "Opens the paywall with the plans from Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View plans"
+          }
+        }
+      }
+    },
+    "settings.subscription.plans.hint" : {
+      "comment" : "VoiceOver hint of View plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Abos und ihre Preise."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the plans and their prices."
+          }
+        }
+      }
+    },
     "settings.subscription.restored" : {
       "comment" : "Shown after Restore Purchases found a subscription.",
       "extractionState" : "manual",

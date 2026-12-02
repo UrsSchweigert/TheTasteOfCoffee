@@ -254,6 +254,25 @@ final class PaywallTests: XCTestCase {
         XCTAssertEqual(SubscriptionRowContent(Entitlement(state: .expired)).state, .expired)
     }
 
+    func testViewPlansShowsForEveryStateButSubscribedAndUnknown() async throws {
+        let ends = try day("2026-12-30")
+        let model = SubscriptionRowModel(store: nil)
+        XCTAssertFalse(model.showsViewPlans, "unknown before the first answer")
+        let table: [(Entitlement, Bool)] = [
+            (Entitlement(state: .trial, trialEndsOn: ends), true),
+            (.free, true),
+            (Entitlement(state: .expired, expiresOn: ends), true),
+            (Entitlement(state: .subscribed, expiresOn: ends), false)
+        ]
+        for (entitlement, expected) in table {
+            let row = SubscriptionRowModel(store: nil)
+            await row.reload(using: FixedEntitlementProvider(entitlement))
+            XCTAssertEqual(row.showsViewPlans, expected, "\(entitlement.state)")
+        }
+        await model.reload(using: nil)
+        XCTAssertTrue(model.showsViewPlans, "no provider means free")
+    }
+
     func testTheRowReadsTheProviderAndRestoreUpdatesIt() async throws {
         let store = FakeSubscriptionStore()
         let model = SubscriptionRowModel(store: store)

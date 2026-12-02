@@ -59,6 +59,8 @@ final class SubscriptionRowModel {
     private(set) var content = SubscriptionRowContent(.free)
     private(set) var isRestoring = false
     private(set) var restoreResult: RestoreResult?
+    /// False until the first answer of the provider: the state is not known yet.
+    private(set) var hasLoaded = false
 
     private let store: (any SubscriptionStore)?
 
@@ -69,12 +71,17 @@ final class SubscriptionRowModel {
     /// Restore Purchases needs the store; a build without one has none.
     var canRestore: Bool { store != nil && !isRestoring }
 
+    /// "View plans" shows for a trial, free or ended subscription, never when subscribed and
+    /// never before the state is known (no flash of the button for a subscriber).
+    var showsViewPlans: Bool { hasLoaded && content.state != .subscribed }
+
     func reload(using provider: (any EntitlementProvider)?) async {
         if let provider {
             content = SubscriptionRowContent(await provider.current())
         } else {
             content = SubscriptionRowContent(.free)
         }
+        hasLoaded = true
     }
 
     func restore() async {
@@ -88,6 +95,7 @@ final class SubscriptionRowModel {
         switch outcome {
         case .restored(let entitlement):
             content = SubscriptionRowContent(entitlement)
+            hasLoaded = true
             restoreResult = entitlement.canAddOrEditPaidContent() ? .restored : .nothingToRestore
         case .nothingToRestore:
             restoreResult = .nothingToRestore
