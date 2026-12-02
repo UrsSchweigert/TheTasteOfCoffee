@@ -297,7 +297,11 @@ if [[ $DRY_RUN -eq 1 ]]; then
     --cli-binary-format raw-in-base64-out --cli-read-timeout 330 --payload '{"dry_run": true}' "$tmp/response.json" >"$tmp/invoke.json" 2>"$tmp/err"; then
     fail "dry run: the invocation failed (no function error is reported; check permissions)"
   elif jq -e '(.FunctionError // "") != ""' "$tmp/invoke.json" >/dev/null; then
-    fail "dry run: the function returned an error ($(jq -r '.FunctionError' "$tmp/invoke.json"), $(jq -r '.errorType // "no type" | select(test("^[A-Za-z.]{1,64}$")) // "unnamed"' "$tmp/response.json" 2>/dev/null || echo unnamed)); read its log stream in CloudWatch"
+    # Two plain assignments: macOS bash 3.2 misreads a quoted jq program inside "$(...)" inside a
+    # double-quoted string (the error type came out as "unnamed" on a Mac).
+    function_error="$(jq -r '.FunctionError' "$tmp/invoke.json")"
+    error_type="$(jq -r '.errorType // "no type" | select(test("^[A-Za-z.]{1,64}$")) // "unnamed"' "$tmp/response.json" 2>/dev/null || echo unnamed)"
+    fail "dry run: the function returned an error ($function_error, $error_type); read its log stream in CloudWatch"
   else
     jq -r '.LogResult // ""' "$tmp/invoke.json" | base64 -d >"$tmp/log.txt" 2>/dev/null || : >"$tmp/log.txt"
     json_line="$(grep -F '"operation":"nightly-aggregates"' "$tmp/log.txt" | tail -n 1 | sed -E 's/^[^{]*//' || true)"
