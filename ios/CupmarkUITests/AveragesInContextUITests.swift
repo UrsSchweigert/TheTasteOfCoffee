@@ -204,8 +204,7 @@ final class AveragesInContextUITests: XCTestCase {
         // The trailing swipe shows a destructive Delete Brew; a tap that does not land is retried.
         func swipeToDelete() -> Bool {
             // The swipe action is a plain tinted button (no destructive role); found by its
-            // label, as identifiers do not survive on swipe actions.
-            // By its identifier too: the confirm button of the dialog is also labelled "Delete Brew"
+            // label, and by its identifier too: the confirm button of the dialog is also labelled "Delete Brew"
             // (`brew-list-delete-confirm`), and a retry must never tap that one (M2-T113).
             let delete = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Delete Brew", "brew-list-delete")).firstMatch
             for attempt in 0..<4 {
