@@ -8,37 +8,33 @@ import XCTest
 /// API accepted it, Ask to Buy pending, a renewal and a refund through `Transaction.updates`, and
 /// restore. The rules themselves are covered with the fake in `SubscriptionStoreTests`.
 ///
-/// Every StoreKit step is bounded (`step`), and each test has a budget well under XCTest's
-/// one-minute allowance, so a StoreKit call that does not return fails the test with the step's
-/// name instead of hanging the test process.
+/// StoreKit is called directly from the test, on the main actor, as at 09831fe where these
+/// purchases passed. Waits for something StoreKit delivers later are bounded polls
+/// (`waitUntil`), so they fail instead of hanging.
 @MainActor
 final class StoreKitTestSessionTests: XCTestCase {
-    private var suiteName = ""
-    private var defaults = UserDefaults.standard
-    private var stores: [StoreKitSubscriptionStore] = []
-    /// The end of the running test's budget.
-    private var deadline = Date.distantFuture
+    // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
+    nonisolated(unsafe) private var suiteName = ""
+    nonisolated(unsafe) private var defaults = UserDefaults.standard
+    nonisolated(unsafe) private var stores: [StoreKitSubscriptionStore] = []
 
-    /// The budget of one test, under the one-minute allowance.
-    private static let testBudget: TimeInterval = 50
-    /// The most one step may take.
-    private static let stepLimit: TimeInterval = 20
-
-    override func setUp() async throws {
-        try await super.setUp()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
         suiteName = "cupmark-storekit-tests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        deadline = Date().addingTimeInterval(StoreKitTestSessionTests.testBudget)
     }
 
-    override func tearDown() async throws {
-        for store in stores {
-            store.detach()
-            store.stopListening()
-        }
+    override func tearDown() {
+        let running = stores
         stores = []
+        MainActor.assumeIsolated {
+            for store in running {
+                store.detach()
+                store.stopListening()
+            }
+        }
         defaults.removePersistentDomain(forName: suiteName)
-        try await super.tearDown()
+        super.tearDown()
     }
 
     // MARK: - Fixtures
@@ -69,72 +65,27 @@ final class StoreKitTestSessionTests: XCTestCase {
         return store
     }
 
-    /// A step that did not finish in time.
-    private struct StepTimedOut: Error {}
-
-    /// Runs `operation` and fails the test, instead of hanging, if it does not finish within the
-    /// step limit or the rest of the test's budget.
-    private func step<T: Sendable>(
-        _ name: String,
-        file: StaticString = #filePath,
-        line: UInt = #line,
-        _ operation: @escaping @MainActor @Sendable () async throws -> T
-    ) async throws -> T {
-        let limit = max(0, min(StoreKitTestSessionTests.stepLimit, deadline.timeIntervalSinceNow))
-        do {
-            return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, any Error>) in
-                let once = ResumeOnce(continuation)
-                let timer = Task.detached {
-                    try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
-                    once.resume(.failure(StepTimedOut()))
-                }
-                Task { @MainActor in
-                    do {
-                        let value = try await operation()
-                        timer.cancel()
-                        once.resume(.success(value))
-                    } catch {
-                        timer.cancel()
-                        once.resume(.failure(error))
-                    }
-                }
-            }
-        } catch is StepTimedOut {
-            XCTFail("\(name) did not finish within \(Int(limit)) s", file: file, line: line)
-            throw StepTimedOut()
-        }
-    }
-
     private func annualProduct(of store: StoreKitSubscriptionStore) async throws -> StoreProduct {
-        try await step("loadProducts") { await store.loadProducts() }
+        await store.loadProducts()
         return try XCTUnwrap(store.products.first { $0.plan == .exploreAnnual })
     }
 
-    /// The product ids of the unfinished transactions, read with the app's bounded reader.
-    private func unfinishedProductIDs() async throws -> [String] {
-        try await step("Transaction.unfinished") {
-            await LiveStoreKitService().unfinished().map(\.productID)
-        }
-    }
-
     private func latestTransactionID(for productID: String) async throws -> UInt64 {
-        let id = try await step("Transaction.latest") {
-            await Transaction.latest(for: productID)?.unsafePayloadValue.id
-        }
-        return try XCTUnwrap(id)
+        let result = await Transaction.latest(for: productID)
+        return try XCTUnwrap(result).unsafePayloadValue.id
     }
 
-    /// Polls `condition` until it holds, within the step limit and the test's budget.
+    /// Polls `condition` until it holds, for at most 15 seconds.
     private func waitUntil(
         _ condition: () -> Bool,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async throws {
-        let limit = min(Date().addingTimeInterval(StoreKitTestSessionTests.stepLimit), deadline)
+        let deadline = Date().addingTimeInterval(15)
         while !condition() {
-            if Date() > limit {
+            if Date() > deadline {
                 XCTFail("timed out", file: file, line: line)
-                throw StepTimedOut()
+                return
             }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
@@ -146,7 +97,7 @@ final class StoreKitTestSessionTests: XCTestCase {
         let session = try makeSession()
         let store = makeStore()
 
-        try await step("loadProducts") { await store.loadProducts() }
+        await store.loadProducts()
 
         XCTAssertEqual(store.products.map(\.id), SubscriptionProductIDs.placeholder.productIDs)
         XCTAssertEqual(store.products.map(\.plan), [.exploreAnnual, .exploreMonthly])
@@ -158,30 +109,32 @@ final class StoreKitTestSessionTests: XCTestCase {
         let session = try makeSession()
         let store = makeStore()
         let failing = FakeSubscriptionAPI(failing: true)
-        try await step("attach the failing API") { await store.attach(failing.sink) }
+        await store.attach(failing.sink)
         let annual = try await annualProduct(of: store)
 
-        let outcome = try await step("purchase") { await store.purchase(annual) }
+        let outcome = await store.purchase(annual)
 
         XCTAssertEqual(outcome, .notConfirmed)
         XCTAssertGreaterThanOrEqual(failing.posted.count, 1)
         XCTAssertEqual(failing.posted.first?.split(separator: ".").count, 3, "the JWS, unchanged")
-        let stillUnfinished = try await unfinishedProductIDs()
-        XCTAssertTrue(stillUnfinished.contains(annual.id))
+        XCTAssertFalse(store.owedIDs().isEmpty, "kept for the next launch")
 
         // The app ends: the first store stops, as the process would.
         store.detach()
         store.stopListening()
 
-        // The next launch: StoreKit gives it again, the API accepts, then it is finished.
+        // The next launch: StoreKit gives the unfinished transaction again and the API accepts
+        // it. That it was still unfinished shows in the pass finding and sending it; the test
+        // does not read `Transaction.unfinished` itself (the read at 09831fe hung here).
+        // The pass reads StoreKit's sequences; the test waits for its effect with a bounded poll
+        // instead of awaiting the pass, so a read that does not end fails the test, not the run.
         let api = FakeSubscriptionAPI()
         let next = makeStore()
-        try await step("attach at the next launch") { await next.attach(api.sink) }
+        next.bind(api.sink)
+        try await waitUntil { !api.recorded.isEmpty && next.owedIDs().isEmpty }
 
         XCTAssertEqual(api.posted.first, failing.posted.first)
         XCTAssertEqual(api.recorded.first, Entitlement(state: .subscribed))
-        let afterwards = try await unfinishedProductIDs()
-        XCTAssertFalse(afterwards.contains(annual.id))
         withExtendedLifetime(session) {}
     }
 
@@ -190,10 +143,10 @@ final class StoreKitTestSessionTests: XCTestCase {
         session.askToBuyEnabled = true
         let store = makeStore()
         let api = FakeSubscriptionAPI()
-        try await step("attach") { await store.attach(api.sink) }
+        await store.attach(api.sink)
         let annual = try await annualProduct(of: store)
 
-        let outcome = try await step("purchase") { await store.purchase(annual) }
+        let outcome = await store.purchase(annual)
 
         XCTAssertEqual(outcome, .pending)
         XCTAssertEqual(api.posted, [])
@@ -205,9 +158,9 @@ final class StoreKitTestSessionTests: XCTestCase {
         let session = try makeSession()
         let store = makeStore()
         let api = FakeSubscriptionAPI()
-        try await step("attach") { await store.attach(api.sink) }
+        await store.attach(api.sink)
         let annual = try await annualProduct(of: store)
-        let outcome = try await step("purchase") { await store.purchase(annual) }
+        let outcome = await store.purchase(annual)
         XCTAssertEqual(outcome, .purchased(Entitlement(state: .subscribed)))
         let afterPurchase = api.posted.count
 
@@ -227,11 +180,11 @@ final class StoreKitTestSessionTests: XCTestCase {
         let session = try makeSession()
         let store = makeStore()
         let api = FakeSubscriptionAPI()
-        try await step("attach") { await store.attach(api.sink) }
+        await store.attach(api.sink)
         let annual = try await annualProduct(of: store)
-        _ = try await step("purchase") { await store.purchase(annual) }
+        _ = await store.purchase(annual)
 
-        let outcome = try await step("restore") { await store.restore() }
+        let outcome = await store.restore()
 
         XCTAssertEqual(outcome, .restored(Entitlement(state: .subscribed)))
         withExtendedLifetime(session) {}

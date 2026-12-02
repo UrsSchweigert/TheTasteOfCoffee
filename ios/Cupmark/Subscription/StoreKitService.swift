@@ -44,7 +44,9 @@ enum StoreTransactionLookup: Sendable {
     case found(StoreTransaction)
     /// The whole history was read and it is not in it.
     case absent
-    /// The history could not be read to its end in time: nothing is known.
+    /// The history could not be read to its end: nothing is known, an owed id is kept. The live
+    /// service reads to the end and never answers this; it is the safe answer for any reader that
+    /// stops early.
     case unknown
 }
 
@@ -124,60 +126,32 @@ actor LiveStoreKitService: StoreKitService {
         }
     }
 
+    // The sequences are read in the actor, to their end, as StoreKit emits them. A bounded read
+    // in detached tasks (b303acb) did not end in the StoreKitTest environment and left readers
+    // waiting inside StoreKit, after which every purchase stalled; it was removed.
+
     func unfinished() async -> [StoreTransaction] {
-        await LiveStoreKitService.collect { Transaction.unfinished }.items
+        var found: [StoreTransaction] = []
+        for await result in Transaction.unfinished {
+            found.append(StoreTransaction(result))
+        }
+        return found
     }
 
     func currentEntitlements() async -> [StoreTransaction] {
-        await LiveStoreKitService.collect { Transaction.currentEntitlements }.items
+        var found: [StoreTransaction] = []
+        for await result in Transaction.currentEntitlements {
+            found.append(StoreTransaction(result))
+        }
+        return found
     }
 
     func transaction(id: UInt64) async -> StoreTransactionLookup {
-        let read = await LiveStoreKitService.collect { Transaction.all }
-        if let transaction = read.items.first(where: { $0.id == id }) {
-            return .found(transaction)
+        for await result in Transaction.all where result.unsafePayloadValue.id == id {
+            return .found(StoreTransaction(result))
         }
-        // Absent only after a complete read; a read cut short knows nothing.
-        return read.complete ? .absent : .unknown
-    }
-
-    /// What one bounded read of a transaction sequence got.
-    struct Read: Sendable {
-        let items: [StoreTransaction]
-        /// The sequence ended within the limit, so `items` is all of it.
-        let complete: Bool
-    }
-
-    /// How long one read of a transaction sequence may take.
-    static let readLimitNanoseconds: UInt64 = 5_000_000_000
-
-    /// Reads a StoreKit transaction sequence to its end, or for at most `readLimitNanoseconds`.
-    /// The sequences end once they emitted what StoreKit has; the bound keeps a launch pass (and
-    /// a test) from waiting for ever if one does not end, which was seen as a hang of a test
-    /// with an unfinished transaction (M4-T21). What was emitted until then is returned.
-    static func collect(_ makeSequence: @escaping @Sendable () -> Transaction.Transactions) async -> Read {
-        let box = CollectedTransactions()
-        _ = try? await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            let once = ResumeOnce(continuation)
-            let timer = Task.detached {
-                try? await Task.sleep(nanoseconds: LiveStoreKitService.readLimitNanoseconds)
-                once.resume(.success(()))
-            }
-            let reader = Task.detached {
-                for await result in makeSequence() {
-                    box.append(StoreTransaction(result))
-                }
-                // A loop left because the read was cancelled (the limit) did not see the end.
-                if !Task.isCancelled {
-                    box.markComplete()
-                }
-                timer.cancel()
-                once.resume(.success(()))
-            }
-            box.setReader(reader)
-        }
-        box.cancelReader()
-        return box.snapshot()
+        // The loop ran to the end of the history: StoreKit does not have it.
+        return .absent
     }
 
     nonisolated func updates() -> AsyncStream<StoreTransaction> {
@@ -230,38 +204,5 @@ extension StoreTransaction {
                 finish: {}
             )
         }
-    }
-}
-
-/// The transactions one `collect` read so far; written by the reading task, read by the caller.
-private final class CollectedTransactions: @unchecked Sendable {
-    // Every property is guarded by `lock`.
-    private let lock = NSLock()
-    private var collected: [StoreTransaction] = []
-    private var complete = false
-    private var reader: Task<Void, Never>?
-
-    /// The items and whether the sequence ended, read together: `complete` is set only after
-    /// the last item was added.
-    func snapshot() -> LiveStoreKitService.Read {
-        lock.withLock { LiveStoreKitService.Read(items: collected, complete: complete) }
-    }
-
-    func markComplete() {
-        lock.withLock { complete = true }
-    }
-
-    func append(_ transaction: StoreTransaction) {
-        lock.withLock { collected.append(transaction) }
-    }
-
-    func setReader(_ task: Task<Void, Never>) {
-        lock.withLock { reader = task }
-    }
-
-    /// Stops a reader that is still waiting on a sequence that did not end.
-    func cancelReader() {
-        let task = lock.withLock { reader }
-        task?.cancel()
     }
 }
