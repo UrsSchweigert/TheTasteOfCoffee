@@ -24,6 +24,8 @@ struct CoffeeAveragesSection: View {
     var reference: TasteReferenceMatch? = nil
     /// The bag's species when no reference exists for it (M2-T97): one line says so instead of the card.
     var unavailableSpecies: Vocabulary.Species? = nil
+    /// Whether the group is open (M2-T110): it starts closed, and the summary row at the top of the bag screen opens it.
+    var expansion: Binding<SectionCollapse>? = nil
 
     /// The scroll anchor of the section, for `CoffeeSummaryRow`.
     static let anchor = "coffee-averages-section"
@@ -35,10 +37,11 @@ struct CoffeeAveragesSection: View {
     }
 
     private var summarySection: some View {
-        Section {
+        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", expansion: expansion) {
             if let reference {
                 // Without rated brews there are no bars to carry the bands: the card lists the ranges itself (M2-T97).
-                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: averages.isEmpty)
+                // No roast scale: the editable swatches are in the characteristics of the same screen (M2-T110).
+                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: averages.isEmpty, showsRoastScale: false)
             } else if let unavailableSpecies {
                 TasteReferenceUnavailableNote(species: unavailableSpecies, vocabulary: vocabulary, language: language)
             }
@@ -68,8 +71,6 @@ struct CoffeeAveragesSection: View {
                     CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.coffeeAveragesHeader, icon: Theme.Art.iconStatistics)
         } footer: {
             if !averages.isEmpty, shown.ratedBrews == 1 {
                 Text(L10n.coffeeAveragesFooterSingle)
@@ -79,7 +80,6 @@ struct CoffeeAveragesSection: View {
                     .sectionNotePlate()
             }
         }
-        .surfaceRow()
     }
 
     private var shown: CoffeeAveragesShown {

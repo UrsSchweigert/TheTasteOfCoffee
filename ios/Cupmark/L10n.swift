@@ -47,6 +47,9 @@ enum L10n {
     static var lookupSaving: LocalizedStringKey { "lookup.saving" }
     static var lookupConfirm: LocalizedStringKey { "lookup.confirm" }
     static var lookupReject: LocalizedStringKey { "lookup.reject" }
+    static var lookupNotCoffeeTitle: LocalizedStringKey { "lookup.not_coffee.title" }
+    static var lookupNotCoffeeMessage: LocalizedStringKey { "lookup.not_coffee.message" }
+    static var lookupCancel: LocalizedStringKey { "lookup.cancel" }
     static var lookupConfirmTitle: LocalizedStringKey { "lookup.confirm.title" }
     static var lookupConfirmMessage: LocalizedStringKey { "lookup.confirm.message" }
     static var lookupPicksHeader: LocalizedStringKey { "lookup.picks.header" }
@@ -165,6 +168,9 @@ enum L10n {
     static var shelfEntryCancel: LocalizedStringKey { "shelf.entry.cancel" }
     static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
     static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
+    static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
+    static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
+    static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }

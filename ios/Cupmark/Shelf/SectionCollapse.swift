@@ -9,6 +9,11 @@ struct SectionCollapse: Equatable {
     mutating func toggle() {
         isExpanded.toggle()
     }
+
+    /// Opens the group (a screen that must show what it scrolls to).
+    mutating func expand() {
+        isExpanded = true
+    }
 }
 
 /// The header of a collapsible group on the title screen (M2-T82): the usual `ThemeSectionHeader` plate

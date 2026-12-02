@@ -1010,19 +1010,19 @@
       }
     },
     "bean_entry.picks.header" : {
-      "comment" : "Header of the pick lists on the pick-list entry.",
+      "comment" : "Header of the pick lists on the pick-list entry (one line).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Angaben auf der Packung (optional)"
+            "value" : "Auf der Packung (optional)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What the Bag Says (Optional)"
+            "value" : "On the Bag (Optional)"
           }
         }
       }
@@ -2918,19 +2918,19 @@
       }
     },
     "coffee_averages.header" : {
-      "comment" : "Header of the section on a shelf entry (one bag) with the averages of the user's rated brews of it.",
+      "comment" : "Header of the group of the averages of this coffee's brews (one line).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Zubereitungen dieses Kaffees"
+            "value" : "Meine Zubereitungen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My brews of this coffee"
+            "value" : "My brews"
           }
         }
       }
@@ -4466,19 +4466,19 @@
       }
     },
     "lookup.picks.header" : {
-      "comment" : "Header of the optional pick lists on the confirmation.",
+      "comment" : "Header of the optional pick lists on the confirmation (one line).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Details ergänzen (optional)"
+            "value" : "Details (optional)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add Details (Optional)"
+            "value" : "Details (optional)"
           }
         }
       }
@@ -7022,19 +7022,19 @@
       }
     },
     "shelf.entry.attributes.header" : {
-      "comment" : "Header of the bag's own bean characteristics on the bag screen.",
+      "comment" : "Header of the group of the bag's own bean characteristics (one line).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merkmale dieser Packung"
+            "value" : "Merkmale"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Characteristics of this bag"
+            "value" : "Characteristics"
           }
         }
       }
@@ -7256,19 +7256,19 @@
       }
     },
     "shelf.entry.change_bean" : {
-      "comment" : "Opens the list of beans to put this bag on another bean.",
+      "comment" : "Link on the bag screen to the choice of a different bean (only without brews).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne ändern"
+            "value" : "Andere Bohne wählen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change bean"
+            "value" : "Choose a different bean"
           }
         }
       }
@@ -7310,19 +7310,19 @@
       }
     },
     "shelf.entry.delete" : {
-      "comment" : "Removes a bag from the shelf.",
+      "comment" : "Button on the bag screen that removes the bag (only without brews) and the action of its confirmation.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus dem Regal entfernen"
+            "value" : "Diese Packung entfernen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove from Shelf"
+            "value" : "Remove this bag"
           }
         }
       }
@@ -12615,6 +12615,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shows the banner again."
+          }
+        }
+      }
+    },
+    "shelf.entry.scan_different" : {
+      "comment" : "Button in the bean choice of a bag: scan another package or describe another bean, which then replaces this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Bohne scannen oder beschreiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan or describe another bean"
+          }
+        }
+      }
+    },
+    "shelf.entry.scan_different.hint" : {
+      "comment" : "VoiceOver hint of that button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Scanner. Diese Packung wird entfernt, sobald die neue gespeichert ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the scanner. This bag is removed once the new one is saved."
+          }
+        }
+      }
+    },
+    "shelf.entry.scan_different.footer" : {
+      "comment" : "Footer under that button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Scanner bietet auch an, die Bohne aus den Listen zu beschreiben. Verlässt du ihn ohne Speichern, bleibt diese Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner also offers describing the bean from the lists. If you leave without saving, this bag stays."
+          }
+        }
+      }
+    },
+    "lookup.not_coffee.title" : {
+      "comment" : "Notice on the confirm screen when the barcode lookup gave a product that is not coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sieht nicht nach Kaffee aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This does not look like coffee"
+          }
+        }
+      }
+    },
+    "lookup.not_coffee.message" : {
+      "comment" : "Text of that notice; the two buttons below it are the ways out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Produkt zu diesem Barcode scheint kein Kaffee zu sein. Scanne eine andere Packung oder beschreibe die Bohne aus den Listen; es wurde noch nichts hinzugefügt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The product found for this barcode does not seem to be coffee. Scan another bag or describe the bean from the lists; nothing has been added yet."
+          }
+        }
+      }
+    },
+    "lookup.cancel" : {
+      "comment" : "Button on the confirm screen that leaves without adding anything (nothing was saved yet).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Packung nicht hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't add this bag"
           }
         }
       }

@@ -18,7 +18,7 @@ struct ShelfEntryCharacteristicsSection: View {
     let language: VocabularyLanguage
 
     var body: some View {
-        Section {
+        CollapsibleFormSection(title: L10n.shelfEntryAttributesHeader, identifier: "form-characteristics") {
             field(.origin) {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
@@ -71,13 +71,10 @@ struct ShelfEntryCharacteristicsSection: View {
                 // The five swatches of the reference scale (M2-T97); VoiceOver adjusts them by swipe.
                 RoastLevelPicker(selection: binding(.roastLevel, as: Vocabulary.RoastLevel.self), vocabulary: vocabulary, language: language)
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryAttributesHeader)
         } footer: {
             Text(L10n.shelfEntryAttributesFooter)
                 .sectionNotePlate()
         }
-        .surfaceRow()
         .disabled(!model.canEditAttributes)
     }
 

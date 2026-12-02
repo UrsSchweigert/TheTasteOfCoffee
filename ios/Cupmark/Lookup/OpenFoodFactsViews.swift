@@ -68,7 +68,7 @@ struct OpenFoodFactsSection: View {
                 }
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.openFoodFactsHeader)
+            ThemeBeanFormHeader(title: L10n.openFoodFactsHeader, singleLine: true)
         } footer: {
             Text(L10n.openFoodFactsAttribution)
                 .sectionNotePlate()
@@ -120,17 +120,50 @@ struct OpenFoodFactsConfirmView: View {
     let onReject: @MainActor () -> Void
     /// The bag being added on this screen; nil when the screen only confirms the bean.
     var bag: ShelfEntryEditorModel? = nil
+    /// False when the lookup says the product is not coffee (M2-T110); nil or true: no notice. The notice
+    /// offers the two ways out, "Not My Coffee" (describe the bean) and "Don't add this bag" (`onCancel`).
+    var looksLikeCoffee: Bool? = nil
+    /// Leaves the flow without adding anything; nil hides "Don't add this bag".
+    var onCancel: (@MainActor () -> Void)? = nil
 
     var body: some View {
         Form {
+            if looksLikeCoffee == false {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.lookupNotCoffeeTitle)
+                                .font(.headline)
+                            Text(L10n.lookupNotCoffeeMessage)
+                                .font(.footnote)
+                        }
+                    } icon: {
+                        ThemeGlyph(Theme.Art.iconWarning)
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("lookup-not-coffee")
+                    if let onCancel {
+                        Button(role: .destructive) {
+                            onCancel()
+                        } label: {
+                            Text(L10n.lookupCancel)
+                                .minimumTapTarget()
+                        }
+                        .accessibilityIdentifier("lookup-cancel")
+                    }
+                }
+                .surfaceRow()
+            }
             Section {
                 Text(L10n.lookupConfirmMessage)
             } header: {
-                ThemeBeanFormHeader(title: L10n.lookupConfirmTitle)
+                ThemeBeanFormHeader(title: L10n.lookupConfirmTitle, singleLine: true)
             }
             .surfaceRow()
             OpenFoodFactsSection(product: product, loadImage: loadImage)
-            Section {
+            // The groups below start closed (M2-T110); the question and the product above stay open.
+            CollapsibleFormSection(title: L10n.lookupPicksHeader, identifier: "form-picks") {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
                     selection: $picks.origin,
@@ -147,16 +180,14 @@ struct OpenFoodFactsConfirmView: View {
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 // The roast level on the five swatches of the reference scale (M2-T97), next to the process.
                 RoastLevelPicker(selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
-            } header: {
-                ThemeBeanFormHeader(title: L10n.lookupPicksHeader)
             }
-            .surfaceRow()
             .disabled(isSaving)
             // The taste reference for the bean as picked so far (M2-T92): read from `picks`, so it follows each
             // change of the pick lists; absent while nothing matches (no species yet).
             // A bag with no species gets the arabica reference, labelled as assumed; a species with no reference
-            // gets one line saying so (M2-T97).
-            TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true)
+            // gets one line saying so (M2-T97). Its roast scale is left out: the swatches above are the one place
+            // the roast level is shown and set (M2-T110).
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true, collapsible: true)
             if let bag {
                 ShelfEntryDatesSection(model: bag, showsDaysSinceRoast: true)
                     .disabled(isSaving)

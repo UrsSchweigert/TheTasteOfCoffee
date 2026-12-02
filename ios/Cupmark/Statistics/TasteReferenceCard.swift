@@ -42,6 +42,9 @@ struct TasteReferenceCard: View {
     /// True where the species can be changed on this screen (the confirm screen, the manual entry): the assumed
     /// arabica note then says how to replace it.
     var speciesCanBeSet = false
+    /// False where the same screen has the editable roast swatches (M2-T110): the swatch chosen above is then not
+    /// drawn again, read only, in the card. The tendencies below still follow the roast level.
+    var showsRoastScale = true
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -50,7 +53,7 @@ struct TasteReferenceCard: View {
             if showsRanges {
                 rangeRows
             }
-            if match.showsRoastScale {
+            if showsRoastScale, match.showsRoastScale {
                 roastScale
             }
             if !match.tendencyRows.isEmpty {
@@ -239,15 +242,23 @@ struct TasteReferenceSection: View {
     let query: TasteReferenceQuery
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// True on the screens where the species can be set (confirm, manual entry).
     var speciesCanBeSet = false
+    /// True on the bag screens (M2-T110): the card sits in a group that starts closed, and the roast swatches
+    /// are not drawn again because the editable ones are on the same screen.
+    var collapsible = false
 
     var body: some View {
         if let match = TasteReferenceSet.bundled.match(for: query) {
-            Section {
-                TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet)
+            if collapsible {
+                CollapsibleFormSection(title: L10n.referenceLabel, identifier: "form-reference") {
+                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet, showsRoastScale: false)
+                }
+            } else {
+                Section {
+                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet)
+                }
+                .surfaceRow()
             }
-            .surfaceRow()
         } else if let species = TasteReferenceSet.bundled.unavailableSpecies(for: query) {
             Section {
                 TasteReferenceUnavailableNote(species: species, vocabulary: vocabulary, language: language)

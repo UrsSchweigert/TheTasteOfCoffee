@@ -15,6 +15,23 @@ final class LocalizationTests: XCTestCase {
         return dictionary
     }
 
+    /// M2-T110: every group header of the bag screens (confirm, bag, description) is short enough for one line at the
+    /// default text size, in both languages (the header text is `.title3`, about 26 characters across with the chevron).
+    func testTheGroupHeadersOfTheBagScreensFitOneLine() throws {
+        let keys = [
+            "lookup.confirm.title", "open_food_facts.header", "lookup.picks.header", "reference.label",
+            "shelf.entry.dates_header", "shelf.entry.bag_header", "shelf.entry.attributes.header", "coffee_averages.header",
+            "shelf.entry.order.header", "shelf.entry.bean_header", "bean_entry.picks.header", "label_photo.header",
+        ]
+        for language in VocabularyLanguage.allCases {
+            let strings = try table(language.rawValue)
+            for key in keys {
+                let value = try XCTUnwrap(strings[key], "\(key) has no \(language.rawValue) text")
+                XCTAssertLessThanOrEqual(value.count, 26, "\(key) in \(language.rawValue) is too long for one line: \(value)")
+            }
+        }
+    }
+
     func testAppIsLocalizedInEnglishAndGerman() {
         let localizations = Set(appBundle.localizations)
         for language in VocabularyLanguage.allCases {

@@ -534,6 +534,8 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     func testAPickListHasALabelAndAValue() throws {
         let app = launch(.beanEntry, size: .standard)
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 15), "beanEntry did not appear")
+        // The picks group starts closed (M2-T110).
+        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks did not open")
         let origin = app.buttons["bean-entry-origin"]
         try scrollUntilHittable(origin, in: app)
         XCTAssertEqual(origin.label, "Origin")

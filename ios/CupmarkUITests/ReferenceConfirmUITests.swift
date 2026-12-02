@@ -21,6 +21,10 @@ final class ReferenceConfirmUITests: XCTestCase {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
 
+        // The reference group starts closed (M2-T110).
+        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["form-reference-header"], in: app), "the reference header")
+        XCTAssertFalse(element("reference-card", in: app).exists, "the card is inside the closed group")
+        XCTAssertTrue(UITestKit.expandFormSection("form-reference", in: app), "the reference opens")
         let card = element("reference-card", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app), "the reference card is on the confirm screen")
         XCTAssertTrue(card.label.contains("Reference"), "the card is headed Reference: \(card.label)")
@@ -33,9 +37,9 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertTrue((aroma.value as? String ?? "").hasPrefix("reference range "), "read as a range: \(String(describing: aroma.value))")
         XCTAssertFalse(element("reference-band-sweetness", in: app).exists, "sweetness has no reference row")
 
-        // The roast scale and the tendencies, for the roast level picked.
-        let scale = element("reference-roast-scale", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale is on the screen")
+        // The roast level is shown once (M2-T110): the card has no read-only copy of the swatches the user sets in
+        // the picks; the tendencies still follow the roast level picked.
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "the card does not draw the roast swatches again")
         let acidity = element("reference-tendency-acidity", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(acidity, in: app), "the acidity tendency is on the screen")
         XCTAssertTrue(acidity.label.contains("estimate"), "the tendency is labelled an estimate: \(acidity.label)")
@@ -57,16 +61,19 @@ final class ReferenceConfirmUITests: XCTestCase {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
 
+        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks open")
+        XCTAssertTrue(UITestKit.expandFormSection("form-reference", in: app), "the reference opens")
         let row = element("roast-swatch-row", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app), "the roast swatch row is on the screen")
         XCTAssertEqual(row.label, "Roast Level")
         // The fixture picked the last level; tap the first of the five swatches.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        let scale = element("reference-roast-scale", in: app)
         let first = row.value as? String ?? ""
         XCTAssertFalse(first.isEmpty || first == "Not set", "a level is chosen: \(first)")
-        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale of the card follows the swatch")
-        XCTAssertEqual(scale.value as? String, first, "the card marks the swatch's level")
+        // One place for the swatches: there is exactly one swatch row on the screen and no copy in the card.
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "roast-swatch-row").count, 1, "one swatch row")
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no read-only copy in the card")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-tendency-acidity", in: app), in: app), "the tendencies follow the swatch")
 
         let none = app.buttons["roast-swatch-none"]
         // The card is below the pick lists: scroll back up to them.
@@ -79,7 +86,6 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertTrue(waitForSelected(none, true), "Not set is selected")
         XCTAssertEqual(row.value as? String, "Not set", "the row reads Not set")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-card", in: app), in: app), "the card and its ranges stay")
-        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no roast level: still no scale")
         XCTAssertFalse(element("reference-tendency-acidity", in: app).exists, "no roast level: no tendency rows")
     }
 }

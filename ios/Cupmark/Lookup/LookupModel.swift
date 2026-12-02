@@ -83,6 +83,11 @@ final class LookupModel {
     private(set) var state: State = .idle
     /// Optional picks sent with the confirmation, stored by the server with source "user".
     var picks = API.BeanAttributes()
+    /// Whether the product Open Food Facts returned looks like coffee (M2-T110): false shows "This does not look
+    /// like coffee" on the confirm screen. Nil means unknown, which shows nothing. The contract's
+    /// `OpenFoodFactsProduct` carries no such field yet, so nothing sets this; the backend would have to say
+    /// (the app must not guess from the name, which is untrusted text and would need a word list).
+    var looksLikeCoffee: Bool?
 
     private let client: APIClient
 

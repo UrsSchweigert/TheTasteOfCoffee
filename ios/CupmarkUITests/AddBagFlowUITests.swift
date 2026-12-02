@@ -25,9 +25,20 @@ final class AddBagFlowUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
         XCTAssertFalse(app.buttons["add-to-shelf"].exists, "no separate bean screen")
 
-        // The bean's characteristics and the bag's fields are on this one screen.
+        // The groups start closed (M2-T110): the headers are there with one line each, the rows are not.
+        for group in ["form-picks", "form-dates", "form-bag"] {
+            XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["\(group)-header"], in: app), "\(group): the header is on the confirm screen")
+            XCTAssertEqual(app.buttons["\(group)-header"].value as? String, "Collapsed", "\(group) starts collapsed")
+        }
+        XCTAssertFalse(element("roast-swatch-row", in: app).exists, "the swatches are inside the closed group")
+        XCTAssertFalse(element("shelf-entry-purchase-date", in: app).exists, "the dates are inside the closed group")
+
+        // The bean's characteristics and the bag's fields are on this one screen, behind their headers.
+        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("roast-swatch-row", in: app), in: app), "the roast swatches are on the confirm screen")
+        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-purchase-date", in: app), in: app), "the purchase date is on the confirm screen")
+        XCTAssertTrue(UITestKit.expandFormSection("form-bag", in: app), "the bag opens")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-price-band", in: app), in: app), "the price band is on the confirm screen")
 
         XCTAssertTrue(UITestKit.scrollUntilHittable(save, in: app) || save.isHittable, "Save is reachable")
@@ -62,6 +73,7 @@ final class AddBagFlowUITests: XCTestCase {
 
         let next = app.buttons["bean-entry-save"]
         XCTAssertTrue(next.waitForExistence(timeout: 30), "the describe screen did not appear")
+        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("roast-swatch-row", in: app), in: app), "the describe screen has the swatches")
         XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app) || next.isHittable, "Next is reachable")
         next.tap()
@@ -70,6 +82,7 @@ final class AddBagFlowUITests: XCTestCase {
         let save = app.buttons["shelf-entry-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 30), "the confirm screen did not follow the describe screen")
         XCTAssertFalse(app.buttons["add-to-shelf"].exists, "the old bean screen with Add to Shelf appeared")
+        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-purchase-date", in: app), in: app), "the purchase date is on the confirm screen")
         XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "Save is reachable")
         save.tap()

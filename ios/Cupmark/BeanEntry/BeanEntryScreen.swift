@@ -122,7 +122,7 @@ struct BeanEntryScreen: View {
                 }
                 .surfaceRow()
             }
-            Section {
+            CollapsibleFormSection(title: L10n.beanEntryPicksHeader, identifier: "form-picks") {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
                     selection: $model.picks.origin,
@@ -164,16 +164,13 @@ struct BeanEntryScreen: View {
                 )
                 .accessibilityIdentifier("bean-entry-variety")
                 RoastLevelPicker(selection: $model.picks.roastLevel, vocabulary: vocabulary, language: language)
-            } header: {
-                ThemeBeanFormHeader(title: L10n.beanEntryPicksHeader)
             } footer: {
                 Text(L10n.beanEntryPicksFooter)
                     .sectionNotePlate()
             }
-            .surfaceRow()
             .disabled(!model.isEditable)
             // The taste reference for the picks so far, following each change (M2-T97).
-            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true)
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true, collapsible: true)
 
             LabelPhotoSection(draft: model.labelPhoto, availability: cameraAvailability)
                 .disabled(!model.isEditable)

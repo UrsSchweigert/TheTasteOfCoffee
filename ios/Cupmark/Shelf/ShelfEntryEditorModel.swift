@@ -429,6 +429,14 @@ final class ShelfEntryEditorModel {
         }
     }
 
+    /// Removes the bag that "Choose a different bean" replaces (M2-T110), once the replacement is saved: the same
+    /// rule and the same single write as `delete()` (a bag with brews is refused, D14, ADR 0012). False when
+    /// nothing was removed, which leaves both bags on the shelf.
+    @discardableResult
+    static func removeReplacedBag(_ entryID: UUID, in store: AccountStore) -> Bool {
+        ShelfEntryEditorModel(mode: .edit(entryID), store: store).delete()
+    }
+
     /// Reads the brew count and the flag again (a pull or the engine may have changed them).
     func refresh() {
         guard case .edit(let entryID) = mode, !didDelete else {

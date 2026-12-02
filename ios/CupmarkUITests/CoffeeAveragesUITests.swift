@@ -72,6 +72,8 @@ final class CoffeeAveragesUITests: XCTestCase {
                 XCTFail("the shelf entry did not open")
                 return nil
             }
+            // The averages group starts closed (M2-T110).
+            UITestKit.expandFormSection("form-averages", in: app)
             let wanted = element(identifier, in: app)
             if wanted.exists || scrollToMiddle(wanted, in: app, attempts: 12) {
                 return wanted
@@ -166,7 +168,8 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertTrue(card.label.contains("Reference"), "the card is headed Reference: \(card.label)")
         XCTAssertTrue(card.label.contains("any origin"), "the caption says no origin matched: \(card.label)")
         XCTAssertTrue(card.label.contains("Not ratings"), "the card says these are not ratings: \(card.label)")
-        XCTAssertTrue(element("reference-roast-scale", in: app).waitForExistence(timeout: 5), "the roast scale is shown for a known roast level")
+        // The roast swatches are set in the characteristics of the same screen and not drawn again here (M2-T110).
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no read-only roast scale in the card")
         XCTAssertTrue(scrollToMiddle(element("reference-tendency-acidity", in: app), in: app), "the acidity tendency is shown")
         XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
