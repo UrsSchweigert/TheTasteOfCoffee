@@ -15,22 +15,18 @@ struct ShelfRoot: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     /// The nearby section's settings, position and search; the real ones unless a UI-test launch set others (M2-T73b).
     @Environment(\.nearbyServices) private var nearbyServices
-    /// A provider a UI-test launch set; without one the real provider of the account is made (M4-T20).
-    @Environment(\.entitlementProvider) private var injectedEntitlement
-    @Environment(\.apiClient) private var apiClient
+    /// The account's provider, which `RootView` sets above the navigation stack (M4-T22); the shelf feeds the
+    /// server one from its pulls. A UI-test launch's fixed provider is not fed.
+    @Environment(\.entitlementProvider) private var entitlementProvider
     /// The StoreKit purchase layer (M4-T21): bound to the account by `CupmarkApp`; the shelf only asks it to send
     /// again once onboarding saved the profile.
     @Environment(\.subscriptionStore) private var subscriptions
 
-    /// The real provider of the account, kept across body evaluations (M4-T20).
-    @State private var providers = EntitlementProviderCache()
     /// The pull found no profile (a new user): once onboarding's profile is saved, the entitlement is read again.
     @State private var awaitingProfile = false
 
     var body: some View {
-        let provider = entitlementProvider()
         content
-            .environment(\.entitlementProvider, provider)
             // The entitlement comes from the pull's `GET /profile` (no second request), so the private notes know
             // whether they may be added or edited (M4-T20). It follows every completed pull.
             .task(id: sync?.lastPull) {
@@ -43,19 +39,9 @@ struct ShelfRoot: View {
             }
     }
 
-    /// The real provider, or the one a UI-test launch set; nil without an API client.
-    private func entitlementProvider() -> (any EntitlementProvider)? {
-        if let injectedEntitlement {
-            return injectedEntitlement
-        }
-        return serverProvider()
-    }
-
+    /// The server provider to feed; nil for a UI-test launch's fixed one and without an API client.
     private func serverProvider() -> ServerEntitlementProvider? {
-        guard injectedEntitlement == nil, let apiClient else {
-            return nil
-        }
-        return providers.provider(for: account, client: apiClient)
+        entitlementProvider as? ServerEntitlementProvider
     }
 
     private func feed(from report: PullReport?) {
@@ -648,7 +634,7 @@ struct ShelfScreen: View {
     }
 }
 
-/// Keeps one `ServerEntitlementProvider` for the account while the shelf is on screen (M4-T20).
+/// Keeps one `ServerEntitlementProvider` for the signed-in account (M4-T20); `RootView` holds it (M4-T22).
 @MainActor
 final class EntitlementProviderCache {
     private var account: AccountID?

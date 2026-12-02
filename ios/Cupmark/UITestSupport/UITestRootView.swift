@@ -161,7 +161,9 @@ final class UITestHarness {
                     .environment(auth)
                     .environment(\.apiClient, client)
                     .environment(\.nearbyServices, nearby)
-                    .environment(\.entitlementProvider, launch.entitlementProvider)
+                    // Where the app makes the account's provider, not at the top: the screens get it only
+                    // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
+                    .environment(\.entitlementProviderOverride, launch.entitlementProvider)
                     .environment(\.subscriptionStore, subscriptions)
                     .environment(sync)
                     .syncHost(sync, auth: auth)
