@@ -1925,7 +1925,7 @@ Planning notes (planned 2026-11-25):
 
 
 ### M2-T108 iOS: the shelf page change animates
-- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
+- status: done (2026-12-02: Opus review approved; local Mac run on iOS 27.2: unit tests green, lighter UI suite 66 of 71 passed, the 5 failures are known-red tests of issue #275 that fail the same way on a clean main; follow-ups in issue #286)
 - owner: ios-engineer
 - depends: M2-T107
 - implements: owner request 2026-12-02 (device check of the M4-T22 build): "animate the shelf page change". Batch with M2-T109, M2-T110 and M4-T44 in one pull request (all iOS UI, different files).
@@ -1936,7 +1936,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. What the owner meant: the carousel does not swipe (M2-T85), so the page change is the arrows, the dots' adjustable action and the content switch after a reorder or a finish. The reorder already slid the tiles (0.3 s). What was abrupt was the paging itself: the row slid by 0.25 s, but the tiles of the leaving page were swapped for empty placeholders in the first frame (`.transition(.identity)`, M2-T107), so the shelf slid by empty, and the tiles of the arriving page were there at full opacity from the first frame. Now the leaving page fades out and the arriving page fades in while the row slides (0.35 s eased, fade 0.25 s), all in `HomeCarouselMotion`; with Reduce Motion there is no slide and only the 0.25 s cross-fade, so a page never swaps in one frame. The tiles of the off pages still leave the tree, so the M2-T107 rule (nothing of another page is there, hittable or read) holds once the fade is over. Not changed: a bag that is added, removed or finished (no page change) still appears and goes at once. Tests: `HomeScreenTests.testAPageChangeSlidesAndFadesAndReduceMotionOnlyFades` (the Reduce Motion rule), `HomeScreenUITests.testAnAnimatedPageChangeLandsOnTheRightPage` (animations ON, both directions land on the right page), and the 12 existing title-screen tests (animations off) still pass. The motion itself (how calm it looks) is for the owner's eye on a device.
 
 ### M2-T109 iOS: long explanation texts move behind an info icon
-- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
+- status: done (2026-12-02: Opus review approved; local Mac run on iOS 27.2: unit tests green, lighter UI suite 66 of 71 passed, the 5 failures are known-red tests of issue #275 that fail the same way on a clean main; follow-ups in issue #286)
 - owner: ios-engineer
 - depends: M2-T101
 - implements: owner request 2026-12-02. Batch with M2-T108, M2-T110 and M4-T44.
@@ -1949,7 +1949,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`; component `InfoButton` and `InfoNote` in `ios/Cupmark/Theme/InfoButton.swift` (see ios/README.md). Rule used for "longer than two small lines": over 110 characters in English or 130 in German as a footer or note (about two lines of footnote text on a 6.1-inch phone). **Audit** (the catalogue has 75 texts over 85 characters; each was placed): moved behind the icon, 14 footers: `export.footer` (Export), `label_photo.footer` (bean description, label photo group), `label_photo.uploads.footer` (bean detail), `account_deletion.settings_footer`, `settings.nearby.footer`, `settings.subscription.footer` (Settings), `shelf.entry.attributes.footer` (bag screen, characteristics), `shelf.entry.locked_reason` (bag screen, next to the two disabled actions; the UI tests read it through the overlay), `starting_point.footer`, `starting_point.inferred.footer`, `starting_points.footer` (starting points), `rating.scores.footer`, `rating.use_last.footer` (rating), `viewer.links.footer` (photo viewer), `brew.timer.footer` (brew form). Shortened instead, because they were only a little over: `reference_card.note`, `settings.photo_backup.footer_on`, `local_data.footer`, `lookup.not_coffee.message`, and the German of `brew.repeat.footer`, `coffee_averages.footer_single`, `settings.photo_backup.footer_off`, `shelf.entry.finished.footer`. **Stay visible, named:** the consent text (`settings.consent.footer`, `onboarding.consent.message`, `onboarding.consent.not_shared`), the paywall's renewal and cancellation terms (`paywall.terms`), and, my own decisions for the owner to overrule: the paywall's description of what the subscription gives (`paywall.intro.body`, `paywall.situation.free`; the store asks for it), the account deletion screen (`account_deletion.what.data`, `.what.photos`, `.confirm.message`, `.different_account.message`, `.unreadable_record.message`, `.sign_in_note`, `.progress.message`: what is deleted is a disclosure), `lookup.confirm.message` (says the confirmed bean joins the shared catalogue), the onboarding pages (`onboarding.private.message`, `onboarding.log.message`: they are the screen's content), and the main message of state cards (`lookup.*.message`, `bean_entry.*.message`, `scanner.*.message`, `not_configured.message`, `sync_issues.*.message`, `export.failed.too_large`, `paywall.notice.*`, `nearby.permission.message`, `sign_in.message`): the text of an error, empty or permission state is the content of that screen, not an explanation of a control. Not audited: texts that appear only in system alerts (`account_deletion.confirm.message`, `local_data.confirm.message` are alert messages) and accessibility hints. Check: `scripts/check-ios-strings.mjs` (`checkExplanations`) fails for a footer or note key over the limit that is shown as plain text and is not in `STAYS_VISIBLE`; tested in `scripts/ios-scripts.test.mjs`. UI test: `BagCharacteristicsUITests` opens and closes the overlay of the lock reason (Close button and tap outside), checks the label "More information" and the 44-point target. The same commit also carries the fixes of two script guards that M2-T110 broke (`ios-scripts.test.mjs`: the bag screens' headers are now `CollapsibleFormSection`s).
 
 ### M2-T110 iOS: the add-bag screen, tidied (one swatch entry, one-line headers, sections collapsed, a wrong scan can be fixed)
-- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
+- status: done, except one bullet that moved to M2-T111 (2026-12-02: Opus review approved the rest; local Mac run on iOS 27.2: unit tests green, lighter UI suite 66 of 71 passed, the 5 failures are known-red tests of issue #275; follow-ups in issue #286)
 - owner: ios-engineer
 - depends: M2-T101, M2-T104
 - implements: owner request 2026-12-02 (device check: "the add package flow is much better"). Batch with M2-T108, M2-T109 and M4-T44. Invariant 1 holds: there is NO rename, no typed text.
@@ -1985,6 +1985,19 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - **M4 reads, M3 never serves.** No route returns aggregates in M3. The one read function (T7) exists so M4's paid routes have exactly one path to aggregate keys.
 
 - follow-up found by the reviewer (not in this task): the carousel arrows (`ios/Cupmark/Home/HomeCarouselView.swift` ~279-290) draw a fixed `Theme.textPrimary` while the button can be `.disabled(!isEnabled)`, so a disabled arrow does not dim (since #149). Fix it with the next change to the title screen.
+- **Moved (owner told 2026-12-02):** the bullet "If the barcode lookup returned a product that is not coffee, say so on the confirm screen" is not met here: the notice and its two actions are built (`LookupModel.looksLikeCoffee`, `OpenFoodFactsViews.swift`) but nothing sets the flag, because the contract's `OpenFoodFactsProduct` has no field for it and the app does not guess from the untrusted name. It is now task M2-T111. The orange-juice case itself is fixed by "Remove this bag" and "Choose a different bean".
+
+### M2-T111 Lookup: say when a scanned product is not coffee
+- status: todo
+- owner: contract-keeper first, then backend-engineer, then ios-engineer
+- depends: M2-T110
+- implements: the bullet moved out of M2-T110 (owner request 2026-12-02: a scanned package of orange juice must be recognised, not only removable). Stands alone: it changes the contract.
+- acceptance:
+  - Contract: `OpenFoodFactsProduct` (the barcode lookup answer) carries a server-decided flag that says whether the product looks like coffee (an enumerated value or a boolean, no free text; decided from Open Food Facts' category tags, never from the product name); `contracts/openapi.yaml` and the generated types change first (contract-keeper), version bumped.
+  - Backend: the rule that sets the flag from the category tags, with tests for coffee, tea, juice, a product with no category (unknown, not "not coffee") and a tag list with both; nothing about the user is stored.
+  - iOS: `LookupModel.looksLikeCoffee` is set from the answer; the confirm screen shows "This does not look like coffee" with "Don't add this bag" and "Add anyway", already built in M2-T110; unit tests for the model, a UI test that draws the notice for a fixture product.
+  - Mac: the local check and the `ios` job; the backend deploy to dev comes first (the app must not read a field the dev API does not send).
+
 ### M3-T1 ADR: nightly rebuild replaces the incremental aggregator
 - status: done
 - owner: planner (the lead writes it under ADR 0014; the owner already decided the four points below, so it is recorded, not re-decided)
@@ -2803,7 +2816,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
 ### M4-T44 iOS: the trial banner collapses to the hourglass chip
-- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
+- status: done (2026-12-02: Opus review approved; local Mac run on iOS 27.2: unit tests green, lighter UI suite 66 of 71 passed, the 5 failures are known-red tests of issue #275 that fail the same way on a clean main; follow-ups in issue #286)
 - owner: ios-engineer
 - depends: M4-T22
 - implements: owner request 2026-12-02 (device check of M4-T22: "can it reduce to the egg timer when clicked, as an animation?"); the owner agreed to the rules below. Batch with M2-T108, M2-T109 and M2-T110.
