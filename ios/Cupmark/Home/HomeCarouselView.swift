@@ -25,6 +25,19 @@ private struct BagTileButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+/// The motion of a page change of the shelf carousel (M2-T108), in one place so the Reduce Motion rule is tested.
+/// The row slides by whole pages while the tiles of the leaving page fade out and those of the arriving page fade in.
+/// With Reduce Motion there is no slide, only the short cross-fade.
+enum HomeCarouselMotion {
+    /// The slide of the row: calm (0.35 s, eased at both ends); none with Reduce Motion.
+    static func slide(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.35)
+    }
+
+    /// The cross-fade of the tiles, in every case: short enough to be done before the slide ends.
+    static let fade: Animation = .easeInOut(duration: 0.25)
+}
+
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -38,7 +51,8 @@ private struct BagTileButtonStyle: PrimitiveButtonStyle {
 ///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
 ///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
 ///   its own, so each can be reached without the arrows.
-/// - Reduce Motion: the arrows and the adjustable action change the page without animation.
+/// - A page change (M2-T108): the row slides 0.35 s and the tiles cross-fade (the leaving page out, the arriving page in);
+///   Reduce Motion: no slide, only the 0.25 s cross-fade (`HomeCarouselMotion`).
 /// - A change of order (M2-T87: a long press, Move up, Move down) slides the bags to their new
 ///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
 ///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
@@ -220,15 +234,21 @@ struct HomeCarouselView: View {
                 Group {
                     if onPage {
                         tile(item)
-                            .transition(.identity)
+                            .transition(.opacity)
                     } else {
                         // Keeps the tile's place in the row; no button, so there is nothing to touch, read or
                         // find (M2-T107: an accessibility-hidden button is still found by UI test queries).
                         Color.clear
                             .frame(width: layout.bagWidth, height: layout.bagHeight)
-                            .transition(.identity)
+                            .transition(.opacity)
                     }
                 }
+                    // The tiles of the page that leaves fade out while the row slides, and the tiles of the page that
+                    // arrives fade in (M2-T108). Before, the old tiles vanished at once (an identity transition) and
+                    // the shelf slid by empty, the new ones were there from the first frame. The fade also is the
+                    // whole change with Reduce Motion, where the row does not slide. Innermost, so it wins over the
+                    // slide's own animation below for what the tiles do.
+                    .animation(HomeCarouselMotion.fade, value: model.selectedIndex)
                     // A tile of another page is not built, invisible and takes no touch (M2-T107): with
                     // equal margins at both ends the neighbouring page's tile would otherwise show in
                     // the gap at the shelf's edge. The tile that comes onto the page fades in with the slide.
@@ -251,7 +271,7 @@ struct HomeCarouselView: View {
         .padding(.leading, layout.leadingMargin)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .offset(x: direction * CGFloat(model.selectedIndex) * step)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: model.selectedIndex)
+        .animation(HomeCarouselMotion.slide(reduceMotion: reduceMotion), value: model.selectedIndex)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .clipped()
         .contentShape(Rectangle())

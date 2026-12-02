@@ -1925,7 +1925,7 @@ Planning notes (planned 2026-11-25):
 
 
 ### M2-T108 iOS: the shelf page change animates
-- status: in-progress
+- status: needs-mac-verification (local Mac run green 2026-12-02; the ios job and the review are open)
 - owner: ios-engineer
 - depends: M2-T107
 - implements: owner request 2026-12-02 (device check of the M4-T22 build): "animate the shelf page change". Batch with M2-T109, M2-T110 and M4-T44 in one pull request (all iOS UI, different files).
@@ -1933,6 +1933,7 @@ Planning notes (planned 2026-11-25):
   - The change from one shelf page to the next animates (a short, calm transition; Reduce Motion gives a plain cross-fade or none). First find out what the owner means: the swipe between the carousel's pages, or the content switch when the page changes after a reorder or a filter. If the swipe already animates, name what is abrupt in the task note and animate that.
   - Tests: a UI test that the page change still lands on the right page (the animation must not break the existing reorder and paging tests); a unit test for the Reduce Motion path if there is logic.
   - Mac: the local check and the `ios` job.
+- note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. What the owner meant: the carousel does not swipe (M2-T85), so the page change is the arrows, the dots' adjustable action and the content switch after a reorder or a finish. The reorder already slid the tiles (0.3 s). What was abrupt was the paging itself: the row slid by 0.25 s, but the tiles of the leaving page were swapped for empty placeholders in the first frame (`.transition(.identity)`, M2-T107), so the shelf slid by empty, and the tiles of the arriving page were there at full opacity from the first frame. Now the leaving page fades out and the arriving page fades in while the row slides (0.35 s eased, fade 0.25 s), all in `HomeCarouselMotion`; with Reduce Motion there is no slide and only the 0.25 s cross-fade, so a page never swaps in one frame. The tiles of the off pages still leave the tree, so the M2-T107 rule (nothing of another page is there, hittable or read) holds once the fade is over. Not changed: a bag that is added, removed or finished (no page change) still appears and goes at once. Tests: `HomeScreenTests.testAPageChangeSlidesAndFadesAndReduceMotionOnlyFades` (the Reduce Motion rule), `HomeScreenUITests.testAnAnimatedPageChangeLandsOnTheRightPage` (animations ON, both directions land on the right page), and the 12 existing title-screen tests (animations off) still pass. The motion itself (how calm it looks) is for the owner's eye on a device.
 
 ### M2-T109 iOS: long explanation texts move behind an info icon
 - status: in-progress
