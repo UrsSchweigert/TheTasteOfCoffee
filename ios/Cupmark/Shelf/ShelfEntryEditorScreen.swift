@@ -129,7 +129,7 @@ struct ShelfEntryEditorScreen: View {
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
                 // The rows carry the bean's community numbers when the server gave them (M4-T23).
-                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, community: community.state, expansion: $averagesGroup)
+                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup, community: community.state)
             } else if model.hasBean {
                 // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
