@@ -2526,7 +2526,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Real products need App Store Connect (T30); until then only the local test configuration works. Mac: the `ios` job.
 
 ### M4-T22 iOS: paywall, trial banner and the subscription settings
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M4-T21
 - implements: ADR 0039 (trial, honest wording); docs/08 (paywall placement: contextual, never at onboarding, never in the logging flow)
