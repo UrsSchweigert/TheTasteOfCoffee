@@ -1925,7 +1925,7 @@ Planning notes (planned 2026-11-25):
 
 
 ### M2-T108 iOS: the shelf page change animates
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T107
 - implements: owner request 2026-12-02 (device check of the M4-T22 build): "animate the shelf page change". Batch with M2-T109, M2-T110 and M4-T44 in one pull request (all iOS UI, different files).
@@ -1935,7 +1935,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job.
 
 ### M2-T109 iOS: long explanation texts move behind an info icon
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T101
 - implements: owner request 2026-12-02. Batch with M2-T108, M2-T110 and M4-T44.
@@ -1947,7 +1947,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job.
 
 ### M2-T110 iOS: the add-bag screen, tidied (one swatch entry, one-line headers, sections collapsed, a wrong scan can be fixed)
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T101, M2-T104
 - implements: owner request 2026-12-02 (device check: "the add package flow is much better"). Batch with M2-T108, M2-T109 and M4-T44. Invariant 1 holds: there is NO rename, no typed text.
@@ -2800,7 +2800,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - **Per-user placement counts** need an opt-in and new privacy answers (ADR 0043); not planned.
 
 ### M4-T44 iOS: the trial banner collapses to the hourglass chip
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M4-T22
 - implements: owner request 2026-12-02 (device check of M4-T22: "can it reduce to the egg timer when clicked, as an animation?"); the owner agreed to the rules below. Batch with M2-T108, M2-T109 and M2-T110.
