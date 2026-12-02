@@ -102,3 +102,52 @@ struct InfoNote: View {
         .textCase(nil)
     }
 }
+
+/// The text and identifier of an `InfoButton` that sits at the trailing end of a section header (M2-T114): the one
+/// placement rule is that an explanation icon is inside what it explains, in the header of its section or in its row,
+/// never alone under a card. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
+struct InfoSpec {
+    let text: LocalizedStringKey
+    let identifier: String
+
+    init(_ text: LocalizedStringKey, identifier: String) {
+        self.text = text
+        self.identifier = identifier
+    }
+}
+
+/// The trailing view of a header: the info icon, or nothing. On the dark plate of a header the icon is drawn in the
+/// accent colour of the other header controls (the chevron of `CollapsibleSectionHeader`).
+struct HeaderInfoButton: View {
+    let spec: InfoSpec?
+
+    var body: some View {
+        if let spec {
+            InfoButton(spec.text, identifier: spec.identifier)
+        }
+    }
+}
+
+/// The info icon as the last row of a card, for a section with no header to carry it (M2-T114): inside the card it
+/// explains, on the leading edge, never under the card.
+struct InfoRow<Extra: View>: View {
+    let text: LocalizedStringKey
+    let identifier: String
+    @ViewBuilder var extra: () -> Extra
+
+    var body: some View {
+        HStack(spacing: 0) {
+            InfoButton(text, identifier: identifier)
+            extra()
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+extension InfoRow where Extra == EmptyView {
+    init(_ text: LocalizedStringKey, identifier: String) {
+        self.init(text: text, identifier: identifier) {
+            EmptyView()
+        }
+    }
+}

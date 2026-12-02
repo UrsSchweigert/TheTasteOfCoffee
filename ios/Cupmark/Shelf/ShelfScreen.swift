@@ -339,8 +339,9 @@ struct ShelfScreen: View {
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
-        // A bag that is marked finished or put back changes group at once, with no row animation (M2-T68).
-        .animation(nil, value: model.rows)
+        // A bag that is marked finished or put back changes group at once, with no row animation (M2-T68); a bag that
+        // is removed goes and the cards below move up (M2-T112).
+        .animatesRemovals(whenRemoved: model.removals.removedLast, value: model.rows)
         // M2-T64: takes the list's own first-section gap away (the scene starts right under the gear's
         // row); the gear's 44 pt row is reserved by the inset below, so nothing is ever under the gear.
         .contentMargins(.top, 0, for: .scrollContent)

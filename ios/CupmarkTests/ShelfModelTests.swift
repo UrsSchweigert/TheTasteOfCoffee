@@ -290,6 +290,26 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertNil(model.save())
     }
 
+    // MARK: - A removed bag animates (M2-T112)
+
+    func testTheListAnimatesARemovedBagAndNothingElse() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let model = ShelfModel(store: store)
+        model.reload()
+        XCTAssertFalse(model.removals.removedLast, "the first load is not a removal")
+        model.reload()
+        XCTAssertFalse(model.removals.removedLast, "a reload with nothing new does not animate")
+
+        let editor = try editor(.edit(entry.localID), store)
+        XCTAssertTrue(editor.delete())
+        model.reload()
+        XCTAssertTrue(model.removals.removedLast, "a removed bag animates the cards below moving up")
+        XCTAssertTrue(model.rows.isEmpty)
+        model.reload()
+        XCTAssertFalse(model.removals.removedLast)
+    }
+
     // MARK: - The list
 
     func testRowsShowTheBeanTheRoastDateDaysSinceRoastAndTheBrewCount() throws {

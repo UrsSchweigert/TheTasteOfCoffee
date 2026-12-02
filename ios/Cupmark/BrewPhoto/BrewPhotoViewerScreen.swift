@@ -59,7 +59,8 @@ struct BrewPhotoViewerScreen: View {
         .marbleScreen()
         .navigationTitle(model.content.map { content in Text(verbatim: content.title) } ?? Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
+        .alert(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 model.confirmDelete()
             } label: {
@@ -170,11 +171,7 @@ struct BrewPhotoViewerScreen: View {
             .accessibilityHint(Text(L10n.viewerLinkBrewHint))
             .accessibilityIdentifier("viewer-link-brew")
         } header: {
-            ThemeFormHeader(title: L10n.viewerLinksHeader)
-        } footer: {
-            if content.shelfEntryID == nil && content.recipeID == nil {
-                InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
-            }
+            ThemeFormHeader(title: L10n.viewerLinksHeader, info: InfoSpec(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer"))
         }
         .cardRow()
         if let shelfEntryID = content.shelfEntryID {
@@ -184,10 +181,6 @@ struct BrewPhotoViewerScreen: View {
                 }
                 .accessibilityHint(Text(L10n.viewerLinkBagHint))
                 .accessibilityIdentifier("viewer-link-bag")
-            } footer: {
-                if content.recipeID == nil {
-                    InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
-                }
             }
             .cardRow()
         }
@@ -198,8 +191,6 @@ struct BrewPhotoViewerScreen: View {
                 }
                 .accessibilityHint(Text(L10n.viewerLinkRecipeHint))
                 .accessibilityIdentifier("viewer-link-recipe")
-            } footer: {
-                InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
             }
             .cardRow()
         }

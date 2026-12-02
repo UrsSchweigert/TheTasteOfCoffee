@@ -53,6 +53,9 @@ struct BrewStartSection: View {
                 Text(L10n.recipeDeleteFailed)
                     .secondaryText()
             }
+            if model.lastBrew != nil || !model.recipes.isEmpty {
+                InfoRow(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer")
+            }
         } header: {
             Text(L10n.brewRepeatHeader)
                 .sectionNotePlate()
@@ -60,12 +63,11 @@ struct BrewStartSection: View {
             if model.lastBrew == nil && model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
                     .sectionNotePlate()
-            } else {
-                Text(L10n.brewRepeatFooter)
-                    .sectionNotePlate()
             }
         }
         .surfaceRow()
+        // A removed recipe goes and the rows below move up (M2-T112).
+        .animatesRemovals(of: model.inlineRecipes.map(\.id))
         .onAppear {
             model.reload()
         }
@@ -116,13 +118,10 @@ struct RecipeListScreen: View {
                         }
                     }
                 } header: {
-                    ThemeBeanFormHeader(title: L10n.recipeListOwnHeader)
+                    ThemeBeanFormHeader(title: L10n.recipeListOwnHeader, info: InfoSpec(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer"))
                 } footer: {
                     if model.deleteFailed {
                         Text(L10n.recipeDeleteFailed)
-                            .sectionNotePlate()
-                    } else {
-                        Text(L10n.brewRepeatFooter)
                             .sectionNotePlate()
                     }
                 }
@@ -133,6 +132,7 @@ struct RecipeListScreen: View {
             }
         }
         .listSectionSpacing(.compact)
+        .animatesRemovals(of: model.recipes.map(\.id))
         .marbleScreen()
         .navigationTitle(Text(L10n.recipeListTitle))
         .navigationBarTitleDisplayMode(.inline)

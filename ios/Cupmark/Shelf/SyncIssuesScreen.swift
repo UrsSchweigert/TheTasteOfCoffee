@@ -58,15 +58,16 @@ struct SyncIssuesScreen: View {
             }
         }
         .listSectionSpacing(.compact)
+        .animatesRemovals(of: model.rows.map(\.id))
         .marbleScreen()
         .navigationTitle(Text(L10n.syncIssuesTitle))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
+        .alert(
             L10n.syncIssuesDiscardConfirmTitle,
             isPresented: isConfirmingDiscard,
-            titleVisibility: .visible,
             presenting: pendingDiscard
         ) { item in
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 if model.discard(item) {
                     sync?.requestPull()

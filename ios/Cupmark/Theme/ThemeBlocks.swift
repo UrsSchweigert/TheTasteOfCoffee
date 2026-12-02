@@ -296,9 +296,13 @@ struct ThemePillLabel: View {
 /// The system would draw a header in capitals; this one keeps the words as they are.
 struct ThemeFormHeader: View {
     let title: LocalizedStringKey
+    /// An explanation behind an icon at the header's trailing end (M2-T114).
+    var info: InfoSpec?
 
     var body: some View {
-        ThemeSectionHeader(title: title)
+        ThemeSectionHeader(title: title) {
+            HeaderInfoButton(spec: info)
+        }
             .textCase(nil)
             .padding(.vertical, 4)
     }
@@ -426,8 +430,10 @@ struct ThemeBeanFormHeader: View {
     /// A picture of `Theme.Art`: amber (the bean, the statistics glyph, M2-T79b) or cream (the gallery
     /// glyph, M2-T79c). Each is one flat colour, and the contrast check measured both on the espresso disc.
     var icon: String = Theme.Art.iconBeanAmber
-    /// One line at the usual text sizes (M2-T110): the title shrinks before it would wrap.
-    var singleLine = false
+    /// One line at the usual text sizes (M2-T110, every header since M2-T114): the title shrinks before it would wrap.
+    var singleLine = true
+    /// An explanation behind an icon at the header's trailing end (M2-T114).
+    var info: InfoSpec?
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
@@ -443,6 +449,7 @@ struct ThemeBeanFormHeader: View {
                 .padding(ThemeBlockMetrics.headerGlyphPadding)
                 .background(Theme.espresso, in: Circle())
                 .accessibilityHidden(true)
+            HeaderInfoButton(spec: info)
         }
         .textCase(nil)
         .padding(.vertical, 4)

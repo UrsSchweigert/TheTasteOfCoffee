@@ -6,6 +6,11 @@ import SwiftUI
 struct SectionCollapse: Equatable {
     private(set) var isExpanded = false
 
+    /// A group that is open when the screen is made (the characteristics of the description form, M2-T114).
+    init(isExpanded: Bool = false) {
+        self.isExpanded = isExpanded
+    }
+
     mutating func toggle() {
         isExpanded.toggle()
     }

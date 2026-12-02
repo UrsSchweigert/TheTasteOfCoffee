@@ -266,6 +266,8 @@ struct HomeCarouselView: View {
         // The bags slide to their new places when only their order changed (M2-T87: a long press or
         // Move up and down). Placed before the page offset, so it never animates the paging.
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.reorderCount)
+        // A bag that is removed or finished goes and its neighbours close the gap (M2-T112).
+        .animatesRemovals(of: model.items)
         // Pinned to the top of the scene (`HomeSceneLayout.tilesTop`, 0), so no bag sinks behind the
         // front lip of the shelf.
         .padding(.leading, layout.leadingMargin)

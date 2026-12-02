@@ -77,22 +77,25 @@ final class BrewPhotoBackupUITests: XCTestCase {
 
         XCTAssertEqual(toggle.label, "Include brew photos in the device backup")
         XCTAssertEqual(toggle.value as? String, "0", "the default is off")
-        let offFooter = app.staticTexts["Brew photos stay on this phone only. If the phone is replaced, they are not restored from a backup."]
-        // M2-T79b put a badge row above the list, so the switch is now hittable at the bottom edge and
-        // the footer under it is not built yet: scroll to the footer itself (same assertion below).
-        if !offFooter.exists {
-            _ = UITestKit.scrollUntilHittable(offFooter, in: app)
+        // The footer is behind the info icon in the header (M2-T109, M2-T114): the icon opens it.
+        func explanation() -> String {
+            let icon = UITestKit.element("info-settings-photo-backup-footer", in: app)
+            if !icon.isHittable {
+                _ = UITestKit.scrollUntilHittable(icon, in: app)
+            }
+            icon.tap()
+            let text = UITestKit.element("info-settings-photo-backup-footer-text", in: app)
+            XCTAssertTrue(text.waitForExistence(timeout: 5), "the icon did not open the explanation")
+            let label = text.label
+            UITestKit.element("info-settings-photo-backup-footer-close", in: app).tap()
+            return label
         }
-        XCTAssertTrue(offFooter.waitForExistence(timeout: 5), "the footer explains the off state")
+        XCTAssertEqual(explanation(), "Brew photos stay on this phone only. If the phone is replaced, they are not restored from a backup.", "the footer explains the off state")
 
         flip(toggle, to: "1", in: app)
-        let onFooter = app.staticTexts["Brew photos are part of this phone's backup with Apple, in iCloud or on a computer."]
-        if !onFooter.waitForExistence(timeout: 5) {
-            attachDiagnostics(app, "missing: the footer of the on state")
-            XCTFail("the footer does not explain the on state")
-        }
+        XCTAssertEqual(explanation(), "Brew photos are part of this phone's backup with Apple, in iCloud or on a computer.", "the footer explains the on state")
 
         flip(toggle, to: "0", in: app)
-        XCTAssertTrue(offFooter.waitForExistence(timeout: 5), "the footer explains the off state again")
+        XCTAssertTrue(explanation().hasPrefix("Brew photos stay on this phone only"), "the footer explains the off state again")
     }
 }

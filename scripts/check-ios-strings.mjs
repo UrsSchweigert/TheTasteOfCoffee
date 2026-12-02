@@ -21,9 +21,8 @@
 //
 // - an explanation longer than two small lines sits behind the info icon (M2-T109):
 //   a catalog key that is a footer or a note (its last part starts with `footer` or is `note`) and is longer than
-//   EXPLANATION_LIMIT (110 characters in English, 130 in German) may only be used through `InfoNote(` or
-//   `InfoButton(`, or be one of the texts that must stay visible (STAYS_VISIBLE: the consent text and the paywall
-//   terms). See checkExplanations.
+//   more than two lines on the smallest phone (SMALLEST_PHONE, CHARS_PER_LINE) may only be used through `InfoNote(`,
+//   `InfoRow(` or `InfoButton(`, or be one of the texts that must stay visible (STAYS_VISIBLE: the paywall terms). See checkExplanations.
 //
 // Needs Node 22 and `npm ci` in contracts/ (for the language list).
 // Usage: node scripts/check-ios-strings.mjs
@@ -106,14 +105,42 @@ export function keysInL10n(source) {
   return keys;
 }
 
-/** The longest explanation shown as plain text: two small lines. German runs about a fifth longer. */
-export const EXPLANATION_LIMIT = { en: 110, de: 130 };
+/**
+ * The rule counts LINES on the smallest supported phone, not characters (M2-T114). The iPhone SE class is 375 points
+ * wide; a footer sits inside the list's 16-point margins and the row's 16-point insets, so 375 - 64 = 311 points of
+ * footnote text (13 pt, an average glyph of about 6.5 pt in English and German) = 47 characters a line. An
+ * explanation that takes more than two lines at the default text size goes behind the info icon, in both languages.
+ */
+export const SMALLEST_PHONE = { width: 375, margins: 64, glyph: 6.5 };
+export const CHARS_PER_LINE = Math.floor((SMALLEST_PHONE.width - SMALLEST_PHONE.margins) / SMALLEST_PHONE.glyph);
+export const MAX_EXPLANATION_LINES = 2;
+
+/** How many lines `text` takes when wrapped greedily at word boundaries (a word wider than a line is broken). */
+export function wrappedLines(text, perLine = CHARS_PER_LINE) {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    let rest = word.length;
+    if (used > 0 && used + 1 + rest <= perLine) {
+      used += 1 + rest;
+      continue;
+    }
+    if (used > 0) lines += 1;
+    while (rest > perLine) {
+      lines += 1;
+      rest -= perLine;
+    }
+    used = rest;
+  }
+  return lines;
+}
 
 /**
  * Footers and notes that the law or the store requires on the screen, so they never move behind the info icon:
- * the consent text (GDPR, ADR 0017) and the paywall's renewal and cancellation terms (App Store 3.1.2).
+ * the paywall's renewal and cancellation terms (App Store 3.1.2). The consent text is behind the icon in Settings
+ * since M2-T114 (one summary sentence beside the toggle); the onboarding consent screen shows it in full (not a footer key).
  */
-export const STAYS_VISIBLE = new Set(['settings.consent.footer', 'paywall.terms']);
+export const STAYS_VISIBLE = new Set(['paywall.terms']);
 
 /** The L10n member of each plain key: `static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }`. */
 export function l10nNames(source) {
@@ -126,7 +153,7 @@ export function l10nNames(source) {
  * Problems with explanation texts: a footer or note key longer than the limit must be used only through the info
  * component. `sources` are the Swift files other than L10n.swift as `{ file, text }`.
  */
-export function checkExplanations(catalog, l10nSource, sources, limit = EXPLANATION_LIMIT) {
+export function checkExplanations(catalog, l10nSource, sources, perLine = CHARS_PER_LINE) {
   const problems = [];
   const names = l10nNames(l10nSource);
   for (const [key, entry] of Object.entries(catalog?.strings ?? {})) {
@@ -134,15 +161,47 @@ export function checkExplanations(catalog, l10nSource, sources, limit = EXPLANAT
     if (!(last.startsWith('footer') || last === 'note') || STAYS_VISIBLE.has(key)) continue;
     const en = entry?.localizations?.en?.stringUnit?.value ?? '';
     const de = entry?.localizations?.de?.stringUnit?.value ?? '';
-    if (en.length <= limit.en && de.length <= limit.de) continue;
+    if (wrappedLines(en, perLine) <= MAX_EXPLANATION_LINES && wrappedLines(de, perLine) <= MAX_EXPLANATION_LINES) continue;
     const name = names.get(key);
     if (name === undefined) continue;
     for (const { file, text } of sources) {
       text.split('\n').forEach((line, index) => {
-        if (new RegExp(`L10n\\.${name}\\b`).test(line) && !/Info(?:Note|Button)\(/.test(line)) {
-          problems.push(`${file}:${index + 1}: ${key} is longer than ${limit.en} (en) or ${limit.de} (de) characters; show it through InfoNote or InfoButton, or shorten it`);
+        if (new RegExp(`L10n\\.${name}\\b`).test(line) && !/Info(?:Note|Row|Button|Spec)\(/.test(line)) {
+          problems.push(`${file}:${index + 1}: ${key} takes more than ${MAX_EXPLANATION_LINES} lines (${wrappedLines(en, perLine)} en, ${wrappedLines(de, perLine)} de) on the smallest phone; show it through InfoNote or InfoButton, or shorten it`);
         }
       });
+    }
+  }
+  return problems;
+}
+
+
+/**
+ * The longest header title that fits one line on the smallest phone at the default text size (M2-T114). A section
+ * header (`ThemeSectionHeader`, title2 rounded, about 11.5 pt a character) has 375 - 64 = 311 points; the bean icon
+ * (40 pt with its gap) and the info icon (44 pt with its gap) take 84 of them, and the title may shrink to 70 %:
+ * (311 - 84) / 0.7 / 11.5 = 28 characters; 24 leaves room for the rule and the rounding of the estimate.
+ */
+export const HEADER_MAX_CHARS = 24;
+
+/**
+ * Problems with header titles: every `L10n.<name>` given as the title of a section header, a collapsible group or a
+ * form header, in English and German, may be at most `max` characters. `sources` are as for checkExplanations.
+ */
+export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHARS) {
+  const problems = [];
+  const names = new Map([...l10nNames(l10nSource)].map(([key, name]) => [name, key]));
+  const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
+  const seen = new Set();
+  for (const { file, text } of sources) {
+    for (const match of text.matchAll(pattern)) {
+      const key = names.get(match[1]);
+      if (key === undefined || seen.has(key)) continue;
+      seen.add(key);
+      for (const lang of ['en', 'de']) {
+        const value = catalog?.strings?.[key]?.localizations?.[lang]?.stringUnit?.value ?? '';
+        if (value.length > max) problems.push(`${file}: header ${key} (${lang}) is ${value.length} characters, over ${max}: it would wrap to two lines on the smallest phone; shorten it`);
+      }
     }
   }
   return problems;
@@ -395,6 +454,7 @@ function main() {
     .filter((file) => file !== KEYS_FILE)
     .map((file) => ({ file: relative(root, file), text: readFileSync(file, 'utf8') }));
   problems.push(...checkExplanations(catalog, readFileSync(KEYS_FILE, 'utf8'), sources));
+  problems.push(...checkHeaders(catalog, readFileSync(KEYS_FILE, 'utf8'), sources));
   if (problems.length > 0) {
     console.error('check-ios-strings: FAILED');
     for (const p of problems) console.error(`  - ${p}`);

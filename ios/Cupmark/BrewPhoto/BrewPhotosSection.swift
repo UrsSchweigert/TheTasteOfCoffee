@@ -41,6 +41,8 @@ struct BrewPhotosSection: View {
                     .sectionNotePlate()
             }
             .surfaceRow()
+            // A deleted photo goes and the rows below move up (M2-T112).
+            .animatesRemovals(of: model.items.map(\.id))
         }
     }
 
@@ -248,7 +250,8 @@ private struct BrewPhotoPresentations: ViewModifier {
                 )
                 .ignoresSafeArea()
             }
-            .confirmationDialog(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {
+            .alert(L10n.brewPhotosDeleteTitle, isPresented: $model.isConfirmingDelete) {
+                Button(L10n.commonCancel, role: .cancel) {}
                 Button(role: .destructive) {
                     model.confirmDelete()
                 } label: {

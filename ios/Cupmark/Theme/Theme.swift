@@ -379,7 +379,7 @@ extension View {
 /// a trailing view (the bean icon, or the gallery link), on an espresso plate over the marble. The
 /// title is the heading for VoiceOver; the rule is decorative. At accessibility text sizes the
 /// trailing view moves under the title and the rule is left out. The title is one line at normal
-/// text sizes when `singleLine` is set (opt-in, M2-T86; the other headers wrap to two lines): it shrinks to 70 % before it would wrap, and the rule gives way first; at
+/// text sizes (`singleLine`, the default since M2-T114 for every header; M2-T86 had it opt-in): it shrinks to 70 % before it would wrap, and the rule gives way first; at
 /// accessibility sizes it may take two lines. `titleStyle` is `.title2` unless a header asks for less (M2-T88: the three title-screen headers are all `.title3`).
 struct ThemeSectionHeader<Trailing: View>: View {
     let title: LocalizedStringKey
@@ -388,7 +388,7 @@ struct ThemeSectionHeader<Trailing: View>: View {
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = false, @ViewBuilder trailing: () -> Trailing) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.titleStyle = titleStyle
         self.singleLine = singleLine
@@ -429,7 +429,7 @@ struct ThemeSectionHeader<Trailing: View>: View {
 }
 
 extension ThemeSectionHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = false) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true) {
         self.init(title: title, titleStyle: titleStyle, singleLine: singleLine) {
             EmptyView()
         }

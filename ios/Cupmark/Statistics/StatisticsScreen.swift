@@ -164,7 +164,12 @@ struct StatisticsScreen: View {
     /// rated brews, labelled from the vocabulary. It filters every section below.
     private func methodPickerSection() -> some View {
         Section {
-            Picker(selection: Binding(get: { model.choice }, set: { choice in model.select(choice) })) {
+            MenuPickerRow(
+                title: L10n.statisticsMethodPicker,
+                valueText: methodChoiceText(model.choice),
+                identifier: "statistics-method-picker",
+                selection: Binding(get: { model.choice }, set: { choice in model.select(choice) })
+            ) {
                 Text(L10n.statisticsMethodAll)
                     .tag(StatisticsMethodChoice.all)
                 ForEach(model.availableMethods, id: \.self) { method in
@@ -172,14 +177,16 @@ struct StatisticsScreen: View {
                         .tag(StatisticsMethodChoice.method(method))
                         .accessibilityIdentifier("statistics-method-option")
                 }
-            } label: {
-                Text(L10n.statisticsMethodPicker)
             }
-            .pickerStyle(.menu)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("statistics-method-picker")
         }
         .cardRow()
+    }
+
+    private func methodChoiceText(_ choice: StatisticsMethodChoice) -> Text {
+        if let method = choice.method {
+            return Text(verbatim: label(method))
+        }
+        return Text(L10n.statisticsMethodAll)
     }
 
     private func flavourNotesSection(_ statistics: PersonalStatistics) -> some View {

@@ -221,4 +221,42 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the switch hides the section")
     }
+
+    /// The whole row of a radius picker opens its menu (M2-T113): a tap on the row's label, far from the value at the
+    /// trailing end, and a tap 20 points above the centre, both pick a different radius. The row is a `Menu`.
+    @MainActor
+    func testAWholeRowOfARadiusPickerOpensItsMenu() throws {
+        let app = launch("places")
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30))
+        let gear = app.buttons["shelf-settings"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(gear, in: app))
+        gear.tap()
+        XCTAssertTrue(app.switches["settings-nearby-toggle"].waitForExistence(timeout: 15), "Settings did not open")
+
+        for identifier in ["settings-nearby-roaster-radius", "settings-nearby-coffee-shop-radius"] {
+            let picker = UITestKit.element(identifier, in: app)
+            XCTAssertTrue(UITestKit.scrollToMiddle(picker, in: app, band: 0.2...0.7), "\(identifier) is not in reach")
+            XCTAssertGreaterThanOrEqual(picker.frame.height, Self.minimumTarget, "\(identifier) is at least 44 points high")
+            XCTAssertGreaterThan(picker.frame.width, 300, "\(identifier) is the whole row, not the value alone")
+
+            let kilometres = NSPredicate(format: "label CONTAINS %@", " km")
+            for (name, point) in [
+                ("the row label", picker.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))),
+                ("20 points above the centre", picker.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -20))),
+            ] {
+                let before = picker.value as? String
+                point.tap()
+                let options = app.buttons.matching(kilometres)
+                XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5), "\(identifier): a tap on \(name) did not open the menu")
+                // Pick an option that is not the current one, so the change shows that the menu worked.
+                guard let other = options.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.label != before }) else {
+                    XCTFail("\(identifier): the menu has no other radius")
+                    return
+                }
+                other.tap()
+                let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before ?? ""), object: picker)
+                XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 5), .completed, "\(identifier): picking after a tap on \(name) did not change the radius")
+            }
+        }
+    }
 }

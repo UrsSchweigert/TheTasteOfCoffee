@@ -35,7 +35,9 @@ final class NoteEditorUITests: XCTestCase {
     @MainActor
     private func reach(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let target = element(identifier, in: app)
-        _ = target.waitForExistence(timeout: 30)
+        // The screen is up when its toolbar is: the form is lazy and builds the row only near the window, so waiting
+        // for the row itself (below the sliders) timed out for a row that scrolling would have brought (M2-T113).
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "the rating screen did not appear")
         XCTAssertTrue(UITestKit.scrollUntilHittable(target, in: app, attempts: 25), "\(identifier) is not on screen after scrolling")
         return target
     }
@@ -107,12 +109,12 @@ final class NoteEditorUITests: XCTestCase {
             app.buttons["note-editor-keyboard-done"].tap()
         }
         app.buttons["note-editor-delete"].tap()
-        guard let cancel = UITestKit.confirmationButton("Cancel", in: app) else {
+        guard UITestKit.confirmationButton("Cancel", in: app) != nil else {
             XCTFail("deleting asks for a confirmation")
             return
         }
         // The dialog's own Cancel button, not the editor's (`note-editor-cancel`).
-        cancel.tap()
+        XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
         XCTAssertTrue(app.buttons["note-editor-cancel"].waitForExistence(timeout: 10), "the editor is still open")
         app.buttons["note-editor-cancel"].tap()
         assertValue(reach("note-row", in: app), "Keep me")

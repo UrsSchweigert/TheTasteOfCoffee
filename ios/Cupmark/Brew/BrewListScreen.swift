@@ -107,8 +107,10 @@ struct BrewListScreen: View {
             }
         }
         .listSectionSpacing(.compact)
+        // A deleted brew goes and the cards below move up (M2-T112).
+        .animatesRemovals(of: model.rows.map(\.id))
         .marbleScreen()
-        .confirmationDialog(
+        .alert(
             L10n.brewListDeleteConfirmTitle,
             isPresented: Binding(
                 get: { brewToDelete != nil },
@@ -118,9 +120,9 @@ struct BrewListScreen: View {
                     }
                 }
             ),
-            titleVisibility: .visible,
             presenting: brewToDelete
         ) { brewID in
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 model.delete(brewID)
             } label: {

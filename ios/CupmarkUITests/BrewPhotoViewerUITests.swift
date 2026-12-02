@@ -108,11 +108,23 @@ final class BrewPhotoViewerUITests: XCTestCase {
         UITestKit.dialogButton(title, in: app)
     }
 
+    /// Any row of the viewer (M2-T113): the list is lazy, so the photo row is not always built.
+    @MainActor
+    private func viewerMarker(_ app: XCUIApplication) -> XCUIElement {
+        let markers = [
+            "gallery-viewer-photo", "viewer-detail-method", "viewer-detail-dose", "viewer-detail-ratio", "viewer-detail-grind",
+            "viewer-detail-score", "viewer-link-brew", "viewer-link-bag", "viewer-link-recipe", "viewer-delete",
+        ]
+        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", markers)).firstMatch
+    }
+
     /// Goes back with the navigation bar's Back button until the viewer is shown again (each link
     /// pushes one screen; the brew sheet of "Brew from This Recipe" is closed before, not by Back).
     @MainActor
     private func backToViewer(_ app: XCUIApplication, from what: String) {
-        let photo = element("gallery-viewer-photo", in: app)
+        // Any row of the viewer is the marker, not the photo row alone: the list is lazy and the photo is not built
+        // while it is scrolled to the links, which made the helper go Back twice too often (M2-T113).
+        let photo = viewerMarker(app)
         for _ in 0..<4 where !photo.exists {
             let back = app.navigationBars.buttons.firstMatch
             guard back.waitForExistence(timeout: 5) else {
@@ -210,12 +222,12 @@ final class BrewPhotoViewerUITests: XCTestCase {
             // Asking deletes nothing; Cancel keeps the photo.
             let confirm = dialogButton("Delete Photo", in: app)
             requireExists(confirm, "step 5: the confirmation", in: app, timeout: 5)
-            XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "step 5: asking deleted the photo")
+            XCTAssertTrue(viewerMarker(app).exists, "step 5: asking closed the viewer")
             let cancel = dialogButton("Cancel", in: app)
             requireExists(cancel, "step 5: Cancel", in: app, timeout: 5)
             cancel.tap()
             waitUntilGone(confirm)
-            XCTAssertTrue(element("gallery-viewer-photo", in: app).exists, "step 5: Cancel deleted the photo")
+            XCTAssertTrue(viewerMarker(app).exists, "step 5: Cancel closed the viewer")
 
             // Confirm: the viewer closes, the gallery shows one photo fewer.
             XCTAssertTrue(scrollToMiddle(delete, in: app), "step 5: the delete button is not in view the second time")
@@ -224,7 +236,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
             requireExists(again, "step 5: the confirmation the second time", in: app, timeout: 5)
             again.tap()
             waitUntilGone(again)
-            waitUntilGone(element("gallery-viewer-photo", in: app))
+            waitUntilGone(viewerMarker(app))
 
             let count = element("gallery-count", in: app)
             requireExists(count, "step 5: the gallery after the delete", in: app)

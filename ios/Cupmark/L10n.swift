@@ -449,6 +449,8 @@ enum L10n {
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
     static var settingsConsentHint: LocalizedStringKey { "settings.consent.hint" }
     static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }
+    /// One sentence beside the consent switch in Settings; the full text above is behind the icon (M2-T114).
+    static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     // Brew photos in the device backup (M2-T45).
     static var settingsPhotosHeader: LocalizedStringKey { "settings.photos.header" }
@@ -705,6 +707,8 @@ enum L10n {
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }
+    /// The Cancel button of every confirmation of a deletion or another irreversible step (M2-T113).
+    static var commonCancel: LocalizedStringKey { "common.cancel" }
     static var noteClose: LocalizedStringKey { "note.close" }
     static var noteSave: LocalizedStringKey { "note.save" }
     static var noteKeyboardDone: LocalizedStringKey { "note.keyboard_done" }

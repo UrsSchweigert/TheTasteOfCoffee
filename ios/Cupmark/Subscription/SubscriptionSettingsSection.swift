@@ -112,9 +112,7 @@ struct SubscriptionSettingsSection: View {
                     .accessibilityIdentifier("settings-subscription-result")
             }
         } header: {
-            ThemeFormHeader(title: L10n.settingsSubscriptionHeader)
-        } footer: {
-            InfoNote(L10n.settingsSubscriptionFooter, identifier: "info-settings-subscription-footer")
+            ThemeFormHeader(title: L10n.settingsSubscriptionHeader, info: InfoSpec(L10n.settingsSubscriptionFooter, identifier: "info-settings-subscription-footer"))
         }
         .cardRow()
     }

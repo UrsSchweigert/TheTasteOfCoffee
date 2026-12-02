@@ -1016,7 +1016,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf der Packung (optional)"
+            "value" : "Packung (optional)"
           }
         },
         "en" : {
@@ -3057,6 +3057,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Overall %1$@, rated brews %2$@"
+          }
+        }
+      }
+    },
+    "common.cancel" : {
+      "comment" : "The Cancel button of every confirmation of a deletion or another step that cannot be undone (M2-T113).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
           }
         }
       }
@@ -6805,6 +6823,24 @@
         }
       }
     },
+    "settings.consent.summary" : {
+      "comment" : "One summary sentence beside the anonymous-sharing switch in Settings (M2-T114, owner decision 2026-12-02); the full consent text is behind the info icon in the same row and on the onboarding screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zählt deine Bewertungen anonym in den Community-Werten mit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts your ratings anonymously in community figures."
+          }
+        }
+      }
+    },
     "settings.consent.toggle" : {
       "comment" : "Switch in Settings for contributing to community aggregates (opt-in).",
       "extractionState" : "manual",
@@ -8918,13 +8954,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Am häufigsten gewählte Aromen"
+            "value" : "Häufigste Aromen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Most-Picked Flavour Notes"
+            "value" : "Top Flavour Notes"
           }
         }
       }

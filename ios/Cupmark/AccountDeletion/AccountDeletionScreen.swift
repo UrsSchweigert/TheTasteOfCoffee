@@ -71,7 +71,8 @@ struct AccountDeletionScreen: View {
         .navigationTitle(Text(L10n.accountDeletionTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("account-deletion")
-        .confirmationDialog(L10n.accountDeletionConfirmTitle, isPresented: $isConfirming, titleVisibility: .visible) {
+        .alert(L10n.accountDeletionConfirmTitle, isPresented: $isConfirming) {
+            Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
                 model.start()
             } label: {

@@ -75,14 +75,11 @@ struct CoffeeAveragesSection: View {
                     CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
                 communityLine
-            }
-        } footer: {
-            if !averages.isEmpty, shown.ratedBrews == 1 {
-                Text(L10n.coffeeAveragesFooterSingle)
-                    .sectionNotePlate()
-            } else if !averages.isEmpty {
-                Text(L10n.coffeeAveragesFooterMany)
-                    .sectionNotePlate()
+                if !averages.isEmpty, shown.ratedBrews == 1 {
+                    InfoRow(L10n.coffeeAveragesFooterSingle, identifier: "info-coffee-averages-footer")
+                } else if !averages.isEmpty {
+                    InfoRow(L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer")
+                }
             }
         }
     }

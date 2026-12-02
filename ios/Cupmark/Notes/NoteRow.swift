@@ -58,6 +58,8 @@ struct NoteRowCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 4)
+        // A deleted note goes and what is below moves up (M2-T112).
+        .animatesRemovals(of: model.text == nil ? [String]() : ["note"])
         .task {
             await model.reload(using: provider)
         }

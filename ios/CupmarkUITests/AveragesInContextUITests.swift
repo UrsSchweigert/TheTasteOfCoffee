@@ -204,9 +204,14 @@ final class AveragesInContextUITests: XCTestCase {
         // The trailing swipe shows a destructive Delete Brew; a tap that does not land is retried.
         func swipeToDelete() -> Bool {
             // The swipe action is a plain tinted button (no destructive role); found by its
-            // label, as identifiers do not survive on swipe actions.
-            let delete = app.buttons.matching(NSPredicate(format: "label == %@", "Delete Brew")).firstMatch
+            // label, and by its identifier too: the confirm button of the dialog is also labelled "Delete Brew"
+            // (`brew-list-delete-confirm`), and a retry must never tap that one (M2-T113).
+            let delete = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Delete Brew", "brew-list-delete")).firstMatch
             for attempt in 0..<4 {
+                // A confirmation that is already open means the tap landed: do not swipe or tap again.
+                if UITestKit.isConfirmationOpen(in: app) {
+                    return true
+                }
                 let row = list.element(boundBy: 0)
                 if !delete.exists {
                     if attempt % 2 == 0 {
@@ -233,11 +238,12 @@ final class AveragesInContextUITests: XCTestCase {
         // Asking deletes nothing; Cancel keeps the brew.
         XCTAssertTrue(swipeToDelete(), "the swipe did not show Delete Brew and the confirmation")
         XCTAssertEqual(list.count, 4, "asking removed a brew")
-        guard let cancel = confirmationButton("Cancel", in: app) else {
+        guard confirmationButton("Cancel", in: app) != nil else {
             XCTFail("the confirmation did not appear")
             return
         }
-        cancel.tap()
+        // The Cancel button; the popover's dismiss region if a build has none (M2-T113).
+        XCTAssertTrue(UITestKit.cancelConfirmation(in: app), "no Cancel button and no popover to dismiss")
         XCTAssertTrue(waitForRows(list, count: 4, timeout: 5), "Cancel removed a brew")
         waitUntilGone(confirmationCancel(in: app))
         XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation did not close")
@@ -248,11 +254,19 @@ final class AveragesInContextUITests: XCTestCase {
             XCTFail("the confirmation did not appear the second time")
             return
         }
+        // The rule of M2-T112: the removed brew goes and the one below takes its place (same label, now at the
+        // removed row's top), not a redrawn list. The slide itself is off in UI tests (animations are disabled).
+        let removedTop = list.element(boundBy: 0).frame.minY
+        let belowLabel = list.element(boundBy: 1).label
+        let belowTop = list.element(boundBy: 1).frame.minY
+        XCTAssertGreaterThan(belowTop, removedTop, "the second row is below the first")
         confirm.tap()
         if !waitForRows(list, count: 3) {
             attachDiagnostics(app, "the list after confirming")
         }
         XCTAssertEqual(list.count, 3, "the brew was not removed")
+        XCTAssertEqual(list.element(boundBy: 0).label, belowLabel, "the brew below took the removed brew's place")
+        XCTAssertEqual(list.element(boundBy: 0).frame.minY, removedTop, accuracy: 2, "the brew below moved up to where the removed one was")
         XCTAssertFalse(confirmationCancel(in: app).exists, "the confirmation stayed open")
     }
 }
