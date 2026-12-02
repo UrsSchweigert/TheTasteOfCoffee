@@ -37,8 +37,7 @@ struct ExportScreen: View {
                 // The navigation title says it; VoiceOver does not read it twice (M2-T81).
                 .accessibilityHidden(true)
             } footer: {
-                Text(L10n.exportFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.exportFooter, identifier: "info-export-footer")
             }
             .cardRow()
             switch model.state {

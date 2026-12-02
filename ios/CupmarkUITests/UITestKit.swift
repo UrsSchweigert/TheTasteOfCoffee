@@ -53,6 +53,25 @@ enum UITestKit {
         return isOpen
     }
 
+    /// Opens one group of the bag screens (M2-T110: the groups of the confirm screen, the bag screen and the bean entry
+    /// start closed): `name` is the group's identifier without `-header`, for example `form-dates`. Scrolls to the
+    /// header, taps it when its value says "Collapsed" (already open: nothing is tapped) and returns whether the group
+    /// is open afterwards. The rows of a closed group are not built, so a test expands before it looks for them.
+    @MainActor
+    @discardableResult
+    static func expandFormSection(_ name: String, in app: XCUIApplication, attempts: Int = 25) -> Bool {
+        let header = app.buttons["\(name)-header"]
+        // Not under the bar at the bottom of the confirm screen: its Save and "Not My Coffee" cover the lower fifth.
+        guard scrollToMiddle(header, in: app, band: 0.12...0.7, attempts: attempts) else {
+            return false
+        }
+        if (header.value as? String) == "Collapsed" {
+            header.tap()
+        }
+        let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Expanded"), object: header)
+        return XCTWaiter().wait(for: [open], timeout: 10) == .completed
+    }
+
     /// "Your bags" on the title screen, open (the bag cards `shelf-entry-row` are built only then).
     @MainActor
     @discardableResult

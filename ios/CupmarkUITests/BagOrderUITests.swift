@@ -86,6 +86,8 @@ final class BagOrderUITests: XCTestCase {
         let button = UITestKit.element(identifier, in: app)
         // The top of the bag screen first: the section is further down in a lazy list.
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "the bag screen did not open")
+        // The order group starts closed (M2-T110).
+        XCTAssertTrue(UITestKit.expandFormSection("form-order", in: app), "the order group did not open")
         if !UITestKit.scrollUntilHittable(button, in: app) {
             attachDiagnostics(app, "missing: \(identifier)")
         }

@@ -133,6 +133,36 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(try queue(store), ["update shelf_entry"])
     }
 
+    // MARK: - A wrong scan can be removed or swapped (M2-T110)
+
+    func testABagWithoutBrewsOffersBothWaysOutAndABagWithBrewsOffersNeither() throws {
+        let store = try AccountStore.inMemory()
+        let free = try StoreFixtures.syncedShelfEntry(in: store)
+        let freeModel = try editor(.edit(free.localID), store)
+        XCTAssertTrue(freeModel.canChangeBean, "Choose a different bean")
+        XCTAssertTrue(freeModel.canDelete, "Remove this bag")
+        XCTAssertNil(freeModel.lockReason)
+
+        try addBrew(to: free, in: store)
+        let lockedModel = try editor(.edit(free.localID), store)
+        XCTAssertFalse(lockedModel.canChangeBean)
+        XCTAssertFalse(lockedModel.canDelete)
+        XCTAssertEqual(lockedModel.lockReason, .hasBrews, "the screen explains why")
+    }
+
+    func testTheBagAReplacementReplacesIsRemovedOnlyWithoutBrews() throws {
+        let store = try AccountStore.inMemory()
+        let wrong = try StoreFixtures.syncedShelfEntry(in: store)
+        XCTAssertTrue(ShelfEntryEditorModel.removeReplacedBag(wrong.localID, in: store))
+        XCTAssertEqual(try store.shelfEntries().filter { $0.syncState != .pendingDelete }.count, 0)
+
+        let kept = try StoreFixtures.syncedShelfEntry(in: store)
+        try addBrew(to: kept, in: store)
+        XCTAssertFalse(ShelfEntryEditorModel.removeReplacedBag(kept.localID, in: store), "brews keep the bag (D14)")
+        XCTAssertEqual(try store.shelfEntries().filter { $0.syncState != .pendingDelete }.map(\.localID), [kept.localID])
+        XCTAssertFalse(ShelfEntryEditorModel.removeReplacedBag(UUID(), in: store), "an unknown bag removes nothing")
+    }
+
     func testABeanChangeIsRefusedOnSaveIfABrewWasAddedMeanwhile() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)

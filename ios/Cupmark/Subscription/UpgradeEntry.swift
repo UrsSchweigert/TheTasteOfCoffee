@@ -12,7 +12,7 @@ enum PaywallAccess: Equatable, Sendable {
 
 /// The upgrade entry of a paid feature's locked state (M4-T22): a button that opens the paywall,
 /// or, in the logging flow, the same sentence as plain text. The one place a locked feature
-/// reaches the paywall; nothing else opens it except the trial banner's "Subscribe" (docs/08).
+/// reaches the paywall; nothing else opens it except the trial banner's "View plans" (docs/08).
 ///
 /// `identifier` tells the entries of one screen apart (`note-upgrade`, `note-editor-upgrade`).
 struct UpgradeEntry: View {

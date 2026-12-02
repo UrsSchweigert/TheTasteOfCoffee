@@ -426,10 +426,12 @@ struct ThemeBeanFormHeader: View {
     /// A picture of `Theme.Art`: amber (the bean, the statistics glyph, M2-T79b) or cream (the gallery
     /// glyph, M2-T79c). Each is one flat colour, and the contrast check measured both on the espresso disc.
     var icon: String = Theme.Art.iconBeanAmber
+    /// One line at the usual text sizes (M2-T110): the title shrinks before it would wrap.
+    var singleLine = false
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
-        ThemeSectionHeader(title: title) {
+        ThemeSectionHeader(title: title, singleLine: singleLine) {
             let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
             Image(decorative: icon)
                 .resizable()

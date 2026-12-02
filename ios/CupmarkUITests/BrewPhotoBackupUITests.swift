@@ -86,7 +86,7 @@ final class BrewPhotoBackupUITests: XCTestCase {
         XCTAssertTrue(offFooter.waitForExistence(timeout: 5), "the footer explains the off state")
 
         flip(toggle, to: "1", in: app)
-        let onFooter = app.staticTexts["Brew photos are included in the backup of this phone that you already have with Apple, in iCloud or on a computer."]
+        let onFooter = app.staticTexts["Brew photos are part of this phone's backup with Apple, in iCloud or on a computer."]
         if !onFooter.waitForExistence(timeout: 5) {
             attachDiagnostics(app, "missing: the footer of the on state")
             XCTFail("the footer does not explain the on state")

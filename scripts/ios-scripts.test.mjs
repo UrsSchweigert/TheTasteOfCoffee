@@ -36,6 +36,7 @@ import {
 } from './generate-ios-api.mjs';
 import {
   checkCatalog,
+  checkExplanations,
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
@@ -374,6 +375,38 @@ test('checkProject requires folder references to the generated version and i18n'
 
 const unit = (value, state = 'translated') => ({ stringUnit: { state, value } });
 const entry = (localizations) => ({ extractionState: 'manual', localizations });
+
+test('checkExplanations: a long footer must go through the info component (M2-T109)', () => {
+  const entry = (en, de) => ({ localizations: { en: { stringUnit: { value: en } }, de: { stringUnit: { value: de } } } });
+  const long = 'x'.repeat(120);
+  const catalog = {
+    strings: {
+      'a.footer': entry(long, long),
+      'b.footer': entry('short', 'kurz'),
+      'c.note': entry(long, long),
+      'settings.consent.footer': entry(long, long),
+      'd.message': entry(long, long),
+    },
+  };
+  const l10n = [
+    'static var aFooter: LocalizedStringKey { "a.footer" }',
+    'static var bFooter: LocalizedStringKey { "b.footer" }',
+    'static var cNote: LocalizedStringKey { "c.note" }',
+    'static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }',
+    'static var dMessage: LocalizedStringKey { "d.message" }',
+  ].join('\n');
+  const plain = { file: 'A.swift', text: 'Text(L10n.aFooter)\nText(L10n.bFooter)\nText(L10n.cNote)\nText(L10n.settingsConsentFooter)\nText(L10n.dMessage)' };
+  const problems = checkExplanations(catalog, l10n, [plain]);
+  assert.equal(problems.length, 2, problems.join('\n'));
+  assert.match(problems[0], /A\.swift:1: a\.footer/);
+  assert.match(problems[1], /A\.swift:3: c\.note/);
+  const wrapped = { file: 'B.swift', text: 'InfoNote(L10n.aFooter, identifier: "i")\nInfoButton(L10n.cNote, identifier: "j")' };
+  assert.deepEqual(checkExplanations(catalog, l10n, [wrapped]), []);
+  // German runs longer: 125 characters pass in German, 111 do not in English.
+  const mixed = { strings: { 'e.footer': entry('x'.repeat(111), 'x'.repeat(100)), 'f.footer': entry('x'.repeat(100), 'x'.repeat(125)) } };
+  const names = 'static var eFooter: LocalizedStringKey { "e.footer" }\nstatic var fFooter: LocalizedStringKey { "f.footer" }';
+  assert.equal(checkExplanations(mixed, names, [{ file: 'C.swift', text: 'Text(L10n.eFooter)\nText(L10n.fFooter)' }]).length, 1);
+});
 
 test('checkCatalog accepts a complete catalog and names each gap', () => {
   const ok = { sourceLanguage: 'en', strings: { 'a.b': entry({ en: unit('A'), de: unit('A de') }) } };
@@ -2273,7 +2306,8 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   }
   assert.doesNotMatch(read('RootView.swift'), /ContentUnavailableView/);
   for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'BeanEntry/BeanEntryScreen.swift', 'LabelPhoto/LabelPhotoSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
-    assert.match(read(file), /Theme(Bean)?FormHeader\(title:/, `${file}: section headers use the header style`);
+    // The bag screens' groups are CollapsibleFormSections since M2-T110 (a one-line header with a chevron).
+    assert.match(read(file), /Theme(Bean)?FormHeader\(title:|CollapsibleFormSection\(title:/, `${file}: section headers use the header style`);
   }
   for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
     assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
@@ -2960,7 +2994,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
     // M2-T101: the dates and bag headers moved to Shelf/ShelfEntryBagFields.swift, so the bag screen keeps fewer of its own.
-    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 1 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
+    // M2-T110: the picks, dates and bag groups of the confirm screen are CollapsibleFormSections, two bean headers remain there.
+    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 1 : rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');

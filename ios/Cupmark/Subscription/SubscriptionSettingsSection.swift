@@ -114,8 +114,7 @@ struct SubscriptionSettingsSection: View {
         } header: {
             ThemeFormHeader(title: L10n.settingsSubscriptionHeader)
         } footer: {
-            Text(L10n.settingsSubscriptionFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.settingsSubscriptionFooter, identifier: "info-settings-subscription-footer")
         }
         .cardRow()
     }

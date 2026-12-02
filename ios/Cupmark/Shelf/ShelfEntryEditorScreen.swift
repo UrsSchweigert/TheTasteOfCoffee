@@ -28,6 +28,11 @@ struct ShelfEntryEditorScreen: View {
     @State private var brewing: BrewRoute?
     /// "Repeat Last Brew" and the recipes of a stored entry (M2-T27); nil while adding.
     @State private var repeats: BrewStartModel?
+    /// "My brews of this coffee" starts closed (M2-T110); the summary row at the top opens it.
+    @State private var averagesGroup = SectionCollapse()
+    /// "Choose a different bean" on a stored bag without brews (M2-T110): the shelf removes this bag once the
+    /// replacement is saved, and opens the scan flow. Nil where the screen has no shelf behind it.
+    private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
 
     init(
         store: AccountStore,
@@ -35,6 +40,7 @@ struct ShelfEntryEditorScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
+        onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
@@ -45,6 +51,7 @@ struct ShelfEntryEditorScreen: View {
         self.language = language
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
+        self.onChooseDifferentBean = onChooseDifferentBean
     }
 
     var body: some View {
@@ -59,8 +66,13 @@ struct ShelfEntryEditorScreen: View {
             // 7.4, rated brews 3" (M2-T48); a tap scrolls to the dimension section below.
             if brewRoute != nil {
                 CoffeeSummaryRow(averages: model.averages, product: model.productAverage, daysSinceRoast: model.daysSinceRoast) {
-                    withAnimation {
-                        proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                    // The group starts closed: open it, then scroll once its rows are there.
+                    averagesGroup.expand()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(150))
+                        withAnimation {
+                            proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                        }
                     }
                 }
             }
@@ -112,10 +124,10 @@ struct ShelfEntryEditorScreen: View {
             }
             // The user's own averages for this bag (M2-T44).
             if brewRoute != nil {
-                CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies)
+                CoffeeAveragesSection(averages: model.averages, vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup)
             } else if model.hasBean {
                 // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
-                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language)
+                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
             }
             if model.canSetFinished {
                 finishedSection
@@ -138,9 +150,6 @@ struct ShelfEntryEditorScreen: View {
                     .accessibilityElement(children: .combine)
                 }
                 .surfaceRow()
-            }
-            if !model.isAdding {
-                deleteSection
             }
             // Not while the screen closes after its own removal.
             if let failure = model.failure, !model.didDelete {
@@ -203,25 +212,35 @@ struct ShelfEntryEditorScreen: View {
 
     private var beanSection: some View {
         Section {
-            // The bean picker (the change link) first, the characteristics below it (M2-T101, the layout half of M2-T96).
+            // The bean first: it stays open, because it says what was found (a wrong scan is seen here, M2-T110).
+            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("shelf-entry-bean")
+            // The two ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110). A bag with
+            // brews keeps the rule of D14: both are off and the reason is below.
             if !model.isAdding {
                 NavigationLink {
-                    ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language)
+                    ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language, onChooseDifferentBean: onChooseDifferentBean)
                 } label: {
                     Text(L10n.shelfEntryChangeBean)
+                        .minimumTapTarget()
                 }
                 .disabled(!model.canChangeBean)
                 .accessibilityIdentifier("shelf-entry-change-bean")
+                Button(role: .destructive) {
+                    confirmingDelete = true
+                } label: {
+                    Text(L10n.shelfEntryDelete)
+                        .minimumTapTarget()
+                }
+                .disabled(!model.canDelete)
+                .accessibilityIdentifier("shelf-entry-delete")
             }
-            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-bean")
         } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader)
+            ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader, singleLine: true)
         } footer: {
             if model.lockReason != nil {
-                Text(L10n.shelfEntryLockedReason)
-                    .accessibilityIdentifier("shelf-entry-locked-reason")
-                    .sectionNotePlate()
+                // Why the two actions above are off: the info icon holds the text (M2-T109).
+                InfoNote(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason")
             }
         }
         .surfaceRow()
@@ -249,13 +268,10 @@ struct ShelfEntryEditorScreen: View {
     /// that cannot move (the first bag up, the last one down) is disabled and drawn in the secondary
     /// text colour; it writes at once, like the switch above.
     private var orderSection: some View {
-        Section {
+        CollapsibleFormSection(title: L10n.shelfEntryOrderHeader, identifier: "form-order") {
             moveButton(L10n.homeBagMoveUp, systemImage: "arrow.up", offset: -1, isEnabled: model.shelfPlace.canMoveUp, identifier: "shelf-entry-move-up")
             moveButton(L10n.homeBagMoveDown, systemImage: "arrow.down", offset: 1, isEnabled: model.shelfPlace.canMoveDown, identifier: "shelf-entry-move-down")
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryOrderHeader)
         }
-        .surfaceRow()
     }
 
     private func moveButton(_ title: LocalizedStringKey, systemImage: String, offset: Int, isEnabled: Bool, identifier: String) -> some View {
@@ -275,24 +291,6 @@ struct ShelfEntryEditorScreen: View {
         .disabled(!isEnabled)
         .accessibilityHint(Text(L10n.shelfEntryOrderHint))
         .accessibilityIdentifier(identifier)
-    }
-
-    private var deleteSection: some View {
-        Section {
-            Button(role: .destructive) {
-                confirmingDelete = true
-            } label: {
-                Text(L10n.shelfEntryDelete)
-            }
-            .disabled(!model.canDelete)
-            .accessibilityIdentifier("shelf-entry-delete")
-        } footer: {
-            if model.lockReason != nil {
-                Text(L10n.shelfEntryLockedReason)
-                    .sectionNotePlate()
-            }
-        }
-        .surfaceRow()
     }
 
     // MARK: - Bindings and actions
@@ -345,11 +343,51 @@ struct ShelfBeanChoiceList: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// Scans or describes another bean for this bag (M2-T110); nil offers only the beans on the device.
+    var onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var choices: [ShelfBeanChoice] = []
 
     var body: some View {
-        List(choices) { choice in
+        List {
+            if let onChooseDifferentBean, case .edit(let entryID) = model.mode {
+                // The beans on the device are only those already known; a new one comes from the scanner, or from
+                // its "Describe the bean instead" with the pick lists. The old bag goes once the new one is saved.
+                Section {
+                    Button {
+                        onChooseDifferentBean(entryID)
+                    } label: {
+                        Label {
+                            Text(L10n.shelfEntryScanDifferent)
+                        } icon: {
+                            ThemeGlyph(Theme.Art.iconBeanAmber)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Theme.textPrimary)
+                        .minimumTapTarget()
+                    }
+                    .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))
+                    .accessibilityIdentifier("shelf-entry-replace-bean")
+                } footer: {
+                    Text(L10n.shelfEntryScanDifferentFooter)
+                        .sectionNotePlate()
+                }
+                .surfaceRow()
+            }
+            ForEach(choices) { choice in
+                choiceRow(choice)
+            }
+        }
+        .marbleScreen()
+        .navigationTitle(Text(L10n.shelfEntryChooseBeanTitle))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            choices = model.beanChoices()
+        }
+    }
+
+    private func choiceRow(_ choice: ShelfBeanChoice) -> some View {
+        Group {
             Button {
                 model.chooseBean(choice)
                 dismiss()
@@ -368,12 +406,6 @@ struct ShelfBeanChoiceList: View {
             .tint(Theme.textPrimary)
             .accessibilityAddTraits(choice.id == model.beanLocalID ? .isSelected : [])
             .surfaceRow()
-        }
-        .marbleScreen()
-        .navigationTitle(Text(L10n.shelfEntryChooseBeanTitle))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            choices = model.beanChoices()
         }
     }
 }

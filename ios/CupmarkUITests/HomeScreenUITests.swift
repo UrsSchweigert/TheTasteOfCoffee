@@ -170,6 +170,38 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(tiles.firstMatch.label, firstLabel)
     }
 
+    /// M2-T108: with the animations on (the other tests switch them off) a page change still lands on the right
+    /// page: the leaving page's tiles are gone after the slide and the cross-fade, the arriving page's are there
+    /// and can be tapped, in both directions.
+    @MainActor
+    func testAnAnimatedPageChangeLandsOnTheRightPage() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [UITestKit.screenArgument, "shelf", "-CupmarkNoParticles", "-CupmarkTilesPerPage", "2", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        let scan = app.buttons["shelf-scan"]
+        let next = app.buttons["home-carousel-next"]
+        let previous = app.buttons["home-carousel-previous"]
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        let firstLabel = tiles.firstMatch.label
+
+        next.tap()
+        let scanGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: scan)
+        XCTAssertEqual(XCTWaiter().wait(for: [scanGone], timeout: 10), .completed, "the scan tile is still there after the slide")
+        let oneTile = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneTile], timeout: 10), .completed, "page 2 shows the second bag only")
+        XCTAssertNotEqual(tiles.firstMatch.label, firstLabel)
+        XCTAssertTrue(tiles.firstMatch.isHittable, "the arrived tile can be tapped")
+
+        previous.tap()
+        let scanBack = expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: scan)
+        XCTAssertEqual(XCTWaiter().wait(for: [scanBack], timeout: 10), .completed, "the scan tile did not come back")
+        let oneAgain = expectation(for: NSPredicate(format: "count == 1"), evaluatedWith: tiles)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneAgain], timeout: 10), .completed, "page 1 shows one bag again")
+        XCTAssertEqual(tiles.firstMatch.label, firstLabel)
+        XCTAssertTrue(scan.isHittable)
+    }
+
     /// M2-T107: with more tiles than one page (four bags, five tiles) no bag is squeezed narrower than the scan
     /// tile (the row of tiles is as wide as all of them), and the first tile of every page starts where the scan
     /// tile does. Tiles of other pages are hidden from the accessibility tree, so each page shows its own.

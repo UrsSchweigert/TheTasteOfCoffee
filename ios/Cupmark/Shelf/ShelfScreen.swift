@@ -109,6 +109,9 @@ struct ShelfScreen: View {
     let language: VocabularyLanguage
     @State private var model: ShelfModel
     @State private var isScanning = false
+    /// The bag that "Choose a different bean" is replacing (M2-T110): removed when the scan flow saves the new
+    /// bag, kept when the user leaves the flow without saving.
+    @State private var replacingBag: UUID?
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
     /// the announcement says so, and it clears itself once the effect is over.
     @State private var addedBag: BagBurst?
@@ -135,6 +138,9 @@ struct ShelfScreen: View {
     @State private var finishedGroup = SectionCollapse()
     /// The nearby roasters and coffee shops (M2-T73b): the strips above the bag sections.
     @State private var nearby: NearbyModel
+    /// The trial banner's state (M4-T22, M4-T44); loaded here, on the list, because the banner itself is empty until it is.
+    @State private var trialBanner = TrialBannerModel()
+    @Environment(\.entitlementProvider) private var entitlementProvider
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
@@ -234,7 +240,7 @@ struct ShelfScreen: View {
                 .surfaceRow()
             }
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
-            TrialBannerSection()
+            TrialBannerSection(model: trialBanner)
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
             // Settings is the gear at the top right, in the top safe-area inset (there is no
@@ -395,7 +401,15 @@ struct ShelfScreen: View {
             BrewSheet(store: store, route: route, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
-            ShelfEntryEditorScreen(store: store, mode: .edit(route.localID), vocabulary: vocabulary, language: language)
+            ShelfEntryEditorScreen(store: store, mode: .edit(route.localID), vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
+                // Back to the shelf and into the scanner; the old bag stays until the new one is saved (M2-T110).
+                if var path = rootPath?.wrappedValue, !path.isEmpty {
+                    path.removeLast(path.count)
+                    rootPath?.wrappedValue = path
+                }
+                replacingBag = entryID
+                isScanning = true
+            })
         }
         // The brew list of a shelf entry and the rating a brew opens (M2-T40), at the root too.
         .brewNavigationDestinations(store: store, vocabulary: vocabulary, language: language)
@@ -421,6 +435,11 @@ struct ShelfScreen: View {
                     vocabulary: vocabulary,
                     language: language,
                     shelf: ShelfAddContext(store: store, onSaved: { localID in
+                        // The bag this one replaces goes first, once the new one is written (M2-T110).
+                        if let old = replacingBag {
+                            ShelfEntryEditorModel.removeReplacedBag(old, in: store)
+                            replacingBag = nil
+                        }
                         // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
                         addedBag = BagBurst.starting(for: localID)
                         isScanning = false
@@ -451,6 +470,21 @@ struct ShelfScreen: View {
         }
         .task(id: addedBag) {
             await finishAddedBagEffect()
+        }
+        // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
+        .task {
+            await trialBanner.reload(from: entitlementProvider)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                await trialBanner.reload(from: entitlementProvider)
+            }
+        }
+        .onChange(of: isScanning) { _, scanning in
+            if !scanning {
+                // Left the flow, saved or not: nothing is replaced later.
+                replacingBag = nil
+            }
         }
         .onChange(of: cupShot.outcome) { _, outcome in
             if outcome == .saved {

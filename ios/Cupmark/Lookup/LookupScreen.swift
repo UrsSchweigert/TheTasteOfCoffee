@@ -20,6 +20,7 @@ struct LookupScreen: View {
     @State private var createdBean: API.Bean? = nil
     /// The one button is working (the bean, then the bag): a second tap does nothing.
     @State private var isWorking = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         content
@@ -155,7 +156,10 @@ struct LookupScreen: View {
                 model.reject()
                 onPickListEntry()
             },
-            bag: bag
+            bag: bag,
+            looksLikeCoffee: model.looksLikeCoffee,
+            // Nothing is saved before the one button, so leaving is the removal (M2-T110).
+            onCancel: { dismiss() }
         )
     }
 

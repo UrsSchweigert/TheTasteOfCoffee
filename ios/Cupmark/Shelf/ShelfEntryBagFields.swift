@@ -9,7 +9,7 @@ struct ShelfEntryDatesSection: View {
     let showsDaysSinceRoast: Bool
 
     var body: some View {
-        Section {
+        CollapsibleFormSection(title: L10n.shelfEntryDatesHeader, identifier: "form-dates") {
             DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
                 Text(L10n.shelfPurchaseDate)
             }
@@ -36,10 +36,7 @@ struct ShelfEntryDatesSection: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryDatesHeader)
         }
-        .surfaceRow()
     }
 
     private var purchaseDate: Binding<Date> {
@@ -74,19 +71,16 @@ struct ShelfEntryBagSection: View {
     var showsOfflineNote = true
 
     var body: some View {
-        Section {
+        CollapsibleFormSection(title: L10n.shelfEntryBagHeader, identifier: "form-bag") {
             OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: $model.draft.bagSize, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-bag-size")
             OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-price-band")
-        } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryBagHeader)
         } footer: {
             if model.isAdding, showsOfflineNote {
                 Text(L10n.shelfEntryOfflineNote)
                     .sectionNotePlate()
             }
         }
-        .surfaceRow()
     }
 }

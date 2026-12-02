@@ -255,8 +255,7 @@ struct BrewFormScreen: View {
         } header: {
             ThemeBeanFormHeader(title: L10n.brewTimerHeader)
         } footer: {
-            Text(L10n.brewTimerFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.brewTimerFooter, identifier: "info-brew-timer-footer")
         }
         // The timer is a card (M2-T56b): its own roomy row on `Surface`.
         .cardRow()

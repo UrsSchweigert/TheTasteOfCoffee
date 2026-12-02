@@ -28,6 +28,11 @@ struct UITestLaunch: Equatable, Sendable {
     /// Without it, or with an unknown state, the launch is `free`, as an account without a profile.
     static let entitlementArgument = "-CupmarkUITestEntitlement"
 
+    /// Optional argument (M4-T44): `-CupmarkUITestTrialDaysLeft <n>` gives a `trial` entitlement the end date that
+    /// leaves `n` days (today counts), so the trial banner shows (without an end date it shows nothing). The banner's
+    /// remembered choices are forgotten at every UI-test launch, so a test never sees the one before it.
+    static let trialDaysLeftArgument = "-CupmarkUITestTrialDaysLeft"
+
     /// The screens the UI tests audit (M2-T33 acceptance) and the other start states.
     enum Screen: String, CaseIterable, Sendable {
         /// Signed out: the sign-in screen, through `RootView` and `AuthGate`.
@@ -98,7 +103,16 @@ struct UITestLaunch: Equatable, Sendable {
         if let entitlementIndex = arguments.firstIndex(of: UITestLaunch.entitlementArgument),
            entitlementIndex + 1 < arguments.endIndex,
            let state = API.EntitlementState(rawValue: arguments[entitlementIndex + 1]) {
-            self.entitlement = Entitlement(state: state)
+            var trialEndsOn: API.CalendarDate?
+            if state == .trial,
+               let daysIndex = arguments.firstIndex(of: UITestLaunch.trialDaysLeftArgument),
+               daysIndex + 1 < arguments.endIndex,
+               let daysLeft = Int(arguments[daysIndex + 1]),
+               daysLeft >= 1 {
+                // Whole UTC days: 24-hour steps, so a daylight saving change of the device cannot shift the end.
+                trialEndsOn = API.CalendarDate.utcDay(of: Date().addingTimeInterval(Double(daysLeft - 1) * 86_400))
+            }
+            self.entitlement = Entitlement(state: state, trialEndsOn: trialEndsOn)
         } else {
             self.entitlement = .free
         }
@@ -113,6 +127,7 @@ struct UITestLaunch: Equatable, Sendable {
     /// off by `UITestRootView`). Called once, on the main actor, from the root view's `.task` (after the first frame, before the screen is made).
     @MainActor
     func applyAnimationSetting() {
+        ServerEntitlementProvider.forgetCachedEntitlement()
         if animationsDisabled {
             UIView.setAnimationsEnabled(false)
         }

@@ -40,6 +40,20 @@ final class UITestSupportTests: XCTestCase {
         XCTAssertEqual(Set(UITestLaunch.Screen.allCases.map(\.rawValue)).count, UITestLaunch.Screen.allCases.count)
     }
 
+    /// M4-T44: `-CupmarkUITestTrialDaysLeft <n>` gives a trial the end date that leaves n days.
+    func testTheTrialDaysArgumentGivesATrialItsEndDate() throws {
+        let screen = [UITestLaunch.argument, "shelf", UITestLaunch.entitlementArgument, "trial"]
+        XCTAssertNil(UITestLaunch(arguments: screen)?.entitlement.trialEndsOn)
+        let launch = try XCTUnwrap(UITestLaunch(arguments: screen + [UITestLaunch.trialDaysLeftArgument, "3"]))
+        let today = try XCTUnwrap(API.CalendarDate.utcDay(of: Date()))
+        let ends = try XCTUnwrap(launch.entitlement.trialEndsOn)
+        // Three days left, today counting: the end is two days on (unless a UTC midnight passed between the two reads).
+        XCTAssertTrue((1...2).contains(today.days(until: ends)), "\(today) to \(ends)")
+        // Without the trial state the argument changes nothing.
+        let free = UITestLaunch(arguments: [UITestLaunch.argument, "shelf", UITestLaunch.trialDaysLeftArgument, "3"])
+        XCTAssertEqual(free?.entitlement, Entitlement.free)
+    }
+
     /// M4-T18: a launch gets a fixed entitlement from `-CupmarkUITestEntitlement <state>`; without
     /// it, or with a state the contract does not know, the launch is free.
     func testTheEntitlementArgumentGivesTheLaunchAFixedEntitlement() async {

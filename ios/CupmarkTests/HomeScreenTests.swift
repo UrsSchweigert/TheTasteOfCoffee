@@ -1045,4 +1045,13 @@ final class HomeRecentPhotosLayoutTests: XCTestCase {
     func testAtAccessibilitySizesAtMostTwoPhotosShow() {
         XCTAssertEqual(HomeRecentPhotosLayout.accessibilityCapacity(), 2)
     }
+
+    // MARK: - The page change (M2-T108)
+
+    func testAPageChangeSlidesAndFadesAndReduceMotionOnlyFades() {
+        XCTAssertNotNil(HomeCarouselMotion.slide(reduceMotion: false), "the row slides")
+        XCTAssertNil(HomeCarouselMotion.slide(reduceMotion: true), "no slide with Reduce Motion")
+        // The cross-fade is always there, so a page never swaps in one frame, also with Reduce Motion.
+        XCTAssertEqual(HomeCarouselMotion.fade, .easeInOut(duration: 0.25))
+    }
 }

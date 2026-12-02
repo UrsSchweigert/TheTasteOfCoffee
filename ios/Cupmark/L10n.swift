@@ -47,6 +47,12 @@ enum L10n {
     static var lookupSaving: LocalizedStringKey { "lookup.saving" }
     static var lookupConfirm: LocalizedStringKey { "lookup.confirm" }
     static var lookupReject: LocalizedStringKey { "lookup.reject" }
+    static var infoLabel: LocalizedStringKey { "info.label" }
+    static var infoHint: LocalizedStringKey { "info.hint" }
+    static var infoClose: LocalizedStringKey { "info.close" }
+    static var lookupNotCoffeeTitle: LocalizedStringKey { "lookup.not_coffee.title" }
+    static var lookupNotCoffeeMessage: LocalizedStringKey { "lookup.not_coffee.message" }
+    static var lookupCancel: LocalizedStringKey { "lookup.cancel" }
     static var lookupConfirmTitle: LocalizedStringKey { "lookup.confirm.title" }
     static var lookupConfirmMessage: LocalizedStringKey { "lookup.confirm.message" }
     static var lookupPicksHeader: LocalizedStringKey { "lookup.picks.header" }
@@ -165,6 +171,9 @@ enum L10n {
     static var shelfEntryCancel: LocalizedStringKey { "shelf.entry.cancel" }
     static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
     static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
+    static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
+    static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
+    static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }
@@ -733,7 +742,11 @@ enum L10n {
     static func trialBannerEndingBody(_ value: String) -> String { String(localized: "trial_banner.ending.body \(value)") }
     static var trialBannerStayFree: LocalizedStringKey { "trial_banner.stay_free" }
     static var trialBannerStayFreeHint: LocalizedStringKey { "trial_banner.stay_free.hint" }
-    static var trialBannerSubscribe: LocalizedStringKey { "trial_banner.subscribe" }
+    static var trialBannerViewPlans: LocalizedStringKey { "trial_banner.view_plans" }
+    static var trialBannerViewPlansHint: LocalizedStringKey { "trial_banner.view_plans.hint" }
+    static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
+    static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
+    static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
     static var settingsSubscriptionHeader: LocalizedStringKey { "settings.subscription.header" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }

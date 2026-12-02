@@ -78,11 +78,29 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
         // Brews lock the bean change and the removal only; the reason says the characteristics stay editable.
-        let reason = element("shelf-entry-locked-reason", in: app)
+        // The reason sits behind the info icon (M2-T109): a 44-point icon with a label, a hint and an overlay.
+        let icon = element("shelf-entry-locked-reason", in: app)
+        XCTAssertEqual(icon.label, "More information")
+        XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01)
+        icon.tap()
+        let reason = element("shelf-entry-locked-reason-text", in: app)
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open")
         XCTAssertTrue(reason.label.contains("characteristics can still be changed"), "the lock reason says so: \(reason.label)")
+        // The Close button closes it; the tap outside it does as well.
+        app.buttons["shelf-entry-locked-reason-close"].tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close the overlay")
+        icon.tap()
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open again")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
+        let closedOutside = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
+        XCTAssertEqual(XCTWaiter().wait(for: [closedOutside], timeout: 10), .completed, "a tap outside did not close the overlay")
         XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is locked")
 
-        // The characteristics below the bean picker: the roast swatches show the bean's level.
+        // The characteristics below the bean picker start closed (M2-T110); the roast swatches show the bean's level.
+        XCTAssertFalse(element("roast-swatch-row", in: app).exists, "the characteristics start closed")
+        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics open")
         let row = element("roast-swatch-row", in: app)
         let picker = element("shelf-entry-change-bean", in: app)
         if row.exists, picker.exists {
@@ -107,20 +125,18 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertTrue(mark.label.contains(beanLevel), "the mark names the bean's level: \(mark.label)")
         XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled, "the change can be saved with brews")
 
-        // The reference card in the averages section follows.
-        let scale = element("reference-roast-scale", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale of the card is on the screen")
-        XCTAssertTrue(waitForValue(scale, ownLevel), "the card marks the bag's own level: \(String(describing: scale.value))")
+        // The reference card in the averages section no longer draws the roast swatches (M2-T110): one place sets
+        // and shows the level, the swatches above.
+        XCTAssertTrue(UITestKit.expandFormSection("form-averages", in: app), "the averages open")
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "the card has no read-only copy of the swatches")
 
         // "Use the bean's value": the bean's level is back, on the swatches and on the card.
         let useBean = app.buttons["shelf-entry-attribute-use-bean-roast-level"]
-        XCTAssertTrue(scrollUp(to: useBean, in: app), "Use the bean's value is on the screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(useBean, in: app) || scrollUp(to: useBean, in: app), "Use the bean's value is on the screen")
         XCTAssertEqual(useBean.label, "Use the bean's roast level")
         useBean.tap()
         XCTAssertTrue(waitForValue(row, beanLevel), "the swatches show the bean's level again")
         XCTAssertFalse(element("shelf-entry-attribute-own-roast-level", in: app).exists, "no own value any more")
         XCTAssertFalse(app.buttons["shelf-entry-save"].isEnabled, "back where it was: nothing to save")
-        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the roast scale of the card is on the screen")
-        XCTAssertTrue(waitForValue(scale, beanLevel), "the card shows the bean's level again: \(String(describing: scale.value))")
     }
 }

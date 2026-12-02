@@ -116,6 +116,48 @@ final class PaywallTests: XCTestCase {
         XCTAssertFalse(choice.hasStayedFree(for: nil))
     }
 
+    // MARK: - Collapsed to the chip (M4-T44)
+
+    func testTheBannerCanBeCollapsedBeforeAndInTheLastDays() throws {
+        let entitlement = try trial(endsOn: "2026-12-30")
+        // 29 days left and 2 days left: both collapsible (owner decision 2026-12-02).
+        for today in ["2026-12-02", "2026-12-26", "2026-12-29"] {
+            let state = TrialBannerState(entitlement: entitlement, today: try day(today), stayedFree: false)
+            XCTAssertTrue(state.isCollapsible, today)
+            XCTAssertEqual(state.form(collapsed: true), .chip, today)
+            XCTAssertEqual(state.form(collapsed: false), .banner, today)
+        }
+    }
+
+    func testNothingElseCollapsesToTheChip() throws {
+        XCTAssertFalse(TrialBannerState.hidden.isCollapsible)
+        XCTAssertFalse(TrialBannerState.afterTrial.isCollapsible)
+        XCTAssertEqual(TrialBannerState.afterTrial.form(collapsed: true), .banner)
+    }
+
+    func testCollapsingIsRememberedForThatTrialOnlyAndExpandingForgetsIt() throws {
+        let suite = "cupmark-trial-collapse-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let choice = TrialChoice(suiteName: suite)
+        XCTAssertFalse(choice.isCollapsed(for: try day("2026-12-30")))
+        choice.collapse(endsOn: try day("2026-12-30"))
+        XCTAssertTrue(choice.isCollapsed(for: try day("2026-12-30")))
+        XCTAssertFalse(choice.isCollapsed(for: try day("2027-01-15")), "another trial starts open")
+        XCTAssertFalse(choice.isCollapsed(for: nil))
+        XCTAssertFalse(choice.hasStayedFree(for: try day("2026-12-30")), "collapsing is not staying free")
+        choice.expand()
+        XCTAssertFalse(choice.isCollapsed(for: try day("2026-12-30")))
+    }
+
+    func testForgettingTheCachedEntitlementForgetsTheCollapsedBanner() throws {
+        let suite = "cupmark-trial-forget-collapse-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("2026-12-30", forKey: TrialChoice.collapsedKey)
+        ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
+        XCTAssertNil(defaults.string(forKey: TrialChoice.collapsedKey))
+    }
+
     func testForgettingTheCachedEntitlementForgetsTheChoice() throws {
         let suite = "cupmark-trial-forget-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

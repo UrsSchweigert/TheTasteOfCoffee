@@ -2,7 +2,7 @@ import StoreKit
 import SwiftUI
 
 /// The paywall (M4-T22, ADR 0039, ADR 0046 point 8, docs/08), a sheet that opens only from the
-/// locked state of a paid feature (`UpgradeEntry`, the trial banner's "Subscribe"), never at
+/// locked state of a paid feature (`UpgradeEntry`, the trial banner's "View plans"), never at
 /// launch, never at onboarding and never in the logging flow.
 ///
 /// It shows both plans with the price StoreKit gives (the app holds no price), what the

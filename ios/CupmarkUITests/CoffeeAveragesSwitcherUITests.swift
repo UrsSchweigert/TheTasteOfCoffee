@@ -62,6 +62,8 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
             XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
+            // The averages group starts closed (M2-T110).
+            UITestKit.expandFormSection("form-averages", in: app)
             if let found = scrollTo("coffee-averages-method-option", in: app) {
                 chip = found
                 break

@@ -76,6 +76,39 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(state.label.contains("Free"), "not the state of a missing provider: \(state.label)")
     }
 
+    /// The trial banner (M4-T44, and issue 276): "View plans" opens the paywall; "Hide" collapses it to the hourglass
+    /// chip and the chip expands it again, before the last 5 days and in them (then "Stay free" is the third choice).
+    @MainActor
+    func testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall() throws {
+        for (daysLeft, endingChoice) in [("20", false), ("3", true)] {
+            let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "trial", "-CupmarkUITestTrialDaysLeft", daysLeft])
+            let plans = app.buttons["trial-banner-view-plans"]
+            XCTAssertTrue(plans.waitForExistence(timeout: 30), "\(daysLeft) days: View plans")
+            XCTAssertEqual(plans.label, "View plans", "\(daysLeft) days: the label says plans, not Subscribe")
+            XCTAssertTrue(app.buttons["trial-banner-hide"].exists, "\(daysLeft) days: Hide")
+            XCTAssertEqual(app.buttons["trial-banner-stay-free"].exists, endingChoice, "\(daysLeft) days: Stay free only in the last days")
+            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: the banner starts open")
+
+            // View plans opens the paywall; Not now closes it and the banner is still there.
+            plans.tap()
+            XCTAssertTrue(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 10), "\(daysLeft) days: the plans")
+            app.buttons["paywall-not-now"].tap()
+            XCTAssertTrue(app.buttons["trial-banner-hide"].waitForExistence(timeout: 10), "\(daysLeft) days: the banner after the paywall")
+
+            // Hide collapses to the chip; its label carries the days left.
+            app.buttons["trial-banner-hide"].tap()
+            let chip = app.buttons["trial-banner-chip"]
+            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(daysLeft) days: the chip")
+            XCTAssertTrue(chip.label.contains(daysLeft), "\(daysLeft) days: the chip says the days left: \(chip.label)")
+            XCTAssertFalse(app.buttons["trial-banner-view-plans"].exists, "\(daysLeft) days: the banner is collapsed")
+
+            chip.tap()
+            XCTAssertTrue(app.buttons["trial-banner-view-plans"].waitForExistence(timeout: 10), "\(daysLeft) days: the banner is back")
+            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip while it is open")
+            app.terminate()
+        }
+    }
+
     /// Settings gains the Subscription row: the state, Manage subscription and Restore.
     @MainActor
     func testSettingsShowsTheSubscriptionRow() throws {
