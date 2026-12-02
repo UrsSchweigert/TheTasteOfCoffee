@@ -58,6 +58,10 @@ struct UITestLaunch: Equatable, Sendable {
         /// The same row with the access of the rating straight after a brew
         /// (`RatingScreen.Mode.afterBrew.paywallAccess`), the logging flow: plain text, no paywall.
         case noteRowAfterBrew = "note-row-after-brew"
+        /// The rating of the fixture bag's unrated brew straight after a brew (`.afterBrew`, the logging
+        /// flow), started scrolled to its note row (`uiTestRatingStartsAtNote`), so the row is reached
+        /// without dragging past the sliders.
+        case ratingAtNote = "rating-at-note"
         /// Every recipe of the fixture bag.
         case recipes
         /// The personal statistics of the fixture data.

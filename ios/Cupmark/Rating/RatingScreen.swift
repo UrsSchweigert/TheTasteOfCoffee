@@ -51,6 +51,10 @@ struct RatingScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+#if DEBUG
+    /// Set by the UI-test harness for the `rating-at-note` launch; false in the app.
+    @Environment(\.uiTestRatingStartsAtNote) private var uiTestStartsAtNote
+#endif
 
     /// `repeatedFrom` is the brew a repeat copied (M2-T27), whose rating is offered when the
     /// bag and the bean have none earlier.
@@ -72,6 +76,26 @@ struct RatingScreen: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+#if DEBUG
+                .task {
+                    // A UI-test launch that starts at the note row (M4-T22): it sits below the sliders, which a
+                    // UI test's drags cannot reliably scroll past. Again after the rows above it may have settled
+                    // (the photos, the note's own load), so a slow simulator ends there too.
+                    guard uiTestStartsAtNote else {
+                        return
+                    }
+                    for _ in 0..<3 {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        proxy.scrollTo(NoteRowSection.anchor, anchor: .center)
+                    }
+                }
+#endif
+        }
+    }
+
+    private var form: some View {
         Form {
             brewSection
             if model.isReadOnly {
