@@ -264,8 +264,7 @@ struct SettingsScreen: View {
             } header: {
                 ThemeFormHeader(title: L10n.settingsNearbyHeader)
             } footer: {
-                Text(L10n.settingsNearbyFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer")
             }
             .cardRow()
         }
@@ -334,8 +333,7 @@ struct SettingsScreen: View {
             }
             .accessibilityIdentifier("settings-delete-account")
         } footer: {
-            Text(L10n.accountDeletionSettingsFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer")
         }
         .cardRow()
     }

@@ -43,8 +43,7 @@ struct StartingPointsSection: View {
             } header: {
                 ThemeBeanFormHeader(title: L10n.startingPointsTitle)
             } footer: {
-                Text(L10n.startingPointsFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
             }
             .cardRow()
         }
@@ -72,8 +71,7 @@ struct StartingPointGroupScreen: View {
                     .accessibilityIdentifier("starting-point-row")
                 }
             } footer: {
-                Text(L10n.startingPointsFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
             }
             .cardRow()
         }
@@ -111,13 +109,12 @@ struct StartingPointScreen: View {
                 Text(verbatim: VocabularyLabels.label(for: model.recipe.method, in: vocabulary, language: language))
                     .sectionNotePlate()
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.startingPointFooter)
+                HStack(spacing: 0) {
+                    InfoNote(L10n.startingPointFooter, identifier: "info-starting-point-footer")
                     if numbers.contains(where: \.isInferred) {
-                        Text(L10n.startingPointInferredFooter)
+                        InfoNote(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer")
                     }
                 }
-                .sectionNotePlate()
             }
             .cardRow()
             copySection

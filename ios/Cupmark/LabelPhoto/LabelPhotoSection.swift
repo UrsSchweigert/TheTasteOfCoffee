@@ -23,8 +23,7 @@ struct LabelPhotoSection: View {
             CollapsibleFormSection(title: L10n.labelPhotoHeader, identifier: "form-label-photo") {
                 content
             } footer: {
-                Text(L10n.labelPhotoFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.labelPhotoFooter, identifier: "info-label-photo-footer")
             }
             .fullScreenCover(isPresented: $isCapturing) {
                 LabelPhotoCamera(

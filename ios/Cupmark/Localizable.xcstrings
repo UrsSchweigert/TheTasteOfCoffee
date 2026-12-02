@@ -1628,7 +1628,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippen öffnet eine neue Zubereitung dieser Packung mit diesen Werten und startbereitem Timer. Wische über ein Rezept, um es zu entfernen."
+            "value" : "Tippen öffnet eine neue Zubereitung dieser Packung mit diesen Werten und Timer. Wische über ein Rezept, um es zu entfernen."
           }
         },
         "en" : {
@@ -2906,7 +2906,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das sind die Werte deiner einen bewerteten Zubereitung dieses Beutels. Durchschnitte erscheinen, sobald du eine zweite Zubereitung bewertet hast."
+            "value" : "Das sind die Werte deiner einen bewerteten Zubereitung. Durchschnitte gibt es ab der zweiten bewerteten Zubereitung."
           }
         },
         "en" : {
@@ -4088,19 +4088,19 @@
       }
     },
     "local_data.footer" : {
-      "comment" : "Footer of the local data section when other accounts have data here.",
+      "comment" : "Footer of the section that removes other accounts' data from this device.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verwende das für ein Konto, das auf einem anderen Gerät gelöscht wurde oder das du nicht mehr benutzt. Das angemeldete Konto ist nicht betroffen."
+            "value" : "Für ein Konto, das auf einem anderen Gerät gelöscht wurde oder nicht mehr genutzt wird. Das angemeldete Konto bleibt unberührt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use this for an account that was deleted on another device or that you no longer use. The signed-in account is not affected."
+            "value" : "For an account deleted on another device or no longer used. The signed-in account is not affected."
           }
         }
       }
@@ -6266,19 +6266,19 @@
       }
     },
     "reference_card.note" : {
-      "comment" : "Reference card note: what the numbers are and are not.",
+      "comment" : "Under the taste reference's caption: what the numbers are.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qualitätspunkte, die Verkoster dem Rohkaffee gaben. Keine Bewertungen, keine Intensität und nicht das, was eine Tasse zu Hause schmeckt."
+            "value" : "Qualitätspunkte von Verkostern für Rohkaffee. Keine Bewertungen, keine Intensität, nicht der Geschmack zu Hause."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quality scores that graders gave to the green coffee. Not ratings, not intensity, and not what a home cup tastes like."
+            "value" : "Graders' quality scores for green coffee. Not ratings, not intensity, not what a home cup tastes like."
           }
         }
       }
@@ -6794,7 +6794,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Zubereitungen bleiben nur auf diesem iPhone. Wenn das iPhone ersetzt wird, werden sie nicht aus einer Sicherung wiederhergestellt."
+            "value" : "Fotos von Zubereitungen bleiben nur auf diesem iPhone. Bei einem neuen iPhone werden sie nicht aus einer Sicherung geholt."
           }
         },
         "en" : {
@@ -6806,19 +6806,19 @@
       }
     },
     "settings.photo_backup.footer_on" : {
-      "comment" : "Footer below the brew photo backup switch while it is on: photos are in the backup the user already has with Apple.",
+      "comment" : "Footer of the brew photo backup switch while it is on.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Zubereitungen sind in der Sicherung dieses iPhones enthalten, die du bereits bei Apple hast, in iCloud oder auf einem Computer."
+            "value" : "Fotos von Zubereitungen sind Teil der Sicherung dieses iPhones bei Apple, in iCloud oder auf einem Computer."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew photos are included in the backup of this phone that you already have with Apple, in iCloud or on a computer."
+            "value" : "Brew photos are part of this phone's backup with Apple, in iCloud or on a computer."
           }
         }
       }
@@ -10178,7 +10178,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Ihre Zubereitungen und Durchschnitte bleiben erhalten."
+            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Zubereitungen und Durchschnitte bleiben."
           }
         },
         "en" : {
@@ -12698,13 +12698,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Produkt zu diesem Barcode scheint kein Kaffee zu sein. Scanne eine andere Packung oder beschreibe die Bohne aus den Listen; es wurde noch nichts hinzugefügt."
+            "value" : "Dieses Produkt scheint kein Kaffee zu sein. Scanne eine andere Packung oder beschreibe die Bohne; es wurde nichts hinzugefügt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The product found for this barcode does not seem to be coffee. Scan another bag or describe the bean from the lists; nothing has been added yet."
+            "value" : "This product does not seem to be coffee. Scan another bag or describe the bean; nothing was added yet."
           }
         }
       }
@@ -12723,6 +12723,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Don't add this bag"
+          }
+        }
+      }
+    },
+    "info.label" : {
+      "comment" : "VoiceOver label of the small info icon that opens an explanation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Informationen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More information"
+          }
+        }
+      }
+    },
+    "info.hint" : {
+      "comment" : "VoiceOver hint of the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt eine kurze Erklärung. Tippe daneben, um sie zu schließen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows a short explanation. Tap outside it to close."
+          }
+        }
+      }
+    },
+    "info.close" : {
+      "comment" : "Button in the overlay of an explanation that closes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
           }
         }
       }

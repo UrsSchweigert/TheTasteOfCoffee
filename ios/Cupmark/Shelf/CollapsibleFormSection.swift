@@ -13,6 +13,8 @@ import SwiftUI
 struct CollapsibleFormSection<Content: View, Footer: View>: View {
     let title: LocalizedStringKey
     let identifier: String
+    /// An art icon shown before the chevron, or nil.
+    var icon: String?
     var expansion: Binding<SectionCollapse>?
     let content: Content
     let footer: Footer
@@ -23,12 +25,14 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     init(
         title: LocalizedStringKey,
         identifier: String,
+        icon: String? = nil,
         expansion: Binding<SectionCollapse>? = nil,
         @ViewBuilder content: () -> Content,
         @ViewBuilder footer: () -> Footer
     ) {
         self.title = title
         self.identifier = identifier
+        self.icon = icon
         self.expansion = expansion
         self.content = content()
         self.footer = footer()
@@ -45,6 +49,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
                 title: title,
                 titleStyle: .title3,
                 isExpanded: state.wrappedValue.isExpanded,
+                icon: icon,
                 identifier: "\(identifier)-header"
             ) {
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
@@ -65,7 +70,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
 }
 
 extension CollapsibleFormSection where Footer == EmptyView {
-    init(title: LocalizedStringKey, identifier: String, expansion: Binding<SectionCollapse>? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, identifier: identifier, expansion: expansion, content: content, footer: { EmptyView() })
+    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, content: content, footer: { EmptyView() })
     }
 }

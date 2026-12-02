@@ -47,6 +47,9 @@ enum L10n {
     static var lookupSaving: LocalizedStringKey { "lookup.saving" }
     static var lookupConfirm: LocalizedStringKey { "lookup.confirm" }
     static var lookupReject: LocalizedStringKey { "lookup.reject" }
+    static var infoLabel: LocalizedStringKey { "info.label" }
+    static var infoHint: LocalizedStringKey { "info.hint" }
+    static var infoClose: LocalizedStringKey { "info.close" }
     static var lookupNotCoffeeTitle: LocalizedStringKey { "lookup.not_coffee.title" }
     static var lookupNotCoffeeMessage: LocalizedStringKey { "lookup.not_coffee.message" }
     static var lookupCancel: LocalizedStringKey { "lookup.cancel" }

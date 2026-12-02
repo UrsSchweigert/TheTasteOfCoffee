@@ -239,9 +239,8 @@ struct ShelfEntryEditorScreen: View {
             ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader, singleLine: true)
         } footer: {
             if model.lockReason != nil {
-                Text(L10n.shelfEntryLockedReason)
-                    .accessibilityIdentifier("shelf-entry-locked-reason")
-                    .sectionNotePlate()
+                // Why the two actions above are off: the info icon holds the text (M2-T109).
+                InfoNote(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason")
             }
         }
         .surfaceRow()
@@ -364,6 +363,7 @@ struct ShelfBeanChoiceList: View {
                             ThemeGlyph(Theme.Art.iconBeanAmber)
                                 .accessibilityHidden(true)
                         }
+                        .foregroundStyle(Theme.textPrimary)
                         .minimumTapTarget()
                     }
                     .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))

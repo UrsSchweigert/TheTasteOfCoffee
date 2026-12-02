@@ -19,6 +19,12 @@
 //   of the app target in ios/Cupmark.xcodeproj/project.pbxproj, with an English
 //   value equal to the build setting. See checkInfoPlistCatalog.
 //
+// - an explanation longer than two small lines sits behind the info icon (M2-T109):
+//   a catalog key that is a footer or a note (its last part starts with `footer` or is `note`) and is longer than
+//   EXPLANATION_LIMIT (110 characters in English, 130 in German) may only be used through `InfoNote(` or
+//   `InfoButton(`, or be one of the texts that must stay visible (STAYS_VISIBLE: the consent text and the paywall
+//   terms). See checkExplanations.
+//
 // Needs Node 22 and `npm ci` in contracts/ (for the language list).
 // Usage: node scripts/check-ios-strings.mjs
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -98,6 +104,48 @@ export function keysInL10n(source) {
     keys.push(match[1] ?? match[2].replace(/\\\([A-Za-z_][A-Za-z0-9_]*\)/g, '%@'));
   }
   return keys;
+}
+
+/** The longest explanation shown as plain text: two small lines. German runs about a fifth longer. */
+export const EXPLANATION_LIMIT = { en: 110, de: 130 };
+
+/**
+ * Footers and notes that the law or the store requires on the screen, so they never move behind the info icon:
+ * the consent text (GDPR, ADR 0017) and the paywall's renewal and cancellation terms (App Store 3.1.2).
+ */
+export const STAYS_VISIBLE = new Set(['settings.consent.footer', 'paywall.terms']);
+
+/** The L10n member of each plain key: `static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }`. */
+export function l10nNames(source) {
+  const names = new Map();
+  for (const match of source.matchAll(/static var (\w+): LocalizedStringKey\s*\{\s*"([^"\\]+)"/g)) names.set(match[2], match[1]);
+  return names;
+}
+
+/**
+ * Problems with explanation texts: a footer or note key longer than the limit must be used only through the info
+ * component. `sources` are the Swift files other than L10n.swift as `{ file, text }`.
+ */
+export function checkExplanations(catalog, l10nSource, sources, limit = EXPLANATION_LIMIT) {
+  const problems = [];
+  const names = l10nNames(l10nSource);
+  for (const [key, entry] of Object.entries(catalog?.strings ?? {})) {
+    const last = key.split('.').at(-1);
+    if (!(last.startsWith('footer') || last === 'note') || STAYS_VISIBLE.has(key)) continue;
+    const en = entry?.localizations?.en?.stringUnit?.value ?? '';
+    const de = entry?.localizations?.de?.stringUnit?.value ?? '';
+    if (en.length <= limit.en && de.length <= limit.de) continue;
+    const name = names.get(key);
+    if (name === undefined) continue;
+    for (const { file, text } of sources) {
+      text.split('\n').forEach((line, index) => {
+        if (new RegExp(`L10n\\.${name}\\b`).test(line) && !/Info(?:Note|Button)\(/.test(line)) {
+          problems.push(`${file}:${index + 1}: ${key} is longer than ${limit.en} (en) or ${limit.de} (de) characters; show it through InfoNote or InfoButton, or shorten it`);
+        }
+      });
+    }
+  }
+  return problems;
 }
 
 /** Problems with the keys used in code against the catalog. */
@@ -343,6 +391,10 @@ function main() {
       problems.push(`${relative(root, file)}:${line}: ${REASONS[reason]} ${call}; use a key from L10n`);
     }
   }
+  const sources = swiftFiles(join(root, 'ios'))
+    .filter((file) => file !== KEYS_FILE)
+    .map((file) => ({ file: relative(root, file), text: readFileSync(file, 'utf8') }));
+  problems.push(...checkExplanations(catalog, readFileSync(KEYS_FILE, 'utf8'), sources));
   if (problems.length > 0) {
     console.error('check-ios-strings: FAILED');
     for (const p of problems) console.error(`  - ${p}`);

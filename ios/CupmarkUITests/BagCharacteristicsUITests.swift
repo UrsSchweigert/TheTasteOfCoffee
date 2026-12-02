@@ -78,8 +78,24 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
         // Brews lock the bean change and the removal only; the reason says the characteristics stay editable.
-        let reason = element("shelf-entry-locked-reason", in: app)
+        // The reason sits behind the info icon (M2-T109): a 44-point icon with a label, a hint and an overlay.
+        let icon = element("shelf-entry-locked-reason", in: app)
+        XCTAssertEqual(icon.label, "More information")
+        XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01)
+        icon.tap()
+        let reason = element("shelf-entry-locked-reason-text", in: app)
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open")
         XCTAssertTrue(reason.label.contains("characteristics can still be changed"), "the lock reason says so: \(reason.label)")
+        // The Close button closes it; the tap outside it does as well.
+        app.buttons["shelf-entry-locked-reason-close"].tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close the overlay")
+        icon.tap()
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open again")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
+        let closedOutside = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
+        XCTAssertEqual(XCTWaiter().wait(for: [closedOutside], timeout: 10), .completed, "a tap outside did not close the overlay")
         XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is locked")
 
         // The characteristics below the bean picker start closed (M2-T110); the roast swatches show the bean's level.

@@ -72,8 +72,7 @@ struct ShelfEntryCharacteristicsSection: View {
                 RoastLevelPicker(selection: binding(.roastLevel, as: Vocabulary.RoastLevel.self), vocabulary: vocabulary, language: language)
             }
         } footer: {
-            Text(L10n.shelfEntryAttributesFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.shelfEntryAttributesFooter, identifier: "info-shelf-entry-attributes-footer")
         }
         .disabled(!model.canEditAttributes)
     }

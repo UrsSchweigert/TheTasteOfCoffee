@@ -173,8 +173,7 @@ struct BrewPhotoViewerScreen: View {
             ThemeFormHeader(title: L10n.viewerLinksHeader)
         } footer: {
             if content.shelfEntryID == nil && content.recipeID == nil {
-                Text(L10n.viewerLinksFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
             }
         }
         .cardRow()
@@ -187,8 +186,7 @@ struct BrewPhotoViewerScreen: View {
                 .accessibilityIdentifier("viewer-link-bag")
             } footer: {
                 if content.recipeID == nil {
-                    Text(L10n.viewerLinksFooter)
-                        .sectionNotePlate()
+                    InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
                 }
             }
             .cardRow()
@@ -201,8 +199,7 @@ struct BrewPhotoViewerScreen: View {
                 .accessibilityHint(Text(L10n.viewerLinkRecipeHint))
                 .accessibilityIdentifier("viewer-link-recipe")
             } footer: {
-                Text(L10n.viewerLinksFooter)
-                    .sectionNotePlate()
+                InfoNote(L10n.viewerLinksFooter, identifier: "info-viewer-links-footer")
             }
             .cardRow()
         }

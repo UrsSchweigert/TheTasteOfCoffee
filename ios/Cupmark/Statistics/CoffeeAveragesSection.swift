@@ -37,7 +37,7 @@ struct CoffeeAveragesSection: View {
     }
 
     private var summarySection: some View {
-        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", expansion: expansion) {
+        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion) {
             if let reference {
                 // Without rated brews there are no bars to carry the bands: the card lists the ranges itself (M2-T97).
                 // No roast scale: the editable swatches are in the characteristics of the same screen (M2-T110).

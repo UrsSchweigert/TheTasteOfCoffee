@@ -270,8 +270,7 @@ struct RatingScreen: View {
             .buttonStyle(.titlePill(.dark))
             .accessibilityIdentifier("rating-use-last")
         } footer: {
-            Text(L10n.ratingUseLastFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.ratingUseLastFooter, identifier: "info-rating-use-last-footer")
         }
         .themePillRow()
     }
@@ -315,8 +314,7 @@ struct RatingScreen: View {
         } header: {
             ThemeBeanFormHeader(title: L10n.ratingScoresHeader)
         } footer: {
-            Text(L10n.ratingScoresFooter)
-                .sectionNotePlate()
+            InfoNote(L10n.ratingScoresFooter, identifier: "info-rating-scores-footer")
         }
         .surfaceRow()
     }
