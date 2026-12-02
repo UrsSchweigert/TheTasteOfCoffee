@@ -1924,6 +1924,18 @@ Planning notes (planned 2026-11-25):
 - Device check (owner): (1) scan a bag Open Food Facts knows: one screen with the picks, the swatches, the reference, dates, size and price band; one tap on "Ins Regal legen" and the shelf shows the bag with a burst of beans and sparkles from its tile; (2) scan a bag already in the catalogue: the bag screen, Save; (3) "Describe instead": swatches, Next, the confirm screen, Save; (4) Reduce Motion on: an outline fades, no particles; (5) VoiceOver: focus lands on the new bag, "Bag added, <name>" is read; touching the shelf during the burst still works; (6) offline: describe and add still work; (7) the burst is not clipped by the shelf row and VoiceOver focus lands on the new tile before the announcement (timing).
 
 
+### M2-T112 iOS: a removed row animates, the rows below move up (a rule for every list)
+- status: todo
+- owner: ios-engineer
+- depends: M2-T110
+- implements: owner decision 2026-12-02 (device check: a deleted brew is gone after the confirmation, but the rows below jump): **a rule for the whole app: whenever something is deleted from a list, the filling and moving up of the rows below is animated** (a short, calm slide; Reduce Motion: a plain fade or none). Applies to every future list too; the rule is in the next-task skill "Lessons" and the reviewers check it.
+- acceptance:
+  - Audit every place where a row, tile, card or photo can disappear: brews (swipe and the confirmation), bags (remove, finish, swap, the shelf scene), notes, brew photos, recipes, the Settings and account lists, any list a server answer can shrink. List what was found in the task note, with the screen, and whether it already animated.
+  - Each removal animates the rows below moving up (and, in a carousel or scene, the neighbours closing the gap); one shared modifier or helper, so the look is the same everywhere (about 0.25 s; Reduce Motion: a fade, no movement). A list that is rebuilt from the store must keep stable row identities so the move is a move and not a redraw (check the `ForEach` ids).
+  - A removal that fails (the write fails and rolls back) does not animate the row away and back wrongly: the row stays or returns without a jump.
+  - Tests: a unit test for the helper's Reduce Motion rule; a UI test that deletes a brew (swipe, confirm) and sees the next row take its place (frame of the row below moves up, not a disappearance and reappearance), one for a bag removal; the existing delete tests stay green.
+  - Mac: the local check and the `ios` job.
+
 ### M2-T108 iOS: the shelf page change animates
 - status: todo
 - owner: ios-engineer
