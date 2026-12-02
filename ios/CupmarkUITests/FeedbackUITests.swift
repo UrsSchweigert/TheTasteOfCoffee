@@ -12,6 +12,16 @@ final class FeedbackUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Waits (bounded) until `element`'s value is `expected`, then asserts it: the value is read after typing,
+    /// when the last characters may not be reflected yet.
+    @MainActor
+    private func assertValue(_ element: XCUIElement, _ expected: String, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "value == %@", expected)
+        let wait = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        _ = XCTWaiter().wait(for: [wait], timeout: 10)
+        XCTAssertEqual(element.value as? String, expected, message, file: file, line: line)
+    }
+
     @MainActor
     private func openFeedback(extraArguments: [String] = []) -> XCUIApplication {
         let app = UITestKit.launch(screen: "settings", extraArguments: extraArguments)
@@ -48,14 +58,14 @@ final class FeedbackUITests: XCTestCase {
         type("The timer could ring louder", in: app)
         let counter = UITestKit.element("feedback-counter", in: app)
         XCTAssertEqual(counter.label, "Characters")
-        XCTAssertEqual(counter.value as? String, "27 of 1,000 characters")
+        assertValue(counter, "27 of 1,000 characters")
         XCTAssertTrue(send.isEnabled)
         send.tap()
 
         let status = UITestKit.element("feedback-status", in: app)
         XCTAssertTrue(status.waitForExistence(timeout: 10), "no answer after Send")
         XCTAssertTrue(status.label.contains("Thank you"), "success message: \(status.label)")
-        XCTAssertEqual(counter.value as? String, "0 of 1,000 characters", "the typed text is cleared after a success")
+        assertValue(counter, "0 of 1,000 characters", "the typed text is cleared after a success")
         XCTAssertFalse(send.isEnabled, "nothing left to send")
     }
 
@@ -69,7 +79,7 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 10), "no answer after Send")
         XCTAssertTrue(status.label.contains("today's limit"), "limit message: \(status.label)")
         XCTAssertTrue(status.label.contains("2 hours"), "Retry-After of 7200 seconds is shown as hours: \(status.label)")
-        XCTAssertEqual(UITestKit.element("feedback-counter", in: app).value as? String, "13 of 1,000 characters", "the text is kept")
+        assertValue(UITestKit.element("feedback-counter", in: app), "13 of 1,000 characters", "the text is kept")
         XCTAssertTrue(app.buttons["feedback-send"].isEnabled, "the user may try again")
     }
 

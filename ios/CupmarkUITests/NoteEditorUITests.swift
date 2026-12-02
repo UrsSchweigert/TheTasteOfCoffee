@@ -16,6 +16,16 @@ final class NoteEditorUITests: XCTestCase {
         UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, entitlement])
     }
 
+    /// Waits (bounded) until `element`'s value is `expected`, then asserts it: the value is read after typing,
+    /// when the last characters may not be reflected yet.
+    @MainActor
+    private func assertValue(_ element: XCUIElement, _ expected: String, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+        let predicate = NSPredicate(format: "value == %@", expected)
+        let wait = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        _ = XCTWaiter().wait(for: [wait], timeout: 10)
+        XCTAssertEqual(element.value as? String, expected, message, file: file, line: line)
+    }
+
     @MainActor
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         UITestKit.element(identifier, in: app)
@@ -44,13 +54,13 @@ final class NoteEditorUITests: XCTestCase {
         let counter = element("note-editor-counter", in: app)
         XCTAssertTrue(counter.exists, "the counter is visible")
         XCTAssertEqual(counter.label, "Characters")
-        XCTAssertEqual(counter.value as? String, "14 of 2,000 characters")
+        assertValue(counter, "14 of 2,000 characters")
         XCTAssertTrue(app.buttons["note-editor-save"].isEnabled)
         app.buttons["note-editor-save"].tap()
 
         // The row shows the note as typed.
         let row = reach("note-row", in: app)
-        XCTAssertEqual(row.value as? String, "Washed, bright")
+        assertValue(row, "Washed, bright")
         XCTAssertFalse(element("note-add", in: app).exists, "a note replaces \"Add a note\"")
 
         // Edit.
@@ -59,7 +69,9 @@ final class NoteEditorUITests: XCTestCase {
         text.tap()
         text.typeText(" and sweet")
         app.buttons["note-editor-save"].tap()
-        let edited = reach("note-row", in: app).value as? String
+        let editedRow = reach("note-row", in: app)
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "and sweet"), object: editedRow)], timeout: 10)
+        let edited = editedRow.value as? String
         XCTAssertNotEqual(edited, "Washed, bright")
         XCTAssertTrue(edited?.contains("and sweet") ?? false, "the edit was saved: \(edited ?? "nil")")
 
@@ -103,7 +115,7 @@ final class NoteEditorUITests: XCTestCase {
         cancel.tap()
         XCTAssertTrue(app.buttons["note-editor-cancel"].waitForExistence(timeout: 10), "the editor is still open")
         app.buttons["note-editor-cancel"].tap()
-        XCTAssertEqual(reach("note-row", in: app).value as? String, "Keep me")
+        assertValue(reach("note-row", in: app), "Keep me")
     }
 
     @MainActor
