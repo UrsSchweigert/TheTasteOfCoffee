@@ -13,19 +13,20 @@ final class SubscriptionStoreTests: XCTestCase {
     private let annual = "placeholder.explore.annual"
     private let monthly = "placeholder.explore.monthly"
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    // Async, so they run on the main actor like the rest of the class.
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "cupmark-subscription-tests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for store in stores {
             store.stopListening()
         }
         stores = []
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixtures

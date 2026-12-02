@@ -115,26 +115,43 @@ actor LiveStoreKitService: StoreKitService {
     }
 
     func unfinished() async -> [StoreTransaction] {
-        var found: [StoreTransaction] = []
-        for await result in Transaction.unfinished {
-            found.append(StoreTransaction(result))
-        }
-        return found
+        await LiveStoreKitService.collect { Transaction.unfinished }
     }
 
     func currentEntitlements() async -> [StoreTransaction] {
-        var found: [StoreTransaction] = []
-        for await result in Transaction.currentEntitlements {
-            found.append(StoreTransaction(result))
-        }
-        return found
+        await LiveStoreKitService.collect { Transaction.currentEntitlements }
     }
 
     func transaction(id: UInt64) async -> StoreTransaction? {
-        for await result in Transaction.all where result.unsafePayloadValue.id == id {
-            return StoreTransaction(result)
+        await LiveStoreKitService.collect { Transaction.all }.first { $0.id == id }
+    }
+
+    /// How long one read of a transaction sequence may take.
+    static let readLimitNanoseconds: UInt64 = 5_000_000_000
+
+    /// Reads a StoreKit transaction sequence to its end, or for at most `readLimitNanoseconds`.
+    /// The sequences end once they emitted what StoreKit has; the bound keeps a launch pass (and
+    /// a test) from waiting for ever if one does not end, which was seen as a hang of a test
+    /// with an unfinished transaction (M4-T21). What was emitted until then is returned.
+    static func collect(_ makeSequence: @escaping @Sendable () -> Transaction.Transactions) async -> [StoreTransaction] {
+        let box = CollectedTransactions()
+        _ = try? await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            let once = ResumeOnce(continuation)
+            let timer = Task.detached {
+                try? await Task.sleep(nanoseconds: LiveStoreKitService.readLimitNanoseconds)
+                once.resume(.success(()))
+            }
+            let reader = Task.detached {
+                for await result in makeSequence() {
+                    box.append(StoreTransaction(result))
+                }
+                timer.cancel()
+                once.resume(.success(()))
+            }
+            box.setReader(reader)
         }
-        return nil
+        box.cancelReader()
+        return box.items
     }
 
     nonisolated func updates() -> AsyncStream<StoreTransaction> {
@@ -187,5 +204,31 @@ extension StoreTransaction {
                 finish: {}
             )
         }
+    }
+}
+
+/// The transactions one `collect` read so far; written by the reading task, read by the caller.
+private final class CollectedTransactions: @unchecked Sendable {
+    // Every property is guarded by `lock`.
+    private let lock = NSLock()
+    private var collected: [StoreTransaction] = []
+    private var reader: Task<Void, Never>?
+
+    var items: [StoreTransaction] {
+        lock.withLock { collected }
+    }
+
+    func append(_ transaction: StoreTransaction) {
+        lock.withLock { collected.append(transaction) }
+    }
+
+    func setReader(_ task: Task<Void, Never>) {
+        lock.withLock { reader = task }
+    }
+
+    /// Stops a reader that is still waiting on a sequence that did not end.
+    func cancelReader() {
+        let task = lock.withLock { reader }
+        task?.cancel()
     }
 }
