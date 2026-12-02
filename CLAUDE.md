@@ -14,7 +14,7 @@ Read `docs/03-project-brief.md`, `docs/04-specification.md` and `docs/05-system-
 6. **Region is eu-central-1.** No data leaves the EU.
 7. **No third-party SDKs** for analytics, ads, crash reporting or subscriptions.
 8. **No secrets in the repo.** Not in code, tests, fixtures or docs.
-9. **Never touch existing infrastructure.** The AWS account is shared with other projects (for example DerSchweigert). This repo may only create, change or delete resources that it owns: every resource it creates is named with the `cupmark-` prefix (or `Cupmark` for IAM) and tagged `project=cupmark`. Never read, modify, import, look up for reuse, or delete any other bucket, site, Route 53 zone or record, CloudFront distribution, Lambda, role, table or stack. No new Route 53 hosted zones. No `fromLookup`, `fromBucketName`, `importValue` or `CfnInclude` against resources this repo did not create. The only exception is the shared CDK bootstrap stack, which is used as is and never modified.
+9. **Never touch existing infrastructure.** The AWS account is shared with other projects (for example DerSchweigert). This repo may only create, change or delete resources that it owns: every resource it creates is named with the `cupmark-` prefix (or `Cupmark` for IAM) and tagged `project=cupmark`. Never read, modify, import, look up for reuse, or delete any other bucket, site, Route 53 zone or record, CloudFront distribution, Lambda, role, table or stack. No new Route 53 hosted zones. No `fromLookup`, `fromBucketName`, `importValue` or `CfnInclude` against resources this repo did not create. The only exception is the shared CDK bootstrap stack, which is used as is and never modified. Owner decision 2026-12-02 (ADR 0054): the lead session on the Mac may use AWS (read, change, `cdk deploy`) for the dev stage of `cupmark-` resources only, with the guardrails of that ADR.
 
 ## Repository layout
 
@@ -54,7 +54,7 @@ scripts/       repo checks and operator tools
 Do not proceed on your own when a task needs any of these. Leave the task `blocked`, say exactly what is needed, and move on to the next unblocked task.
 
 - A product or design decision that is likely to add cloud costs. Every other open decision, including those in `docs/07-open-questions.md`, is taken by the lead on its own recommendation and recorded as an ADR (ADR 0014).
-- Anything that spends money or touches a real account: `cdk deploy`, `cdk destroy`, App Store Connect, AWS console changes.
+- Anything that spends money or touches a real account: `cdk destroy`, prod deploys, App Store Connect, AWS console changes. Dev-stage AWS work and `cdk deploy` of the dev stage by the Mac lead are allowed under ADR 0054.
 - Credentials, keys, certificates, provisioning profiles.
 - Deleting data, tables or buckets; force-pushing; rewriting history.
 - Adding a dependency with a non-permissive licence, or any SDK that sends data to a third party.
