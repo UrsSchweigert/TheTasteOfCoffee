@@ -15,8 +15,11 @@ final class FeedbackUITests: XCTestCase {
     @MainActor
     private func openFeedback(extraArguments: [String] = []) -> XCUIApplication {
         let app = UITestKit.launch(screen: "settings", extraArguments: extraArguments)
+        // The list builds only the rows near the window, so the row below the fold does not exist until
+        // the list is scrolled: wait for the first section, then scroll to the row (it is searched for
+        // while scrolling), as the photo backup switch's test does.
+        XCTAssertTrue(UITestKit.element("shelf-statistics", in: app).waitForExistence(timeout: 30), "Settings did not open")
         let row = UITestKit.element("settings-feedback", in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "Settings has a feedback row")
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the feedback row is not on screen after scrolling")
         row.tap()
         XCTAssertTrue(app.textViews["feedback-message"].waitForExistence(timeout: 10), "the feedback screen did not open")
