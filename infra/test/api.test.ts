@@ -461,7 +461,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(cursorKeyParameter(stage)).toBe(`/cupmark/${stage}/cursor-key`);
   });
 
-  it('sets the optional M4 variables only when given in context', () => {
+  it('sets the subscription products from cdk.json and leaves the other optional M4 variables unset', () => {
     const variables = (apiFn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
     // cdk.json carries the owner's real product ids (M4-T30); the placement cap and the feedback limit are not set.
     expect(variables).toHaveProperty('SUBSCRIPTION_PRODUCTS', 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly');
