@@ -10,6 +10,10 @@ struct RootView: View {
     @Environment(\.apiClient) private var apiClient
     /// The signed-in account, which the navigation stack is keyed by (M2-T18).
     @Environment(AuthModel.self) private var auth: AuthModel?
+    /// A UI-test launch's fixed provider instead of the account's server provider (M4-T22); nil in the app.
+    @Environment(\.entitlementProviderOverride) private var entitlementOverride
+    /// The account's real provider, kept across body evaluations (M4-T20).
+    @State private var providers = EntitlementProviderCache()
 
     var body: some View {
         RootStack {
@@ -17,9 +21,26 @@ struct RootView: View {
                 .navigationTitle(Text(L10n.appTitle))
                 .navigationBarTitleDisplayMode(.inline)
         }
+        // The account's entitlement provider, set ABOVE the navigation stack (M4-T22): a screen the stack pushes
+        // (Settings, a brew's rating, a recipe) gets the stack's environment, not a value set inside its root
+        // view, so a provider set on the shelf did not reach them and a subscribed account read "Free" in
+        // Settings. Every screen and sheet reads this one provider.
+        .environment(\.entitlementProvider, entitlementProvider)
         // A new stack on every account change and on sign-out, so no pushed screen (a shelf
         // entry, the scan flow) of the previous account stays on the path.
         .id(auth?.accountID)
+    }
+
+    /// The signed-in account's `ServerEntitlementProvider`, or the one a UI-test launch set; nil while signed
+    /// out or without an API client (a screen then treats the user as free).
+    private var entitlementProvider: (any EntitlementProvider)? {
+        if let entitlementOverride {
+            return entitlementOverride
+        }
+        guard let account = auth?.accountID, let apiClient else {
+            return nil
+        }
+        return providers.provider(for: account, client: apiClient)
     }
 
     // The path of the stack is owned by `RootStack`, inside `.id`, so it is new with the account.

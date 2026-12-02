@@ -57,6 +57,25 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 2), "the paywall is closed")
     }
 
+    /// Settings opened from the shelf's gear, as in the app, shows the account's entitlement: Settings is a pushed
+    /// screen, and the provider must reach it through the app's own injection (the device bug of M4-T22: a
+    /// subscribed account read "Free" there). The launch hands its fixed provider to where the app makes the real
+    /// one, never to the top of the tree.
+    @MainActor
+    func testSettingsOpenedFromTheShelfShowsTheAccountsEntitlement() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed"])
+        let gear = app.buttons["shelf-settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 30), "the shelf did not appear")
+        gear.tap()
+        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        let state = UITestKit.element("settings-subscription-state", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
+        let subscribed = NSPredicate(format: "label CONTAINS %@", "Subscribed")
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: subscribed, object: state)], timeout: 10)
+        XCTAssertTrue(state.label.contains("Subscribed"), "Settings shows the account's subscription: \(state.label)")
+        XCTAssertFalse(state.label.contains("Free"), "not the state of a missing provider: \(state.label)")
+    }
+
     /// Settings gains the Subscription row: the state, Manage subscription and Restore.
     @MainActor
     func testSettingsShowsTheSubscriptionRow() throws {
