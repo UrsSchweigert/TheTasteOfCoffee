@@ -264,7 +264,12 @@ final class FeedbackTests: XCTestCase {
         let recorded = try XCTUnwrap(server.requests.first)
         XCTAssertEqual(recorded.method, "POST")
         XCTAssertEqual(recorded.path, "/feedback")
-        XCTAssertEqual(recorded.body, try JSONEncoder().encode(request))
+        // Compared as JSON values: JSONEncoder does not write the keys in a stable order.
+        let sentBody = try XCTUnwrap(recorded.body)
+        let sentObject = try JSONSerialization.jsonObject(with: sentBody)
+        let expectedObject = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(request))
+        XCTAssertEqual(sentObject as? NSDictionary, expectedObject as? NSDictionary)
+        XCTAssertEqual((sentObject as? [String: Any])?["message"] as? String, "Hello\nworld")
         XCTAssertEqual(server.requests.count, 1)
     }
 
