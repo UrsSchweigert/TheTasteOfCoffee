@@ -7,7 +7,13 @@
 #   backend    licences, lint, unit tests, build, generated contract
 #   infra      licences, lint, tests, offline synth (--no-lookups)
 #   ios        build-for-testing, the StoreKit prime when scripts/ci/prime-storekit.sh
-#              exists, then the unit tests, on a local simulator
+#              exists, then the unit tests, then (see --ui) the UI tests, on a local simulator
+#
+# ADR 0056: the UI tests (CupmarkUITests) run on the Mac ONLY; CI no longer has a UI step.
+# So a branch that changes ios/Cupmark/ or ios/CupmarkUITests/ runs them here by default
+# (the lighter pull-request suite), and the ios group prints a loud WARNING line when it
+# does not run them. Five UI tests are known red on a clean main on the Mac (iOS 27.2,
+# issue 275); see .claude/skills/next-task/SKILL.md for their names.
 #
 # A green run here is NOT the merge gate. The Mac has the newest Xcode and iOS; the gate
 # is the `ci-ok` check of the pull request's head commit (Xcode 16.4, iOS 18.6 on the
@@ -16,9 +22,13 @@
 # Usage: scripts/local-check.sh [options]
 #   --ios          run the ios group even when no changed path affects the app
 #   --no-ios       never run the ios group
-#   --ui           also run the UI tests, the lighter pull-request suite
-#                  (scripts/ci/pr-skipped-ui-tests.txt); implies --ios
-#   --ui-full      also run the full UI suite, as the push to main does; implies --ios
+#   --ui           run the UI tests, the lighter suite
+#                  (scripts/ci/pr-skipped-ui-tests.txt); implies --ios. Default (no --ios
+#                  or --no-ios given) when a changed path is under ios/Cupmark/ or
+#                  ios/CupmarkUITests/
+#   --ui-full      run the full UI suite (nothing skipped but the audits); implies --ios
+#   --no-ui        do not run the UI tests even when the change touches a screen (prints a
+#                  WARNING line; the result must say so in the pull request)
 #   --only <group> run only this group (repeatable): scripts contracts backend infra ios
 #   --base <ref>   the commit to compare with for the ios decision (default origin/main)
 #   --list         print the steps that would run, one per line, and run nothing
@@ -49,6 +59,7 @@ cd "$root"
 
 ios_mode=auto
 ui_mode=none
+no_ui=0
 list_only=0
 verbose=0
 base_ref=origin/main
@@ -59,6 +70,7 @@ while [ "$#" -gt 0 ]; do
     --no-ios) ios_mode=no ;;
     --ui) ui_mode=pr ;;
     --ui-full) ui_mode=full ;;
+    --no-ui) no_ui=1 ;;
     --list) list_only=1 ;;
     --verbose) verbose=1 ;;
     --base)
@@ -71,11 +83,15 @@ while [ "$#" -gt 0 ]; do
         *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
       esac
       shift ;;
-    -h|--help) sed -n '2,46p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
+    -h|--help) sed -n '2,56p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
     *) echo "local-check: unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
 done
+if [ "$no_ui" = 1 ] && [ "$ui_mode" != none ]; then
+  echo "local-check: --no-ui contradicts --ui and --ui-full" >&2
+  exit 2
+fi
 if [ "$ui_mode" != none ] && [ "$ios_mode" = no ]; then
   echo "local-check: --ui and --ui-full need the ios group; drop --no-ios" >&2
   exit 2
@@ -142,6 +158,28 @@ affects_ios() {
   return 1
 }
 
+# ADR 0056: does the change touch a screen or a UI test? Then the UI tests run by default,
+# because CI does not run them. Same diff as affects_ios; any doubt means no (the ios
+# group's own doubt rule already runs the unit tests).
+touches_ui() {
+  local merge_base list path
+  merge_base="$(git merge-base "$base_ref" HEAD 2>/dev/null)" || return 1
+  [ -n "$merge_base" ] || return 1
+  list="$(mktemp)"
+  if ! { git diff --name-only --no-renames -z "$merge_base" && git ls-files --others --exclude-standard -z; } > "$list"; then
+    rm -f "$list"
+    return 1
+  fi
+  while IFS= read -r -d '' path; do
+    if [[ "$path" == ios/Cupmark/* || "$path" == ios/CupmarkUITests/* ]]; then
+      rm -f "$list"
+      return 0
+    fi
+  done < "$list"
+  rm -f "$list"
+  return 1
+}
+
 run_ios=0
 if wanted ios; then
   case "$ios_mode" in
@@ -151,6 +189,14 @@ if wanted ios; then
   esac
 else
   ios_reason="not in --only"
+fi
+ui_reason="asked for"
+if [ "$run_ios" = 1 ] && [ "$ui_mode" = none ] && [ "$no_ui" = 0 ] && [ "$ios_mode" = auto ] && touches_ui; then
+  ui_mode=pr
+  ui_reason="the change touches ios/Cupmark/ or ios/CupmarkUITests/ and CI has no UI step (ADR 0056)"
+fi
+if [ "$run_ios" = 1 ] && [ "$ui_mode" = none ]; then
+  echo "local-check: WARNING: the UI tests are NOT run here, and CI does not run them (ADR 0056). A change to a screen needs --ui before the push." >&2
 fi
 
 # ---- Steps ----
@@ -285,6 +331,7 @@ if [ "$run_ios" = 1 ]; then
   fi
   if [ "$list_only" != 1 ]; then
     echo "local-check: ios on $sim_label with $(xcodebuild -version | tr '\n' ' ')($ios_reason)"
+    [ "$ui_mode" = none ] || echo "local-check: UI tests on ($ui_reason)"
   fi
   # The arguments of the CI steps (ci.yml, job ios), with the local destination.
   xc_args='-project Cupmark.xcodeproj -scheme Cupmark -configuration Debug -destination "$SIM_DESTINATION" -derivedDataPath "$DERIVED_DATA"'
@@ -323,7 +370,7 @@ if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
 fi
 ios_note="ios not run ($ios_reason)"
 if [ "$run_ios" = 1 ]; then
-  ios_note="ios unit tests"
+  ios_note="ios unit tests, UI tests NOT run"
   [ "$ui_mode" = pr ] && ios_note="ios unit and UI tests (pull-request suite)"
   [ "$ui_mode" = full ] && ios_note="ios unit and UI tests (full suite)"
   ios_note="$ios_note on $sim_label"

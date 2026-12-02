@@ -80,3 +80,4 @@ What this costs, what it rules out, when to revisit.
 - [0053 CoffeeDB as a second catalogue source: scheduled import, roasters on beans, pick flow, offers, roasters near you by city](0053-coffeedb-as-a-second-catalogue-source.md)
 - [0054 The lead session on the Mac may use AWS for the dev stage](0054-lead-aws-access-from-the-mac.md)
 - [0055 The StoreKit simulator tests run on the Mac only](0055-storekit-tests-run-on-the-mac-only.md)
+- [0056 The UI tests run on the Mac only](0056-ui-tests-run-on-the-mac-only.md)

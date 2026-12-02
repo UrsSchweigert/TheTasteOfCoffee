@@ -130,8 +130,27 @@ test('the StoreKit tests are Mac-only: CI skips exactly that class, the local ch
   }
 });
 
+// ADR 0056: the UI tests are Mac-only. This is the second allow-listed difference between CI and the local
+// check (the first is the StoreKit class): CI has no UI step in any job, the local check has it.
+test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check does', () => {
+  for (const [jobId, job] of Object.entries(ci.jobs)) {
+    for (const step of job.steps) {
+      const code = (step.run ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+      assert.doesNotMatch(code, /-(?:only|skip)-testing:CupmarkUITests/, `${jobId}: ${step.name}`);
+      assert.notEqual(step.name, 'UI tests', jobId);
+    }
+  }
+  // Everything else of the CI ios job that runs xcodebuild is in the local plan (so no CI step disappears silently).
+  const ciXcode = ci.jobs.ios.steps.filter((s) => /xcodebuild (build-for-testing|test-without-building)/.test(s.run ?? '')).map((s) => s.name);
+  assert.deepEqual(ciXcode, ['Build for testing', 'Unit tests']);
+  const local = list(['--only', 'ios', '--ui']).steps.filter((s) => s.cmd.startsWith('xcodebuild'));
+  assert.equal(local.length, 3);
+  assert.ok(local.some((s) => s.cmd.includes('-only-testing:CupmarkUITests')));
+  assert.ok(list(['--only', 'ios', '--ui-full']).steps.some((s) => s.cmd.includes('-only-testing:CupmarkUITests')));
+});
+
 test('usage errors exit 2 and run nothing', () => {
-  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios']]) {
+  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui']]) {
     const r = list(args);
     assert.equal(r.status, 2, args.join(' '));
     assert.deepEqual(r.steps, []);
@@ -148,7 +167,13 @@ const GIT_ENV = {
   GIT_COMMITTER_NAME: 'local-check-test',
   GIT_COMMITTER_EMAIL: 'local-check-test@example.invalid',
 };
-function iosAfter(change, { base = 'main' } = {}) {
+function iosAfter(change, opts) {
+  return stepsAfter(change, opts).some((s) => s.group === 'ios');
+}
+function uiAfter(change, opts) {
+  return stepsAfter(change, opts).some((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+}
+function stepsAfter(change, { base = 'main', args = [] } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'local-check-'));
   const git = (...args) => {
     const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, ...GIT_ENV } });
@@ -171,9 +196,9 @@ function iosAfter(change, { base = 'main' } = {}) {
     git('commit', '-q', '-m', 'base');
     git('switch', '-q', '-c', 'task/x');
     change({ write, git });
-    const r = list(['--base', base], { script: join(repo, 'scripts', 'local-check.sh'), env: GIT_ENV });
+    const r = list(['--base', base, ...args], { script: join(repo, 'scripts', 'local-check.sh'), env: GIT_ENV });
     assert.equal(r.status, 0, r.err);
-    return r.steps.some((s) => s.group === 'ios');
+    return r.steps;
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
@@ -201,6 +226,18 @@ test('without --ios the ios group runs exactly when the change would start the m
   assert.equal(iosAfter(({ write }) => write('docs/new.md')), false);
   // Any doubt runs it.
   assert.equal(iosAfter(committed('docs/a.md'), { base: 'no-such-ref' }), true);
+});
+
+// ADR 0056: CI has no UI step, so a change to a screen or a UI test runs them locally by default.
+test('the ios group runs the UI tests by default when the change touches ios/Cupmark/ or ios/CupmarkUITests/', () => {
+  assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift')), true);
+  assert.equal(uiAfter(committed('ios/CupmarkUITests/HomeScreenUITests.swift')), true);
+  assert.equal(uiAfter(({ write }) => write('ios/Cupmark/New.swift')), true, 'an untracked file');
+  assert.equal(uiAfter(committed('ios/CupmarkTests/StoreTests.swift')), false, 'a unit test file only');
+  assert.equal(uiAfter(committed('contracts/openapi.yaml')), false, 'the ios group runs, the UI tests do not');
+  assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift'), { args: ['--no-ui'] }), false);
+  assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift'), { args: ['--ios'] }), false, 'forced ios group: --ui is explicit');
+  assert.equal(uiAfter(committed('docs/a.md')), false);
 });
 
 test('the path list is the one of ci.yml, not a copy', () => {

@@ -1890,20 +1890,18 @@ test('check-xcode-project: CupmarkUITests is a UI-test target of the app, built 
   }
 });
 
-test('check-xcode-project: the scheme tests both test targets, so the ios job runs the UI tests', () => {
+test('check-xcode-project: the scheme tests both test targets; CI runs the unit bundle, the UI bundle runs on the Mac (ADR 0056)', () => {
   const testables = xcodeProject.schemeReferences(schemeText()).filter((ref) => ref.testable);
   assert.deepEqual(testables.map((ref) => ref.BlueprintName), ['CupmarkTests', 'CupmarkUITests']);
   assert.equal(testables[1].BlueprintIdentifier, UI_TARGET);
-  // The ios job runs the scheme's whole test action, except the report-only audit class
-  // (ios-audits.yml runs that): the one -skip-testing below, and no test plan. The two
-  // -only-testing flags split the same two bundles over two steps (unit tests, UI tests).
+  // ADR 0056: CI runs only the unit bundle (ios and ios-newest); the UI bundle runs on the Mac
+  // (scripts/local-check.sh --ui) and its report-only audit class in ios-audits.yml. No test plan.
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 3); // ios (unit, UI) and ios-newest (unit, M2-T84)
+  assert.equal(workflow.match(/xcodebuild test-without-building \\\s*-project Cupmark\.xcodeproj \\\s*-scheme Cupmark/g)?.length, 2); // ios (unit) and ios-newest (unit, M2-T84)
   assert.doesNotMatch(workflow, /-testPlan/);
-  assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkUITests', '-only-testing:CupmarkTests']);
+  assert.deepEqual(workflow.match(/^ +-only-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), ['-only-testing:CupmarkTests', '-only-testing:CupmarkTests']);
   assert.deepEqual(workflow.match(/^ +-skip-testing:[A-Za-z/]+(?= )/gm)?.map((l) => l.trim()), [
     '-skip-testing:CupmarkTests/StoreKitTestSessionTests', // ADR 0055: Mac only, in ios and ios-newest
-    '-skip-testing:CupmarkUITests/AccessibilityAuditTests',
     '-skip-testing:CupmarkTests/StoreKitTestSessionTests',
   ]);
   // M2-T62: parallel testing was tried once and reverted; no flag of it anywhere in ci.yml.
