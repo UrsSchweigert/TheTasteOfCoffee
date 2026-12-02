@@ -138,6 +138,8 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
     /// repeat; the next `refresh()` reads the server again.
     static func forgetCachedEntitlement(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: ServerEntitlementProvider.cacheKey)
+        // The "Stay free" choice of the trial banner (M4-T22) belongs to the same account.
+        defaults.removeObject(forKey: TrialChoice.defaultsKey)
     }
 
     /// The cached answer, if it is this account's.

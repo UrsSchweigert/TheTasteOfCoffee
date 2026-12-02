@@ -823,7 +823,7 @@ const readXcconfig = (name) => {
   for (const line of readFileSync(join(repoRoot, 'ios', 'Config', name), 'utf8').split('\n')) {
     const trimmed = line.trim();
     if (trimmed === '' || trimmed.startsWith('//')) continue;
-    const match = /^([A-Z_]+) = (.*)$/.exec(trimmed);
+    const match = /^([A-Z_]+) =\s*(.*)$/.exec(trimmed);
     assert.ok(match, `${name}: unexpected line ${trimmed}`);
     assert.ok(!match[2].includes('//'), `${name}: ${match[1]} has "//", which starts a comment in an xcconfig`);
     // `$()` expands to nothing; it keeps "//" in URLs from starting a comment.
@@ -841,10 +841,19 @@ const STAGE_SETTINGS = {
   CupmarkSignOutURL: 'CUPMARK_SIGN_OUT_URL',
 };
 
+const LEGAL_SETTINGS = {
+  CupmarkTermsURL: 'CUPMARK_TERMS_URL',
+  CupmarkPrivacyURL: 'CUPMARK_PRIVACY_URL',
+};
+
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
   for (const [file, stage] of [['Dev.xcconfig', 'dev'], ['Prod.xcconfig', 'prod']]) {
     const settings = readXcconfig(file);
-    assert.deepEqual(Object.keys(settings).sort(), Object.values(STAGE_SETTINGS).sort(), file);
+    // M4-T22: the two page addresses of the paywall, empty until the owner's pages exist (M4-T29).
+    assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS)].sort(), file);
+    for (const name of Object.values(LEGAL_SETTINGS)) {
+      assert.ok(settings[name] === '' || /^https:\/\/[^\s/]+(\/\S*)?$/.test(settings[name]), `${file}: ${name} is empty or an https address`);
+    }
     assert.equal(settings.CUPMARK_STAGE, stage);
     assert.equal(settings.CUPMARK_HOSTED_DOMAIN, `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`);
     assert.equal(settings.CUPMARK_REDIRECT_URL, 'cupmark://auth');
@@ -883,6 +892,9 @@ test('stage config: the callback URLs match infra/src/identity.ts (M2-T9)', () =
 test('stage config: Info.plist maps every key to its setting, and both app configurations use Dev (M2-T9, ADR 0023)', () => {
   const plist = readFileSync(join(repoRoot, 'ios', 'Config', 'Info.plist'), 'utf8');
   for (const [key, setting] of Object.entries(STAGE_SETTINGS)) {
+    assert.match(plist, new RegExp(`<key>${key}</key>\\s*<string>\\$\\(${setting}\\)</string>`), key);
+  }
+  for (const [key, setting] of Object.entries(LEGAL_SETTINGS)) {
     assert.match(plist, new RegExp(`<key>${key}</key>\\s*<string>\\$\\(${setting}\\)</string>`), key);
   }
   const project = readFileSync(PROJECT_FILE, 'utf8');
@@ -2004,7 +2016,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 13);
+  assert.equal(app.length, 15);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.
@@ -2060,6 +2072,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Entitlement', 'EntitlementProvider.swift'),
     // M4-T21: the ids of StoreKit transactions whose send to the API is owed, never the payload (reason CA92.1).
     join('Subscription', 'SubscriptionStore.swift'),
+    // M4-T22: the day of the trial end the user chose "Stay free" at, never the account (reason CA92.1).
+    join('Subscription', 'TrialChoice.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -2643,6 +2657,7 @@ const SCREEN_STRUCTS = {
   'Rating/FlavourNoteLists.swift': ['FlavourCategoryList', 'FlavourNoteList'],
   'Rating/RatingScreen.swift': ['RatingScreen'],
   'Notes/NoteEditor.swift': ['NoteEditor'],
+  'Subscription/PaywallSheet.swift': ['PaywallSheet'],
   'Notes/PlaceSheet.swift': ['PlaceSheet'],
   'RootView.swift': ['RootView'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],

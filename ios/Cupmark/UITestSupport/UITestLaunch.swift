@@ -50,6 +50,14 @@ struct UITestLaunch: Equatable, Sendable {
         case timer
         /// The rating of the fixture bag's unrated brew.
         case rating
+        /// The note row of that brew on its own, with the paywall access of the rating opened from the
+        /// brew list (`RatingScreen.Mode.later.paywallAccess`): where a locked note opens the paywall
+        /// (M4-T22). On its own because on the rating it sits below a long run of sliders that a UI
+        /// test cannot reliably scroll past.
+        case noteRowLater = "note-row-later"
+        /// The same row with the access of the rating straight after a brew
+        /// (`RatingScreen.Mode.afterBrew.paywallAccess`), the logging flow: plain text, no paywall.
+        case noteRowAfterBrew = "note-row-after-brew"
         /// Every recipe of the fixture bag.
         case recipes
         /// The personal statistics of the fixture data.

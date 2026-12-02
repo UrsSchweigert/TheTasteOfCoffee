@@ -247,6 +247,8 @@ struct ShelfScreen: View {
                 }
                 .surfaceRow()
             }
+            // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
+            TrialBannerSection()
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
             // Settings is the gear at the top right, in the top safe-area inset (there is no

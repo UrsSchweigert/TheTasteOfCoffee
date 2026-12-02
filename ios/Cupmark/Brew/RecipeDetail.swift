@@ -87,7 +87,7 @@ struct RecipeDetailScreen: View {
                 }
                 .cardRow()
                 // A private note of the recipe (M4-T20, ADR 0044): on the device only, never sent.
-                NoteRowSection(store: model.store, subject: .recipe(model.recipeID))
+                NoteRowSection(store: model.store, subject: .recipe(model.recipeID), paywall: .allowed)
                 if let route = model.brewRoute {
                     Section {
                         Button {
