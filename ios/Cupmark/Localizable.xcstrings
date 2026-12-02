@@ -2846,19 +2846,55 @@
       }
     },
     "coffee_averages.community %@ %@" : {
-      "comment" : "The community mean of a criterion next to the user's own, for the bean; the first %@ is the mean, the second the number of raters. Hidden until the community numbers exist.",
+      "comment" : "The community mean of a criterion next to the user's own, for the bean (M4-T23); the first %@ is the mean, the second the number of raters. Hidden while the server gave no number.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Bewertenden: %1$@ (Bewertende: %2$@)"
+            "value" : "Diese Bohne, alle Bewertenden: %1$@ (Bewertende: %2$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All raters: %1$@ (raters: %2$@)"
+            "value" : "This bean, all raters: %1$@ (raters: %2$@)"
+          }
+        }
+      }
+    },
+    "coffee_averages.community.not_enough" : {
+      "comment" : "Line under the averages of a bean with fewer than 5 raters (M4-T23); the server sent no number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht genug Bewertungen für Community-Werte zu dieser Bohne."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough ratings yet for community numbers on this bean."
+          }
+        }
+      }
+    },
+    "coffee_averages.community.upgrade" : {
+      "comment" : "Locked state of the community numbers on the shelf entry screen and the rating opened from the brew list: a give-to-get line that is a button opening the paywall (M4-T23). Never shown straight after a brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte eine Zubereitung dieser Bohne, um den Gesamtwert der Community zu sehen, oder abonniere für alle Kriterien."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate a brew of this bean to see the community's overall, or subscribe for all criteria."
           }
         }
       }
@@ -2931,6 +2967,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "My brews"
+          }
+        }
+      }
+    },
+    "coffee_averages.own_bag" : {
+      "comment" : "Caption of the user's own value on an averages row that also shows the bean's community value: the user's number is for the bag (M4-T23).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bag"
           }
         }
       }
@@ -5559,6 +5613,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your average for this coffee, %1$@"
+          }
+        }
+      }
+    },
+    "rating.marker.community_spoken %@ %@" : {
+      "comment" : "VoiceOver reading of the community's value (the ring under a rating slider, and an averages row); %1$@ is the mean on the scale, for example 7.4 of 10, %2$@ the number of raters (M4-T23).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Durchschnitt %1$@, bei %2$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community average %1$@, from %2$@ raters"
           }
         }
       }

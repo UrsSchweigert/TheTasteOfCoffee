@@ -1,0 +1,121 @@
+import Foundation
+
+/// What the community read of one bean lets a screen show (M4-T23, ADR 0046, docs/04 "Averages in
+/// context"). Every number comes from the server's body and nothing is computed here: the app never
+/// shows a number the server withheld, and a body that breaks the contract's own limits (fewer than
+/// 5 raters, a mean off the scale) shows nothing.
+enum CommunityState: Equatable, Sendable {
+    /// No numbers and no line: not read yet, offline or a failed read, `not_available` (numbers too
+    /// old), a bean without a server id, an answer that does not hold up. The screen works as before.
+    case hidden
+    /// The server refused the read (403): not entitled and the bean is not one the user rated. The
+    /// screen shows the locked line and, where the paywall may open, its entry.
+    case locked
+    /// The bean has fewer than 5 raters: the sentence, never a number.
+    case notEnoughRatings
+    /// The numbers the server returned, by criterion.
+    case numbers(CommunityNumbers)
+
+    /// The community value by criterion; empty unless there are numbers.
+    var values: [Vocabulary.Criterion: CommunityValue] {
+        if case .numbers(let numbers) = self {
+            return numbers.values
+        }
+        return [:]
+    }
+
+    /// The fewest raters behind any number the app shows (invariant 4; the server enforces it, the
+    /// app refuses a body that says otherwise).
+    static let minimumRaters = 5
+
+    /// The state for a 200 answer. `entitlement` is what the device knows; nil, free and expired
+    /// show the overall only even if a body held more (give-to-get, T11), so the device never
+    /// widens what the server's answer to a not-entitled caller allows.
+    static func state(from body: API.Community, entitlement: Entitlement?) -> CommunityState {
+        switch body.status {
+        case .notEnoughRatings:
+            return .notEnoughRatings
+        case .notAvailable:
+            return .hidden
+        case .overallOnly, .ok:
+            break
+        }
+        guard let raters = body.raters else {
+            return .hidden
+        }
+        guard raters >= minimumRaters else {
+            return .notEnoughRatings
+        }
+        let fullView = body.status == .ok && entitlement?.canAddOrEditPaidContent() == true
+        var values: [Vocabulary.Criterion: CommunityValue] = [:]
+        if fullView, let criteria = body.criteria {
+            for (criterion, stats) in [
+                (Vocabulary.Criterion.aroma, criteria.aroma),
+                (.flavour, criteria.flavour),
+                (.aftertaste, criteria.aftertaste),
+                (.acidity, criteria.acidity),
+                (.body, criteria.body),
+                (.sweetness, criteria.sweetness),
+                (.balance, criteria.balance),
+                (.overall, criteria.overall)
+            ] {
+                values[criterion] = CommunityValue(mean: stats.mean, raters: raters)
+            }
+        } else if let overall = body.overall ?? body.criteria?.overall.mean {
+            values[.overall] = CommunityValue(mean: overall, raters: raters)
+        }
+        values = values.filter { _, value in
+            Vocabulary.Ranges.scale.minimum <= value.mean && value.mean <= Vocabulary.Ranges.scale.maximum
+        }
+        guard !values.isEmpty else {
+            return .hidden
+        }
+        return .numbers(CommunityNumbers(values: values, verified: body.verified))
+    }
+
+    /// The state for a failed read: 403 is the locked state, anything else (offline, 5xx, 404,
+    /// an undecodable body) shows nothing.
+    static func state(from error: Error) -> CommunityState {
+        if let error = error as? APIError, error == .entitlementRequired {
+            return .locked
+        }
+        return .hidden
+    }
+}
+
+/// The numbers of one bean's community read.
+struct CommunityNumbers: Equatable, Sendable {
+    /// Mean and rater count by criterion. A free user's read holds `overall` only.
+    let values: [Vocabulary.Criterion: CommunityValue]
+    /// The server's `verified` of the bean, nil when it sent none (used by M4-T24).
+    let verified: Bool?
+}
+
+extension CoffeeAverages {
+    /// The same averages with the community's value on the rows it matches (M4-T23). The method
+    /// breakdown stays without it: the community numbers are the bean's, not a method's.
+    func withCommunity(_ values: [Vocabulary.Criterion: CommunityValue]) -> CoffeeAverages {
+        guard !values.isEmpty else {
+            return self
+        }
+        return CoffeeAverages(
+            ratedBrews: ratedBrews,
+            rows: rows.map { row in
+                CoffeeAverageRow(criterion: row.criterion, mean: row.mean, scoredBrews: row.scoredBrews, community: values[row.criterion])
+            },
+            methods: methods
+        )
+    }
+}
+
+/// What VoiceOver reads for a community value: "Community average 7.4 of 10, from 12 raters".
+enum CommunitySpoken {
+    static func text(_ value: CommunityValue, locale: Locale, bundle: Bundle = .main) -> String {
+        let mean = value.mean.formatted(StatisticsRules.meanStyle().locale(locale))
+        return L10n.ratingMarkerCommunitySpoken(
+            AccessibilityValue.ofScale(mean, maximum: Vocabulary.Ranges.scale.maximum, locale: locale, bundle: bundle),
+            raters: value.raters.formatted(.number.locale(locale)),
+            bundle: bundle
+        )
+    }
+}

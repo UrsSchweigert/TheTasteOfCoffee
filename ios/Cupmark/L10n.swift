@@ -368,6 +368,12 @@ enum L10n {
     static var coffeeAveragesFooterSingle: LocalizedStringKey { "coffee_averages.footer_single" }
     /// The community mean next to the user's own (M4); `%1$@` is the mean, `%2$@` the number of raters.
     static func coffeeAveragesCommunity(mean: String, raters: String) -> String { String(localized: "coffee_averages.community \(mean) \(raters)") }
+    /// "This bag", the user's own value when the bean's community value is next to it (M4-T23).
+    static var coffeeAveragesOwnBag: String { String(localized: "coffee_averages.own_bag") }
+    /// The sentence for a bean under 5 raters (M4-T23); never a number.
+    static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
+    /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
+    static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating sliders. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }
@@ -384,6 +390,8 @@ enum L10n {
     /// The slider's marker: `%1$@` is the number, or "7.5 of 10" for the spoken one.
     static func ratingMarkerOwn(_ mean: String) -> String { String(localized: "rating.marker.own \(mean)") }
     static func ratingMarkerOwnSpoken(_ mean: String) -> String { String(localized: "rating.marker.own_spoken \(mean)") }
+    /// VoiceOver for the community's value, "Community average 7.4 of 10, from 12 raters" (M4-T23); `%1$@` is the mean on the scale, `%2$@` the raters.
+    static func ratingMarkerCommunitySpoken(_ mean: String, raters: String, bundle: Bundle = .main) -> String { String(localized: "rating.marker.community_spoken \(mean) \(raters)", bundle: bundle) }
     // Recipes and repeats (M2-T27).
     static var brewRepeatLast: LocalizedStringKey { "brew.repeat_last" }
     static var brewRepeatHint: LocalizedStringKey { "brew.repeat.hint" }

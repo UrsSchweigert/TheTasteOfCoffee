@@ -14,6 +14,8 @@ struct RootView: View {
     @Environment(\.entitlementProviderOverride) private var entitlementOverride
     /// The account's real provider, kept across body evaluations (M4-T20).
     @State private var providers = EntitlementProviderCache()
+    /// The account's community loader and its session cache (M4-T23), kept across body evaluations.
+    @State private var communityLoaders = CommunityLoaderCache()
 
     var body: some View {
         RootStack {
@@ -26,6 +28,8 @@ struct RootView: View {
         // view, so a provider set on the shelf did not reach them and a subscribed account read "Free" in
         // Settings. Every screen and sheet reads this one provider.
         .environment(\.entitlementProvider, entitlementProvider)
+        // The community numbers' loader, the same way (M4-T23): above the stack, for the shelf entry and the rating.
+        .environment(\.communityLoader, communityLoader)
         // A new stack on every account change and on sign-out, so no pushed screen (a shelf
         // entry, the scan flow) of the previous account stays on the path.
         .id(auth?.accountID)
@@ -41,6 +45,17 @@ struct RootView: View {
             return nil
         }
         return providers.provider(for: account, client: apiClient)
+    }
+
+    /// The signed-in account's community loader; nil while signed out or without an API client (no community
+    /// numbers then).
+    private var communityLoader: CommunityLoader? {
+        guard let account = auth?.accountID, let apiClient else {
+            // Signed out: the session cache goes with the sign-in.
+            communityLoaders.reset()
+            return nil
+        }
+        return communityLoaders.loader(for: account, client: apiClient)
     }
 
     // The path of the stack is owned by `RootStack`, inside `.id`, so it is new with the account.

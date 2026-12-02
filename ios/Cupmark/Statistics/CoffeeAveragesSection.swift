@@ -26,6 +26,10 @@ struct CoffeeAveragesSection: View {
     var unavailableSpecies: Vocabulary.Species? = nil
     /// Whether the group is open (M2-T110): it starts closed, and the summary row at the top of the bag screen opens it.
     var expansion: Binding<SectionCollapse>? = nil
+    /// What the community read of the bean says (M4-T23). The rows already carry the numbers
+    /// (`CoffeeAverages.withCommunity`); this adds the line for the two states without a number: "not
+    /// enough ratings yet" and the locked entry to the paywall (this screen is not the logging flow).
+    var community: CommunityState = .hidden
 
     /// The scroll anchor of the section, for `CoffeeSummaryRow`.
     static let anchor = "coffee-averages-section"
@@ -70,6 +74,7 @@ struct CoffeeAveragesSection: View {
                 ForEach(shown.rows) { row in
                     CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
+                communityLine
             }
         } footer: {
             if !averages.isEmpty, shown.ratedBrews == 1 {
@@ -79,6 +84,24 @@ struct CoffeeAveragesSection: View {
                 Text(L10n.coffeeAveragesFooterMany)
                     .sectionNotePlate()
             }
+        }
+    }
+
+    /// The community's two states without a number (M4-T23): a sentence, or the locked entry that opens
+    /// the paywall. Nothing for numbers (the rows show them) and nothing while hidden.
+    @ViewBuilder
+    private var communityLine: some View {
+        switch community {
+        case .notEnoughRatings:
+            Text(L10n.coffeeAveragesCommunityNotEnough)
+                .font(.footnote)
+                .secondaryText()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("coffee-averages-community-not-enough")
+        case .locked:
+            UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "coffee-averages-community-upgrade")
+        case .hidden, .numbers:
+            EmptyView()
         }
     }
 
@@ -256,6 +279,12 @@ struct CoffeeAverageRowView: View {
                 if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
                 }
+                // With the bean's numbers below, the user's own value says it is the bag's (M4-T23).
+                if row.community != nil {
+                    Text(verbatim: L10n.coffeeAveragesOwnBag)
+                        .font(.footnote)
+                        .secondaryText()
+                }
                 Text(row.mean, format: StatisticsRules.meanStyle())
                     .monospacedDigit()
                     .accentText()
@@ -268,7 +297,9 @@ struct CoffeeAverageRowView: View {
             if let community = row.community {
                 Text(verbatim: communityText(community))
                     .font(.footnote)
+                    .monospacedDigit()
                     .secondaryText()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
             }
         }
@@ -304,7 +335,7 @@ struct CoffeeAverageRowView: View {
         guard let community = row.community else {
             return own
         }
-        return "\(own), \(communityText(community))"
+        return "\(L10n.coffeeAveragesOwnBag), \(own), \(CommunitySpoken.text(community, locale: locale))"
     }
 }
 

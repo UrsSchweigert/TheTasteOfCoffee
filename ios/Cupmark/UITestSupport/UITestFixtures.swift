@@ -34,6 +34,10 @@ enum UITestFixtures {
     /// instead of 204, so the limit message is on the screen.
     static let feedbackLimitArgument = "-CupmarkUITestFeedbackLimit"
 
+    /// Launch argument (M4-T23): `-CupmarkUITestCommunity <mode>` makes the stub answer `GET /beans/<catalogueBeanID>/community`
+    /// with a fixed body (`UITestCommunityMode`); without it the route answers 503, so the community values stay hidden.
+    static let communityArgument = "-CupmarkUITestCommunity"
+
     static let catalogueBeanID = "01JD00000000000000000000B1"
     static let describedBeanID = "01JD00000000000000000000B2"
     static let shelfEntryID = "01JD00000000000000000000S1"

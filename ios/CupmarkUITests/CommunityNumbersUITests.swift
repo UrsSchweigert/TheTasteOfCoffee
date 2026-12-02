@@ -1,0 +1,194 @@
+import XCTest
+
+/// The community numbers next to the user's own (M4-T23, ADR 0046). The app is started with a fixed fake client:
+/// `-CupmarkUITestCommunity <mode>` makes the stub answer `GET /beans/{bean_id}/community` with a fixed body, and
+/// `-CupmarkUITestEntitlement <state>` fixes the entitlement. No server, no network. The unit tests
+/// (`CommunityNumbersTests`) check every state of the answer; this checks the screens show them and that the paywall
+/// never opens from the rating straight after a brew.
+final class CommunityNumbersUITests: XCTestCase {
+    private let entitlementArgument = "-CupmarkUITestEntitlement"
+    private let communityArgument = "-CupmarkUITestCommunity"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        UITestKit.element(identifier, in: app)
+    }
+
+    /// Opens the first bag of the shelf that has rated brews and scrolls to the averages (a tap on the summary row).
+    @MainActor
+    private func openBagWithAverages(_ app: XCUIApplication) -> Bool {
+        guard UITestKit.expandBags(in: app) else {
+            return false
+        }
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        guard rows.firstMatch.waitForExistence(timeout: 30), UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app) else {
+            return false
+        }
+        for index in 0..<rows.count {
+            guard UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app) else {
+                return false
+            }
+            rows.element(boundBy: index).tap()
+            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+                return false
+            }
+            let summary = element("coffee-summary", in: app)
+            if summary.exists {
+                summary.tap()
+                return element("coffee-averages-count", in: app).waitForExistence(timeout: 10)
+            }
+            app.navigationBars.buttons.firstMatch.tap()
+            guard rows.firstMatch.waitForExistence(timeout: 10) else {
+                return false
+            }
+        }
+        return false
+    }
+
+    @MainActor
+    private func attachTree(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    // MARK: - The bag's averages
+
+    /// An entitled user sees the bean's number next to the bag's own on each row: "This bag" is the user's, and
+    /// VoiceOver reads the community value as its own sentence.
+    @MainActor
+    func testAnEntitledUserSeesTheBeansNumbersNextToTheBagsOwn() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
+        XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
+        let withCommunity = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community average")
+        )
+        if !withCommunity.firstMatch.waitForExistence(timeout: 15) {
+            attachTree(app, "missing: a row with the community value")
+        }
+        XCTAssertTrue(withCommunity.firstMatch.exists, "no averages row shows the community value")
+        let value = withCommunity.firstMatch.value as? String ?? ""
+        XCTAssertNotNil(
+            value.range(of: #"^This bag, \d+(\.\d)? of 10, Community average \d+(\.\d)? of 10, from 12 raters$"#, options: .regularExpression),
+            "the row reads '\(value)'"
+        )
+        XCTAssertFalse(element("coffee-averages-community-upgrade", in: app).exists, "an entitled user sees no locked line")
+    }
+
+    /// A free user who has not rated the bean (the server answers 403) sees the locked line, a button to the paywall
+    /// on this screen, and no community number.
+    @MainActor
+    func testAFreeUserSeesTheLockedLineThatOpensThePaywallAndNoNumber() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
+        XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
+        let upgrade = app.buttons["coffee-averages-community-upgrade"]
+        if !upgrade.waitForExistence(timeout: 15) {
+            attachTree(app, "missing: the locked line")
+        }
+        XCTAssertTrue(upgrade.exists, "no locked line for a free user whose read was refused")
+        let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
+        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a refused read")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(upgrade, in: app), "the locked line is in reach")
+        upgrade.tap()
+        XCTAssertTrue(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 10), "the locked line did not open the paywall")
+    }
+
+    /// A free user who rated the bean gets the overall only (give-to-get): one row has the community value, the
+    /// overall, and the others have none.
+    @MainActor
+    func testAFreeUserWhoRatedTheBeanSeesTheOverallOnly() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "free", communityArgument, "overall-only"])
+        XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
+        let withCommunity = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community average")
+        )
+        XCTAssertTrue(withCommunity.firstMatch.waitForExistence(timeout: 15), "the overall row has no community value")
+        XCTAssertEqual(withCommunity.count, 1, "more than the overall shows a community value")
+        XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 7.4 of 10, from 12 raters"))
+    }
+
+    /// A bean under 5 raters says so and shows no number.
+    @MainActor
+    func testABeanUnderFiveRatersSaysNotEnoughRatingsYet() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
+        XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
+        XCTAssertTrue(element("coffee-averages-community-not-enough", in: app).waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
+        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 5 raters")
+    }
+
+    /// No answer from the server (the stub's 503, as offline): nothing community shows and the averages still do.
+    @MainActor
+    func testAFailedReadHidesTheCommunityValuesAndTheScreenStillWorks() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed"])
+        XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
+        XCTAssertTrue(element("coffee-average-row", in: app).waitForExistence(timeout: 10), "the user's own averages are missing")
+        XCTAssertFalse(element("coffee-averages-community-not-enough", in: app).exists)
+        XCTAssertFalse(element("coffee-averages-community-upgrade", in: app).exists)
+        let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
+        XCTAssertEqual(withCommunity.count, 0)
+    }
+
+    // MARK: - The rating
+
+    /// The ring of the community's value appears under a slider only after the user set that slider, and is read
+    /// with its own text.
+    @MainActor
+    func testTheCommunityMarkerAppearsOnlyAfterTheSliderIsSet() throws {
+        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
+        let slider = app.sliders.firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 10), "the rating has no slider")
+        XCTAssertTrue(UITestKit.scrollToMiddle(slider, in: app, band: 0.15...0.8), "the first slider did not scroll into view")
+        let community = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", "-community"))
+        // Give the read time to arrive: the ring must still be absent because no slider is set.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(community.count, 0, "a community marker is shown before the slider was set")
+
+        var marker = community.firstMatch
+        for position in [0.8, 0.3, 0.9] where !marker.exists {
+            slider.adjust(toNormalizedSliderPosition: position)
+            _ = marker.waitForExistence(timeout: 5)
+            marker = community.firstMatch
+        }
+        if !marker.exists {
+            attachTree(app, "missing: the community marker after moving the slider")
+        }
+        XCTAssertTrue(marker.exists, "no community marker after the slider was set")
+        XCTAssertNotNil(
+            marker.label.range(of: #"^Community average \d+(\.\d)? of 10, from 12 raters$"#, options: .regularExpression),
+            "the marker is read as '\(marker.label)'"
+        )
+        XCTAssertEqual(community.count, 1, "only the slider that was set has a community marker")
+    }
+
+    /// Straight after a brew (the logging flow) a locked community value shows nothing: no line about a subscription,
+    /// no button, no paywall.
+    @MainActor
+    func testALockedCommunityValueAfterABrewShowsNothing() throws {
+        let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
+        // Give the read time to arrive; the screen must stay without any community line.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(element("rating-community-upgrade", in: app).exists, "a locked line in the logging flow")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "subscri")).firstMatch.exists, "a subscription prompt in the logging flow")
+        XCTAssertFalse(element("paywall", in: app).exists, "the paywall opened in the logging flow")
+    }
+
+    /// The rating opened from the brew list keeps the locked line as a button.
+    @MainActor
+    func testALockedCommunityValueOnTheRatingFromTheBrewListIsAButton() throws {
+        let app = UITestKit.launch(screen: "rating-later", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden"])
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
+        let upgrade = app.buttons["rating-community-upgrade"]
+        if !upgrade.waitForExistence(timeout: 15) {
+            attachTree(app, "missing: the locked button on the rating from the brew list")
+        }
+        XCTAssertTrue(upgrade.exists, "no locked button on the rating from the brew list")
+    }
+}

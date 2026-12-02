@@ -35,8 +35,8 @@ final class UITestSupportTests: XCTestCase {
 
     func testEveryAuditedScreenOfTheTaskHasAValue() {
         // The twelve screens of the acceptance, plus not configured, the rating's note row in both modes and the
-        // rating started at its note row (M4-T22).
-        XCTAssertEqual(UITestLaunch.Screen.allCases.count, 16)
+        // rating started at its note row (M4-T22) and the rating opened from the brew list (M4-T23).
+        XCTAssertEqual(UITestLaunch.Screen.allCases.count, 17)
         XCTAssertEqual(Set(UITestLaunch.Screen.allCases.map(\.rawValue)).count, UITestLaunch.Screen.allCases.count)
     }
 

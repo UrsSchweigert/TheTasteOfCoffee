@@ -13,6 +13,8 @@ import Foundation
 ///   catalogue bean, so a described or confirmed bean is created.
 /// - `POST /feedback` answers 204 (M4-T27); with `UITestFixtures.feedbackLimitArgument` it answers 429 with
 ///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
+/// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
+///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403).
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -70,6 +72,10 @@ enum UITestAPI {
             }
             return (204, Data())
         }
+        if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
+           let mode = UITestCommunityMode.ofProcess {
+            return mode.answer
+        }
         if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
            let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
             return (200, body)
@@ -120,5 +126,46 @@ final class UITestStubURLProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
+}
+
+/// The fixed answer of the community route of a UI-test launch (M4-T23). The bodies are what the server returns; the
+/// app decides what to show from them and from the launch's fixed entitlement.
+enum UITestCommunityMode: String, Sendable {
+    /// Status `ok`: every criterion, 12 raters, overall 7.4.
+    case full
+    /// Status `overall_only` (give-to-get): the overall and 12 raters.
+    case overallOnly = "overall-only"
+    /// Status `not_enough_ratings`: no number.
+    case notEnough = "not-enough"
+    /// 403 `entitlement_required`.
+    case forbidden
+
+    /// The mode named by the process's launch arguments, nil without the argument.
+    static var ofProcess: UITestCommunityMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.communityArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestCommunityMode(rawValue: arguments[index + 1])
+    }
+
+    var answer: (status: Int, body: Data) {
+        let encoder = JSONEncoder()
+        switch self {
+        case .forbidden:
+            return (403, Data())
+        case .notEnough:
+            return (200, (try? encoder.encode(API.Community(status: .notEnoughRatings))) ?? Data())
+        case .overallOnly:
+            return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: true, overall: 7.4, raters: 12))) ?? Data())
+        case .full:
+            let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 1.1) }
+            let criteria = API.CommunityCriteria(
+                aroma: stats(7.0), flavour: stats(7.2), aftertaste: stats(6.8), acidity: stats(7.6),
+                body: stats(7.1), sweetness: stats(7.3), balance: stats(7.5), overall: stats(7.4)
+            )
+            return (200, (try? encoder.encode(API.Community(status: .ok, verified: true, overall: 7.4, raters: 12, criteria: criteria))) ?? Data())
+        }
+    }
 }
 #endif

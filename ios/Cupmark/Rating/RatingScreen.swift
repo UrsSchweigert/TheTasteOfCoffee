@@ -42,6 +42,10 @@ struct RatingScreen: View {
     @State private var photos: BrewPhotosModel
     /// The delete confirmation is open (M2-T57).
     @State private var confirmingDelete = false
+    /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
+    @State private var community = CommunityModel()
+    @Environment(\.communityLoader) private var communityLoader
+    @Environment(\.entitlementProvider) private var entitlementProvider
     let mode: Mode
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
@@ -186,6 +190,44 @@ struct RatingScreen: View {
             // A pull may have removed the brew meanwhile.
             model.refresh()
         }
+        // The bean's community numbers (M4-T23): the ring under a slider once its score is set (M2-T48's rule, in
+        // `RatingFormModel.markers`). Offline or a failed read: nothing shows, the screen works as before.
+        .task(id: model.beanServerID) {
+            await loadCommunity()
+        }
+        // Again when the entitlement changes (a purchase), as on the shelf entry screen.
+        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
+            Task {
+                await loadCommunity()
+            }
+        }
+    }
+
+    private func loadCommunity() async {
+        await community.load(bean: model.beanServerID, loader: communityLoader, provider: entitlementProvider)
+        model.setCommunityValues(community.state.values)
+    }
+
+    /// The two states of the community numbers without a number, above the sliders: "not enough ratings yet", and
+    /// the locked line, a button to the paywall from the brew list and nothing straight after a brew (the logging
+    /// flow, `Mode.paywallAccess`).
+    @ViewBuilder
+    private var communityLine: some View {
+        switch community.state {
+        case .notEnoughRatings:
+            Text(L10n.coffeeAveragesCommunityNotEnough)
+                .font(.footnote)
+                .secondaryText()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("rating-community-not-enough")
+        case .locked:
+            // Straight after a brew (the logging flow) nothing is shown: no purchase prompt, not even plain text.
+            if mode.paywallAccess == .allowed {
+                UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "rating-community-upgrade")
+            }
+        case .hidden, .numbers:
+            EmptyView()
+        }
     }
 
     // MARK: - Sections
@@ -289,6 +331,8 @@ struct RatingScreen: View {
 
     private var scoresSection: some View {
         Section {
+            // Above the sliders, so it is read before the first one is moved.
+            communityLine
             ForEach(Vocabulary.Criterion.allCases) { criterion in
                 RatingScoreRow(
                     title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
@@ -592,7 +636,7 @@ struct RatingScoreRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: text))
+                .accessibilityLabel(Text(verbatim: CommunitySpoken.text(community, locale: locale)))
                 .accessibilityIdentifier("\(markerIdentifier)-community")
             }
         }

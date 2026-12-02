@@ -66,6 +66,8 @@ final class ShelfEntryEditorModel {
     /// The averages of this entry's rated brews, for "My brews of this coffee" (M2-T44).
     /// Empty while adding.
     private(set) var averages = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
+    /// The server id of the entry's bean, for the community read (M4-T23); nil while the bean has none yet.
+    private(set) var beanServerID: String?
     /// The mean overall score over all the user's bags of this entry's bean, nil with one bag
     /// of it or no rated brew (M2-T49, the same rule as the shelf list).
     private(set) var productAverage: OverallAverage?
@@ -132,6 +134,7 @@ final class ShelfEntryEditorModel {
                 draft = ShelfEntryDraft(entry)
                 bean = ShelfBeanSummary(entry.bean)
                 beanLocalID = entry.bean?.localID
+                beanServerID = entry.bean?.serverID
                 brewCount = entry.liveBrewCount
                 averages = ShelfEntryEditorModel.averages(of: entry)
                 productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
@@ -447,6 +450,7 @@ final class ShelfEntryEditorModel {
             return
         }
         brewCount = entry.liveBrewCount
+        beanServerID = entry.bean?.serverID
         averages = ShelfEntryEditorModel.averages(of: entry)
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
         issue = entry.syncIssue
