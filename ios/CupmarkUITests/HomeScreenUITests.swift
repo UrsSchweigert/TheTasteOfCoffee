@@ -72,7 +72,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-bag-tile"].firstMatch.exists, "a bag tile is there after the scan tile")
     }
 
-    /// The next arrow reaches every tile, the last ones too (the carousel does not swipe, M2-T85):
+    /// The next arrow reaches every tile, the last ones too:
     /// the page value follows what is seen, and the last bag ends at the leading side of the
     /// carousel instead of being stuck at the right.
     @MainActor
@@ -237,14 +237,17 @@ final class HomeScreenUITests: XCTestCase {
         }
     }
 
-    /// A bag tile opens the same entry screen as its card (a value link in the carousel).
+    /// A bag tile opens the same entry screen as its card, by "More" in its tap menu (M2-T123).
     @MainActor
     func testABagTileOpensTheBagScreen() throws {
         let app = requireShelf()
         let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "no bag tile")
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "tapping the bag tile did not open the bag screen")
+        let more = app.buttons["home-bag-menu-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "tapping the bag tile did not open its menu")
+        more.tap()
+        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "More did not open the bag screen")
     }
 
     @MainActor
@@ -371,9 +374,16 @@ final class HomeScreenUITests: XCTestCase {
         // At the top right, inside the safe area, above the content.
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(settings.frame.midX, window.midX, "the gear is on the right")
-        XCTAssertGreaterThan(settings.frame.minY, window.minY + 20, "below the status bar")
+        XCTAssertGreaterThanOrEqual(settings.frame.minY, window.minY + 20 - 0.01, "below the status bar (exactly 20 points high on the small phone)")
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10), "the scan tile, to compare against")
+        // M2-T123: the logo and "Cupmark" are at the left of the gear's row, the shelf starts below it.
+        let name = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
+        XCTAssertTrue(name.exists, "the app's name in the top row")
+        XCTAssertLessThan(name.frame.maxX, settings.frame.minX, "the name is left of the gear: \(name.frame), \(settings.frame)")
+        XCTAssertLessThanOrEqual(name.frame.minX, window.minX + 24, "the name is at the left edge: \(name.frame)")
+        XCTAssertTrue(name.frame.minY < settings.frame.maxY && name.frame.maxY > settings.frame.minY, "one row: \(name.frame), \(settings.frame)")
+        XCTAssertGreaterThanOrEqual(scan.frame.minY, name.frame.maxY - 1, "the shelf starts below the row: \(name.frame), \(scan.frame)")
         // M2-T64: the gear's row is reserved, so it is above the content (hard) and the scene starts right
         // under it: the gap is the list's own first-section gap G, which has not been measured. The message
         // prints it and both frames, so one run tells us G.
@@ -392,14 +402,14 @@ final class HomeScreenUITests: XCTestCase {
         XCTContext.runActivity(named: report) { _ in }
         // The assertion on G itself is the LAST one of this test (continueAfterFailure is false: a failing
         // gap must not hide the navigation assertions below).
-        // M2-T60: no navigation bar on the title screen, so no title can be drawn; the gear and the
-        // invisible heading are a reserved row in the top safe-area inset.
+        // M2-T60: no navigation bar on the title screen; the name (M2-T123) and the gear are a
+        // reserved row in the top safe-area inset.
         let barContents = app.navigationBars.descendants(matching: .any).allElementsBoundByIndex
             .map { "\($0.elementType.rawValue)|\($0.identifier)|\($0.label)|\($0.frame)" }
             .joined(separator: "; ")
         XCTAssertEqual(app.navigationBars.count, 0, "no navigation bar on the title screen; it holds: \(barContents)")
         let heading = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
-        XCTAssertTrue(heading.exists, "the invisible title heading")
+        XCTAssertTrue(heading.exists, "the title heading")
         XCTAssertEqual(heading.label, "Cupmark")
         // No bottom bar and no Statistics on the title screen itself.
         XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics is not on the title screen")

@@ -49,3 +49,16 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 ## Long press replaces the drag (2026-11-30, M2-T85)
 
 - The in-carousel drag (long press, then drag, M2-T78) did not work on the owner's device after three attempts (system drag and drop, the context menu, the in-carousel gesture). Owner decision, after device tests: no drag and no sorting by gesture. A long press (0.5 s) on a bag tile makes that bag the default (the star) and moves it to the first place, through the same store path as "Move up" (`ShelfModel.makeDefault`, `moveShelfEntry(_:to: 0)`); on the bag that is first it does nothing. The tile is a `Button` (opens the bag through the root path) with a button style that tells a tap from a long press itself, so a long press never also opens the bag. The carousel no longer swipes either: its tiles are a row clipped to the scene and moved by pages with the arrows, and the arrows and dots work in pages of the tiles that fit on the screen. "Move up", "Move down" and the new "Make default bag" stay as accessibility actions, and the bag screen's buttons are unchanged (lead, ADR 0014; no cloud cost). `BagReorder` and its tests are removed.
+
+## Swipe and tap menu replace the long press (2026-12-03, M2-T123)
+
+- Decided by the owner on 2026-12-03, from the phone. Costs nothing. It supersedes "the carousel no longer swipes" and the long press of the M2-T85 section above.
+- A left or right swipe on the shelf scene turns one page, with the same animation as the arrows. The arrows, the page dots and the VoiceOver adjustable action stay. There is still no drag-sorting.
+- The long press is removed. A tap on a bag tile opens a small menu at the tile: "Set as primary" ("Als Hauptpackung") and "More" ("Mehr"). The primary (first) bag shows only "More". A tap outside closes the menu. "More" opens the bag; "Set as primary" writes through the same store path as before (`ShelfModel.makeDefault`). The scan tile keeps its one-tap action. The bag cards of the list below still open with one tap.
+- "Primary bag" is the owner's word for the first bag, the one Add Brew uses (called the default bag above).
+- Cost in taps: opening a bag from its tile was 1 tap and is 2.
+- The row with the gear shows the Cupmark bean mark and the word "Cupmark" at the left; the shelf starts below the row.
+- How (lead, ADR 0014): the swipe is a SwiftUI `DragGesture` attached simultaneously, so the list still scrolls from the scene; only a drag at least 40 points across and 1.5 times wider than high pages (`HomeShelfSwipe`). The menu is a popover, not a `Menu`: a `Menu` opens when the finger touches down, so every swipe from a bag would have opened it. The tiles trigger on a tap gesture only, and ignore a tap that ends a drag.
+- VoiceOver: a double tap opens the menu, as for touch; "Open bag", "Set as primary", "Move up" and "Move down" are the tile's actions.
+- Not proven: gestures that passed in the simulator have failed on the owner's phone before (M2-T78, M2-T85). The task is done only after the owner has tried it on the phone.
+

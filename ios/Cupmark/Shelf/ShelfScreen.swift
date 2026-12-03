@@ -147,6 +147,8 @@ struct ShelfScreen: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The logo beside the app's name in the top row (M2-T123).
+    @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
         let services = services ?? NearbyServices.live()
@@ -243,9 +245,9 @@ struct ShelfScreen: View {
             TrialBannerSection(model: trialBanner)
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
             // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
-            // Settings is the gear at the top right, in the top safe-area inset (there is no
-            // navigation bar on this screen); Statistics is a row in Settings; the inset's 44 pt
-            // are reserved, so nothing of the list is under it.
+            // The logo with the app's name and the gear for Settings are the row in the top safe-area
+            // inset (there is no navigation bar on this screen); Statistics is a row in Settings; the
+            // inset is reserved, so the shelf starts below it.
             Section {
                 HomeCarouselView(
                     model: carousel,
@@ -257,7 +259,7 @@ struct ShelfScreen: View {
                     onScan: { isScanning = true },
                     // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
                     onMove: { id, offset in _ = model.moveBag(id, by: offset) },
-                    // A long press on a bag (M2-T85): the default bag, first in the order.
+                    // "Set as primary" in a tile's menu (M2-T123): first in the order, used by Add Brew.
                     onMakeDefault: { id in _ = model.makeDefault(id) },
                     // The tile is a button; the entry route is registered at the stack root.
                     onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
@@ -505,21 +507,35 @@ struct ShelfScreen: View {
         }
     }
 
-    /// The top row (M2-T60), a reserved 44 pt row in the top safe-area inset (M2-T64: nothing of the list or the
-    /// scene is ever under it). Nothing is drawn on the left, but VoiceOver finds the screen's title first,
-    /// as a heading; Settings is a gear alone at the right (M2-T59): a value link, the screen is made
-    /// when it opens. Statistics is a row in Settings. The picture takes no touches; the link has the
-    /// label and the 44-point target. The gear sits on an espresso plate (the marble's veins would make
-    /// the cream gear hard to see), the same plate as the headers: opaque with Reduce Transparency.
+    /// The top row (M2-T60), a reserved row of at least 44 pt in the top safe-area inset (M2-T64: the list and
+    /// the shelf start below it). Left (M2-T123): the logo and the word "Cupmark" on an espresso plate, one
+    /// heading for VoiceOver, which finds the screen's title first; it takes no touches. Right: Settings, a
+    /// gear (M2-T59): a value link, the screen is made when it opens. Statistics is a row in Settings. The
+    /// picture takes no touches; the link has the label and the 44-point target. Both plates are the one of
+    /// the headers (the marble's veins would make cream hard to see): opaque with Reduce Transparency.
     private var titleRow: some View {
-        HStack(spacing: 0) {
-            Color.clear
-                .frame(width: 44, height: 44)
-                .allowsHitTesting(false)
-                .accessibilityElement()
-                .accessibilityLabel(Text(L10n.appTitle))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("shelf-title")
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(decorative: Theme.Art.iconAppBean)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: min(scaledLogoSide, 40), height: min(scaledLogoSide, 40))
+                    .clipShape(RoundedRectangle(cornerRadius: min(scaledLogoSide, 40) * 0.22, style: .continuous))
+                    .allowsHitTesting(false)
+                Text(L10n.appTitle)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+            .marblePlate(cornerRadius: 20)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L10n.appTitle))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("shelf-title")
             Spacer(minLength: 0)
             NavigationLink(value: SettingsRoute()) {
                 Image(decorative: Theme.Art.iconSettings)
@@ -538,6 +554,7 @@ struct ShelfScreen: View {
             .accessibilityLabel(Text(L10n.settingsTitle))
             .accessibilityIdentifier("shelf-settings")
         }
+        .frame(minHeight: HomeSceneLayout.gearRowHeight)
         .padding(.horizontal, 16)
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
     }

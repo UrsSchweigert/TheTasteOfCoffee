@@ -33,6 +33,8 @@ extension Theme {
         static let iconScan = "IconScan"
         static let iconScanDark = "IconScanDark"
         static let iconBeanAmber = "IconBeanAmber"
+        /// The app icon at 256 pt, for the title screen's top row (an app icon set cannot be drawn by name).
+        static let iconAppBean = "IconAppBean"
         static let iconBeanCream = "IconBeanCream"
         static let iconGallery = "IconGallery"
         static let iconCupShot = "IconCupShot"
@@ -97,7 +99,7 @@ extension Theme {
             (iconSettings, 256, 256), (iconStatistics, 256, 256), (iconStatisticsCream, 256, 256),
             (iconScan, 256, 256), (iconScanDark, 256, 256), (iconBeanAmber, 256, 256),
             (iconBeanCream, 256, 256), (iconGallery, 256, 256), (iconCupShot, 256, 256),
-            (iconAddBrew, 256, 256)
+            (iconAddBrew, 256, 256), (iconAppBean, 256, 256)
         ]
 
         /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting

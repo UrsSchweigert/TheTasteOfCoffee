@@ -9,20 +9,23 @@ private struct CarouselRowWidthKey: PreferenceKey {
     }
 }
 
-/// The look and gestures of a bag tile (M2-T85): plain (no tint), a tap triggers the button, a long
-/// press (0.5 s) calls `onLongPress` and then never taps. `Button`'s own tap would also fire on the
-/// release of a long press; a primitive style decides itself, so there is no flag and no timer.
-private struct BagTileButtonStyle: PrimitiveButtonStyle {
-    let onLongPress: () -> Void
-
+/// The look and tap of a tile (M2-T123): plain (no tint), and only a real tap triggers the button. A
+/// `Button`'s own tap also fires when a finger slides a little and lifts inside it, so a swipe could
+/// trigger it; `onTapGesture` fails as soon as the finger moves. It also keeps the list row from
+/// taking the touch.
+private struct ShelfTileButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
             .onTapGesture {
                 configuration.trigger()
             }
-            .onLongPressGesture(minimumDuration: 0.5, perform: onLongPress)
     }
+}
+
+/// When the scene's drag was last seen. A class, so writing it during a drag redraws nothing.
+private final class ShelfDragClock {
+    var lastDragAt = Date.distantPast
 }
 
 /// The motion of a page change of the shelf carousel (M2-T108), in one place so the Reduce Motion rule is tested.
@@ -46,33 +49,35 @@ enum HomeCarouselMotion {
 ///   shadow under it), the shelf's front lip. The back and front layers stay where they are; the
 ///   tiles scroll between them. All sizes come from `HomeSceneLayout`, which reads the screen's
 ///   height, so the scene never takes more than a fifth of it.
-/// - The carousel does not swipe (owner decision, M2-T85): the tiles are a row clipped to the
-///   scene and moved by pages, with no scroll view; the arrows move one page (a page is three tiles at every width,
-///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all tiles fit); neither is required. For VoiceOver the page dots are one adjustable element
-///   ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is a button of
-///   its own, so each can be reached without the arrows.
+/// - Paging (M2-T85, M2-T123, ADR 0041): the tiles are a row clipped to the scene and moved by pages,
+///   with no scroll view. The arrows move one page (a page is three tiles at every width,
+///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all
+///   tiles fit), and so does a horizontal swipe on the scene (`HomeShelfSwipe`), with the same
+///   animation. The swipe is a simultaneous gesture and only a clearly horizontal drag pages, so the
+///   list still scrolls from the scene; it never triggers a tile. For VoiceOver the page dots are one
+///   adjustable element ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is
+///   a button of its own, so each can be reached without paging.
 /// - A page change (M2-T108): the row slides 0.35 s and the tiles cross-fade (the leaving page out, the arriving page in);
 ///   Reduce Motion: no slide, only the 0.25 s cross-fade (`HomeCarouselMotion`).
-/// - A change of order (M2-T87: a long press, Move up, Move down) slides the bags to their new
+/// - A change of order (M2-T87: Set as primary, Move up, Move down) slides the bags to their new
 ///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
 ///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
 /// - A bag's name is drawn by the app on the plain label area of the bag art, scaled down to fit
 ///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
-/// - The default bag (M2-T78, ADR 0041; the drag was replaced by a long press, M2-T85): a long
-///   press (0.5 s) on a bag that is not first makes it the default (the star) and moves it to the
-///   first place (`onMakeDefault`, one store write). The tile is a `Button` (its action opens the
-///   bag through `onOpen`) in a `BagTileButtonStyle`, which tells a tap from a long press itself, so a
-///   press that fired the long press never also opens the bag. No drag,
-///   no sorting by gesture, no system drag and drop, no context menu (ADR 0041). The same moves,
-///   one place at a time, are the "Move up", "Move down" and "Make default bag" actions of each
-///   bag, for VoiceOver and Full Keyboard Access, and the buttons of the bag screen
-///   (`ShelfEntryEditorScreen`). The first bag is the default for Add Brew: it carries a small
-///   mark, and its VoiceOver hint says so. `rows` come in that order.
+/// - The tap menu (M2-T123, ADR 0041): a tap on a bag tile opens a small popover at the tile with
+///   "Set as primary" and "More" (`HomeBagMenuItem`; the primary bag only "More"); a tap outside closes
+///   it. "More" opens the bag (`onOpen`), "Set as primary" moves it to the first place (`onMakeDefault`,
+///   one store write). The scan tile acts on one tap. There is no long press, no drag and no sorting by
+///   gesture. A `Menu` is not used: it opens when the finger touches down, so a swipe would open it.
+///   "Open bag", "Set as primary", "Move up" and "Move down" are accessibility actions of each bag,
+///   and the bag screen has the move buttons. The first bag is the primary one, which Add Brew uses: it
+///   carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
-/// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
+/// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`; the menu's entries
+/// `home-bag-menu-primary` and `home-bag-menu-more`.
 struct HomeCarouselView: View {
     @Bindable var model: HomeCarouselModel
     let rows: [ShelfRow]
@@ -85,9 +90,9 @@ struct HomeCarouselView: View {
     let onScan: () -> Void
     /// Moves the bag one place earlier (-1) or later (+1).
     let onMove: (UUID, Int) -> Void
-    /// Makes the bag the default (the first one): a long press on it, or its accessibility action.
+    /// Makes the bag the primary one (the first): the tile's menu, or its accessibility action.
     let onMakeDefault: (UUID) -> Void
-    /// Opens the bag's screen (the tap on its tile).
+    /// Opens the bag's screen ("More" in the tile's menu, or the "Open bag" accessibility action).
     let onOpen: (UUID) -> Void
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
     /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
@@ -95,14 +100,18 @@ struct HomeCarouselView: View {
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
-    /// Counts the long presses that made a bag the default, for the haptic.
+    /// Counts the bags made primary from their menu, for the haptic.
     @State private var madeDefaultCount = 0
+    /// The bag whose tap menu is open.
+    @State private var menuBag: UUID?
+    @State private var dragClock = ShelfDragClock()
     /// The bag VoiceOver focus is moved to after it was added.
     @AccessibilityFocusState private var focusedBag: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
     /// The name on a bag (M2-T90): 12 pt, two more than before; the cap is `HomeSceneLayout.bagNameLargestSize`.
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
@@ -155,6 +164,12 @@ struct HomeCarouselView: View {
         .onAppear {
             model.tilesPerPage = Self.tilesPerPageOverride ?? HomeSceneLayout.tilesPerPage
         }
+        // No menu is left open over the shelf while the app is away (a question may be asked on return).
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                menuBag = nil
+            }
+        }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate
             // (a Task would delay it by a frame).
@@ -174,6 +189,37 @@ struct HomeCarouselView: View {
             burstOverlay
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        // The whole scene takes the swipe, the bare board too.
+        .contentShape(Rectangle())
+        // Simultaneous, so the list still scrolls when the finger starts on the scene.
+        .simultaneousGesture(pageSwipe)
+    }
+
+    /// The swipe on the scene (M2-T123). In global coordinates: in the list's own coordinates a scroll
+    /// moves the view with the finger, and its vertical distance would be lost.
+    private var pageSwipe: some Gesture {
+        DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
+            .onChanged { _ in
+                dragClock.lastDragAt = Date()
+            }
+            .onEnded { value in
+                dragClock.lastDragAt = Date()
+                switch HomeShelfSwipe.step(translation: value.translation, rightToLeft: layoutDirection == .rightToLeft) {
+                case .next:
+                    move { model.goNext() }
+                case .previous:
+                    move { model.goPrevious() }
+                case nil:
+                    break
+                }
+            }
+    }
+
+    /// Runs a tile's tap unless it is the end of a swipe.
+    private func tap(_ action: () -> Void) {
+        if HomeShelfSwipe.allowsTap(lastDragAt: dragClock.lastDragAt, now: Date()) {
+            action()
+        }
     }
 
     /// The effect of a bag that was just added (M2-T101), over the tiles. The centre of the bag is where the
@@ -263,7 +309,7 @@ struct HomeCarouselView: View {
         // As wide as all the tiles need (M2-T107): without it the row shares the scene's width among the
         // bags, a tile shrinks below the bag's width and the page offset no longer lands on a page.
         .fixedSize(horizontal: true, vertical: false)
-        // The bags slide to their new places when only their order changed (M2-T87: a long press or
+        // The bags slide to their new places when only their order changed (M2-T87: Set as primary or
         // Move up and down). Placed before the page offset, so it never animates the paging.
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.reorderCount)
         // A bag that is removed or finished goes and its neighbours close the gap (M2-T112).
@@ -277,7 +323,7 @@ struct HomeCarouselView: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .clipped()
         .contentShape(Rectangle())
-        // A tick when a long press made a bag the default.
+        // A tick when a bag was made primary.
         .sensoryFeedback(.impact, trigger: madeDefaultCount)
     }
 
@@ -285,11 +331,13 @@ struct HomeCarouselView: View {
     private func tile(_ item: HomeCarouselItem) -> some View {
         switch item {
         case .scan:
-            Button(action: onScan) {
+            Button {
+                tap(onScan)
+            } label: {
                 scanTile
                     .minimumTapTarget()
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(ShelfTileButtonStyle())
             .accessibilityIdentifier("shelf-scan")
             // The card has a bag's footprint and stands on the same line (the shadow is placed from the
             // top of that frame).
@@ -305,11 +353,9 @@ struct HomeCarouselView: View {
             let isDefault = place.isFirst
             let canMoveUp = place.canMoveUp
             let canMoveDown = place.canMoveDown
-            // A button (VoiceOver and keyboard access) in a style that tells a tap from a long press
-            // itself (`BagTileButtonStyle`): after a recognised long press it never taps, however
-            // long the finger stays down, so the bag opens only on a tap.
+            // A tap opens the bag's menu at the tile (M2-T123).
             Button {
-                onOpen(id)
+                tap { menuBag = id }
             } label: {
                 bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
                     .overlay(alignment: .topTrailing) {
@@ -319,16 +365,22 @@ struct HomeCarouselView: View {
                     }
                     .minimumTapTarget()
             }
-            .buttonStyle(BagTileButtonStyle {
-                longPressEnded(on: id, isDefault: isDefault)
-            })
+            .buttonStyle(ShelfTileButtonStyle())
             // Last, so they label the tile (the identifier stays).
             .accessibilityLabel(Text(verbatim: HomeBagScore.accessibilityLabel(title: title, score: score)))
             .accessibilityHint(Text(isDefault ? L10n.homeBagTileDefaultHint : L10n.homeBagTileHint))
             .accessibilityIdentifier("home-bag-tile")
             .accessibilityFocused($focusedBag, equals: id)
             .accessibilityActions {
+                Button {
+                    onOpen(id)
+                } label: {
+                    Text(L10n.homeBagOpen)
+                }
                 moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown, canMakeDefault: !isDefault)
+            }
+            .popover(isPresented: menuIsPresented(for: id), arrowEdge: .top) {
+                bagMenu(id, isPrimary: isDefault)
             }
             // The same fixed outer frame as the scan tile (M2-T107): the minimum tap target below sets only
             // a minimum, so a crowded row could squeeze the bag narrower than its picture.
@@ -339,18 +391,60 @@ struct HomeCarouselView: View {
         }
     }
 
-    // MARK: - The default bag
+    // MARK: - The tap menu and the primary bag
 
-    /// The long press fired (0.5 s, finger still down): the bag becomes the default, with a haptic.
-    /// The first bag stays as it is.
-    private func longPressEnded(on id: UUID, isDefault: Bool) {
-        if !isDefault {
+    private func menuIsPresented(for id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { menuBag == id },
+            set: { isPresented in
+                if !isPresented, menuBag == id {
+                    menuBag = nil
+                }
+            }
+        )
+    }
+
+    /// The small menu at a bag's tile (M2-T123): one 44-point row per entry. A popover also on a phone.
+    private func bagMenu(_ id: UUID, isPrimary: Bool) -> some View {
+        let items = HomeBagMenuItem.items(isPrimary: isPrimary)
+        return VStack(spacing: 0) {
+            ForEach(items, id: \.self) { item in
+                if item != items.first {
+                    Divider()
+                }
+                Button {
+                    choose(item, for: id)
+                } label: {
+                    Text(item == .makePrimary ? L10n.homeBagMakeDefault : L10n.homeBagMore)
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(item.identifier)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .frame(minWidth: 220)
+        .presentationCompactAdaptation(.popover)
+        .presentationBackground(Theme.surface)
+    }
+
+    private func choose(_ item: HomeBagMenuItem, for id: UUID) {
+        menuBag = nil
+        switch item {
+        case .makePrimary:
             madeDefaultCount += 1
             onMakeDefault(id)
+        case .more:
+            onOpen(id)
         }
     }
 
-    /// "Make default bag", "Move up" and "Move down" for one bag: its accessibility actions.
+    /// "Set as primary", "Move up" and "Move down" for one bag: its accessibility actions.
     @ViewBuilder
     private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool, canMakeDefault: Bool) -> some View {
         if canMakeDefault {
@@ -388,7 +482,7 @@ struct HomeCarouselView: View {
         }
     }
 
-    /// The mark of the default bag for Add Brew: a small star on a marble plate at the bag's top
+    /// The mark of the primary bag, which Add Brew uses: a small star on a marble plate at the bag's top
     /// corner. Decorative (the tile's hint says it), no touches.
     private var defaultMark: some View {
         Image(decorative: Theme.Art.iconStarFill)
