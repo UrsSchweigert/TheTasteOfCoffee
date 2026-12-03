@@ -171,7 +171,7 @@ final class HomeScreenUITests: XCTestCase {
     }
 
     /// M2-T108: with the animations on (the other tests switch them off) a page change still lands on the right
-    /// page: the leaving page's tiles are gone after the slide and the cross-fade, the arriving page's are there
+    /// page: the leaving page's tiles are gone after the slide, the arriving page's are there
     /// and can be tapped, in both directions.
     @MainActor
     func testAnAnimatedPageChangeLandsOnTheRightPage() throws {
@@ -200,6 +200,43 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [oneAgain], timeout: 10), .completed, "page 1 shows one bag again")
         XCTAssertEqual(tiles.firstMatch.label, firstLabel)
         XCTAssertTrue(scan.isHittable)
+    }
+
+    /// M2-T131: with the animations on, page changes that follow each other at once (before the slide of the one
+    /// before has ended) end on the right page, with only that page's tile left in the tree. One tile per page, so
+    /// the two seeded bags make three pages. The slide itself is not asserted (a UI test sees no frames).
+    @MainActor
+    func testQuickRepeatedAnimatedPageChangesLeaveOnlyTheLastPage() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [UITestKit.screenArgument, "shelf", "-CupmarkNoParticles", "-CupmarkTilesPerPage", "1", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let scan = app.buttons["shelf-scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 30), "the shelf did not appear")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        let pages = UITestKit.element("home-carousel-pages", in: app)
+        let next = app.buttons["home-carousel-next"]
+        let previous = app.buttons["home-carousel-previous"]
+
+        func assertOnly(page: String, scanShown: Bool, bags: Int, _ after: String) {
+            let value = expectation(for: NSPredicate(format: "value == %@", page), evaluatedWith: pages)
+            let scanState = expectation(for: NSPredicate(format: "exists == %@", NSNumber(value: scanShown)), evaluatedWith: scan)
+            let count = expectation(for: NSPredicate(format: "count == %d", bags), evaluatedWith: tiles)
+            XCTAssertEqual(XCTWaiter().wait(for: [value, scanState, count], timeout: 10), .completed, "\(after): page \(pages.value as? String ?? "none"), \(tiles.count) bag tiles")
+        }
+
+        next.tap()
+        next.tap()
+        assertOnly(page: "3 of 3", scanShown: false, bags: 1, "two quick steps on")
+        XCTAssertTrue(tiles.firstMatch.isHittable)
+        previous.tap()
+        next.tap()
+        previous.tap()
+        previous.tap()
+        assertOnly(page: "1 of 3", scanShown: true, bags: 0, "back and forth")
+        XCTAssertTrue(scan.isHittable)
+        scan.swipeLeft(velocity: .fast)
+        tiles.firstMatch.swipeLeft(velocity: .fast)
+        assertOnly(page: "3 of 3", scanShown: false, bags: 1, "two quick swipes")
     }
 
     /// M2-T107: with more tiles than one page (four bags, five tiles) no bag is squeezed narrower than the scan

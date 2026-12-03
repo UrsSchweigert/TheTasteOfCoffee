@@ -1046,12 +1046,104 @@ final class HomeRecentPhotosLayoutTests: XCTestCase {
         XCTAssertEqual(HomeRecentPhotosLayout.accessibilityCapacity(), 2)
     }
 
-    // MARK: - The page change (M2-T108)
+    // MARK: - The page slide (M2-T131)
 
-    func testAPageChangeSlidesAndFadesAndReduceMotionOnlyFades() {
-        XCTAssertNotNil(HomeCarouselMotion.slide(reduceMotion: false), "the row slides")
+    func testAPageChangeSlidesAndReduceMotionDoesNot() {
+        XCTAssertEqual(HomeCarouselMotion.slide(reduceMotion: false), .easeInOut(duration: 0.35), "the row slides")
         XCTAssertNil(HomeCarouselMotion.slide(reduceMotion: true), "no slide with Reduce Motion")
-        // The cross-fade is always there, so a page never swaps in one frame, also with Reduce Motion.
-        XCTAssertEqual(HomeCarouselMotion.fade, .easeInOut(duration: 0.25))
+        XCTAssertGreaterThan(HomeCarouselMotion.settlePause, .seconds(HomeCarouselMotion.slideDuration), "the leaving page stays until the slide is over")
+    }
+
+    func testAtRestOnlyTheShownPageIsBuilt() {
+        let slide = HomePageSlide(page: 1)
+        XCTAssertFalse(slide.isSliding)
+        XCTAssertEqual(slide.offsetPage, 1)
+        XCTAssertEqual((0..<9).filter { slide.isBuilt(index: $0, perPage: 3) }, [3, 4, 5])
+    }
+
+    func testTheLeavingAndTheArrivingPageAreBuiltForTheWholeSlide() {
+        var slide = HomePageSlide(page: 0)
+        slide.prepare(to: 1)
+        XCTAssertTrue(slide.isSliding)
+        XCTAssertEqual(slide.offsetPage, 0, "the arriving page is built before the row moves")
+        XCTAssertEqual(slide.builtPages, 0...1)
+        slide.settle(generation: slide.generation)
+        XCTAssertEqual(slide.builtPages, 0...1, "nothing is taken away before the row has moved")
+        slide.start(generation: slide.generation)
+        XCTAssertEqual(slide.offsetPage, 1)
+        XCTAssertEqual((0..<9).filter { slide.isBuilt(index: $0, perPage: 3) }, [0, 1, 2, 3, 4, 5], "both pages move")
+        slide.settle(generation: slide.generation)
+        XCTAssertFalse(slide.isSliding)
+        XCTAssertEqual((0..<9).filter { slide.isBuilt(index: $0, perPage: 3) }, [3, 4, 5], "the page that left is gone")
+    }
+
+    func testASlideBackBuildsThePreviousPage() {
+        var slide = HomePageSlide(page: 2)
+        slide.prepare(to: 1)
+        XCTAssertEqual(slide.builtPages, 1...2)
+        slide.start(generation: slide.generation)
+        slide.settle(generation: slide.generation)
+        XCTAssertEqual(slide, { var rest = HomePageSlide(page: 2); rest.jump(to: 1); return rest }())
+    }
+
+    func testAQuickSecondChangeKeepsEveryPageOnScreenAndDropsTheEarlierSteps() {
+        var slide = HomePageSlide(page: 0)
+        slide.prepare(to: 1)
+        let first = slide.generation
+        slide.start(generation: first)
+        slide.prepare(to: 2)
+        XCTAssertEqual(slide.builtPages, 0...2, "the first page may still be on screen")
+        XCTAssertEqual(slide.offsetPage, 1)
+        slide.settle(generation: first)
+        slide.start(generation: first)
+        XCTAssertEqual(slide.builtPages, 0...2, "the first change's end does nothing")
+        XCTAssertEqual(slide.offsetPage, 1)
+        slide.start(generation: slide.generation)
+        slide.settle(generation: slide.generation)
+        XCTAssertEqual(slide.builtPages, 2...2)
+        XCTAssertEqual(slide.offsetPage, 2)
+    }
+
+    func testThereAndBackBeforeTheRowMovedEndsOnTheFirstPage() {
+        var slide = HomePageSlide(page: 0)
+        slide.prepare(to: 1)
+        slide.prepare(to: 0)
+        XCTAssertEqual(slide.targetPage, 0)
+        XCTAssertTrue(slide.isSliding, "the second page is still to be taken away")
+        slide.start(generation: slide.generation)
+        slide.settle(generation: slide.generation)
+        XCTAssertEqual(slide.builtPages, 0...0)
+        XCTAssertFalse(slide.isSliding)
+    }
+
+    func testTheSamePageAgainIsNoChange() {
+        var slide = HomePageSlide(page: 1)
+        slide.prepare(to: 1)
+        XCTAssertEqual(slide, HomePageSlide(page: 1))
+    }
+
+    func testAJumpIsAtRestAtOnceAndCancelsASlide() {
+        var slide = HomePageSlide(page: 0)
+        slide.prepare(to: 1)
+        let old = slide.generation
+        slide.jump(to: 2)
+        XCTAssertFalse(slide.isSliding)
+        XCTAssertEqual(slide.offsetPage, 2)
+        XCTAssertEqual(slide.builtPages, 2...2)
+        slide.start(generation: old)
+        XCTAssertEqual(slide.offsetPage, 2)
+    }
+
+    func testPagesStandOneSceneWidthApartSoNoNeighbourTileIsInTheScene() {
+        for width: CGFloat in [320, 343, 375, 393, 430] {
+            let layout = HomeSceneLayout(width: width, screenHeight: 900)
+            let stride = layout.pageStride(perPage: 3)
+            XCTAssertEqual(stride, layout.width, accuracy: 0.01)
+            XCTAssertEqual(layout.pageGap(perPage: 3) + 3 * (layout.bagWidth + layout.tileGap), stride, accuracy: 0.01)
+            XCTAssertGreaterThan(layout.pageGap(perPage: 3), 0)
+            // The next page's first tile starts at or past the scene's end, the previous page's last ends before it.
+            XCTAssertGreaterThanOrEqual(layout.tileFrame(index: 0).minX + stride, layout.width)
+            XCTAssertLessThanOrEqual(layout.tileFrame(index: 2).maxX - stride, 0)
+        }
     }
 }

@@ -2242,7 +2242,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03): built on branch `task/m2-t130-bag-polish`. In plain words: "Different Bean" now sits beside the bean in "Information" (greyed out with its own info icon while the bag has brews); the four captions of the button row are all one size (on the smallest phone in German that is 8.5 points, set by "Aufgebraucht"); "Information" shows the bag's own last brew with its recipe, and a tap opens that brew; the reference box, until now inside the closed "My brews", stands directly under "Information" without a header and lists its ranges itself. Run on the Mac (iOS 27.2): unit tests 1515 run, 5 skipped, 0 failures; touched UI classes 43 of 43 and one home screen test; on an iPhone SE (3rd gen) simulator BagScreenUITests 10 of 10 and SmallPhoneLayoutUITests 15 of 15 (after one test-side fix of how the reference card's heading is measured); script checks and no-free-text pass. Still to do: review, the `ios` CI job on the pushed head, the full UI suite, and the owner's device check.
 
 ### M2-T131 iOS: the shelf pages slide, they do not fade
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T123
 - implements: the owner's device check of M2-T123, 2026-12-03 (swiping works; the fade is wrong). Replaces the fade of M2-T108.
@@ -2250,6 +2250,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - A swipe slides the page in the direction of the finger (the old page leaves on one side, the new one enters from the other); the arrows slide the same way. With Reduce Motion there is no slide.
   - No tile of a hidden page is hittable or read by VoiceOver once the slide has ended (the rule of M2-T107).
   - Tests follow. Mac: the local check and the `ios` job; the owner checks the animation on the phone.
+- note (2026-12-03, ios-engineer, branch `task/m2-t131-shelf-slide`): why it faded: each tile was swapped between the real button and an empty placeholder in the same moment the row moved, so the old tiles faded where they stood and the new ones faded in where they ended up; nothing moved. Now both pages are put in place first, then slide together by one shelf width (the pages stand a shelf width apart), and the old page is taken away after the slide. Swipe and arrows use the same path. With Reduce Motion the page changes at once: no slide, and no longer the short cross-fade of M2-T108. A first version still jumped on most page changes; the move is now animated explicitly. Simulator recordings (iOS 27.2) of the final animation code, driven by a temporary timer that was removed again: 19 of 19 changes slid, and with Reduce Motion 11 of 11 changed in one frame. Still open: the `ios` job and the owner's check on the phone (iOS 26.7.3), which has not been tried.
 
 ### M2-T132 Contract: vocabulary v6 (scale 1 to 5), conversion cases, API version 6
 - status: todo

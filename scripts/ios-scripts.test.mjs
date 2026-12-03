@@ -3121,8 +3121,10 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /move \{ model\.goNext\(\) \}[\s\S]*move \{ model\.goPrevious\(\) \}/, 'the animation of the arrows');
   assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
   assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
-  assert.match(carousel, /\.accessibilityHidden\(!onPage\)/, 'tiles of another page are hidden from VoiceOver');
-  assert.match(carousel, /\.opacity\(onPage \? 1 : 0\)\s*\.allowsHitTesting\(onPage\)/, 'tiles of another page are invisible and take no touch (M2-T107)');
+  assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
+  assert.match(carousel, /\.opacity\(isBuilt \? 1 : 0\)\s*\.allowsHitTesting\(isActive\)/, 'at rest tiles of another page are invisible and take no touch (M2-T107)');
+  assert.match(carousel, /if isBuilt \{\s*tile\(item\)/, 'only the pages of the slide are built (M2-T131)');
+  assert.match(carousel, /\.offset\(x: direction \* CGFloat\(slide\.offsetPage\) \* layout\.pageStride/, 'the row moves by pages a scene width apart (M2-T131)');
   assert.match(carousel, /isEnabled: model\.canGoPrevious/);
   assert.match(carousel, /isEnabled: model\.canGoNext/);
   assert.match(carousel, /model\.tilesPerPage = /, 'a page is three tiles (HomeSceneLayout.tilesPerPage)');
