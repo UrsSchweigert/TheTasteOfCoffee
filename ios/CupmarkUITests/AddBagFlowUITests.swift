@@ -63,7 +63,8 @@ final class AddBagFlowUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons.matching(identifier: "shelf-entry-save").count, 1, "no second add-bag screen")
     }
 
-    /// The describe screen opens its characteristics (M2-T114): the group starts open, the swatches are there at once.
+    /// The describe screen leads with the characteristics (M2-T114, M2-T117): no header, nothing to open, the origin and
+    /// the swatches are there at once.
     @MainActor
     func testTheDescribeScreenOpensItsCharacteristics() throws {
         let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestBeanCreated"])
@@ -71,9 +72,8 @@ final class AddBagFlowUITests: XCTestCase {
         XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scanner did not appear")
         describe.tap()
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
-        let header = app.buttons["form-picks-header"]
-        XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, band: 0.12...0.8), "the characteristics header is not in reach")
-        XCTAssertEqual(header.value as? String, "Expanded", "the characteristics start open on the describe screen")
+        XCTAssertTrue(app.buttons["bean-entry-origin"].waitForExistence(timeout: 10), "the origin leads the screen")
+        XCTAssertFalse(app.buttons["form-picks-header"].exists, "the characteristics have no header")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("roast-swatch-row", in: app), in: app), "the swatches are there without a tap")
     }
 
@@ -87,7 +87,6 @@ final class AddBagFlowUITests: XCTestCase {
 
         let next = app.buttons["bean-entry-save"]
         XCTAssertTrue(next.waitForExistence(timeout: 30), "the describe screen did not appear")
-        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("roast-swatch-row", in: app), in: app), "the describe screen has the swatches")
         XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app) || next.isHittable, "Next is reachable")
         next.tap()

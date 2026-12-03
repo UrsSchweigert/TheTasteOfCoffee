@@ -128,19 +128,43 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         }
     }
 
-    /// The describe screen: its characteristics group (open from the start) has a one-line header and its icon inside.
+    /// The top of the describe screen (M2-T117): the label photo, then the description, neither with a header; each
+    /// card's icon sits beside its control, in the control's row. The simulator has no camera, so a launch argument
+    /// offers the photo step (its button is not tapped).
     @MainActor
-    func testTheDescribeScreenHasOneLineHeadersAndItsIconInsideItsGroup() throws {
-        let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestBeanCreated"])
-        let describe = app.buttons["scanner-pick-list"]
-        XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scanner did not appear")
-        describe.tap()
+    func testTheDescribeScreenLeadsWithThePhotoAndTheDescription() throws {
+        let app = UITestKit.launch(screen: "bean-entry", extraArguments: ["-CupmarkUITestLabelCamera"])
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
-        let header = app.buttons["form-picks-header"]
-        assertOneLineHeader(header, named: "On the Bag", in: app)
-        XCTAssertEqual(header.value as? String, "Expanded", "the characteristics start open")
-        assertInfoIconsInside(app, below: header, expecting: ["info-bean-entry-picks-footer"])
-        XCTAssertEqual(element("info-bean-entry-picks-footer", in: app).label, "More about On the Bag")
+        let window = app.windows.firstMatch.frame
+        let take = app.buttons["label-photo-take"]
+        let origin = app.buttons["bean-entry-origin"]
+        XCTAssertTrue(take.waitForExistence(timeout: 10), "the photo button is not on the screen")
+        XCTAssertTrue(take.isHittable, "the photo button needs no scrolling and no opening")
+        XCTAssertEqual(take.label, "Photograph the Label")
+        XCTAssertTrue(origin.isHittable, "the origin needs no scrolling and no opening")
+        XCTAssertLessThan(take.frame.maxY, origin.frame.minY, "the photo comes first")
+        XCTAssertGreaterThanOrEqual(take.frame.height, 44 - 0.01, "the photo button is at least 44 points high")
+        for header in ["form-picks-header", "form-label-photo-header"] {
+            XCTAssertFalse(app.buttons[header].exists, "\(header): no section header")
+        }
+        for (identifier, control, name) in [("info-label-photo-footer", take, "Label Photo"), ("info-bean-entry-picks-footer", origin, "On the Bag")] {
+            let icon = app.buttons[identifier]
+            XCTAssertTrue(icon.isHittable, "\(identifier) is not on the screen")
+            XCTAssertEqual(icon.label, "More about \(name)")
+            XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(identifier) is at least 44 points high")
+            XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(identifier) is off the screen")
+            XCTAssertTrue(icon.frame.minY < control.frame.maxY && icon.frame.maxY > control.frame.minY, "\(identifier) is not in the row of its control: \(icon.frame), \(control.frame)")
+            XCTAssertGreaterThanOrEqual(icon.frame.minX, control.frame.maxX - 1, "\(identifier) covers its control: \(icon.frame), \(control.frame)")
+            // The icon takes its own tap: it opens the explanation and nothing else.
+            icon.tap()
+            XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(identifier) did not open its explanation")
+            app.buttons["\(identifier)-close"].tap()
+            XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10), "\(identifier) did not close")
+            XCTAssertTrue(app.buttons["bean-entry-save"].exists && origin.exists, "the tap on \(identifier) left the screen")
+        }
+        // The rest of the origin row still opens its list.
+        origin.tap()
+        XCTAssertTrue(app.navigationBars["Origin"].waitForExistence(timeout: 10), "the origin row did not open its list")
     }
 
     /// The confirm screen (a barcode Open Food Facts knows): the three groups have one-line headers, and the icons of
@@ -214,11 +238,15 @@ final class SmallPhoneLayoutUITests: XCTestCase {
 
     /// The icons that sit beside their own control, in the control's row (owner decision 2026-12-03: "no icon alone in a
     /// row"; a header carries every other icon).
-    private static let besideItsControl: Set<String> = ["info-settings-consent", "info-rating-use-last-footer"]
+    private static let besideItsControl: Set<String> = [
+        "info-settings-consent", "info-rating-use-last-footer",
+        // The two header-less cards at the top of the describe screen (M2-T117).
+        "info-label-photo-footer", "info-bean-entry-picks-footer",
+    ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's
-    /// header button, inside the reference card's heading (the card's top 60 points), or is one of the two that sit
-    /// beside their switch. Returns the identifiers it checked.
+    /// header button, inside the reference card's heading (the card's top 60 points), or is one of those that sit
+    /// beside their control. Returns the identifiers it checked.
     @MainActor
     private func assertVisibleIconsAreInHeaders(_ app: XCUIApplication) -> Set<String> {
         let window = app.windows.firstMatch.frame

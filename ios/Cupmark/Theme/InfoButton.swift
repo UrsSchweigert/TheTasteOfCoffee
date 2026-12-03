@@ -88,7 +88,8 @@ private struct InfoOverlay: View {
 
 /// The text and identifier of an `InfoButton` that sits at the trailing end of a section header (M2-T114, M2-T116):
 /// the one placement rule is that an explanation icon is in the header plate of what it explains, or beside its own
-/// control in the control's row; never alone in a row. A card with no header plate gets a small one that carries it. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
+/// control in the control's row; never alone in a row. A card with no header plate gets a small one that carries it, except the two
+/// header-less cards at the top of the describe screen (M2-T117), whose icons sit in the row of their control. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
 struct InfoSpec {
     let text: LocalizedStringKey
     let identifier: String

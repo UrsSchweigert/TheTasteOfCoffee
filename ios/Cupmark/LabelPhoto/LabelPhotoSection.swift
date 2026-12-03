@@ -5,6 +5,9 @@ import UIKit
 /// the camera, see the result, retake or remove it. Hidden when the device has no camera;
 /// with camera access denied it offers Settings. Camera only, no photo library.
 ///
+/// It leads the form as a card without a header (M2-T117); its explanation is the info icon
+/// beside the step's main control, in the same row.
+///
 /// Taps for the optional photo: "Photograph the Label", the shutter, "Use Photo" (3).
 struct LabelPhotoSection: View {
     let draft: LabelPhotoDraft
@@ -20,9 +23,10 @@ struct LabelPhotoSection: View {
 
     var body: some View {
         if availability != .unavailable {
-            CollapsibleFormSection(title: L10n.labelPhotoHeader, identifier: "form-label-photo", info: InfoSpec(L10n.labelPhotoFooter, identifier: "info-label-photo-footer")) {
+            Section {
                 content
             }
+            .surfaceRow()
             .fullScreenCover(isPresented: $isCapturing) {
                 LabelPhotoCamera(
                     onCapture: { capture in
@@ -44,35 +48,36 @@ struct LabelPhotoSection: View {
     private var content: some View {
         switch draft.state {
         case .empty:
-            if availability == .permissionDenied {
-                permissionDenied
-            } else {
-                captureButton(L10n.labelPhotoTake, identifier: "label-photo-take")
+            withInfo {
+                if availability == .permissionDenied {
+                    permissionDenied
+                } else {
+                    captureButton(L10n.labelPhotoTake, icon: Theme.Art.iconScan, identifier: "label-photo-take")
+                }
             }
         case .preparing:
-            HStack(spacing: 12) {
-                ProgressView()
-                    .accessibilityHidden(true)
-                Text(L10n.labelPhotoPreparing)
+            withInfo {
+                HStack(spacing: 12) {
+                    ProgressView()
+                        .accessibilityHidden(true)
+                    Text(L10n.labelPhotoPreparing)
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("label-photo-preparing")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("label-photo-preparing")
         case .attached(let prepared):
             preview(prepared)
             if availability == .available {
-                captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
-            }
-            Button(role: .destructive) {
-                draft.remove()
-            } label: {
-                Label {
-                    Text(L10n.labelPhotoRemove)
-                } icon: {
-                    ThemeGlyph(Theme.Art.iconTrash)
-                        .accessibilityHidden(true)
+                withInfo {
+                    captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
+                }
+                removeButton
+            } else {
+                withInfo {
+                    removeButton
                 }
             }
-            .accessibilityIdentifier("label-photo-remove")
         case .failed:
             Label {
                 VStack(alignment: .leading, spacing: 4) {
@@ -87,12 +92,41 @@ struct LabelPhotoSection: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("label-photo-error")
-            if availability == .available {
-                captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
-            } else {
-                permissionDenied
+            withInfo {
+                if availability == .available {
+                    captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
+                } else {
+                    permissionDenied
+                }
             }
         }
+    }
+
+    /// A row of the step with the explanation icon beside its control (never alone in a row, M2-T116).
+    private func withInfo<Row: View>(@ViewBuilder _ row: () -> Row) -> some View {
+        HStack(spacing: 8) {
+            row()
+            InfoButton(L10n.labelPhotoFooter, identifier: "info-label-photo-footer", section: L10n.labelPhotoHeader)
+        }
+    }
+
+    private var removeButton: some View {
+        Button(role: .destructive) {
+            draft.remove()
+        } label: {
+            Label {
+                Text(L10n.labelPhotoRemove)
+            } icon: {
+                ThemeGlyph(Theme.Art.iconTrash)
+                    .accessibilityHidden(true)
+            }
+            // The whole width left of the info icon is the target, as the row was before.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        // Borderless, so a tap in a row it shares with the info icon is its own.
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("label-photo-remove")
     }
 
     @ViewBuilder
@@ -115,11 +149,11 @@ struct LabelPhotoSection: View {
         }
     }
 
-    private func captureButton(_ title: LocalizedStringKey, identifier: String) -> some View {
+    private func captureButton(_ title: LocalizedStringKey, icon: String? = nil, identifier: String) -> some View {
         Button {
             isCapturing = true
         } label: {
-            ThemePillLabel(kind: .dark, title: title)
+            ThemePillLabel(kind: .dark, icon: icon, title: title)
         }
         .buttonStyle(.titlePill(.dark))
         .accessibilityIdentifier(identifier)

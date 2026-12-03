@@ -2057,7 +2057,8 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - **Moved (owner told 2026-12-02):** the bullet "If the barcode lookup returned a product that is not coffee, say so on the confirm screen" is not met here: the notice and its two actions are built (`LookupModel.looksLikeCoffee`, `OpenFoodFactsViews.swift`) but nothing sets the flag, because the contract's `OpenFoodFactsProduct` has no field for it and the app does not guess from the untrusted name. It is now task M2-T111. The orange-juice case itself is fixed by "Remove this bag" and "Choose a different bean".
 
 ### M2-T117 iOS: the describe screen leads with the label photo and the bean description
-- status: todo
+- status: needs-mac-verification
+- note (2026-12-03): built. The describe screen now starts with "Photograph the label" (with the scan-package icon), then the bean description, both without a heading; the taste reference and the barcode come below. The info icons sit next to the photo button and in the Origin row. The photo button appears only on a phone with a camera, as before, and the photo is handled as before. The order of the picks is unchanged (origin, species, process, variety, roast level). Still open: the `ios` job and the owner's look on the phone (the real camera and the photo preview cannot be tested on the simulator).
 - owner: ios-engineer
 - depends: M2-T116
 - implements: owner request from the phone, 2026-12-03: on the describe screen the photo of the label is at the very bottom, hidden in a collapsed section, and the picks section carries an "optional" header.
