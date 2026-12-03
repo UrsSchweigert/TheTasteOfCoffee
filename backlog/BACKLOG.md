@@ -2129,6 +2129,20 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Tests and `SmallPhoneLayoutUITests` follow; VoiceOver labels of the icons name the row, not a removed heading; strings en and de.
   - Mac: the local check and the `ios` job.
 
+### M2-T123 iOS: the shelf swipes again, a tap opens a small menu, Cupmark logo beside the gear
+- status: todo
+- owner: ios-engineer
+- depends: M2-T118
+- implements: the owner's request and decision from the phone, 2026-12-03. Supersedes the "no swiping" and the long press of M2-T85 (ADR 0041 gets a new section).
+- acceptance:
+  - A left or right swipe on the shelf scene turns one page, with the same animation as the arrows; the arrows, the page dots and the VoiceOver adjustable action stay. No dragging to sort.
+  - The long press is removed. A tap on a bag tile opens a small menu at the tile with "Set as primary" ("Als Hauptpackung") and "More" ("Mehr"); "More" opens the bag. The primary bag's menu shows only "More". A tap outside closes it. The scan tile keeps its one-tap action. "Set as primary" writes through the same store path as before (`ShelfModel.makeDefault`).
+  - The bag cards in the list below still open with one tap. The VoiceOver actions (open, make primary, move up and down) stay.
+  - The gear's row shows the Cupmark logo and the word "Cupmark" at the left; the gear stays at the right; the shelf starts below the row, nothing sits under the gear.
+  - ADR 0041 records the new decision. Tap counts of opening a bag from the shelf (1 before, 2 now) are in the task note.
+  - Tests: UI tests for swipe paging, the menu's two items, the primary bag's single item, and that a swipe never opens a bag or the menu; unit tests as needed; small-phone run; strings en and de. The gesture is done only after the owner has tried it on the phone (gestures passed in the simulator and failed on the phone before).
+  - Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
