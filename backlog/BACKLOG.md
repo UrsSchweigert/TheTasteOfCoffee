@@ -2158,6 +2158,17 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Release gate: the subscription offer is not shipped before M4-T24 to T26 (#276); this screen follows the same gate for its subscription wording.
   - Mac: the local check and the `ios` job.
 
+### M2-T125 iOS: describe screen fine tuning (smaller photo card, reference without a heading, no icon on the Origin row)
+- status: todo
+- owner: ios-engineer
+- depends: M2-T122
+- implements: the owner's device check of M2-T117, 2026-12-03 (retake and remove work).
+- acceptance:
+  - The first card is smaller: a smaller picture preview and compact "Foto neu aufnehmen" and remove buttons (still at least 44 points to tap).
+  - The reference ("Referenz") has no section heading and no collapsing: its content shows directly.
+  - The info icon on the Origin ("Herkunft") row is removed together with its explanation, so the row's value and chevron line up with the rows below.
+  - Tests follow; small-phone run; strings en and de. Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
