@@ -2044,6 +2044,42 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - follow-up found by the reviewer (not in this task): the carousel arrows (`ios/Cupmark/Home/HomeCarouselView.swift` ~279-290) draw a fixed `Theme.textPrimary` while the button can be `.disabled(!isEnabled)`, so a disabled arrow does not dim (since #149). Fix it with the next change to the title screen.
 - **Moved (owner told 2026-12-02):** the bullet "If the barcode lookup returned a product that is not coffee, say so on the confirm screen" is not met here: the notice and its two actions are built (`LookupModel.looksLikeCoffee`, `OpenFoodFactsViews.swift`) but nothing sets the flag, because the contract's `OpenFoodFactsProduct` has no field for it and the app does not guess from the untrusted name. It is now task M2-T111. The orange-juice case itself is fixed by "Remove this bag" and "Choose a different bean".
 
+### M2-T117 iOS: the describe screen leads with the label photo and the bean description
+- status: todo
+- owner: ios-engineer
+- depends: M2-T116
+- implements: owner request from the phone, 2026-12-03: on the describe screen the photo of the label is at the very bottom, hidden in a collapsed section, and the picks section carries an "optional" header.
+- acceptance:
+  - The describe screen (`BeanEntryScreen`) starts with two rows or cards WITHOUT section headers: taking the picture of the label (the scan-package icon, a label that fits the action, e.g. "Photograph the label") and the bean description (origin, variety, species, process, roast level, open as in M2-T114). Everything else follows below, in the existing collapsible sections.
+  - No "(optional)" in any header (M2-T116 removes it from the picks header; check the rest of the screen).
+  - Existing tests that open the label photo group first are updated; small-phone UI test (iPhone SE class) for the new top of the screen; strings en and de; the line and header rules of M2-T114 hold.
+  - Mac: the local check and the `ios` job.
+
+### M2-T118 iOS: the bag screen, in the order score and name, actions, information
+- status: todo
+- owner: ios-engineer
+- depends: M2-T116
+- implements: owner request from the phone, 2026-12-03.
+- acceptance:
+  - Top of the bag screen: the score and the name (the bean), first. Then the actions as ONE row of buttons (add brew, choose a different bean, remove this bag, mark finished, and whatever other actions the screen has today; no action stays buried in a section). Then the information.
+  - The information is smaller: the section header uses the small section-head font of the title screen (the one the title screen's lists use), not the large one of the form groups.
+  - Sections are collapsed by default, except three that start open: the information, the actions (the button row above) and the description. A new section "Photos of this bag" lists the brew photos of the brews of this bag (collapsed by default, like the others); tapping a photo opens the viewer already built (M2-T66/T70), nothing new is stored.
+  - The existing groups keep their content; their collapsed state is not stored (as in M2-T110). A one-tap path to Add Brew stays at least as short as today (tap count in the task note).
+  - Tests: unit tests for the photo list of a bag (only that bag's brews); UI tests for the order, the button row, the open/collapsed defaults and the photo section on a large and an SE-class phone; strings en and de; M2-T112 (removals animate) and M2-T113 (Cancel on confirmations) still hold.
+  - Mac: the local check and the `ios` job.
+
+### M2-T119 iOS: Add Brew without section headers, sorted by the workflow of a brew
+- status: todo
+- owner: ios-engineer
+- depends: M2-T116
+- implements: owner request from the phone, 2026-12-03: take out the section headers of the add-brew screen and sort the remaining elements according to the workflow.
+- acceptance:
+  - The add-brew form shows no section headers. The elements follow the order in which a person brews: the recipe or reference recipe to start from, then the method, then the amounts (dose, water, ratio), the grind, the water temperature, the timer and brew time, and last the notes and the photo, then Save. The builder writes the final order (checked against `docs/04-specification.md` and the current screen) in the task note before changing the code; the owner confirms it on the phone.
+  - Elements that belong together are still visually grouped (spacing or a divider), without a header; every control keeps its accessibility label and identifier; no control is lost; info icons follow the M2-T116 rule (in a header plate or in the row they explain, never alone).
+  - The rating's "use last" and the repeat-last-brew paths work as before; the tap count of repeat-brew and scan-to-rated-brew does not grow (counted in the task note).
+  - UI tests that read section headers of the brew form are updated; the small-phone check covers the form; strings en and de.
+  - Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
