@@ -2092,6 +2092,43 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - UI tests that read section headers of the brew form are updated; the small-phone check covers the form; strings en and de.
   - Mac: the local check and the `ios` job.
 
+### M2-T120 iOS: icon right of the bean glyph, German method names, centred "don't add" text, leftovers of M2-T117
+- status: todo
+- owner: ios-engineer (contract-keeper first for the names in `contracts/i18n/de.json`)
+- depends: M2-T117
+- implements: the owner's device check, 2026-12-03.
+- acceptance:
+  - Every header with a bean glyph and an info icon puts the icon to the RIGHT of the glyph, as "Meine Zubereitungen" already does; collapsible headers follow the same order where it applies. One rule in the shared header component.
+  - German method labels: espresso is "Siebträger", moka_pot is "Moka". English stays "Espresso" and "Moka pot". `contracts/i18n/de.json` only; no vocabulary version changes (ids are unchanged); tests that quote the old labels are updated.
+  - The "Diese Packung nicht hinzufügen" / "Don't add this bag" text on the not-coffee notice is centred.
+  - Leftovers of the M2-T117 review: VoiceOver names of the info icons on the describe screen do not name headers that are no longer shown (and the catalogue comments follow); the stale `ios/README.md` lines about `startsOpen` and the beside-the-control icons are corrected.
+  - Mac: the local check and the `ios` job.
+
+### M2-T121 iOS: the confirm screen in the order product name, bean, details; one type hierarchy
+- status: todo
+- owner: ios-engineer
+- depends: M2-T117
+- implements: the owner's device check, 2026-12-03. Batch with M2-T118.
+- acceptance:
+  - Confirm screen order: the product name first, then the "Bean" section, then "Details". "Details" is NOT collapsible any more: it is always open.
+  - Type sizes: the product name is the largest text on the screen, section titles are smaller, the text inside sections smaller again. The same hierarchy on the bag screen (M2-T118). Dynamic Type still scales all three and the order holds at accessibility sizes.
+  - Check the other screens for places that break the hierarchy; list them in the task note and ask the owner before changing screens not named here.
+  - Tests: UI test for the order and for Details being open; small-phone run; strings en and de; the accessibility audit stays green.
+  - Mac: the local check and the `ios` job.
+
+### M2-T122 iOS: Settings without headings
+- status: todo
+- owner: ios-engineer
+- depends: M2-T120
+- implements: the owner's device check, 2026-12-03.
+- acceptance:
+  - The first "Settings" row is removed (the screen title already says it).
+  - Settings has no section headings at all; the grouped boxes are the grouping.
+  - The info icons that sat in those headings move to the right end of the row they explain (owner's choice, 2026-12-03); none sits in a row of its own.
+  - "Status" in the subscription group reads "Abo-Status" (de) / "Subscription Status" (en).
+  - Tests and `SmallPhoneLayoutUITests` follow; VoiceOver labels of the icons name the row, not a removed heading; strings en and de.
+  - Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
