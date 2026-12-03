@@ -28,19 +28,6 @@ private final class ShelfDragClock {
     var lastDragAt = Date.distantPast
 }
 
-/// The motion of a page change of the shelf carousel (M2-T108), in one place so the Reduce Motion rule is tested.
-/// The row slides by whole pages while the tiles of the leaving page fade out and those of the arriving page fade in.
-/// With Reduce Motion there is no slide, only the short cross-fade.
-enum HomeCarouselMotion {
-    /// The slide of the row: calm (0.35 s, eased at both ends); none with Reduce Motion.
-    static func slide(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 0.35)
-    }
-
-    /// The cross-fade of the tiles, in every case: short enough to be done before the slide ends.
-    static let fade: Animation = .easeInOut(duration: 0.25)
-}
-
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -57,8 +44,10 @@ enum HomeCarouselMotion {
 ///   list still scrolls from the scene; it never triggers a tile. For VoiceOver the page dots are one
 ///   adjustable element ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is
 ///   a button of its own, so each can be reached without paging.
-/// - A page change (M2-T108): the row slides 0.35 s and the tiles cross-fade (the leaving page out, the arriving page in);
-///   Reduce Motion: no slide, only the 0.25 s cross-fade (`HomeCarouselMotion`).
+/// - A page change (M2-T131): the row slides one scene width in 0.35 s; the leaving page goes out on one side and the
+///   arriving page comes in from the other, at full opacity, while the shelf layers stay still. The pages stand a whole
+///   scene width apart, so no tile of a neighbour shows at rest. `HomePageSlide` says which pages are built during and
+///   after the slide. Reduce Motion: no slide and no fade, the page changes at once (`HomeCarouselMotion`).
 /// - A change of order (M2-T87: Set as primary, Move up, Move down) slides the bags to their new
 ///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
 ///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
@@ -104,6 +93,8 @@ struct HomeCarouselView: View {
     @State private var madeDefaultCount = 0
     /// The bag whose tap menu is open.
     @State private var menuBag: UUID?
+    /// Where the row stands and which pages are built (M2-T131); nil before the view first appears.
+    @State private var pageSlide: HomePageSlide?
     @State private var dragClock = ShelfDragClock()
     /// The bag VoiceOver focus is moved to after it was added.
     @AccessibilityFocusState private var focusedBag: UUID?
@@ -129,6 +120,11 @@ struct HomeCarouselView: View {
         }
         return value
     }()
+
+    /// The slide's state; at rest on the model's page until the view has appeared.
+    private var slide: HomePageSlide {
+        pageSlide ?? HomePageSlide(page: model.selectedPage)
+    }
 
     /// The scene's sizes: the measured width of the row and the height of the screen.
     private var layout: HomeSceneLayout {
@@ -163,6 +159,17 @@ struct HomeCarouselView: View {
         // A page is three tiles at every width (M2-T107); only a UI test overrides it.
         .onAppear {
             model.tilesPerPage = Self.tilesPerPageOverride ?? HomeSceneLayout.tilesPerPage
+            // No slide for a change made while the view was away, and none left half done.
+            var state = slide
+            state.jump(to: model.selectedPage)
+            pageSlide = state
+        }
+        .onChange(of: model.selectedPage) { _, page in
+            changePage(to: page)
+        }
+        // The move and the end of a slide. A newer change cancels this one (the id is its generation).
+        .task(id: slide.generation) {
+            await runSlide()
         }
         // No menu is left open over the shelf while the app is away (a question may be asked on return).
         .onChange(of: scenePhase) { _, phase in
@@ -176,6 +183,49 @@ struct HomeCarouselView: View {
             MainActor.assumeIsolated {
                 rowWidth = width
             }
+        }
+    }
+
+    // MARK: - The page change
+
+    private func changePage(to page: Int) {
+        var state = slide
+        if reduceMotion {
+            state.jump(to: page)
+            pageSlide = state
+        } else {
+            state.prepare(to: page)
+            // The arriving tiles are put in place without any animation; only the move is animated.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                pageSlide = state
+            }
+        }
+    }
+
+    private func runSlide() async {
+        guard slide.isSliding else {
+            return
+        }
+        let generation = slide.generation
+        try? await Task.sleep(for: HomeCarouselMotion.buildPause)
+        guard !Task.isCancelled else {
+            return
+        }
+        // Animated explicitly. An implicit `.animation(_:value:)` on the offset left most slides of this list
+        // row to jump in one frame (seen in simulator recordings).
+        withAnimation(HomeCarouselMotion.slide(reduceMotion: reduceMotion)) {
+            pageSlide?.start(generation: generation)
+        }
+        try? await Task.sleep(for: HomeCarouselMotion.settlePause)
+        guard !Task.isCancelled else {
+            return
+        }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            pageSlide?.settle(generation: generation)
         }
     }
 
@@ -265,20 +315,23 @@ struct HomeCarouselView: View {
     // MARK: - Tiles
 
     /// The tiles stand in one row, clipped to the scene's width, and the row is moved by whole
-    /// pages (`model.selectedIndex` tiles to the leading side): there is no scroll view, because the
-    /// carousel does not swipe (M2-T85) and paging a disabled scroll view could not be verified. The
-    /// selection, the dots and "Add Brew" agree with what is seen. A tile that is not on the shown
-    /// page is invisible, not hittable and hidden from VoiceOver (M2-T107), so no tile of the next or
-    /// previous page peeks in at the shelf's edge and its focus cannot land on it; the page dots and
-    /// the arrows page.
+    /// pages: there is no scroll view, because paging a disabled scroll view could not be verified (M2-T85).
+    /// The pages stand one scene width apart (`HomeSceneLayout.pageGap`), so no tile of the next or previous
+    /// page shows in the margins. At rest a tile that is not on the shown page is not built, so it is
+    /// invisible, not hittable and hidden from VoiceOver (M2-T107). During a slide (M2-T131) the tiles of
+    /// the leaving and the arriving page are both built and visible and move together; only those of the
+    /// arriving page can be touched and read. A tile keeps its identity for the whole slide: a view that is
+    /// inserted or removed in the same update as the move would fade in or out in place instead of sliding.
     private var tiles: some View {
-        let step = layout.bagWidth + layout.tileGap
+        let perPage = model.tilesPerPage
         let direction: CGFloat = layoutDirection == .rightToLeft ? 1 : -1
+        let slide = slide
         return HStack(alignment: .bottom, spacing: layout.tileGap) {
             ForEach(Array(model.items.enumerated()), id: \.element) { index, item in
-                let onPage = HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: model.tilesPerPage)
+                let isBuilt = slide.isBuilt(index: index, perPage: perPage)
+                let isActive = HomeSceneLayout.isOnPage(index: index, selectedIndex: model.selectedIndex, perPage: perPage)
                 Group {
-                    if onPage {
+                    if isBuilt {
                         tile(item)
                             .transition(.opacity)
                     } else {
@@ -289,18 +342,12 @@ struct HomeCarouselView: View {
                             .transition(.opacity)
                     }
                 }
-                    // The tiles of the page that leaves fade out while the row slides, and the tiles of the page that
-                    // arrives fade in (M2-T108). Before, the old tiles vanished at once (an identity transition) and
-                    // the shelf slid by empty, the new ones were there from the first frame. The fade also is the
-                    // whole change with Reduce Motion, where the row does not slide. Innermost, so it wins over the
-                    // slide's own animation below for what the tiles do.
-                    .animation(HomeCarouselMotion.fade, value: model.selectedIndex)
-                    // A tile of another page is not built, invisible and takes no touch (M2-T107): with
-                    // equal margins at both ends the neighbouring page's tile would otherwise show in
-                    // the gap at the shelf's edge. The tile that comes onto the page fades in with the slide.
-                    .opacity(onPage ? 1 : 0)
-                    .allowsHitTesting(onPage)
-                    .accessibilityHidden(!onPage)
+                    .opacity(isBuilt ? 1 : 0)
+                    // A tile that is leaving is seen but takes no touch and is not read.
+                    .allowsHitTesting(isActive)
+                    .accessibilityHidden(!isActive)
+                    // The room between two pages, before the first tile of every page but the first.
+                    .padding(.leading, index > 0 && index % max(1, perPage) == 0 ? layout.pageGap(perPage: perPage) : 0)
                     // An earlier tile is drawn over the next one's shadow, which reaches
                     // a little to the left of its bag.
                     .zIndex(Double(model.items.count - index))
@@ -318,8 +365,7 @@ struct HomeCarouselView: View {
         // front lip of the shelf.
         .padding(.leading, layout.leadingMargin)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
-        .offset(x: direction * CGFloat(model.selectedIndex) * step)
-        .animation(HomeCarouselMotion.slide(reduceMotion: reduceMotion), value: model.selectedIndex)
+        .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage))
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .clipped()
         .contentShape(Rectangle())
@@ -612,7 +658,8 @@ struct HomeCarouselView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    /// Runs a page change without animation when Reduce Motion is on.
+    /// Runs a page change without animation when Reduce Motion is on. The tiles' slide is `runSlide`; this
+    /// animates the dots and the arrows.
     private func move(_ change: () -> Void) {
         if reduceMotion {
             change()

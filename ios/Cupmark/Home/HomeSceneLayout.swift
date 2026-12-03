@@ -105,6 +105,18 @@ struct HomeSceneLayout: Equatable, Sendable {
         CGRect(x: leadingMargin + CGFloat(position) * (bagWidth + tileGap), y: tilesTop, width: bagWidth, height: bagHeight)
     }
 
+    /// How far one page is from the next (M2-T131): a whole scene width, so at rest no tile of a neighbouring
+    /// page reaches into the scene and a slide takes one page fully out and the next fully in. (A page the
+    /// UI-test override makes wider than the scene stands after its own tiles.)
+    func pageStride(perPage: Int) -> CGFloat {
+        max(width, CGFloat(max(1, perPage)) * (bagWidth + tileGap))
+    }
+
+    /// The room added before the first tile of every page but the first, on top of the tile gap.
+    func pageGap(perPage: Int) -> CGFloat {
+        pageStride(perPage: perPage) - CGFloat(max(1, perPage)) * (bagWidth + tileGap)
+    }
+
     /// The scan tile has the same footprint as a bag (M2-T107); it stands on the same line.
     var scanHeight: CGFloat { bagHeight }
 
