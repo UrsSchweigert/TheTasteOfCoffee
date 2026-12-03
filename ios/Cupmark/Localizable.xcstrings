@@ -8306,7 +8306,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geschätzte Zahlen haben die Quellen für dieses Rezept nicht als einzelnen Wert angegeben. Es ist die Mitte einer angegebenen Spanne oder ein typischer Wert dieser Methode."
+            "value" : "Geschätzte Zahlen haben die Quellen für dieses Rezept nicht als einzelnen Wert angegeben. Jede ist die Mitte einer angegebenen Spanne oder ein typischer Wert dieser Methode."
           }
         },
         "en" : {
