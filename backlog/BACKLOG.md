@@ -2234,6 +2234,16 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The reference box leaves "My brews" and sits directly under Information, without a section header.
   - The rules of M2-T118 hold (confirmations, disabled states and their reason, tap counts, small phone, en and de). Mac: the local check and the `ios` job.
 
+### M2-T131 iOS: the shelf pages slide, they do not fade
+- status: todo
+- owner: ios-engineer
+- depends: M2-T123
+- implements: the owner's device check of M2-T123, 2026-12-03 (swiping works; the fade is wrong). Replaces the fade of M2-T108.
+- acceptance:
+  - A swipe slides the page in the direction of the finger (the old page leaves on one side, the new one enters from the other); the arrows slide the same way. With Reduce Motion there is no slide.
+  - No tile of a hidden page is hittable or read by VoiceOver once the slide has ended (the rule of M2-T107).
+  - Tests follow. Mac: the local check and the `ios` job; the owner checks the animation on the phone.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
