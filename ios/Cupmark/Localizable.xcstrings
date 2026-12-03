@@ -4544,13 +4544,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Details (optional)"
+            "value" : "Details"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Details (optional)"
+            "value" : "Details"
           }
         }
       }
