@@ -10,8 +10,8 @@ import SwiftUI
 /// - Every list offers "Not set" and the vocabulary's own `other` and `unknown` entries where
 ///   the list has them. No roaster list (ADR 0006) and no search field (invariant 1).
 /// - Top of the screen (M2-T117), two cards without headers: the label photo (M2-T23, only when the
-///   device has a camera, `LabelPhotoSection`), then the picks, always open. The taste reference and
-///   the barcode follow. The photo is kept in memory on the model until the bean is saved. For an
+///   device has a camera, `LabelPhotoSection`), then the picks, always open. The taste reference (a card
+///   without a header or a collapsing group, M2-T125) and the barcode follow. The photo is kept in memory on the model until the bean is saved. For an
 ///   unverified bean the saved screen then shows `LabelPhotoUploadSection` (M2-T24): the
 ///   form's photo uploads at once, and up to 3 can be added.
 /// - The save runs in an unstructured task, so leaving the screen does not cancel a request the
@@ -115,22 +115,18 @@ struct BeanEntryScreen: View {
                 .disabled(!model.isEditable)
 
             Section {
-                // No header to carry the card's explanation, so it sits in the first row, beside the origin.
-                HStack(spacing: 4) {
-                    IndexedPickListRow(
-                        title: BeanAttributeField.origin.title,
-                        selection: $model.picks.origin,
-                        vocabulary: vocabulary,
-                        language: language,
-                        sections: { [vocabulary, language] in
-                            PickListSections.origins(locale: BeanEntryScreen.locale(for: language)) { origin in
-                                VocabularyLabels.label(for: origin, in: vocabulary, language: language)
-                            }
+                IndexedPickListRow(
+                    title: BeanAttributeField.origin.title,
+                    selection: $model.picks.origin,
+                    vocabulary: vocabulary,
+                    language: language,
+                    sections: { [vocabulary, language] in
+                        PickListSections.origins(locale: BeanEntryScreen.locale(for: language)) { origin in
+                            VocabularyLabels.label(for: origin, in: vocabulary, language: language)
                         }
-                    )
-                    .accessibilityIdentifier("bean-entry-origin")
-                    InfoButton(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer", subject: L10n.beanEntryPicksInfoSubject)
-                }
+                    }
+                )
+                .accessibilityIdentifier("bean-entry-origin")
                 OptionalVocabularyPicker(
                     title: BeanAttributeField.species.title,
                     selection: $model.picks.species,
@@ -163,8 +159,9 @@ struct BeanEntryScreen: View {
             }
             .disabled(!model.isEditable)
             .surfaceRow()
-            // The taste reference for the picks so far, following each change (M2-T97).
-            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true, collapsible: true)
+            // The taste reference for the picks so far, following each change (M2-T97). Shown directly (M2-T125);
+            // the roast swatches are the editable ones above, so the card does not draw them again.
+            TasteReferenceSection(query: TasteReferenceQuery(attributes: model.picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true, showsRoastScale: false)
 
             if let barcode = model.barcode {
                 Section {

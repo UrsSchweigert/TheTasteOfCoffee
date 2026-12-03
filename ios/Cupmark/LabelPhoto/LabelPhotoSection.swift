@@ -6,7 +6,9 @@ import UIKit
 /// with camera access denied it offers Settings. Camera only, no photo library.
 ///
 /// It leads the form as a card without a header (M2-T117); its explanation is the info icon
-/// beside the step's main control, in the same row.
+/// beside the step's main control, in the same row. With a photo attached the card is one row
+/// (M2-T125): a small preview, compact "Retake Photo" and "Remove Photo" buttons one above the
+/// other, and the icon; at the accessibility text sizes the buttons go below the preview.
 ///
 /// Taps for the optional photo: "Photograph the Label", the shutter, "Use Photo" (3).
 struct LabelPhotoSection: View {
@@ -15,6 +17,7 @@ struct LabelPhotoSection: View {
 
     @State private var isCapturing = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(draft: LabelPhotoDraft, availability: LabelPhotoCameraAvailability) {
         self.draft = draft
@@ -67,16 +70,8 @@ struct LabelPhotoSection: View {
                 .accessibilityIdentifier("label-photo-preparing")
             }
         case .attached(let prepared):
-            preview(prepared)
-            if availability == .available {
-                withInfo {
-                    captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
-                }
-                removeButton
-            } else {
-                withInfo {
-                    removeButton
-                }
+            withInfo {
+                attached(prepared)
             }
         case .failed:
             Label {
@@ -110,6 +105,45 @@ struct LabelPhotoSection: View {
         }
     }
 
+    /// The attached photo and its two actions.
+    private func attached(_ prepared: PreparedLabelPhoto) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            preview(prepared)
+            VStack(alignment: .leading, spacing: 4) {
+                if availability == .available {
+                    retakeButton
+                }
+                removeButton
+            }
+            .font(.subheadline)
+            .multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var retakeButton: some View {
+        Button {
+            isCapturing = true
+        } label: {
+            Label {
+                Text(L10n.labelPhotoRetake)
+                    .foregroundStyle(Theme.textPrimary)
+            } icon: {
+                Image(systemName: "camera")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        // Borderless, so a tap in the row it shares with the other buttons is its own.
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("label-photo-retake")
+    }
+
     private var removeButton: some View {
         Button(role: .destructive) {
             draft.remove()
@@ -120,7 +154,7 @@ struct LabelPhotoSection: View {
                 ThemeGlyph(Theme.Art.iconTrash)
                     .accessibilityHidden(true)
             }
-            // The whole width left of the info icon is the target, as the row was before.
+            // The whole width left of the info icon is the target.
             .frame(maxWidth: .infinity, alignment: .leading)
             .minimumTapTarget()
         }
@@ -129,23 +163,24 @@ struct LabelPhotoSection: View {
         .accessibilityIdentifier("label-photo-remove")
     }
 
+    /// The longest side of the preview, in points.
+    private static let previewSide: CGFloat = 96
+
     @ViewBuilder
     private func preview(_ prepared: PreparedLabelPhoto) -> some View {
         if let preview = prepared.preview {
             Image(preview, scale: 1, label: Text(L10n.labelPhotoAttachedAccessibility))
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 240)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityIdentifier("label-photo-preview")
+                .frame(width: Self.previewSide, height: Self.previewSide)
         } else {
-            Label {
-                Text(L10n.labelPhotoAttachedAccessibility)
-            } icon: {
-                Image(systemName: "photo")
-                    .accessibilityHidden(true)
-            }
-            .accessibilityIdentifier("label-photo-preview")
+            Image(systemName: "photo")
+                .font(.title)
+                .accessibilityLabel(Text(L10n.labelPhotoAttachedAccessibility))
+                .accessibilityIdentifier("label-photo-preview")
+                .frame(width: Self.previewSide, height: Self.previewSide)
         }
     }
 

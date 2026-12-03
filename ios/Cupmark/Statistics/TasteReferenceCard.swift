@@ -244,8 +244,8 @@ struct TasteReferenceCard: View {
 
 /// The reference as a form section (M2-T97): the card with its range rows for the bean described by `query`, or the
 /// one-line note for a species with no reference, or nothing. For the screens that show or edit a bean's attributes
-/// and have no averages of their own: the confirm screen, the manual bean entry, the bean detail and the add-bag
-/// screen. The query is read on every redraw, so it follows each pick.
+/// and have no averages of their own: the confirm screen, the manual bean entry (not collapsible, M2-T125), the bean
+/// detail and the add-bag screen. The query is read on every redraw, so it follows each pick.
 struct TasteReferenceSection: View {
     let query: TasteReferenceQuery
     let vocabulary: VocabularyStore
@@ -254,6 +254,9 @@ struct TasteReferenceSection: View {
     /// True on the bag screens (M2-T110): the card sits in a group that starts closed, and the roast swatches
     /// are not drawn again because the editable ones are on the same screen.
     var collapsible = false
+    /// For a card that is not collapsible: false where the editable roast swatches are on the same screen
+    /// (the describe screen, M2-T125). A collapsible card never draws them.
+    var showsRoastScale = true
 
     var body: some View {
         if let match = TasteReferenceSet.bundled.match(for: query) {
@@ -263,7 +266,7 @@ struct TasteReferenceSection: View {
                 }
             } else {
                 Section {
-                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet)
+                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet, showsRoastScale: showsRoastScale)
                 }
                 .surfaceRow()
             }
