@@ -7,7 +7,7 @@ import SwiftUI
 /// Not for a text the law requires to be visible (the paywall's renewal and cancellation terms, the consent text):
 /// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest).
 ///
-/// - The icon is 44 x 44 points, has the label "More about <section>" and a hint, and an identifier of the caller's.
+/// - The icon is 44 x 44 points, has the label "More about <subject>" and a hint, and an identifier of the caller's.
 /// - The overlay is a popover that grows with the text and scrolls; at the accessibility text sizes it is a sheet, so
 ///   it has the whole width. It has a "Close" button as well as the tap outside, which VoiceOver and Full Keyboard
 ///   Access use. The text is selectable by VoiceOver like any other. Strings stay in the catalogue; nothing is typed.
@@ -15,15 +15,16 @@ import SwiftUI
 struct InfoButton: View {
     let text: LocalizedStringKey
     let identifier: String
-    /// The title of the section the icon explains; VoiceOver says "More about <section>" (M2-T115).
-    let section: LocalizedStringKey
+    /// What the icon explains, in words that are on the screen: the header or the row it sits in (M2-T115, M2-T122).
+    /// VoiceOver says "More about <subject>".
+    let subject: LocalizedStringKey
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey) {
         self.text = text
         self.identifier = identifier
-        self.section = section
+        self.subject = subject
     }
 
     var body: some View {
@@ -37,7 +38,7 @@ struct InfoButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.infoLabel(section: section))
+        .accessibilityLabel(L10n.infoLabel(subject: subject))
         .accessibilityHint(Text(L10n.infoHint))
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isShowing) {
@@ -86,10 +87,11 @@ private struct InfoOverlay: View {
     }
 }
 
-/// The text and identifier of an `InfoButton` that sits at the trailing end of a section header (M2-T114, M2-T116):
-/// the one placement rule is that an explanation icon is in the header plate of what it explains, or beside its own
-/// control in the control's row; never alone in a row. A card with no header plate gets a small one that carries it, except the two
-/// header-less cards at the top of the describe screen (M2-T117), whose icons sit in the row of their control. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
+/// The text and identifier of an `InfoButton`. The one placement rule (M2-T114, M2-T116, M2-T122): an explanation
+/// icon is in the header plate of what it explains (`ThemeFormHeader(info:)`, `ThemeBeanFormHeader(info:)`,
+/// `CollapsibleFormSection(info:)`; in a header with a glyph it is to the glyph's right, M2-T120), or, where there is
+/// no header (Settings, the describe screen, the rating's "use last"), at the right end of the row it explains
+/// (`RowWithInfo`). It is never alone in a row.
 struct InfoSpec {
     let text: LocalizedStringKey
     let identifier: String
@@ -109,12 +111,45 @@ struct HeaderInfoButton: View {
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier, section: section)
+            InfoButton(spec.text, identifier: spec.identifier, subject: section)
+        }
+    }
+}
+
+/// A row with the explanation icon at its right end (M2-T122): the row keeps its own taps, the icon takes its own.
+/// A button given as the row needs `.ownTapInSharedRow()`, so that a tap on the list row is not both of them. With
+/// no `info` it is the row alone.
+struct RowWithInfo<Row: View>: View {
+    let info: InfoSpec?
+    /// The row's own title, which the icon's VoiceOver label names.
+    let subject: LocalizedStringKey
+    private let row: Row
+
+    init(_ info: InfoSpec?, subject: LocalizedStringKey, @ViewBuilder row: () -> Row) {
+        self.info = info
+        self.subject = subject
+        self.row = row()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 4) {
+            row
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let info {
+                InfoButton(info.text, identifier: info.identifier, subject: subject)
+            }
         }
     }
 }
 
 extension View {
+    /// For a button that shares its list row with the info icon (`RowWithInfo`): without a button style of its own,
+    /// a tap anywhere in the row fires every button in it. `.borderless` is used for the hit area only; the button's
+    /// label names its colours, frame and 44-point height itself.
+    func ownTapInSharedRow() -> some View {
+        buttonStyle(.borderless)
+    }
+
     /// Marks a header plate as the frame an info icon must lie inside (M2-T116): a container element with the
     /// identifier `header-frame`, which the small-phone UI tests measure. Children keep their own elements.
     func headerFrame() -> some View {

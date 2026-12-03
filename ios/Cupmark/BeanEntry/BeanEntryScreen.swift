@@ -129,7 +129,7 @@ struct BeanEntryScreen: View {
                         }
                     )
                     .accessibilityIdentifier("bean-entry-origin")
-                    InfoButton(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer", section: L10n.beanEntryPicksHeader)
+                    InfoButton(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer", subject: L10n.beanEntryPicksInfoSubject)
                 }
                 OptionalVocabularyPicker(
                     title: BeanAttributeField.species.title,

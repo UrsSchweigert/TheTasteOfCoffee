@@ -106,7 +106,7 @@ struct LabelPhotoSection: View {
     private func withInfo<Row: View>(@ViewBuilder _ row: () -> Row) -> some View {
         HStack(spacing: 8) {
             row()
-            InfoButton(L10n.labelPhotoFooter, identifier: "info-label-photo-footer", section: L10n.labelPhotoHeader)
+            InfoButton(L10n.labelPhotoFooter, identifier: "info-label-photo-footer", subject: L10n.labelPhotoInfoSubject)
         }
     }
 

@@ -326,7 +326,7 @@
       }
     },
     "account_deletion.settings_footer" : {
-      "comment" : "Footer below the Delete Account row in Settings. Ends with when the user's ratings leave the community figures: the next successful nightly update (ADR 0035).",
+      "comment" : "Explanation behind the info icon at the end of the Delete Account row in Settings. Ends with when the user's ratings leave the community figures: the next successful nightly update (ADR 0035).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -992,7 +992,7 @@
       }
     },
     "bean_entry.picks.footer" : {
-      "comment" : "Footer of the pick lists: every pick is optional and the roaster is added later.",
+      "comment" : "Explanation of the pick lists on the describe screen, behind the info icon beside the origin: every pick is optional and the roaster is added later.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1009,20 +1009,20 @@
         }
       }
     },
-    "bean_entry.picks.header" : {
-      "comment" : "Header of the pick lists on the pick-list entry (one line; no \"(optional)\": the info text says to leave the rest).",
+    "bean_entry.picks.info_subject" : {
+      "comment" : "What the info icon of the pick lists on the describe screen explains, for VoiceOver (\"More about ...\"); the card has no header.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Packung"
+            "value" : "Angaben zur Bohne"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the Bag"
+            "value" : "Bean Details"
           }
         }
       }
@@ -3764,7 +3764,7 @@
       }
     },
     "label_photo.footer" : {
-      "comment" : "Footer of the label photo section in the bean entry (F1 step 4, D12).",
+      "comment" : "Explanation of the label photo step on the describe screen (F1 step 4, D12), behind the info icon beside its button.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -3781,20 +3781,20 @@
         }
       }
     },
-    "label_photo.header" : {
-      "comment" : "Header of the label photo section in the bean entry.",
+    "label_photo.info_subject" : {
+      "comment" : "What the info icon of the label photo step explains, for VoiceOver (\"More about ...\"); the card has no header.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foto des Etiketts"
+            "value" : "Etikettfotos"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Label Photo"
+            "value" : "Photographing the Label"
           }
         }
       }
@@ -4160,7 +4160,7 @@
       }
     },
     "local_data.footer" : {
-      "comment" : "Footer of the section that removes other accounts' data from this device.",
+      "comment" : "Explanation behind the info icon in the row that removes other accounts' data from this device.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -4173,24 +4173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "For an account deleted on another device or no longer used. The signed-in account is not affected."
-          }
-        }
-      }
-    },
-    "local_data.header" : {
-      "comment" : "Header of the local data section in Settings.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daten auf diesem Gerät"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data on This Device"
           }
         }
       }
@@ -6770,7 +6752,7 @@
       }
     },
     "settings.consent.footer" : {
-      "comment" : "Footer below the consent switch in Settings: what is shared, who sees it, that turning it off removes the ratings at the next successful nightly update, that turning it on (now or later) counts all rated brews, that deletion removes them the same way, that figures are usually up to a day old (ADR 0035), and that the personal log keeps working.",
+      "comment" : "Explanation behind the info icon in the consent row of Settings: what is shared, who sees it, that turning it off removes the ratings at the next successful nightly update, that turning it on (now or later) counts all rated brews, that deletion removes them the same way, that figures are usually up to a day old (ADR 0035), and that the personal log keeps working.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6877,6 +6859,24 @@
         }
       }
     },
+    "settings.notes.row" : {
+      "comment" : "The row of Settings about private notes; its info icon at the right end opens where they are stored.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Notizen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Notes"
+          }
+        }
+      }
+    },
     "settings.photo_backup.apply_failed" : {
       "comment" : "Shown in Settings when the backup setting could not be applied to every brew photo; it is tried again at the next start.",
       "extractionState" : "manual",
@@ -6896,7 +6896,7 @@
       }
     },
     "settings.photo_backup.footer_off" : {
-      "comment" : "Footer below the brew photo backup switch while it is off: photos stay on this phone only.",
+      "comment" : "Explanation of the brew photo backup switch while it is off, behind the info icon in its row.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6914,7 +6914,7 @@
       }
     },
     "settings.photo_backup.footer_on" : {
-      "comment" : "Footer of the brew photo backup switch while it is on.",
+      "comment" : "Explanation of the brew photo backup switch while it is on, behind the info icon in its row.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6945,42 +6945,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Include brew photos in the device backup"
-          }
-        }
-      }
-    },
-    "settings.photos.header" : {
-      "comment" : "Header of the brew photos section in Settings.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotos von Zubereitungen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brew Photos"
-          }
-        }
-      }
-    },
-    "settings.privacy.header" : {
-      "comment" : "Header of the privacy section in Settings.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datenschutz"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privacy"
           }
         }
       }
@@ -10747,24 +10711,6 @@
         }
       }
     },
-    "settings.nearby.header" : {
-      "comment" : "Settings section header.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Orte in der Nähe"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nearby places"
-          }
-        }
-      }
-    },
     "settings.nearby.toggle" : {
       "comment" : "Switch that hides the nearby section.",
       "extractionState" : "manual",
@@ -10820,7 +10766,7 @@
       }
     },
     "settings.nearby.footer" : {
-      "comment" : "Footer of the nearby settings.",
+      "comment" : "Explanation of nearby places in Settings, behind the info icon at the end of the switch row.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -11283,24 +11229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Over the limit by %@. Shorten the note to save it."
-          }
-        }
-      }
-    },
-    "settings.notes.header" : {
-      "comment" : "Header of the private notes section of Settings.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Private Notizen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Private Notes"
           }
         }
       }
@@ -12385,38 +12313,20 @@
         }
       }
     },
-    "settings.subscription.header" : {
-      "comment" : "Header of the subscription section of Settings.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abo"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subscription"
-          }
-        }
-      }
-    },
     "settings.subscription.state" : {
-      "comment" : "Label of the subscription status row.",
+      "comment" : "Label of the subscription status row; Settings has no headings, so it names the subscription (M2-T122).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Status"
+            "value" : "Abo-Status"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Status"
+            "value" : "Subscription Status"
           }
         }
       }
@@ -12638,7 +12548,7 @@
       }
     },
     "settings.subscription.footer" : {
-      "comment" : "Footer of the subscription section of Settings.",
+      "comment" : "Explanation of managing and cancelling in Settings, behind the info icon at the end of the Manage subscription row.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -12854,7 +12764,7 @@
       }
     },
     "info.label %@" : {
-      "comment" : "VoiceOver label of the small info icon that opens an explanation; the argument is the title of its section (M2-T115).",
+      "comment" : "VoiceOver label of the small info icon that opens an explanation; the argument is the title of what it explains, a header or a row (M2-T115, M2-T122).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -12921,24 +12831,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Another Bean"
-          }
-        }
-      }
-    },
-    "settings.account.header" : {
-      "comment" : "Header of the account card in Settings (carries the info icon of account deletion).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konto"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account"
           }
         }
       }

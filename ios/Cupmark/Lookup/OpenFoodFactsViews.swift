@@ -148,6 +148,9 @@ struct OpenFoodFactsConfirmView: View {
                             onCancel()
                         } label: {
                             Text(L10n.lookupCancel)
+                                .multilineTextAlignment(.center)
+                                // Centred in the notice (M2-T120); the whole width is the target.
+                                .frame(maxWidth: .infinity)
                                 .minimumTapTarget()
                         }
                         .accessibilityIdentifier("lookup-cancel")

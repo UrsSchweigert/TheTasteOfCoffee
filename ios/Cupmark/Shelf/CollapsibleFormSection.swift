@@ -8,7 +8,6 @@ import SwiftUI
 /// - The header's identifier is `<identifier>-header`; its value says "Collapsed" or "Expanded" (VoiceOver and the UI
 ///   tests). The rows stay out of the view tree while the group is closed, so a UI test expands a group first
 ///   (by its header).
-/// - `startsOpen` makes a group open when the screen is made (the characteristics of the description form, M2-T114).
 /// - With `expansion` a screen can open the group itself (the summary row of the bag screen opens "My brews").
 /// - Opening and closing take a short ease; with Reduce Motion they are instant.
 struct CollapsibleFormSection<Content: View, Footer: View>: View {
@@ -22,7 +21,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     let content: Content
     let footer: Footer
 
-    @State private var ownState: SectionCollapse
+    @State private var ownState = SectionCollapse()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -30,12 +29,10 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         identifier: String,
         icon: String? = nil,
         expansion: Binding<SectionCollapse>? = nil,
-        startsOpen: Bool = false,
         info: InfoSpec? = nil,
         @ViewBuilder content: () -> Content,
         @ViewBuilder footer: () -> Footer
     ) {
-        _ownState = State(initialValue: SectionCollapse(isExpanded: startsOpen))
         self.title = title
         self.identifier = identifier
         self.icon = icon
@@ -78,7 +75,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
 }
 
 extension CollapsibleFormSection where Footer == EmptyView {
-    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, startsOpen: Bool = false, info: InfoSpec? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, startsOpen: startsOpen, info: info, content: content, footer: { EmptyView() })
+    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, info: InfoSpec? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, info: info, content: content, footer: { EmptyView() })
     }
 }

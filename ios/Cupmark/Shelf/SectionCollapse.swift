@@ -6,11 +6,6 @@ import SwiftUI
 struct SectionCollapse: Equatable {
     private(set) var isExpanded = false
 
-    /// A group that is open when the screen is made (the characteristics of the description form, M2-T114).
-    init(isExpanded: Bool = false) {
-        self.isExpanded = isExpanded
-    }
-
     mutating func toggle() {
         isExpanded.toggle()
     }
@@ -33,7 +28,7 @@ struct CollapsibleSectionHeader: View {
     let isExpanded: Bool
     /// An art icon shown before the chevron, or nil.
     var icon: String?
-    /// An explanation icon in the header plate, before the chevron (M2-T116). It is not inside the header's button
+    /// An explanation icon in the header plate, right of the art icon and before the chevron (M2-T116, M2-T120). It is not inside the header's button
     /// (a button in a button does not take its own tap in a list row): it is drawn over a gap the button leaves.
     var info: InfoSpec?
     let identifier: String
@@ -75,7 +70,7 @@ struct CollapsibleSectionHeader: View {
             GeometryReader { proxy in
                 if let anchor, let info {
                     let slot = proxy[anchor]
-                    InfoButton(info.text, identifier: info.identifier, section: title)
+                    InfoButton(info.text, identifier: info.identifier, subject: title)
                         .frame(width: slot.width, height: slot.height)
                         .position(x: slot.midX, y: slot.midY)
                 }

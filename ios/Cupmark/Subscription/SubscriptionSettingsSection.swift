@@ -2,7 +2,7 @@ import Combine
 import StoreKit
 import SwiftUI
 
-/// The "Subscription" section of Settings (M4-T22, ADR 0046, docs/08 section 7): the state and
+/// The subscription box of Settings (M4-T22, ADR 0046, docs/08 section 7): the state and
 /// its date from the server's entitlement, "Manage subscription" (the system sheet, which is also
 /// the way to cancel), Restore Purchases, and "View plans" while the user is not subscribed (trial,
 /// free or ended), which opens the paywall sheet. Settings is a place the owner opens on purpose,
@@ -69,24 +69,28 @@ struct SubscriptionSettingsSection: View {
                     PaywallSheet(store: store)
                 }
             }
-            Button {
-                isManaging = true
-            } label: {
-                Label {
-                    Text(L10n.settingsSubscriptionManage)
-                } icon: {
-                    Image(systemName: "creditcard")
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+            // The explanation of managing and cancelling sits at the end of this row (M2-T122).
+            RowWithInfo(InfoSpec(L10n.settingsSubscriptionFooter, identifier: "info-settings-subscription-footer"), subject: L10n.settingsSubscriptionManage) {
+                Button {
+                    isManaging = true
+                } label: {
+                    Label {
+                        Text(L10n.settingsSubscriptionManage)
+                    } icon: {
+                        Image(systemName: "creditcard")
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
                 }
-                .foregroundStyle(Theme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .minimumTapTarget()
+                .ownTapInSharedRow()
+                .accessibilityHint(Text(L10n.settingsSubscriptionManageHint))
+                // The system's own sheet of the user's subscriptions, where one is changed or cancelled.
+                .manageSubscriptionsSheet(isPresented: $isManaging)
+                .accessibilityIdentifier("settings-subscription-manage")
             }
-            .accessibilityHint(Text(L10n.settingsSubscriptionManageHint))
-            // The system's own sheet of the user's subscriptions, where one is changed or cancelled.
-            .manageSubscriptionsSheet(isPresented: $isManaging)
-            .accessibilityIdentifier("settings-subscription-manage")
             Button {
                 Task {
                     await model.restore()
@@ -111,8 +115,6 @@ struct SubscriptionSettingsSection: View {
                     .foregroundStyle(result == .restored ? Theme.textPrimary : Theme.errorText)
                     .accessibilityIdentifier("settings-subscription-result")
             }
-        } header: {
-            ThemeFormHeader(title: L10n.settingsSubscriptionHeader, info: InfoSpec(L10n.settingsSubscriptionFooter, identifier: "info-settings-subscription-footer"))
         }
         .cardRow()
     }

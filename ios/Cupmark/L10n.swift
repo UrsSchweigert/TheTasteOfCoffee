@@ -49,7 +49,7 @@ enum L10n {
     static var lookupReject: LocalizedStringKey { "lookup.reject" }
     /// The VoiceOver label of an info icon: "More about <section>" (M2-T115). The section's title is a
     /// catalogue key, so the label is built as a `Text` and German and English each use their own order.
-    static func infoLabel(section: LocalizedStringKey) -> Text { Text("info.label \(Text(section))") }
+    static func infoLabel(subject: LocalizedStringKey) -> Text { Text("info.label \(Text(subject))") }
     static var infoHint: LocalizedStringKey { "info.hint" }
     static var infoClose: LocalizedStringKey { "info.close" }
     static var lookupNotCoffeeTitle: LocalizedStringKey { "lookup.not_coffee.title" }
@@ -94,7 +94,7 @@ enum L10n {
     static var beanSourceOwn: LocalizedStringKey { "bean.source.own" }
     static var beanEntryTitle: LocalizedStringKey { "bean_entry.title" }
     static var beanEntryBarcode: LocalizedStringKey { "bean_entry.barcode" }
-    static var beanEntryPicksHeader: LocalizedStringKey { "bean_entry.picks.header" }
+    static var beanEntryPicksInfoSubject: LocalizedStringKey { "bean_entry.picks.info_subject" }
     static var beanEntryPicksFooter: LocalizedStringKey { "bean_entry.picks.footer" }
     static var beanEntrySave: LocalizedStringKey { "bean_entry.save" }
     /// The describe screen's button in the add flow: the bean is saved and the one confirm screen follows (M2-T101).
@@ -109,7 +109,7 @@ enum L10n {
     static var labelPhotoFailedMessage: LocalizedStringKey { "label_photo.failed.message" }
     static var labelPhotoFailedTitle: LocalizedStringKey { "label_photo.failed.title" }
     static var labelPhotoFooter: LocalizedStringKey { "label_photo.footer" }
-    static var labelPhotoHeader: LocalizedStringKey { "label_photo.header" }
+    static var labelPhotoInfoSubject: LocalizedStringKey { "label_photo.info_subject" }
     static var labelPhotoPermissionDenied: LocalizedStringKey { "label_photo.permission_denied" }
     static var labelPhotoPreparing: LocalizedStringKey { "label_photo.preparing" }
     static var labelPhotoRemove: LocalizedStringKey { "label_photo.remove" }
@@ -449,8 +449,6 @@ enum L10n {
     // Settings (M2-T29).
     static var settingsTitle: LocalizedStringKey { "settings.title" }
     static var settingsLoadFailed: LocalizedStringKey { "settings.load_failed" }
-    static var settingsPrivacyHeader: LocalizedStringKey { "settings.privacy.header" }
-    static var settingsAccountHeader: LocalizedStringKey { "settings.account.header" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
     static var settingsConsentHint: LocalizedStringKey { "settings.consent.hint" }
     static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }
@@ -458,7 +456,6 @@ enum L10n {
     static var settingsConsentSummary: LocalizedStringKey { "settings.consent.summary" }
     static var settingsConsentSaveFailed: LocalizedStringKey { "settings.consent.save_failed" }
     // Brew photos in the device backup (M2-T45).
-    static var settingsPhotosHeader: LocalizedStringKey { "settings.photos.header" }
     static var settingsPhotoBackupToggle: LocalizedStringKey { "settings.photo_backup.toggle" }
     static var settingsPhotoBackupFooterOff: LocalizedStringKey { "settings.photo_backup.footer_off" }
     static var settingsPhotoBackupFooterOn: LocalizedStringKey { "settings.photo_backup.footer_on" }
@@ -477,7 +474,6 @@ enum L10n {
     static var exportFailedTooManyRequests: LocalizedStringKey { "export.failed.too_many_requests" }
     static var exportFailedUnavailable: LocalizedStringKey { "export.failed.unavailable" }
     static var exportFailedFile: LocalizedStringKey { "export.failed.file" }
-    static var localDataHeader: LocalizedStringKey { "local_data.header" }
     static var localDataRemove: LocalizedStringKey { "local_data.remove" }
     static var localDataRemoveConfirm: LocalizedStringKey { "local_data.remove.confirm" }
     static var localDataConfirmTitle: LocalizedStringKey { "local_data.confirm.title" }
@@ -694,7 +690,6 @@ enum L10n {
     static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
-    static var settingsNearbyHeader: LocalizedStringKey { "settings.nearby.header" }
     static var settingsNearbyToggle: LocalizedStringKey { "settings.nearby.toggle" }
     static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
     static var settingsNearbyCoffeeShopRadius: LocalizedStringKey { "settings.nearby.coffee_shop_radius" }
@@ -764,7 +759,6 @@ enum L10n {
     static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
     static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
     static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
-    static var settingsSubscriptionHeader: LocalizedStringKey { "settings.subscription.header" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }
     static var settingsSubscriptionStateSubscribed: LocalizedStringKey { "settings.subscription.state.subscribed" }
@@ -779,7 +773,7 @@ enum L10n {
     static var settingsSubscriptionPlansHint: LocalizedStringKey { "settings.subscription.plans.hint" }
     static var settingsSubscriptionRestored: LocalizedStringKey { "settings.subscription.restored" }
     static var settingsSubscriptionFooter: LocalizedStringKey { "settings.subscription.footer" }
-    static var settingsNotesHeader: LocalizedStringKey { "settings.notes.header" }
+    static var settingsNotesRow: LocalizedStringKey { "settings.notes.row" }
     static var settingsNotesFooter: LocalizedStringKey { "settings.notes.footer" }
     static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }
     static var settingsFeedbackFooter: LocalizedStringKey { "settings.feedback.footer" }
