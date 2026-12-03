@@ -2143,6 +2143,20 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Tests: UI tests for swipe paging, the menu's two items, the primary bag's single item, and that a swipe never opens a bag or the menu; unit tests as needed; small-phone run; strings en and de. The gesture is done only after the owner has tried it on the phone (gestures passed in the simulator and failed on the phone before).
   - Mac: the local check and the `ios` job.
 
+### M2-T124 iOS: a welcome screen that explains the first month and what comes after, with a link to the explainer video
+- status: todo
+- owner: ios-engineer
+- depends: M2-T122
+- implements: owner request, 2026-12-03.
+- acceptance:
+  - A welcome screen appears the first time the app is opened or a person signs in, and again at every later app start until the person sets "Do not show again" ("Nicht mehr anzeigen"). The setting is stored on the device only, per account. It appears after onboarding (consent) and never in front of a running brew or a deep link.
+  - It explains in short, plain text: for the first month everything is included (the trial of ADR 0039, 30 days from when the profile was created); afterwards there are two ways to go on: free use (personal logging) or the subscription, monthly or yearly (community data). It says the same only as the paywall and the terms do; what each tier includes is checked against `docs/04-specification.md`. Prices are not written in the text; if shown they come from StoreKit. It offers "View plans" and a way to close.
+  - For a person past the trial or already subscribed, the text about the first month is not shown as if it were still running.
+  - A link "Watch how it works" opens the explainer video in the browser. The address is a build setting (like the terms and privacy addresses), no player or SDK is embedded (invariant 7). The same link is a row in Settings. The video does not exist yet: until the owner has published it, the link is hidden in release builds or shows a page the owner provides (decided when the address is known); it never points to a page that does not exist.
+  - Tests: unit tests for when it shows (first time, unticked, ticked, another account, trial running and over, subscribed); UI tests for the screen, the tick and the Settings row; small-phone run; strings en and de.
+  - Release gate: the subscription offer is not shipped before M4-T24 to T26 (#276); this screen follows the same gate for its subscription wording.
+  - Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
