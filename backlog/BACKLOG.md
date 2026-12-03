@@ -2193,7 +2193,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Not changed: intensities, buy again, flavour notes, grind coarseness, the feedback satisfaction score, the 5-rater threshold, rankings' format, cloud resources and cost.
 
 ### M2-T127 Reference recipes for espresso (Siebträger)
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer (research of the numbers first)
 - depends: M2-T125
 - implements: owner request, 2026-12-03: "add espresso recipes (if you cannot find anything, please infer)".
@@ -2203,6 +2203,22 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The recipe list shows the espresso group with the label "Siebträger" (de) / "Espresso" (en).
   - `scripts/reference-recipes.test.mjs` and the app tests pass; no network use added.
   - Mac: the local check and the `ios` job.
+- note (2026-12-03):
+  - 16 espresso recipes (`ref0229` to `ref0244`), input in `scripts/reference-recipes/espresso.json`. Dose and yield are published for all; no whole recipe is inferred. Pages were read through a summarising fetch tool, so the owner or reviewer may spot-check them.
+  - Order below is the file's: dose/yield in g (temperature C, time s); "~" marks inferred. Grind is 3 ("fine") everywhere, published only for ref0231, ref0232, ref0242, ref0243 and inferred for the rest.
+  - 229: 7/21 (~94, ~29) https://home.lamarzoccousa.com/brew-ratios-around-world/
+  - 230: 18/36 (~94, 30) https://counterculturecoffee.com/pages/quick-easy-espresso
+  - 231: 18/36 (93, ~28 of 25-30) https://3fe.com/pages/espresso-brew-guide
+  - 232: 18/36 (~94, 32) https://methodicalcoffee.com/blogs/brew-guides/how-to-pull-a-shot-of-espresso
+  - 233: 19/38 (93, 27) https://coffeecollective.dk/pages/brew-guide/espresso-brew-guide
+  - 234 to 236: 20/40 (93, ~29), 19.5/37 (92, ~29), 19/34 (90, ~29), each of 27-30 s https://brotherofmine.com.au/blogs/ground-level/dial-in-espresso
+  - 237 to 240: 22/39 (95, 29), 21/42 (95, 26), 21.5/46 (95, ~29 of 28-30), 21.5/48 (94.5 rounded to 95, 29) https://fivesenses.com.au/pages/espresso-recipes
+  - 241: 20/40 (201 F = 94, ~25 of 24-26; the page also allows 36 g) https://www.klatchcoffee.com/blogs/brew-guides/brew-guide-espresso
+  - 242, 243: 18/45 and 18/54 (~93 of 91-94, ~28 of 25-30) https://kaffeemacher.de/espresso-zubereiten/
+  - 244: 18/18 ristretto (~94, ~18 of 15-20; the page's worked example uses 14 g) https://coffeebros.com/blogs/coffee/most-popular-espresso-shot-ratios-or-recipes
+  - Espresso now has typical ranges too, and is the first group of the list (vocabulary order). The "Estimated" explanation text (de, en) now covers the middle of a published span.
+  - Open: the rights confirmation of ADR 0034 point 3 also covers these numbers (human step before a release). Xcode tests not run here.
+
 
 ### M2-T128 iOS: your own name for a bag, kept on the phone only (ADR 0058)
 - status: todo

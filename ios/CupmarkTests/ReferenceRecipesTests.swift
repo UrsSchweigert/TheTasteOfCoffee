@@ -152,6 +152,16 @@ final class ReferenceRecipesTests: XCTestCase {
         XCTAssertEqual(groups.map(\.recipes.count).reduce(0, +), try bundledSet().recipes.count)
     }
 
+    /// M2-T127: espresso has recipes, listed first (vocabulary order), under its method label.
+    func testTheEspressoGroupIsListedFirstWithItsLabel() throws {
+        let group = try XCTUnwrap(try bundledSet().groups.first)
+        XCTAssertEqual(group.method, .espresso)
+        XCTAssertEqual(group.recipes.count, 16)
+        let vocabulary = try VocabularyStore.load(from: appBundle)
+        XCTAssertEqual(VocabularyLabels.label(for: group.method, in: vocabulary, language: .de), "Siebträger")
+        XCTAssertEqual(VocabularyLabels.label(for: group.method, in: vocabulary, language: .en), "Espresso")
+    }
+
     func testTheAppLoadsTheBundledSetAndAnEmptyBundleGivesNothing() {
         let set = ReferenceRecipeSet.load(from: appBundle)
         XCTAssertFalse(set.isEmpty)

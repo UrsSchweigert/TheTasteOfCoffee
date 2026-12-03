@@ -8282,7 +8282,7 @@
       }
     },
     "starting_point.inferred" : {
-      "comment" : "Mark next to a number of a reference recipe that was not published and is the method's typical value.",
+      "comment" : "Mark next to a number of a reference recipe that was not published as a single value: the middle of a span or the method's typical value.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -8306,13 +8306,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geschätzte Zahlen sind der typische Wert dieser Methode unter den Referenzrezepten; die Quellen haben sie für dieses Rezept nicht angegeben."
+            "value" : "Geschätzte Zahlen haben die Quellen für dieses Rezept nicht als einzelnen Wert angegeben. Jede ist die Mitte einer angegebenen Spanne oder ein typischer Wert dieser Methode."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estimated numbers are the typical value of this method among the reference recipes; the sources did not publish them for this recipe."
+            "value" : "The sources did not publish estimated numbers as a single value for this recipe. Each is the middle of a published span or a typical value of the method."
           }
         }
       }
