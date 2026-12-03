@@ -2179,12 +2179,18 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 
 ### M2-T126 Ratings in beans (1 to 5) instead of 1 to 10 sliders
-- status: todo (to be split by the planner before it is built)
-- owner: contract-keeper first, then backend-engineer, then ios-engineer (to be split into smaller tasks once approved)
-- depends: M2-T123
+- status: todo (umbrella, split 2026-12-03 into M2-T132 to M2-T142; never taken by itself, set to done when they are)
+- owner: contract-keeper first, then backend-engineer, infra-engineer, ios-engineer (per sub-task)
+- depends: M2-T123, M2-T132, M2-T133, M2-T134, M2-T135, M2-T136, M2-T137, M2-T138, M2-T139, M2-T140, M2-T141, M2-T142
 - implements: owner request, 2026-12-03; ADR 0057.
 - acceptance:
   - As in `docs/design/bean-rating-proposal.md` (ADR 0057): vocabulary v6, no published version edited, no stored rating rewritten, 5-rater rule unchanged, indicators and reference converted.
+- plan:
+  - Queue order: after M2-T127 (the sub-tasks stand below M2-T131). Critical path: T132, T133, T134, T135, T136, T140, T141, T142; T137 then T138 and T139 can be built beside the backend and must also be done before T140.
+  - Batches: T132, T135, T136, T137 and T140 each stand alone (contract, deploy, store and sync, the switch). T133 with T134 may share one pull request, and so may T138 with T139.
+  - Two gates. (1) From the merge of T132 until T134 is merged, nothing is deployed from `main` to dev: the API would accept v6 and the old rebuild would read a v6 score as a score of 10. (2) From the dev deploy (T136) until T140 is merged, no build is given to the owner or TestFlight as correct on community numbers: a build that bundles v5 shows the new means as "of 10".
+  - Compatibility with older app builds (accepted by ADR 0057, TestFlight only): they show community means on the wrong scale; a v6 rating synced from another device shows as, for example, "4 of 10" and enters their own averages; they cannot edit it. Every device of a tester is updated together. Once v6 ratings exist, the backend cannot be rolled back to a version before T134.
+  - Not changed: intensities, buy again, flavour notes, grind coarseness, the feedback satisfaction score, the 5-rater threshold, rankings' format, cloud resources and cost.
 
 ### M2-T127 Reference recipes for espresso (Siebträger)
 - status: todo
@@ -2244,6 +2250,150 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - A swipe slides the page in the direction of the finger (the old page leaves on one side, the new one enters from the other); the arrows slide the same way. With Reduce Motion there is no slide.
   - No tile of a hidden page is hittable or read by VoiceOver once the slide has ended (the rule of M2-T107).
   - Tests follow. Mac: the local check and the `ios` job; the owner checks the animation on the phone.
+
+### M2-T132 Contract: vocabulary v6 (scale 1 to 5), conversion cases, API version 6
+- status: todo
+- owner: contract-keeper
+- depends: none
+- implements: M2-T126; ADR 0057; `docs/design/bean-rating-proposal.md`, "Converting old ratings"; docs/04 Input model and F3; CLAUDE.md invariants 1, 2 and "contract first".
+- acceptance:
+  - `contracts/vocabulary/v6/` is published and locked (`v6.lock.json`): v5 except `version`, `status` and `criteria.json` `scale` `{ minimum 1, maximum 5, multipleOf 0.5 }`. No file of v1 to v5 changes (the lock tests pass). CHANGELOG and `contracts/README.md` record it. No list, id or label changes.
+  - The lint of `contracts/lib/openapi.mjs` today refuses a range that differs between published versions. It now accepts this for `criteria.scale` only: the API bounds of `Score` are the widest over all published versions (1 to 10, step 0.5), and the version sent decides. Tests: any other differing range still fails.
+  - `VocabularyVersion.maximum` is 6; contract version bumped; `npm run generate` in `backend/` committed. Backend tests: a rating with `vocabulary_version` 6 accepts 1, 1.5 and 5 and rejects 0.5, 5.5 and 8; version 5 still accepts 8 and 7.5; version 7 is rejected. Only what these tests need changes in `backend/`.
+  - The conversion rule is written once in `contracts/README.md`: a score made on an older scale shows on the newer one as `max(newer minimum, score x newer maximum / older maximum)`, scales taken from each version's `criteria.json`, never rounded to a half step for averaging (7.5 of 10 is 3.75). A numbers-only file of cases in `contracts/` (at least 1, 1.5, 2, 2.5, 7.5, 8, 10 from v5, and v6 values unchanged) is checked by a contract test; backend and iOS tests read the same file.
+  - Descriptions in `openapi.yaml` say: a rating's scale is the one of its brew's `vocabulary_version`; community means and spreads are on the scale of the latest version (beans); the export's score columns hold the stored values on the scale of the row's `vocabulary_version`. Bounds of `ScoreMean` and `ScoreSpread` are not tightened here (T135).
+  - `contracts/README.md`, aggregate item shapes: scores are summed in integer quarter beans (4 to 20); `AGG#ALL` and `AGG#METHOD#` carry the integer `score_units_per_bean` (4); `cut_overall` is in quarter beans; the per-cup bounds stay 50,400 and 1,008,000.
+  - The iOS app stays on v5: `scripts/generate-ios-vocabulary.mjs` gets a pinned app version (5), `--check` and the Xcode folder reference agree with the pin, a script test covers it, and README publishing step 5 says the pin ends with M2-T140. `generate-ios-api.mjs --check` passes. The `ios` job passes (the generated API file changes).
+  - `contracts` tests, `backend` `npm test` and `check:generated`, script tests and `check-no-free-text.sh` pass. ADR 0057 gets an addendum with: union bounds in the API, the unit of the stored sums, the app pin, the export keeping stored values. docs/04 "latest published" is corrected.
+  - Gate 1 of M2-T126 (no dev deploy from `main`) starts with this merge; the pull request body says so.
+
+### M2-T133 Backend: one score conversion by vocabulary version, used by the plausibility rules
+- status: todo
+- owner: backend-engineer
+- depends: M2-T132
+- implements: M2-T126; ADR 0057; ADR 0035 point 4 (plausibility); docs/05, Aggregation pipeline.
+- acceptance:
+  - The scale of each published vocabulary version is generated from `contracts/` (as `BAG_SIZE_GRAMS` is); no scale number is typed in `backend/src/` (a test greps).
+  - One pure function turns a brew's scores into integer quarter beans by the brew's `vocabulary_version`; it passes every case of the contract's file; v6 half steps give even numbers 4 to 20; a v5 value below 2 gives 4; a score off its version's grid or range, or an unknown version, fails the run (as `RebuildInputError` today).
+  - Straight-lining compares converted values: tests for 10 brews mixing v5 all-8 and v6 all-4 (rejected), the same with one differing value (counted), and raw-equal but converted-different values, v5 all-4 with v6 all-4 (counted). All other rules and their order are unchanged.
+  - The export is unchanged: a test pins that a v5 and a v6 brew export their stored scores and their own `vocabulary_version`, and that no route that returns a brew converts or rewrites its rating.
+  - `npm test` and `cdk synth` pass.
+
+### M2-T134 Backend: the nightly rebuild and the community reads work in beans
+- status: todo
+- owner: backend-engineer
+- depends: M2-T133
+- implements: M2-T126; ADR 0057; ADR 0035 points 6 to 10 and 14; ADR 0047 (top group); docs/04 F4; CLAUDE.md invariant 4.
+- acceptance:
+  - The rebuild sums converted quarter beans (T133) with the same integer weights and safe-integer assertions; `AGG#ALL` and `AGG#METHOD#` items carry `score_units_per_bean` 4; no stored brew is written.
+  - `readAggregate` derives mean and spread on the 1 to 5 scale, in tenths, exactly (BigInt). Golden tests: a set of only v5 ratings gives the old mean and spread divided by 2 (values from 2 up); a mixed v5 and v6 set matches a hand calculation; a v5 score of 1 counts as 1 bean.
+  - An item without `score_units_per_bean` (written before this change) is read as "not available" by every read path, never converted by guess; the rebuild accepts it as existing and rewrites it. Tests for both.
+  - Fewer than 5 distinct raters still returns nothing, counted over users of both versions together (4 gives nothing, 5 gives numbers); per-part thresholds unchanged.
+  - Rankings and the top-quarter group order by the converted `overall`; a test with mixed versions pins the order and that ties are not split.
+  - The community, rankings and give-to-get route tests expect means of at most 5. docs/05 (data model and aggregation pipeline) says quarter beans instead of half points; ADR 0035 gets a one-line pointer to the ADR 0057 addendum.
+  - `npm test` in `backend/` and `infra/` and `cdk synth` pass. No new resource.
+
+### M2-T135 Contract: tighten the community score bounds to beans
+- status: todo
+- owner: contract-keeper
+- depends: M2-T134
+- implements: M2-T126; ADR 0057 ("spread is halved too"); docs/04 F4.
+- acceptance:
+  - `ScoreMean` is 1 to 5 and `ScoreSpread` 0 to 2; a contract test ties both to the latest version's `criteria.scale`; contract version bumped.
+  - `backend` types are regenerated; the served-response checks reject a mean of 7.5 and a spread of 2.1 in tests.
+  - `scripts/generate-ios-api.mjs` is run and `--check` passes; `Score` stays 1 to 10.
+  - All contract, backend, infra and script tests pass.
+
+### M2-T136 Dev: deploy the bean-rating backend and rebuild the aggregates
+- status: todo
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- depends: M2-T133, M2-T134, M2-T135
+- implements: M2-T126; the proposal, "Compatibility" (backend first, dev, one step); CLAUDE.md invariants 6 and 9.
+- acceptance:
+  - `cdk diff` of the dev stage shows only `cupmark-` code and configuration changes, no new, replaced or deleted table, bucket or other resource; it is recorded in the task note. Anything else stops the task.
+  - `cdk deploy` of the dev stage succeeds; the nightly rebuild function is then invoked once and its log shows a successful run (counts only, no user data read or copied).
+  - The deployed version is shown to accept version 6 (the existing dev smoke check or the deployed contract version; no personal data); the task note records the commit, the time and the result.
+  - Before the deploy the open `human` issues are updated: from now until the new build, an installed build shows community numbers on the wrong scale, and all devices must be updated together.
+  - Must be done before M2-T140 is merged. Prod is not touched.
+
+### M2-T137 iOS: ratings keep their own scale in the store and the outbox
+- status: todo
+- owner: ios-engineer
+- depends: M2-T132
+- implements: M2-T126; ADR 0057 (old ratings not rewritten, converted on reading); docs/04 F3 and Non-functional (offline); ADR 0025.
+- note: changes store and sync rules, so it stands alone in its batch. No store schema change is expected (a rating's scale is its brew's `vocabularyVersion`); if one is needed, say so and add a migration with tests.
+- acceptance:
+  - The generator emits the score scale of every published version (v6 too, although the app still bundles v5); no scale number is typed in Swift.
+  - One conversion function (stored scores and brew version to a target scale) passes every case of the contract's file; it returns a copy and changes nothing stored.
+  - A pending create and a pending update of a v5 rating, queued before an app update that bundles v6, are sent with `vocabulary_version` 5 and the unchanged values (test with the target version injected).
+  - No write raises a rated brew's `vocabularyVersion` across a change of score scale unless the same write replaces the rating with scores on the new scale: tests for `setEditedParameters` (a rated v1 or v2 brew gaining a v3-only field) and every other write that raises the version.
+  - A rating is validated against the scale of the version it is sent with: v6 with a score of 8 never reaches the outbox; a pulled v5 or v6 rating is stored as received; a pulled brew of a newer version stays read-only as today.
+  - Unit and script tests pass. Mac: the local check and the `ios` job.
+
+### M2-T138 iOS: every shown number is converted to the app's rating scale
+- status: todo
+- owner: ios-engineer
+- depends: M2-T137
+- implements: M2-T126; ADR 0057; docs/04 F3 (Personal statistics, My brews of this coffee, Averages in context); ADR 0050 (taste reference).
+- acceptance:
+  - All reads of a stored score for display or calculation go through the T137 function, converted per brew before averaging; a script test fails on a direct read outside it and the editing code. While the app bundles v5 nothing visible changes.
+  - With the target version 6 injected, unit tests cover mixed v5 and v6 brews for: statistics (taste profile, per method, best method and best bean, their thresholds and ties), "My brews of this coffee" and its method breakdown, the average on the rating screen, "Overall" at the top of the coffee, the brew list ("avg 3.7"), the title screen and shelf score, the bag screen, the bag choice screen and the brew photo viewer.
+  - Bars have the target scale's maximum, and VoiceOver says "of 5" there (one decimal, device locale). Bars and numbers stay as they are; no new bean pictures in averages.
+  - The published cupping numbers (the taste reference card and the bands on the average bars) are converted from the reference file's `vocabulary_version` by the same function (a median of 7.6 shows 3.8); `contracts/reference/` is not edited; the texts still call them cupping reference, never community; sweetness still has none.
+  - Community values are never converted by the app (the server sends them on its scale).
+  - Unit tests pass. Mac: the local check and the `ios` job.
+
+### M2-T139 iOS: the bean rating control
+- status: todo
+- owner: ios-engineer
+- depends: M2-T132
+- implements: M2-T126; ADR 0057; the proposal, "Proposed input" and "Indicators"; docs/04 Input model and Accessibility.
+- note: a component of its own, not yet used by a screen. Decided here: a second tap on bean n gives n minus 0.5, a third gives n again; on the first bean it stays 1 (1.5 is two taps on the second bean).
+- acceptance:
+  - Five beans, values 1 to 5 in half steps (range and step passed in from the vocabulary), with an unset state that shows no value. Unit tests cover the tap rule above for every bean and that no input gives less than 1 or more than 5.
+  - Dragging across the row sets the value in the same steps, and a vertical drag still scrolls the screen (UI test).
+  - Every bean's touch target is at least 44 by 44 points on the iPhone SE; at accessibility text sizes the row does not clip (small-phone and accessibility-audit tests).
+  - VoiceOver: one adjustable element per row, labelled by the criterion, value "3.5 of 5" or "not rated", swipe up and down by one half step, first swipe on an unset row gives a value as the slider does today.
+  - Optional inputs for the own average (thin marker) and the community mean (ring) are drawn at their exact position and never change the value; with Reduce Motion nothing animates. Colour is not the only difference between the two (colour check passes).
+  - No text input; strings en and de. Mac: the local check and the `ios` job.
+
+### M2-T140 iOS: switch to vocabulary v6 and rate with beans
+- status: todo
+- owner: ios-engineer
+- depends: M2-T136, M2-T137, M2-T138, M2-T139
+- implements: M2-T126; ADR 0057; docs/04 Input model, F3 and F4.
+- note: stands alone. Decided here: when an older rating is opened or copied ("use last rating"), each converted value is rounded to the half step, halves up (3.75 gives 4, 3.25 gives 3.5); it is stored only if the person changes and saves.
+- acceptance:
+  - The pin of T132 is removed; the app bundles v6; both generators' `--check` pass; new brews, ratings, shelf entries and recipes say `vocabulary_version` 6.
+  - The rating screen uses the bean control for all eight criteria, with the same rules as today: save only when all eight are set; intensities, notes and buy again unchanged; the header score shows on the 1 to 5 scale.
+  - Markers appear only after the criterion is set (at once for a brew opened with a rating): "Your average 3.8" and "Community 3.6 (12 raters)", the community part only with the paid rules and 5 raters or more, as today; VoiceOver reads each "of 5".
+  - Opening a v5-rated brew and leaving it saves nothing and sends nothing; changing and saving stores all eight on the v6 scale with version 6. "Use last rating" from a v5 rating gives valid v6 values. Tests for each, and for 8, 7.5, 6.5 and 1.
+  - A community answer is accepted only within 1 to 5; community values on the bag screen and rating screen say "of 5".
+  - The export entry says in one short sentence that older ratings are exported on the scale they were made with (en and de); the file itself is not changed.
+  - No string, UI fixture or test still speaks of sliders or "of 10" for a rating (the grind scale keeps its own). The tap count of rating does not exceed the limit used for the repeat flows and is written in the task note.
+  - docs/04 is updated (Input model row, F3 criteria text, statistics and averages examples, VoiceOver wording).
+  - UI tests including small phone; strings en and de. Mac: the local check and the `ios` job.
+
+### M2-T141 iOS: the cupping reference as text under each criterion
+- status: todo
+- owner: ios-engineer
+- depends: M2-T140
+- implements: M2-T126; ADR 0057; the proposal, "Indicators under each criterion"; ADR 0050.
+- acceptance:
+  - Under a criterion of the rating screen, after it is set and when the bag has a matching reference: "Cuppers: 3.8 (3.6 to 4.0)" (median, then p10 to p90, converted by the T138 function, one decimal, device locale). Text only: no marker, ring or beans.
+  - It is labelled as reference and never as community or raters; it shows for free and paid users, offline; sweetness and a criterion or bag without reference show nothing; the assumed arabica case is said as the card says it.
+  - It stays hidden before the criterion is set (test), and VoiceOver reads it with the scale.
+  - docs/04 F3 and ADR 0050 (one line) are updated; strings en and de; unit, UI and small-phone tests. Mac: the local check and the `ios` job.
+
+### M2-T142 Bean ratings: the owner's check on the phone
+- status: todo
+- needs: human (the owner installs the build on the phone and checks it)
+- owner: ios-engineer (prepares the build and the GitHub `human` issue)
+- depends: M2-T140, M2-T141
+- implements: M2-T126; CLAUDE.md, Owner action items.
+- acceptance:
+  - A GitHub issue with label `human` links M2-T126 and the pull requests and has a checklist: tap, second tap for the half, drag, scrolling over the rows; VoiceOver on one criterion; an old rating shows halved and stays unchanged until saved; averages, brew list and title screen score; community and reference lines; update every device before rating.
+  - A UI test cannot stand in for the gestures: the task is done only when the owner has confirmed them, with the phone's iOS version in the task note.
 
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
