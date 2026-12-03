@@ -2171,6 +2171,14 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The info icon on the Origin ("Herkunft") row is removed together with its explanation, so the row's value and chevron line up with the rows below.
   - Tests follow; small-phone run; strings en and de. Mac: the local check and the `ios` job.
 
+### M2-T126 Ratings in beans (1 to 5) instead of 1 to 10 sliders
+- status: todo (to be split by the planner before it is built)
+- owner: contract-keeper first, then backend-engineer, then ios-engineer (to be split into smaller tasks once approved)
+- depends: M2-T123
+- implements: owner request, 2026-12-03; ADR 0057.
+- acceptance:
+  - As in `docs/design/bean-rating-proposal.md` (ADR 0057): vocabulary v6, no published version edited, no stored rating rewritten, 5-rater rule unchanged, indicators and reference converted.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
