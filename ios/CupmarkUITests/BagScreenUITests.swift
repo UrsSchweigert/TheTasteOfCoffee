@@ -1,7 +1,8 @@
 import XCTest
 
-/// The bag screen (M2-T110, M2-T118): the name and score, one row of action buttons, then the groups with a one-line
-/// header each, of which the information and the characteristics start open; and a wrongly scanned bag
+/// The bag screen (M2-T110, M2-T118, M2-T130): the name and score, one row of action buttons, then the groups with a
+/// one-line header each, of which the information (with the bean, "Different Bean" and the last brew) and the
+/// characteristics start open, and the reference card between them; and a wrongly scanned bag
 /// (the owner's orange juice) can be removed or swapped for another bean from the screen itself, in plain sight, while
 /// a bag with brews keeps the rule of D14 (both off, the reason below). Runs on the `shelf` launch with the Debug-only
 /// fixture store: one fixture bag has brews, the other has none. Nothing is typed (invariant 1); elements are found by
@@ -68,7 +69,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertLessThanOrEqual(brew.frame.maxY, information.frame.minY + 1, "the information follows the actions")
 
         let window = app.windows.firstMatch.frame
-        let identifiers = ["shelf-entry-brew", "shelf-entry-repeat-last", "shelf-entry-finished", "shelf-entry-change-bean", "shelf-entry-delete"]
+        let identifiers = ["shelf-entry-brew", "shelf-entry-repeat-last", "shelf-entry-finished", "shelf-entry-delete"]
         var right = window.minX
         for identifier in identifiers {
             let button = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
@@ -86,6 +87,65 @@ final class BagScreenUITests: XCTestCase {
         screenshot.name = "bag-screen-top"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+
+    /// "Information" (M2-T130): the bean with "Different Bean" next to it, not in the button row; the bag's last brew
+    /// with its recipe, which opens the brew's rating; and the reference card directly under the group, with no header,
+    /// before the characteristics. "My brews" has no card of its own any more.
+    @MainActor
+    func testInformationHoldsTheBeanAndTheLastBrewAndTheReferenceFollowsIt() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
+
+        let information = app.buttons["form-information-header"]
+        let change = app.buttons["shelf-entry-change-bean"]
+        let bean = element("shelf-entry-info-bean", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Different Bean is in reach")
+        XCTAssertEqual(change.label, "Choose a different bean")
+        XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(change.frame.minY, information.frame.maxY - 1, "it is inside Information")
+        XCTAssertEqual(change.frame.midY, bean.frame.midY, accuracy: 12, "it is next to the bean")
+        XCTAssertGreaterThanOrEqual(change.frame.minX, bean.frame.maxX - 1)
+        XCTAssertTrue(bean.label.contains("Cupmark Test Blend"), "the row names the bean: \(bean.label)")
+        XCTAssertFalse(change.isEnabled, "off with brews")
+        let reason = app.buttons["shelf-entry-bean-locked-reason"]
+        XCTAssertTrue(reason.exists, "the reason is next to it")
+        XCTAssertEqual(reason.frame.midY, change.frame.midY, accuracy: 12, "the icon is not alone in a row")
+
+        let last = element("shelf-entry-last-brew", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(last, in: app), "the last brew is in Information")
+        XCTAssertTrue(last.label.contains("Last Brew"), "it is named: \(last.label)")
+        XCTAssertTrue(last.label.contains(" g"), "with the recipe it used (the dose): \(last.label)")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "bag-screen-information"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        last.tap()
+        XCTAssertTrue(element("rating-bean", in: app).waitForExistence(timeout: 10), "the last brew did not open")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["form-information-header"].waitForExistence(timeout: 10), "back did not show the bag")
+
+        let status = element("shelf-entry-info-status", in: app)
+        let card = element("reference-card", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app), "the reference card shows with every other group untouched")
+        XCTAssertEqual(app.buttons["form-averages-header"].exists ? app.buttons["form-averages-header"].value as? String : "Collapsed", "Collapsed")
+        XCTAssertTrue(status.exists, "the end of Information is above the card")
+        XCTAssertLessThanOrEqual(status.frame.maxY, card.frame.minY + 1, "the card is under Information")
+        XCTAssertLessThan(card.frame.minY - status.frame.maxY, 60, "directly under it, with no header between")
+        XCTAssertTrue(app.buttons["info-reference-note"].exists, "the card keeps its explanation in its heading line")
+        let characteristics = app.buttons["form-characteristics-header"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(characteristics, in: app, attempts: 25), "the characteristics follow")
+        XCTAssertFalse(app.buttons["form-reference-header"].exists, "the card has no section header")
+    }
+
+    /// A bag without brews has no "last brew" row, and its bean button has no lock icon.
+    @MainActor
+    func testABagWithoutBrewsShowsNoLastBrew() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-info-status", in: app), in: app), "Information was reached")
+        XCTAssertFalse(element("shelf-entry-last-brew", in: app).exists, "no brew, no row")
+        XCTAssertFalse(app.buttons["shelf-entry-bean-locked-reason"].exists, "nothing is locked")
     }
 
     /// "Information" and the characteristics are open when the screen opens, every other group is closed; each header is
@@ -180,7 +240,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(remove.isHittable, "the removal is a visible button on the screen, no gesture needed")
         XCTAssertGreaterThanOrEqual(remove.frame.height, 44 - 0.01)
         let change = app.buttons["shelf-entry-change-bean"]
-        XCTAssertTrue(change.isHittable, "the bean choice is in plain sight too")
+        XCTAssertTrue(change.isHittable, "the bean choice is in plain sight too, next to the bean in Information")
         XCTAssertTrue(change.label.contains("Choose a different bean"), "the link says what it does: \(change.label)")
 
         // It asks first (Cancel is tested on its own below).
@@ -233,7 +293,8 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
         XCTAssertFalse(element("shelf-entry-delete", in: app).isEnabled, "the removal is refused")
         XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is refused")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-locked-reason", in: app), in: app, attempts: 6), "the reason is explained")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-locked-reason", in: app), in: app, attempts: 6), "the removal's reason is explained")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-bean-locked-reason", in: app), in: app, attempts: 6), "and the bean change's")
     }
 
     /// "Choose a different bean" on a bag without brews offers scanning or describing another bean, and leaves the
@@ -247,6 +308,7 @@ final class BagScreenUITests: XCTestCase {
         let before = rows.count
         XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
 
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-entry-change-bean"], in: app), "Different Bean is in reach")
         app.buttons["shelf-entry-change-bean"].tap()
         let replace = app.buttons["shelf-entry-replace-bean"]
         XCTAssertTrue(replace.waitForExistence(timeout: 10), "the choice offers scanning or describing another bean")

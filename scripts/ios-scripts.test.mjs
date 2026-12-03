@@ -2420,7 +2420,10 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   // M2-T118: the action row stacks at the accessibility sizes and its captions do not clip.
   const header = read('Shelf/BagHeader.swift');
   assert.match(header, /isAccessibilitySize\s*\n?\s*\? AnyLayout\(VStackLayout\(spacing: 8\)\)/, 'the buttons stack');
-  assert.match(header, /\.minimumScaleFactor\(0\.6\)/, 'a caption shrinks before it is cut');
+  // M2-T130: one size for the whole row, never a caption shrinking on its own.
+  assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
+  assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
+  assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
   const rating = read('Rating/RatingScreen.swift');
   const slider = rating.slice(rating.indexOf('Slider('), rating.indexOf('.accessibilityIdentifier(sliderIdentifier)'));
   assert.match(slider, /\.frame\(minHeight: 44\)/, 'the slider keeps a 44-point target');
@@ -2729,6 +2732,7 @@ const MARBLE_EXEMPT = {
   'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
   'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
   'Shelf/AddToShelf.swift': 'a bottom bar over a marble screen',
+  'Shelf/ShelfEntryInformationSection.swift': 'a section of the bag screen (ShelfEntryEditorScreen is on the marble) with the link to the last brew (M2-T130)',
 };
 
 const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;

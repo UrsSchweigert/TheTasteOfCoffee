@@ -19,11 +19,9 @@ struct CoffeeAveragesSection: View {
     let averages: CoffeeAverages
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// The taste reference of the bag (M2-T92, ADR 0050), nil when nothing matches: the card at the top and
-    /// the bands on the bars are then absent and the section is as it was.
+    /// The taste reference of the bag (M2-T92, ADR 0050), nil when nothing matches: the bands on the bars. The
+    /// reference card itself is on the bag screen under "Information" (M2-T130), not in this section.
     var reference: TasteReferenceMatch? = nil
-    /// The bag's species when no reference exists for it (M2-T97): one line says so instead of the card.
-    var unavailableSpecies: Vocabulary.Species? = nil
     /// Whether the group is open (M2-T110): it starts closed, and the summary row at the top of the bag screen opens it.
     var expansion: Binding<SectionCollapse>? = nil
     /// What the community read of the bean says (M4-T23). The rows already carry the numbers
@@ -50,13 +48,6 @@ struct CoffeeAveragesSection: View {
 
     private var summarySection: some View {
         CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion, info: averagesInfo) {
-            if let reference {
-                // Without rated brews there are no bars to carry the bands: the card lists the ranges itself (M2-T97).
-                // No roast scale: the editable swatches are in the characteristics of the same screen (M2-T110).
-                TasteReferenceCard(match: reference, vocabulary: vocabulary, language: language, showsRanges: averages.isEmpty, showsRoastScale: false)
-            } else if let unavailableSpecies {
-                TasteReferenceUnavailableNote(species: unavailableSpecies, vocabulary: vocabulary, language: language)
-            }
             if averages.isEmpty {
                 Text(L10n.coffeeAveragesEmpty)
                     .secondaryText()
@@ -290,7 +281,7 @@ struct CoffeeAverageRowView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: label))
                 .accessibilityValue(Text(verbatim: ReferenceText.spoken(band, locale: locale, assumed: referenceAssumed)))
-                .accessibilityIdentifier("reference-band-\(row.criterion.rawValue)")
+                .accessibilityIdentifier("coffee-average-band-\(row.criterion.rawValue)")
         } else {
             AverageBar(fraction: row.barFraction)
                 .accessibilityHidden(true)

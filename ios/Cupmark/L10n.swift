@@ -137,7 +137,7 @@ enum L10n {
     static var shelfSectionCollapsed: LocalizedStringKey { "shelf.section.collapsed" }
     static var shelfSectionHint: LocalizedStringKey { "shelf.section.hint" }
     static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
-    static var shelfEntryFinished: LocalizedStringKey { "shelf.entry.finished" }
+    static var shelfEntryFinished: String { String(localized: "shelf.entry.finished") }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
     static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
     static var shelfEntryOrderHint: LocalizedStringKey { "shelf.entry.order.hint" }
@@ -809,8 +809,9 @@ enum L10n {
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
     static var shelfEntryActionsSubject: LocalizedStringKey { "shelf.entry.actions.info_subject" }
-    static var shelfEntryActionBrew: LocalizedStringKey { "shelf.entry.action.brew" }
-    static var shelfEntryActionRepeat: LocalizedStringKey { "shelf.entry.action.repeat" }
+    static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
+    static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
-    static var shelfEntryActionRemove: LocalizedStringKey { "shelf.entry.action.remove" }
+    static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
+    static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
 }

@@ -8,6 +8,24 @@ struct ShelfBeanChoice: Identifiable, Equatable, Sendable {
     let summary: ShelfBeanSummary
 }
 
+/// The newest brew of a stored bag, for the "Information" group (M2-T130): when, and the recipe it used.
+struct BagLastBrew: Equatable, Sendable {
+    /// The brew's local id.
+    let id: UUID
+    let brewedAt: Date
+    let summary: BrewSummary
+
+    /// Nil for a bag without a brew on the device (a brew removed here does not count).
+    init?(of entry: StoredShelfEntry) {
+        guard let brew = entry.liveBrewsNewestFirst.first else {
+            return nil
+        }
+        id = brew.localID
+        brewedAt = brew.brewedAt
+        summary = BrewSummary(BrewDraft(brew))
+    }
+}
+
 /// Adding a shelf entry after a bean was found, confirmed or created (F1 step 5), and editing
 /// or removing one (M2-T18).
 ///
@@ -63,6 +81,8 @@ final class ShelfEntryEditorModel {
     var beanLocalID: UUID?
     private(set) var bean: ShelfBeanSummary
     private(set) var brewCount = 0
+    /// This bag's own newest brew (M2-T130), never another bag's; nil while adding.
+    private(set) var lastBrew: BagLastBrew?
     /// The averages of this entry's rated brews, for "My brews of this coffee" (M2-T44).
     /// Empty while adding.
     private(set) var averages = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
@@ -136,6 +156,7 @@ final class ShelfEntryEditorModel {
                 beanLocalID = entry.bean?.localID
                 beanServerID = entry.bean?.serverID
                 brewCount = entry.liveBrewCount
+                lastBrew = BagLastBrew(of: entry)
                 averages = ShelfEntryEditorModel.averages(of: entry)
                 productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
                 issue = entry.syncIssue
@@ -450,6 +471,7 @@ final class ShelfEntryEditorModel {
             return
         }
         brewCount = entry.liveBrewCount
+        lastBrew = BagLastBrew(of: entry)
         beanServerID = entry.bean?.serverID
         averages = ShelfEntryEditorModel.averages(of: entry)
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)

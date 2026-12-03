@@ -340,7 +340,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let brew = app.buttons["shelf-entry-brew"]
             XCTAssertTrue(brew.waitForExistence(timeout: 10), "\(language): the bag screen did not open")
             let window = app.windows.firstMatch.frame
-            var identifiers = ["shelf-entry-brew", "shelf-entry-finished", "shelf-entry-change-bean", "shelf-entry-delete"]
+            var identifiers = ["shelf-entry-brew", "shelf-entry-finished", "shelf-entry-delete"]
             if app.buttons["shelf-entry-repeat-last"].exists {
                 identifiers.insert("shelf-entry-repeat-last", at: 1)
             }
@@ -362,6 +362,22 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertTrue(element("shelf-entry-bean", in: app).isHittable, "\(language): the name is on the first screen")
             XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
             XCTAssertTrue(element("shelf-entry-brews", in: app).exists, "\(language): the brews link is built")
+            // The width `BagPolishTests` assumes for the captions' one size (M2-T130): the row is no narrower.
+            if window.width <= 375 {
+                let rowWidth = right - brew.frame.minX
+                XCTAssertGreaterThanOrEqual(rowWidth, (locked.exists ? 279 : 327) - 1, "\(language): the action row is \(rowWidth) points")
+            }
+            // "Different Bean" is next to the bean in "Information", inside the window, not in the button row.
+            let change = app.buttons["shelf-entry-change-bean"]
+            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Different Bean is in reach")
+            XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
+            XCTAssertLessThanOrEqual(change.frame.maxX, window.maxX, "\(language): it runs off the screen")
+            XCTAssertGreaterThanOrEqual(change.frame.minX, element("shelf-entry-info-bean", in: app).frame.maxX - 1, "\(language): it covers the bean's name")
+            let beanLocked = app.buttons["shelf-entry-bean-locked-reason"]
+            if beanLocked.exists {
+                XCTAssertGreaterThanOrEqual(beanLocked.frame.minX, change.frame.maxX - 1, "\(language): the icon covers the button")
+                XCTAssertLessThanOrEqual(beanLocked.frame.maxX, window.maxX, "\(language): the icon is off the screen")
+            }
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-small-\(language)"
             screenshot.lifetime = .keepAlways
@@ -416,6 +432,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-label-photo-footer",
         // The bag screen (M2-T118): the action row has no header, and the "Status" row carries the icon of "Finished".
         "shelf-entry-locked-reason",
+        "shelf-entry-bean-locked-reason",
         "info-shelf-entry-finished-footer",
     ]
 
@@ -433,10 +450,13 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             frames.append(button.frame)
         }
         for card in app.descendants(matching: .any).matching(identifier: "reference-card").allElementsBoundByIndex where card.exists {
-            frames.append(CGRect(x: card.frame.minX, y: card.frame.minY, width: card.frame.width, height: min(60, card.frame.height)))
+            // The element's frame is only as wide as its widest line, which can end a few points before the card does;
+            // the heading line reaches as far right of the window's centre as it starts left of it.
+            let width = max(card.frame.width, window.maxX - 2 * (card.frame.minX - window.minX))
+            frames.append(CGRect(x: card.frame.minX, y: card.frame.minY, width: width, height: min(60, card.frame.height)))
         }
         var checked: Set<String> = []
-        let icons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'info-' OR identifier == 'shelf-entry-locked-reason'"))
+        let icons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'info-' OR identifier ENDSWITH 'locked-reason'"))
         for icon in icons.allElementsBoundByIndex where icon.exists && icon.frame.intersects(window) && !icon.identifier.hasSuffix("-close") {
             checked.insert(icon.identifier)
             if Self.besideItsControl.contains(icon.identifier) {

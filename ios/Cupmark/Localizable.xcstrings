@@ -7399,6 +7399,24 @@
         }
       }
     },
+    "shelf.entry.last_brew" : {
+      "comment" : "Row in the Information group of a bag: the newest brew of this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Zubereitung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last Brew"
+          }
+        }
+      }
+    },
     "shelf.entry.locked_reason" : {
       "comment" : "Why the bean of a bag cannot change and the bag cannot be removed while brews are logged for it; the characteristics stay editable.",
       "extractionState" : "manual",

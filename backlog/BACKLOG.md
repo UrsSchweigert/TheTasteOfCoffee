@@ -2223,7 +2223,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Tests for the order of the three sources and for removal; strings en and de; small-phone run. Mac: the local check and the `ios` job.
 
 ### M2-T130 iOS: bag screen fine tuning from the device check
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T123
 - implements: the owner's device check of M2-T118, 2026-12-03.
@@ -2233,6 +2233,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - "Information" also shows the last brew, or the recipe it used.
   - The reference box leaves "My brews" and sits directly under Information, without a section header.
   - The rules of M2-T118 hold (confirmations, disabled states and their reason, tap counts, small phone, en and de). Mac: the local check and the `ios` job.
+- note (2026-12-03): built on branch `task/m2-t130-bag-polish`. In plain words: "Different Bean" now sits beside the bean in "Information" (greyed out with its own info icon while the bag has brews); the four captions of the button row are all one size (on the smallest phone in German that is 8.5 points, set by "Aufgebraucht"); "Information" shows the bag's own last brew with its recipe, and a tap opens that brew; the reference box, until now inside the closed "My brews", stands directly under "Information" without a header and lists its ranges itself. Run on the Mac (iOS 27.2): unit tests 1515 run, 5 skipped, 0 failures; touched UI classes 43 of 43 and one home screen test; on an iPhone SE (3rd gen) simulator BagScreenUITests 10 of 10 and SmallPhoneLayoutUITests 15 of 15 (after one test-side fix of how the reference card's heading is measured); script checks and no-free-text pass. Still to do: review, the `ios` CI job on the pushed head, the full UI suite, and the owner's device check.
 
 ### M2-T131 iOS: the shelf pages slide, they do not fade
 - status: todo

@@ -4,12 +4,13 @@ import SwiftUI
 /// Adds a bag to the shelf, or shows and edits one (M2-T18, docs/04 F1 step 5).
 ///
 /// - The order (M2-T118): the name (the largest text) with the score; for a stored bag one row of action buttons
-///   (brew, repeat the last brew, finished, another bean, remove) and then the groups, of which "Information" and the
-///   characteristics (the bean's description) start open. While adding there are no actions.
+///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" (with the bean and
+///   "Different Bean", M2-T130) and the characteristics (the bean's description) start open. The taste reference is a
+///   card of its own directly under "Information". While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing is typed.
 /// - A stored entry also offers another bean and removal. Both are disabled while brews on
-///   the device reference the entry, with the reason behind the row's info icon (D14, ADR 0012).
+///   the device reference the entry, with the reason behind the info icon of each one's row (D14, ADR 0012).
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
@@ -26,6 +27,7 @@ struct ShelfEntryEditorScreen: View {
     /// caller closes the flow itself in `onFinished`.
     private let isEmbedded: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingDelete = false
     /// The list of other beans is pushed ("Different Bean").
     @State private var isChoosingBean = false
@@ -124,8 +126,12 @@ struct ShelfEntryEditorScreen: View {
             if let route = brewRoute {
                 // What is known about the bag, then the bean's description: both open (M2-T118).
                 ShelfEntryInformationSection(model: model, vocabulary: vocabulary, language: language) {
+                    beanRow
+                } brews: {
                     brewsLink(route)
                 }
+                // The taste reference (M2-T130): its own card under "Information", no header; nothing without a match.
+                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
             }
             // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
             if model.canEditAttributes {
@@ -138,9 +144,9 @@ struct ShelfEntryEditorScreen: View {
                         brewing = start
                     }
                 }
-                // The user's own averages for this bag (M2-T44), with the reference. The rows carry the bean's
+                // The user's own averages for this bag (M2-T44), with the reference's bands. The rows carry the bean's
                 // community numbers when the server gave them (M4-T23).
-                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup, community: community.state)
+                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, expansion: $averagesGroup, community: community.state)
                 if let photos {
                     BagPhotosSection(model: photos)
                 }
@@ -237,7 +243,7 @@ struct ShelfEntryEditorScreen: View {
     // MARK: - Sections
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
-    /// has brews, the bean change and the removal are off and the reason is behind the icon at the row's end.
+    /// has brews, the removal is off and the reason is behind the icon at the row's end.
     /// "Finished" writes at once, not with "Save" (M2-T68; the explanation is in the "Status" row of Information).
     private func actionsSection(_ route: BrewRoute) -> some View {
         Section {
@@ -245,7 +251,7 @@ struct ShelfEntryEditorScreen: View {
                 model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason") : nil,
                 subject: L10n.shelfEntryActionsSubject
             ) {
-                BagActionRow {
+                BagActionRow(captions: actionCaptions) {
                     Button {
                         brewing = route
                     } label: {
@@ -281,17 +287,8 @@ struct ShelfEntryEditorScreen: View {
                         .accessibilityAddTraits(.isToggle)
                         .accessibilityIdentifier("shelf-entry-finished")
                     }
-                    // The two ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110).
-                    Button {
-                        isChoosingBean = true
-                    } label: {
-                        BagActionTile(icon: .art(Theme.Art.iconBeanAmber), title: L10n.shelfEntryActionChangeBean, captionLines: 2)
-                            .minimumTapTarget()
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(!model.canChangeBean)
-                    .accessibilityLabel(Text(L10n.shelfEntryChangeBean))
-                    .accessibilityIdentifier("shelf-entry-change-bean")
+                    // The ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110): this one, and
+                    // "Different Bean" next to the bean in "Information" (M2-T130).
                     Button(role: .destructive) {
                         confirmingDelete = true
                     } label: {
@@ -307,6 +304,61 @@ struct ShelfEntryEditorScreen: View {
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
         }
         .surfaceRow()
+    }
+
+    /// The captions of the buttons the row shows now, under the same conditions as the buttons themselves.
+    private var actionCaptions: [String] {
+        var captions = [L10n.shelfEntryActionBrew]
+        if let repeats, repeats.lastBrew != nil {
+            captions.append(L10n.shelfEntryActionRepeat)
+        }
+        if model.canSetFinished {
+            captions.append(L10n.shelfEntryFinished)
+        }
+        captions.append(L10n.shelfEntryActionRemove)
+        return captions
+    }
+
+    /// The bean of the bag with "Different Bean" next to it (M2-T130; under it at the accessibility text sizes). Off
+    /// while the bag has brews (D14), with the reason behind this row's own icon.
+    private var beanRow: some View {
+        RowWithInfo(
+            model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-bean-locked-reason") : nil,
+            subject: L10n.shelfEntryBeanHeader
+        ) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.shelfEntryBeanHeader)
+                    model.bean.nameText(vocabulary: vocabulary, language: language)
+                        .secondaryText()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("shelf-entry-info-bean")
+                Button {
+                    isChoosingBean = true
+                } label: {
+                    Text(L10n.shelfEntryActionChangeBean)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(model.canChangeBean ? Theme.accent : Theme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .ownTapInSharedRow()
+                .disabled(!model.canChangeBean)
+                .accessibilityLabel(Text(L10n.shelfEntryChangeBean))
+                .accessibilityIdentifier("shelf-entry-change-bean")
+            }
+        }
     }
 
     /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack
