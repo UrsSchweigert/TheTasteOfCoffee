@@ -116,6 +116,7 @@ final class PaywallUITests: XCTestCase {
         let state = UITestKit.element("settings-subscription-state", in: app)
         XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
         XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
+        XCTAssertTrue(state.label.hasPrefix("Subscription Status"), "the row names the subscription, with no heading (M2-T122): \(state.label)")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-subscription-manage"], in: app, attempts: 25), "Manage subscription")
         XCTAssertTrue(app.buttons["settings-subscription-restore"].exists, "Restore Purchases")
         XCTAssertFalse(UITestKit.element("paywall", in: app).exists, "Settings does not open the paywall")

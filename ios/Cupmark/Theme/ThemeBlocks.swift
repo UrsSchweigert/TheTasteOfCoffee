@@ -429,6 +429,9 @@ struct ThemeChipButton<Content: View>: View {
 
 /// The header of a form section with the bean glyph picture at its end (the brew form, M2-T56b):
 /// `ThemeFormHeader`'s style plus the amber bean, decorative and without touches.
+///
+/// The one order of a header's end (M2-T120): the glyph, then the info icon at its RIGHT ("Bean ---- glyph (i)").
+/// `CollapsibleSectionHeader` has the same order, followed by its chevron.
 struct ThemeBeanFormHeader: View {
     let title: LocalizedStringKey
     /// A picture of `Theme.Art`: amber (the bean, the statistics glyph, M2-T79b) or cream (the gallery
@@ -444,19 +447,22 @@ struct ThemeBeanFormHeader: View {
 
     var body: some View {
         ThemeSectionHeader(title: title, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
-            // The icon is in the header plate, next to the glyph at its right end: "Bean ---- (i) glyph" (M2-T116).
-            HeaderInfoButton(spec: info, section: title)
-            let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
-            Image(decorative: icon)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .allowsHitTesting(false)
-                // A disc of opaque espresso of its own: amber on the translucent plate over cream is
-                // only 3.2:1, on espresso 7.0:1 (`scripts/check-ios-colours.mjs`).
-                .padding(ThemeBlockMetrics.headerGlyphPadding)
-                .background(Theme.espresso, in: Circle())
-                .accessibilityHidden(true)
+            // One row of their own, so the order also holds when the header stacks at the accessibility sizes.
+            HStack(spacing: 12) {
+                let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
+                Image(decorative: icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: side, height: side)
+                    .allowsHitTesting(false)
+                    // A disc of opaque espresso of its own: amber on the translucent plate over cream is
+                    // only 3.2:1, on espresso 7.0:1 (`scripts/check-ios-colours.mjs`).
+                    .padding(ThemeBlockMetrics.headerGlyphPadding)
+                    .background(Theme.espresso, in: Circle())
+                    .accessibilityHidden(true)
+                // The icon is in the header plate (M2-T116), to the right of the glyph (M2-T120).
+                HeaderInfoButton(spec: info, section: title)
+            }
         }
         .textCase(nil)
         .padding(.vertical, 4)

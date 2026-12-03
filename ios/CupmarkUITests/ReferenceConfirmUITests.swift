@@ -54,7 +54,14 @@ final class ReferenceConfirmUITests: XCTestCase {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit", "-CupmarkUITestNotCoffee"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
         XCTAssertTrue(element("lookup-not-coffee", in: app).waitForExistence(timeout: 5), "the not-coffee notice is missing")
-        XCTAssertTrue(app.buttons["lookup-cancel"].exists, "the way out is missing")
+        let cancel = app.buttons["lookup-cancel"]
+        XCTAssertTrue(cancel.exists, "the way out is missing")
+        // Centred in the notice (M2-T120): the button spans the row, its text in the middle.
+        XCTAssertEqual(cancel.frame.midX, app.windows.firstMatch.frame.midX, accuracy: 8, "\"Don't add this bag\" is not centred: \(cancel.frame)")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "not-coffee-notice"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
         app.terminate()
 
         let plain = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])

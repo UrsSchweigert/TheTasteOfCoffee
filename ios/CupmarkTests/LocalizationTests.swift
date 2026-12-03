@@ -21,7 +21,7 @@ final class LocalizationTests: XCTestCase {
         let keys = [
             "lookup.confirm.title", "open_food_facts.header", "lookup.picks.header", "reference.label",
             "shelf.entry.dates_header", "shelf.entry.bag_header", "shelf.entry.attributes.header", "coffee_averages.header",
-            "shelf.entry.order.header", "shelf.entry.bean_header", "bean_entry.picks.header", "label_photo.header",
+            "shelf.entry.order.header", "shelf.entry.bean_header",
         ]
         for language in VocabularyLanguage.allCases {
             let strings = try table(language.rawValue)

@@ -2523,7 +2523,8 @@ test('recipes, statistics, settings and sync issues use the shared blocks (M2-T5
     assert.match(source, /\.cardRow\(\)/, `${file}: cards`);
     assert.match(source, /\.marbleScreen\(\)/, `${file}: is on the marble (M2-T79)`);
   }
-  for (const file of ['Statistics/StatisticsScreen.swift', 'Settings/SettingsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Brew/RecipeViews.swift']) {
+  // Settings has no section headings since M2-T122 (its own test below).
+  for (const file of ['Statistics/StatisticsScreen.swift', 'AccountDeletion/AccountDeletionScreen.swift', 'Brew/RecipeViews.swift']) {
     assert.match(read(file), /Theme(Bean)?FormHeader\(title:/, `${file}: headers use the shared style`);
   }
   const stats = read('Statistics/StatisticsScreen.swift');
@@ -2957,8 +2958,7 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
     if (rel !== 'Settings/SettingsScreen.swift') assert.doesNotMatch(source, /\.foregroundStyle\(\s*\.(red|primary|secondary)\s*\)/, `${rel}: a system colour; use the Theme tokens`);
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
-  // M2-T81: Settings has the gear as the end icon of its first section's header, not a lone badge row.
-  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.settingsTitle, icon: Theme\.Art\.iconSettings\)/);
+  // M2-T122: Settings has no header with the gear any more (M2-T81 put it there); the navigation title names the screen.
   assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
   assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
@@ -3223,7 +3223,8 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
   const collapse = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
   // The pure state: collapsed when made, one toggle.
-  assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*init\(isExpanded: Bool = false\) \{[^}]*\}\s*\n\s*mutating func toggle\(\)/);
+  // M2-T120: no initialiser that could start a group open is left (its one user went with M2-T117).
+  assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*mutating func toggle\(\)/);
   // Per screen instance, never stored or synced.
   assert.match(shelf, /@State private var bagsGroup = SectionCollapse\(\)/);
   assert.match(shelf, /@State private var finishedGroup = SectionCollapse\(\)/);
@@ -3320,4 +3321,47 @@ test('every confirmation of a destructive step is an alert with an explicit Canc
     });
   }
   assert.ok(found >= 10, `the audit found ${found} alerts`);
+});
+
+// ---- Icon right of the glyph, Settings without headings (M2-T120, M2-T122) ----
+
+test('a header puts the info icon to the right of its glyph, in both shared header components (M2-T120)', () => {
+  const sources = iosCupmarkSources();
+  const blocks = stripSwiftComments(sources['Theme/ThemeBlocks.swift']);
+  const bean = blocks.slice(blocks.indexOf('struct ThemeBeanFormHeader'), blocks.indexOf('struct ThemeRowIcon'));
+  const glyphAt = bean.indexOf('Image(decorative: icon)');
+  const infoAt = bean.indexOf('HeaderInfoButton(');
+  assert.ok(glyphAt >= 0 && infoAt > glyphAt, 'bean header: glyph, then info icon');
+  assert.match(bean, /HStack\(spacing: 12\) \{[\s\S]*HeaderInfoButton\(/, 'one row, also when the header stacks');
+  const collapsible = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
+  const artAt = collapsible.indexOf('Image(decorative: icon)');
+  const slotAt = collapsible.indexOf('.anchorPreference(key: InfoSlotKey.self');
+  const chevronAt = collapsible.indexOf('Image(systemName: "chevron.down")');
+  assert.ok(artAt >= 0 && slotAt > artAt && chevronAt > slotAt, 'collapsible header: art, info icon, chevron');
+});
+
+test('Settings has no section headings and every info icon is at the end of a row (M2-T122)', () => {
+  const sources = iosCupmarkSources();
+  for (const rel of ['Settings/SettingsScreen.swift', 'Subscription/SubscriptionSettingsSection.swift']) {
+    const source = stripSwiftComments(sources[rel]);
+    assert.doesNotMatch(source, /\bheader:|FormHeader\(|\bSection\(\s*L10n|HeaderInfoButton|InfoButton\(/, `${rel}: no heading, no loose icon`);
+  }
+  const settings = stripSwiftComments(sources['Settings/SettingsScreen.swift']);
+  // Consent, nearby, photo backup, notes, delete account, other accounts' data; the subscription has its own file.
+  assert.equal((settings.match(/RowWithInfo\(/g) ?? []).length, 6);
+  assert.equal((stripSwiftComments(sources['Subscription/SubscriptionSettingsSection.swift']).match(/RowWithInfo\(/g) ?? []).length, 1);
+  const catalog = JSON.parse(readFileSync(join(repoRoot, 'ios/Cupmark/Localizable.xcstrings'), 'utf8'));
+  const state = catalog.strings['settings.subscription.state'].localizations;
+  assert.equal(state.de.stringUnit.value, 'Abo-Status');
+  assert.equal(state.en.stringUnit.value, 'Subscription Status');
+  // `.borderless` is only the hit area of a button beside the icon, named once in the component's file.
+  for (const [rel, source] of Object.entries(sources)) {
+    if (rel === 'Theme/InfoButton.swift') continue;
+    if (/\.ownTapInSharedRow\(\)/.test(source)) assert.match(source, /RowWithInfo\(/, `${rel}: ownTapInSharedRow is for a RowWithInfo row`);
+  }
+});
+
+test('"Don\'t add this bag" is centred in the not-coffee notice (M2-T120)', () => {
+  const view = stripSwiftComments(iosCupmarkSources()['Lookup/OpenFoodFactsViews.swift']);
+  assert.match(view, /Text\(L10n\.lookupCancel\)\s*\.multilineTextAlignment\(\.center\)\s*\.frame\(maxWidth: \.infinity\)/);
 });

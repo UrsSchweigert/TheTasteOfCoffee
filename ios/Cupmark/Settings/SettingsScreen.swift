@@ -4,8 +4,9 @@ import SwiftUI
 /// when it opens).
 struct SettingsRoute: Hashable {}
 
-/// Settings, one tap from the shelf (the gear at the top right of the title screen). Each topic is
-/// its own section, built by its own function: Statistics (a link, since M2-T59; the title screen has
+/// Settings, one tap from the shelf (the gear at the top right of the title screen). The screen has no section
+/// headings (M2-T122): the grouped boxes are the grouping, and an explanation icon sits at the right end of the row
+/// it explains (`RowWithInfo`). Each topic is its own section, built by its own function: Statistics (a link, since M2-T59; the title screen has
 /// no bottom bar any more), Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
 /// data on this device (M2-T30), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
 /// No control in Settings takes typed text; Send Feedback (M4-T27) pushes the one screen that does.
@@ -104,11 +105,6 @@ struct SettingsScreen: View {
                 }
             }
             .accessibilityIdentifier("shelf-statistics")
-        } header: {
-            // The screen's name on the plate with the gear at its end, in the place of a lone badge row that
-            // looked like a button (M2-T81).
-            ThemeBeanFormHeader(title: L10n.settingsTitle, icon: Theme.Art.iconSettings)
-                .accessibilityHidden(true)
         }
         .cardRow()
     }
@@ -118,7 +114,7 @@ struct SettingsScreen: View {
         Section {
             // One summary sentence beside the toggle and the full text behind the icon in the same row (owner,
             // 2026-12-02, M2-T114). The onboarding consent screen, where people agree, keeps the full text.
-            HStack(alignment: .center, spacing: 4) {
+            RowWithInfo(InfoSpec(L10n.settingsConsentFooter, identifier: "info-settings-consent"), subject: L10n.settingsConsentToggle) {
                 Toggle(isOn: Binding(
                     get: { model.contributesToAggregates },
                     set: { value in model.setContributesToAggregates(value) }
@@ -134,7 +130,6 @@ struct SettingsScreen: View {
                 .disabled(model.loadFailed)
                 .accessibilityHint(Text(L10n.settingsConsentHint))
                 .accessibilityIdentifier("settings-consent")
-                InfoButton(L10n.settingsConsentFooter, identifier: "info-settings-consent", section: L10n.settingsPrivacyHeader)
             }
             if model.loadFailed {
                 Text(L10n.settingsLoadFailed)
@@ -149,8 +144,6 @@ struct SettingsScreen: View {
                 }
                 .foregroundStyle(Theme.errorText)
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.settingsPrivacyHeader)
         }
         .cardRow()
     }
@@ -160,12 +153,15 @@ struct SettingsScreen: View {
         SubscriptionSettingsSection(store: subscriptions)
     }
 
-    /// Where private notes live (M4-T20, ADR 0044): one sentence, no control.
+    /// Where private notes live (M4-T20, ADR 0044): a row that names them, with the one sentence behind its icon
+    /// (M2-T114: four lines on the smallest phone were a card of their own). No control.
     private var notesSection: some View {
-        // The note is behind the header's icon (M2-T114): four lines on the smallest phone were a card of their own.
         Section {
-        } header: {
-            ThemeBeanFormHeader(title: L10n.settingsNotesHeader, info: InfoSpec(L10n.settingsNotesFooter, identifier: "info-settings-notes-note"))
+            RowWithInfo(InfoSpec(L10n.settingsNotesFooter, identifier: "info-settings-notes-note"), subject: L10n.settingsNotesRow) {
+                Text(L10n.settingsNotesRow)
+                    .foregroundStyle(Theme.textPrimary)
+                    .minimumTapTarget()
+            }
         }
         .cardRow()
     }
@@ -204,17 +200,19 @@ struct SettingsScreen: View {
     private var brewPhotoBackupSection: some View {
         let info = InfoSpec(model.brewPhotosInBackup ? L10n.settingsPhotoBackupFooterOn : L10n.settingsPhotoBackupFooterOff, identifier: "info-settings-photo-backup-footer")
         return Section {
-            Toggle(isOn: Binding(
-                get: { model.brewPhotosInBackup },
-                set: { value in model.setBrewPhotosInBackup(value) }
-            )) {
-                Text(L10n.settingsPhotoBackupToggle)
+            RowWithInfo(info, subject: L10n.settingsPhotoBackupToggle) {
+                Toggle(isOn: Binding(
+                    get: { model.brewPhotosInBackup },
+                    set: { value in model.setBrewPhotosInBackup(value) }
+                )) {
+                    Text(L10n.settingsPhotoBackupToggle)
+                }
+                .tint(Theme.accent)
+                .minimumTapTarget()
+                .accessibilityLabel(Text(L10n.settingsPhotoBackupToggle))
+                .accessibilityHint(Text(info.text))
+                .accessibilityIdentifier("settings-photo-backup")
             }
-            .tint(Theme.accent)
-            .minimumTapTarget()
-            .accessibilityLabel(Text(L10n.settingsPhotoBackupToggle))
-            .accessibilityHint(Text(info.text))
-            .accessibilityIdentifier("settings-photo-backup")
             if model.backupApplyFailed {
                 Label {
                     Text(L10n.settingsPhotoBackupApplyFailed)
@@ -224,8 +222,6 @@ struct SettingsScreen: View {
                 }
                 .foregroundStyle(Theme.errorText)
             }
-        } header: {
-            ThemeFormHeader(title: L10n.settingsPhotosHeader, info: info)
         }
         .cardRow()
     }
@@ -236,12 +232,14 @@ struct SettingsScreen: View {
     private var nearbySection: some View {
         if let nearby, let vocabulary {
             Section {
-                Toggle(isOn: Binding(get: { nearby.isShown }, set: { nearby.setShown($0) })) {
-                    Text(L10n.settingsNearbyToggle)
+                RowWithInfo(InfoSpec(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer"), subject: L10n.settingsNearbyToggle) {
+                    Toggle(isOn: Binding(get: { nearby.isShown }, set: { nearby.setShown($0) })) {
+                        Text(L10n.settingsNearbyToggle)
+                    }
+                    .tint(Theme.accent)
+                    .minimumTapTarget()
+                    .accessibilityIdentifier("settings-nearby-toggle")
                 }
-                .tint(Theme.accent)
-                .minimumTapTarget()
-                .accessibilityIdentifier("settings-nearby-toggle")
                 MenuPickerRow(
                     title: L10n.settingsNearbyRoasterRadius,
                     valueText: Text(verbatim: VocabularyLabels.label(for: nearby.roasterRadius, in: vocabulary, language: language)),
@@ -264,8 +262,6 @@ struct SettingsScreen: View {
                             .tag(radius)
                     }
                 }
-            } header: {
-                ThemeFormHeader(title: L10n.settingsNearbyHeader, info: InfoSpec(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer"))
             }
             .cardRow()
         }
@@ -322,21 +318,20 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            NavigationLink {
-                AccountDeletionDestination()
-            } label: {
-                Label {
-                    Text(L10n.accountDeletionTitle)
-                } icon: {
-                    ThemeGlyph(Theme.Art.iconDeleteAccount)
-                        .accessibilityHidden(true)
+            RowWithInfo(InfoSpec(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer"), subject: L10n.accountDeletionTitle) {
+                NavigationLink {
+                    AccountDeletionDestination()
+                } label: {
+                    Label {
+                        Text(L10n.accountDeletionTitle)
+                    } icon: {
+                        ThemeGlyph(Theme.Art.iconDeleteAccount)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.red)
                 }
-                .foregroundStyle(.red)
+                .accessibilityIdentifier("settings-delete-account")
             }
-            .accessibilityIdentifier("settings-delete-account")
-        } header: {
-            // A small header line for the account card, which carries the icon (M2-T116: it sat alone at the end).
-            ThemeFormHeader(title: L10n.settingsAccountHeader, info: InfoSpec(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer"))
         }
         .cardRow()
     }
@@ -346,20 +341,29 @@ struct SettingsScreen: View {
     private var localDataSection: some View {
         if let localData {
             Section {
-                Button(role: .destructive) {
-                    isConfirmingRemoval = true
-                } label: {
-                    Label {
-                        Text(L10n.localDataRemove)
-                    } icon: {
-                        ThemeGlyph(Theme.Art.iconTrash)
-                            .accessibilityHidden(true)
+                // The explanation is only for data that is there to remove.
+                RowWithInfo(
+                    localData.otherAccountCount == 0 ? nil : InfoSpec(L10n.localDataFooter, identifier: "info-local-data-footer"),
+                    subject: L10n.localDataRemove
+                ) {
+                    Button(role: .destructive) {
+                        isConfirmingRemoval = true
+                    } label: {
+                        Label {
+                            Text(L10n.localDataRemove)
+                        } icon: {
+                            ThemeGlyph(Theme.Art.iconTrash)
+                                .accessibilityHidden(true)
+                        }
+                        // A destructive row: the system red, named, not the inherited tint; dimmed when nothing can be removed (M2-T81).
+                        .foregroundStyle(localData.otherAccountCount == 0 ? Theme.textSecondary : Color.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .minimumTapTarget()
                     }
-                    // A destructive row: the system red, named, not the inherited tint; dimmed when nothing can be removed (M2-T81).
-                    .foregroundStyle(localData.otherAccountCount == 0 ? Theme.textSecondary : Color.red)
+                    .ownTapInSharedRow()
+                    .disabled(localData.otherAccountCount == 0)
+                    .accessibilityIdentifier("settings-remove-local-data")
                 }
-                .disabled(localData.otherAccountCount == 0)
-                .accessibilityIdentifier("settings-remove-local-data")
                 switch localData.result {
                 case .untouched:
                     EmptyView()
@@ -368,11 +372,6 @@ struct SettingsScreen: View {
                 case .failed:
                     Text(L10n.localDataFailed)
                 }
-            } header: {
-                ThemeFormHeader(
-                    title: L10n.localDataHeader,
-                    info: localData.otherAccountCount == 0 ? nil : InfoSpec(L10n.localDataFooter, identifier: "info-local-data-footer")
-                )
             } footer: {
                 if localData.otherAccountCount == 0 {
                     Text(L10n.localDataNone)

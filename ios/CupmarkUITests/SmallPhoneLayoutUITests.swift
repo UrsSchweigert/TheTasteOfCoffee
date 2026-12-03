@@ -1,8 +1,8 @@
 import XCTest
 
-/// The layout on the smallest supported phone (M2-T114; the bag screens and the paywall M2-T115, an iPhone SE class simulator, 375 points wide): the headers of
-/// Settings are one line each, an info icon sits inside the header or the row of what it explains and never alone under
-/// a card (M2-T116: in a header plate, or beside its own control, never alone in a row), and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
+/// The layout on the smallest supported phone (M2-T114; the bag screens and the paywall M2-T115, an iPhone SE class simulator, 375 points wide): Settings
+/// has no section headings (M2-T122), an info icon sits inside the header or the row of what it explains and never alone under
+/// a card (M2-T116: in a header plate, or beside its own control, never alone in a row; right of a header's glyph, M2-T120), and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
 /// row. The tests also run on a larger phone, where they hold too; the owner's phone is the SE class.
 /// Nothing is typed (invariant 1).
 final class SmallPhoneLayoutUITests: XCTestCase {
@@ -23,52 +23,71 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         return app
     }
 
-    /// Every header of Settings is one line at the default text size. The header is one element (its plate), and a header
-    /// with the bean icon is as tall as the icon, so the height catches a second line only for the headers without
-    /// one; the title lengths of every header are checked by `scripts/check-ios-strings.mjs` (`checkHeaders`). A plate
-    /// of a header over 84 points is two lines in any case (the tallest one-line plate, with the bean icon, is 80).
+    /// Settings has no section headings (M2-T122): no "Settings" row under the title and no heading above any box,
+    /// from the top of the screen to its end. The nearby box is on in this launch, so all its boxes are there.
     @MainActor
-    func testTheHeadersOfSettingsAreOneLine() throws {
+    func testSettingsHasNoSectionHeadings() throws {
         let app = openSettings()
-        let window = app.windows.firstMatch.frame
-        // "Data on This Device" is left out: it exists only while another account's data is on the phone. Every other
-        // header must be there: one that cannot be reached fails (M2-T115), it is not skipped.
-        // In the order of the screen: the scrolling goes down only.
-        for title in ["Privacy", "Nearby places", "Brew Photos", "Subscription", "Private Notes"] {
-            let header = app.staticTexts[title].firstMatch
-            XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, band: 0.1...0.9, attempts: 20) || header.exists, "the header \(title) of Settings was not reached")
-            if header.frame.width < 300 {
-                // The text of a header with an icon or a rule beside it is its own element: one line is 27 points.
-                XCTAssertLessThan(header.frame.height, 38, "the header \(title) is two lines: \(header.frame)")
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "the title is in the navigation bar")
+        let headings = ["Privacy", "Nearby places", "Brew Photos", "Subscription", "Account", "Data on This Device"]
+        func assertNoHeading() {
+            for title in headings {
+                XCTAssertFalse(app.staticTexts[title].exists, "the heading \(title) is still there")
             }
-            XCTAssertLessThanOrEqual(header.frame.height, 84, "the header \(title) is two lines: \(header.frame)")
-            XCTAssertLessThanOrEqual(header.frame.maxX, window.maxX, "the header \(title) runs off the screen")
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 0, "a header plate is still there")
+            let barTitles = app.navigationBars.staticTexts.matching(identifier: "Settings").count
+            XCTAssertEqual(app.staticTexts.matching(identifier: "Settings").count, barTitles, "a second \"Settings\" is below the title")
         }
+        assertNoHeading()
+        var reachedStatus = false
+        for _ in 0..<20 {
+            reachedStatus = reachedStatus || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Subscription Status'")).firstMatch.exists
+                || element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status")
+            guard UITestKit.swipeUpIfPossible(app) else { break }
+            assertNoHeading()
+        }
+        XCTAssertTrue(reachedStatus, "the status row names the subscription")
     }
 
-    /// The icons of Settings sit in the header of their section (the text of Private Notes, the brew photos backup,
-    /// the subscription) and inside the window; none floats under a card.
+    /// Each info icon of Settings is at the right end of the row it explains (M2-T122): beside the row's control, not
+    /// over it and not in a row of its own; VoiceOver names the row; the icon takes its own tap.
     @MainActor
-    func testTheInfoIconsOfSettingsSitInTheirHeaders() throws {
+    func testTheInfoIconsOfSettingsAreAtTheRightEndOfTheirRows() throws {
         let app = openSettings()
         let window = app.windows.firstMatch.frame
-        let pairs: [(icon: String, header: String)] = [
-            // In the order of the screen: the scrolling goes down only.
-            ("info-settings-photo-backup-footer", "Brew Photos"),
-            ("info-settings-subscription-footer", "Subscription"),
-            ("info-settings-notes-note", "Private Notes"),
+        // In the order of the screen: the scrolling goes down only.
+        let rows: [(icon: String, row: XCUIElement, name: String)] = [
+            ("info-settings-consent", app.switches["settings-consent"], "Share Ratings Anonymously"),
+            ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on the title screen"),
+            ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include brew photos in the device backup"),
+            ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
+            ("info-settings-notes-note", app.staticTexts["Private Notes"], "Private Notes"),
+            ("info-account-deletion-settings-footer", element("settings-delete-account", in: app), "Delete Account"),
         ]
-        for pair in pairs {
-            let icon = element(pair.icon, in: app)
-            XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, band: 0.1...0.9, attempts: 20), "the icon \(pair.icon) of Settings was not reached")
-            XCTAssertEqual(icon.label, "More about \(pair.header)", "the label of \(pair.icon) names its section")
-            let header = app.staticTexts[pair.header].firstMatch
-            XCTAssertTrue(header.exists, "the header \(pair.header) is not on screen with its icon")
-            XCTAssertGreaterThanOrEqual(icon.frame.minX, window.minX, "\(pair.icon) is off the screen")
-            XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(pair.icon) is off the screen")
-            XCTAssertEqual(icon.frame.midY, header.frame.midY, accuracy: 30, "\(pair.icon) is not in the header \(pair.header)")
-            XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(pair.icon) is at least 44 points high")
+        for entry in rows {
+            let icon = app.buttons[entry.icon]
+            XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, band: 0.15...0.85, attempts: 25), "the icon \(entry.icon) was not reached")
+            XCTAssertEqual(icon.label, "More about \(entry.name)", "the label of \(entry.icon) names its row")
+            let row = entry.row.firstMatch
+            XCTAssertTrue(row.exists, "the row of \(entry.icon) is not on screen")
+            XCTAssertTrue(icon.frame.minY < row.frame.maxY && icon.frame.maxY > row.frame.minY, "\(entry.icon) is not in its row: \(icon.frame), \(row.frame)")
+            XCTAssertGreaterThanOrEqual(icon.frame.minX, row.frame.maxX - 1, "\(entry.icon) covers its row: \(icon.frame), \(row.frame)")
+            XCTAssertGreaterThanOrEqual(icon.frame.maxX, window.maxX - 48, "\(entry.icon) is not at the right end: \(icon.frame)")
+            XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(entry.icon) is off the screen")
+            XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(entry.icon) is at least 44 points high")
+            // The tap opens the explanation and nothing else (no push, no system sheet, no switch).
+            let value = row.value as? String
+            icon.tap()
+            XCTAssertTrue(element("\(entry.icon)-text", in: app).waitForExistence(timeout: 10), "\(entry.icon) did not open its explanation")
+            app.buttons["\(entry.icon)-close"].tap()
+            XCTAssertTrue(element("\(entry.icon)-text", in: app).waitForNonExistence(timeout: 10), "\(entry.icon) did not close")
+            XCTAssertTrue(app.navigationBars["Settings"].exists && row.exists, "the tap on \(entry.icon) left the screen")
+            XCTAssertEqual(row.value as? String, value, "the tap on \(entry.icon) changed its row")
         }
+        // The row that shares its place with an icon still pushes its screen (this launch has no deletion model, so the
+        // pushed screen is the "not configured" one: what counts is that Settings is left).
+        element("settings-delete-account", in: app).tap()
+        XCTAssertTrue(element("settings-delete-account", in: app).waitForNonExistence(timeout: 10), "the Delete Account row did not open")
     }
 
     /// "Share ratings anonymously": one summary sentence next to the switch and the icon in the same row; the full text
@@ -147,7 +166,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         for header in ["form-picks-header", "form-label-photo-header"] {
             XCTAssertFalse(app.buttons[header].exists, "\(header): no section header")
         }
-        for (identifier, control, name) in [("info-label-photo-footer", take, "Label Photo"), ("info-bean-entry-picks-footer", origin, "On the Bag")] {
+        for (identifier, control, name) in [("info-label-photo-footer", take, "Photographing the Label"), ("info-bean-entry-picks-footer", origin, "Bean Details")] {
             let icon = app.buttons[identifier]
             XCTAssertTrue(icon.isHittable, "\(identifier) is not on the screen")
             XCTAssertEqual(icon.label, "More about \(name)")
@@ -239,7 +258,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// The icons that sit beside their own control, in the control's row (owner decision 2026-12-03: "no icon alone in a
     /// row"; a header carries every other icon).
     private static let besideItsControl: Set<String> = [
-        "info-settings-consent", "info-rating-use-last-footer",
+        "info-rating-use-last-footer",
         // The two header-less cards at the top of the describe screen (M2-T117).
         "info-label-photo-footer", "info-bean-entry-picks-footer",
     ]
@@ -287,17 +306,6 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         return seen
     }
 
-    /// Settings: the account card has a small header that carries the icon of account deletion, and the other icons
-    /// are in their headers (or beside the consent switch).
-    @MainActor
-    func testNoInfoIconIsAloneInARowInSettings() throws {
-        let app = openSettings()
-        let seen = sweepIcons(app, steps: 20)
-        XCTAssertTrue(seen.contains("info-account-deletion-settings-footer"), "the account card's icon was not reached: \(seen)")
-        XCTAssertTrue(seen.contains("info-settings-consent"), "the consent icon was not reached: \(seen)")
-        XCTAssertTrue(app.staticTexts["Account"].exists || app.staticTexts["Konto"].exists, "the account card has its header")
-    }
-
     /// The bag's screen with its brews: the bean card, the repeat-brew card, the characteristics, the averages and
     /// the finished switch.
     @MainActor
@@ -333,6 +341,19 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         _ = sweepIcons(confirmApp)
     }
 
+    /// A header with a bean glyph puts its icon to the glyph's RIGHT (M2-T120): the icon ends the plate (16 points of
+    /// padding), with no room after it for the glyph (40 points and more).
+    @MainActor
+    private func assertIconIsRightOfTheGlyph(_ identifier: String, in app: XCUIApplication) {
+        let icon = app.buttons[identifier]
+        let plates = app.descendants(matching: .any).matching(identifier: "header-frame").allElementsBoundByIndex
+        guard let plate = plates.first(where: { $0.exists && $0.frame.insetBy(dx: -2, dy: -2).contains(icon.frame) }) else {
+            XCTFail("\(identifier) is in no header plate")
+            return
+        }
+        XCTAssertLessThanOrEqual(plate.frame.maxX - icon.frame.maxX, 20, "\(identifier) is not at the end of its header, right of the glyph: \(icon.frame) in \(plate.frame)")
+    }
+
     /// The recipe screens: the reference recipes of a method and one recipe, the headers carry the icons.
     @MainActor
     func testNoInfoIconIsAloneInARowOnTheReferenceRecipeScreens() throws {
@@ -347,6 +368,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the method did not open")
         let methodSeen = assertVisibleIconsAreInHeaders(app)
         XCTAssertTrue(methodSeen.contains("info-starting-points-footer"), "the method screen's icon: \(methodSeen)")
+        assertIconIsRightOfTheGlyph("info-starting-points-footer", in: app)
         XCTAssertEqual(element("info-starting-points-footer", in: app).label, "More about Reference Recipes", "the section is named Reference Recipes")
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(element("starting-point-dose", in: app).waitForExistence(timeout: 10), "the recipe did not open")

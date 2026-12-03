@@ -111,7 +111,7 @@ struct TasteReferenceCard: View {
         .accessibilityIdentifier("reference-card")
         .overlay(alignment: .topTrailing) {
             if showsInfo {
-                InfoButton(L10n.referenceNote, identifier: "info-reference-note", section: L10n.referenceLabel)
+                InfoButton(L10n.referenceNote, identifier: "info-reference-note", subject: L10n.referenceLabel)
             }
         }
     }

@@ -2094,7 +2094,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T120 iOS: icon right of the bean glyph, German method names, centred "don't add" text, leftovers of M2-T117
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer (contract-keeper first for the names in `contracts/i18n/de.json`)
 - depends: M2-T117
 - implements: the owner's device check, 2026-12-03.
@@ -2104,6 +2104,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The "Diese Packung nicht hinzufügen" / "Don't add this bag" text on the not-coffee notice is centred.
   - Leftovers of the M2-T117 review: VoiceOver names of the info icons on the describe screen do not name headers that are no longer shown (and the catalogue comments follow); the stale `ios/README.md` lines about `startsOpen` and the beside-the-control icons are corrected.
   - Mac: the local check and the `ios` job.
+- note (2026-12-03, ios-engineer, branch `task/m2-t120-t122-icons-settings`): built. (a) In a header with a glyph the info icon is now to the right of the glyph (one rule in `ThemeBeanFormHeader`; the collapsible header "My brews" already had that order). (b) German labels: espresso "Siebträger", moka_pot "Moka" (`contracts/i18n/de.json`; ids and vocabulary version unchanged, nothing generated changed). (c) "Don't add this bag" is centred. (d) The icons of the describe screen now read "More about Photographing the Label" / "Mehr zu Etikettfotos" and "More about Bean Details" / "Mehr zu Angaben zur Bohne"; the two unused header strings are gone, `CollapsibleFormSection` lost its unused `startsOpen`, the stale README lines are corrected. Run on the Mac (iOS 27.2, 2026-12-03): unit tests 1501 run, 5 skipped, 0 failures; script tests 408 and contracts tests 259, 0 failures; UI classes SmallPhoneLayout, Paywall, ReferenceConfirm, BrewPhotoBackup, Nearby, AddBagFlow, BagCharacteristics, BagScreen, StartingPoints, Feedback, HomeScreen and the Settings accessibility audit: 62 run, one wrong assertion in a new test fixed, then SmallPhoneLayout 10 of 10 on the large phone and on an iPhone SE (3rd generation) clone. Still to do: the `ios` CI job on the pushed head and the owner's look on the phone.
 
 ### M2-T121 iOS: the confirm screen in the order product name, bean, details; one type hierarchy
 - status: todo
@@ -2118,7 +2119,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T122 iOS: Settings without headings
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T120
 - implements: the owner's device check, 2026-12-03.
@@ -2129,6 +2130,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - "Status" in the subscription group reads "Abo-Status" (de) / "Subscription Status" (en).
   - Tests and `SmallPhoneLayoutUITests` follow; VoiceOver labels of the icons name the row, not a removed heading; strings en and de.
   - Mac: the local check and the `ios` job.
+- note (2026-12-03, ios-engineer, same branch): built. Settings has no "Settings" row and no section headings. Each info icon is at the right end of its row: the consent switch, the nearby switch (its text is about the whole box), the photo backup switch, "Manage subscription" (its text is about managing and cancelling), "Delete Account", and "Remove Data of Other Accounts" while there is such data. Private notes had a heading and no row, so it now has a row "Private Notes" / "Private Notizen" with the icon: please confirm on the phone. "Status" reads "Subscription Status" / "Abo-Status". Not covered by a UI test: the icon in the other-accounts row (no fixture has another account's data). Still to do: the `ios` CI job and the owner's look on the phone.
 
 ### M2-T123 iOS: the shelf swipes again, a tap opens a small menu, Cupmark logo beside the gear
 - status: todo

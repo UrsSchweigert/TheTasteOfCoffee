@@ -42,7 +42,7 @@ final class ThemeBlocksTests: XCTestCase {
         _ = ThemeMessageCard(systemImage: "camera.fill", title: L10n.notConfiguredTitle) {
             Text(L10n.notConfiguredMessage)
         }
-        _ = ThemeFormHeader(title: L10n.labelPhotoHeader)
+        _ = ThemeFormHeader(title: L10n.noteHeader)
         _ = ThemeBeanBadge()
         XCTAssertEqual(Theme.Art.iconBeanAmber, "IconBeanAmber")
     }
