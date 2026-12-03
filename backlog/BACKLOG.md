@@ -2172,13 +2172,12 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Tests follow; small-phone run; strings en and de. Mac: the local check and the `ios` job.
 
 ### M2-T126 Ratings in beans (1 to 5) instead of 1 to 10 sliders
-- status: blocked (waiting for the owner's answer to `docs/design/bean-rating-proposal.md`)
+- status: todo (to be split by the planner before it is built)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer (to be split into smaller tasks once approved)
 - depends: M2-T123
-- needs: human
-- implements: owner request, 2026-12-03.
+- implements: owner request, 2026-12-03; ADR 0057.
 - acceptance:
-  - As in `docs/design/bean-rating-proposal.md` once approved (an ADR records the decision): vocabulary v6, no published version edited, no stored rating rewritten, 5-rater rule unchanged, indicators and reference converted.
+  - As in `docs/design/bean-rating-proposal.md` (ADR 0057): vocabulary v6, no published version edited, no stored rating rewritten, 5-rater rule unchanged, indicators and reference converted.
 
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)

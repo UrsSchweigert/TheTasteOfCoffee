@@ -1,6 +1,6 @@
 # Proposal: rate in beans (1 to 5) instead of sliders (1 to 10)
 
-Status: proposal, 2026-12-03, waiting for the owner. Task M2-T126.
+Status: accepted by the owner, 2026-12-03 (ADR 0057). Task M2-T126.
 
 ## Today
 Eight criteria, each 1 to 10 in half steps (vocabulary v5, `scale`). Intensities (low, medium, high), buy-again and the 1 to 10 grind coarseness are not quality ratings and stay as they are.
@@ -27,7 +27,7 @@ No new cloud resources and no extra cost.
 ## Compatibility
 An older app build would show community numbers on the wrong scale. The app is only on TestFlight, so the proposal is to switch in one step (backend first, dev), and not to serve two scales.
 
-## Open points for the owner
-1. Half beans (proposed) or whole beans only.
-2. Reference as text (proposed) or also as a marker.
-3. Conversion old / 2 (proposed).
+## The owner's answers (2026-12-03)
+1. Half beans.
+2. Reference as text.
+3. Old ratings are converted as old / 2.
