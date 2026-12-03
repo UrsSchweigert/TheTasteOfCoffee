@@ -991,42 +991,6 @@
         }
       }
     },
-    "bean_entry.picks.footer" : {
-      "comment" : "Explanation of the pick lists on the describe screen, behind the info icon beside the origin: every pick is optional and the roaster is added later.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle aus, was du weißt, und lass den Rest offen. Die Rösterei wird bei der Prüfung der Bohne ergänzt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick what you know and leave the rest. The roaster is added when the bean is checked."
-          }
-        }
-      }
-    },
-    "bean_entry.picks.info_subject" : {
-      "comment" : "What the info icon of the pick lists on the describe screen explains, for VoiceOver (\"More about ...\"); the card has no header.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Angaben zur Bohne"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bean Details"
-          }
-        }
-      }
-    },
     "bean_entry.picks_not_kept" : {
       "comment" : "Note after an offline save of a bean the device already had from the catalogue.",
       "extractionState" : "manual",
@@ -12014,13 +11978,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zahlung wird deiner Apple-ID belastet, wenn du den Kauf bestätigst. Das Abo verlängert sich automatisch um denselben Zeitraum zum angezeigten Preis, außer du kündigst mindestens 24 Stunden vor Ende des laufenden Zeitraums. Du kannst es jederzeit unter Einstellungen, Abo, oder in den Einstellungen deiner Apple-ID verwalten oder kündigen. Mit der Kündigung enden nur die bezahlten Funktionen; deine eigenen Daten bleiben deine."
+            "value" : "Die Zahlung wird deiner Apple-ID belastet, wenn du den Kauf bestätigst. Das Abo verlängert sich automatisch um denselben Zeitraum zum angezeigten Preis, außer du kündigst mindestens 24 Stunden vor Ende des laufenden Zeitraums. Du kannst es jederzeit in den Einstellungen der App über „Abo verwalten“ oder in den Einstellungen deiner Apple-ID verwalten oder kündigen. Mit der Kündigung enden nur die bezahlten Funktionen; deine eigenen Daten bleiben deine."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Payment is charged to your Apple ID when you confirm the purchase. The subscription renews automatically for the same period at the price shown, unless you cancel at least 24 hours before the current period ends. You can manage or cancel it at any time under Settings, Subscription, or in your Apple ID settings. Cancelling stops the paid features only; your own data stays yours."
+            "value" : "Payment is charged to your Apple ID when you confirm the purchase. The subscription renews automatically for the same period at the price shown, unless you cancel at least 24 hours before the current period ends. You can manage or cancel it at any time with “Manage subscription” in the app’s Settings, or in your Apple ID settings. Cancelling stops the paid features only; your own data stays yours."
           }
         }
       }

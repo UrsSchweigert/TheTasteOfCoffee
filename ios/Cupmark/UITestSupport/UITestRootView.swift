@@ -76,6 +76,26 @@ struct UITestAddFlowHost<Content: View>: View {
 /// tapped, there is no camera to open.
 struct UITestLabelPhotoCameraEnvironment: LabelPhotoCameraEnvironment {
     static let argument = "-CupmarkUITestLabelCamera"
+    /// With this one too, the describe screen starts with a made-up photo attached (M2-T125), for the layout of the
+    /// attached card.
+    static let attachedArgument = "-CupmarkUITestLabelPhoto"
+
+    /// Attaches a plain portrait picture to `draft` when the launch asks for it.
+    @MainActor
+    static func attachForLaunch(to draft: LabelPhotoDraft) {
+        guard ProcessInfo.processInfo.arguments.contains(attachedArgument),
+              let context = CGContext(
+                data: nil, width: 900, height: 1200, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              )
+        else { return }
+        context.setFillColor(red: 0.6, green: 0.45, blue: 0.3, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 900, height: 1200))
+        guard let image = context.makeImage() else { return }
+        Task {
+            await draft.attach(LabelPhotoCapture(image: image, orientation: .up))
+        }
+    }
 
     func availability() -> LabelPhotoCameraAvailability {
         .available
@@ -164,6 +184,9 @@ final class UITestHarness {
                 lookup = nil
             }
             beanEntry = client.map { client in BeanEntryModel(barcode: barcode, client: client, offlineStore: seeded?.store) }
+            if let beanEntry {
+                UITestLabelPhotoCameraEnvironment.attachForLaunch(to: beanEntry.labelPhoto)
+            }
             recipes = seeded.map { seeded in BrewStartModel(shelfEntry: seeded.shelfEntry, store: seeded.store) }
         }
     }

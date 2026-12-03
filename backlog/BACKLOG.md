@@ -2161,7 +2161,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T125 iOS: describe screen fine tuning (smaller photo card, reference without a heading, no icon on the Origin row)
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T122
 - implements: the owner's device check of M2-T117, 2026-12-03 (retake and remove work).
@@ -2170,6 +2170,9 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The reference ("Referenz") has no section heading and no collapsing: its content shows directly.
   - The info icon on the Origin ("Herkunft") row is removed together with its explanation, so the row's value and chevron line up with the rows below.
   - Tests follow; small-phone run; strings en and de. Mac: the local check and the `ios` job.
+  - Added 2026-12-03 (leftovers of M2-T122): the paywall's cancellation text (`paywall.terms`, en and de) and the pages in `site/` name the row "Manage subscription" / "Abo verwalten" (files only, nothing deployed). The "Delete Account" row of Settings, which shares its line with the info icon, has a full-width label of at least 44 points, so a tap on its blank part opens it and not the explanation; a UI test covers it.
+- note (2026-12-03, ios-engineer, branch `task/m2-t125-describe-polish`): built. With a photo attached the first card is one row: a small preview, "Retake Photo" and "Remove Photo" one above the other, the info icon at the right. The reference shows directly on the describe screen (the confirm and bag screens still have it as a closed group); the card's own word "Reference" stays, because its info icon sits there: please confirm on the phone. It does not draw the roast scale again. The Origin row lost its icon and explanation. "Delete Account" opens from the blank part of its row too. The paywall text and both pages in `site/` name "Manage subscription" / "Abo verwalten" (nothing deployed). Wording note: the owner's message said "entwerfen", which was read as "entfernen" (remove). Run on the Mac (iOS 27.2): unit tests 1501 run, 5 skipped, 0 failures; script tests 408, 0 failures; SmallPhoneLayout 13 of 13 on an iPhone SE (3rd generation) clone and on the large phone; AddBagFlow, ReferenceConfirm, Paywall, BrewPhotoBackup, Feedback and four accessibility tests (pick list, paywall, Settings, pick-list label), 0 failures. After a last text-alignment change the photo card test was run again on both phones; the unit tests were not. Still to do: the `ios` CI job on the pushed head and the owner's look on the phone (a real photo: the simulator has no camera).
+
 
 ### M2-T126 Ratings in beans (1 to 5) instead of 1 to 10 sliders
 - status: todo (to be split by the planner before it is built)

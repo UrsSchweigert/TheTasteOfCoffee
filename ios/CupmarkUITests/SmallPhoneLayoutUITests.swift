@@ -84,10 +84,27 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Settings"].exists && row.exists, "the tap on \(entry.icon) left the screen")
             XCTAssertEqual(row.value as? String, value, "the tap on \(entry.icon) changed its row")
         }
-        // The row that shares its place with an icon still pushes its screen (this launch has no deletion model, so the
-        // pushed screen is the "not configured" one: what counts is that Settings is left).
-        element("settings-delete-account", in: app).tap()
-        XCTAssertTrue(element("settings-delete-account", in: app).waitForNonExistence(timeout: 10), "the Delete Account row did not open")
+    }
+
+    /// The Delete Account row shares its list row with its icon (M2-T125): its label takes the whole width left of the
+    /// icon, so a tap on the blank part beside the words opens the screen and not the explanation. (This launch has no
+    /// deletion model, so the pushed screen is the "not configured" one: what counts is that Settings is left.)
+    @MainActor
+    func testATapOnTheBlankPartOfTheDeleteAccountRowOpensIt() throws {
+        let app = openSettings()
+        let icon = app.buttons["info-account-deletion-settings-footer"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, band: 0.15...0.85, attempts: 25), "the icon was not reached")
+        let row = element("settings-delete-account", in: app)
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.01, "the row's target is at least 44 points high: \(row.frame)")
+        XCTAssertGreaterThan(row.frame.width, window.width * 0.6, "the row's target spans the row: \(row.frame)")
+        XCTAssertLessThanOrEqual(row.frame.maxX, icon.frame.minX + 1, "the row's target covers the icon: \(row.frame), \(icon.frame)")
+        // Just left of the icon (and left of the link's chevron): no words there.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: icon.frame.minX - 40, dy: icon.frame.midY))
+            .tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10), "a tap on the blank part did not open Delete Account")
+        XCTAssertFalse(element("info-account-deletion-settings-footer-text", in: app).exists, "the tap opened the explanation")
     }
 
     /// "Share ratings anonymously": one summary sentence next to the switch and the icon in the same row; the full text
@@ -147,8 +164,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         }
     }
 
-    /// The top of the describe screen (M2-T117): the label photo, then the description, neither with a header; each
-    /// card's icon sits beside its control, in the control's row. The simulator has no camera, so a launch argument
+    /// The top of the describe screen (M2-T117, M2-T125): the label photo, then the description, neither with a
+    /// header. The photo card's icon sits beside its control, in the control's row; the origin row has none, so its
+    /// value and chevron end where those of the rows below end. The simulator has no camera, so a launch argument
     /// offers the photo step (its button is not tapped).
     @MainActor
     func testTheDescribeScreenLeadsWithThePhotoAndTheDescription() throws {
@@ -166,24 +184,92 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         for header in ["form-picks-header", "form-label-photo-header"] {
             XCTAssertFalse(app.buttons[header].exists, "\(header): no section header")
         }
-        for (identifier, control, name) in [("info-label-photo-footer", take, "Photographing the Label"), ("info-bean-entry-picks-footer", origin, "Bean Details")] {
-            let icon = app.buttons[identifier]
-            XCTAssertTrue(icon.isHittable, "\(identifier) is not on the screen")
-            XCTAssertEqual(icon.label, "More about \(name)")
-            XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(identifier) is at least 44 points high")
-            XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(identifier) is off the screen")
-            XCTAssertTrue(icon.frame.minY < control.frame.maxY && icon.frame.maxY > control.frame.minY, "\(identifier) is not in the row of its control: \(icon.frame), \(control.frame)")
-            XCTAssertGreaterThanOrEqual(icon.frame.minX, control.frame.maxX - 1, "\(identifier) covers its control: \(icon.frame), \(control.frame)")
-            // The icon takes its own tap: it opens the explanation and nothing else.
-            icon.tap()
-            XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(identifier) did not open its explanation")
-            app.buttons["\(identifier)-close"].tap()
-            XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10), "\(identifier) did not close")
-            XCTAssertTrue(app.buttons["bean-entry-save"].exists && origin.exists, "the tap on \(identifier) left the screen")
-        }
-        // The rest of the origin row still opens its list.
+
+        XCTAssertFalse(app.buttons["info-bean-entry-picks-footer"].exists, "the origin row has no info icon")
+        let species = app.buttons["bean-entry-species"]
+        XCTAssertTrue(species.exists, "the species row is on the screen")
+        XCTAssertEqual(origin.frame.maxX, species.frame.maxX, accuracy: 1, "the origin row ends where the rows below end")
+        XCTAssertEqual(origin.frame.minX, species.frame.minX, accuracy: 1, "the origin row starts where the rows below start")
+
+        let identifier = "info-label-photo-footer"
+        let icon = app.buttons[identifier]
+        XCTAssertTrue(icon.isHittable, "\(identifier) is not on the screen")
+        XCTAssertEqual(icon.label, "More about Photographing the Label")
+        XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(identifier) is at least 44 points high")
+        XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(identifier) is off the screen")
+        XCTAssertTrue(icon.frame.minY < take.frame.maxY && icon.frame.maxY > take.frame.minY, "\(identifier) is not in the row of its control: \(icon.frame), \(take.frame)")
+        XCTAssertGreaterThanOrEqual(icon.frame.minX, take.frame.maxX - 1, "\(identifier) covers its control: \(icon.frame), \(take.frame)")
+        // The icon takes its own tap: it opens the explanation and nothing else.
+        icon.tap()
+        XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(identifier) did not open its explanation")
+        app.buttons["\(identifier)-close"].tap()
+        XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10), "\(identifier) did not close")
+        XCTAssertTrue(app.buttons["bean-entry-save"].exists && origin.exists, "the tap on \(identifier) left the screen")
+
+        // The whole origin row opens its list.
         origin.tap()
         XCTAssertTrue(app.navigationBars["Origin"].waitForExistence(timeout: 10), "the origin row did not open its list")
+    }
+
+    /// With a photo attached the first card is small (M2-T125): a preview of at most 96 points, compact retake and
+    /// remove buttons of at least 44 points beside it, and the icon at the right end; in English and German.
+    @MainActor
+    func testTheAttachedLabelPhotoCardIsSmall() throws {
+        for (language, retakeLabel, removeLabel) in [("en", "Retake Photo", "Remove Photo"), ("de", "Foto neu aufnehmen", "Foto entfernen")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "bean-entry", "-CupmarkUITestLabelCamera", "-CupmarkUITestLabelPhoto",
+                UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))",
+            ]
+            app.launch()
+            let window = app.windows.firstMatch.frame
+            let preview = app.images["label-photo-preview"]
+            XCTAssertTrue(preview.waitForExistence(timeout: 30), "\(language): the attached photo did not appear")
+            XCTAssertLessThanOrEqual(preview.frame.height, 96 + 0.5, "\(language): the preview is large: \(preview.frame)")
+            XCTAssertLessThanOrEqual(preview.frame.width, 96 + 0.5, "\(language): the preview is wide: \(preview.frame)")
+            let retake = app.buttons["label-photo-retake"]
+            let remove = app.buttons["label-photo-remove"]
+            let icon = app.buttons["info-label-photo-footer"]
+            XCTAssertEqual(retake.label, retakeLabel)
+            XCTAssertEqual(remove.label, removeLabel)
+            for button in [retake, remove] {
+                XCTAssertTrue(button.isHittable, "\(language): \(button.identifier) is not hittable")
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, "\(language): \(button.identifier) is under 44 points: \(button.frame)")
+                XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, "\(language): \(button.identifier) is under 44 points: \(button.frame)")
+                XCTAssertGreaterThanOrEqual(button.frame.minX, preview.frame.maxX - 1, "\(language): \(button.identifier) is not beside the preview")
+                XCTAssertLessThanOrEqual(button.frame.maxX, icon.frame.minX + 1, "\(language): \(button.identifier) runs under the icon")
+            }
+            XCTAssertLessThanOrEqual(retake.frame.maxY, remove.frame.minY + 1, "\(language): the buttons overlap")
+            XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX, "\(language): the icon is off the screen")
+            let top = min(preview.frame.minY, retake.frame.minY)
+            let bottom = max(preview.frame.maxY, remove.frame.maxY)
+            XCTAssertLessThanOrEqual(bottom - top, 140, "\(language): the card's content is tall: \(bottom - top)")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "label-photo-attached-\(language)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            // Remove takes its own tap (not the retake button's, which would open the camera).
+            remove.tap()
+            XCTAssertTrue(app.buttons["label-photo-take"].waitForExistence(timeout: 10), "\(language): Remove did not take the photo away")
+            XCTAssertFalse(preview.exists, "\(language): the preview is still there")
+            app.terminate()
+        }
+    }
+
+    /// The reference on the describe screen (M2-T125): no section header and nothing to open, the card and its ranges
+    /// are there; the card's own icon is in its heading line; the roast swatches are not drawn a second time.
+    @MainActor
+    func testTheDescribeScreenShowsTheReferenceDirectly() throws {
+        let app = UITestKit.launch(screen: "bean-entry")
+        XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
+        let card = element("reference-card", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app), "the reference card is there without a tap")
+        XCTAssertTrue(card.label.contains("Reference"), "the card names itself: \(card.label)")
+        XCTAssertFalse(app.buttons["form-reference-header"].exists, "the reference has no collapsing header")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 0, "the reference has no header plate")
+        XCTAssertTrue(app.buttons["info-reference-note"].exists, "the card keeps its explanation")
+        XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no second roast scale")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-band-aroma", in: app), in: app), "the ranges follow")
     }
 
     /// The confirm screen (a barcode Open Food Facts knows): the three groups have one-line headers, and the icons of
@@ -259,8 +345,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// row"; a header carries every other icon).
     private static let besideItsControl: Set<String> = [
         "info-rating-use-last-footer",
-        // The two header-less cards at the top of the describe screen (M2-T117).
-        "info-label-photo-footer", "info-bean-entry-picks-footer",
+        // The header-less photo card at the top of the describe screen (M2-T117).
+        "info-label-photo-footer",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's
@@ -332,7 +418,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         describe.tap()
         XCTAssertTrue(describeApp.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
         let describeSeen = sweepIcons(describeApp)
-        XCTAssertTrue(describeSeen.contains("info-bean-entry-picks-footer"), "the picks icon was not reached: \(describeSeen)")
+        XCTAssertTrue(describeSeen.contains("info-reference-note"), "the reference's icon was not reached: \(describeSeen)")
+        XCTAssertFalse(describeSeen.contains("info-bean-entry-picks-footer"), "the picks icon is gone: \(describeSeen)")
         XCTAssertFalse(describeApp.staticTexts["On the Bag (Optional)"].exists, "the header has no (optional)")
         describeApp.terminate()
 

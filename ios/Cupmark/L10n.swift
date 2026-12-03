@@ -94,8 +94,6 @@ enum L10n {
     static var beanSourceOwn: LocalizedStringKey { "bean.source.own" }
     static var beanEntryTitle: LocalizedStringKey { "bean_entry.title" }
     static var beanEntryBarcode: LocalizedStringKey { "bean_entry.barcode" }
-    static var beanEntryPicksInfoSubject: LocalizedStringKey { "bean_entry.picks.info_subject" }
-    static var beanEntryPicksFooter: LocalizedStringKey { "bean_entry.picks.footer" }
     static var beanEntrySave: LocalizedStringKey { "bean_entry.save" }
     /// The describe screen's button in the add flow: the bean is saved and the one confirm screen follows (M2-T101).
     static var beanEntryNext: LocalizedStringKey { "bean_entry.next" }

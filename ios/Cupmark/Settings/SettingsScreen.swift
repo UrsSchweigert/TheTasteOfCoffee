@@ -329,6 +329,9 @@ struct SettingsScreen: View {
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(.red)
+                    // The whole width left of the info icon opens the screen, not only the words.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
                 }
                 .accessibilityIdentifier("settings-delete-account")
             }
