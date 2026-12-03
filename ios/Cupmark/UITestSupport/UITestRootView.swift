@@ -71,6 +71,24 @@ struct UITestAddFlowHost<Content: View>: View {
     }
 }
 
+/// The simulator has no camera, so the label photo step is hidden there. With the launch argument
+/// `-CupmarkUITestLabelCamera` the describe screen offers it, for layout tests only: the capture button must not be
+/// tapped, there is no camera to open.
+struct UITestLabelPhotoCameraEnvironment: LabelPhotoCameraEnvironment {
+    static let argument = "-CupmarkUITestLabelCamera"
+
+    func availability() -> LabelPhotoCameraAvailability {
+        .available
+    }
+
+    static func forLaunch() -> any LabelPhotoCameraEnvironment {
+        if ProcessInfo.processInfo.arguments.contains(argument) {
+            return UITestLabelPhotoCameraEnvironment()
+        }
+        return LiveLabelPhotoCameraEnvironment()
+    }
+}
+
 /// Builds the screen of a UI-test launch from the fixtures (`UITestFixtures`), the stub API
 /// (`UITestAPI`) and the fake sign-in (`UITestAuth`). The screens are the app's own views with
 /// their own models:
@@ -212,7 +230,7 @@ final class UITestHarness {
         case .beanEntry:
             if let beanEntry {
                 NavigationStack {
-                    BeanEntryScreen(model: beanEntry, vocabulary: vocabulary, language: language, shelf: shelf)
+                    BeanEntryScreen(model: beanEntry, vocabulary: vocabulary, language: language, shelf: shelf, camera: UITestLabelPhotoCameraEnvironment.forLaunch())
                 }
             }
         case .brewForm:

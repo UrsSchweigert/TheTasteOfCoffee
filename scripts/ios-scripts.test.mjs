@@ -2365,7 +2365,8 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
     assert.doesNotMatch(read(file), /ContentUnavailableView/, `${file}: a state is a ThemeMessageCard`);
   }
   assert.doesNotMatch(read('RootView.swift'), /ContentUnavailableView/);
-  for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'BeanEntry/BeanEntryScreen.swift', 'LabelPhoto/LabelPhotoSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
+  // The describe screen's two top cards have no header since M2-T117 (BeanEntryScreen, LabelPhotoSection).
+  for (const file of ['Lookup/OpenFoodFactsViews.swift', 'Lookup/BeanDetailView.swift', 'LabelPhoto/LabelPhotoUploadSection.swift']) {
     // The bag screens' groups are CollapsibleFormSections since M2-T110 (a one-line header with a chevron).
     assert.match(read(file), /Theme(Bean)?FormHeader\(title:|CollapsibleFormSection\(title:/, `${file}: section headers use the header style`);
   }
