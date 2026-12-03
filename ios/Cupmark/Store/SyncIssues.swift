@@ -300,7 +300,8 @@ extension AccountStore {
         case .bean:
             if let item = try bean(localID: localID) { context.delete(item) }
         case .shelfEntry:
-            if let item = try shelfEntry(localID: localID) { context.delete(item) }
+            // With its own label photo (M2-T129), whose file goes after the save.
+            if let item = try shelfEntry(localID: localID) { try deleteFromDevice(item) }
         case .brew:
             // With its photos (M2-T42), whose files go after the save, and its note (M4-T19).
             if let item = try brew(localID: localID) { try deleteFromDevice(item) }

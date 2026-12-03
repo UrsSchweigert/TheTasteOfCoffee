@@ -100,8 +100,13 @@ struct BeanEntryScreen: View {
             vocabulary: vocabulary,
             language: language,
             isEmbedded: true,
-            onFinished: { localID in
+            onFinished: { [model] localID in
                 if let localID {
+                    // The photo of the describe screen becomes the bag's own photo on the device (M2-T129), written
+                    // off the main actor while the flow closes; nothing is sent.
+                    Task { @MainActor in
+                        await model.keepLabelPhoto(forShelfEntry: localID, in: shelf.store)
+                    }
                     shelf.onSaved(localID)
                 }
             }

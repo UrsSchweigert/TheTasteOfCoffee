@@ -51,12 +51,20 @@ final class AccountStore {
     /// set every flag (M2-T45); cleared by the next one that does. Set by `SyncHost` at store
     /// open and by `SettingsModel`, shown in Settings.
     var brewPhotoBackupApplyFailed = false
+    /// The account's own label photos of its bags (M2-T129, `BagLabelPhotoStore`), nil for a store that has none (an
+    /// in-memory store without one, or an account whose id is not an `AccountID`). Without it no bag has an own photo.
+    let bagLabelPhotos: BagLabelPhotoStore?
+    /// The bags whose own label photo goes after the next successful save: bags removed or put on another bean in the
+    /// unsaved changes. A failed write forgets them, since its changes come back
+    /// (`Store/AccountStore+BagLabelPhotos.swift`).
+    var bagLabelPhotosToRemove: Set<UUID> = []
 
-    init(container: ModelContainer, brewPhotoFiles: BrewPhotoFileStore? = nil) {
+    init(container: ModelContainer, brewPhotoFiles: BrewPhotoFileStore? = nil, bagLabelPhotos: BagLabelPhotoStore? = nil) {
         self.container = container
         self.context = ModelContext(container)
         self.context.autosaveEnabled = false
         self.brewPhotoFiles = brewPhotoFiles
+        self.bagLabelPhotos = bagLabelPhotos
     }
 
     // MARK: - Containers
@@ -72,7 +80,8 @@ final class AccountStore {
     static func open(
         for account: some StoreAccount,
         in directory: URL = StoreLocation.defaultDirectory,
-        brewPhotos: BrewPhotoFolders = .standard
+        brewPhotos: BrewPhotoFolders = .standard,
+        labelPhotos: LabelPhotoFolders = .standard
     ) throws -> AccountStore {
         let url = try StoreLocation.fileURL(for: account, in: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -84,13 +93,17 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
-        let photoFiles = AccountID(rawValue: account.stableID).map { id in brewPhotos.files(for: id) }
-        return AccountStore(container: container, brewPhotoFiles: photoFiles)
+        let accountID = AccountID(rawValue: account.stableID)
+        let photoFiles = accountID.map { id in brewPhotos.files(for: id) }
+        // The bags' own label photos (M2-T129) are in the account's label photo folder.
+        let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
+        return AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos)
     }
 
     /// A store that lives in memory only, for tests and previews. Each call is a new, empty
-    /// store. Its brew photos go to `brewPhotoFiles`; without one no photo can be added.
-    static func inMemory(brewPhotoFiles: BrewPhotoFileStore? = nil) throws -> AccountStore {
+    /// store. Its brew photos go to `brewPhotoFiles`; without one no photo can be added. The
+    /// same for the bags' own label photos (`bagLabelPhotos`, M2-T129).
+    static func inMemory(brewPhotoFiles: BrewPhotoFileStore? = nil, bagLabelPhotos: BagLabelPhotoStore? = nil) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
             schema: schema,
@@ -100,7 +113,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles)
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos)
     }
 
     // MARK: - Writes
@@ -245,6 +258,10 @@ final class AccountStore {
         if item is StoredBrew {
             try removeBrewPhotos(ofBrewLocalID: item.localID)
         }
+        // A bag's own label photo (M2-T129) goes with the user's removal of the bag, in both cases, after the save.
+        if item is StoredShelfEntry {
+            stageBagLabelPhotoRemoval(ofShelfEntry: item.localID)
+        }
         // So does the note of a brew or a recipe (M4-T19, ADR 0044), in the same save.
         try removePrivateNote(ofRemoved: item)
         switch decision {
@@ -304,6 +321,7 @@ final class AccountStore {
         }
         finishSave(pending, succeeded: true)
         removeBrewPhotoFilesOfSavedDeletes()
+        removeBagLabelPhotosOfSavedChanges()
         onSave?()
         NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
     }

@@ -386,6 +386,59 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         }
     }
 
+    /// The package photo (M2-T129) on the small phone, in English and German: the bag with its own photo shows it left
+    /// of the name, inside the window; the name keeps room beside it; the action row and the start of "Information"
+    /// are still on the first screen.
+    @MainActor
+    func testThePackagePhotoFitsTheSmallPhone() throws {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument, "-CupmarkUITestLabelPhoto",
+                "-AppleLanguages", "(\(language))",
+            ]
+            app.launch()
+            XCTAssertTrue(language == "en" ? UITestKit.expandBags(in: app) : openGermanBags(app), "\(language): the bag section did not open")
+            let rows = app.buttons.matching(identifier: "shelf-entry-row")
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "\(language): the shelf has no bag")
+            // The fixture's first bag is the one with its own photo (and brews).
+            var opened = false
+            for index in 0..<rows.count {
+                XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "\(language): bag \(index) is in reach")
+                rows.element(boundBy: index).tap()
+                XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "\(language): the bag screen did not open")
+                if element("shelf-entry-package-photo-own", in: app).waitForExistence(timeout: 3) {
+                    opened = true
+                    break
+                }
+                app.navigationBars.buttons.firstMatch.tap()
+                XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+            }
+            XCTAssertTrue(opened, "\(language): no bag shows its own photo")
+            let window = app.windows.firstMatch.frame
+            let photo = element("shelf-entry-package-photo-own", in: app)
+            let name = element("shelf-entry-bean", in: app)
+            XCTAssertGreaterThanOrEqual(photo.frame.minX, window.minX, "\(language): the photo is off the screen")
+            XCTAssertLessThanOrEqual(photo.frame.maxX, name.frame.minX + 1, "\(language): the photo covers the name")
+            XCTAssertLessThanOrEqual(name.frame.maxX, window.maxX, "\(language): the name runs off the screen")
+            // The name's column (from the name's start to the window's end) keeps more than half the width.
+            XCTAssertGreaterThanOrEqual(window.maxX - name.frame.minX, window.width * 0.5, "\(language): the name is squeezed: \(name.frame)")
+            XCTAssertLessThanOrEqual(photo.frame.width, window.width / 3, "\(language): the photo takes too much of the row")
+            XCTAssertTrue(name.isHittable, "\(language): the name is on the first screen")
+            for identifier in ["shelf-entry-brew", "shelf-entry-finished", "shelf-entry-delete"] {
+                let button = element(identifier, in: app)
+                XCTAssertTrue(button.isHittable, "\(language): \(identifier) is on the first screen")
+                XCTAssertGreaterThanOrEqual(button.frame.minY, photo.frame.maxY - 1, "\(language): \(identifier) overlaps the photo")
+            }
+            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "bag-screen-package-photo-small-\(language)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
     /// `UITestKit.expandSection` reads the English value; in German the header is only tapped.
     @MainActor
     private func openGermanBags(_ app: XCUIApplication) -> Bool {

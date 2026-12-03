@@ -33,6 +33,11 @@ struct ShelfEntryEditorScreen: View {
     @State private var isChoosingBean = false
     /// The brew photos of this bag (M2-T118); nil while adding.
     @State private var photos: BagPhotosModel?
+    /// The package photo left of the name (M2-T129): the own label photo, else the catalogue picture, else none; nil
+    /// while adding.
+    @State private var packagePhoto: BagPackagePhotoModel?
+    /// The size of the screen, measured, for the package photo's size (a bag of the title screen's shelf).
+    @State private var screenSize: CGSize = .zero
     /// The brew form of this entry, while open (M2-T19).
     @State private var brewing: BrewRoute?
     /// "Repeat Last Brew" and the recipes of a stored entry (M2-T27); nil while adding.
@@ -60,6 +65,7 @@ struct ShelfEntryEditorScreen: View {
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
+            _packagePhoto = State(initialValue: BagPackagePhotoModel(entryLocalID: localID, store: store))
         }
         self.vocabulary = vocabulary
         self.language = language
@@ -80,6 +86,11 @@ struct ShelfEntryEditorScreen: View {
             // to the dimension section below.
             Section {
                 BagTitleView(summary: model.bean, vocabulary: vocabulary, language: language, identifier: "shelf-entry-bean") {
+                    // The package photo (M2-T129): own, else the catalogue's, else nothing.
+                    if brewRoute != nil, let packagePhoto {
+                        BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+                    }
+                } details: {
                     if brewRoute != nil {
                         CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
                             // The group starts closed: open it, then scroll once its rows are there.
@@ -92,6 +103,14 @@ struct ShelfEntryEditorScreen: View {
                             }
                         }
                     }
+                }
+                // The Open Food Facts picture carries its attribution (ADR 0011); the own photo needs none.
+                if brewRoute != nil, let shown = packagePhoto?.shown, !shown.isOwn {
+                    Text(L10n.openFoodFactsAttribution)
+                        .font(.caption2)
+                        .secondaryText()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("shelf-entry-package-photo-attribution")
                 }
             }
             .surfaceRow()
@@ -210,6 +229,21 @@ struct ShelfEntryEditorScreen: View {
             model.refresh()
             repeats?.reload()
             photos?.reload()
+            packagePhoto?.reload()
+        }
+        // A bag's own photo is written after the bag was saved, off the main actor (M2-T129).
+        .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: model.store)) { _ in
+            packagePhoto?.reload(photoChanged: true)
+        }
+        .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+        .onGeometryChange(for: CGSize.self) { proxy in
+            // The whole screen, as the title screen measures it for its shelf.
+            CGSize(
+                width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        } action: { measured in
+            screenSize = measured
         }
         .onAppear {
             // The action row and the photos group are there before their own group is opened.

@@ -148,6 +148,10 @@ extension AccountStore {
         if let brew = item as? StoredBrew {
             try removeBrewPhotos(ofBrewLocalID: brew.localID)
         }
+        // A bag removed by sync takes its own label photo with it, after the save (M2-T129).
+        if let entry = item as? StoredShelfEntry {
+            stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
+        }
         try removePrivateNote(ofRemoved: item)
         context.delete(item)
     }

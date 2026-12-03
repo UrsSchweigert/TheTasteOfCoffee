@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// The data of a UI-test launch (M2-T33). Every vocabulary value comes from the generated
 /// enums (first, last or the first few entries of a list), never from a list typed here, so
@@ -42,6 +43,18 @@ enum UITestFixtures {
     /// with a fixed body (`UITestCommunityMode`); without it the route answers 503, so the community values stay hidden.
     static let communityArgument = "-CupmarkUITestCommunity"
 
+    /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
+    /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
+    /// (`catalogueImageID`, which the stub serves), so the bag screen shows the own photo there and the catalogue picture
+    /// on another bag of that bean (with `-CupmarkUITestManyBags`). Off by default: no bag has a photo.
+    static let labelPhotoArgument = "-CupmarkUITestLabelPhoto"
+    /// The Open Food Facts picture of the catalogue bean with `labelPhotoArgument`.
+    static let catalogueImageID = "01JD00000000000000000000M1"
+
+    static var hasPackagePhotos: Bool {
+        ProcessInfo.processInfo.arguments.contains(labelPhotoArgument)
+    }
+
     static let catalogueBeanID = "01JD00000000000000000000B1"
     static let describedBeanID = "01JD00000000000000000000B2"
     static let shelfEntryID = "01JD00000000000000000000S1"
@@ -51,6 +64,10 @@ enum UITestFixtures {
     /// folder in the temporary directory, which the system clears.
     private static let brewPhotoFolder = FileManager.default.temporaryDirectory
         .appending(path: "CupmarkUITestBrewPhotos-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    /// The bags' own label photos of this launch (M2-T129), the same way.
+    private static let bagPhotoFolder = FileManager.default.temporaryDirectory
+        .appending(path: "CupmarkUITestBagPhotos-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// The brew photo backup setting of a UI-test launch: its own `UserDefaults` suite, emptied
     /// at the first use in the process, so every launch starts with the default (off) and the
@@ -109,7 +126,11 @@ enum UITestFixtures {
     static func seed(withProfile: Bool, now: Date = Date(), calendar: Calendar = .current) throws -> Seeded {
         // The brew photos of a launch go to one folder of the temporary directory, emptied here.
         try? FileManager.default.removeItem(at: brewPhotoFolder)
-        let store = try AccountStore.inMemory(brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder))
+        try? FileManager.default.removeItem(at: bagPhotoFolder)
+        let store = try AccountStore.inMemory(
+            brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
+            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder)
+        )
         if withProfile {
             let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
             profile.syncState = .synced
@@ -126,6 +147,10 @@ enum UITestFixtures {
             serverID: shelfEntryID
         )
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
+        // The first bag's own label photo (M2-T129), as the add flow keeps it.
+        if hasPackagePhotos {
+            try store.bagLabelPhotos?.write(labelPhoto: UITestBrewPhotoPicker.fixtureJPEG(), for: entry.localID)
+        }
         let second = StoredShelfEntry(
             try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar),
             serverID: secondShelfEntryID
@@ -220,6 +245,17 @@ enum UITestFixtures {
 
     // MARK: - Catalogue
 
+    /// The catalogue bean's Open Food Facts picture (M2-T129): a 120 by 160 amber picture, drawn in code, as JPEG data.
+    static func catalogueImageJPEG() -> Data {
+        let size = CGSize(width: 120, height: 160)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { context in
+            UIColor(red: 0.75, green: 0.5, blue: 0.25, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        return image.jpegData(compressionQuality: 0.8) ?? Data()
+    }
+
     /// The bean the stub API answers for `barcode`, and the first bag's bean.
     static func catalogueBean() -> API.Bean {
         API.Bean(
@@ -228,7 +264,11 @@ enum UITestFixtures {
             verified: true,
             barcode: barcode,
             openFoodFactsMatch: true,
-            openFoodFacts: API.OpenFoodFactsProduct(name: "Cupmark Test Blend", brand: "Cupmark Test Roastery"),
+            openFoodFacts: API.OpenFoodFactsProduct(
+                name: "Cupmark Test Blend",
+                brand: "Cupmark Test Roastery",
+                imageId: hasPackagePhotos ? catalogueImageID : nil
+            ),
             pickedAttributes: API.BeanAttributes(
                 process: Vocabulary.Process.allCases.first,
                 roastLevel: Vocabulary.RoastLevel.allCases.first
