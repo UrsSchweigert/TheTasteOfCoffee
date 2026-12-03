@@ -2713,6 +2713,242 @@
         "grind_normalised": 7
       },
       "inferred": []
+    },
+    {
+      "id": "ref0229",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 70,
+        "water_g": 21,
+        "water_temp_c": 94,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised",
+        "water_temp_c"
+      ]
+    },
+    {
+      "id": "ref0230",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 36,
+        "water_temp_c": 94,
+        "brew_time_s": 30,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "grind_normalised",
+        "water_temp_c"
+      ]
+    },
+    {
+      "id": "ref0231",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 36,
+        "water_temp_c": 93,
+        "brew_time_s": 28,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s"
+      ]
+    },
+    {
+      "id": "ref0232",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 36,
+        "water_temp_c": 94,
+        "brew_time_s": 32,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "water_temp_c"
+      ]
+    },
+    {
+      "id": "ref0233",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 190,
+        "water_g": 38,
+        "water_temp_c": 93,
+        "brew_time_s": 27,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0234",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 200,
+        "water_g": 40,
+        "water_temp_c": 93,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0235",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 195,
+        "water_g": 37,
+        "water_temp_c": 92,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0236",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 190,
+        "water_g": 34,
+        "water_temp_c": 90,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0237",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 220,
+        "water_g": 39,
+        "water_temp_c": 95,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0238",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 210,
+        "water_g": 42,
+        "water_temp_c": 95,
+        "brew_time_s": 26,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0239",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 215,
+        "water_g": 46,
+        "water_temp_c": 95,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0240",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 215,
+        "water_g": 48,
+        "water_temp_c": 95,
+        "brew_time_s": 29,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0241",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 200,
+        "water_g": 40,
+        "water_temp_c": 94,
+        "brew_time_s": 25,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised"
+      ]
+    },
+    {
+      "id": "ref0242",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 45,
+        "water_temp_c": 93,
+        "brew_time_s": 28,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "water_temp_c"
+      ]
+    },
+    {
+      "id": "ref0243",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 54,
+        "water_temp_c": 93,
+        "brew_time_s": 28,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "water_temp_c"
+      ]
+    },
+    {
+      "id": "ref0244",
+      "parameters": {
+        "method": "espresso",
+        "dose_dg": 180,
+        "water_g": 18,
+        "water_temp_c": 94,
+        "brew_time_s": 18,
+        "grind_normalised": 3
+      },
+      "inferred": [
+        "brew_time_s",
+        "grind_normalised",
+        "water_temp_c"
+      ]
     }
   ],
   "typical_ranges": {
@@ -2809,6 +3045,39 @@
         "p10": 5.5,
         "median": 7,
         "p90": 8.5
+      }
+    },
+    "espresso": {
+      "recipes": 16,
+      "dose_g": {
+        "p10": 18,
+        "median": 19,
+        "p90": 21.5
+      },
+      "water_g": {
+        "p10": 27.5,
+        "median": 38.5,
+        "p90": 47
+      },
+      "ratio_water_per_dose": {
+        "p10": 1.781,
+        "median": 2,
+        "p90": 2.75
+      },
+      "water_temp_c": {
+        "p10": 91.8,
+        "median": 93.5,
+        "p90": 95
+      },
+      "brew_time_s": {
+        "p10": 26.5,
+        "median": 29,
+        "p90": 31
+      },
+      "grind_normalised": {
+        "p10": 3,
+        "median": 3,
+        "p90": 3
       }
     },
     "french_press": {

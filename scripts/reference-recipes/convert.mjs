@@ -5,6 +5,9 @@
 // closed vocabulary and the numeric brew parameters of vocabulary v5, plus a list of the fields
 // that were inferred. Nothing here is a rating or a community figure (invariants 1 and 4).
 //
+// Espresso is not in that table: `espresso.json` beside this file holds its published numbers
+// (M2-T127), and the CLI appends them after the table's recipes.
+//
 //   node scripts/reference-recipes/convert.mjs <recipes.csv> [--out contracts/reference/recipes.v1.json]
 //
 // Pure functions are exported so the tests can feed fixtures to the code the CLI runs.
@@ -253,7 +256,11 @@ export function convert(rows, brew) {
   });
   report.kept = recipes.length;
 
-  // Typical ranges per method: the spread of the published recipes, not a rating.
+  return { recipes, ranges: typicalRanges(recipes), report };
+}
+
+/** Typical ranges per method: the spread of the published recipes, not a rating. */
+export function typicalRanges(recipes) {
   const rangesByMethod = {};
   const methods = [...new Set(recipes.map((r) => r.parameters.method))].sort();
   for (const method of methods) {
@@ -276,11 +283,52 @@ export function convert(rows, brew) {
       grind_normalised: stat(published('grind_normalised')),
     };
   }
-  return { recipes, ranges: rangesByMethod, report };
+  return rangesByMethod;
 }
 
-export function buildDataset(csvText, brew) {
-  const { recipes, ranges, report } = convert(parseCsv(csvText), brew);
+/**
+ * The espresso recipes of `espresso.json` (M2-T127). An entry holds only what was published:
+ * `dose_g` and `water_g` (the yield in the cup) as numbers; `water_temp_c` and `brew_time_s` as a
+ * number, a published span `[low, high]`, or nothing; `grind` as a word of GRIND_WORDS or nothing.
+ * A span gives its middle and a missing number the median of the published espresso values;
+ * both are listed as inferred. Ids continue from `firstNumber`.
+ */
+export function espressoRecipes(entries, brew, firstNumber) {
+  const { ranges } = brew;
+  const within = (name, value) => {
+    if (!(value >= ranges[name].minimum && value <= ranges[name].maximum)) throw new Error(`espresso ${name} outside the vocabulary range: ${value}`);
+    return value;
+  };
+  const fields = ['water_temp_c', 'brew_time_s', 'grind_normalised'];
+  const values = entries.map((e) => ({
+    water_temp_c: e.water_temp_c,
+    brew_time_s: e.brew_time_s,
+    grind_normalised: e.grind === undefined ? undefined : GRIND_WORDS[e.grind],
+  }));
+  const medians = Object.fromEntries(fields.map((f) => [f, median(values.map((v) => v[f]).filter((v) => typeof v === 'number'))]));
+  return entries.map((entry, i) => {
+    const parameters = {
+      method: 'espresso',
+      dose_dg: Math.round(within('dose_g', entry.dose_g) * 10),
+      water_g: Math.round(within('water_g', entry.water_g)),
+    };
+    const inferred = [];
+    for (const field of fields) {
+      let value = values[i][field];
+      if (typeof value !== 'number') {
+        value = Array.isArray(value) ? (value[0] + value[1]) / 2 : medians[field];
+        inferred.push(field);
+      }
+      parameters[field] = field === 'grind_normalised' ? round(within(field, value), ranges[field].multipleOf) : Math.round(within(field, value));
+    }
+    return { id: `ref${String(firstNumber + i).padStart(4, '0')}`, parameters, inferred: inferred.sort() };
+  });
+}
+
+export function buildDataset(csvText, brew, espresso = []) {
+  const { recipes: converted, report } = convert(parseCsv(csvText), brew);
+  // Appended, so the ids of the table's recipes do not move.
+  const recipes = [...converted, ...espressoRecipes(espresso, brew, converted.length + 1)];
   return {
     dataset: {
       kind: 'reference_recipes',
@@ -288,7 +336,7 @@ export function buildDataset(csvText, brew) {
       vocabulary_version: VOCABULARY_VERSION,
       note: 'Published brew recipes reduced to numbers. Not ratings, not community data.',
       recipes,
-      typical_ranges: ranges,
+      typical_ranges: typicalRanges(recipes),
     },
     report,
   };
@@ -306,7 +354,8 @@ if (isMain) {
     process.exit(2);
   }
   const brew = JSON.parse(readFileSync(join(here, '..', '..', 'contracts', 'vocabulary', `v${VOCABULARY_VERSION}`, 'brew.json'), 'utf8'));
-  const { dataset, report } = buildDataset(readFileSync(input, 'utf8'), brew);
+  const espresso = JSON.parse(readFileSync(join(here, 'espresso.json'), 'utf8'));
+  const { dataset, report } = buildDataset(readFileSync(input, 'utf8'), brew, espresso);
   writeFileSync(out, `${JSON.stringify(dataset, null, 2)}\n`);
   console.log(JSON.stringify(report, null, 2));
   console.log(`wrote ${dataset.recipes.length} reference recipes to ${out}`);

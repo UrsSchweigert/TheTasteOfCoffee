@@ -16,7 +16,7 @@ struct StartingPointNumber: Identifiable, Equatable, Sendable {
     /// What VoiceOver reads as the value: the time in words, and for an inferred number
     /// "<value>, estimated".
     let spokenValue: String
-    /// The number was not published for this recipe; it is the typical value of its method.
+    /// The number was not published as a single value: the middle of a span, or typical of the method.
     let isInferred: Bool
 
     var id: Field { field }

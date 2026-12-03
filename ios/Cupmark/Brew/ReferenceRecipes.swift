@@ -18,7 +18,7 @@ import SwiftUI
 // generated ranges and field rules, so no list or range is typed here.
 
 /// One reference recipe: a method and numbers, with the fields that were inferred (not
-/// published for this recipe, filled with the typical value of its method).
+/// published as a single value: the middle of a published span, or the typical value of its method).
 struct ReferenceRecipe: Identifiable, Equatable, Sendable {
     /// `ref0001` and on: a counter of the dataset, not a pointer to a source.
     let id: String

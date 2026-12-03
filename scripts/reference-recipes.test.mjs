@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GRIND_WORDS, buildDataset, convert, methodOf, parseCsv } from './reference-recipes/convert.mjs';
+import { GRIND_WORDS, buildDataset, convert, espressoRecipes, methodOf, parseCsv, typicalRanges } from './reference-recipes/convert.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const brew = JSON.parse(readFileSync(join(root, 'contracts', 'vocabulary', 'v4', 'brew.json'), 'utf8'));
+const brew = JSON.parse(readFileSync(join(root, 'contracts', 'vocabulary', 'v5', 'brew.json'), 'utf8'));
 const methodIds = brew.methods.map((m) => m.id);
 
 const HEADER = ['recipe_id', 'recipe_name', 'method', 'brewer', 'author', 'coffee_g_source', 'water_g_source', 'grind', 'total_recipe_time_s', 'water_temperature_start_c', 'quality_flags', 'source_url'];
@@ -220,4 +220,43 @@ test('every typical range is computed from recipes in the set', () => {
     assert.equal(range.recipes, group.length, method);
     assert.ok(range.dose_g.p10 <= range.dose_g.median && range.dose_g.median <= range.dose_g.p90);
   }
+});
+
+// ---- espresso (M2-T127) ----
+
+const espresso = JSON.parse(readFileSync(join(root, 'scripts', 'reference-recipes', 'espresso.json'), 'utf8'));
+
+test('an espresso span gives its middle and a missing number the median of the published ones, both marked inferred', () => {
+  const recipes = espressoRecipes(
+    [
+      { dose_g: 18, water_g: 36, water_temp_c: 92, brew_time_s: 26, grind: 'fine' },
+      { dose_g: 19, water_g: 38, water_temp_c: 94, brew_time_s: 30 },
+      { dose_g: 18, water_g: 18, brew_time_s: [15, 20] },
+    ],
+    brew,
+    7,
+  );
+  assert.deepEqual(recipes[0], { id: 'ref0007', parameters: { method: 'espresso', dose_dg: 180, water_g: 36, water_temp_c: 92, brew_time_s: 26, grind_normalised: 3 }, inferred: [] });
+  assert.deepEqual(recipes[2], { id: 'ref0009', parameters: { method: 'espresso', dose_dg: 180, water_g: 18, water_temp_c: 93, brew_time_s: 18, grind_normalised: 3 }, inferred: ['brew_time_s', 'grind_normalised', 'water_temp_c'] });
+  assert.throws(() => espressoRecipes([{ dose_g: 3, water_g: 30 }], brew, 1), /outside the vocabulary range/);
+});
+
+test('the espresso input holds numbers and grind words only', () => {
+  for (const entry of espresso) {
+    for (const [key, value] of Object.entries(entry)) {
+      assert.ok(['dose_g', 'water_g', 'water_temp_c', 'brew_time_s', 'grind'].includes(key), key);
+      if (key === 'grind') assert.ok(Object.hasOwn(GRIND_WORDS, value), value);
+      else assert.ok([value].flat().every((n) => typeof n === 'number'), key);
+    }
+  }
+});
+
+test('the committed set holds the espresso recipes of the input after all others, with their ranges', () => {
+  const others = committed.recipes.filter((r) => r.parameters.method !== 'espresso');
+  assert.equal(others.length, 228);
+  assert.deepEqual(committed.recipes, [...others, ...espressoRecipes(espresso, brew, others.length + 1)]);
+  assert.equal(committed.recipes.length - others.length, 16);
+  assert.deepEqual(committed.typical_ranges, typicalRanges(committed.recipes));
+  const parameterSets = committed.recipes.map((r) => JSON.stringify(r.parameters));
+  assert.equal(new Set(parameterSets).size, parameterSets.length, 'no two recipes with the same numbers');
 });

@@ -1,0 +1,18 @@
+[
+  {"dose_g": 7, "water_g": 21},
+  {"dose_g": 18, "water_g": 36, "brew_time_s": 30},
+  {"dose_g": 18, "water_g": 36, "water_temp_c": 93, "brew_time_s": [25, 30], "grind": "fine"},
+  {"dose_g": 18, "water_g": 36, "brew_time_s": 32, "grind": "fine"},
+  {"dose_g": 19, "water_g": 38, "water_temp_c": 93, "brew_time_s": 27},
+  {"dose_g": 20, "water_g": 40, "water_temp_c": 93, "brew_time_s": [27, 30]},
+  {"dose_g": 19.5, "water_g": 37, "water_temp_c": 92, "brew_time_s": [27, 30]},
+  {"dose_g": 19, "water_g": 34, "water_temp_c": 90, "brew_time_s": [27, 30]},
+  {"dose_g": 22, "water_g": 39, "water_temp_c": 95, "brew_time_s": 29},
+  {"dose_g": 21, "water_g": 42, "water_temp_c": 95, "brew_time_s": 26},
+  {"dose_g": 21.5, "water_g": 46, "water_temp_c": 95, "brew_time_s": [28, 30]},
+  {"dose_g": 21.5, "water_g": 48, "water_temp_c": 94.5, "brew_time_s": 29},
+  {"dose_g": 20, "water_g": 40, "water_temp_c": 94, "brew_time_s": [24, 26]},
+  {"dose_g": 18, "water_g": 45, "water_temp_c": [91, 94], "brew_time_s": [25, 30], "grind": "fine"},
+  {"dose_g": 18, "water_g": 54, "water_temp_c": [91, 94], "brew_time_s": [25, 30], "grind": "fine"},
+  {"dose_g": 18, "water_g": 18, "brew_time_s": [15, 20]}
+]
