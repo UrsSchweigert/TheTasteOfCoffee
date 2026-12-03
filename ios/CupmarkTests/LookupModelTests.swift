@@ -230,6 +230,48 @@ final class LookupModelTests: XCTestCase {
         XCTAssertEqual(shown.brand, "Röster & Co")
     }
 
+    /// M2-T111: only the server's `no` shows "This does not look like coffee".
+    private func looksLikeCoffeeAfterLookup(_ verdict: API.LooksLikeCoffee?) async throws -> Bool? {
+        let hit = API.OpenFoodFactsProduct(name: "Example", brand: "Example", looksLikeCoffee: verdict)
+        let (model, server) = try makeModel([catalogue: [status(404)], openFoodFacts: [try json(hit)]])
+        await model.lookUp()
+        XCTAssertEqual(model.state, .openFoodFacts(hit))
+        withExtendedLifetime(server) {}
+        return model.looksLikeCoffee
+    }
+
+    func testOnlyNoShowsTheNotCoffeeNotice() async throws {
+        let no = try await looksLikeCoffeeAfterLookup(.no)
+        XCTAssertEqual(no, false)
+        let yes = try await looksLikeCoffeeAfterLookup(.yes)
+        XCTAssertNotEqual(yes, false)
+        let unknown = try await looksLikeCoffeeAfterLookup(.unknown)
+        XCTAssertNotEqual(unknown, false)
+    }
+
+    func testAProductCachedWithoutTheFieldShowsNoNotice() async throws {
+        // An answer from before the field existed: the JSON has no looks_like_coffee key.
+        let body = Data(#"{"name":"Old entry","brand":"Old brand"}"#.utf8)
+        let (model, server) = try makeModel([
+            catalogue: [status(404)],
+            openFoodFacts: [StubResponse(status: 200, body: body, headers: ["Content-Type": "application/json"])],
+        ])
+        await model.lookUp()
+        withExtendedLifetime(server) {}
+        guard case .openFoodFacts(let shown) = model.state else {
+            return XCTFail("no hit")
+        }
+        XCTAssertNil(shown.looksLikeCoffee)
+        XCTAssertNotEqual(model.looksLikeCoffee, false)
+    }
+
+    func testTheVerdictMapsToTheNoticeFlag() {
+        XCTAssertEqual(LookupModel.looksLikeCoffee(.no), false)
+        XCTAssertEqual(LookupModel.looksLikeCoffee(.yes), true)
+        XCTAssertNil(LookupModel.looksLikeCoffee(.unknown))
+        XCTAssertNil(LookupModel.looksLikeCoffee(nil))
+    }
+
     func testTheImageLoadsFromTheAPI() async throws {
         let (model, server) = try makeModel([
             "GET /catalogue_images/\(imageID)": [StubResponse(status: 200, body: jpeg, headers: ["Content-Type": "image/jpeg"])],
