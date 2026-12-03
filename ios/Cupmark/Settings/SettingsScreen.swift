@@ -334,7 +334,9 @@ struct SettingsScreen: View {
                 .foregroundStyle(.red)
             }
             .accessibilityIdentifier("settings-delete-account")
-            InfoRow(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer", section: L10n.accountDeletionTitle)
+        } header: {
+            // A small header line for the account card, which carries the icon (M2-T116: it sat alone at the end).
+            ThemeFormHeader(title: L10n.settingsAccountHeader, info: InfoSpec(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer"))
         }
         .cardRow()
     }

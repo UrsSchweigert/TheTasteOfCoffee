@@ -68,7 +68,8 @@ struct StartingPointGroupScreen: View {
                     .accessibilityHint(Text(L10n.startingPointRowHint))
                     .accessibilityIdentifier("starting-point-row")
                 }
-                InfoRow(L10n.startingPointsFooter, identifier: "info-starting-points-footer", section: LocalizedStringKey(VocabularyLabels.label(for: group.method, in: vocabulary, language: language)))
+            } header: {
+                ThemeBeanFormHeader(title: L10n.startingPointsTitle, info: InfoSpec(L10n.startingPointsFooter, identifier: "info-starting-points-footer"))
             }
             .cardRow()
         }
@@ -103,14 +104,13 @@ struct StartingPointScreen: View {
                 ForEach(numbers) { number in
                     StartingPointNumberRow(number: number)
                 }
-                InfoRow(text: L10n.startingPointFooter, identifier: "info-starting-point-footer", section: methodTitle) {
-                    if numbers.contains(where: \.isInferred) {
-                        InfoButton(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer", section: methodTitle)
-                    }
-                }
             } header: {
-                Text(verbatim: VocabularyLabels.label(for: model.recipe.method, in: vocabulary, language: language))
-                    .sectionNotePlate()
+                // Both icons are in the header plate (M2-T116).
+                ThemeFormHeader(
+                    title: methodTitle,
+                    info: InfoSpec(L10n.startingPointFooter, identifier: "info-starting-point-footer"),
+                    extraInfo: numbers.contains(where: \.isInferred) ? InfoSpec(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer") : nil
+                )
             }
             .cardRow()
             copySection

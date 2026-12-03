@@ -1010,19 +1010,19 @@
       }
     },
     "bean_entry.picks.header" : {
-      "comment" : "Header of the pick lists on the pick-list entry (one line).",
+      "comment" : "Header of the pick lists on the pick-list entry (one line; no \"(optional)\": the info text says to leave the rest).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Packung (optional)"
+            "value" : "Packung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the Bag (Optional)"
+            "value" : "On the Bag"
           }
         }
       }
@@ -8444,7 +8444,7 @@
       }
     },
     "starting_points.footer" : {
-      "comment" : "Footer of the starting points: where the recipes come from and what they are not.",
+      "comment" : "Footer of the reference recipes: where the recipes come from and what they are not.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -8462,7 +8462,7 @@
       }
     },
     "starting_points.group.count %@" : {
-      "comment" : "VoiceOver value of a method row of the starting points; %@ is the number of reference recipes of the method.",
+      "comment" : "VoiceOver value of a method row of the reference recipes; %@ is the number of reference recipes of the method.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -8480,7 +8480,7 @@
       }
     },
     "starting_points.group.hint" : {
-      "comment" : "VoiceOver hint of a method row of the starting points.",
+      "comment" : "VoiceOver hint of a method row of the reference recipes.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -8498,19 +8498,19 @@
       }
     },
     "starting_points.title" : {
-      "comment" : "Title of the starting points: the reference recipes, in the recipe list and on the bag's screen.",
+      "comment" : "Title of the reference recipes (formerly 'Starting Points'), in the recipe list and on the bag's screen.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ausgangspunkte"
+            "value" : "Referenzrezepte"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starting Points"
+            "value" : "Reference Recipes"
           }
         }
       }
@@ -10293,6 +10293,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A finished bag leaves the shelf scene of the title screen. Its brews and averages stay."
+          }
+        }
+      }
+    },
+    "shelf.entry.finished.header" : {
+      "comment" : "Header of the card with the Finished switch on the bag screen (carries the info icon).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
@@ -12885,6 +12903,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "shelf.entry.scan_different.header" : {
+      "comment" : "Header of the card with the scan-another-bean action on the choose-a-bean list (carries the info icon).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Bohne"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another Bean"
+          }
+        }
+      }
+    },
+    "settings.account.header" : {
+      "comment" : "Header of the account card in Settings (carries the info icon of account deletion).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
           }
         }
       }

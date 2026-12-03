@@ -86,31 +86,9 @@ private struct InfoOverlay: View {
     }
 }
 
-/// An explanation in the place of a footer: the info icon alone, on the leading edge (`InfoButton`). For the
-/// `footer:` of a `Section`.
-struct InfoNote: View {
-    let text: LocalizedStringKey
-    let identifier: String
-    let section: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
-        self.text = text
-        self.identifier = identifier
-        self.section = section
-    }
-
-    var body: some View {
-        HStack {
-            InfoButton(text, identifier: identifier, section: section)
-            Spacer(minLength: 0)
-        }
-        .textCase(nil)
-    }
-}
-
-/// The text and identifier of an `InfoButton` that sits at the trailing end of a section header (M2-T114): the one
-/// placement rule is that an explanation icon is inside what it explains, in the header of its section or in its row,
-/// never alone under a card. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
+/// The text and identifier of an `InfoButton` that sits at the trailing end of a section header (M2-T114, M2-T116):
+/// the one placement rule is that an explanation icon is in the header plate of what it explains, or beside its own
+/// control in the control's row; never alone in a row. A card with no header plate gets a small one that carries it. Passed to `ThemeFormHeader(info:)` and `ThemeBeanFormHeader(info:)`.
 struct InfoSpec {
     let text: LocalizedStringKey
     let identifier: String
@@ -135,27 +113,11 @@ struct HeaderInfoButton: View {
     }
 }
 
-/// The info icon as the last row of a card, for a section with no header to carry it (M2-T114): inside the card it
-/// explains, on the leading edge, never under the card.
-struct InfoRow<Extra: View>: View {
-    let text: LocalizedStringKey
-    let identifier: String
-    let section: LocalizedStringKey
-    @ViewBuilder var extra: () -> Extra
-
-    var body: some View {
-        HStack(spacing: 0) {
-            InfoButton(text, identifier: identifier, section: section)
-            extra()
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-extension InfoRow where Extra == EmptyView {
-    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
-        self.init(text: text, identifier: identifier, section: section) {
-            EmptyView()
-        }
+extension View {
+    /// Marks a header plate as the frame an info icon must lie inside (M2-T116): a container element with the
+    /// identifier `header-frame`, which the small-phone UI tests measure. Children keep their own elements.
+    func headerFrame() -> some View {
+        accessibilityElement(children: .contain)
+            .accessibilityIdentifier("header-frame")
     }
 }

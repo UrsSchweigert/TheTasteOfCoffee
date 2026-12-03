@@ -262,13 +262,15 @@ struct ShelfEntryEditorScreen: View {
                 }
                 .disabled(!model.canDelete)
                 .accessibilityIdentifier("shelf-entry-delete")
-                if model.lockReason != nil {
-                    // Why the two actions above are off: the info icon holds the text, in the card (M2-T109, M2-T114).
-                    InfoRow(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason", section: L10n.shelfEntryBeanHeader)
-                }
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.shelfEntryBeanHeader, singleLine: true)
+            // Why the two actions are off: the info icon holds the text, in the header plate next to the bean glyph
+            // (M2-T109; M2-T116: it sat alone in a row at the end of the card).
+            ThemeBeanFormHeader(
+                title: L10n.shelfEntryBeanHeader,
+                singleLine: true,
+                info: !model.isAdding && model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason") : nil
+            )
         }
         .surfaceRow()
     }
@@ -283,7 +285,9 @@ struct ShelfEntryEditorScreen: View {
             .tint(Theme.accent)
             .frame(minHeight: 44)
             .accessibilityIdentifier("shelf-entry-finished")
-            InfoRow(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer", section: L10n.shelfEntryFinished)
+        } header: {
+            // A small header line carries the icon (M2-T116: it was alone in a row below the switch).
+            ThemeBeanFormHeader(title: L10n.shelfEntryFinishedHeader, info: InfoSpec(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer"))
         }
         .surfaceRow()
     }
@@ -393,7 +397,8 @@ struct ShelfBeanChoiceList: View {
                     }
                     .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))
                     .accessibilityIdentifier("shelf-entry-replace-bean")
-                    InfoRow(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer", section: L10n.shelfEntryScanDifferent)
+                } header: {
+                    ThemeBeanFormHeader(title: L10n.shelfEntryScanDifferentHeader, info: InfoSpec(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer"))
                 }
                 .surfaceRow()
             }

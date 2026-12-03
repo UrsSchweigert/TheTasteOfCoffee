@@ -2,7 +2,7 @@ import XCTest
 
 /// The layout on the smallest supported phone (M2-T114; the bag screens and the paywall M2-T115, an iPhone SE class simulator, 375 points wide): the headers of
 /// Settings are one line each, an info icon sits inside the header or the row of what it explains and never alone under
-/// a card, and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
+/// a card (M2-T116: in a header plate, or beside its own control, never alone in a row), and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
 /// row. The tests also run on a larger phone, where they hold too; the owner's phone is the SE class.
 /// Nothing is typed (invariant 1).
 final class SmallPhoneLayoutUITests: XCTestCase {
@@ -107,7 +107,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertLessThanOrEqual(header.frame.maxX, window.maxX, "the header \(name) runs off the screen")
     }
 
-    /// Every info icon on screen sits inside the window, is 44 points, names a section in its label and lies below the
+    /// Every info icon on screen sits inside the window, is 44 points, names a section in its label and lies inside the
     /// header of its group when that header is given.
     @MainActor
     private func assertInfoIconsInside(_ app: XCUIApplication, below header: XCUIElement? = nil, expecting identifiers: [String]) {
@@ -121,9 +121,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertLessThanOrEqual(icon.frame.maxY, window.maxY, "\(identifier) is below the screen")
             XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "\(identifier) is at least 44 points high")
             XCTAssertTrue(icon.label.hasPrefix("More about "), "the label of \(identifier) names its section: \(icon.label)")
-            // A lazy list drops a header that scrolled out above the icon; when it is still on screen, the icon is below it.
+            // The icon is in the header plate of its group (M2-T116), not below it.
             if let header, header.exists {
-                XCTAssertGreaterThanOrEqual(icon.frame.minY, header.frame.maxY - 1, "\(identifier) is not below the header of its group")
+                XCTAssertTrue(header.frame.insetBy(dx: -2, dy: -2).contains(icon.frame), "\(identifier) is not inside the header of its group: \(icon.frame) in \(header.frame)")
             }
         }
     }
@@ -137,10 +137,10 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         describe.tap()
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
         let header = app.buttons["form-picks-header"]
-        assertOneLineHeader(header, named: "On the Bag (Optional)", in: app)
+        assertOneLineHeader(header, named: "On the Bag", in: app)
         XCTAssertEqual(header.value as? String, "Expanded", "the characteristics start open")
         assertInfoIconsInside(app, below: header, expecting: ["info-bean-entry-picks-footer"])
-        XCTAssertEqual(element("info-bean-entry-picks-footer", in: app).label, "More about On the Bag (Optional)")
+        XCTAssertEqual(element("info-bean-entry-picks-footer", in: app).label, "More about On the Bag")
     }
 
     /// The confirm screen (a barcode Open Food Facts knows): the three groups have one-line headers, and the icons of
@@ -208,5 +208,121 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let icon = icons.element(boundBy: index)
             XCTAssertLessThanOrEqual(icon.frame.maxX, app.windows.firstMatch.frame.maxX, "\(icon.identifier) is off the screen")
         }
+    }
+
+    // MARK: - No icon alone in a row (M2-T116)
+
+    /// The icons that sit beside their own control, in the control's row (owner decision 2026-12-03: "no icon alone in a
+    /// row"; a header carries every other icon).
+    private static let besideItsControl: Set<String> = ["info-settings-consent", "info-rating-use-last-footer"]
+
+    /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's
+    /// header button, inside the reference card's heading (the card's top 60 points), or is one of the two that sit
+    /// beside their switch. Returns the identifiers it checked.
+    @MainActor
+    private func assertVisibleIconsAreInHeaders(_ app: XCUIApplication) -> Set<String> {
+        let window = app.windows.firstMatch.frame
+        var frames: [CGRect] = []
+        for plate in app.descendants(matching: .any).matching(identifier: "header-frame").allElementsBoundByIndex where plate.exists {
+            frames.append(plate.frame)
+        }
+        for button in app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '-header'")).allElementsBoundByIndex where button.exists {
+            frames.append(button.frame)
+        }
+        for card in app.descendants(matching: .any).matching(identifier: "reference-card").allElementsBoundByIndex where card.exists {
+            frames.append(CGRect(x: card.frame.minX, y: card.frame.minY, width: card.frame.width, height: min(60, card.frame.height)))
+        }
+        var checked: Set<String> = []
+        let icons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'info-' OR identifier == 'shelf-entry-locked-reason'"))
+        for icon in icons.allElementsBoundByIndex where icon.exists && icon.frame.intersects(window) && !icon.identifier.hasSuffix("-close") {
+            checked.insert(icon.identifier)
+            if Self.besideItsControl.contains(icon.identifier) {
+                continue
+            }
+            let inside = frames.contains { $0.insetBy(dx: -2, dy: -2).contains(icon.frame) }
+            XCTAssertTrue(inside, "\(icon.identifier) lies in no header (alone in a row?): \(icon.frame), headers \(frames)")
+        }
+        return checked
+    }
+
+    /// Scrolls the screen from its top to its end and checks the icons at every step; returns every icon seen.
+    @MainActor
+    private func sweepIcons(_ app: XCUIApplication, steps: Int = 14) -> Set<String> {
+        UITestKit.scrollToTop(app, until: app.navigationBars.firstMatch)
+        var seen = assertVisibleIconsAreInHeaders(app)
+        for _ in 0..<steps {
+            if !UITestKit.swipeUpIfPossible(app) {
+                break
+            }
+            seen.formUnion(assertVisibleIconsAreInHeaders(app))
+        }
+        return seen
+    }
+
+    /// Settings: the account card has a small header that carries the icon of account deletion, and the other icons
+    /// are in their headers (or beside the consent switch).
+    @MainActor
+    func testNoInfoIconIsAloneInARowInSettings() throws {
+        let app = openSettings()
+        let seen = sweepIcons(app, steps: 20)
+        XCTAssertTrue(seen.contains("info-account-deletion-settings-footer"), "the account card's icon was not reached: \(seen)")
+        XCTAssertTrue(seen.contains("info-settings-consent"), "the consent icon was not reached: \(seen)")
+        XCTAssertTrue(app.staticTexts["Account"].exists || app.staticTexts["Konto"].exists, "the account card has its header")
+    }
+
+    /// The bag's screen with its brews: the bean card, the repeat-brew card, the characteristics, the averages and
+    /// the finished switch.
+    @MainActor
+    func testNoInfoIconIsAloneInARowOnTheBagScreen() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
+        XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
+        rows.element(boundBy: 0).tap()
+        XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
+        let seen = sweepIcons(app)
+        for required in ["info-shelf-entry-attributes-footer", "info-coffee-averages-footer"] {
+            XCTAssertTrue(seen.contains(required), "\(required) was not on the bag screen: \(seen)")
+        }
+    }
+
+    /// The describe screen and the confirm screen.
+    @MainActor
+    func testNoInfoIconIsAloneInARowOnTheAddBagScreens() throws {
+        let describeApp = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestBeanCreated"])
+        let describe = describeApp.buttons["scanner-pick-list"]
+        XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scanner did not appear")
+        describe.tap()
+        XCTAssertTrue(describeApp.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
+        let describeSeen = sweepIcons(describeApp)
+        XCTAssertTrue(describeSeen.contains("info-bean-entry-picks-footer"), "the picks icon was not reached: \(describeSeen)")
+        XCTAssertFalse(describeApp.staticTexts["On the Bag (Optional)"].exists, "the header has no (optional)")
+        describeApp.terminate()
+
+        let confirmApp = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(confirmApp.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+        _ = sweepIcons(confirmApp)
+    }
+
+    /// The recipe screens: the reference recipes of a method and one recipe, the headers carry the icons.
+    @MainActor
+    func testNoInfoIconIsAloneInARowOnTheReferenceRecipeScreens() throws {
+        let app = UITestKit.launch(screen: "recipes")
+        XCTAssertTrue(element("recipe-row", in: app).waitForExistence(timeout: 30), "the recipe list did not appear")
+        let list = sweepIcons(app)
+        XCTAssertTrue(list.contains("info-starting-points-footer"), "the reference recipes' icon was not reached: \(list)")
+        let group = element("starting-point-group", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(group, in: app, band: 0.15...0.8), "a method of the reference recipes is not in reach")
+        group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let row = element("starting-point-row", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the method did not open")
+        let methodSeen = assertVisibleIconsAreInHeaders(app)
+        XCTAssertTrue(methodSeen.contains("info-starting-points-footer"), "the method screen's icon: \(methodSeen)")
+        XCTAssertEqual(element("info-starting-points-footer", in: app).label, "More about Reference Recipes", "the section is named Reference Recipes")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(element("starting-point-dose", in: app).waitForExistence(timeout: 10), "the recipe did not open")
+        let recipeSeen = assertVisibleIconsAreInHeaders(app)
+        XCTAssertTrue(recipeSeen.contains("info-starting-point-footer"), "the recipe screen's icon: \(recipeSeen)")
     }
 }

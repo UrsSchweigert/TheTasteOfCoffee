@@ -138,6 +138,7 @@ enum L10n {
     static var shelfSectionExpanded: LocalizedStringKey { "shelf.section.expanded" }
     static var shelfSectionCollapsed: LocalizedStringKey { "shelf.section.collapsed" }
     static var shelfSectionHint: LocalizedStringKey { "shelf.section.hint" }
+    static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
     static var shelfEntryFinished: LocalizedStringKey { "shelf.entry.finished" }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
     static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
@@ -174,6 +175,7 @@ enum L10n {
     static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
     static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
     static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
+    static var shelfEntryScanDifferentHeader: LocalizedStringKey { "shelf.entry.scan_different.header" }
     static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
     static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
@@ -448,6 +450,7 @@ enum L10n {
     static var settingsTitle: LocalizedStringKey { "settings.title" }
     static var settingsLoadFailed: LocalizedStringKey { "settings.load_failed" }
     static var settingsPrivacyHeader: LocalizedStringKey { "settings.privacy.header" }
+    static var settingsAccountHeader: LocalizedStringKey { "settings.account.header" }
     static var settingsConsentToggle: LocalizedStringKey { "settings.consent.toggle" }
     static var settingsConsentHint: LocalizedStringKey { "settings.consent.hint" }
     static var settingsConsentFooter: LocalizedStringKey { "settings.consent.footer" }
@@ -584,7 +587,7 @@ enum L10n {
     static var recipeDetailBrewHint: LocalizedStringKey { "recipe_detail.brew.hint" }
     static var recipeDetailNotFound: LocalizedStringKey { "recipe_detail.not_found" }
 
-    // Starting points: reference recipes in the recipe list (M2-T47)
+    // Reference recipes (formerly "Starting points", M2-T116) in the recipe list (M2-T47)
     static var recipeListOwnHeader: LocalizedStringKey { "recipe_list.own.header" }
     static var startingPointsTitle: LocalizedStringKey { "starting_points.title" }
     static var startingPointsFooter: LocalizedStringKey { "starting_points.footer" }

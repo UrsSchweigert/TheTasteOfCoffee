@@ -235,6 +235,24 @@ export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHAR
   return problems;
 }
 
+/**
+ * Problems with the placement of info icons (M2-T116): an icon never sits alone in a row. `InfoRow` and `InfoNote`
+ * (an icon alone under a card) are gone; the icon goes in a header plate (`info:` of a header, `InfoSpec`) or beside
+ * its own control. `sources` are as for checkExplanations; the component file itself is not checked.
+ */
+export function checkNoLoneInfo(sources) {
+  const problems = [];
+  for (const { file, text } of sources) {
+    if (file.endsWith('Theme/InfoButton.swift')) continue;
+    text.split('\n').forEach((line, index) => {
+      if (/\bInfo(?:Row|Note)\b/.test(line) && !/^\s*\/\//.test(line)) {
+        problems.push(`${file}:${index + 1}: an info icon alone in a row; put it in a header plate (info: InfoSpec) or beside its control`);
+      }
+    });
+  }
+  return problems;
+}
+
 /** Problems with the keys used in code against the catalog. */
 export function checkKeys(codeKeys, catalogKeys) {
   const problems = [];
@@ -483,6 +501,7 @@ function main() {
     .map((file) => ({ file: relative(root, file), text: readFileSync(file, 'utf8') }));
   problems.push(...checkExplanations(catalog, readFileSync(KEYS_FILE, 'utf8'), sources));
   problems.push(...checkHeaders(catalog, readFileSync(KEYS_FILE, 'utf8'), sources));
+  problems.push(...checkNoLoneInfo(sources));
   if (problems.length > 0) {
     console.error('check-ios-strings: FAILED');
     for (const p of problems) console.error(`  - ${p}`);

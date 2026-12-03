@@ -38,6 +38,7 @@ import {
   checkCatalog,
   checkExplanations,
   checkHeaders,
+  checkNoLoneInfo,
   wrappedLines,
   CHARS_PER_LINE,
   HEADER_MAX_CHARS,
@@ -408,6 +409,16 @@ test('checkExplanations: more than two lines on the smallest phone goes through 
   for (const text of ['InfoNote(L10n.aFooter, identifier: "i")\nInfoButton(L10n.cNote, identifier: "j")', 'InfoRow(L10n.aFooter, identifier: "i")\nThemeFormHeader(title: L10n.x, info: InfoSpec(L10n.cNote, identifier: "j"))']) {
     assert.deepEqual(checkExplanations(catalog, l10n, [{ file: 'B.swift', text }]), []);
   }
+});
+
+test('an info icon alone in a row (InfoRow, InfoNote) is a problem; headers and controls carry the icon (M2-T116)', () => {
+  const bad = checkNoLoneInfo([{ file: 'ios/Cupmark/A.swift', text: 'Section {\n    InfoRow(L10n.aFooter, identifier: "i", section: L10n.h)\n}' }, { file: 'ios/Cupmark/B.swift', text: 'InfoNote(L10n.x, identifier: "j", section: L10n.h)' }]);
+  assert.equal(bad.length, 2, bad.join('\n'));
+  assert.match(bad[0], /A\.swift:2: an info icon alone in a row/);
+  assert.deepEqual(checkNoLoneInfo([
+    { file: 'ios/Cupmark/C.swift', text: 'ThemeFormHeader(title: L10n.x, info: InfoSpec(L10n.cNote, identifier: "j"))\n// InfoRow was removed' },
+    { file: 'ios/Cupmark/Theme/InfoButton.swift', text: 'struct InfoRow' },
+  ]), []);
 });
 
 test('wrappedLines counts lines on the smallest phone, by words, and the limits come from its width (M2-T114)', () => {

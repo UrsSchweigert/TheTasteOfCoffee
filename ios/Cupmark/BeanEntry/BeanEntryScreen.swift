@@ -123,7 +123,7 @@ struct BeanEntryScreen: View {
                 .surfaceRow()
             }
             // Open from the start (M2-T114): describing a bean is choosing its characteristics.
-            CollapsibleFormSection(title: L10n.beanEntryPicksHeader, identifier: "form-picks", startsOpen: true) {
+            CollapsibleFormSection(title: L10n.beanEntryPicksHeader, identifier: "form-picks", startsOpen: true, info: InfoSpec(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer")) {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
                     selection: $model.picks.origin,
@@ -165,7 +165,6 @@ struct BeanEntryScreen: View {
                 )
                 .accessibilityIdentifier("bean-entry-variety")
                 RoastLevelPicker(selection: $model.picks.roastLevel, vocabulary: vocabulary, language: language)
-                InfoRow(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer", section: L10n.beanEntryPicksHeader)
             }
             .disabled(!model.isEditable)
             // The taste reference for the picks so far, following each change (M2-T97).

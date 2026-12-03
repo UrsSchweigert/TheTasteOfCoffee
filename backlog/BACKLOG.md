@@ -2005,6 +2005,18 @@ Planning notes (planned 2026-11-25):
   - Export's header title is hidden from VoiceOver again (title only; the icon stays), and each info icon's VoiceOver label names its section ("More about <section>").
   - Mac: the local check and the SE run.
 
+### M2-T116 iOS: the info icon goes in the header plate (never alone in a row), "Reference Recipes", no "(optional)" on the describe header
+- status: needs-mac-verification (2026-12-03: built and run locally on the Mac, iOS 27.2: unit tests 1498 green, SmallPhoneLayoutUITests (11, on an iPhone SE 3rd generation clone), CoffeeAveragesUITests (1), StartingPointsUITests (1), BagScreenUITests (5) and BagCharacteristicsUITests (1) green; the owner still has to look at it on the iPhone 8, and the pull request needs ci-ok; the rest of the UI suite was not run)
+- owner: ios-engineer
+- depends: M2-T115
+- implements: owner feedback from an iPhone 8 class phone (750 x 1334, iOS 26.7.3, German), 2026-12-03.
+- acceptance:
+  - The info icon sits in the header plate, at the right end next to the bean glyph ("Bean ---- (i) glyph"); a card with no header plate gets a small header line of the same style that carries it (bean card, repeat-brew card, Settings account card, reference card, averages, reference recipes, choose-a-bean card). The `InfoRow` pattern is removed wherever a header can carry the icon; no icon sits alone in a row (an icon may sit beside its own switch in the switch's row). Every `InfoRow` and card-end icon of the app is audited.
+  - The describe screen's picks header has no "(optional)" in English and German.
+  - "Starting Points" / "Ausgangspunkte" is "Reference Recipes" / "Referenzrezepte" in every string the user sees (titles, headers, info texts, accessibility labels, section names passed to the icons); identifiers and key names stay. UI tests, `docs/04-specification.md` and `ios/README.md` follow. Header titles stay at most 24 characters.
+  - A script check fails for `InfoRow`/`InfoNote` in the app sources; `SmallPhoneLayoutUITests` checks on an iPhone SE class simulator that every info icon of Settings, the bag screen, the describe and confirm screens and the reference recipe screens lies inside a header frame (or is one of the three beside its switch).
+  - Mac: the local check, the touched UI classes, and the SE run.
+
 ### M2-T110 iOS: the add-bag screen, tidied (one swatch entry, one-line headers, sections collapsed, a wrong scan can be fixed)
 - status: done, except one bullet that moved to M2-T111 (2026-12-02: Opus review approved the rest; local Mac run on iOS 27.2: unit tests green, lighter UI suite 66 of 71 passed, the 5 failures are known-red tests of issue #275; follow-ups in issue #286)
 - owner: ios-engineer

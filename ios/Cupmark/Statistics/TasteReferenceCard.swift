@@ -45,6 +45,9 @@ struct TasteReferenceCard: View {
     /// False where the same screen has the editable roast swatches (M2-T110): the swatch chosen above is then not
     /// drawn again, read only, in the card. The tendencies below still follow the roast level.
     var showsRoastScale = true
+    /// False where the group's own header carries the info icon (the collapsible reference section, M2-T116); true
+    /// where the card has no header plate, so the icon sits in the card's heading line.
+    var showsInfo = true
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -66,13 +69,16 @@ struct TasteReferenceCard: View {
 
     // MARK: - The summary
 
-    /// The heading, what matched, and what the numbers are: one element for VoiceOver.
+    /// The heading, what matched, and what the numbers are: one element for VoiceOver. The info icon is the card's
+    /// own, over the heading line at the right end (M2-T116: it was alone in a row below the caption); it is not part
+    /// of the combined element, which would hide it. The group's header carries it instead when `showsInfo` is false.
     private var summary: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L10n.referenceLabel)
                 .font(.headline)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.trailing, showsInfo ? 44 : 0)
             if match.isStandardRobusta {
                 Text(L10n.referenceStandardRobusta)
                     .font(.subheadline.weight(.semibold))
@@ -95,7 +101,6 @@ struct TasteReferenceCard: View {
             Text(verbatim: caption)
                 .font(.footnote)
                 .secondaryText()
-            InfoRow(L10n.referenceNote, identifier: "info-reference-note", section: L10n.referenceLabel)
             Text(L10n.referenceLegend)
                 .font(.footnote)
                 .secondaryText()
@@ -104,6 +109,11 @@ struct TasteReferenceCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("reference-card")
+        .overlay(alignment: .topTrailing) {
+            if showsInfo {
+                InfoButton(L10n.referenceNote, identifier: "info-reference-note", section: L10n.referenceLabel)
+            }
+        }
     }
 
     /// Which group matched, by its level: it never names an origin or a process that did not match.
@@ -248,8 +258,8 @@ struct TasteReferenceSection: View {
     var body: some View {
         if let match = TasteReferenceSet.bundled.match(for: query) {
             if collapsible {
-                CollapsibleFormSection(title: L10n.referenceLabel, identifier: "form-reference") {
-                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet, showsRoastScale: false)
+                CollapsibleFormSection(title: L10n.referenceLabel, identifier: "form-reference", info: InfoSpec(L10n.referenceNote, identifier: "info-reference-note")) {
+                    TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet, showsRoastScale: false, showsInfo: false)
                 }
             } else {
                 Section {
