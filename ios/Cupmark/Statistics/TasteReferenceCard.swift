@@ -2,11 +2,10 @@ import SwiftUI
 
 // The taste reference card (M2-T92, ADR 0050): one component for two screens.
 //
-// - The bag screen (`showsRanges: false`): the ranges are drawn as bands on the user's own average
-//   bars (`CoffeeAverageRowView`), so the card holds the heading, the caption, the roast scale and the
-//   tendencies.
-// - The confirm screen (`showsRanges: true`): there are no own averages, so the card also lists one
-//   plain row per criterion with the same track and band (`AverageBar` without an own value).
+// `TasteReferenceSection` draws it on every screen with `showsRanges: true`: the card lists one plain row per
+// criterion with the track and band (`AverageBar` without an own value). On the bag screen it stands under
+// "Information" (M2-T130), and the same ranges are also bands on the user's own average bars
+// (`CoffeeAverageRowView`).
 //
 // The numbers are cupping scores graders gave (quality, never intensity) and are labelled so; the
 // tendencies are an estimate and sit apart under their own heading. Nothing here is a rating, a count
@@ -36,8 +35,7 @@ struct TasteReferenceCard: View {
     let match: TasteReferenceMatch
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// True on the confirm screen: list the ranges as rows. False on the bag screen, where the bars of
-    /// the user's averages carry them.
+    /// List the ranges as rows.
     var showsRanges = false
     /// True where the species can be changed on this screen (the confirm screen, the manual entry): the assumed
     /// arabica note then says how to replace it.
@@ -243,9 +241,9 @@ struct TasteReferenceCard: View {
 }
 
 /// The reference as a form section (M2-T97): the card with its range rows for the bean described by `query`, or the
-/// one-line note for a species with no reference, or nothing. For the screens that show or edit a bean's attributes
-/// and have no averages of their own: the confirm screen, the manual bean entry (not collapsible, M2-T125), the bean
-/// detail and the add-bag screen. The query is read on every redraw, so it follows each pick.
+/// one-line note for a species with no reference, or nothing. For the screens that show or edit a bean's attributes:
+/// the confirm screen, the manual bean entry (not collapsible, M2-T125), the bean detail, the add-bag screen and
+/// the stored bag's screen (not collapsible, M2-T130). The query is read on every redraw, so it follows each pick.
 struct TasteReferenceSection: View {
     let query: TasteReferenceQuery
     let vocabulary: VocabularyStore

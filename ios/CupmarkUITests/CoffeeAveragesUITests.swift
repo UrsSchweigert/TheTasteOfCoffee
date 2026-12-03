@@ -119,6 +119,7 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertFalse(element("coffee-averages-empty", in: app).exists, "no empty state beside the values")
 
         checkReferenceCard(app)
+        checkReferenceBand(app)
 
         // The rows, read by scrolling down through the list (it is lazy): each is one element
         // with the criterion as its label and "x of 10" as its value.
@@ -136,7 +137,7 @@ final class CoffeeAveragesUITests: XCTestCase {
                 // Sweetness has no reference (ADR 0050): its row has no band.
                 if row.exists, row.label == "Sweetness" {
                     sweetnessSeen = true
-                    XCTAssertFalse(element("reference-band-sweetness", in: app).exists, "sweetness has no reference band")
+                    XCTAssertFalse(element("coffee-average-band-sweetness", in: app).exists, "sweetness has no reference band")
                 }
             }
             idleSwipes = seen.count == before ? idleSwipes + 1 : 0
@@ -163,8 +164,10 @@ final class CoffeeAveragesUITests: XCTestCase {
     /// card names the species and process group and not an origin. Read by identifier, not by order.
     @MainActor
     private func checkReferenceCard(_ app: XCUIApplication) {
+        // Under "Information" since M2-T130, above the averages.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-entry-brew"])
         let card = element("reference-card", in: app)
-        XCTAssertTrue(scrollToMiddle(card, in: app), "the reference card is at the top of the averages section")
+        XCTAssertTrue(scrollToMiddle(card, in: app), "the reference card is under Information")
         XCTAssertTrue(card.label.contains("Reference"), "the card is headed Reference: \(card.label)")
         XCTAssertTrue(card.label.contains("any origin"), "the caption says no origin matched: \(card.label)")
         // The note is behind the card's info icon, in the heading line (M2-T116).
@@ -181,10 +184,14 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertTrue(element("reference-tendency-bitterness", in: app).exists, "the bitterness tendency is shown")
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
 
-        // The band of a criterion with a range: its own element, read as "reference range x to y".
+    }
+
+    /// The band of a criterion with a range on the user's own bar: its own element, read as "reference range x to y".
+    @MainActor
+    private func checkReferenceBand(_ app: XCUIApplication) {
         let aroma = rowElement(labelled: "Aroma", in: app)
-        XCTAssertTrue(scrollToMiddle(aroma, in: app), "the aroma row is on the screen")
-        let band = element("reference-band-aroma", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(aroma, in: app, band: 0.15...0.8, attempts: 25), "the aroma row is on the screen")
+        let band = element("coffee-average-band-aroma", in: app)
         XCTAssertTrue(band.exists, "the aroma row has a reference band")
         XCTAssertTrue((band.value as? String ?? "").hasPrefix("reference range "), "the band is read as a range: \(String(describing: band.value))")
     }
@@ -205,6 +212,7 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertFalse(element("coffee-averages-count", in: app).exists, "no count without rated brews")
         XCTAssertFalse(element("coffee-average-row", in: app).exists, "no rows, and no zeros, without rated brews")
         // M2-T97: a bag without a species gets the arabica reference, and the card says it is assumed.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-entry-brew"])
         let card = element("reference-card", in: app)
         XCTAssertTrue(scrollToMiddle(card, in: app), "a bag without a species shows the assumed arabica card")
         XCTAssertTrue(card.label.contains("Assumed arabica"), "the card says the species is assumed: \(card.label)")
