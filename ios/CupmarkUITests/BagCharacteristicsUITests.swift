@@ -102,7 +102,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         // Brews lock the bean change and the removal only; the reason says the characteristics stay editable.
         // The reason sits behind the info icon (M2-T109): a 44-point icon with a label, a hint and an overlay.
         let icon = element("shelf-entry-locked-reason", in: app)
-        XCTAssertEqual(icon.label, "More about Bean", "the label names its section (M2-T115)")
+        XCTAssertEqual(icon.label, "More about Bag Actions", "the label names what it explains (M2-T115)")
         XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01)
         icon.tap()
@@ -120,9 +120,8 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [closedOutside], timeout: 10), .completed, "a tap outside did not close the overlay")
         XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is locked")
 
-        // The characteristics below the bean picker start closed (M2-T110); the roast swatches show the bean's level.
-        XCTAssertFalse(element("roast-swatch-row", in: app).exists, "the characteristics start closed")
-        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics open")
+        // The characteristics are open (M2-T118); the roast swatches show the bean's level.
+        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")
         let row = element("roast-swatch-row", in: app)
         let picker = element("shelf-entry-change-bean", in: app)
         if row.exists, picker.exists {

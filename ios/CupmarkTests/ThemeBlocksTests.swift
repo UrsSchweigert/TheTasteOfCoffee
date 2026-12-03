@@ -161,8 +161,7 @@ final class ThemeBlocksTests: XCTestCase {
     /// The summary card and the chips build at every size, with and without a roast date or averages.
     func testTheSummaryCardAndTheChipsBuild() {
         let empty = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
-        _ = CoffeeSummaryRow(averages: empty, product: nil, daysSinceRoast: 12) {}
-        _ = CoffeeSummaryRow(averages: empty, product: nil, daysSinceRoast: nil) {}
+        _ = CoffeeSummaryRow(averages: empty, product: nil) {}
         _ = ThemeChipButton(isSelected: true, action: {}) { Text(L10n.statisticsMethodAll) }
         _ = ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing)
         _ = ThemeBeanFormHeader(title: L10n.brewAmountsHeader)
@@ -178,8 +177,11 @@ final class ThemeBlocksTests: XCTestCase {
         let expected: [String: [String]] = [
             "Shelf/ShelfEntryEditorScreen.swift": [
                 "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean", "shelf-entry-change-bean",
-                "shelf-entry-delete", "shelf-entry-save", "shelf-entry-cancel", "shelf-entry-error", "shelf-entry-locked-reason"
+                "shelf-entry-delete", "shelf-entry-save", "shelf-entry-cancel", "shelf-entry-error", "shelf-entry-locked-reason",
+                "shelf-entry-finished", "shelf-entry-repeat-last"
             ],
+            // M2-T118: the facts of a bag, with the days since roast.
+            "Shelf/ShelfEntryInformationSection.swift": ["shelf-entry-days-since-roast", "info-shelf-entry-finished-footer"],
             // M2-T101: the dates and the bag size and price band moved here, shared with the one confirm screen.
             "Shelf/ShelfEntryBagFields.swift": [
                 "shelf-entry-purchase-date", "shelf-entry-roast-known", "shelf-entry-roast-date", "shelf-entry-bag-size", "shelf-entry-price-band"
@@ -187,7 +189,7 @@ final class ThemeBlocksTests: XCTestCase {
             "Statistics/CoffeeAveragesSection.swift": [
                 "coffee-summary", "coffee-summary-product", "coffee-averages-empty", "coffee-averages-count",
                 "coffee-averages-method-picker", "coffee-averages-method-all", "coffee-averages-method-option",
-                "coffee-average-row", "shelf-entry-days-since-roast"
+                "coffee-average-row"
             ],
             "Brew/BrewFormScreen.swift": [
                 "brew-save", "brew-save-pill", "brew-cancel", "brew-bean", "brew-days-since-roast", "brew-method", "brew-ratio",

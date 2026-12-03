@@ -157,65 +157,37 @@ private extension View {
     }
 }
 
-/// The card summary at the very top of a stored coffee's screen (M2-T48, a card with the days since
-/// roast since M2-T56b): the days since roast as a large number when the bag has a roast date, then
-/// "Overall 7.4, rated brews 3". The overall line is shown only with a rated brew that scores `overall` (no zeros, no empty
-/// state: the section below has that). A tap calls `onSelect`, which scrolls to the
-/// dimension section. At least 44 points; VoiceOver reads the label "Your ratings of this
+/// The score at the top of a stored bag's screen, under its name (M2-T48; in the name's card since M2-T118): "Overall
+/// 7.4, rated brews 3" and, with more than one bag of the bean, the product line. The overall line is shown only with a
+/// rated brew that scores `overall` (no zeros, no empty state: the section below has that). A tap calls `onSelect`,
+/// which scrolls to the dimension section. At least 44 points; VoiceOver reads the label "Your ratings of this
 /// coffee", the text as the value and the hint says where the tap goes.
 struct CoffeeSummaryRow: View {
     let averages: CoffeeAverages
     /// The mean over all the user's bags of this bean (M2-T49), nil with one bag of it or no
     /// rated brew: the line is then not shown.
     var product: OverallAverage?
-    /// The days since the bag was roasted, nil without a roast date (M2-T56b).
-    var daysSinceRoast: Int?
     let onSelect: () -> Void
     @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if averages.summaryOverall != nil || product != nil || daysSinceRoast != nil {
-            Section {
-                if let daysSinceRoast {
-                    daysRow(daysSinceRoast)
-                }
+        if averages.summaryOverall != nil || product != nil {
+            VStack(alignment: .leading, spacing: 2) {
                 if let mean = averages.summaryOverall {
                     bagButton(mean: mean)
                 }
                 // The product line under the bag summary (M2-T49), the wording of the shelf list.
                 if let product {
                     Text(verbatim: ShelfAverageLines.productText(product, locale: locale))
-                        .font(.subheadline)
+                        .font(.footnote)
                         .monospacedDigit()
                         .secondaryText()
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("coffee-summary-product")
                 }
             }
-            .surfaceRow()
         }
-    }
-
-    /// The days since roast as a large rounded number with its label, side by side, or stacked at
-    /// the accessibility sizes. One element for VoiceOver: "Days since roast, 12".
-    private func daysRow(_ days: Int) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        return layout {
-            Text(days, format: .number)
-                .font(Theme.titleFont(.largeTitle))
-                .monospacedDigit()
-                .accentText()
-            Text(L10n.shelfDaysSinceRoast)
-                .font(.headline)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("shelf-entry-days-since-roast")
     }
 
     private func bagButton(mean: Double) -> some View {
@@ -229,15 +201,18 @@ struct CoffeeSummaryRow: View {
                     .font(.headline)
                     .monospacedDigit()
                     .accentText()
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.down")
                     .font(.footnote)
                     .secondaryText()
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .minimumTapTarget()
         }
+        // Its own tap: the name above it in the same row is not a button.
+        .buttonStyle(.borderless)
         .accessibilityLabel(Text(L10n.coffeeSummaryLabel))
         .accessibilityValue(Text(verbatim: text))
         .accessibilityHint(Text(L10n.coffeeSummaryHint))

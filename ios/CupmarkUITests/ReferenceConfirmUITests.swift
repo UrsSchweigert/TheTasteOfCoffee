@@ -83,7 +83,6 @@ final class ReferenceConfirmUITests: XCTestCase {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
 
-        XCTAssertTrue(UITestKit.expandFormSection("form-picks", in: app), "the picks open")
         XCTAssertTrue(UITestKit.expandFormSection("form-reference", in: app), "the reference opens")
         let row = element("roast-swatch-row", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app), "the roast swatch row is on the screen")

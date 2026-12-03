@@ -3,12 +3,15 @@ import SwiftUI
 
 /// Adds a bag to the shelf, or shows and edits one (M2-T18, docs/04 F1 step 5).
 ///
+/// - The order (M2-T118): the name (the largest text) with the score; for a stored bag one row of action buttons
+///   (brew, repeat the last brew, finished, another bean, remove) and then the groups, of which "Information" and the
+///   characteristics (the bean's description) start open. While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing is typed.
 /// - A stored entry also offers another bean and removal. Both are disabled while brews on
-///   the device reference the entry, with the reason below them (D14, ADR 0012).
+///   the device reference the entry, with the reason behind the row's info icon (D14, ADR 0012).
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
-///   ADR 0052) come below the bean picker and stay editable while brews exist.
+///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
 ///   them in the outbox, so they work offline.
 struct ShelfEntryEditorScreen: View {
@@ -24,6 +27,10 @@ struct ShelfEntryEditorScreen: View {
     private let isEmbedded: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
+    /// The list of other beans is pushed ("Different Bean").
+    @State private var isChoosingBean = false
+    /// The brew photos of this bag (M2-T118); nil while adding.
+    @State private var photos: BagPhotosModel?
     /// The brew form of this entry, while open (M2-T19).
     @State private var brewing: BrewRoute?
     /// "Repeat Last Brew" and the recipes of a stored entry (M2-T27); nil while adding.
@@ -50,6 +57,7 @@ struct ShelfEntryEditorScreen: View {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
+            _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
         }
         self.vocabulary = vocabulary
         self.language = language
@@ -66,83 +74,27 @@ struct ShelfEntryEditorScreen: View {
 
     private func form(scrollTo proxy: ScrollViewProxy) -> some View {
         Form {
-            // The very top of a stored entry, a card (M2-T56b): the days since roast and "Overall
-            // 7.4, rated brews 3" (M2-T48); a tap scrolls to the dimension section below.
-            if brewRoute != nil {
-                CoffeeSummaryRow(averages: model.averages, product: model.productAverage, daysSinceRoast: model.daysSinceRoast) {
-                    // The group starts closed: open it, then scroll once its rows are there.
-                    averagesGroup.expand()
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(150))
-                        withAnimation {
-                            proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+            // The very top: the name, the largest text, with the score under it (M2-T118). A tap on the score scrolls
+            // to the dimension section below.
+            Section {
+                BagTitleView(summary: model.bean, vocabulary: vocabulary, language: language, identifier: "shelf-entry-bean") {
+                    if brewRoute != nil {
+                        CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
+                            // The group starts closed: open it, then scroll once its rows are there.
+                            averagesGroup.expand()
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(150))
+                                withAnimation {
+                                    proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                                }
+                            }
                         }
                     }
                 }
             }
+            .surfaceRow()
             if let route = brewRoute {
-                // "Brew" is the amber pill of the title screen with its brew picture (M2-T79c); the
-                // list of brews is a card row under it.
-                Section {
-                    Button {
-                        brewing = route
-                    } label: {
-                        ThemePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.brewStart)
-                    }
-                    .buttonStyle(.titlePill(.amber))
-                    .accessibilityIdentifier("shelf-entry-brew")
-                }
-                .themePillRow()
-                Section {
-                    // The brews of this bag, to rate one later (M2-T20).
-                    // A value link, resolved at the stack root (M2-T40).
-                    NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
-                        Label {
-                            Text(L10n.brewListTitle)
-                                .foregroundStyle(Theme.textPrimary)
-                        } icon: {
-                            // Explicit, not the inherited tint (M2-T81): the icon is an accent value on the card.
-                            ThemeGlyph(Theme.Art.iconList)
-                                .foregroundStyle(Theme.accent)
-                                .accessibilityHidden(true)
-                        }
-                        .minimumTapTarget()
-                    }
-                    .accessibilityIdentifier("shelf-entry-brews")
-                }
-                .surfaceRow()
-                // One tap from a repeat of the last brew or a recipe (M2-T27).
-                if let repeats {
-                    BrewStartSection(model: repeats, vocabulary: vocabulary, language: language) { start in
-                        brewing = start
-                    }
-                }
-            }
-            // The bean and its characteristics first, then what is known about it: the reference and the
-            // averages come below the bean (M2-T101, the layout half of M2-T96).
-            beanSection
-            // The bag's own characteristics, below the bean picker, editable with brews or without
-            // (M2-T104, ADR 0052); the reference below follows them.
-            if model.canEditAttributes {
-                ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language)
-            }
-            // The user's own averages for this bag (M2-T44).
-            if brewRoute != nil {
-                // The rows carry the bean's community numbers when the server gave them (M4-T23).
-                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup, community: community.state)
-            } else if model.hasBean {
-                // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
-                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
-            }
-            if model.canSetFinished {
-                finishedSection
-            }
-            // A stored bag shows the days since the roast in the card at the top (M2-T56b).
-            ShelfEntryDatesSection(model: model, showsDaysSinceRoast: brewRoute == nil)
-            ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
-            // The order on the shelf (M2-T78): a current bag with another current bag to move past.
-            if brewRoute != nil, model.shelfPlace.isOffered {
-                orderSection
+                actionsSection(route)
             }
             if let issue = model.issue {
                 Section {
@@ -169,7 +121,43 @@ struct ShelfEntryEditorScreen: View {
                 }
                 .surfaceRow()
             }
+            if let route = brewRoute {
+                // What is known about the bag, then the bean's description: both open (M2-T118).
+                ShelfEntryInformationSection(model: model, vocabulary: vocabulary, language: language) {
+                    brewsLink(route)
+                }
+            }
+            // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
+            if model.canEditAttributes {
+                ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: brewRoute != nil)
+            }
+            if brewRoute != nil {
+                // The recipes, one tap from a brew once open (M2-T27).
+                if let repeats {
+                    BrewStartSection(model: repeats, vocabulary: vocabulary, language: language) { start in
+                        brewing = start
+                    }
+                }
+                // The user's own averages for this bag (M2-T44), with the reference. The rows carry the bean's
+                // community numbers when the server gave them (M4-T23).
+                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, unavailableSpecies: model.tasteReferenceUnavailableSpecies, expansion: $averagesGroup, community: community.state)
+                if let photos {
+                    BagPhotosSection(model: photos)
+                }
+            } else if model.hasBean {
+                // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
+                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
+            }
+            ShelfEntryDatesSection(model: model, showsDaysSinceRoast: brewRoute == nil)
+            ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
+            // The order on the shelf (M2-T78): a current bag with another current bag to move past.
+            if brewRoute != nil, model.shelfPlace.isOffered {
+                orderSection
+            }
         }
+        // The text inside the sections is smaller than their titles and the name (M2-T118).
+        .font(BagTypeScale.text)
+        .listSectionSpacing(.compact)
         .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -204,6 +192,9 @@ struct ShelfEntryEditorScreen: View {
                 Text(L10n.shelfEntryDelete)
             }
         }
+        .navigationDestination(isPresented: $isChoosingBean) {
+            ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language, onChooseDifferentBean: onChooseDifferentBean)
+        }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
             BrewSheet(store: model.store, route: route, vocabulary: vocabulary, language: language)
@@ -211,6 +202,13 @@ struct ShelfEntryEditorScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull or the engine may have added a brew or set a flag meanwhile.
             model.refresh()
+            repeats?.reload()
+            photos?.reload()
+        }
+        .onAppear {
+            // The action row and the photos group are there before their own group is opened.
+            repeats?.reload()
+            photos?.reload()
         }
         // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
         // hidden while offline or on a failed read. Again when the entitlement changes (a purchase).
@@ -238,58 +236,99 @@ struct ShelfEntryEditorScreen: View {
 
     // MARK: - Sections
 
-    private var beanSection: some View {
+    /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
+    /// has brews, the bean change and the removal are off and the reason is behind the icon at the row's end.
+    /// "Finished" writes at once, not with "Save" (M2-T68; the explanation is in the "Status" row of Information).
+    private func actionsSection(_ route: BrewRoute) -> some View {
         Section {
-            // The bean first: it stays open, because it says what was found (a wrong scan is seen here, M2-T110).
-            BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
-                .accessibilityIdentifier("shelf-entry-bean")
-            // The two ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110). A bag with
-            // brews keeps the rule of D14: both are off and the reason is below.
-            if !model.isAdding {
-                NavigationLink {
-                    ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language, onChooseDifferentBean: onChooseDifferentBean)
-                } label: {
-                    Text(L10n.shelfEntryChangeBean)
-                        .minimumTapTarget()
+            RowWithInfo(
+                model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason") : nil,
+                subject: L10n.shelfEntryActionsSubject
+            ) {
+                BagActionRow {
+                    Button {
+                        brewing = route
+                    } label: {
+                        BagActionTile(icon: .art(Theme.Art.iconAddBrew), title: L10n.shelfEntryActionBrew, isPrimary: true)
+                            .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(L10n.brewStart))
+                    .accessibilityIdentifier("shelf-entry-brew")
+                    // One tap from a repeat of the last brew (M2-T27); only with one.
+                    if let repeats, repeats.lastBrew != nil {
+                        Button {
+                            brewing = repeats.route(.lastBrew)
+                        } label: {
+                            BagActionTile(icon: .art(Theme.Art.iconReset), title: L10n.shelfEntryActionRepeat)
+                                .minimumTapTarget()
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text(L10n.brewRepeatLast))
+                        .accessibilityHint(Text(L10n.brewRepeatHint))
+                        .accessibilityIdentifier("shelf-entry-repeat-last")
+                    }
+                    if model.canSetFinished {
+                        Button {
+                            model.setFinished(!model.isFinished)
+                        } label: {
+                            BagActionTile(icon: .system(model.isFinished ? "checkmark.circle.fill" : "circle"), title: L10n.shelfEntryFinished, isSelected: model.isFinished)
+                                .minimumTapTarget()
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text(L10n.shelfEntryFinished))
+                        .accessibilityValue(Text(model.isFinished ? L10n.shelfEntryFinishedOn : L10n.shelfEntryFinishedOff))
+                        .accessibilityAddTraits(.isToggle)
+                        .accessibilityIdentifier("shelf-entry-finished")
+                    }
+                    // The two ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110).
+                    Button {
+                        isChoosingBean = true
+                    } label: {
+                        BagActionTile(icon: .art(Theme.Art.iconBeanAmber), title: L10n.shelfEntryActionChangeBean, captionLines: 2)
+                            .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canChangeBean)
+                    .accessibilityLabel(Text(L10n.shelfEntryChangeBean))
+                    .accessibilityIdentifier("shelf-entry-change-bean")
+                    Button(role: .destructive) {
+                        confirmingDelete = true
+                    } label: {
+                        BagActionTile(icon: .art(Theme.Art.iconTrash), title: L10n.shelfEntryActionRemove, isDestructive: true)
+                            .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!model.canDelete)
+                    .accessibilityLabel(Text(L10n.shelfEntryDelete))
+                    .accessibilityIdentifier("shelf-entry-delete")
                 }
-                .disabled(!model.canChangeBean)
-                .accessibilityIdentifier("shelf-entry-change-bean")
-                Button(role: .destructive) {
-                    confirmingDelete = true
-                } label: {
-                    Text(L10n.shelfEntryDelete)
-                        .minimumTapTarget()
-                }
-                .disabled(!model.canDelete)
-                .accessibilityIdentifier("shelf-entry-delete")
             }
-        } header: {
-            // Why the two actions are off: the info icon holds the text, in the header plate next to the bean glyph
-            // (M2-T109; M2-T116: it sat alone in a row at the end of the card).
-            ThemeBeanFormHeader(
-                title: L10n.shelfEntryBeanHeader,
-                singleLine: true,
-                info: !model.isAdding && model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason") : nil
-            )
+            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
         }
         .surfaceRow()
     }
 
-    /// The switch "Finished" (M2-T68): a stored bag only. It writes at once, not with "Save"
-    /// (the footer says what it does), and has a 44 pt row like every switch of the form.
-    private var finishedSection: some View {
-        Section {
-            Toggle(isOn: isFinished) {
-                Text(L10n.shelfEntryFinished)
+    /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack
+    /// root (M2-T40).
+    private func brewsLink(_ route: BrewRoute) -> some View {
+        NavigationLink(value: BrewListRoute(shelfEntryLocalID: route.shelfEntryLocalID)) {
+            LabeledContent {
+                Text(model.brewCount, format: .number)
+            } label: {
+                Label {
+                    Text(L10n.brewListTitle)
+                        .foregroundStyle(Theme.textPrimary)
+                } icon: {
+                    // Explicit, not the inherited tint (M2-T81): the icon is an accent value on the card.
+                    ThemeGlyph(Theme.Art.iconList)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
             }
-            .tint(Theme.accent)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("shelf-entry-finished")
-        } header: {
-            // A small header line carries the icon (M2-T116: it was alone in a row below the switch).
-            ThemeBeanFormHeader(title: L10n.shelfEntryFinishedHeader, info: InfoSpec(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer"))
+            .minimumTapTarget()
         }
-        .surfaceRow()
+        .accessibilityIdentifier("shelf-entry-brews")
     }
 
     /// "Move up" and "Move down" (M2-T78, ADR 0041): the reliable way to change the order of the
@@ -330,13 +369,6 @@ struct ShelfEntryEditorScreen: View {
             return nil
         }
         return BrewRoute(shelfEntryLocalID: localID)
-    }
-
-    private var isFinished: Binding<Bool> {
-        Binding(
-            get: { model.isFinished },
-            set: { isOn in model.setFinished(isOn) }
-        )
     }
 
     private func save() {

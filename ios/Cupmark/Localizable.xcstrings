@@ -10171,6 +10171,204 @@
         }
       }
     },
+    "shelf.entry.information_header" : {
+      "comment" : "Header of the open group with the facts of a bag on the bag screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informationen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Information"
+          }
+        }
+      }
+    },
+    "shelf.entry.photos_header" : {
+      "comment" : "Header of the group with the brew photos of one bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos of this Bag"
+          }
+        }
+      }
+    },
+    "shelf.entry.photos_empty" : {
+      "comment" : "Shown in the photo group of a bag without brew photos.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Fotos von dieser Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No brew photos of this bag yet."
+          }
+        }
+      }
+    },
+    "shelf.entry.status.in_use" : {
+      "comment" : "Value of the Status row of a bag that is not finished.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Gebrauch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In use"
+          }
+        }
+      }
+    },
+    "shelf.entry.finished.on" : {
+      "comment" : "VoiceOver value of the Finished button while the bag is finished.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "shelf.entry.finished.off" : {
+      "comment" : "VoiceOver value of the Finished button while the bag is not finished.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "shelf.entry.actions.info_subject" : {
+      "comment" : "What the info icon beside the action buttons of a bag explains.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bag Actions"
+          }
+        }
+      }
+    },
+    "shelf.entry.action.brew" : {
+      "comment" : "Short caption of the button that logs a brew; part of its full name \"Log a Brew\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew"
+          }
+        }
+      }
+    },
+    "shelf.entry.action.repeat" : {
+      "comment" : "Short caption of the button that repeats the last brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederholen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat"
+          }
+        }
+      }
+    },
+    "shelf.entry.action.change_bean" : {
+      "comment" : "Short caption of the button that chooses a different bean.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Bohne"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Different Bean"
+          }
+        }
+      }
+    },
+    "shelf.entry.action.remove" : {
+      "comment" : "Short caption of the button that removes the bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
     "shelf.finished.header" : {
       "comment" : "Header of the group of finished bags in the shelf list.",
       "extractionState" : "manual",
@@ -10226,7 +10424,7 @@
       }
     },
     "shelf.entry.finished.header" : {
-      "comment" : "Header of the card with the Finished switch on the bag screen (carries the info icon).",
+      "comment" : "Name of the Status row of a bag (carries the info icon of the Finished button).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
