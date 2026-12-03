@@ -298,13 +298,17 @@ struct ThemeFormHeader: View {
     let title: LocalizedStringKey
     /// An explanation behind an icon at the header's trailing end (M2-T114).
     var info: InfoSpec?
+    /// A second explanation icon beside the first (the inferred numbers of a reference recipe, M2-T116).
+    var extraInfo: InfoSpec?
 
     var body: some View {
         ThemeSectionHeader(title: title) {
             HeaderInfoButton(spec: info, section: title)
+            HeaderInfoButton(spec: extraInfo, section: title)
         }
             .textCase(nil)
             .padding(.vertical, 4)
+            .headerFrame()
     }
 }
 
@@ -440,6 +444,8 @@ struct ThemeBeanFormHeader: View {
 
     var body: some View {
         ThemeSectionHeader(title: title, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
+            // The icon is in the header plate, next to the glyph at its right end: "Bean ---- (i) glyph" (M2-T116).
+            HeaderInfoButton(spec: info, section: title)
             let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
             Image(decorative: icon)
                 .resizable()
@@ -451,10 +457,10 @@ struct ThemeBeanFormHeader: View {
                 .padding(ThemeBlockMetrics.headerGlyphPadding)
                 .background(Theme.espresso, in: Circle())
                 .accessibilityHidden(true)
-            HeaderInfoButton(spec: info, section: title)
         }
         .textCase(nil)
         .padding(.vertical, 4)
+        .headerFrame()
     }
 }
 

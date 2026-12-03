@@ -40,8 +40,16 @@ struct CoffeeAveragesSection: View {
         summarySection
     }
 
+    /// The explanation in the header plate: one brew is not an average, several are (M2-T116: it was the last row).
+    private var averagesInfo: InfoSpec? {
+        if averages.isEmpty {
+            return nil
+        }
+        return InfoSpec(shown.ratedBrews == 1 ? L10n.coffeeAveragesFooterSingle : L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer")
+    }
+
     private var summarySection: some View {
-        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion) {
+        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion, info: averagesInfo) {
             if let reference {
                 // Without rated brews there are no bars to carry the bands: the card lists the ranges itself (M2-T97).
                 // No roast scale: the editable swatches are in the characteristics of the same screen (M2-T110).
@@ -75,11 +83,6 @@ struct CoffeeAveragesSection: View {
                     CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
                 communityLine
-                if !averages.isEmpty, shown.ratedBrews == 1 {
-                    InfoRow(L10n.coffeeAveragesFooterSingle, identifier: "info-coffee-averages-footer", section: L10n.coffeeAveragesHeader)
-                } else if !averages.isEmpty {
-                    InfoRow(L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer", section: L10n.coffeeAveragesHeader)
-                }
             }
         }
     }

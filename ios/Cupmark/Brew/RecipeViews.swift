@@ -36,7 +36,7 @@ struct BrewStartSection: View {
                     RecipeListScreen(model: model, vocabulary: vocabulary, language: language)
                 } label: {
                     if model.recipes.isEmpty {
-                        // Nothing of the user's own to count: the list is the starting points.
+                        // Nothing of the user's own to count: the list is the reference recipes.
                         Text(L10n.startingPointsTitle)
                             .minimumTapTarget()
                     } else {
@@ -53,12 +53,12 @@ struct BrewStartSection: View {
                 Text(L10n.recipeDeleteFailed)
                     .secondaryText()
             }
-            if model.lastBrew != nil || !model.recipes.isEmpty {
-                InfoRow(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer", section: L10n.brewRepeatHeader)
-            }
         } header: {
-            Text(L10n.brewRepeatHeader)
-                .sectionNotePlate()
+            // The icon is in the header plate (M2-T116: it sat alone at the end of the card).
+            ThemeFormHeader(
+                title: L10n.brewRepeatHeader,
+                info: model.lastBrew != nil || !model.recipes.isEmpty ? InfoSpec(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer") : nil
+            )
         } footer: {
             if model.lastBrew == nil && model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
@@ -78,7 +78,7 @@ struct BrewStartSection: View {
 }
 
 /// Every recipe, newest first (M2-T27). A tap opens a new brew of the shelf entry from it;
-/// swiping removes it. Below them are the starting points (M2-T47): reference recipes by
+/// swiping removes it. Below them are the reference recipes (M2-T47): reference recipes by
 /// method, which can be copied into the user's own recipes.
 struct RecipeListScreen: View {
     let model: BrewStartModel

@@ -20,9 +20,8 @@ struct LabelPhotoSection: View {
 
     var body: some View {
         if availability != .unavailable {
-            CollapsibleFormSection(title: L10n.labelPhotoHeader, identifier: "form-label-photo") {
+            CollapsibleFormSection(title: L10n.labelPhotoHeader, identifier: "form-label-photo", info: InfoSpec(L10n.labelPhotoFooter, identifier: "info-label-photo-footer")) {
                 content
-                InfoRow(L10n.labelPhotoFooter, identifier: "info-label-photo-footer", section: L10n.labelPhotoHeader)
             }
             .fullScreenCover(isPresented: $isCapturing) {
                 LabelPhotoCamera(

@@ -33,6 +33,9 @@ struct CollapsibleSectionHeader: View {
     let isExpanded: Bool
     /// An art icon shown before the chevron, or nil.
     var icon: String?
+    /// An explanation icon in the header plate, before the chevron (M2-T116). It is not inside the header's button
+    /// (a button in a button does not take its own tap in a list row): it is drawn over a gap the button leaves.
+    var info: InfoSpec?
     let identifier: String
     let action: () -> Void
 
@@ -46,6 +49,13 @@ struct CollapsibleSectionHeader: View {
                             .scaledToFit()
                             .frame(width: 28, height: 28)
                             .allowsHitTesting(false)
+                    }
+                    if info != nil {
+                        // The gap for the info icon, which is placed on it by `overlayPreferenceValue` below.
+                        Color.clear
+                            .frame(width: 44, height: 44)
+                            .anchorPreference(key: InfoSlotKey.self, value: .bounds) { $0 }
+                            .accessibilityHidden(true)
                     }
                     Image(systemName: "chevron.down")
                         .font(.body.weight(.semibold))
@@ -61,5 +71,23 @@ struct CollapsibleSectionHeader: View {
         .accessibilityHint(Text(L10n.shelfSectionHint))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(identifier)
+        .overlayPreferenceValue(InfoSlotKey.self) { anchor in
+            GeometryReader { proxy in
+                if let anchor, let info {
+                    let slot = proxy[anchor]
+                    InfoButton(info.text, identifier: info.identifier, section: title)
+                        .frame(width: slot.width, height: slot.height)
+                        .position(x: slot.midX, y: slot.midY)
+                }
+            }
+        }
+    }
+}
+
+/// Where the info icon of a collapsible header goes (`CollapsibleSectionHeader`).
+private struct InfoSlotKey: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>?
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }

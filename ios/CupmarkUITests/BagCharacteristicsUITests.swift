@@ -72,6 +72,28 @@ final class BagCharacteristicsUITests: XCTestCase {
         return false
     }
 
+    /// The icon of a collapsible header (M2-T116) is drawn over a gap of the header's own button:
+    /// a tap on it opens the explanation and leaves the group alone, a tap on the title still toggles.
+    @MainActor
+    func testTheIconOfACollapsibleHeaderOpensItsTextWithoutTogglingTheGroup() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
+        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the group did not open")
+        let header = app.buttons["form-characteristics-header"]
+        let icon = element("info-shelf-entry-attributes-footer", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, attempts: 12), "the header's icon is not on screen")
+        icon.tap()
+        let text = element("info-shelf-entry-attributes-footer-text", in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "the explanation did not open")
+        app.buttons["info-shelf-entry-attributes-footer-close"].tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: text)
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close it")
+        XCTAssertEqual(header.value as? String, "Expanded", "the icon's tap must not toggle the group")
+        header.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        let collapsed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapsed"), object: header)
+        XCTAssertEqual(XCTWaiter().wait(for: [collapsed], timeout: 10), .completed, "a tap on the title no longer toggles")
+    }
+
     @MainActor
     func testTheRoastLevelOfABagWithBrewsChangesAndTheReferenceCardFollows() throws {
         let app = UITestKit.launch(screen: "shelf")

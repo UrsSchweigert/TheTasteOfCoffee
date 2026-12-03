@@ -11,7 +11,7 @@ import SwiftUI
 //
 // Decoding is defensive. A resource that is missing, is not JSON, is not a reference recipe
 // set of version 1, or was made for a newer vocabulary than this build bundles gives no
-// starting points (`ReferenceRecipeSet.load` logs one fixed message, which names no value, and
+// reference recipes (`ReferenceRecipeSet.load` logs one fixed message, which names no value, and
 // returns an empty set), and a recipe that breaks a rule of the bundled vocabulary (an unknown method, a
 // number outside its range or off its step, a field the method does not allow) is left out
 // on its own. The same rules as `scripts/reference-recipes.test.mjs` apply, from the
@@ -126,7 +126,7 @@ struct ReferenceRecipeSet: Equatable, Sendable {
         do {
             return try decode(try resource(in: bundle))
         } catch {
-            Logger(subsystem: "Cupmark", category: "ReferenceRecipes").error("The bundled reference recipes could not be used; no starting points are shown.")
+            Logger(subsystem: "Cupmark", category: "ReferenceRecipes").error("The bundled reference recipes could not be used; no reference recipes are shown.")
             return .empty
         }
     }

@@ -29,7 +29,7 @@ final class BrewStartModel {
 
     let shelfEntryLocalID: UUID
     let store: AccountStore
-    /// The reference recipes the recipe list offers as starting points (M2-T47, ADR 0034): the
+    /// The reference recipes the recipe list offers (M2-T47, ADR 0034): the
     /// bundled set, which is empty when the resource cannot be used.
     let startingPoints: ReferenceRecipeSet
     /// What "Repeat Last Brew" copies, nil while the device has no brew (or the entry is gone).
@@ -57,7 +57,7 @@ final class BrewStartModel {
     }
 
     /// Whether the recipe list has anything to show beyond what the entry's screen lists: more
-    /// recipes, or starting points (reference recipes). It decides if the screen links to it.
+    /// recipes, or reference recipes. It decides if the screen links to it.
     var offersRecipeList: Bool {
         hasMoreRecipes || !startingPoints.isEmpty
     }

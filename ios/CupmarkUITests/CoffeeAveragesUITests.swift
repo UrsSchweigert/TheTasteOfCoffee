@@ -167,7 +167,14 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertTrue(scrollToMiddle(card, in: app), "the reference card is at the top of the averages section")
         XCTAssertTrue(card.label.contains("Reference"), "the card is headed Reference: \(card.label)")
         XCTAssertTrue(card.label.contains("any origin"), "the caption says no origin matched: \(card.label)")
-        XCTAssertTrue(card.label.contains("Not ratings"), "the card says these are not ratings: \(card.label)")
+        // The note is behind the card's info icon, in the heading line (M2-T116).
+        let note = element("info-reference-note", in: app)
+        XCTAssertTrue(note.exists, "the card's info icon is in its heading line")
+        note.tap()
+        let noteText = element("info-reference-note-text", in: app)
+        XCTAssertTrue(noteText.waitForExistence(timeout: 5), "the note opens from the icon")
+        XCTAssertTrue(noteText.label.contains("Not ratings"), "the card says these are not ratings: \(noteText.label)")
+        element("info-reference-note-close", in: app).tap()
         // The roast swatches are set in the characteristics of the same screen and not drawn again here (M2-T110).
         XCTAssertFalse(element("reference-roast-scale", in: app).exists, "no read-only roast scale in the card")
         XCTAssertTrue(scrollToMiddle(element("reference-tendency-acidity", in: app), in: app), "the acidity tendency is shown")

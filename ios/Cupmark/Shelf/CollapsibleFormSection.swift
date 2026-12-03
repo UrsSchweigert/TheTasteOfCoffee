@@ -17,6 +17,8 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     /// An art icon shown before the chevron, or nil.
     var icon: String?
     var expansion: Binding<SectionCollapse>?
+    /// An explanation icon in the header plate (M2-T116).
+    var info: InfoSpec?
     let content: Content
     let footer: Footer
 
@@ -29,6 +31,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         icon: String? = nil,
         expansion: Binding<SectionCollapse>? = nil,
         startsOpen: Bool = false,
+        info: InfoSpec? = nil,
         @ViewBuilder content: () -> Content,
         @ViewBuilder footer: () -> Footer
     ) {
@@ -37,6 +40,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         self.identifier = identifier
         self.icon = icon
         self.expansion = expansion
+        self.info = info
         self.content = content()
         self.footer = footer()
     }
@@ -53,6 +57,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
                 titleStyle: .title3,
                 isExpanded: state.wrappedValue.isExpanded,
                 icon: icon,
+                info: info,
                 identifier: "\(identifier)-header"
             ) {
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
@@ -73,7 +78,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
 }
 
 extension CollapsibleFormSection where Footer == EmptyView {
-    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, startsOpen: startsOpen, content: content, footer: { EmptyView() })
+    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, startsOpen: Bool = false, info: InfoSpec? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, startsOpen: startsOpen, info: info, content: content, footer: { EmptyView() })
     }
 }

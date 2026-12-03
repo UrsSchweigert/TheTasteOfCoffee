@@ -1,10 +1,10 @@
 import XCTest
 @testable import Cupmark
 
-/// The bundled reference recipes and the starting points built on them (M2-T47, ADR 0034): the
+/// The bundled reference recipes and the reference-recipe screens built on them (M2-T47, ADR 0034): the
 /// committed set decodes in the app and every recipe holds the rules of the bundled vocabulary
 /// (the same rules as `scripts/reference-recipes.test.mjs`, from the generated ranges and field
-/// rules), a file that cannot be used gives no starting points instead of a crash, a recipe that
+/// rules), a file that cannot be used gives no reference recipes instead of a crash, a recipe that
 /// breaks a rule is left out alone, and the numbers, ordering and typical ranges are right.
 /// Vocabulary values come from the generated enums, never from a list typed here. Dates and ids
 /// are fixed.
@@ -157,7 +157,7 @@ final class ReferenceRecipesTests: XCTestCase {
         XCTAssertFalse(set.isEmpty)
         XCTAssertEqual(set, ReferenceRecipeSet.bundled, "the app reads the same file once")
 
-        // The test bundle has no recipes.v1.json: no starting points, no crash.
+        // The test bundle has no recipes.v1.json: no reference recipes, no crash.
         let withoutResource = ReferenceRecipeSet.load(from: Bundle(for: ReferenceRecipesTests.self))
         XCTAssertEqual(withoutResource, .empty)
         XCTAssertTrue(withoutResource.groups.isEmpty)
