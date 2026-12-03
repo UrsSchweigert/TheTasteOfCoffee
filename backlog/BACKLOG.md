@@ -2179,6 +2179,18 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - acceptance:
   - As in `docs/design/bean-rating-proposal.md` (ADR 0057): vocabulary v6, no published version edited, no stored rating rewritten, 5-rater rule unchanged, indicators and reference converted.
 
+### M2-T127 Reference recipes for espresso (Siebträger)
+- status: todo
+- owner: ios-engineer (research of the numbers first)
+- depends: M2-T125
+- implements: owner request, 2026-12-03: "add espresso recipes (if you cannot find anything, please infer)".
+- acceptance:
+  - `contracts/reference/recipes.v1.json` (and its checks) gets espresso recipes within the vocabulary's ranges and field rules: dose, water (the yield in the cup), temperature, grind, time. Published numbers where reliable sources can be found, noted as in ADR 0034 (numbers only, no names, links or text in the app); where a number or a whole recipe cannot be found, it is inferred and marked as inferred. ADR 0034 gets a short addendum for the owner's permission to infer whole recipes.
+  - Sources and what was inferred are listed in the task note.
+  - The recipe list shows the espresso group with the label "Siebträger" (de) / "Espresso" (en).
+  - `scripts/reference-recipes.test.mjs` and the app tests pass; no network use added.
+  - Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
