@@ -7273,6 +7273,24 @@
         }
       }
     },
+    "shelf.entry.package_photo.own" : {
+      "comment" : "Accessibility label of the person's own photo of a bag's label, shown next to the bag's name on the bag screen. Kept on this phone only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Foto vom Etikett dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photo of this bag's label"
+          }
+        }
+      }
+    },
     "shelf.entry.cancel" : {
       "comment" : "Closes the new-bag form without saving.",
       "extractionState" : "manual",

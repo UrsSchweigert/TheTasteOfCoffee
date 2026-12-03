@@ -15,6 +15,7 @@ import Foundation
 ///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
 /// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
 ///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403).
+/// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -79,6 +80,10 @@ enum UITestAPI {
         if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer
+        }
+        if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
+            // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.
+            return (200, UITestFixtures.catalogueImageJPEG())
         }
         if method == "GET", path == "/barcodes/\(UITestFixtures.barcode)",
            let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {

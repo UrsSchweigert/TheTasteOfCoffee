@@ -5,8 +5,8 @@ import UIKit
 /// text, then the brand and whatever the screen puts under them (the bag's score). A card row of its own, with no
 /// section header.
 ///
-/// `photo` stands to the left of the texts and is empty today: the package photo of M2-T129 goes there, without a
-/// change to the layout around it.
+/// `photo` stands to the left of the texts: on the bag screen the package photo of M2-T129 (`BagPackagePhotoView`),
+/// empty on the confirm screen, whose picture is in its "Bean" section.
 ///
 /// The name and the brand are untrusted Open Food Facts text (ADR 0005): `Text(verbatim:)` only. Without them the bean's
 /// attribute labels are the name, or "Bean without details" (the rule of `BeanSummaryView`).
@@ -20,9 +20,15 @@ struct BagTitleView<Photo: View, Details: View>: View {
     let identifier: String
     @ViewBuilder let photo: Photo
     @ViewBuilder let details: Details
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // The photo (M2-T129) stands left of the texts; at the accessibility text sizes above them, so the name keeps
+        // the whole width.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             photo
             VStack(alignment: .leading, spacing: 4) {
                 summary.nameText(vocabulary: vocabulary, language: language)

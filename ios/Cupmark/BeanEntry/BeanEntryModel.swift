@@ -67,6 +67,10 @@ final class BeanEntryModel {
     /// The label photos of the saved bean (M2-T24): set once the bean is saved, if it is
     /// unverified. The photo of the form is its first one and starts uploading at once.
     private(set) var labelPhotoUploads: LabelPhotoUploadModel?
+    /// The form's label photo as it was when the bean was saved (M2-T129), in memory only: once the bag is saved on
+    /// the one confirm screen, `keepLabelPhoto(forShelfEntry:in:)` keeps a small copy as the bag's own photo. Nil
+    /// without a photo. The upload above is separate and unchanged.
+    private(set) var keptLabelPhoto: EncodedLabelPhoto?
 
     /// Set when an offline save used a bean the catalogue already had, which cannot take the
     /// picks (M2-T25). The saved screen says so.
@@ -189,6 +193,7 @@ final class BeanEntryModel {
         }
         do {
             let result = try store.addOfflineBean(body, labelPhotoFiles: queued.fileNames)
+            keepFormPhoto()
             labelPhoto.remove()
             picksNotKept = !result.picksKept
             state = .savedOffline(result.bean.localID)
@@ -210,8 +215,14 @@ final class BeanEntryModel {
             if try !store.describePendingBean(beanLocalID: beanID, picks: picks, labelPhotoFiles: queued.fileNames) {
                 deleteQueued(queued)
             }
+            keepFormPhoto()
             labelPhoto.remove()
             state = .savedOffline(beanID)
+            // The pending bean already has its bags: the photo becomes their own photo now (M2-T129).
+            if let kept = keptLabelPhoto, let bean = try store.bean(localID: beanID) {
+                let entries = bean.shelfEntries.filter { entry in entry.syncState != .pendingDelete }.map(\.localID)
+                await BagLabelPhotoKeeper.keep(kept.data, forShelfEntries: entries, in: store)
+            }
         } catch {
             deleteQueued(queued)
             state = .failed(.retryable)
@@ -292,6 +303,7 @@ final class BeanEntryModel {
         if case .attached(let prepared) = labelPhoto.state {
             formPhoto = prepared
         }
+        keepFormPhoto()
         labelPhoto.remove()
         var uploads: LabelPhotoUploadModel?
         if !bean.verified, let beanID = ResourceID(bean.beanId), let photoAccount, let photoUploader {
@@ -302,6 +314,24 @@ final class BeanEntryModel {
         if let uploads, let formPhoto {
             await uploads.add(formPhoto)
         }
+    }
+
+    /// Holds the form's photo for the bag's own copy (M2-T129); nil without one.
+    private func keepFormPhoto() {
+        if case .attached(let prepared) = labelPhoto.state {
+            keptLabelPhoto = prepared.photo
+        } else {
+            keptLabelPhoto = nil
+        }
+    }
+
+    /// The bag `entryLocalID` was saved on the one confirm screen after this bean (M2-T129): the form's photo, if
+    /// there was one, becomes its own photo on the device. Nothing is sent.
+    func keepLabelPhoto(forShelfEntry entryLocalID: UUID, in store: AccountStore) async {
+        guard let kept = keptLabelPhoto else {
+            return
+        }
+        await BagLabelPhotoKeeper.keep(kept.data, forShelfEntries: [entryLocalID], in: store)
     }
 
     /// The saved-bean screen is gone: the photos that are not uploading lose their files, and

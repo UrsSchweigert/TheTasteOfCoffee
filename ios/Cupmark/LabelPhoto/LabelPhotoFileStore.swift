@@ -17,9 +17,19 @@ import os
 ///   closed), and the account's own stale screen photos; `removeUnqueued(of:keeping:)` then
 ///   deletes the account's queued files its store does not list (left by an ended app).
 /// - `removeFolder(of:)` deletes everything of an account, queue included.
+///
+/// The `Bags` subfolder (M2-T129, `BagLabelPhotoStore`) holds the device's own copy of the label photo of each bag,
+/// for the bag screen. It belongs to the account's store like the queue: a sign-out and another account's sign-in keep
+/// it; the store's sweep (`AccountStore.sweepBagLabelPhotos()`) deletes the photos of bags that are gone;
+/// `removeFolder(of:)` (account deletion) and `removeFolders(exceptOf:)` ("Remove Data of Other Accounts") delete it
+/// with everything else of the account.
 struct LabelPhotoFolders: Sendable {
     /// The subfolder of an account's folder that holds its queued photos.
     static let queueFolderName = "Queued"
+    /// The subfolder of an account's folder that holds its bags' own label photos (M2-T129).
+    static let bagFolderName = "Bags"
+    /// The subfolders that stay with the account's store across a sign-out.
+    static let keptFolderNames: Set<String> = [queueFolderName, bagFolderName]
 
     let root: URL
 
@@ -42,28 +52,35 @@ struct LabelPhotoFolders: Sendable {
         store(for: account).queued
     }
 
+    /// The own label photos of `account`'s bags (M2-T129).
+    func bags(for account: AccountID) -> BagLabelPhotoStore {
+        BagLabelPhotoStore(directory: store(for: account).directory.appending(path: LabelPhotoFolders.bagFolderName, directoryHint: .isDirectory))
+    }
+
     /// Deletes the folder of `account` and every photo in it, queued ones included.
     func removeFolder(of account: AccountID) {
         try? FileManager.default.removeItem(at: store(for: account).directory)
     }
 
-    /// The store of `account` was closed: deletes its screen photos and, when `names` is
+    /// The store of `account` was closed: deletes its screen photos (not its bags' own photos,
+    /// M2-T129, which stay with the store) and, when `names` is
     /// known, every queued file whose name its store does not list. Nil (the store could not
     /// be read) keeps the queue folder as it is. An emptied folder is removed.
     func close(_ account: AccountID, keepingQueued names: Set<String>?) {
         let folder = store(for: account).directory
-        for entry in LabelPhotoFolders.contents(of: folder) where entry.lastPathComponent != LabelPhotoFolders.queueFolderName {
+        for entry in LabelPhotoFolders.contents(of: folder) where !LabelPhotoFolders.keptFolderNames.contains(entry.lastPathComponent) {
             try? FileManager.default.removeItem(at: entry)
         }
         if let names {
             queue(for: account).removeFiles(except: names)
         }
         LabelPhotoFolders.removeIfEmpty(queue(for: account).directory)
+        LabelPhotoFolders.removeIfEmpty(bags(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(folder)
     }
 
     /// `account` is signed in: deletes everything under the root but the account's own folder
-    /// and the queue folders of other accounts, and the account's screen photos older than
+    /// and the queue and bag photo folders of other accounts, and the account's screen photos older than
     /// `LabelPhotoFileStore.staleAge`.
     func signedIn(as account: AccountID, now: Date = Date()) {
         for entry in LabelPhotoFolders.contents(of: root) where entry.lastPathComponent != account.rawValue {
@@ -71,11 +88,12 @@ struct LabelPhotoFolders: Sendable {
                 try? FileManager.default.removeItem(at: entry)
                 continue
             }
-            // Another account's queued photos stay with its store.
-            for inner in LabelPhotoFolders.contents(of: entry) where inner.lastPathComponent != LabelPhotoFolders.queueFolderName {
+            // Another account's queued photos and its bags' own photos (M2-T129) stay with its store.
+            for inner in LabelPhotoFolders.contents(of: entry) where !LabelPhotoFolders.keptFolderNames.contains(inner.lastPathComponent) {
                 try? FileManager.default.removeItem(at: inner)
             }
             LabelPhotoFolders.removeIfEmpty(queue(for: other).directory)
+            LabelPhotoFolders.removeIfEmpty(bags(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(entry)
         }
         store(for: account).removeStale(now: now)

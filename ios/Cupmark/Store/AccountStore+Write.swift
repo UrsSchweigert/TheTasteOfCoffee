@@ -604,6 +604,8 @@ extension AccountStore {
         // The brew photo records deleted in the discarded changes come back, so their files
         // stay (M2-T42, ADR 0033).
         brewPhotoFilesToRemove.removeAll()
+        // So do the bags whose own label photo was to go (M2-T129).
+        bagLabelPhotosToRemove.removeAll()
         let changed = context.changedModelsArray
         let deleted = context.deletedModelsArray
         var report = DiscardReport(changedModels: changed.count, deletedModels: deleted.count, heldCaptures: failedSaveCaptures.count)

@@ -298,6 +298,10 @@ final class Puller {
                 }
                 if !Puller.sameValues(try? local.apiInput(), server.values) {
                     local.apply(server.values)
+                    if let previous = local.bean, previous.localID != bean.localID {
+                        // Put on another bean on another device: the photo of the old package would be wrong (M2-T129).
+                        store.stageBagLabelPhotoRemoval(ofShelfEntry: local.localID)
+                    }
                     local.bean = bean
                     report.updated += 1
                 }
@@ -388,7 +392,8 @@ final class Puller {
                 if entriesWithBrews.contains(local.localID) {
                     continue
                 }
-                context.delete(local)
+                // Through the store, which takes the bag's own label photo with it after the save (M2-T129).
+                try store.deleteFromDevice(local)
                 report.removed += 1
             }
         }

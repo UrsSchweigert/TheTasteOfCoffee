@@ -163,6 +163,8 @@ enum L10n {
     static var shelfEntryAddTitle: LocalizedStringKey { "shelf.entry.add_title" }
     static var shelfEntryEditTitle: LocalizedStringKey { "shelf.entry.edit_title" }
     static var shelfEntryBeanHeader: LocalizedStringKey { "shelf.entry.bean_header" }
+    /// VoiceOver name of the own label photo on the bag screen (M2-T129).
+    static var shelfEntryPackagePhotoOwn: LocalizedStringKey { "shelf.entry.package_photo.own" }
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
     static var shelfEntryBagHeader: LocalizedStringKey { "shelf.entry.bag_header" }

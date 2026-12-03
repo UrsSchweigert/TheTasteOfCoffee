@@ -78,7 +78,7 @@ struct UITestLabelPhotoCameraEnvironment: LabelPhotoCameraEnvironment {
     static let argument = "-CupmarkUITestLabelCamera"
     /// With this one too, the describe screen starts with a made-up photo attached (M2-T125), for the layout of the
     /// attached card.
-    static let attachedArgument = "-CupmarkUITestLabelPhoto"
+    static let attachedArgument = UITestFixtures.labelPhotoArgument
 
     /// Attaches a plain portrait picture to `draft` when the launch asks for it.
     @MainActor

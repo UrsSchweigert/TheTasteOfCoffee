@@ -608,6 +608,9 @@ final class ShelfEntryEditorModel {
                 orphanedScan = previous
             }
             entry.bean = chosen
+            // The own label photo shows the old package (M2-T129): it goes after the save, and the bag falls back to
+            // the new bean's catalogue picture or none.
+            store.stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
             if let orphanedScan {
                 try store.dropPendingBean(orphanedScan)
             }

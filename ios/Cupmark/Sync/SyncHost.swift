@@ -184,6 +184,8 @@ final class SyncHost {
         // Brew photos (M2-T42, ADR 0033) stay with the store across sign-outs; at every open
         // the records of removed brews and the files no record lists go.
         opened.sweepBrewPhotos()
+        // The bags' own label photos (M2-T129) stay with the store too; at every open the photos of bags that are gone go.
+        opened.sweepBagLabelPhotos()
         // The device-backup setting (M2-T45) is applied again, after the sweep, to the photo
         // folders of every account on the device (also a signed-out account's, which an earlier
         // build left in the backup), or to the open store's folder when there are no shared
