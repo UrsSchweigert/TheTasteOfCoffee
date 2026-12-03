@@ -516,10 +516,12 @@ struct ShelfScreen: View {
     private var titleRow: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(decorative: Theme.Art.iconBeanAmber)
+                Image(decorative: Theme.Art.iconAppBean)
                     .resizable()
                     .scaledToFit()
                     .frame(width: min(scaledLogoSide, 40), height: min(scaledLogoSide, 40))
+                    .clipShape(RoundedRectangle(cornerRadius: min(scaledLogoSide, 40) * 0.22, style: .continuous))
+                    .allowsHitTesting(false)
                 Text(L10n.appTitle)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)

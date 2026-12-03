@@ -168,7 +168,6 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(more.frame.height, 44 - 0.01)
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the tap opened the bag, not the menu")
         // At the tile: the menu starts under the tile's middle and spans its centre line.
-        print("MENU tile", tileFrame, "primary", primary.frame, "more", more.frame)
         XCTAssertGreaterThan(primary.frame.minY, tileFrame.midY, "the menu is below the tile")
         XCTAssertLessThan(primary.frame.minY, tileFrame.maxY + 60, "the menu is at the tile")
         XCTAssertLessThanOrEqual(primary.frame.minX, tileFrame.midX)

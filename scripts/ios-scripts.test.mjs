@@ -2304,7 +2304,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(shelfCode, /marbleRow\(horizontal: 0, top: HomeSceneLayout\.carouselTopInset\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
-  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconBeanAmber\)/, 'the logo and the name are at the left of the row');
+  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconAppBean\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
   assert.ok(shelfFile.includes('"shelf-title"'), 'the title heading keeps its identifier');
@@ -2573,6 +2573,7 @@ const ART_SETS = {
   IconScan: ['icon-scan.png', 256, 256],
   IconScanDark: ['icon-scan-dark.png', 256, 256],
   IconBeanAmber: ['icon-bean-amber.png', 256, 256],
+  IconAppBean: ['icon-app-bean.png', 256, 256],
   IconBeanCream: ['icon-bean-cream.png', 256, 256],
   IconGallery: ['icon-gallery.png', 256, 256],
   IconCupShot: ['icon-cup-shot.png', 256, 256],
