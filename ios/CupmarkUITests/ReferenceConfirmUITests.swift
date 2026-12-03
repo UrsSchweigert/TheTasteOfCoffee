@@ -47,6 +47,21 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertFalse(element("reference-tendency-body", in: app).exists, "body does not depend on the roast: no tendency row")
     }
 
+    /// M2-T111: a hit the server marks `looks_like_coffee: no` draws the notice with its way out; an ordinary hit
+    /// does not.
+    @MainActor
+    func testANotCoffeeHitShowsTheNoticeAndAnOrdinaryHitDoesNot() throws {
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit", "-CupmarkUITestNotCoffee"])
+        XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+        XCTAssertTrue(element("lookup-not-coffee", in: app).waitForExistence(timeout: 5), "the not-coffee notice is missing")
+        XCTAssertTrue(app.buttons["lookup-cancel"].exists, "the way out is missing")
+        app.terminate()
+
+        let plain = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(plain.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+        XCTAssertFalse(element("lookup-not-coffee", in: plain).exists, "no notice for an ordinary hit")
+    }
+
     /// Waits briefly until `element` has (or lacks) the selected trait: the tap's effect is not instant.
     @MainActor
     private func waitForSelected(_ element: XCUIElement, _ expected: Bool, timeout: TimeInterval = 5) -> Bool {

@@ -83,10 +83,10 @@ final class LookupModel {
     private(set) var state: State = .idle
     /// Optional picks sent with the confirmation, stored by the server with source "user".
     var picks = API.BeanAttributes()
-    /// Whether the product Open Food Facts returned looks like coffee (M2-T110): false shows "This does not look
-    /// like coffee" on the confirm screen. Nil means unknown, which shows nothing. The contract's
-    /// `OpenFoodFactsProduct` carries no such field yet, so nothing sets this; the backend would have to say
-    /// (the app must not guess from the name, which is untrusted text and would need a word list).
+    /// Whether the product Open Food Facts returned looks like coffee (M2-T110, set by M2-T111): false shows "This
+    /// does not look like coffee" on the confirm screen. Only the server's answer `no` makes it false; `yes`,
+    /// `unknown` and an absent field (an entry cached before the field existed) leave it true or nil, which shows
+    /// nothing. The app never guesses from the product name, which is untrusted text.
     var looksLikeCoffee: Bool?
 
     private let client: APIClient
@@ -149,7 +149,9 @@ final class LookupModel {
             return
         }
         do {
-            state = .openFoodFacts(try await client.lookupOpenFoodFacts(path))
+            let product = try await client.lookupOpenFoodFacts(path)
+            looksLikeCoffee = LookupModel.looksLikeCoffee(product.looksLikeCoffee)
+            state = .openFoodFacts(product)
         } catch APIError.notFound {
             state = .pickList(.noProduct)
         } catch APIError.conflict {
@@ -157,6 +159,16 @@ final class LookupModel {
             await lookUpKnownBean(path)
         } catch {
             state = LookupModel.failureState(after: error, on: .openFoodFacts, otherwise: .idle)
+        }
+    }
+
+    /// The notice flag for the server's verdict: false only for `no`; nil (nothing shown) for `unknown` and an
+    /// absent field, true for `yes`.
+    static func looksLikeCoffee(_ verdict: API.LooksLikeCoffee?) -> Bool? {
+        switch verdict {
+        case .yes: true
+        case .no: false
+        case .unknown, nil: nil
         }
     }
 

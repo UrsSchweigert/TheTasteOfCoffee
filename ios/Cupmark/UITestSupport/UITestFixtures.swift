@@ -26,6 +26,10 @@ enum UITestFixtures {
     /// picked (the pick lists are driven by the unit tests; the UI test reads the reference card they give).
     static let openFoodFactsHitArgument = "-CupmarkUITestOpenFoodFactsHit"
 
+    /// Launch argument (M2-T111), used together with `openFoodFactsHitArgument`: the hit says `looks_like_coffee: no`
+    /// (an orange juice), so the confirm screen shows "This does not look like coffee".
+    static let notCoffeeArgument = "-CupmarkUITestNotCoffee"
+
     /// Launch argument (M2-T101): `POST /beans` creates the bean (the stub answers 201 with the catalogue bean), for
     /// the one-flow UI tests that describe a bean and for the Open Food Facts hit; without it the stub says 503.
     static let beanCreatedArgument = "-CupmarkUITestBeanCreated"

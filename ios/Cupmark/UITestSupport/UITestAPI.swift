@@ -56,7 +56,11 @@ enum UITestAPI {
                 return (404, Data())
             }
             if path == "/barcodes/\(UITestFixtures.barcode)/open_food_facts",
-               let body = try? JSONEncoder().encode(API.OpenFoodFactsProduct(name: "Cupmark Test Blend", brand: "Cupmark Test Roastery")) {
+               let body = try? JSONEncoder().encode(API.OpenFoodFactsProduct(
+                name: "Cupmark Test Blend",
+                brand: "Cupmark Test Roastery",
+                looksLikeCoffee: ProcessInfo.processInfo.arguments.contains(UITestFixtures.notCoffeeArgument) ? .no : nil
+               )) {
                 return (200, body)
             }
         }
