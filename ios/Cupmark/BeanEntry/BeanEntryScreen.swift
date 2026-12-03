@@ -165,7 +165,7 @@ struct BeanEntryScreen: View {
                 )
                 .accessibilityIdentifier("bean-entry-variety")
                 RoastLevelPicker(selection: $model.picks.roastLevel, vocabulary: vocabulary, language: language)
-                InfoRow(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer")
+                InfoRow(L10n.beanEntryPicksFooter, identifier: "info-bean-entry-picks-footer", section: L10n.beanEntryPicksHeader)
             }
             .disabled(!model.isEditable)
             // The taste reference for the picks so far, following each change (M2-T97).

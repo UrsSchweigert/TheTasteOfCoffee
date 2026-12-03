@@ -68,7 +68,7 @@ struct StartingPointGroupScreen: View {
                     .accessibilityHint(Text(L10n.startingPointRowHint))
                     .accessibilityIdentifier("starting-point-row")
                 }
-                InfoRow(L10n.startingPointsFooter, identifier: "info-starting-points-footer")
+                InfoRow(L10n.startingPointsFooter, identifier: "info-starting-points-footer", section: LocalizedStringKey(VocabularyLabels.label(for: group.method, in: vocabulary, language: language)))
             }
             .cardRow()
         }
@@ -97,14 +97,15 @@ struct StartingPointScreen: View {
 
     var body: some View {
         let numbers = StartingPointNumbers.make(for: model.recipe, vocabulary: vocabulary, language: language, locale: locale)
+        let methodTitle = LocalizedStringKey(VocabularyLabels.label(for: model.recipe.method, in: vocabulary, language: language))
         List {
             Section {
                 ForEach(numbers) { number in
                     StartingPointNumberRow(number: number)
                 }
-                InfoRow(text: L10n.startingPointFooter, identifier: "info-starting-point-footer") {
+                InfoRow(text: L10n.startingPointFooter, identifier: "info-starting-point-footer", section: methodTitle) {
                     if numbers.contains(where: \.isInferred) {
-                        InfoButton(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer")
+                        InfoButton(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer", section: methodTitle)
                     }
                 }
             } header: {

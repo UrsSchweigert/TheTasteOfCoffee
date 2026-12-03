@@ -80,7 +80,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         // Brews lock the bean change and the removal only; the reason says the characteristics stay editable.
         // The reason sits behind the info icon (M2-T109): a 44-point icon with a label, a hint and an overlay.
         let icon = element("shelf-entry-locked-reason", in: app)
-        XCTAssertEqual(icon.label, "More information")
+        XCTAssertEqual(icon.label, "More about Bean", "the label names its section (M2-T115)")
         XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01)
         icon.tap()

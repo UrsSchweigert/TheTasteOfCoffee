@@ -134,7 +134,7 @@ struct SettingsScreen: View {
                 .disabled(model.loadFailed)
                 .accessibilityHint(Text(L10n.settingsConsentHint))
                 .accessibilityIdentifier("settings-consent")
-                InfoButton(L10n.settingsConsentFooter, identifier: "info-settings-consent")
+                InfoButton(L10n.settingsConsentFooter, identifier: "info-settings-consent", section: L10n.settingsPrivacyHeader)
             }
             if model.loadFailed {
                 Text(L10n.settingsLoadFailed)
@@ -334,7 +334,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(.red)
             }
             .accessibilityIdentifier("settings-delete-account")
-            InfoRow(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer")
+            InfoRow(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer", section: L10n.accountDeletionTitle)
         }
         .cardRow()
     }

@@ -47,7 +47,9 @@ enum L10n {
     static var lookupSaving: LocalizedStringKey { "lookup.saving" }
     static var lookupConfirm: LocalizedStringKey { "lookup.confirm" }
     static var lookupReject: LocalizedStringKey { "lookup.reject" }
-    static var infoLabel: LocalizedStringKey { "info.label" }
+    /// The VoiceOver label of an info icon: "More about <section>" (M2-T115). The section's title is a
+    /// catalogue key, so the label is built as a `Text` and German and English each use their own order.
+    static func infoLabel(section: LocalizedStringKey) -> Text { Text("info.label \(Text(section))") }
     static var infoHint: LocalizedStringKey { "info.hint" }
     static var infoClose: LocalizedStringKey { "info.close" }
     static var lookupNotCoffeeTitle: LocalizedStringKey { "lookup.not_coffee.title" }

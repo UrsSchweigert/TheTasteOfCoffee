@@ -33,7 +33,7 @@ struct ExportScreen: View {
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exportTitle, info: InfoSpec(L10n.exportFooter, identifier: "info-export-footer"))
+                ThemeBeanFormHeader(title: L10n.exportTitle, hidesTitleFromVoiceOver: true, info: InfoSpec(L10n.exportFooter, identifier: "info-export-footer"))
             }
             .cardRow()
             switch model.state {

@@ -11834,7 +11834,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entdecke, was andere bewerten"
+            "value" : "Entdecke Bewertungen"
           }
         },
         "en" : {
@@ -12835,20 +12835,20 @@
         }
       }
     },
-    "info.label" : {
-      "comment" : "VoiceOver label of the small info icon that opens an explanation.",
+    "info.label %@" : {
+      "comment" : "VoiceOver label of the small info icon that opens an explanation; the argument is the title of its section (M2-T115).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mehr Informationen"
+            "value" : "Mehr zu %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "More information"
+            "value" : "More about %@"
           }
         }
       }

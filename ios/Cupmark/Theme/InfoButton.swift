@@ -7,7 +7,7 @@ import SwiftUI
 /// Not for a text the law requires to be visible (the paywall's renewal and cancellation terms, the consent text):
 /// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest).
 ///
-/// - The icon is 44 x 44 points, has the label "More information" and a hint, and an identifier of the caller's.
+/// - The icon is 44 x 44 points, has the label "More about <section>" and a hint, and an identifier of the caller's.
 /// - The overlay is a popover that grows with the text and scrolls; at the accessibility text sizes it is a sheet, so
 ///   it has the whole width. It has a "Close" button as well as the tap outside, which VoiceOver and Full Keyboard
 ///   Access use. The text is selectable by VoiceOver like any other. Strings stay in the catalogue; nothing is typed.
@@ -15,12 +15,15 @@ import SwiftUI
 struct InfoButton: View {
     let text: LocalizedStringKey
     let identifier: String
+    /// The title of the section the icon explains; VoiceOver says "More about <section>" (M2-T115).
+    let section: LocalizedStringKey
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ text: LocalizedStringKey, identifier: String) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
         self.text = text
         self.identifier = identifier
+        self.section = section
     }
 
     var body: some View {
@@ -34,7 +37,7 @@ struct InfoButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(L10n.infoLabel))
+        .accessibilityLabel(L10n.infoLabel(section: section))
         .accessibilityHint(Text(L10n.infoHint))
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isShowing) {
@@ -88,15 +91,17 @@ private struct InfoOverlay: View {
 struct InfoNote: View {
     let text: LocalizedStringKey
     let identifier: String
+    let section: LocalizedStringKey
 
-    init(_ text: LocalizedStringKey, identifier: String) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
         self.text = text
         self.identifier = identifier
+        self.section = section
     }
 
     var body: some View {
         HStack {
-            InfoButton(text, identifier: identifier)
+            InfoButton(text, identifier: identifier, section: section)
             Spacer(minLength: 0)
         }
         .textCase(nil)
@@ -120,10 +125,12 @@ struct InfoSpec {
 /// accent colour of the other header controls (the chevron of `CollapsibleSectionHeader`).
 struct HeaderInfoButton: View {
     let spec: InfoSpec?
+    /// The header's own title, which the icon's VoiceOver label names.
+    let section: LocalizedStringKey
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier)
+            InfoButton(spec.text, identifier: spec.identifier, section: section)
         }
     }
 }
@@ -133,11 +140,12 @@ struct HeaderInfoButton: View {
 struct InfoRow<Extra: View>: View {
     let text: LocalizedStringKey
     let identifier: String
+    let section: LocalizedStringKey
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
         HStack(spacing: 0) {
-            InfoButton(text, identifier: identifier)
+            InfoButton(text, identifier: identifier, section: section)
             extra()
             Spacer(minLength: 0)
         }
@@ -145,8 +153,8 @@ struct InfoRow<Extra: View>: View {
 }
 
 extension InfoRow where Extra == EmptyView {
-    init(_ text: LocalizedStringKey, identifier: String) {
-        self.init(text: text, identifier: identifier) {
+    init(_ text: LocalizedStringKey, identifier: String, section: LocalizedStringKey) {
+        self.init(text: text, identifier: identifier, section: section) {
             EmptyView()
         }
     }

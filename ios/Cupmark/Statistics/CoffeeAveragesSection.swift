@@ -76,9 +76,9 @@ struct CoffeeAveragesSection: View {
                 }
                 communityLine
                 if !averages.isEmpty, shown.ratedBrews == 1 {
-                    InfoRow(L10n.coffeeAveragesFooterSingle, identifier: "info-coffee-averages-footer")
+                    InfoRow(L10n.coffeeAveragesFooterSingle, identifier: "info-coffee-averages-footer", section: L10n.coffeeAveragesHeader)
                 } else if !averages.isEmpty {
-                    InfoRow(L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer")
+                    InfoRow(L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer", section: L10n.coffeeAveragesHeader)
                 }
             }
         }
