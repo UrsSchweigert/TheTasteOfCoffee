@@ -82,3 +82,4 @@ What this costs, what it rules out, when to revisit.
 - [0055 The StoreKit simulator tests run on the Mac only](0055-storekit-tests-run-on-the-mac-only.md)
 - [0056 The UI tests run on the Mac only](0056-ui-tests-run-on-the-mac-only.md)
 - [0057 Ratings are given in beans, 1 to 5](0057-ratings-in-beans-1-to-5.md)
+- [0058 A person can give a bag their own name, kept on the phone only](0058-own-bag-name-on-the-device.md)

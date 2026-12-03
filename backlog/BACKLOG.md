@@ -2191,6 +2191,29 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - `scripts/reference-recipes.test.mjs` and the app tests pass; no network use added.
   - Mac: the local check and the `ios` job.
 
+### M2-T128 iOS: your own name for a bag, kept on the phone only (ADR 0058)
+- status: todo
+- owner: ios-engineer
+- depends: M2-T118
+- implements: owner request and decision, 2026-12-03; ADR 0058. The one change of the store goes alone in its batch.
+- acceptance:
+  - On the bag screen the person can give the bag a name of their own (a short single line, length limited), edit it and clear it. Free for everyone. The bag then shows that name (shelf, list, bag screen, brew screens); the catalogue's name stays visible on the bag screen.
+  - The name is kept ONLY in the app's local store: never sent to the API, never synced, never in the export, never in an aggregate or a log; removed with the bag and with account deletion and "remove other accounts' data". A store migration with tests.
+  - `CLAUDE.md` invariant 1 names this third exception; `scripts/check-no-free-text.sh` allows exactly the one new input directory and has a test that the field cannot reach the API client or the outbox.
+  - docs/04 and ADR index updated; the privacy texts (app privacy answers, site) are checked and the owner's lawyer item (#37) gets a line.
+  - Strings en and de; UI and unit tests. Mac: the local check and the `ios` job.
+
+### M2-T129 iOS: the package photo on the bag screen
+- status: todo
+- owner: ios-engineer
+- depends: M2-T118
+- implements: owner request and decision, 2026-12-03.
+- acceptance:
+  - The bag screen shows a photo of the package at the size of the bags on the title screen's shelf: the person's own label photo if they took one, else the Open Food Facts picture (through our API, ADR 0011, with its attribution), else none.
+  - The app keeps a copy of the own label photo on the device for this (today it is deleted after the upload); it is never shown to other users, is removed with the bag and the account, follows the device-backup rule of the brew photos or is excluded (say which, with the reason, in the task note), and nothing new is uploaded.
+  - Bags added before this change have no own copy; no error, the fallback applies.
+  - Tests for the order of the three sources and for removal; strings en and de; small-phone run. Mac: the local check and the `ios` job.
+
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
