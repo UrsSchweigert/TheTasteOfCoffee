@@ -2203,13 +2203,14 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - implements: owner request and decision, 2026-12-03; ADR 0058. The one change of the store goes alone in its batch.
 - acceptance:
   - On the bag screen the person can give the bag a name of their own (a short single line, length limited), edit it and clear it. Free for everyone. The bag then shows that name (shelf, list, bag screen, brew screens); the catalogue's name stays visible on the bag screen.
+  - A bag with no catalogue or Open Food Facts name (a bean the person described) REQUIRES a name when it is added (owner, 2026-12-03): the add flow asks for it and cannot be saved without it, so a composed string of bean details is never the title. On another device, where the local name is absent, the composed name is the fallback.
   - The name is kept ONLY in the app's local store: never sent to the API, never synced, never in the export, never in an aggregate or a log; removed with the bag and with account deletion and "remove other accounts' data". A store migration with tests.
   - `CLAUDE.md` invariant 1 names this third exception; `scripts/check-no-free-text.sh` allows exactly the one new input directory and has a test that the field cannot reach the API client or the outbox.
   - docs/04 and ADR index updated; the privacy texts (app privacy answers, site) are checked and the owner's lawyer item (#37) gets a line.
   - Strings en and de; UI and unit tests. Mac: the local check and the `ios` job.
 
 ### M2-T129 iOS: the package photo on the bag screen
-- status: todo
+- status: todo (owner, 2026-12-03: missing on the new bag screen; build it right after M2-T130, left of the name and score)
 - owner: ios-engineer
 - depends: M2-T118
 - implements: owner request and decision, 2026-12-03.
@@ -2218,6 +2219,18 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The app keeps a copy of the own label photo on the device for this (today it is deleted after the upload); it is never shown to other users, is removed with the bag and the account, follows the device-backup rule of the brew photos or is excluded (say which, with the reason, in the task note), and nothing new is uploaded.
   - Bags added before this change have no own copy; no error, the fallback applies.
   - Tests for the order of the three sources and for removal; strings en and de; small-phone run. Mac: the local check and the `ios` job.
+
+### M2-T130 iOS: bag screen fine tuning from the device check
+- status: todo
+- owner: ios-engineer
+- depends: M2-T123
+- implements: the owner's device check of M2-T118, 2026-12-03.
+- acceptance:
+  - "Different Bean" ("Andere Bohne") is not in the button row; it sits in the Information section, next to the bean.
+  - All captions of the button row have the same size: the one the longest caption needs.
+  - "Information" also shows the last brew, or the recipe it used.
+  - The reference box leaves "My brews" and sits directly under Information, without a section header.
+  - The rules of M2-T118 hold (confirmations, disabled states and their reason, tap counts, small phone, en and de). Mac: the local check and the `ios` job.
 
 ### M2-T111 Lookup: say when a scanned product is not coffee
 - status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
