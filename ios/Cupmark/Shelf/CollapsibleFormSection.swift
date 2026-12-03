@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A titled group of a form on the bag screens that starts closed (M2-T110): the confirm screen of the add flow, the
+/// A titled group of a form on the bag screens that starts closed unless `startsOpen` (M2-T110, M2-T118): the confirm screen of the add flow, the
 /// bag screen (adding and editing) and the description form. The header is one line (`CollapsibleSectionHeader`, the
 /// title screen's header, a button with a chevron) and the rows come only once the group is open. The state is a
-/// `@State` of the group: closed every time the screen is made, not stored, not synced (`SectionCollapse`).
+/// `@State` of the group: as at the start every time the screen is made, not stored, not synced (`SectionCollapse`).
 ///
 /// - The header's identifier is `<identifier>-header`; its value says "Collapsed" or "Expanded" (VoiceOver and the UI
 ///   tests). The rows stay out of the view tree while the group is closed, so a UI test expands a group first
@@ -21,7 +21,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     let content: Content
     let footer: Footer
 
-    @State private var ownState = SectionCollapse()
+    @State private var ownState: SectionCollapse
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -30,6 +30,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         icon: String? = nil,
         expansion: Binding<SectionCollapse>? = nil,
         info: InfoSpec? = nil,
+        startsOpen: Bool = false,
         @ViewBuilder content: () -> Content,
         @ViewBuilder footer: () -> Footer
     ) {
@@ -40,6 +41,11 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         self.info = info
         self.content = content()
         self.footer = footer()
+        var start = SectionCollapse()
+        if startsOpen {
+            start.expand()
+        }
+        _ownState = State(initialValue: start)
     }
 
     private var state: Binding<SectionCollapse> {
@@ -51,7 +57,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
         Section {
             CollapsibleSectionHeader(
                 title: title,
-                titleStyle: .title3,
+                titleStyle: BagTypeScale.sectionTitleStyle,
                 isExpanded: state.wrappedValue.isExpanded,
                 icon: icon,
                 info: info,
@@ -75,7 +81,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
 }
 
 extension CollapsibleFormSection where Footer == EmptyView {
-    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, info: InfoSpec? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, info: info, content: content, footer: { EmptyView() })
+    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, info: InfoSpec? = nil, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, info: info, startsOpen: startsOpen, content: content, footer: { EmptyView() })
     }
 }

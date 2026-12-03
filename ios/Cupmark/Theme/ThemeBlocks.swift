@@ -443,10 +443,12 @@ struct ThemeBeanFormHeader: View {
     var hidesTitleFromVoiceOver = false
     /// An explanation behind an icon at the header's trailing end (M2-T114).
     var info: InfoSpec?
+    /// The title's text style; the bag screen and the confirm screen use the small one (`BagTypeScale`).
+    var titleStyle: Font.TextStyle = .title2
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
-        ThemeSectionHeader(title: title, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
+        ThemeSectionHeader(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
             // One row of their own, so the order also holds when the header stacks at the accessibility sizes.
             HStack(spacing: 12) {
                 let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)

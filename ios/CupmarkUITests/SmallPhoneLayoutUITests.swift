@@ -272,13 +272,15 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-band-aroma", in: app), in: app), "the ranges follow")
     }
 
-    /// The confirm screen (a barcode Open Food Facts knows): the three groups have one-line headers, and the icons of
+    /// The confirm screen (a barcode Open Food Facts knows): the headers have one-line headers, and the icons of
     /// each group, once it is open, are inside the window.
     @MainActor
     func testTheConfirmScreenHasOneLineHeaders() throws {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
-        for (group, name) in [("form-picks", "the picks"), ("form-dates", "the dates"), ("form-bag", "the bag")] {
+        XCTAssertFalse(app.buttons["form-picks-header"].exists, "Details does not collapse (M2-T121)")
+        XCTAssertTrue(element("lookup-product-name", in: app).isHittable, "the name is on the first screen")
+        for (group, name) in [("form-dates", "the dates"), ("form-bag", "the bag")] {
             let header = app.buttons["\(group)-header"]
             assertOneLineHeader(header, named: name, in: app)
             XCTAssertTrue(UITestKit.expandFormSection(group, in: app), "\(name) did not open")
@@ -307,12 +309,77 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
         rows.element(boundBy: 0).tap()
         XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
-        for (group, name) in [("form-characteristics", "the characteristics"), ("form-averages", "the averages"), ("form-dates", "the dates"), ("form-bag", "the bag")] {
+        let groups = [
+            ("form-information", "the information"), ("form-characteristics", "the characteristics"), ("form-repeat", "the repeats"),
+            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-dates", "the dates"), ("form-bag", "the bag"),
+        ]
+        for (group, name) in groups {
             assertOneLineHeader(app.buttons["\(group)-header"], named: name, in: app)
         }
-        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics did not open")
+        // Back up to the characteristics, which are open.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-entry-brew"])
+        XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")
         assertInfoIconsInside(app, below: app.buttons["form-characteristics-header"], expecting: ["info-shelf-entry-attributes-footer"])
         XCTAssertEqual(element("info-shelf-entry-attributes-footer", in: app).label, "More about Characteristics")
+    }
+
+    /// The bag screen's action row (M2-T118) in English and German: every button in one row inside the window, at
+    /// least 44 points each way, with the lock reason's icon at the row's end on the bag with brews; the name is on
+    /// the first screen and the information follows.
+    @MainActor
+    func testTheBagScreensActionRowFitsTheSmallPhone() throws {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = [UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            app.launch()
+            XCTAssertTrue(language == "en" ? UITestKit.expandBags(in: app) : openGermanBags(app), "\(language): the bag section did not open")
+            let rows = app.buttons.matching(identifier: "shelf-entry-row")
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "\(language): the shelf has no bag")
+            XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "\(language): a bag card did not come into view")
+            rows.element(boundBy: 0).tap()
+            let brew = app.buttons["shelf-entry-brew"]
+            XCTAssertTrue(brew.waitForExistence(timeout: 10), "\(language): the bag screen did not open")
+            let window = app.windows.firstMatch.frame
+            var identifiers = ["shelf-entry-brew", "shelf-entry-finished", "shelf-entry-change-bean", "shelf-entry-delete"]
+            if app.buttons["shelf-entry-repeat-last"].exists {
+                identifiers.insert("shelf-entry-repeat-last", at: 1)
+            }
+            var right = window.minX
+            for identifier in identifiers {
+                let button = element(identifier, in: app)
+                XCTAssertEqual(button.frame.midY, brew.frame.midY, accuracy: 1, "\(language): \(identifier) is not in the one row")
+                XCTAssertGreaterThanOrEqual(button.frame.minX, right - 1, "\(language): \(identifier) overlaps")
+                XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, "\(language): \(identifier) is under 44 points: \(button.frame)")
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, "\(language): \(identifier) is under 44 points: \(button.frame)")
+                right = button.frame.maxX
+            }
+            XCTAssertLessThanOrEqual(right, window.maxX, "\(language): the row runs off the screen")
+            let locked = element("shelf-entry-locked-reason", in: app)
+            if locked.exists {
+                XCTAssertGreaterThanOrEqual(locked.frame.minX, right - 1, "\(language): the icon covers a button")
+                XCTAssertLessThanOrEqual(locked.frame.maxX, window.maxX, "\(language): the icon is off the screen")
+            }
+            XCTAssertTrue(element("shelf-entry-bean", in: app).isHittable, "\(language): the name is on the first screen")
+            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
+            XCTAssertTrue(element("shelf-entry-brews", in: app).exists, "\(language): the brews link is built")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "bag-screen-small-\(language)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
+    /// `UITestKit.expandSection` reads the English value; in German the header is only tapped.
+    @MainActor
+    private func openGermanBags(_ app: XCUIApplication) -> Bool {
+        let header = app.buttons["shelf-bags-header"]
+        _ = app.buttons["shelf-scan"].waitForExistence(timeout: 30)
+        guard UITestKit.scrollUntilHittable(header, in: app, attempts: 25) else {
+            return false
+        }
+        header.tap()
+        return app.buttons["shelf-entry-row"].firstMatch.waitForExistence(timeout: 10)
     }
 
     /// The paywall: its navigation title and the title of its intro card are one line, and an icon on it, if any, is
@@ -347,6 +414,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-rating-use-last-footer",
         // The header-less photo card at the top of the describe screen (M2-T117).
         "info-label-photo-footer",
+        // The bag screen (M2-T118): the action row has no header, and the "Status" row carries the icon of "Finished".
+        "shelf-entry-locked-reason",
+        "info-shelf-entry-finished-footer",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's

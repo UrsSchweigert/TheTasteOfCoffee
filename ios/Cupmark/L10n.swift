@@ -800,4 +800,15 @@ enum L10n {
     static var placeSheetTitle: LocalizedStringKey { "place.sheet.title" }
     static var placeOpenMaps: LocalizedStringKey { "place.open_maps" }
     static var placeClose: LocalizedStringKey { "place.close" }
+    static var shelfEntryInformationHeader: LocalizedStringKey { "shelf.entry.information_header" }
+    static var shelfEntryPhotosHeader: LocalizedStringKey { "shelf.entry.photos_header" }
+    static var shelfEntryPhotosEmpty: LocalizedStringKey { "shelf.entry.photos_empty" }
+    static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
+    static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
+    static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
+    static var shelfEntryActionsSubject: LocalizedStringKey { "shelf.entry.actions.info_subject" }
+    static var shelfEntryActionBrew: LocalizedStringKey { "shelf.entry.action.brew" }
+    static var shelfEntryActionRepeat: LocalizedStringKey { "shelf.entry.action.repeat" }
+    static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
+    static var shelfEntryActionRemove: LocalizedStringKey { "shelf.entry.action.remove" }
 }

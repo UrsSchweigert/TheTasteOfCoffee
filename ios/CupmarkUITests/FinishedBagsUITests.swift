@@ -84,22 +84,19 @@ final class FinishedBagsUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(row, in: app))
         row.tap()
         let finished = UITestKit.element("shelf-entry-finished", in: app)
-        // The top of the bag screen first: the switch is further down in a lazy list, not built yet.
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "the bag screen did not open")
         XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app), "the bag screen has no Finished switch in reach")
         XCTAssertEqual(finished.label, "Finished")
-        // The switch is below the summary and the averages of the bag, in a lazy list: scroll to it,
-        // tap the switch's right side (a tap on the label does not flip a SwiftUI Toggle row, as in
-        // BrewPhotoBackupUITests.flip), and wait for the value; retry when a tap does not land.
+        // A toggle button in the action row (M2-T118): tap it and wait for the value; retry when a tap does not land.
         var isOn = false
         for _ in 0..<3 where !isOn {
-            XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app), "the switch did not come into view")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app), "the button did not come into view")
             XCTAssertGreaterThanOrEqual(finished.frame.height, 44 - 0.01)
-            finished.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-            let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: finished)
+            finished.tap()
+            let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "On"), object: finished)
             isOn = XCTWaiter().wait(for: [on], timeout: 3) == .completed
         }
-        XCTAssertTrue(isOn, "the switch did not turn on: \(finished.value as? String ?? "none")")
+        XCTAssertTrue(isOn, "the button did not turn on: \(finished.value as? String ?? "none")")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")

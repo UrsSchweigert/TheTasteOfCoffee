@@ -2392,7 +2392,7 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.match(averages, /ThemeChipFlow\(/, 'the method switcher is a row of chips');
   assert.match(averages, /ThemeChipButton\(/);
   assert.doesNotMatch(averages, /pickerStyle\(\.menu\)/, 'no menu picker any more');
-  assert.match(averages, /daysSinceRoast/, 'the summary card has the days since roast');
+  assert.match(read('Shelf/ShelfEntryInformationSection.swift'), /daysSinceRoast/, 'the information of a bag has the days since roast (M2-T118)');
   const form = read('Brew/BrewFormScreen.swift');
   assert.match(form, /ThemeBeanFormHeader\(title:/, 'the brew form headers carry the bean glyph');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
@@ -2414,10 +2414,12 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
   const averages = read('Statistics/CoffeeAveragesSection.swift');
   const summary = averages.slice(averages.indexOf('struct CoffeeSummaryRow'), averages.indexOf('struct CoffeeAverageRowView'));
-  assert.match(summary, /dynamicTypeSize\.isAccessibilitySize\s*\n?\s*\? AnyLayout\(VStackLayout/, 'the days row stacks at accessibility sizes');
   assert.match(summary, /fixedSize\(horizontal: false, vertical: true\)/, 'the texts wrap instead of clipping');
-  assert.match(summary, /\.frame\(minHeight: 44\)/, 'the overall button keeps 44 points');
-  assert.match(summary, /minHeight: 44, alignment: \.leading/, 'the days row keeps 44 points');
+  assert.match(summary, /\.minimumTapTarget\(\)/, 'the overall button keeps 44 points');
+  // M2-T118: the action row stacks at the accessibility sizes and its captions do not clip.
+  const header = read('Shelf/BagHeader.swift');
+  assert.match(header, /isAccessibilitySize\s*\n?\s*\? AnyLayout\(VStackLayout\(spacing: 8\)\)/, 'the buttons stack');
+  assert.match(header, /\.minimumScaleFactor\(0\.6\)/, 'a caption shrinks before it is cut');
   const rating = read('Rating/RatingScreen.swift');
   const slider = rating.slice(rating.indexOf('Slider('), rating.indexOf('.accessibilityIdentifier(sliderIdentifier)'));
   assert.match(slider, /\.frame\(minHeight: 44\)/, 'the slider keeps a 44-point target');
@@ -3027,7 +3029,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
-  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconAddBrew, title: L10n\.brewStart\)/);
+  // M2-T118: Add Brew is the filled button of the bag screen's action row.
+  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /BagActionTile\(icon: \.art\(Theme\.Art\.iconAddBrew\), title: L10n\.shelfEntryActionBrew, isPrimary: true\)/);
   expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
   expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
   expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);

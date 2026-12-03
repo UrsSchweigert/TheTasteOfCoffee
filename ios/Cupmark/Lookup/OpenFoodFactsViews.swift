@@ -42,16 +42,39 @@ struct CatalogueImageView: View {
 /// The Open Food Facts name, brand and image of a product, with the ODbL attribution.
 /// Name and brand are untrusted text from Open Food Facts: shown with `Text(verbatim:)`, so
 /// they are never read as a localisation key or as Markdown (ADR 0005).
-struct OpenFoodFactsSection: View {
+struct OpenFoodFactsSection<Lead: View>: View {
     let product: API.OpenFoodFactsProduct
     let loadImage: CatalogueImageLoader
+    var title: LocalizedStringKey
+    /// False where the name already stands at the top of the screen (the confirm screen, M2-T121).
+    var showsName: Bool
+    var titleStyle: Font.TextStyle
+    /// Rows before the product's own.
+    let lead: Lead
+
+    init(
+        product: API.OpenFoodFactsProduct,
+        loadImage: @escaping CatalogueImageLoader,
+        title: LocalizedStringKey = L10n.openFoodFactsHeader,
+        showsName: Bool = true,
+        titleStyle: Font.TextStyle = .title2,
+        @ViewBuilder lead: () -> Lead
+    ) {
+        self.product = product
+        self.loadImage = loadImage
+        self.title = title
+        self.showsName = showsName
+        self.titleStyle = titleStyle
+        self.lead = lead()
+    }
 
     var body: some View {
         Section {
+            lead
             if let imageID = product.imageId {
                 CatalogueImageView(imageID: imageID, load: loadImage)
             }
-            if let name = product.name {
+            if showsName, let name = product.name {
                 LabeledContent {
                     Text(verbatim: name)
                         .multilineTextAlignment(.trailing)
@@ -68,12 +91,18 @@ struct OpenFoodFactsSection: View {
                 }
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.openFoodFactsHeader, singleLine: true)
+            ThemeBeanFormHeader(title: title, singleLine: true, titleStyle: titleStyle)
         } footer: {
             Text(L10n.openFoodFactsAttribution)
                 .sectionNotePlate()
         }
         .surfaceRow()
+    }
+}
+
+extension OpenFoodFactsSection where Lead == EmptyView {
+    init(product: API.OpenFoodFactsProduct, loadImage: @escaping CatalogueImageLoader) {
+        self.init(product: product, loadImage: loadImage, lead: { EmptyView() })
     }
 }
 
@@ -106,6 +135,9 @@ struct OptionalVocabularyPicker<Item: VocabularyItem>: View {
 /// F1 step 3: an Open Food Facts hit for confirmation. Confirm stores it as an unverified
 /// bean, with the optional picks; Reject leads to the pick-list entry.
 ///
+/// The order (M2-T121): the product's name, as the largest text; the section "Bean" (the question, the picture, the
+/// brand, the attribution); the section "Details" (the picks), always open; then the reference and the bag's groups.
+///
 /// With a `bag` (M2-T101) this is the one confirm screen of the add flow: below the picks and the reference
 /// it shows the bag's dates, size and price band, and the one button saves the bean and the bag together
 /// ("Add to Shelf"). Without one it is the plain confirmation.
@@ -128,6 +160,18 @@ struct OpenFoodFactsConfirmView: View {
 
     var body: some View {
         Form {
+            Section {
+                BagTitleView(
+                    summary: ShelfBeanSummary(name: product.name, brand: product.brand, attributes: []),
+                    vocabulary: vocabulary,
+                    language: language,
+                    showsBrand: false,
+                    identifier: "lookup-product-name"
+                ) {
+                    EmptyView()
+                }
+            }
+            .surfaceRow()
             if looksLikeCoffee == false {
                 Section {
                     Label {
@@ -158,15 +202,23 @@ struct OpenFoodFactsConfirmView: View {
                 }
                 .surfaceRow()
             }
-            Section {
-                Text(L10n.lookupConfirmMessage)
-            } header: {
-                ThemeBeanFormHeader(title: L10n.lookupConfirmTitle, singleLine: true)
+            OpenFoodFactsSection(
+                product: product,
+                loadImage: loadImage,
+                title: L10n.shelfEntryBeanHeader,
+                showsName: false,
+                titleStyle: BagTypeScale.sectionTitleStyle
+            ) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.lookupConfirmTitle)
+                        .fontWeight(.semibold)
+                    Text(L10n.lookupConfirmMessage)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("lookup-confirm-question")
             }
-            .surfaceRow()
-            OpenFoodFactsSection(product: product, loadImage: loadImage)
-            // The groups below start closed (M2-T110); the question and the product above stay open.
-            CollapsibleFormSection(title: L10n.lookupPicksHeader, identifier: "form-picks") {
+            // "Details" is always open (M2-T121); the groups below start closed (M2-T110).
+            Section {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
                     selection: $picks.origin,
@@ -183,7 +235,10 @@ struct OpenFoodFactsConfirmView: View {
                 OptionalVocabularyPicker(title: BeanAttributeField.process.title, selection: $picks.process, vocabulary: vocabulary, language: language)
                 // The roast level on the five swatches of the reference scale (M2-T97), next to the process.
                 RoastLevelPicker(selection: $picks.roastLevel, vocabulary: vocabulary, language: language)
+            } header: {
+                ThemeBeanFormHeader(title: L10n.lookupPicksHeader, titleStyle: BagTypeScale.sectionTitleStyle)
             }
+            .surfaceRow()
             .disabled(isSaving)
             // The taste reference for the bean as picked so far (M2-T92): read from `picks`, so it follows each
             // change of the pick lists; absent while nothing matches (no species yet).
@@ -211,6 +266,9 @@ struct OpenFoodFactsConfirmView: View {
                 }
             }
         }
+        // The text inside the sections is smaller than their titles and the name (M2-T121).
+        .font(BagTypeScale.text)
+        .listSectionSpacing(.compact)
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {
             actions

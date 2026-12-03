@@ -2069,7 +2069,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T118 iOS: the bag screen, in the order score and name, actions, information
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T116
 - implements: owner request from the phone, 2026-12-03.
@@ -2080,6 +2080,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The existing groups keep their content; their collapsed state is not stored (as in M2-T110). A one-tap path to Add Brew stays at least as short as today (tap count in the task note).
   - Tests: unit tests for the photo list of a bag (only that bag's brews); UI tests for the order, the button row, the open/collapsed defaults and the photo section on a large and an SE-class phone; strings en and de; M2-T112 (removals animate) and M2-T113 (Cancel on confirmations) still hold.
   - Mac: the local check and the `ios` job.
+- note (2026-12-03, ios-engineer, branch `task/m2-t118-t121-bag-confirm`, one batch with M2-T121): built. The bag screen now shows the name (largest) with the score under it, then one row of buttons (Brew, Repeat, Finished, Different Bean, Remove), then the groups: "Information" and "Characteristics" open; "Repeat" (recipes), "My brews", the new "Photos of this Bag", "Dates", "Bag and price" and "Order on the shelf" closed. A photo tile opens the viewer. Taps before and after: Add Brew from the bag, 1 and 1; repeat the last brew from the bag, 1 and 1; a recipe from the bag, 1 and 2 (open "Repeat", then the recipe); whole repeat-brew path (app icon, bag, repeat or recipe, Save, use last rating, Save) 6 and 6 with the last brew, 6 and 7 with a recipe (limit 8). Choices to confirm on the phone: (1) "description" was read as the "Characteristics" group, "information" as a new compact "Information" group; (2) "Repeat Last Brew" is a button of the row, the recipes are in the closed "Repeat" group; (3) the "Brews" list is the first line of "Information"; (4) "Move up" and "Move down" stay in their closed group, not in the row; (5) "Finished" is a button that stays on or off, with its explanation in the "Status" line; (6) the reason why "Different Bean" and "Remove" are off is behind an info icon at the end of the row; (7) while adding a bag there are no buttons and no "Bean" card, only the name and the groups. The room for the package photo of M2-T129 is left to the left of the name. Run on the Mac (iOS 27.2, 2026-12-03, both tasks): unit tests 1506 run, 5 skipped, 0 failures; script tests 408, 0 failures; 13 touched UI classes and three accessibility tests, 66 of 66 on the large phone; SmallPhoneLayout, BagScreen and AddBagFlow 27 of 27 on an iPhone SE (3rd generation) clone. Open: the `ios` job and the owner's look on the phone (German captions are small on the SE).
 
 ### M2-T119 iOS: Add Brew without section headers, sorted by the workflow of a brew
 - status: todo
@@ -2107,7 +2108,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t120-t122-icons-settings`): built. (a) In a header with a glyph the info icon is now to the right of the glyph (one rule in `ThemeBeanFormHeader`; the collapsible header "My brews" already had that order). (b) German labels: espresso "Siebträger", moka_pot "Moka" (`contracts/i18n/de.json`; ids and vocabulary version unchanged, nothing generated changed). (c) "Don't add this bag" is centred. (d) The icons of the describe screen now read "More about Photographing the Label" / "Mehr zu Etikettfotos" and "More about Bean Details" / "Mehr zu Angaben zur Bohne"; the two unused header strings are gone, `CollapsibleFormSection` lost its unused `startsOpen`, the stale README lines are corrected. Run on the Mac (iOS 27.2, 2026-12-03): unit tests 1501 run, 5 skipped, 0 failures; script tests 408 and contracts tests 259, 0 failures; UI classes SmallPhoneLayout, Paywall, ReferenceConfirm, BrewPhotoBackup, Nearby, AddBagFlow, BagCharacteristics, BagScreen, StartingPoints, Feedback, HomeScreen and the Settings accessibility audit: 62 run, one wrong assertion in a new test fixed, then SmallPhoneLayout 10 of 10 on the large phone and on an iPhone SE (3rd generation) clone. Still to do: the `ios` CI job on the pushed head and the owner's look on the phone.
 
 ### M2-T121 iOS: the confirm screen in the order product name, bean, details; one type hierarchy
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T117
 - implements: the owner's device check, 2026-12-03. Batch with M2-T118.
@@ -2117,6 +2118,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Check the other screens for places that break the hierarchy; list them in the task note and ask the owner before changing screens not named here.
   - Tests: UI test for the order and for Details being open; small-phone run; strings en and de; the accessibility audit stays green.
   - Mac: the local check and the `ios` job.
+- note (2026-12-03, ios-engineer, branch `task/m2-t118-t121-bag-confirm`): built. The confirm screen shows the product's name (largest), then the section "Bean" (the question, picture, brand, attribution), then "Details", always open; the reference, dates and bag groups follow, closed. The not-coffee warning, when there is one, is right under the name. Sizes: name `.title`, section titles `.title3` (the title screen's small head font), text in sections `.subheadline`, on this screen and the bag screen; the order is unit-tested at every text size. Taps: the same to add a bag; choosing a detail is one tap fewer. Places elsewhere that break the order, not changed, for the owner to decide: the rating screen (the bag name and the "Overall" line are smaller than the section titles, the score is the largest); the brew photo viewer (the title is smaller than "Details"); the brew form, rating, recipe list, "Choose a bean" and describe screens still use the large section titles; the saved-bean detail screen has no product name at the top. Open: the `ios` job and the owner's look on the phone.
 
 ### M2-T122 iOS: Settings without headings
 - status: needs-mac-verification

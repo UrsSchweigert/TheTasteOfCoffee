@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The repeats of a shelf entry's screen (M2-T27): "Repeat Last Brew" and the newest recipes,
 /// each one tap from a new brew of the entry, prefilled, with the timer ready. Swiping a recipe
-/// removes it (offline, through the outbox). "All Recipes" lists the rest.
+/// removes it (offline, through the outbox). "All Recipes" lists the rest. The group is closed when the screen opens
+/// (M2-T118); "Repeat Last Brew" is also a button of the screen's action row.
 struct BrewStartSection: View {
     let model: BrewStartModel
     let vocabulary: VocabularyStore
@@ -12,7 +13,12 @@ struct BrewStartSection: View {
     let onStart: @MainActor (BrewRoute) -> Void
 
     var body: some View {
-        Section {
+        // The icon is in the header plate (M2-T116: it sat alone at the end of the card).
+        CollapsibleFormSection(
+            title: L10n.brewRepeatHeader,
+            identifier: "form-repeat",
+            info: model.lastBrew != nil || !model.recipes.isEmpty ? InfoSpec(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer") : nil
+        ) {
             if let lastBrew = model.lastBrew {
                 Button {
                     onStart(model.route(.lastBrew))
@@ -53,19 +59,12 @@ struct BrewStartSection: View {
                 Text(L10n.recipeDeleteFailed)
                     .secondaryText()
             }
-        } header: {
-            // The icon is in the header plate (M2-T116: it sat alone at the end of the card).
-            ThemeFormHeader(
-                title: L10n.brewRepeatHeader,
-                info: model.lastBrew != nil || !model.recipes.isEmpty ? InfoSpec(L10n.brewRepeatFooter, identifier: "info-brew-repeat-footer") : nil
-            )
         } footer: {
             if model.lastBrew == nil && model.recipes.isEmpty {
                 Text(L10n.recipeEmpty)
                     .sectionNotePlate()
             }
         }
-        .surfaceRow()
         // A removed recipe goes and the rows below move up (M2-T112).
         .animatesRemovals(of: model.inlineRecipes.map(\.id))
         .onAppear {

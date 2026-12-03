@@ -16,9 +16,11 @@ struct ShelfEntryCharacteristicsSection: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// True on a stored bag, where this is the bean's description and open when the screen opens (M2-T118).
+    var startsOpen = false
 
     var body: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryAttributesHeader, identifier: "form-characteristics", info: InfoSpec(L10n.shelfEntryAttributesFooter, identifier: "info-shelf-entry-attributes-footer")) {
+        CollapsibleFormSection(title: L10n.shelfEntryAttributesHeader, identifier: "form-characteristics", info: InfoSpec(L10n.shelfEntryAttributesFooter, identifier: "info-shelf-entry-attributes-footer"), startsOpen: startsOpen) {
             field(.origin) {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
