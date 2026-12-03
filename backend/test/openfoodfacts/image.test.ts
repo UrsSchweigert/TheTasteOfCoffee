@@ -93,12 +93,12 @@ async function lookup(fields: Record<string, unknown>, barcode = EAN13): Promise
 
 describe('image_front_url in the lookup', () => {
   it('is asked for', () => {
-    expect(OPEN_FOOD_FACTS_FIELDS).toBe('product_name,brands,image_front_url');
+    expect(OPEN_FOOD_FACTS_FIELDS).toBe('product_name,brands,image_front_url,categories_tags');
   });
 
   it('a valid URL for the same EAN comes with the hit', async () => {
-    expect(await lookup({ product_name: 'Guji', image_front_url: IMAGE })).toEqual({ kind: 'hit', product: { name: 'Guji' }, imageUrl: IMAGE });
-    expect(await lookup({ brands: 'Acme', image_front_url: UPC_IMAGE }, UPC_A)).toEqual({ kind: 'hit', product: { brand: 'Acme' }, imageUrl: UPC_IMAGE });
+    expect(await lookup({ product_name: 'Guji', image_front_url: IMAGE })).toEqual({ kind: 'hit', product: { name: 'Guji' }, imageUrl: IMAGE, looksLikeCoffee: 'unknown' });
+    expect(await lookup({ brands: 'Acme', image_front_url: UPC_IMAGE }, UPC_A)).toEqual({ kind: 'hit', product: { brand: 'Acme' }, imageUrl: UPC_IMAGE, looksLikeCoffee: 'unknown' });
   });
 
   it.each([
@@ -110,11 +110,11 @@ describe('image_front_url in the lookup', () => {
     ['another EAN', { image_front_url: IMAGE.replace('3931', '3932') }],
     ['http', { image_front_url: IMAGE.replace('https:', 'http:') }],
   ])('an image field that is %s is no image, and the hit stays a hit', async (_name, fields) => {
-    expect(await lookup({ product_name: 'Guji', ...fields })).toEqual({ kind: 'hit', product: { name: 'Guji' } });
+    expect(await lookup({ product_name: 'Guji', ...fields })).toEqual({ kind: 'hit', product: { name: 'Guji' }, looksLikeCoffee: 'unknown' });
   });
 
   it('a product with only a valid image is a hit with an empty product and the URL', async () => {
-    expect(await lookup({ product_name: '', image_front_url: IMAGE })).toEqual({ kind: 'hit', product: {}, imageUrl: IMAGE });
+    expect(await lookup({ product_name: '', image_front_url: IMAGE })).toEqual({ kind: 'hit', product: {}, imageUrl: IMAGE, looksLikeCoffee: 'unknown' });
   });
 
   it('a product with only an invalid image is a miss', async () => {

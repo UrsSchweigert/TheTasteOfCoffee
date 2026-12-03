@@ -247,7 +247,7 @@ describe.skipIf(!local.reachable)('Open Food Facts cache and lookup cap on Dynam
       const imageId = product.image_id ?? '';
       expect(imageId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
       expect([...objects.keys()]).toEqual([`catalogue/${imageId}.jpg`]);
-      expect((await raw(openFoodFactsCacheKey(withImage)))?.product).toEqual({ name: 'Guji', image_id: imageId });
+      expect((await raw(openFoodFactsCacheKey(withImage)))?.product).toEqual({ name: 'Guji', image_id: imageId, looks_like_coffee: 'unknown' });
 
       // Cached: Bob's lookup fetches nothing and copies nothing.
       expect(JSON.parse((await call(`/barcodes/${withImage}/open_food_facts`, { sub: BOB_SUB })).body ?? '')).toEqual(product);
@@ -265,12 +265,12 @@ describe.skipIf(!local.reachable)('Open Food Facts cache and lookup cap on Dynam
 
       const created = await call('/beans', { json: beanBody({ barcode: withImage, open_food_facts_confirmed: true }) });
       expect(created.statusCode).toBe(201);
-      expect(BeanSchema.parse(JSON.parse(created.body ?? '')).open_food_facts).toEqual({ name: 'Guji', image_id: imageId });
+      expect(BeanSchema.parse(JSON.parse(created.body ?? '')).open_food_facts).toEqual({ name: 'Guji', image_id: imageId, looks_like_coffee: 'unknown' });
 
       const failed = await call(`/barcodes/${failing}/open_food_facts`);
       expect(failed.statusCode).toBe(200);
-      expect(JSON.parse(failed.body ?? '')).toEqual({ name: 'Guji' });
-      expect((await raw(openFoodFactsCacheKey(failing)))?.product).toEqual({ name: 'Guji' });
+      expect(JSON.parse(failed.body ?? '')).toEqual({ name: 'Guji', looks_like_coffee: 'unknown' });
+      expect((await raw(openFoodFactsCacheKey(failing)))?.product).toEqual({ name: 'Guji', looks_like_coffee: 'unknown' });
       expect(objects.size).toBe(1);
 
       // Only an image, and its host answered 503: 503, nothing cached, the fetch counted.
@@ -394,7 +394,7 @@ describe.skipIf(!local.reachable)('Open Food Facts cache and lookup cap on Dynam
     it('hit, cache, confirm, then 409; a miss is 404; the cap holds under parallel calls', async () => {
       const hit = ean(3, 1);
       const first = await call('GET', `/barcodes/${hit}/open_food_facts`);
-      expect(first).toEqual({ status: 200, body: { name: 'Ethiopia Guji', brand: 'Rösterei Beispiel' } });
+      expect(first).toEqual({ status: 200, body: { name: 'Ethiopia Guji', brand: 'Rösterei Beispiel', looks_like_coffee: 'unknown' } });
       expect(await call('GET', `/barcodes/${hit}/open_food_facts`, { sub: BOB_SUB })).toEqual(first);
       expect(fetched).toHaveLength(1);
 

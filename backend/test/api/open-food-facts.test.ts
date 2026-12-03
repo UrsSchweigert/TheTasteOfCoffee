@@ -168,13 +168,38 @@ describe('GET /barcodes/{barcode}/open_food_facts', () => {
       const h = setup();
       const response = await lookup(h, EAN13);
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ name: NAME, brand: BRAND });
+      expect(response.body).toEqual({ name: NAME, brand: BRAND, looks_like_coffee: 'unknown' });
       expect(h.fetched).toHaveLength(1);
-      expect(h.store.openFoodFactsCache.get(EAN13)).toEqual({ entry: { kind: 'hit', product: { name: NAME, brand: BRAND } } });
+      expect(h.store.openFoodFactsCache.get(EAN13)).toEqual({ entry: { kind: 'hit', product: { name: NAME, brand: BRAND, looks_like_coffee: 'unknown' } } });
       expect(h.store.calls).toEqual(['getBeanByBarcode', 'getOpenFoodFactsCache', 'countLookup', 'cacheOpenFoodFactsResult']);
-      expect((await lookup(h, EAN13, BOB_SUB)).body).toEqual({ name: NAME, brand: BRAND });
+      expect((await lookup(h, EAN13, BOB_SUB)).body).toEqual({ name: NAME, brand: BRAND, looks_like_coffee: 'unknown' });
       expect(h.fetched).toHaveLength(1);
       expect(counted(h)).toBe(1);
+    });
+
+    it.each([
+      ['coffee', ['en:coffees', 'en:roasted-coffees'], 'yes'],
+      ['tea', ['en:teas'], 'no'],
+      ['juice', ['en:fruit-juices', 'en:orange-juices'], 'no'],
+      ['no category tags', undefined, 'unknown'],
+      ['coffee and tea together', ['en:coffees', 'en:teas'], 'unknown'],
+    ] as const)('looks_like_coffee for %s is %s, decided from the tags, cached with the hit, nothing about the caller stored', async (_name, tags, expected) => {
+      const h = setup({ respond: () => hitResponse({ product_name: 'Orange Juice', brands: BRAND, ...(tags === undefined ? {} : { categories_tags: tags }) }) });
+      const response = await lookup(h, EAN13);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ name: 'Orange Juice', brand: BRAND, looks_like_coffee: expected });
+      expect(OpenFoodFactsProductSchema.parse(response.body).looks_like_coffee).toBe(expected);
+      // The cache holds the one answer; the tags are not kept.
+      expect(h.store.openFoodFactsCache.get(EAN13)).toEqual({ entry: { kind: 'hit', product: { name: 'Orange Juice', brand: BRAND, looks_like_coffee: expected } } });
+      expect(JSON.stringify([...h.store.openFoodFactsCache.values()])).not.toContain('categories');
+      expect((await lookup(h, EAN13, BOB_SUB)).body).toEqual(response.body);
+      expect(h.fetched).toHaveLength(1);
+    });
+
+    it('an entry cached before the field existed is still 200 without it (additive)', async () => {
+      const h = setup();
+      h.store.openFoodFactsCache.set(EAN13, { entry: { kind: 'hit', product: { name: NAME } } });
+      expect((await lookup(h, EAN13)).body).toEqual({ name: NAME });
     });
 
     it('the stored and returned text is cleaned and cut', async () => {
@@ -343,7 +368,7 @@ describe('POST /beans with open_food_facts_confirmed', () => {
       verified: false,
       barcode: UPC_A_AS_EAN13,
       open_food_facts_match: true,
-      open_food_facts: { name: NAME, brand: BRAND },
+      open_food_facts: { name: NAME, brand: BRAND, looks_like_coffee: 'unknown' },
       picked_attributes: { process: 'washed', roast_level: 'light' },
       operator_attributes: {},
     });

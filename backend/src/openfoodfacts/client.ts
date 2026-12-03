@@ -3,7 +3,7 @@
 // outside AWS.
 //
 // - One URL shape, built here from a constant origin and a canonical EAN-13:
-//   `https://world.openfoodfacts.org/api/v2/product/<ean>.json?fields=product_name,brands,image_front_url`.
+//   `https://world.openfoodfacts.org/api/v2/product/<ean>.json?fields=product_name,brands,image_front_url,categories_tags`.
 //   That is the read API v2 ("Get a product by barcode"). The shape used is
 //   `{ status: 1, product: { product_name, brands, image_front_url } }` for a product and HTTP
 //   404 (or `status: 0`) for none, with `brands` a comma-separated string. The
@@ -20,7 +20,8 @@
 //   body is read with a byte limit (default 64 KiB, the filtered answer is a
 //   few hundred bytes) and must be JSON.
 // - Everything that comes back is untrusted: only `status`, `product_name`,
-//   `brands` and `image_front_url` are read, and the text is cleaned
+//   `brands`, `image_front_url` and `categories_tags` (M2-T111, read by
+//   coffee.ts into one of yes, no, unknown) are read, and the text is cleaned
 //   (text.ts). Nothing from the response is logged or put in an error;
 //   outcomes carry fixed reason codes.
 // - The front image (M1-T4c, ADR 0011): `image_front_url` is kept only if it
@@ -30,8 +31,10 @@
 //   redirects, its own deadline (default 2.5 s), `image/jpeg` only, at most
 //   MAX_CATALOGUE_IMAGE_BYTES. It returns raw bytes; image-copy.ts checks and
 //   strips them before anything is stored.
+import type { LooksLikeCoffee } from '../generated/contract.ts';
 import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { canonicalBarcode } from '../repository/keys.ts';
+import { looksLikeCoffee } from './coffee.ts';
 import { BodyNotBytes, BodyTooLarge, discard, isRedirect, readLimitedBytes, withDeadline } from './fetching.ts';
 import type { Fetch } from './fetching.ts';
 import { frontImageUrl } from './image-url.ts';
@@ -42,7 +45,7 @@ export type { Fetch } from './fetching.ts';
 /** The only origin the client talks to. */
 export const OPEN_FOOD_FACTS_ORIGIN = 'https://world.openfoodfacts.org';
 /** The fields asked for: just what the contract's OpenFoodFactsProduct is made from. */
-export const OPEN_FOOD_FACTS_FIELDS = 'product_name,brands,image_front_url';
+export const OPEN_FOOD_FACTS_FIELDS = 'product_name,brands,image_front_url,categories_tags';
 /** Sent in the User-Agent. Kept equal to package.json by a test. */
 export const CUPMARK_VERSION = '0.0.0';
 export const DEFAULT_TIMEOUT_MS = 3000;
@@ -74,7 +77,7 @@ export type UnavailableReason =
  * `imageUrl` is set; whether that is a hit then depends on the copy.
  */
 export type FetchOutcome =
-  | { readonly kind: 'hit'; readonly product: OpenFoodFactsText; readonly imageUrl?: string }
+  | { readonly kind: 'hit'; readonly product: OpenFoodFactsText; readonly imageUrl?: string; readonly looksLikeCoffee: LooksLikeCoffee }
   | { readonly kind: 'miss' }
   | { readonly kind: 'unavailable'; readonly reason: UnavailableReason };
 
@@ -181,6 +184,8 @@ function outcomeOf(status: number, payload: unknown, ean: string): FetchOutcome 
     kind: 'hit',
     product: { ...(name === undefined ? {} : { name }), ...(brand === undefined ? {} : { brand }) },
     ...(imageUrl === undefined ? {} : { imageUrl }),
+    // From the category tags only (coffee.ts); the tags themselves are not kept.
+    looksLikeCoffee: looksLikeCoffee(payload.product.categories_tags),
   };
 }
 

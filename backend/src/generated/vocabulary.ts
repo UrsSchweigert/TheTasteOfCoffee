@@ -2156,9 +2156,13 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "brand": {},
       "image_id": {
         "ref": "Id"
+      },
+      "looks_like_coffee": {
+        "ref": "LooksLikeCoffee"
       }
     }
   },
+  "LooksLikeCoffee": {},
   "LabelPhotoUpload": {
     "properties": {
       "photo_id": {

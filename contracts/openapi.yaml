@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.16.0
+  version: 0.17.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -1845,6 +1845,23 @@ components:
             /catalogue_images/{image_id}. Left out when there is no stored
             copy. The app never loads images from Open Food Facts.
           $ref: '#/components/schemas/Id'
+        looks_like_coffee:
+          description: >-
+            Added in 0.17.0 (M2-T111), additive: older apps ignore it. The
+            server's decision whether the product looks like coffee, made only
+            from the Open Food Facts category tags, never from the name: yes
+            (a coffee tag and no tea or other food or drink tag), no (tags that name
+            another kind of food or drink and no coffee tag), unknown (no
+            category tags, tags that say nothing, or both coffee and tea). Left
+            out on an entry cached before this field existed: read that as
+            unknown. Never "no" for a product without categories.
+          $ref: '#/components/schemas/LooksLikeCoffee'
+
+    LooksLikeCoffee:
+      description: Whether a scanned product looks like coffee (M2-T111), decided by the server from category tags.
+      type: string
+      enum: [yes, no, unknown]
+      x-api-enum: looks_like_coffee
 
     # ---- Label photos (F1 step 4, ADR 0016) ----
 
