@@ -87,6 +87,19 @@ enum UITestKit {
         expandSection("shelf-finished-header", in: app, timeout: timeout)
     }
 
+    /// Opens a bag from its tile on the shelf (M2-T123): a tap opens the small menu, "More" opens the
+    /// bag. False when the menu did not come up.
+    @MainActor
+    static func openBag(fromTile tile: XCUIElement, in app: XCUIApplication) -> Bool {
+        tile.tap()
+        let more = app.buttons["home-bag-menu-more"]
+        guard more.waitForExistence(timeout: 10) else {
+            return false
+        }
+        more.tap()
+        return true
+    }
+
     /// The first element with `identifier`, whatever its type (SwiftUI picks the type).
     @MainActor
     static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

@@ -9974,19 +9974,19 @@
       }
     },
     "home.bag_tile.default_hint" : {
-      "comment" : "VoiceOver hint of the first bag tile on the shelf carousel: it is the default bag for Add Brew (M2-T78).",
+      "comment" : "VoiceOver hint of the first bag tile on the shelf carousel: it is the primary bag, used by Add Brew (M2-T78, M2-T123).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standardpackung für „Brew hinzufügen“. Öffnet diese Packung."
+            "value" : "Hauptpackung für „Brew hinzufügen“. Öffnet ein Menü zu dieser Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The default bag for Add Brew. Opens this bag."
+            "value" : "The primary bag, used by Add Brew. Opens a menu for this bag."
           }
         }
       }
@@ -9998,31 +9998,49 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet diese Packung."
+            "value" : "Öffnet ein Menü zu dieser Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens this bag."
+            "value" : "Opens a menu for this bag."
           }
         }
       }
     },
     "home.bag_tile.make_default" : {
-      "comment" : "Accessibility action of a bag tile on the shelf carousel: makes the bag the default for Add Brew and moves it to the first place; a long press does the same (M2-T85).",
+      "comment" : "Entry of a bag tile's tap menu and accessibility action of the tile: makes the bag the primary one, first on the shelf and used by Add Brew (M2-T123).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zur Standardpackung machen"
+            "value" : "Als Hauptpackung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Make default bag"
+            "value" : "Set as primary"
+          }
+        }
+      }
+    },
+    "home.bag_tile.more" : {
+      "comment" : "Entry of a bag tile's tap menu: opens the bag's screen (M2-T123).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
           }
         }
       }
@@ -10059,6 +10077,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move up"
+          }
+        }
+      }
+    },
+    "home.bag_tile.open" : {
+      "comment" : "Accessibility action of a bag tile on the shelf carousel: opens the bag's screen (M2-T123).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open bag"
           }
         }
       }

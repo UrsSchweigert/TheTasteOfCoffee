@@ -3,8 +3,9 @@ import XCTest
 /// The order of the bags (M2-T78, ADR 0041) on the `shelf` launch (two bags, never ordered): the
 /// first bag of the scene is the default for Add Brew, and "Move down" on its bag screen makes the
 /// other bag the one Add Brew opens with ("Move up" brings it back). The buttons are the same move
-/// as the tiles' VoiceOver actions, which XCTest cannot run. A long press on a tile makes that bag
-/// the default and first (M2-T85; the drag of M2-T78 was dropped), a quick tap still opens it.
+/// as the tiles' VoiceOver actions, which XCTest cannot run. A tap on a tile opens a small menu at
+/// the tile (M2-T123): "Set as primary" moves the bag first, "More" opens it; the primary bag's menu
+/// has only "More".
 /// The rules are in the unit tests (`ShelfOrderTests`). One launch; nothing is typed (invariant 1).
 final class BagOrderUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -119,7 +120,7 @@ final class BagOrderUITests: XCTestCase {
         // Open the first bag from its tile and move it down.
         let firstTile = tilesInOrder(app)[0]
         XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
-        firstTile.tap()
+        XCTAssertTrue(UITestKit.openBag(fromTile: firstTile, in: app), "the tile's menu did not offer More")
         tapOrderButton("shelf-entry-move-down", in: app)
         XCTAssertTrue(waitForFirstTile(app, named: second), "the bags did not change places")
         let afterDown = bagAddBrewOpensWith(app)
@@ -138,10 +139,10 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(afterUp.contains(first), "Add Brew opens with the first bag again: \(afterUp) vs \(first)")
     }
 
-    /// A long press on the second bag makes it the first (the default, with the star) and does not
-    /// open it; a quick tap on the tile then opens the bag screen. Nothing is dragged.
+    /// A tap on the second bag opens the menu at its tile with both entries and nothing else happens;
+    /// "Set as primary" makes it the first bag, which Add Brew opens with, and does not open it.
     @MainActor
-    func testALongPressMakesTheBagTheDefaultAndATapStillOpensIt() throws {
+    func testSetAsPrimaryInTheTilesMenuMakesTheBagTheFirstOne() throws {
         let app = UITestKit.launch(screen: "shelf")
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
@@ -155,39 +156,70 @@ final class BagOrderUITests: XCTestCase {
 
         let secondTile = ordered[1]
         XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
-        secondTile.press(forDuration: 1.0)
-        XCTAssertTrue(waitForFirstTile(app, named: second), "the long press did not make the bag the first one")
-        // The release of the press must not open the bag (wait for a push that would be late).
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the long press opened the bag")
-        let afterPress = bagAddBrewOpensWith(app)
-        XCTAssertTrue(afterPress.contains(second), "Add Brew opens with the long-pressed bag: \(afterPress) vs \(second)")
+        let tileFrame = secondTile.frame
+        secondTile.tap()
+        let primary = app.buttons["home-bag-menu-primary"]
+        let more = app.buttons["home-bag-menu-more"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10), "the menu did not open")
+        XCTAssertTrue(more.exists)
+        XCTAssertEqual(primary.label, "Set as primary")
+        XCTAssertEqual(more.label, "More")
+        XCTAssertGreaterThanOrEqual(primary.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(more.frame.height, 44 - 0.01)
+        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the tap opened the bag, not the menu")
+        // At the tile: the menu starts under the tile's middle and spans its centre line.
+        print("MENU tile", tileFrame, "primary", primary.frame, "more", more.frame)
+        XCTAssertGreaterThan(primary.frame.minY, tileFrame.midY, "the menu is below the tile")
+        XCTAssertLessThan(primary.frame.minY, tileFrame.maxY + 60, "the menu is at the tile")
+        XCTAssertLessThanOrEqual(primary.frame.minX, tileFrame.midX)
+        XCTAssertGreaterThanOrEqual(primary.frame.maxX, tileFrame.midX)
+        attachDiagnostics(app, "the tile menu")
 
-        // A quick tap still opens the bag.
-        UITestKit.scrollToTop(app, until: tiles.firstMatch)
-        let firstTile = tilesInOrder(app)[0]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
-        firstTile.tap()
-        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap did not open the bag")
+        primary.tap()
+        XCTAssertTrue(waitForFirstTile(app, named: second), "Set as primary did not make the bag the first one")
+        XCTAssertTrue(more.waitForNonExistence(timeout: 10), "the menu stayed open")
+        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "Set as primary opened the bag")
+        let after = bagAddBrewOpensWith(app)
+        XCTAssertTrue(after.contains(second), "Add Brew opens with the primary bag: \(after) vs \(second)")
     }
 
-    /// A press held for 3 s on the second bag makes it first and never opens it, however long the
-    /// finger stays down.
+    /// The primary bag's menu holds only "More"; a tap outside closes it without opening anything,
+    /// and "More" opens the bag screen. A long press does not reorder the bags any more.
     @MainActor
-    func testALongHoldNeverOpensTheBag() throws {
+    func testThePrimaryBagsMenuHasOnlyMoreAndATapOutsideClosesIt() throws {
         let app = UITestKit.launch(screen: "shelf")
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        XCTAssertEqual(tiles.count, 2, "the fixture has two bags")
-        printTiles(app)
         let ordered = tilesInOrder(app)
         XCTAssertEqual(ordered.count, 2)
+        let first = name(ordered[0].label)
         let second = name(ordered[1].label)
-        let secondTile = ordered[1]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(secondTile, in: app), "the second bag is not in reach")
-        secondTile.press(forDuration: 3.0)
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "a long hold opened the bag")
-        XCTAssertTrue(waitForFirstTile(app, named: second), "the long hold did not make the bag the first one")
+
+        let firstTile = ordered[0]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(firstTile, in: app), "the first bag is not in reach")
+        firstTile.tap()
+        let primary = app.buttons["home-bag-menu-primary"]
+        let more = app.buttons["home-bag-menu-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the menu did not open")
+        XCTAssertFalse(primary.exists, "the primary bag offers only More")
+
+        // Outside: low on the screen, where the popover is not.
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 10), "a tap outside did not close the menu")
+        XCTAssertTrue(UITestKit.element("shelf-title", in: app).exists, "still on the shelf")
+        XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "the tap outside opened the bag")
+
+        // A long press is not a command: the order stays.
+        let other = tilesInOrder(app)[1]
+        other.press(forDuration: 1.0)
+        if more.waitForExistence(timeout: 3) {
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+            XCTAssertTrue(more.waitForNonExistence(timeout: 10))
+        }
+        XCTAssertEqual(tilesInOrder(app).map { name($0.label) }, [first, second], "a long press reordered the bags")
+
+        XCTAssertTrue(UITestKit.openBag(fromTile: tilesInOrder(app)[0], in: app), "no More in the menu")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "More did not open the bag")
+        XCTAssertFalse(more.exists, "the menu stayed over the bag screen")
     }
 }

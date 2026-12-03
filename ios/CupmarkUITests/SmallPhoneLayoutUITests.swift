@@ -532,4 +532,43 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         let recipeSeen = assertVisibleIconsAreInHeaders(app)
         XCTAssertTrue(recipeSeen.contains("info-starting-point-footer"), "the recipe screen's icon: \(recipeSeen)")
     }
+
+    /// The title screen's top row and a bag tile's menu (M2-T123): the name at the left and the gear at the right
+    /// do not overlap, the shelf starts below them, and the menu is inside the window with 44-point entries, at the
+    /// standard and the largest text size. The screenshots are kept for a look.
+    @MainActor
+    func testTheTitleRowAndTheTileMenuFitTheScreen() throws {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
+            let scan = app.buttons["shelf-scan"]
+            XCTAssertTrue(scan.waitForExistence(timeout: 30), "the shelf did not appear")
+            let window = app.windows.firstMatch.frame
+            let name = element("shelf-title", in: app)
+            let gear = app.buttons["shelf-settings"]
+            XCTAssertTrue(name.exists && gear.exists)
+            XCTAssertGreaterThanOrEqual(name.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(name.frame.maxX, gear.frame.minX, "the name runs into the gear: \(name.frame), \(gear.frame)")
+            XCTAssertLessThanOrEqual(gear.frame.maxX, window.maxX)
+            XCTAssertGreaterThanOrEqual(scan.frame.minY, max(name.frame.maxY, gear.frame.maxY) - 1, "the shelf is under the row")
+
+            let bags = app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+            let second = try XCTUnwrap(bags.last)
+            XCTAssertTrue(UITestKit.scrollUntilHittable(second, in: app))
+            second.tap()
+            for identifier in ["home-bag-menu-primary", "home-bag-menu-more"] {
+                let entry = app.buttons[identifier]
+                XCTAssertTrue(entry.waitForExistence(timeout: 10), "\(identifier) is missing at \(size)")
+                XCTAssertTrue(entry.isHittable, "\(identifier) at \(size)")
+                XCTAssertGreaterThanOrEqual(entry.frame.height, 44 - 0.01)
+                XCTAssertGreaterThanOrEqual(entry.frame.minX, window.minX)
+                XCTAssertLessThanOrEqual(entry.frame.maxX, window.maxX)
+                XCTAssertLessThanOrEqual(entry.frame.maxY, window.maxY)
+            }
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "title row and tile menu \(size)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
 }

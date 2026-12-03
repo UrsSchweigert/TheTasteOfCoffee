@@ -2294,8 +2294,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
   assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
   assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
-  // M2-T60: no navigation bar on the title screen: the gear and the invisible VoiceOver heading are a row in the
-  // top safe-area inset; the navigation title stays only as the back button label of pushed screens.
+  // M2-T60: no navigation bar on the title screen: the app's name (M2-T123: logo and word, the VoiceOver heading)
+  // and the gear are a row in the top safe-area inset; the navigation title stays only as the back button label.
   assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
   // M2-T64: the gear's row stays a reserved inset (nothing under it); the saving is the list's own top gap and the
   // scene row's top inset.
@@ -2303,10 +2303,11 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
   assert.match(shelfCode, /marbleRow\(horizontal: 0, top: HomeSceneLayout\.carouselTopInset\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
-  assert.doesNotMatch(shelfCode, /Text\(L10n\.appTitle\)\s*\n\s*\.font/);
+  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
+  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconBeanAmber\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
-  assert.ok(shelfFile.includes('"shelf-title"'), 'the invisible title heading keeps its identifier');
+  assert.ok(shelfFile.includes('"shelf-title"'), 'the title heading keeps its identifier');
   // M2-T60: the carousel row takes its width from the list (a GeometryReader), never from its own content: the
   // flexible frame that measured itself grew to the screen's width and the row clipped the arrows' outline.
   const carouselCode = masked(`${dir}/HomeCarouselView.swift`);
@@ -3102,9 +3103,18 @@ test('the bag screen offers Move up and Move down through the move path of the s
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
   assert.doesNotMatch(carousel, /\.contextMenu\b/, 'no long-press menu on the tiles: unreliable next to the drag (ADR 0041)');
-  assert.match(carousel, /struct BagTileButtonStyle: PrimitiveButtonStyle/, 'the style tells a tap from a long press itself');
-  assert.match(carousel, /\.onLongPressGesture\(minimumDuration: 0\.5/, 'a long press of 0.5 s');
-  assert.doesNotMatch(carousel, /longPressFired|simultaneousGesture|ScrollView|scrollPosition|scrollTargetBehavior/, 'no flag, no timer, no scroll view (M2-T85)');
+  assert.match(carousel, /struct ShelfTileButtonStyle: PrimitiveButtonStyle/, 'only a real tap triggers a tile');
+  assert.doesNotMatch(carousel, /onLongPressGesture|LongPressGesture/, 'the long press is gone (M2-T123)');
+  assert.doesNotMatch(carousel, /\bMenu\s*[({]/, 'a Menu opens on touch down, so a swipe would open it (M2-T123)');
+  assert.match(carousel, /\.popover\(isPresented: menuIsPresented\(for: id\)/, 'the tap menu is a popover at the tile');
+  assert.match(carousel, /\.presentationCompactAdaptation\(\.popover\)/, 'a popover on a phone too');
+  assert.match(carousel, /HomeBagMenuItem\.items\(isPrimary: isPrimary\)/);
+  assert.match(carousel, /\.simultaneousGesture\(pageSwipe\)/, 'the list still scrolls from the scene');
+  assert.doesNotMatch(carousel, /\.gesture\(|highPriorityGesture/, 'nothing takes the touch from the list');
+  assert.match(carousel, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/);
+  assert.match(carousel, /HomeShelfSwipe\.step\(translation:/);
+  assert.match(carousel, /move \{ model\.goNext\(\) \}[\s\S]*move \{ model\.goPrevious\(\) \}/, 'the animation of the arrows');
+  assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
   assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
   assert.match(carousel, /\.accessibilityHidden\(!onPage\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /\.opacity\(onPage \? 1 : 0\)\s*\.allowsHitTesting\(onPage\)/, 'tiles of another page are invisible and take no touch (M2-T107)');
@@ -3114,16 +3124,17 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\}\s*\.fixedSize\(horizontal: true, vertical: false\)\s*\.animation\(reduceMotion/, 'the row of tiles is as wide as all its tiles (M2-T107)');
   assert.match(carousel, /\.frame\(width: layout\.bagWidth, height: layout\.bagHeight\)\s*\.background\(alignment: \.topLeading\)/, 'a tile has a fixed outer frame (M2-T107)');
   assert.match(carousel, /model\.pageCount/, 'the page value counts pages');
-  assert.match(carousel, /onMakeDefault\(id\)/, 'the long press makes the bag the default');
+  assert.match(carousel, /onMakeDefault\(id\)/, 'the menu makes the bag the primary one');
   assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
-  assert.doesNotMatch(carousel, /NavigationLink/, 'a link would fire on the release of a long press');
-  assert.doesNotMatch(carousel, /DragGesture|\.sequenced\(|GestureState|onDrop/, 'no drag, no sorting by gesture (M2-T85)');
+  assert.doesNotMatch(carousel, /NavigationLink/, 'a link would open the bag without the menu');
+  assert.equal((carousel.match(/DragGesture/g) ?? []).length, 1, 'one drag, for paging only');
+  assert.doesNotMatch(carousel, /\.sequenced\(|GestureState|onDrop/, 'no sorting by gesture (M2-T85)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
   assert.ok(!existsSync(join(repoRoot, 'ios/Cupmark/Home/BagReorder.swift')), 'the drag arithmetic is gone');
   assert.match(carousel, /homeBagMakeDefault/, 'Make default bag is an accessibility action');
   assert.match(carousel, /homeBagMoveUp/);
   assert.match(carousel, /homeBagMoveDown/);
-  assert.match(carousel, /\.accessibilityActions \{\s*moveButtons\(id/, 'Move up and Move down stay as accessibility actions');
+  assert.match(carousel, /\.accessibilityActions \{\s*Button \{\s*onOpen\(id\)\s*\} label: \{\s*Text\(L10n\.homeBagOpen\)\s*\}\s*moveButtons\(id/, 'Open bag, Set as primary, Move up and Move down are accessibility actions');
 });
 
 // ---- The function icons (M2-T80) ----
