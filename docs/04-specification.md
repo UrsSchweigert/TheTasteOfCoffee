@@ -46,7 +46,7 @@ A brew references a bean on the shelf and a method. Fields depend on the method;
 | Water type | Pick list | Tap, filtered, bottled, remineralised |
 | Milk | Pick list | None, dairy, oat, soy, almond, cashew, hazelnut, macadamia, coconut, rice, pea, other plant (see ADR 0003) |
 
-The app computes ratio and days since roast. A brew can be saved as a recipe and repeated with one tap, which is how the 30-second target is met.
+The app computes ratio and days since roast. A brew can be saved as a recipe. "Repeat Last Brew" is one tap on the bag screen and a saved recipe two (open "Recipes", then the recipe), which meets the 30-second target.
 
 The recipe list also offers "Reference Recipes" ("Referenzrezepte"; called starting points until 2026-12-03): reference recipes from published sources (ADR 0034), bundled with the app, shown by method. They are numbers only (method, dose, water, temperature or cold, time, grind), labelled as reference recipes and never as community data, ratings or raters. Opening one shows its numbers, with the ones that were not published marked as estimated; one action copies it into the user's own recipes, where it is an ordinary recipe (no name, synced, repeated with one tap). A recipe the user already has with the same numbers is not copied again; the screen says it is already there. Only recipes of methods the app knows and whose fields the method allows are shown. Reference recipes need no network and cost nothing.
 
