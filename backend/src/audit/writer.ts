@@ -63,8 +63,8 @@ export const AuditRecordSchema = z
     overrides: z.string().regex(ULID).optional(),
     operator_id: z.string().regex(OPAQUE_ID).optional(),
   })
-  .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { message: 'the subject id does not match its kind' })
-  .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { message: 'an operator record names its operator, and no other does' });
+  .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { error: 'the subject id does not match its kind' })
+  .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { error: 'an operator record names its operator, and no other does' });
 
 export type AuditRecord = z.infer<typeof AuditRecordSchema>;
 

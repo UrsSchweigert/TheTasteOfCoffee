@@ -3299,7 +3299,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (contract).
 
 ### M4-T35 Backend: audit log and visibility of automated steps
-- status: in-progress (2026-12-04, branch `task/m4-t35-audit-log`: backend code and tests written; NO test, lint, typecheck, generate check or build has run yet. The nightly role's `PutItem` on `AUDIT#*` is in infra (own statement `WriteAudit`, also not tested yet). One infra change is still needed and is not made: the alarm on the alerts topic for a failed audit write needs a log metric filter (a billed custom metric, so the lead decides))
+- status: in-progress (2026-12-04, branch `task/m4-t35-audit-log`: backend code and tests written; backend lint with typecheck, all 2655 tests, `check:generated` and the build pass. The nightly role's `PutItem` on `AUDIT#*` is in infra (own statement `WriteAudit`; this note records no infra test run). One infra change is still needed and is not made: the alarm on the alerts topic for a failed audit write needs a log metric filter (a billed custom metric, so the lead decides))
 - owner: backend-engineer
 - depends: M4-T34
 - implements: ADR 0048; owner request of 2026-11-30 ("every automated step visible")
