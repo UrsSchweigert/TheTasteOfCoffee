@@ -417,6 +417,22 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
     expect((await w.get()).status).toBe(403);
   });
 
+  it('give-to-get follows the bag: after its bean changes, its rated brews unlock the new bean and not the old (ADR 0064)', async () => {
+    const w = world();
+    w.entitle('free');
+    w.put(aggItem({ raters: 5 }));
+    w.put(aggItem({ bean: OTHER_BEAN, raters: 5 }));
+    const other = `/beans/${OTHER_BEAN}/community`;
+    const shelf = await w.shelf();
+    await w.brew(shelf);
+    expect((await w.get()).status).toBe(200);
+    expect((await w.get({}, other)).status).toBe(403);
+
+    expect((await w.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) })).status).toBe(200);
+    expect((await w.get()).status).toBe(403);
+    expect(community(await w.get({}, other)).status).toBe('overall_only');
+  });
+
   it('a paid user is not asked about their brews; a free user is, from their own partition only', async () => {
     const paid = world();
     paid.entitle('trial');

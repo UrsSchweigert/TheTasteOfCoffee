@@ -23,7 +23,6 @@ import {
   REVIEW_QUEUE_INDEX,
   REVIEW_QUEUE_PK,
   Repository,
-  ShelfEntryBeanLockedError,
   ShelfEntryInUseError,
   ShelfEntryNotFoundError,
   WriteConflictError,
@@ -397,95 +396,122 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     });
   });
 
-  describe('changing the bean of a shelf entry (D14)', () => {
+  describe('changing the bean of a shelf entry with brews (ADR 0064)', () => {
     let OTHER_BEAN = '';
     beforeAll(async () => {
       OTHER_BEAN = (await repo.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
     });
 
-    /** Every brew item of the user names the bean its shelf entry names now, and each entry counts its brews. */
-    async function expectConsistent(user: UserId): Promise<{ brews: number }> {
+    /** Each entry counts its brews, and every brew has its pointer. The brew's `beanId` may be old (ADR 0064 point 4). */
+    async function expectCounted(user: UserId): Promise<{ brews: number }> {
       const items = await partition(userPk(user));
-      const entries = items.filter((i) => i.type === 'SHELF');
       const brews = items.filter((i) => i.type === 'BREW');
-      for (const entry of entries) {
-        const own = brews.filter((b) => b.shelfEntryId === entry.shelfEntryId);
-        for (const brew of own) expect(brew.beanId).toBe(entry.beanId);
-        expect(entry.brewCount).toBe(own.length);
+      for (const entry of items.filter((i) => i.type === 'SHELF')) {
+        expect(entry.brewCount).toBe(brews.filter((b) => b.shelfEntryId === entry.shelfEntryId).length);
       }
       expect(items.filter((i) => i.type === 'BREW_REF')).toHaveLength(brews.length);
       return { brews: brews.length };
     }
 
-    it('a bean change with no brews passes', async () => {
+    /** Everything but the shelf entries, in key order. */
+    async function notShelf(user: UserId): Promise<Record<string, unknown>[]> {
+      return (await partition(userPk(user))).filter((i) => i.type !== 'SHELF');
+    }
+
+    /** A client whose Queries return at most `limit` items per page; `queries` records their sort key prefixes. */
+    function pagedClient(limit: number, queries: unknown[]): DynamoDBDocumentClient {
+      return {
+        send: (command: unknown) => {
+          if (command instanceof QueryCommand) {
+            command.input.Limit = limit;
+            queries.push(command.input.ExpressionAttributeValues?.[':prefix']);
+          }
+          return (documentClient.send as (c: unknown) => Promise<unknown>).call(documentClient, command);
+        },
+      } as unknown as DynamoDBDocumentClient;
+    }
+
+    it('with more brews than a transaction holds: one write on the entry, no brew item is touched, a repeat gives the same', async () => {
       const user = verifiedUserId('e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1');
       const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      const replaced = await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
-      expect(replaced.values.bean_id).toBe(OTHER_BEAN);
-      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 0 });
-    });
+      for (let i = 0; i < 110; i += 1) await repo.createBrew(user, brewInput(entry, new Date(Date.UTC(2026, 10, 1, 7) + i * 3_600_000).toISOString()));
+      const before = await notShelf(user);
+      const sent: unknown[] = [];
+      const counting = new Repository({
+        client: {
+          send: (command: unknown) => {
+            sent.push(command);
+            return (documentClient.send as (c: unknown) => Promise<unknown>).call(documentClient, command);
+          },
+        } as unknown as DynamoDBDocumentClient,
+        tableName,
+      });
 
-    it('a bean change on an entry stored without brewCount passes (attribute_not_exists)', async () => {
-      const user = verifiedUserId('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2');
-      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      await documentClient.send(
-        new UpdateCommand({ TableName: tableName, Key: shelfEntryKey(user, entry), UpdateExpression: 'REMOVE brewCount' }),
-      );
-      await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
-      expect((await raw(shelfEntryKey(user, entry)))?.beanId).toBe(OTHER_BEAN);
-    });
+      const input = shelfInput({ bean_id: OTHER_BEAN });
+      const replaced = await counting.replaceShelfEntry(user, entry, input);
+      expect(replaced).toEqual({ shelf_entry_id: entry, values: input });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toBeInstanceOf(TransactWriteCommand);
+      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 110 });
+      expect(await notShelf(user)).toEqual(before);
 
-    it('a bean change with one brew is ShelfEntryBeanLockedError and writes nothing', async () => {
-      const user = verifiedUserId('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3');
-      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
-      const before = await partition(userPk(user));
-      await expect(repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }))).rejects.toThrow(ShelfEntryBeanLockedError);
-      expect(await partition(userPk(user))).toEqual(before);
-      // An unknown bean is still 404, and a missing entry too, brews or not.
+      expect(await repo.replaceShelfEntry(user, entry, input)).toEqual(replaced);
+      expect(await repo.getShelfEntry(user, entry)).toEqual(replaced);
+      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 110 });
+      expect(await notShelf(user)).toEqual(before);
+      // The delete stays locked, and an unknown bean or a missing entry stays 404.
+      await expect(repo.deleteShelfEntry(user, entry)).rejects.toThrow(ShelfEntryInUseError);
       await expect(repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: newUlid() }))).rejects.toThrow(BeanNotFoundError);
       await expect(repo.replaceShelfEntry(user, newUlid(), shelfInput({ bean_id: OTHER_BEAN }))).rejects.toThrow(ItemNotFoundError);
+    });
+
+    it('a bag with brews can leave a rejected bean, but not move to one', async () => {
+      const user = verifiedUserId('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2');
+      const wrong = (await repo.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
+      const entry = (await repo.createShelfEntry(user, shelfInput({ bean_id: wrong }))).shelf_entry_id;
+      await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
+      await repo.rejectBean(wrong);
+      await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
+      const before = await partition(userPk(user));
+      await expect(repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: wrong }))).rejects.toThrow(BeanNotFoundError);
       expect(await partition(userPk(user))).toEqual(before);
     });
 
-    it('a change that keeps the bean passes while brews reference the entry', async () => {
-      const user = verifiedUserId('e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4');
+    it('give-to-get follows the entry, not the copy on the brew item', async () => {
+      const user = verifiedUserId('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3');
       const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
-      await repo.createBrew(user, brewInput(entry, '2026-11-25T08:00:00Z'));
-      const replaced = await repo.replaceShelfEntry(user, entry, shelfInput({ price_band: 'from_80', bag_size: 'g_1000' }));
-      expect(await repo.getShelfEntry(user, entry)).toEqual(replaced);
-      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: BEAN_ID, brewCount: 2 });
-      expect(await expectConsistent(user)).toEqual({ brews: 2 });
-    });
-
-    it('after the brews are deleted, a bean change passes', async () => {
-      const user = verifiedUserId('e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5');
-      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      const a = await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
-      const b = await repo.createBrew(user, brewInput(entry, '2026-11-25T08:00:00Z'));
-      await repo.deleteBrew(user, a.brew_id);
-      await expect(repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }))).rejects.toThrow(ShelfEntryBeanLockedError);
-      await repo.deleteBrew(user, b.brew_id);
+      const brew = await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
+      expect(await repo.hasRatedBrewOfBean(user, BEAN_ID)).toBe(true);
+      expect(await repo.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(false);
       await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
-      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 0 });
-      // A brew logged now records the new bean.
-      await repo.createBrew(user, brewInput(entry, '2026-11-25T09:00:00Z'));
+      expect((await partition(userPk(user))).find((i) => i.type === 'BREW')).toMatchObject({ beanId: BEAN_ID });
+      expect(await repo.hasRatedBrewOfBean(user, BEAN_ID)).toBe(false);
+      expect(await repo.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(true);
+      // Another user's shelf and brews count for nothing here.
+      expect(await repo.hasRatedBrewOfBean(verifiedUserId('e3e3e3e3-e3e3-4e3e-8e3e-000000000000'), OTHER_BEAN)).toBe(false);
+      // The next write of the brew records the bean the bag has now.
+      await repo.replaceBrew(user, brew.brew_id, brewInput(entry, '2026-11-25T07:00:00Z', 9));
       expect((await partition(userPk(user))).find((i) => i.type === 'BREW')).toMatchObject({ beanId: OTHER_BEAN });
     });
 
-    it('moving a brew onto an entry whose bean was just changed records the new bean', async () => {
-      const user = verifiedUserId('e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6');
-      const first = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      const second = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      const brew = await repo.createBrew(user, brewInput(first, '2026-11-25T07:00:00Z'));
-      await repo.replaceShelfEntry(user, second, shelfInput({ bean_id: OTHER_BEAN }));
-      await repo.replaceBrew(user, brew.brew_id, brewInput(second, '2026-11-25T07:00:00Z'));
-      // Now the second entry has a brew: its bean is locked; the first has none: its bean is free.
-      await expect(repo.replaceShelfEntry(user, second, shelfInput())).rejects.toThrow(ShelfEntryBeanLockedError);
-      await repo.replaceShelfEntry(user, first, shelfInput({ bean_id: OTHER_BEAN }));
-      expect(await expectConsistent(user)).toEqual({ brews: 1 });
-      expect((await partition(userPk(user))).find((i) => i.type === 'BREW')).toMatchObject({ shelfEntryId: second, beanId: OTHER_BEAN });
+    it('give-to-get pages both Queries: every bag of the bean is found, and a rated brew behind unrated ones', async () => {
+      const user = verifiedUserId('e4e4e4e4-e4e4-4e4e-8e4e-e4e4e4e4e4e4');
+      const elsewhere = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
+      const bags: string[] = [];
+      for (let i = 0; i < 3; i += 1) bags.push((await repo.createShelfEntry(user, shelfInput({ bean_id: OTHER_BEAN }))).shelf_entry_id);
+      // Brews are read oldest first: a rated one of another bean, an unrated one of the bean, then the one that counts.
+      await repo.createBrew(user, brewInput(elsewhere, '2026-11-20T07:00:00Z'));
+      const unrated = validBrewInput();
+      delete unrated.rating;
+      await repo.createBrew(user, BrewInputSchema.parse({ ...unrated, shelf_entry_id: bags[0], brewed_at: '2026-11-21T07:00:00Z' }));
+      const queries: unknown[] = [];
+      const paged = new Repository({ client: pagedClient(1, queries), tableName });
+      expect(await paged.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(false);
+      await repo.createBrew(user, brewInput(bags[2] ?? '', '2026-11-22T07:00:00Z'));
+      queries.length = 0;
+      expect(await paged.hasRatedBrewOfBean(user, OTHER_BEAN)).toBe(true);
+      expect(queries.filter((prefix) => prefix === 'SHELF#').length).toBeGreaterThanOrEqual(4);
+      expect(queries.filter((prefix) => prefix === 'BREW#').length).toBeGreaterThanOrEqual(3);
     });
 
     /** As the API does: a write that raced is tried up to WRITE_ATTEMPTS times in all. */
@@ -500,10 +526,8 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       }
     }
 
-    it('a brew that read the old bean before a bean change lands fails its condition and, retried, records the new bean', async () => {
-      const user = verifiedUserId('e7e7e7e7-e7e7-4e7e-8e7e-e7e7e7e7e7e7');
-      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-      // Hold the brew transaction after its read of the shelf entry until the bean change is done.
+    /** A repository whose first transaction waits, after its reads, until `release` is called. */
+    function heldRepository(): { slow: Repository; reached: Promise<void>; release: () => void; transactions: () => number } {
       let release: () => void = () => undefined;
       let held: () => void = () => undefined;
       const gate = new Promise<void>((resolve) => (release = resolve));
@@ -515,29 +539,48 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
             held();
             await gate;
           }
-          return (documentClient.send as (c: unknown, ...r: unknown[]) => Promise<unknown>)(command, ...rest);
+          return (documentClient.send as (c: unknown, ...r: unknown[]) => Promise<unknown>).call(documentClient, command, ...rest);
         },
       } as unknown as DynamoDBDocumentClient;
-      const slow = new Repository({ client: gatedClient, tableName });
+      return { slow: new Repository({ client: gatedClient, tableName }), reached, release: () => { release(); }, transactions: () => gated };
+    }
 
+    it('a brew create that read the old bean before a bean change lands fails its condition and, retried, records the new bean', async () => {
+      const user = verifiedUserId('e5e5e5e5-e5e5-4e5e-8e5e-e5e5e5e5e5e5');
+      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
+      await repo.createBrew(user, brewInput(entry, '2026-11-24T07:00:00Z'));
+      const { slow, reached, release, transactions } = heldRepository();
       const brewing = withRetry(() => slow.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z')));
       await reached;
       await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
       release();
       const brew = await brewing;
-      expect(gated).toBe(2); // the first transaction failed its condition; the retry read the new bean
-      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 1 });
-      expect((await partition(userPk(user))).find((i) => i.type === 'BREW')).toMatchObject({ brewId: brew.brew_id, beanId: OTHER_BEAN });
-      // And the bean is locked again now.
-      await expect(repo.replaceShelfEntry(user, entry, shelfInput())).rejects.toThrow(ShelfEntryBeanLockedError);
+      expect(transactions()).toBe(2); // the first transaction failed its condition; the retry read the new bean
+      expect(await raw(shelfEntryKey(user, entry))).toMatchObject({ beanId: OTHER_BEAN, brewCount: 2 });
+      expect((await partition(userPk(user))).find((i) => i.brewId === brew.brew_id && i.type === 'BREW')).toMatchObject({ beanId: OTHER_BEAN });
+      expect(await expectCounted(user)).toEqual({ brews: 2 });
     });
 
-    it('the race: parallel brew creates and a bean change always leave every brew under its entry’s bean', async () => {
-      const outcomes = { replaced: 0, locked: 0, brewsFailed: 0 };
+    it('a brew replace that read the old bean fails its condition the same way and is retried', async () => {
+      const user = verifiedUserId('e6e6e6e6-e6e6-4e6e-8e6e-e6e6e6e6e6e6');
+      const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
+      const brew = await repo.createBrew(user, brewInput(entry, '2026-11-25T07:00:00Z'));
+      const { slow, reached, release, transactions } = heldRepository();
+      const editing = withRetry(() => slow.replaceBrew(user, brew.brew_id, brewInput(entry, '2026-11-25T07:00:00Z', 9)));
+      await reached;
+      await repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }));
+      release();
+      await editing;
+      expect(transactions()).toBe(2);
+      expect((await partition(userPk(user))).find((i) => i.type === 'BREW')).toMatchObject({ beanId: OTHER_BEAN });
+      expect(await expectCounted(user)).toEqual({ brews: 1 });
+    });
+
+    it('the race: parallel brew creates and a bean change lose no brew and no count', async () => {
       for (let round = 0; round < 25; round += 1) {
         const user = verifiedUserId(`f0f0f0f0-f0f0-4f0f-8f0f-${String(round).padStart(12, '0')}`);
         const entry = (await repo.createShelfEntry(user, shelfInput())).shelf_entry_id;
-        // A random head start for each write, so both orders occur (the replace sends no read first).
+        // A random head start for each write, so both orders occur.
         const later = async <T>(write: () => Promise<T>): Promise<T> => {
           await new Promise((resolve) => setTimeout(resolve, Math.random() * 12));
           return withRetry(write);
@@ -547,24 +590,17 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
           later(() => repo.replaceShelfEntry(user, entry, shelfInput({ bean_id: OTHER_BEAN }))),
           later(() => repo.createBrew(user, brewInput(entry, '2026-11-25T08:00:00Z'))),
         ]);
+        // Only a race that kept losing may fail a write, and then it wrote nothing.
+        for (const result of settled) {
+          if (result.status === 'rejected') expect(result.reason).toBeInstanceOf(WriteConflictError);
+        }
         const [brewA, replace, brewB] = settled;
-        if (replace.status === 'fulfilled') outcomes.replaced += 1;
-        else {
-          expect(replace.reason).toBeInstanceOf(ShelfEntryBeanLockedError);
-          outcomes.locked += 1;
-        }
-        for (const result of [brewA, brewB]) {
-          if (result.status === 'rejected') {
-            // Only a race that kept losing may fail a brew, and then it wrote nothing.
-            expect(result.reason).toBeInstanceOf(WriteConflictError);
-            outcomes.brewsFailed += 1;
-          }
-        }
-        const stored = await raw(shelfEntryKey(user, entry));
-        expect(stored?.beanId).toBe(replace.status === 'fulfilled' ? OTHER_BEAN : BEAN_ID);
-        await expectConsistent(user);
+        const bean = replace.status === 'fulfilled' ? OTHER_BEAN : BEAN_ID;
+        expect((await raw(shelfEntryKey(user, entry)))?.beanId).toBe(bean);
+        const brews = [brewA, brewB].filter((result) => result.status === 'fulfilled').length;
+        expect(await expectCounted(user)).toEqual({ brews });
+        expect(await repo.hasRatedBrewOfBean(user, bean)).toBe(brews > 0);
       }
-      expect(outcomes.replaced + outcomes.locked).toBe(25);
     });
   });
 
