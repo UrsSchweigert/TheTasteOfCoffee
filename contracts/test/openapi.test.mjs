@@ -108,6 +108,20 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
   assert.deepEqual(UNAUTHENTICATED_ROUTES.map((r) => `${r.method.toUpperCase()} ${r.route}`), ['GET /health', 'POST /apple/notifications']);
 });
 
+test('openapi.yaml: a shelf entry may change its bean although brews reference it; only the delete is locked (ADR 0064)', () => {
+  const { put, delete: remove } = doc.paths['/shelf/{shelf_entry_id}'];
+  assert.deepEqual(Object.keys(put.responses).sort(), ['200', '400', '401', '404', '429']);
+  assert.match(put.description, /bean_id may change at any time/);
+  assert.match(put.description, /ADR 0064/);
+  assert.ok('409' in remove.responses);
+});
+
+test('openapi.yaml: a brew and a recipe name no bean, so a bag\'s brews follow its shelf entry (ADR 0064)', () => {
+  for (const name of ['BrewInput', 'Brew', 'RecipeInput', 'Recipe']) assert.equal(schemas(doc)[name].properties.bean_id, undefined, name);
+  assert.ok(schemas(doc).BrewInput.required.includes('shelf_entry_id'));
+  assert.ok(schemas(doc).ShelfEntryInput.required.includes('bean_id'));
+});
+
 test('openapi.yaml: GET /health takes no input and returns only {"status":"ok"} (ADR 0007)', () => {
   const op = doc.paths['/health'].get;
   assert.deepEqual(Object.keys(doc.paths['/health']), ['get']);
