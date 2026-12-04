@@ -595,6 +595,348 @@
         }
       }
     },
+    "bag_name.catalogue %@" : {
+      "comment" : "Under a bag's own name: the name the catalogue gives the coffee. %@ is that name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name im Katalog: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalogue name: %@"
+          }
+        }
+      }
+    },
+    "bag_name.counter %@ %@" : {
+      "comment" : "Character counter of the name field: typed characters, limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "bag_maker.header" : {
+      "comment" : "Heading of the field for the person's own roaster of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Roaster"
+          }
+        }
+      }
+    },
+    "bag_name.sheet_title" : {
+      "comment" : "Title of the screen that edits a bag's own name and roaster.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name und Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name and Roaster"
+          }
+        }
+      }
+    },
+    "bag_name.edit" : {
+      "comment" : "VoiceOver label of the pencil next to the name of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name und Rösterei ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit name and roaster"
+          }
+        }
+      }
+    },
+    "bag_name.clear" : {
+      "comment" : "VoiceOver label of the button that empties the name field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name leeren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear name"
+          }
+        }
+      }
+    },
+    "bag_maker.field.label" : {
+      "comment" : "VoiceOver label of the text field for the roaster of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Rösterei für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your roaster for this bag"
+          }
+        }
+      }
+    },
+    "bag_maker.field.prompt" : {
+      "comment" : "Placeholder inside the empty text field for the roaster of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei der Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster of this bag"
+          }
+        }
+      }
+    },
+    "bag_maker.clear" : {
+      "comment" : "VoiceOver label of the button that empties the roaster field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei leeren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear roaster"
+          }
+        }
+      }
+    },
+    "bag_maker.catalogue %@" : {
+      "comment" : "Under a bag's own roaster: the roaster or brand the catalogue gives the coffee. %@ is that text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei im Katalog: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalogue roaster: %@"
+          }
+        }
+      }
+    },
+    "bag_name.counter.label" : {
+      "comment" : "VoiceOver label of the character counter of the name field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Characters"
+          }
+        }
+      }
+    },
+    "bag_name.counter.spoken %@ %@" : {
+      "comment" : "VoiceOver value of the character counter: typed characters, limit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Zeichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ characters"
+          }
+        }
+      }
+    },
+    "bag_name.device_info" : {
+      "comment" : "Explains where the own name and roaster of a bag are kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das siehst nur du. Deine Eingaben bleiben auf diesem iPhone, sind im Gerätebackup enthalten und werden nirgendwohin gesendet. Auf einem anderen Gerät zeigt die Packung ihren üblichen Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you see this. What you type stays on this iPhone, is included in the device backup and is never sent anywhere. On another device the bag shows its usual name."
+          }
+        }
+      }
+    },
+    "bag_name.field.label" : {
+      "comment" : "VoiceOver label of the text field for the name of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name for this bag"
+          }
+        }
+      }
+    },
+    "bag_name.field.prompt" : {
+      "comment" : "Placeholder inside the empty text field for the name of a bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name of this bag"
+          }
+        }
+      }
+    },
+    "bag_name.header" : {
+      "comment" : "Heading of the field for the person's own name for a bag of coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigener Name"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Bag Name"
+          }
+        }
+      }
+    },
+    "bag_name.placeholder_title" : {
+      "comment" : "The title of the screen while a bag that needs a name is added and has none yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung benennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name This Bag"
+          }
+        }
+      }
+    },
+    "bag_name.required" : {
+      "comment" : "Short line under the name field of a bag that cannot be added without a name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pflichtfeld: Diese Packung hat noch keinen Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Required: this bag has no name yet."
+          }
+        }
+      }
+    },
+    "bag_name.too_long" : {
+      "comment" : "Shown under the name or roaster field when the text is longer than allowed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist zu lang."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is too long."
+          }
+        }
+      }
+    },
     "bean.attribute.origin" : {
       "comment" : "Label of the bean's origin.",
       "extractionState" : "manual",

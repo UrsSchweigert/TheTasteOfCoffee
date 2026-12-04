@@ -161,7 +161,7 @@ final class FailedWriteTests: XCTestCase {
     /// A bag scanned offline on the shelf: its pending bean and entry, with the bean's look-up
     /// turned into `action` (and, for a confirmation, the hit held), all saved.
     private func pendingScan(_ store: AccountStore, action: OutboxAction = .lookUp) throws -> StoredBean {
-        let entryID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store).save())
+        let entryID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store).save())
         let bean = try XCTUnwrap(store.shelfEntry(localID: entryID)?.bean)
         let operation = try XCTUnwrap(store.pendingScanOperation(of: bean.localID))
         operation.actionRaw = action.rawValue
@@ -205,10 +205,11 @@ final class FailedWriteTests: XCTestCase {
             "QueuedLabelPhoto": (restored(QueuedLabelPhoto.self), ["localID"]),
             "StoredBrewPhoto": (restored(StoredBrewPhoto.self), ["localID"]),
             "PrivateNote": (restored(PrivateNote.self), ["localID"]),
+            "OwnBagText": (restored(OwnBagText.self), ["localID"]),
         ]
         let entities = AccountStore.schema.entities
         XCTAssertEqual(Set(entities.map(\.name)), Set(expected.keys))
-        XCTAssertTrue(CupmarkSchemaV8.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
+        XCTAssertTrue(CupmarkSchemaV9.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
         for entity in entities {
             guard let names = expected[entity.name] else {
                 XCTFail("no restore for \(entity.name)")
@@ -238,6 +239,7 @@ final class FailedWriteTests: XCTestCase {
         check(StoredProfile.self)
         check(OutboxOperation.self)
         check(QueuedLabelPhoto.self)
+        check(OwnBagText.self)
         check(StoredBrewPhoto.self)
         check(PrivateNote.self)
     }
@@ -751,7 +753,7 @@ final class FailedWriteTests: XCTestCase {
             let entry = try StoreFixtures.syncedShelfEntry(in: writable)
             let brew = try StoredBrew(try StoreFixtures.brewInput())
             try writable.addBrew(brew, shelfEntry: entry)
-            let scannedEntry = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: writable).save())
+            let scannedEntry = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: writable).save())
             entryID = entry.localID
             brewID = brew.localID
             scannedEntryID = scannedEntry
@@ -1155,7 +1157,7 @@ final class FailedWriteTests: XCTestCase {
 
     func testAFailedSaveOfAScannedBagLeavesNothingBehind() throws {
         let store = try AccountStore.inMemory()
-        let editor = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store)
+        let editor = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store)
         failSaves(store)
 
         XCTAssertNil(editor.save())
@@ -1179,7 +1181,7 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedSaveOfABagScannedAgainLeavesItsPendingBeanAsItWas() throws {
         let store = try AccountStore.inMemory()
         let bean = try pendingScan(store, action: .awaitConfirmation)
-        let editor = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store)
+        let editor = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store)
         failSaves(store)
 
         XCTAssertNil(editor.save())
@@ -1215,7 +1217,7 @@ final class FailedWriteTests: XCTestCase {
     func testMovingOneOfTwoShelfEntriesOffAPendingBeanKeepsTheBean() throws {
         let store = try AccountStore.inMemory()
         let pending = try pendingScan(store)
-        let second = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store).save())
+        let second = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store).save())
         let other = try otherBean(in: store)
         let editor = ShelfEntryEditorModel(mode: .edit(second), store: store)
         editor.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))

@@ -2360,18 +2360,23 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Open: the rights confirmation of ADR 0034 point 3 also covers these numbers (human step before a release). Xcode tests not run here.
 
 
-### M2-T128 iOS: your own name for a bag, kept on the phone only (ADR 0058)
-- status: todo
+### M2-T128 iOS: your own name and roaster for a bag, kept on the phone only (ADR 0058)
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T118
-- implements: owner request and decision, 2026-12-03; ADR 0058. The one change of the store goes alone in its batch.
+- implements: owner request and decision, 2026-12-03, extended 2026-12-04 with the roaster (maker); ADR 0058. The one change of the store goes alone in its batch.
 - acceptance:
-  - On the bag screen the person can give the bag a name of their own (a short single line, length limited), edit it and clear it. Free for everyone. The bag then shows that name (shelf, list, bag screen, brew screens); the catalogue's name stays visible on the bag screen.
-  - A bag with no catalogue or Open Food Facts name (a bean the person described) REQUIRES a name when it is added (owner, 2026-12-03): the add flow asks for it and cannot be saved without it, so a composed string of bean details is never the title. On another device, where the local name is absent, the composed name is the fallback.
-  - The name is kept ONLY in the app's local store: never sent to the API, never synced, never in the export, never in an aggregate or a log; removed with the bag and with account deletion and "remove other accounts' data". A store migration with tests.
-  - `CLAUDE.md` invariant 1 names this third exception; `scripts/check-no-free-text.sh` allows exactly the one new input directory and has a test that the field cannot reach the API client or the outbox.
+  - On the bag screen the person can give the bag a name of their own and a maker (roaster) of their own (each a short single line, length limited), edit and clear them. Both are edited from the bag screen, next to the photo and the name. Free for everyone. The bag then shows that name (shelf, list, bag screen, brew screens); where a maker is shown, the own maker wins over the catalogue or Open Food Facts one; the catalogue's name and maker stay visible on the bag screen.
+  - A bag with no catalogue or Open Food Facts name (a bean the person described) REQUIRES a name when it is added (owner, 2026-12-03): the add flow asks for it and cannot be saved without it, so a composed string of bean details is never the title. On another device, where the local name is absent, the composed name is the fallback. The maker is never required.
+  - Name and maker are kept ONLY in the app's local store: never sent to the API, never synced, never in the export, never in an aggregate or a log; removed with the bag and with account deletion and "remove other accounts' data". One store migration with tests.
+  - `CLAUDE.md` invariant 1 names this third exception (name and maker); `scripts/check-no-free-text.sh` allows exactly the one new input directory (both fields) and has a test that neither field can reach the API client or the outbox.
   - docs/04 and ADR index updated; the privacy texts (app privacy answers, site) are checked and the owner's lawyer item (#37) gets a line.
   - Strings en and de; UI and unit tests. Mac: the local check and the `ios` job.
+- note (2026-12-04):
+  - Built with schema version 9 (`OwnBagText`); the input is `ios/Cupmark/BagName/BagNameField.swift`. Choices are in ADR 0058's addendum.
+  - Mac (Xcode 27.2, iOS 27.2): the local check is green (25 steps; 1574 unit tests, 5 skipped; 112 UI tests of the lighter suite), the 7 UI tests that suite skips pass, and 29 layout, bag name and bag screen UI tests pass on an iPhone SE. Waits for the `ios` job.
+  - `CLAUDE.md` invariant 1 names the third exception (wording approved by the owner, 2026-12-04).
+  - Needs the `ios` CI job; line for issue #37 added by the lead.
 
 ### M2-T129 iOS: the package photo on the bag screen
 - status: needs-mac-verification (owner, 2026-12-03: missing on the new bag screen; build it right after M2-T130, left of the name and score)

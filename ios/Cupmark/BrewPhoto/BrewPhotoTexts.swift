@@ -41,13 +41,13 @@ final class BrewPhotoTexts {
         VocabularyLabels.label(for: method, in: vocabulary, language: language)
     }
 
-    /// The bean of a bag as the shelf shows it, as one line: the Open Food Facts name (else its
-    /// brand), else the attribute labels as a list, else "Bean without details".
+    /// The bean of a bag as the shelf shows it, as one line: the person's own name for the bag,
+    /// else the Open Food Facts name (else its brand), else the attribute labels as a list, else "Bean without details".
     func beanText(of entry: StoredShelfEntry) -> String {
         if let known = beanTexts[entry.localID] {
             return known
         }
-        let text = ShelfBeanSummary(entry.bean).title(vocabulary: vocabulary, language: language, bundle: bundle, join: join)
+        let text = ShelfBeanSummary(bag: entry).title(vocabulary: vocabulary, language: language, bundle: bundle, join: join)
         beanTexts[entry.localID] = text
         return text
     }

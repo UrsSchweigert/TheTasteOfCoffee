@@ -706,6 +706,26 @@ enum L10n {
     static var noteValueNone: LocalizedStringKey { "note.value.none" }
     static var noteUpgrade: LocalizedStringKey { "note.upgrade" }
     static var noteLoadFailed: LocalizedStringKey { "note.load_failed" }
+    // The person's own name and maker for a bag (M2-T128, ADR 0058).
+    static var bagNameHeader: LocalizedStringKey { "bag_name.header" }
+    static var bagMakerHeader: LocalizedStringKey { "bag_maker.header" }
+    static var bagNameSheetTitle: LocalizedStringKey { "bag_name.sheet_title" }
+    static var bagNameEdit: LocalizedStringKey { "bag_name.edit" }
+    static var bagNameFieldLabel: LocalizedStringKey { "bag_name.field.label" }
+    static var bagNameFieldPrompt: LocalizedStringKey { "bag_name.field.prompt" }
+    static var bagNameClear: LocalizedStringKey { "bag_name.clear" }
+    static var bagMakerFieldLabel: LocalizedStringKey { "bag_maker.field.label" }
+    static var bagMakerFieldPrompt: LocalizedStringKey { "bag_maker.field.prompt" }
+    static var bagMakerClear: LocalizedStringKey { "bag_maker.clear" }
+    static var bagNamePlaceholderTitle: LocalizedStringKey { "bag_name.placeholder_title" }
+    static var bagNameRequired: LocalizedStringKey { "bag_name.required" }
+    static var bagNameDeviceInfo: LocalizedStringKey { "bag_name.device_info" }
+    static var bagNameTooLong: LocalizedStringKey { "bag_name.too_long" }
+    static var bagNameCounterLabel: LocalizedStringKey { "bag_name.counter.label" }
+    static func bagNameCounter(_ count: String, _ limit: String) -> String { String(localized: "bag_name.counter \(count) \(limit)") }
+    static func bagNameCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "bag_name.counter.spoken \(count) \(limit)") }
+    static func bagNameCatalogue(_ name: String) -> String { String(localized: "bag_name.catalogue \(name)") }
+    static func bagMakerCatalogue(_ maker: String) -> String { String(localized: "bag_maker.catalogue \(maker)") }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }

@@ -1383,13 +1383,28 @@ enum CupmarkSchemaV8: VersionedSchema {
     }
 }
 
+/// Version 9 of the local schema (M2-T128, ADR 0058): version 8's models, unchanged, and
+/// `OwnBagText`, the person's own name and maker for a bag, kept on the device only.
+///
+/// The record points at its bag by the bag's `localID`, not by a relationship, so no model of
+/// version 8 changes its hash, and a store written by version 8 migrates with one lightweight
+/// stage that only adds the new entity. The model and its rules are in
+/// `Store/BagTextModel.swift`.
+enum CupmarkSchemaV9: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(9, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        CupmarkSchemaV8.models + [OwnBagText.self]
+    }
+}
+
 /// Migrations between local schema versions. A new version adds its schema to `schemas` and
 /// a `MigrationStage` here.
 enum CupmarkMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
         [
             CupmarkSchemaV1.self, CupmarkSchemaV2.self, CupmarkSchemaV3.self, CupmarkSchemaV4.self, CupmarkSchemaV5.self,
-            CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self,
+            CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self, CupmarkSchemaV9.self,
         ]
     }
 
@@ -1399,7 +1414,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// (`StoredShelfEntry.finished`, false): lightweight. Version 5 to 6 adds one optional
     /// attribute (`StoredShelfEntry.position`, nil): lightweight. Version 6 to 7 adds one optional
     /// attribute (`StoredShelfEntry.attributeOverridesData`, nil): lightweight. Version 7 to 8 adds
-    /// an entity (`PrivateNote`) and changes none: lightweight.
+    /// an entity (`PrivateNote`) and changes none: lightweight. Version 8 to 9 adds an entity
+    /// (`OwnBagText`) and changes none: lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV1.self, toVersion: CupmarkSchemaV2.self),
@@ -1409,6 +1425,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV5.self, toVersion: CupmarkSchemaV6.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV6.self, toVersion: CupmarkSchemaV7.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV7.self, toVersion: CupmarkSchemaV8.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV8.self, toVersion: CupmarkSchemaV9.self),
         ]
     }
 }
@@ -1421,7 +1438,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
 // `StoredShelfEntry` and lists `StoredBean` and `StoredBrew` again for their relationships, so
 // those three aliases move to it. Version 6 (M2-T78) does the same for `position`, version 7
 // (M2-T104) for `attributeOverridesData`. Version 8 (M4-T19) changes none of them and adds the
-// private note, so only that alias is new.
+// private note, so only that alias is new; version 9 (M2-T128) likewise adds the bag texts.
 typealias StoredBean = CupmarkSchemaV7.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV7.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV7.StoredBrew
@@ -1431,3 +1448,4 @@ typealias OutboxOperation = CupmarkSchemaV1.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV2.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV4.StoredBrewPhoto
 typealias PrivateNote = CupmarkSchemaV8.PrivateNote
+typealias OwnBagText = CupmarkSchemaV9.OwnBagText

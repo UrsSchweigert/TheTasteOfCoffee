@@ -1197,7 +1197,7 @@ test('the scan flow pushes the pick-list entry with the scanned barcode, and the
 
 /**
  * Places in a Swift file where Open Food Facts text (`name`, `brand`, `openFoodFactsName`,
- * `openFoodFactsBrand`) reaches a view other than through `Text(verbatim:)`: any argument of
+ * `openFoodFactsBrand`) or a bag's typed texts (`ownName`, `ownMaker`, M2-T128) reaches a view other than through `Text(verbatim:)`: any argument of
  * `Text(` that is not `verbatim:`, and any argument of `LabeledContent(`, `Label(`,
  * `Button(`, `navigationTitle(`, `accessibilityLabel(` or `accessibilityValue(`. The
  * arguments run to the matching parenthesis, across lines; comments and string contents are
@@ -1207,10 +1207,10 @@ test('the scan flow pushes the pick-list entry with the scanned barcode, and the
  */
 const m2t18OffCall =
   /\b(Text|LabeledContent|Label|Button|navigationTitle|accessibilityLabel|accessibilityValue|NavigationLink|Section|Toggle|Picker|alert|confirmationDialog|ContentUnavailableView|LocalizedStringKey)\s*\(/g;
-const m2t18OffField = /\b(name|brand|openFoodFactsName|openFoodFactsBrand)\b/;
+const m2t18OffField = /\b(name|brand|openFoodFactsName|openFoodFactsBrand|ownName|ownMaker)\b/;
 // In interpolations a bare `name` is everywhere (file names, path parameters), so there only
 // a member `.name`, any `brand` and the stored columns count.
-const m2t18OffInterpolated = /\.\s*name\b|\b(brand|openFoodFactsName|openFoodFactsBrand)\b/;
+const m2t18OffInterpolated = /\.\s*name\b|\b(brand|openFoodFactsName|openFoodFactsBrand|ownName|ownMaker)\b/;
 function m2t18OpenFoodFactsTextOutsideVerbatim(source) {
   const { masked, strings } = lexSwift(source);
   const found = [];
@@ -2752,6 +2752,7 @@ const SCREEN_STRUCTS = {
   'Brew/BrewFormScreen.swift': ['BrewFormScreen'],
   'Brew/BrewListScreen.swift': ['BrewListScreen'],
   'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
+  'BagName/BagNameSheet.swift': ['BagNameSheet'],
   'Brew/RecipeViews.swift': ['RecipeListScreen'],
   'Brew/StartingPointViews.swift': ['StartingPointGroupScreen', 'StartingPointScreen'],
   'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
@@ -3317,6 +3318,31 @@ test('no sync, networking, export or API source names a private note (M4-T19, AD
     assert.doesNotMatch(readFileSync(join(app, rel), 'utf8'), /private_?note/i, `${rel} names a private note`);
   }
   assert.doesNotMatch(readFileSync(join(repoRoot, 'contracts/openapi.yaml'), 'utf8'), /private_?note/i, 'the API has no note field');
+});
+
+test('a bag\'s own name and maker cannot reach the API client, the sync, the outbox or the export (M2-T128, ADR 0058)', () => {
+  // The same check as BagTextIsolationTests, so it also runs where no Mac is.
+  const app = join(repoRoot, 'ios', 'Cupmark');
+  const own = /own_?(bag_?)?(name|maker|text)|bag_?(name|maker|text)|(name|maker)Input/i;
+  const model = readFileSync(join(app, 'Store/BagTextModel.swift'), 'utf8');
+  assert.match(model, /final class OwnBagText\b/, 'the model is where the check expects it');
+  const files = ['Store/Outbox.swift', 'Store/SyncIssues.swift', 'Store/SyncState.swift', 'Store/StoredValues.swift', 'Shelf/ShelfEntryDraft.swift'];
+  for (const folder of ['Sync', 'Networking', 'Export', 'Generated']) {
+    const swift = readdirSync(join(app, folder), { recursive: true }).filter((name) => String(name).endsWith('.swift'));
+    assert.ok(swift.length > 0, `${folder} has Swift sources`);
+    files.push(...swift.map((name) => join(folder, String(name))));
+  }
+  for (const rel of files) {
+    assert.doesNotMatch(readFileSync(join(app, rel), 'utf8'), own, `${rel} names a bag's own text`);
+  }
+  // And the input's own sources name nothing that sends or logs.
+  for (const name of readdirSync(join(app, 'BagName'))) {
+    const source = stripSwiftComments(readFileSync(join(app, 'BagName', name), 'utf8'));
+    assert.doesNotMatch(source, /APIClient|apiClient|URLSession|URLRequest|Outbox|enqueue|markUpdated|Logger|print\(|UserDefaults/, `BagName/${name}`);
+  }
+  for (const spec of ['contracts/openapi.yaml', 'contracts/admin.openapi.yaml']) {
+    assert.doesNotMatch(readFileSync(join(repoRoot, spec), 'utf8'), /own_(name|maker)|bag_(name|maker)/i, `${spec}: the API has no such field`);
+  }
 });
 
 // M2-T113: on iOS 26 and 27 a `confirmationDialog` is a popover that DROPS its `role: .cancel` button (tapping outside

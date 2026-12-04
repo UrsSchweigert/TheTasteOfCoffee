@@ -70,7 +70,7 @@ final class AccountStore {
     // MARK: - Containers
 
     /// The schema of the current version.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV8.self) }
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV9.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
@@ -264,6 +264,8 @@ final class AccountStore {
         }
         // So does the note of a brew or a recipe (M4-T19, ADR 0044), in the same save.
         try removePrivateNote(ofRemoved: item)
+        // And a bag's own name and maker (M2-T128, ADR 0058), in the same save.
+        try removeOwnTexts(ofRemoved: item)
         switch decision {
         case .removeNow:
             try removeOutboxOperations(for: item.localID)

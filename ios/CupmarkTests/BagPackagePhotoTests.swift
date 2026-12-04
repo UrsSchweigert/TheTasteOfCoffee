@@ -293,7 +293,7 @@ final class BagPackagePhotoTests: XCTestCase {
         }
         XCTAssertNotNil(entry.keptLabelPhoto, "the photo is held for the bag")
         XCTAssertEqual(entry.labelPhoto.state, .empty)
-        let bag = ShelfEntryEditorModel(mode: .addStored(beanID), store: store)
+        let bag = ShelfEntryEditorModel(namedBag: .addStored(beanID), store: store)
         let bagID = try XCTUnwrap(bag.save())
         await entry.keepLabelPhoto(forShelfEntry: bagID, in: store)
 
@@ -311,7 +311,7 @@ final class BagPackagePhotoTests: XCTestCase {
             return XCTFail("expected the bean on the device, got \(entry.state)")
         }
         XCTAssertNil(entry.keptLabelPhoto)
-        let bagID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addStored(beanID), store: store).save())
+        let bagID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addStored(beanID), store: store).save())
         await entry.keepLabelPhoto(forShelfEntry: bagID, in: store)
         XCTAssertTrue(bags.entries().isEmpty)
     }
@@ -319,7 +319,7 @@ final class BagPackagePhotoTests: XCTestCase {
     func testDescribingAPendingBeanGivesItsBagsThePhoto() async throws {
         let store = try makeStore()
         let barcode = try XCTUnwrap(CanonicalBarcode("4006381333931"))
-        let bagID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(barcode), store: store).save())
+        let bagID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(barcode), store: store).save())
         let beanID = try XCTUnwrap(store.shelfEntry(localID: bagID)?.bean?.localID)
         let entry = BeanEntryModel(barcode: barcode, client: try makeClient(), offlineStore: store, describing: beanID)
         await entry.labelPhoto.attach(LabelPhotoCapture(image: try LabelPhotoEncoderTests.quadrantImage(width: 40, height: 20), orientation: .up))

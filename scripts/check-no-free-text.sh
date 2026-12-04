@@ -2,7 +2,9 @@
 # Invariant 1 in CLAUDE.md: no free text, in the app or in the API.
 # - The iOS sources must not contain a control that accepts typed text, except
 #   TextEditor/TextField in the two files listed in allowed_text_files (ADR 0043,
-#   0044). CHECK_NO_FREE_TEXT_ROOT overrides the repo root (used by the test).
+#   0044) and a TextField (no TextEditor) in the one file of the bag-name input
+#   directory (ADR 0058). CHECK_NO_FREE_TEXT_ROOT overrides the repo root (used by
+#   the test).
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
@@ -23,6 +25,9 @@ allowed_text_files=(
   "ios/Cupmark/Feedback/FeedbackScreen.swift"
   "ios/Cupmark/Notes/NoteEditor.swift"
 )
+# The one-line name of a bag, kept on the device only (ADR 0058): the one input
+# file of ios/Cupmark/BagName/, and only a TextField there.
+one_line_file="ios/Cupmark/BagName/BagNameField.swift"
 
 # ---- iOS sources ----
 if [ ! -d "$ios_dir" ]; then
@@ -32,6 +37,8 @@ else
   pattern='\b(TextField|TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
   # In an allowed file only TextEditor and TextField are tolerated.
   allowed_pattern='\b(SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
+  # In the bag-name file only TextField is tolerated.
+  one_line_pattern='\b(TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
   matches=""
   while IFS= read -r -d '' file; do
     rel="${file#"$root"/}"
@@ -39,12 +46,13 @@ else
     for allowed in "${allowed_text_files[@]}"; do
       if [ "$rel" = "$allowed" ]; then use="$allowed_pattern"; fi
     done
+    if [ "$rel" = "$one_line_file" ]; then use="$one_line_pattern"; fi
     if found=$(grep -nE "$use" "$file"); then
       matches+="$(printf '%s\n' "$found" | sed "s|^|$rel:|")"$'\n'
     fi
   done < <(find "$ios_dir" -type f -name '*.swift' -print0 | sort -z)
   if [ -n "$matches" ]; then
-    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}):"
+    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}; only TextField in: $one_line_file):"
     printf '%s' "$matches"
     failed=1
   else

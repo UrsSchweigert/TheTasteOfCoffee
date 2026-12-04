@@ -8,7 +8,10 @@ import SwiftUI
 ///   "Different Bean", M2-T130) and the characteristics (the bean's description) start open. The taste reference is a
 ///   card of its own directly under "Information". While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
-///   Bag size and price band: pick lists from the bundled vocabulary. Nothing is typed.
+///   Bag size and price band: pick lists from the bundled vocabulary. Nothing but the bag's own name and maker is typed.
+/// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
+///   name is asked at the top while a bag without a catalogue name is added. The one text field is
+///   `BagName/BagNameField`.
 /// - A stored entry also offers another bean and removal. Both are disabled while brews on
 ///   the device reference the entry, with the reason behind the info icon of each one's row (D14, ADR 0012).
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
@@ -29,6 +32,8 @@ struct ShelfEntryEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingDelete = false
+    /// The own name and maker are being edited (M2-T128).
+    @State private var isNaming = false
     /// The list of other beans is pushed ("Different Bean").
     @State private var isChoosingBean = false
     /// The brew photos of this bag (M2-T118); nil while adding.
@@ -82,38 +87,11 @@ struct ShelfEntryEditorScreen: View {
 
     private func form(scrollTo proxy: ScrollViewProxy) -> some View {
         Form {
-            // The very top: the name, the largest text, with the score under it (M2-T118). A tap on the score scrolls
-            // to the dimension section below.
-            Section {
-                BagTitleView(summary: model.bean, vocabulary: vocabulary, language: language, identifier: "shelf-entry-bean") {
-                    // The package photo (M2-T129): own, else the catalogue's, else nothing.
-                    if brewRoute != nil, let packagePhoto {
-                        BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
-                    }
-                } details: {
-                    if brewRoute != nil {
-                        CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
-                            // The group starts closed: open it, then scroll once its rows are there.
-                            averagesGroup.expand()
-                            Task { @MainActor in
-                                try? await Task.sleep(for: .milliseconds(150))
-                                withAnimation {
-                                    proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
-                                }
-                            }
-                        }
-                    }
-                }
-                // The Open Food Facts picture carries its attribution (ADR 0011); the own photo needs none.
-                if brewRoute != nil, let shown = packagePhoto?.shown, !shown.isOwn {
-                    Text(L10n.openFoodFactsAttribution)
-                        .font(.caption2)
-                        .secondaryText()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("shelf-entry-package-photo-attribution")
-                }
+            titleSection(scrollTo: proxy)
+            // A bag without a catalogue name is named as it is added (M2-T128).
+            if model.isAdding, model.needsName {
+                BagNameSection(model: model)
             }
-            .surfaceRow()
             if let route = brewRoute {
                 actionsSection(route)
             }
@@ -183,6 +161,7 @@ struct ShelfEntryEditorScreen: View {
         // The text inside the sections is smaller than their titles and the name (M2-T118).
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
+        .scrollDismissesKeyboard(.interactively)
         .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -275,6 +254,52 @@ struct ShelfEntryEditorScreen: View {
     }
 
     // MARK: - Sections
+
+    private func titleSection(scrollTo proxy: ScrollViewProxy) -> some View {
+        // The very top: the name, the largest text, with the score under it (M2-T118). A tap on the score scrolls
+        // to the dimension section below.
+        Section {
+            BagTitleView(summary: model.titleSummary, vocabulary: vocabulary, language: language, isAwaitingName: model.isAwaitingName, onEdit: editNameAction, identifier: "shelf-entry-bean") {
+                // The package photo (M2-T129): own, else the catalogue's, else nothing.
+                if brewRoute != nil, let packagePhoto {
+                    BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+                }
+            } details: {
+                if brewRoute != nil {
+                    CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
+                        // The group starts closed: open it, then scroll once its rows are there.
+                        averagesGroup.expand()
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(150))
+                            withAnimation {
+                                proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $isNaming) {
+                BagNameSheet(model: model)
+            }
+            // The Open Food Facts picture carries its attribution (ADR 0011); the own photo needs none.
+            if brewRoute != nil, let shown = packagePhoto?.shown, !shown.isOwn {
+                Text(L10n.openFoodFactsAttribution)
+                    .font(.caption2)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("shelf-entry-package-photo-attribution")
+            }
+        }
+        .surfaceRow()
+    }
+
+    /// The pencil next to the name of a stored bag; nil while adding (M2-T128).
+    private var editNameAction: (@MainActor () -> Void)? {
+        guard brewRoute != nil else {
+            return nil
+        }
+        return { isNaming = true }
+    }
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
     /// has brews, the removal is off and the reason is behind the icon at the row's end.

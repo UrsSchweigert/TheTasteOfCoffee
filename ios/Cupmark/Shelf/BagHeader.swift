@@ -10,12 +10,20 @@ import UIKit
 ///
 /// The name and the brand are untrusted Open Food Facts text (ADR 0005): `Text(verbatim:)` only. Without them the bean's
 /// attribute labels are the name, or "Bean without details" (the rule of `BeanSummaryView`).
+///
+/// A bag with the person's own name or maker (M2-T128, ADR 0058) shows those, and the catalogue's stay below them.
+/// Where `onEdit` is set (the stored bag's screen) a pencil next to the name opens the two fields. While a bag without a
+/// catalogue name is added, the title asks for the name instead of listing the details.
 struct BagTitleView<Photo: View, Details: View>: View {
     let summary: ShelfBeanSummary
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     /// False where the brand has its own row below (the confirm screen).
     var showsBrand = true
+    /// True while a bag that needs a name has none yet (M2-T128).
+    var isAwaitingName = false
+    /// Opens the own name and maker; nil shows no button.
+    var onEdit: (@MainActor () -> Void)? = nil
     /// The name's accessibility identifier.
     let identifier: String
     @ViewBuilder let photo: Photo
@@ -31,21 +39,54 @@ struct BagTitleView<Photo: View, Details: View>: View {
         return layout {
             photo
             VStack(alignment: .leading, spacing: 4) {
-                summary.nameText(vocabulary: vocabulary, language: language)
-                    .font(BagTypeScale.name)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier(identifier)
-                if showsBrand, summary.name != nil, let brand = summary.brand {
-                    Text(verbatim: brand)
+                HStack(alignment: .top, spacing: 4) {
+                    (isAwaitingName ? Text(L10n.bagNamePlaceholderTitle) : summary.nameText(vocabulary: vocabulary, language: language))
+                        .font(BagTypeScale.name)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(identifier)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let onEdit {
+                        Button {
+                            onEdit()
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Theme.accent)
+                                .minimumTapTarget()
+                        }
+                        // Its own tap: the score below it in the same row has its own.
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Text(L10n.bagNameEdit))
+                        .accessibilityIdentifier("shelf-entry-edit-name")
+                    }
+                }
+                if showsBrand, let maker = summary.makerLine {
+                    Text(verbatim: maker)
                         .secondaryText()
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("bag-maker")
+                }
+                // What the own texts stand in front of stays visible.
+                if summary.ownName != nil, let name = summary.name {
+                    catalogueLine(L10n.bagNameCatalogue(name), identifier: "bag-catalogue-name")
+                }
+                if summary.ownMaker != nil, let brand = summary.brand {
+                    catalogueLine(L10n.bagMakerCatalogue(brand), identifier: "bag-catalogue-maker")
                 }
                 details
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func catalogueLine(_ text: String, identifier: String) -> some View {
+        Text(verbatim: text)
+            .font(.footnote)
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(identifier)
     }
 }
 
@@ -55,19 +96,21 @@ extension BagTitleView where Photo == EmptyView {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         showsBrand: Bool = true,
+        isAwaitingName: Bool = false,
+        onEdit: (@MainActor () -> Void)? = nil,
         identifier: String,
         @ViewBuilder details: () -> Details
     ) {
-        self.init(summary: summary, vocabulary: vocabulary, language: language, showsBrand: showsBrand, identifier: identifier, photo: { EmptyView() }, details: details)
+        self.init(summary: summary, vocabulary: vocabulary, language: language, showsBrand: showsBrand, isAwaitingName: isAwaitingName, onEdit: onEdit, identifier: identifier, photo: { EmptyView() }, details: details)
     }
 }
 
 extension ShelfBeanSummary {
-    /// How a bag's bean is named on its screen: the product name or brand, else the attribute labels, else "Bean
+    /// How a bag's bean is named on its screen: the own name of the bag, else the product name or brand, else the attribute labels, else "Bean
     /// without details". Untrusted Open Food Facts text stays verbatim (ADR 0005).
     func nameText(vocabulary: VocabularyStore, language: VocabularyLanguage) -> Text {
-        if let name = name ?? brand {
-            return Text(verbatim: name)
+        if let named = title {
+            return Text(verbatim: named)
         }
         if attributes.isEmpty {
             return Text(L10n.shelfBeanUnnamed)

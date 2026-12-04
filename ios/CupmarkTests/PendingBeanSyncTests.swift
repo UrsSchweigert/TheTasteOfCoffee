@@ -100,7 +100,7 @@ final class PendingBeanSyncTests: XCTestCase {
         XCTAssertTrue(try harness.store.beans().isEmpty)
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
 
-        let editor = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: harness.store)
+        let editor = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store)
         XCTAssertTrue(editor.canSave)
         let entryID = try XCTUnwrap(editor.save())
         let entry = try XCTUnwrap(harness.store.shelfEntry(localID: entryID))
@@ -377,7 +377,7 @@ final class PendingBeanSyncTests: XCTestCase {
         await lookup.lookUp()
         lookup.keepForLater()
         // The form opens and is closed without saving.
-        _ = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: harness.store)
+        _ = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store)
 
         XCTAssertTrue(try harness.store.beans().isEmpty)
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
@@ -389,8 +389,8 @@ final class PendingBeanSyncTests: XCTestCase {
 
     func testRemovingTheLastShelfEntryOfAPendingBeanRemovesTheBeanAndItsQueue() throws {
         let store = try AccountStore.inMemory()
-        let first = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store).save())
-        let second = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store).save())
+        let first = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store).save())
+        let second = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store).save())
         let firstEntry = try XCTUnwrap(store.shelfEntry(localID: first))
         let beanID = try XCTUnwrap(firstEntry.bean?.localID)
         XCTAssertEqual(try store.shelfEntry(localID: second)?.bean?.localID, beanID, "one bean per barcode")
@@ -470,7 +470,7 @@ final class PendingBeanSyncTests: XCTestCase {
         let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         try harness.store.addShelfEntry(entry, bean: cached)
         // ...then a pending scan with an entry of its own (sequences 2 and 3)...
-        let otherID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: harness.store).save())
+        let otherID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store).save())
         let pending = try XCTUnwrap(harness.store.shelfEntry(localID: otherID)?.bean)
         // ...and the first entry moved to the pending bean before anything was sent.
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: harness.store)
@@ -505,7 +505,7 @@ final class PendingBeanSyncTests: XCTestCase {
         let synced = StoredShelfEntry(values, serverID: id(910))
         try harness.store.addShelfEntry(synced, bean: localBean, syncState: .synced)
         // A pending scan on the shelf, then the synced entry moved to it and removed, offline.
-        let otherID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(try scanned), store: harness.store).save())
+        let otherID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: harness.store).save())
         let pending = try XCTUnwrap(harness.store.shelfEntry(localID: otherID)?.bean)
         let editor = ShelfEntryEditorModel(mode: .edit(synced.localID), store: harness.store)
         editor.chooseBean(ShelfBeanChoice(id: pending.localID, summary: ShelfBeanSummary(pending)))
@@ -578,7 +578,7 @@ final class PendingBeanSyncTests: XCTestCase {
         }
         XCTAssertFalse(entryModel.picksNotKept)
         XCTAssertEqual(try queue(harness.store), ["create bean"])
-        let editor = ShelfEntryEditorModel(mode: .addStored(beanID), store: harness.store)
+        let editor = ShelfEntryEditorModel(namedBag: .addStored(beanID), store: harness.store)
         let entryID = try XCTUnwrap(editor.save())
         let entry = try XCTUnwrap(harness.store.shelfEntry(localID: entryID))
         let brew = try StoredBrew(try StoreFixtures.brewInput())
@@ -609,7 +609,7 @@ final class PendingBeanSyncTests: XCTestCase {
         guard case .savedOffline(let beanID) = entryModel.state else {
             return XCTFail("expected the bean to be saved on the device, got \(entryModel.state)")
         }
-        let editor = ShelfEntryEditorModel(mode: .addStored(beanID), store: harness.store)
+        let editor = ShelfEntryEditorModel(namedBag: .addStored(beanID), store: harness.store)
         let entry = try XCTUnwrap(harness.store.shelfEntry(localID: try XCTUnwrap(editor.save())))
         let brew = try StoredBrew(try StoreFixtures.brewInput())
         try harness.store.addBrew(brew, shelfEntry: entry)
@@ -676,7 +676,7 @@ final class PendingBeanSyncTests: XCTestCase {
         let beanID: UUID
         do {
             let store = try AccountStore.open(for: account, in: directory)
-            let editor = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store)
+            let editor = ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: store)
             let entry = try XCTUnwrap(store.shelfEntry(localID: try XCTUnwrap(editor.save())))
             beanID = try XCTUnwrap(entry.bean?.localID)
             try store.addBrew(try StoredBrew(try StoreFixtures.brewInput()), shelfEntry: entry)

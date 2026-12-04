@@ -278,7 +278,7 @@ final class LabelPhotoQueueTests: XCTestCase {
         // A pending scan with a queued photo, and then the catalogue bean of the same barcode
         // cached on the device (by another flow) before the outbox looked the scan up.
         let barcode = try XCTUnwrap(CanonicalBarcode("4006381333931"))
-        let entryID = try XCTUnwrap(ShelfEntryEditorModel(mode: .addScanned(barcode), store: store).save())
+        let entryID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(barcode), store: store).save())
         let pending = try XCTUnwrap(store.shelfEntry(localID: entryID)?.bean)
         let file = try queuePhoto(for: pending, in: store)
         // Read now: the engine deletes the pending bean.

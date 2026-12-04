@@ -93,7 +93,7 @@ final class RatingFormModel {
         self.rate = rate
         let brew = try? store.brew(localID: localID)
         if let brew, brew.syncState != .pendingDelete {
-            bean = ShelfBeanSummary(brew.shelfEntry?.bean)
+            bean = ShelfBeanSummary(bag: brew.shelfEntry)
             beanServerID = brew.shelfEntry?.bean?.serverID
             method = brew.method
             brewedAt = brew.brewedAt
@@ -348,7 +348,7 @@ final class RatingFormModel {
             failure = .notFound
             return
         }
-        bean = ShelfBeanSummary(brew.shelfEntry?.bean)
+        bean = ShelfBeanSummary(bag: brew.shelfEntry)
         beanServerID = brew.shelfEntry?.bean?.serverID
         method = brew.method
         brewedAt = brew.brewedAt
