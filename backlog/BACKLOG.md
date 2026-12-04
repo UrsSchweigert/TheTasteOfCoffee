@@ -3481,6 +3481,8 @@ Scope: App Store listing, screenshots, privacy nutrition labels, privacy policy 
 
 ## M7 CoffeeDB catalogue
 
+Owner, 2026-12-04 (ADR 0061 addendum): M7-T2 and T4 to T28 are built before the own database (M8), and CoffeeDB data takes precedence over own entries. The rest of M7 is parked. T4, T11, T12, T14 and T15 need the admin chain M4-T35 to T40, which is therefore built first where they depend on it.
+
 Goal: CoffeeDB (coffeedb.pro) becomes a second catalogue source through a scheduled import into our own table; the app never calls CoffeeDB (ADR 0053). Planned 2026-12-01 from the owner's decisions of that day (the lead's proposal, then the owner's follow-up on geocoding and on highlighting roasters and their offers). The research behind it: `docs/design/coffeedb-api-assessment-2026-12-01.md`.
 
 Out of order on purpose: the lead may start the unblocked M7 tasks before M5 and M6, for example T3, T5 to T9, T19, T44 and T45 (contract, import and location work that needs no owner answer and no unfinished M4 task). Part 1's backend for the admin link (T11, T12, T14, T15) waits for the blocked M4 admin chain (M4-T35 to M4-T40). Its display (T13, T16) can come first, but shows a roaster only once links exist.
@@ -3516,7 +3518,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - No code and no contract change.
 
 ### M7-T2 Human: CoffeeDB written answer, credits and keys
-- status: blocked (parked until the own database is in use, ADR 0061); before: blocked (owner action; issue #242)
+- status: blocked (owner action; issue #242)
 - owner: human
 - needs: human. The owner does the following.
   1. Attach CoffeeDB's own reply text to #242 so it can be quoted. On 2026-12-01 the owner reported that CoffeeDB confirmed subscription use, the offers and the reference information, and granted an affiliate system in principle, with the terms to be negotiated (ADR 0053 Context). State of the questions:
@@ -3560,7 +3562,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Stands alone (contract).
 
 ### M7-T4 Contract: admin routes for brand-to-roaster links; audit/v2
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: contract-keeper
 - depends: M7-T1, M4-T34
 - implements: ADR 0053 point 6; ADR 0048 points 3, 4 and 6; ADR 0051
@@ -3579,7 +3581,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T5 Backend: CoffeeDB client and the key from Parameter Store
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T1
 - implements: ADR 0053 points 1 and 4; ADR 0013
@@ -3598,7 +3600,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests with a fake fetch: success, 3xx, 401, 403 `access_withdrawn`, 429, a slow body, an oversized body, bad JSON.
 
 ### M7-T6 Backend: CoffeeDB item store with source tagging; the roaster import
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T3, M7-T5
 - implements: ADR 0053 points 1, 2 and 6
@@ -3617,7 +3619,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - docs/05 Data model gains the items.
 
 ### M7-T7 Backend: the import job handler
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T6
 - implements: ADR 0053 point 1
@@ -3632,7 +3634,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests: quota stop and resume, dry run, the failure classes, and the run-log key set pinned.
 
 ### M7-T8 Backend: purge of all CoffeeDB data (dry run first)
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T6
 - implements: ADR 0053 points 2 and 12 (30 days after access ends)
@@ -3645,7 +3647,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - A runbook section in `backend/README.md` says the real run is the owner's action (CLAUDE.md, deleting data).
 
 ### M7-T9 Infra: the import function, its schedule and its permissions
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: infra-engineer
 - depends: M7-T7, M7-T8
 - implements: ADR 0053 points 1, 2 and 4; CLAUDE.md invariants 5, 6, 8 and 9
@@ -3664,7 +3666,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Nothing is deployed.
 
 ### M7-T10 Human: dev deploy of the import and its first run
-- status: blocked (parked until the own database is in use, ADR 0061); before: blocked (waits for T2 and T9)
+- status: blocked (waits for T2 and T9)
 - owner: human
 - needs: human.
   - Approve and run the dev deploy of the merge commit containing T9, through the existing pipeline. Confirm that `cdk diff` shows only `cupmark-` resources and no fixed-fee resource.
@@ -3676,7 +3678,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The owner reports a successful dry run and a successful scheduled run, with the counts of roasters and calls used.
 
 ### M7-T11 Backend: brand register and roaster name-match proposals
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T4, M7-T6, M4-T35
 - implements: ADR 0053 point 6; ADR 0048 point 3 (automation only proposes)
@@ -3691,7 +3693,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The register holds no text beyond the Open Food Facts brand already in the catalogue (ADR 0005).
 
 ### M7-T12 Backend: admin routes for brand-to-roaster links
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T11, M4-T36, M4-T37
 - implements: ADR 0053 point 6; ADR 0048 point 6; ADR 0051
@@ -3702,7 +3704,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests: confirmation replay and expiry refused; an app-pool token refused; a bean created after the link inherits it (with T13).
 
 ### M7-T13 Backend: the roaster on bean reads
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T3, M7-T6, M7-T11
 - implements: ADR 0053 points 2, 3 and 6
@@ -3714,7 +3716,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - docs/05 Data model updated.
 
 ### M7-T14 Infra: admin link routes and the API's read permissions
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: infra-engineer
 - depends: M7-T12, M7-T13, M4-T38
 - implements: ADR 0053 point 6; ADR 0048
@@ -3725,7 +3727,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Template tests (prefix, tags, no forbidden resource, app pool unchanged) and `cdk synth` pass. Not deployed.
 
 ### M7-T15 Admin page: brands and roaster links
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T12, M4-T40
 - implements: ADR 0053 point 6; ADR 0048 point 8
@@ -3736,7 +3738,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - jsdom tests. Not deployed.
 
 ### M7-T16 iOS: the roaster on the bean screens, with the per-record credit (free)
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: ios-engineer
 - depends: M7-T3
 - implements: ADR 0053 points 3 and 6
@@ -3750,7 +3752,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Unit tests of the display model; a UI test with the fixture API. Mac: the `ios` job.
 
 ### M7-T17 iOS and texts: the app credit in Settings and the privacy lines
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: ios-engineer (app strings and the Settings row) with the docs
 - needs: human, at the device check of T18 only: the owner accepts the credit wording and placement (ADR 0053 open item 2); building does not wait.
 - depends: M7-T16
@@ -3764,7 +3766,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Mac: the `ios` job.
 
 ### M7-T18 Human: deploy part 1 to dev and check it on a device
-- status: blocked (parked until the own database is in use, ADR 0061); before: blocked (waits for T10, T14, T15, T16, T17, M4-T39)
+- status: blocked (waits for T10, T14, T15, T16, T17, M4-T39)
 - owner: human
 - needs: human.
   - Approve the dev deploy containing T14.
@@ -3777,7 +3779,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The owner reports the checks, and fix tasks exist for each failure.
 
 ### M7-T19 Contract: CoffeeDB mapping tables to vocabulary v5 ids
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: contract-keeper
 - depends: M7-T1
 - implements: ADR 0053 point 5; CLAUDE.md invariant 2
@@ -3794,7 +3796,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - No API change. Stands alone (contract).
 
 ### M7-T20 Contract: pick-flow routes and a bean from a catalogue coffee
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: contract-keeper
 - depends: M7-T3, M7-T19
 - implements: ADR 0053 point 7; docs/04 F1 step 4 (the M7 note)
@@ -3808,7 +3810,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Generated types updated; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T21 Backend: coffee lot import, changes walk and weekly reconcile
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T6, M7-T7, M7-T19
 - implements: ADR 0053 points 1, 2 and 5
@@ -3822,7 +3824,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests: mapping, an unmapped id, a reconcile drop, quota stop mid-walk.
 
 ### M7-T22 Backend: pick-flow read routes (free)
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T20, M7-T21
 - implements: ADR 0053 point 7
@@ -3834,7 +3836,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - docs/05 updated.
 
 ### M7-T23 Backend: create a bean from a catalogue coffee
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T20, M7-T21, M7-T13
 - implements: ADR 0053 point 7; ADR 0005 pattern
@@ -3850,7 +3852,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Stands alone (bean store).
 
 ### M7-T24 Backend: lazy image copy for catalogue coffees
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: backend-engineer
 - depends: M7-T23
 - implements: ADR 0053 point 7; ADR 0011; docs/05 "Image copy"
@@ -3865,7 +3867,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests mirror the Open Food Facts image-copy tests.
 
 ### M7-T25 Infra: pick-flow routes, the image prefix and the outbound host
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: infra-engineer
 - depends: M7-T22, M7-T23, M7-T24
 - implements: ADR 0053 point 7
@@ -3876,7 +3878,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Template tests and `cdk synth` pass. Not deployed.
 
 ### M7-T26 iOS: types, store and sync for a bean from a catalogue coffee
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: ios-engineer (the stronger model, as store and sync tasks are)
 - depends: M7-T20
 - implements: ADR 0053 point 7; ADR 0025
@@ -3889,7 +3891,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Stands alone (store and sync). Mac: the `ios` job.
 
 ### M7-T27 iOS: pick a country, a roaster and a coffee into the confirm screen (free)
-- status: blocked (parked until the own database is in use, ADR 0061)
+- status: todo
 - owner: ios-engineer
 - depends: M7-T26, M7-T16, M2-T101
 - implements: ADR 0053 point 7; docs/04 F1; owner request of 2026-12-01
@@ -3907,7 +3909,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - en and de; VoiceOver; Dynamic Type. Mac: the `ios` job.
 
 ### M7-T28 Human: deploy part 2 to dev and check it on a device
-- status: blocked (parked until the own database is in use, ADR 0061); before: blocked (waits for T25, T27)
+- status: blocked (waits for T25, T27)
 - owner: human
 - needs: human.
   - Approve the dev deploy containing T25.
