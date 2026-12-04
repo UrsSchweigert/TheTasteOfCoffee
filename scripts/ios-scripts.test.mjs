@@ -2114,7 +2114,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 17);
+  assert.equal(app.length, 18);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.

@@ -156,16 +156,17 @@ final class StoreKitTestSessionTests: XCTestCase {
         try await step("warm-up: load products", seconds: 20) { await store.loadProducts() }
     }
 
-    /// Polls `condition` until it holds, for at most the step limit.
+    /// Polls `condition` until it holds, for at most the step limit. `diagnosis` is added to the failure only.
     private func waitUntil(
         _ condition: () -> Bool,
+        diagnosis: () -> String = { "" },
         file: StaticString = #filePath,
         line: UInt = #line
     ) async throws {
         let deadline = Date().addingTimeInterval(StoreKitTestSessionTests.stepLimit)
         while !condition() {
             if Date() > deadline {
-                XCTFail("timed out", file: file, line: line)
+                XCTFail("timed out \(diagnosis())", file: file, line: line)
                 return
             }
             try await Task.sleep(nanoseconds: 50_000_000)
@@ -288,15 +289,22 @@ final class StoreKitTestSessionTests: XCTestCase {
         XCTAssertEqual(outcome, .purchased(Entitlement(state: .subscribed)))
         let afterPurchase = api.posted.count
 
+        // For the intermittent timeout (issue 281): whether the test session made the transaction, and whether the
+        // store has it. No `Transaction` sequence is read here (such a read has hung before).
+        func state() -> String {
+            let made = session.allTransactions().map { "\($0.identifier):\($0.state.rawValue)" }
+            return "(session \(made), posted \(api.posted.count), recorded \(api.recorded.count), owed \(store.owedIDs()))"
+        }
+
         try session.forceRenewalOfSubscription(productIdentifier: annual.id)
-        try await waitUntil { api.posted.count > afterPurchase }
+        try await waitUntil({ api.posted.count > afterPurchase }, diagnosis: state)
         let afterRenewal = api.posted.count
 
         api.setAnswer(API.Entitlement(state: .expired))
         let renewed = try await latestTransactionID(for: annual.id)
         try session.refundTransaction(identifier: UInt(renewed))
-        try await waitUntil { api.posted.count > afterRenewal }
-        try await waitUntil { api.recorded.last == Entitlement(state: .expired) }
+        try await waitUntil({ api.posted.count > afterRenewal }, diagnosis: state)
+        try await waitUntil({ api.recorded.last == Entitlement(state: .expired) }, diagnosis: state)
         withExtendedLifetime(session) {}
     }
 

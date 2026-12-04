@@ -34,16 +34,88 @@ struct BagNeighbours: Equatable, Sendable {
     }
 }
 
-/// How the bag screen turns to another bag (M2-T144).
+/// Where the pages of the bag screen are during a turn (M2-T159): the shown bag's screen is `offset` points from its
+/// place, and the screen of the bag it turns to stands one page beside it. Only `BagPagePlace` reads `offset`, so a
+/// drag moves the built screens and evaluates none of them again.
+@MainActor
+@Observable
+final class BagTurnMotion {
+    /// How far the shown screen is from its place, in points; to the right is positive.
+    var offset: CGFloat = 0
+    /// One page's way: the width of the screen.
+    var width: CGFloat = 0
+    /// The bag whose screen is built beside the shown one; nil at rest.
+    private(set) var neighbour: UUID?
+    /// Where the neighbour stands: 1 to the right of the shown screen, -1 to its left.
+    private(set) var side: CGFloat = 1
+    /// A turn is finishing: the bag is about to change.
+    var isTurning = false
+    /// Counts the drags and finishes, so the end of an earlier spring back takes nothing away from a later drag.
+    @ObservationIgnored private(set) var generation = 0
+
+    /// The screens to build: the shown bag's, and the neighbour's during a turn. A screen keeps its identity (the
+    /// bag's id) when it becomes the shown one, so a finished turn builds nothing new.
+    func pages(shown: UUID) -> [UUID] {
+        guard let neighbour, neighbour != shown else {
+            return [shown]
+        }
+        return [shown, neighbour]
+    }
+
+    /// Where a screen is drawn, from its place.
+    func place(isShown: Bool) -> CGFloat {
+        isShown ? offset : offset + side * width
+    }
+
+    /// The finger has the screen `offset` points from its place, with `neighbour` coming in from the side it
+    /// uncovers. Nil: there is no screen to come in (the end of the shelf, or unsaved changes).
+    func drag(to offset: CGFloat, neighbour: UUID?) {
+        generation += 1
+        // Written only when different: every write of these builds the screens again.
+        if offset != 0 {
+            let side: CGFloat = offset < 0 ? 1 : -1
+            if self.side != side {
+                self.side = side
+            }
+            if self.neighbour != neighbour {
+                self.neighbour = neighbour
+            }
+        }
+        self.offset = offset
+    }
+
+    /// At rest: only the shown screen, at its place.
+    func rest() {
+        generation += 1
+        offset = 0
+        isTurning = false
+        neighbour = nil
+    }
+
+    /// A spring back ended: takes the neighbour away, unless something moved the screen since.
+    func settle(generation: Int) {
+        if generation == self.generation {
+            neighbour = nil
+        }
+    }
+}
+
+/// How the bag screen turns to another bag (M2-T144, M2-T159).
 struct BagPaging {
     let neighbours: BagNeighbours
-    /// Shows that bag on the same screen.
+    /// False for the screen coming in beside the shown one: no toolbar, no touches, not read.
+    let isShown: Bool
+    /// The size of the whole screen, the same for both screens, so neither changes its layout when it arrives.
+    let screen: CGSize
+    let motion: BagTurnMotion
+    /// Shows that bag.
     let turn: @MainActor (UUID) -> Void
 }
 
 /// The screen of a stored bag (M2-T144): one bag at a time, turned to its neighbours by a swipe on the title area or
 /// by VoiceOver's actions. The turn replaces the bag in place and pushes nothing, so the back button returns to where
-/// the person came from.
+/// the person came from. During a swipe the whole screen follows the finger, the neighbouring bag's screen beside it
+/// (M2-T159), over a marble that stays still.
 struct BagScreen: View {
     let store: AccountStore
     let vocabulary: VocabularyStore
@@ -52,6 +124,8 @@ struct BagScreen: View {
     let onChooseDifferentBean: @MainActor (UUID) -> Void
     @State private var bag: UUID
     @State private var neighbours = BagNeighbours()
+    @State private var motion = BagTurnMotion()
+    @State private var screenSize: CGSize = .zero
 
     init(
         store: AccountStore,
@@ -68,18 +142,36 @@ struct BagScreen: View {
     }
 
     var body: some View {
-        ShelfEntryEditorScreen(
-            store: store,
-            mode: .edit(bag),
-            vocabulary: vocabulary,
-            language: language,
-            paging: BagPaging(neighbours: neighbours, turn: turn),
-            onChooseDifferentBean: onChooseDifferentBean
-        )
-        // Each bag has a screen state of its own: its draft, groups, photos and community values.
-        .id(bag)
+        ZStack {
+            // Each bag has a screen state of its own: its draft, groups, photos and community values.
+            ForEach(motion.pages(shown: bag), id: \.self) { page in
+                ShelfEntryEditorScreen(
+                    store: store,
+                    mode: .edit(page),
+                    vocabulary: vocabulary,
+                    language: language,
+                    paging: BagPaging(neighbours: neighbours, isShown: page == bag, screen: screenSize, motion: motion, turn: turn),
+                    onChooseDifferentBean: onChooseDifferentBean
+                )
+                .modifier(BagPagePlace(motion: motion, isShown: page == bag))
+            }
+        }
+        .marbleScreen()
+        .onGeometryChange(for: CGSize.self) { proxy in
+            // The whole screen, as the title screen measures it for its shelf.
+            CGSize(
+                width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
+        } action: { measured in
+            screenSize = measured
+            motion.width = measured.width
+        }
         .onAppear {
             reload()
+        }
+        .onDisappear {
+            motion.rest()
         }
         // The order may change while the screen is open (the move buttons, "Finished", a pull).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
@@ -92,7 +184,9 @@ struct BagScreen: View {
     }
 
     private func turn(to other: UUID) {
+        // In one update: the screen that came in is now the shown one, at the same place.
         bag = other
+        motion.rest()
         reload()
         // VoiceOver says which bag is shown now.
         let entry = try? store.shelfEntry(localID: other)
@@ -104,60 +198,48 @@ struct BagScreen: View {
     }
 }
 
-/// The title area of the bag screen, which a horizontal drag moves like the shelf of the title screen (M2-T143,
-/// `HomeShelfSwipe`): it follows the finger with the neighbouring bag's title coming in beside it; on release it turns
-/// (a long way or a quick flick) or springs back, and where there is no bag it gives and springs back. A drag that
-/// starts clearly vertical is the list's. With unsaved changes nothing turns: the area gives, and says why. With Reduce
-/// Motion the area stays still and the bag changes at once on release.
-struct BagSwipeArea<Content: View, Neighbour: View>: View {
-    let neighbours: BagNeighbours
+/// One screen of `BagScreen` at its place during a turn. The screen that is not shown takes no touch and is not read.
+private struct BagPagePlace: ViewModifier {
+    let motion: BagTurnMotion
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: motion.place(isShown: isShown))
+            .allowsHitTesting(isShown && !motion.isTurning)
+            .accessibilityHidden(!isShown)
+    }
+}
+
+/// The title area of the bag screen, where a horizontal drag turns the page like on the shelf of the title screen
+/// (M2-T143, `HomeShelfSwipe`): the whole screen follows the finger, the neighbouring bag's screen coming in beside it
+/// (M2-T159); on release it turns (a long way or a quick flick) or springs back, and where there is no bag it gives
+/// and springs back. A drag that starts clearly vertical is the list's. With unsaved changes nothing turns: the screen
+/// gives, and the area says why. With Reduce Motion the screen stays still and the bag changes at once on release.
+struct BagSwipeArea<Content: View>: View {
+    let paging: BagPaging
     /// There are changes not saved yet, which a turn would lose.
     let isBlocked: Bool
     /// When the drag was last seen, so the buttons of the area can ignore the end of a swipe.
     let clock: ShelfDragClock
     /// A swipe was refused because of `isBlocked`.
     let onBlocked: @MainActor () -> Void
-    let onTurn: @MainActor (UUID) -> Void
     @ViewBuilder let content: Content
-    @ViewBuilder let neighbour: (UUID) -> Neighbour
-    /// How far the finger, or the end of a turn, has the area from its place.
-    @State private var offset: CGFloat = 0
-    @State private var width: CGFloat = 0
-    /// A turn is under way: the bag is about to change.
-    @State private var isTurning = false
     @GestureState private var isTouching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
+
+    private var motion: BagTurnMotion { paging.motion }
 
     var body: some View {
         content
             .padding(.horizontal, 16)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topLeading) {
-                // Beside the area, on the side it comes in from; only while the area is away from its place.
-                if offset != 0, !isBlocked, let other = bag(towards: offset) {
-                    neighbour(other)
-                        .id(other)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
-                        .frame(width: width, alignment: .leading)
-                        .offset(x: offset < 0 ? width : -width)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .offset(x: offset)
-            .clipped()
             .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { measured in
-                width = measured
-            }
             // Simultaneous, so the list still scrolls when the finger starts here.
             .simultaneousGesture(swipe)
-            // A cancelled drag has no `onEnded`: the area springs back.
+            // A cancelled drag has no `onEnded`: the screen springs back.
             .onChange(of: isTouching) { _, touching in
                 if !touching, clock.isHorizontal == true {
                     clock.isHorizontal = nil
@@ -169,7 +251,7 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
 
     private func bag(towards across: CGFloat) -> UUID? {
         HomeShelfSwipe.step(towards: across, rightToLeft: layoutDirection == .rightToLeft)
-            .flatMap { step in neighbours.bag(for: step) }
+            .flatMap { step in paging.neighbours.bag(for: step) }
     }
 
     private var swipe: some Gesture {
@@ -203,7 +285,7 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
                 let step = HomeShelfSwipe.step(
                     across: across,
                     speed: speed,
-                    pageWidth: width,
+                    pageWidth: motion.width,
                     rightToLeft: layoutDirection == .rightToLeft
                 )
                 // One turn of the main actor later, as the shelf does it (M2-T158): in the gesture's own update the
@@ -215,18 +297,18 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
     }
 
     private func follow(_ across: CGFloat) {
-        guard !reduceMotion, !isTurning else {
+        guard !reduceMotion, !motion.isTurning else {
             return
         }
-        let hasPage = !isBlocked && bag(towards: across) != nil
-        offset = HomeShelfSwipe.followed(across: across, pageWidth: width, hasPage: hasPage)
+        let other = isBlocked ? nil : bag(towards: across)
+        motion.drag(to: HomeShelfSwipe.followed(across: across, pageWidth: motion.width, hasPage: other != nil), neighbour: other)
     }
 
     private func end(across: CGFloat, speed: CGFloat, step: HomeShelfSwipe.Step?) {
-        guard !isTurning else {
+        guard !motion.isTurning else {
             return
         }
-        guard let step, let other = neighbours.bag(for: step) else {
+        guard let step, let other = paging.neighbours.bag(for: step) else {
             springBack(speed: speed)
             return
         }
@@ -234,67 +316,45 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
             springBack(speed: speed)
             onBlocked()
         } else if reduceMotion {
-            offset = 0
-            onTurn(other)
+            paging.turn(other)
         } else {
-            let target = across < 0 ? -width : width
+            let target = across < 0 ? -motion.width : motion.width
+            let turn = paging.turn
             // Inside the animation: a write before it would take the animation away from the whole update, and the
-            // title would stand still and then be the next bag's (seen in a simulator recording).
+            // screen would stand still and then be the next bag's (seen in a simulator recording).
             withAnimation(release(to: target, speed: speed)) {
-                isTurning = true
-                offset = target
+                motion.isTurning = true
+                motion.offset = target
             } completion: {
-                onTurn(other)
+                // Not where the screen was left meanwhile.
+                if motion.isTurning {
+                    turn(other)
+                }
             }
         }
     }
 
     private func springBack(speed: CGFloat = 0) {
+        guard !motion.isTurning else {
+            return
+        }
+        let generation = motion.generation
+        guard motion.offset != 0 else {
+            motion.settle(generation: generation)
+            return
+        }
         withAnimation(release(to: 0, speed: speed)) {
-            offset = 0
+            motion.offset = 0
+        } completion: {
+            motion.settle(generation: generation)
         }
     }
 
-    /// The same finish as the shelf's (M2-T158), from where the finger left the area to `target`.
+    /// The same finish as the shelf's (M2-T158), from where the finger left the screen to `target`.
     private func release(to target: CGFloat, speed: CGFloat) -> Animation? {
         HomeCarouselMotion.release(
-            HomeShelfRelease(way: target - offset, speed: speed, pageWidth: width),
+            HomeShelfRelease(way: target - motion.offset, speed: speed, pageWidth: motion.width),
             reduceMotion: reduceMotion
         )
-    }
-}
-
-/// The title of the neighbouring bag, seen while a swipe brings it in (M2-T144): the same photo, name, maker and score
-/// as its screen shows. A picture only: it takes no touch and is not read.
-struct BagTitlePreview: View {
-    let bag: UUID
-    let store: AccountStore
-    let vocabulary: VocabularyStore
-    let language: VocabularyLanguage
-    /// The size of the package photo.
-    let photoSize: CGSize
-    /// Read once the preview is shown, not at every step of the drag.
-    @State private var model: ShelfEntryEditorModel?
-    @State private var photo: BagPackagePhotoModel?
-
-    var body: some View {
-        Group {
-            if let model {
-                BagTitleView(summary: model.titleSummary, vocabulary: vocabulary, language: language, onEdit: {}, identifier: "shelf-entry-neighbour-name") {
-                    if let photo {
-                        BagPackagePhotoView(model: photo, size: photoSize)
-                    }
-                } details: {
-                    CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {}
-                }
-            } else {
-                Color.clear
-            }
-        }
-        .onAppear {
-            model = ShelfEntryEditorModel(mode: .edit(bag), store: store)
-            photo = BagPackagePhotoModel(entryLocalID: bag, store: store)
-        }
-        .loadsPackagePhoto(photo, size: photoSize)
     }
 }

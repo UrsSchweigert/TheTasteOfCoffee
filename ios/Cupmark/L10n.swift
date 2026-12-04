@@ -592,6 +592,7 @@ enum L10n {
     static var startingPointTitle: LocalizedStringKey { "starting_point.title" }
     static var startingPointFooter: LocalizedStringKey { "starting_point.footer" }
     static var startingPointInferredFooter: LocalizedStringKey { "starting_point.inferred.footer" }
+    static var startingPointInferredSubject: LocalizedStringKey { "starting_point.inferred.info_subject" }
     static func startingPointFieldDose(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.dose", bundle: bundle) }
     static func startingPointFieldWater(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.water", bundle: bundle) }
     static func startingPointFieldCup(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.cup", bundle: bundle) }

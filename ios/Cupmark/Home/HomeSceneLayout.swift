@@ -54,6 +54,15 @@ struct HomeSceneLayout: Equatable, Sendable {
     static let arrowSide: CGFloat = 44
     /// The line width of an arrow's outline, drawn inside its frame.
     static let arrowOutline: CGFloat = 1
+    /// How strongly an arrow is drawn (M2-T161): one that cannot be used (the first page's "previous", the last
+    /// page's "next") is faded, glyph, circle and outline alike, like the other disabled buttons of the app. A
+    /// disabled control is exempt from the contrast minimum; an enabled one is drawn in full.
+    static func arrowOpacity(isEnabled: Bool) -> Double {
+        isEnabled ? 1 : disabledArrowOpacity
+    }
+
+    static let disabledArrowOpacity = 0.4
+
     /// The space between the end of the row and an arrow.
     static let controlsInset: CGFloat = 16
 

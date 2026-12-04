@@ -107,6 +107,61 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertFalse(element("info-account-deletion-settings-footer-text", in: app).exists, "the tap opened the explanation")
     }
 
+    /// A plain info popover shows its whole text (M2-T162), in German at the largest text size that still gets a
+    /// popover: either all of it is in sight at once, or it fills the screen's height and scrolls to its end.
+    @MainActor
+    func testTheInfoPopoversShowTheirWholeTextInGermanAtALargeTextSize() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            UITestKit.screenArgument, "settings", UITestKit.noAnimationsArgument,
+            "-CupmarkUITestNearby", "places",
+            "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
+        ]
+        app.launch()
+        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        // Every popover is measured, so one that fails does not hide the others.
+        continueAfterFailure = true
+        let window = app.windows.firstMatch.frame
+        let icons = [
+            "info-settings-consent", "info-settings-nearby-footer", "info-settings-photo-backup-footer",
+            "info-settings-subscription-footer", "info-settings-notes-note", "info-account-deletion-settings-footer",
+        ]
+        for identifier in icons {
+            let icon = app.buttons[identifier]
+            XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, band: 0.15...0.85, attempts: 25), "the icon \(identifier) was not reached")
+            icon.tap()
+            let text = element("\(identifier)-text", in: app)
+            XCTAssertTrue(text.waitForExistence(timeout: 10), "\(identifier) did not open its explanation")
+            let scroll = app.scrollViews.containing(.staticText, identifier: "\(identifier)-text").firstMatch
+            XCTAssertTrue(scroll.exists, "\(identifier): the text is not in a scroll view")
+            // The popover settles before it is measured.
+            Thread.sleep(forTimeInterval: 1)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "popover-\(identifier)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            XCTAssertGreaterThanOrEqual(text.frame.minX, window.minX, "\(identifier): the text starts off the screen")
+            XCTAssertLessThanOrEqual(text.frame.maxX, window.maxX, "\(identifier): the text is wider than the screen")
+            XCTAssertGreaterThanOrEqual(text.frame.minX, scroll.frame.minX - 1, "\(identifier): cut on the left")
+            XCTAssertLessThanOrEqual(text.frame.maxX, scroll.frame.maxX + 1, "\(identifier): cut on the right")
+            if text.frame.height > scroll.frame.height + 1 {
+                // Longer than the popover: it must have taken the room there is, and scroll to the end.
+                XCTAssertGreaterThan(scroll.frame.height, window.height * 0.6, "\(identifier): the popover is smaller than it could be: \(scroll.frame) for \(text.frame)")
+                // A drag by coordinates: the system reports no visible frame for a scroll view in a popover.
+                for _ in 0..<8 where text.frame.maxY > scroll.frame.maxY + 1 {
+                    let start = app.coordinate(withNormalizedOffset: .zero)
+                        .withOffset(CGVector(dx: scroll.frame.midX, dy: scroll.frame.maxY - 30))
+                    start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -scroll.frame.height * 0.7)))
+                }
+            }
+            XCTAssertLessThanOrEqual(text.frame.maxY, scroll.frame.maxY + 1, "\(identifier): the end of the text is out of sight: \(text.frame) in \(scroll.frame)")
+            XCTAssertLessThanOrEqual(scroll.frame.maxY, window.maxY, "\(identifier): the popover reaches off the screen")
+            app.buttons["\(identifier)-close"].tap()
+            XCTAssertTrue(text.waitForNonExistence(timeout: 10), "\(identifier) did not close")
+        }
+    }
+
     /// "Share ratings anonymously": one summary sentence next to the switch and the icon in the same row; the full text
     /// opens from the icon (owner decision 2026-12-02).
     @MainActor

@@ -89,8 +89,20 @@ struct ShelfEntryEditorScreen: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            form(scrollTo: proxy)
+        ownMarble(
+            ScrollViewReader { proxy in
+                form(scrollTo: proxy)
+            }
+        )
+    }
+
+    /// A page of `BagScreen` has no marble of its own: that one stays still behind the turn (M2-T159).
+    @ViewBuilder
+    private func ownMarble(_ content: some View) -> some View {
+        if paging == nil {
+            content.marbleScreen()
+        } else {
+            content
         }
     }
 
@@ -173,7 +185,6 @@ struct ShelfEntryEditorScreen: View {
         .scrollDismissesKeyboard(.interactively)
         // A stored bag's colour on the shelf, faint, over the marble (M2-T145).
         .bagBackdrop(backdrop)
-        .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -188,15 +199,18 @@ struct ShelfEntryEditorScreen: View {
                     .accessibilityIdentifier("shelf-entry-cancel")
                 }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button {
-                    save()
-                } label: {
-                    Text(L10n.shelfEntrySave)
+            // Once only, from the shown bag's screen (M2-T159).
+            if paging?.isShown ?? true {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        save()
+                    } label: {
+                        Text(L10n.shelfEntrySave)
+                    }
+                    .tint(Theme.accent)
+                    .disabled(!model.canSave)
+                    .accessibilityIdentifier("shelf-entry-save")
                 }
-                .tint(Theme.accent)
-                .disabled(!model.canSave)
-                .accessibilityIdentifier("shelf-entry-save")
             }
         }
         .alert(L10n.shelfEntryDeleteConfirmTitle, isPresented: $confirmingDelete) {
@@ -225,7 +239,7 @@ struct ShelfEntryEditorScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: model.store)) { _ in
             packagePhoto?.reload(photoChanged: true)
         }
-        .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+        .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
         .onGeometryChange(for: CGSize.self) { proxy in
             // The whole screen, as the title screen measures it for its shelf.
             CGSize(
@@ -250,6 +264,12 @@ struct ShelfEntryEditorScreen: View {
                 await loadCommunity()
             }
         }
+    }
+
+    /// The size of the whole screen: `BagScreen`'s measure for its pages, so a page coming in has its layout from
+    /// the start (M2-T159), else this screen's own.
+    private var wholeScreen: CGSize {
+        paging?.screen ?? screenSize
     }
 
     /// The tint of a stored bag's picture on the shelf; nil while adding (M2-T145).
@@ -281,15 +301,12 @@ struct ShelfEntryEditorScreen: View {
             Group {
                 if let paging, brewRoute != nil {
                     BagSwipeArea(
-                        neighbours: paging.neighbours,
+                        paging: paging,
                         isBlocked: model.hasChanges,
                         clock: swipeClock,
-                        onBlocked: { explainingSwipe = true },
-                        onTurn: paging.turn
+                        onBlocked: { explainingSwipe = true }
                     ) {
                         titleView(scrollTo: proxy)
-                    } neighbour: { other in
-                        BagTitlePreview(bag: other, store: model.store, vocabulary: vocabulary, language: language, photoSize: BagPackagePhotoSize.bagSize(screen: screenSize))
                     }
                     .listRowInsets(EdgeInsets())
                     .offReason(isShowing: $explainingSwipe, text: L10n.bagSwipeUnsaved, identifier: "bag-swipe-unsaved")
@@ -317,7 +334,7 @@ struct ShelfEntryEditorScreen: View {
         ) {
             // The package photo (M2-T129): own, else the catalogue's, else nothing.
             if brewRoute != nil, let packagePhoto {
-                BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+                BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
             }
         } details: {
             if brewRoute != nil {

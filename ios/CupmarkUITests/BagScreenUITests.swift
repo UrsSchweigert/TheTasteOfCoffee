@@ -426,4 +426,42 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
         XCTAssertEqual(rows.count, before, "the bag stays until a new one is saved")
     }
+
+    /// The whole swap (M2-T163): scanned again, described and saved, the new coffee's bag is on the shelf and the old
+    /// one is gone, so the number of bags is the same.
+    @MainActor
+    func testAFinishedSwapPutsTheNewBagOnTheShelfAndRemovesTheOld() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestBeanCreated"])
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        let before = rows.count
+        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        let old = element("shelf-entry-bean", in: app).label
+        XCTAssertNotEqual(old, "Cupmark Test Blend", "the swap must change the coffee")
+
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-entry-change-bean"], in: app), "Wrong coffee? is in reach")
+        app.buttons["shelf-entry-change-bean"].tap()
+        let replace = app.buttons["shelf-entry-replace-bean"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 10), "the choice offers scanning or describing another coffee")
+        replace.tap()
+        let describe = app.buttons["scanner-pick-list"]
+        XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scan flow did not open")
+        describe.tap()
+        let next = app.buttons["bean-entry-save"]
+        XCTAssertTrue(next.waitForExistence(timeout: 30), "the describe screen did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app) || next.isHittable, "Next is reachable")
+        next.tap()
+        let save = app.buttons["shelf-entry-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 30), "the confirm screen did not follow")
+        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "Save is reachable")
+        save.tap()
+
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open again")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
+        XCTAssertEqual(rows.count, before, "one bag in, one bag out")
+        let labels = rows.allElementsBoundByIndex.map(\.label)
+        XCTAssertFalse(labels.contains { $0.hasPrefix(old) }, "the old bag is gone: \(labels)")
+        XCTAssertTrue(labels.contains { $0.hasPrefix("Cupmark Test Blend") }, "the new coffee's bag is on the shelf: \(labels)")
+    }
 }

@@ -801,6 +801,8 @@ struct HomeCarouselView: View {
                     Circle().strokeBorder(Theme.accent, lineWidth: HomeSceneLayout.arrowOutline)
                 }
                 .minimumTapTarget()
+                // Visibly off (M2-T161): the explicit colours above are not dimmed by the system.
+                .opacity(HomeSceneLayout.arrowOpacity(isEnabled: isEnabled))
         }
         .buttonStyle(.borderless)
         .disabled(!isEnabled)

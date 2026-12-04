@@ -31,3 +31,8 @@ Before M4 is planned the owner answered three questions (2026-11-29):
 - Abuse: a person can create a new account to get another trial month. Sign in with Apple, one account per Apple ID and the same data set tied to the account limit it; accepted for now, revisit with the first real numbers (the trial ends with the account's own ratings staying personal).
 - The trial must be described honestly in the App Store listing, the privacy policy and the companion page (owner's offline work stream).
 - Aggregate rules are unchanged: five distinct raters before anything is returned (invariant 4), also for trial users.
+
+## Addendum (2026-12-04): where the paywall is reached from
+
+docs/08 calls the paywall contextual. Two entries were added to the locked state by owner decisions of 2026-12-02, recorded until now only in the backlog (M4-T30, M4-T44) and `ios/README.md`: the trial banner offers "View plans" for the whole trial (not only near its end), and Settings, Subscription, has "View plans" while the user is not subscribed. Both are taps the user starts; the paywall still never appears by itself, not at onboarding and not in the logging flow. There are no other entry points. No cloud cost.
+
