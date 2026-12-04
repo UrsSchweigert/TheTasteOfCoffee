@@ -9,7 +9,7 @@ struct StartingPointNumber: Identifiable, Equatable, Sendable {
     }
 
     let field: Field
-    /// "Dose", "Water", "Ratio", "Temperature", "Brew Time", "Grind".
+    /// "Dose", "Water" (espresso: "In the cup"), "Ratio", "Temperature", "Brew Time", "Grind".
     let title: String
     /// "18.0 g", "1:16.7", "94°C" or the label of `cold`, "2:30", "5.5".
     let value: String
@@ -51,7 +51,10 @@ enum StartingPointNumbers {
             add(.dose, L10n.startingPointFieldDose(bundle: bundle), BrewFormat.value(dose, of: .dose, locale: locale))
         }
         if let water = draft.value(of: .water) {
-            add(.water, L10n.startingPointFieldWater(bundle: bundle), BrewFormat.value(water, of: .water, locale: locale))
+            let title = draft.method?.measuresInTheCup == true
+                ? L10n.startingPointFieldCup(bundle: bundle)
+                : L10n.startingPointFieldWater(bundle: bundle)
+            add(.water, title, BrewFormat.value(water, of: .water, locale: locale))
         }
         if let ratio = draft.ratio {
             add(.ratio, L10n.startingPointFieldRatio(bundle: bundle), BrewFormat.ratio(ratio, locale: locale, bundle: bundle))

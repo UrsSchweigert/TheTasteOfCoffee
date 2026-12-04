@@ -51,6 +51,32 @@ struct InfoButton: View {
     }
 }
 
+extension View {
+    /// For a button that is off for a reason (M2-T147): it is drawn greyed out but stays tappable, and a tap
+    /// shows `text` in the overlay of an `InfoButton` (identifiers `<identifier>-text` and
+    /// `<identifier>-close`). The caller sets `isShowing` in the button's action instead of acting, and gives
+    /// the button the reason as its accessibility value (`L10n.buttonOffValue`).
+    func offReason(isShowing: Binding<Bool>, text: LocalizedStringKey, identifier: String) -> some View {
+        modifier(OffReason(isShowing: isShowing, text: text, identifier: identifier))
+    }
+}
+
+private struct OffReason: ViewModifier {
+    @Binding var isShowing: Bool
+    let text: LocalizedStringKey
+    let identifier: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        content.popover(isPresented: $isShowing) {
+            InfoOverlay(text: text, identifier: identifier) {
+                isShowing = false
+            }
+            .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
+        }
+    }
+}
+
 /// The text of an `InfoButton` in its overlay, with a Close button.
 private struct InfoOverlay: View {
     let text: LocalizedStringKey

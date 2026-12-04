@@ -425,6 +425,12 @@ struct BrewDraft: Equatable, Sendable {
     }
 }
 
+extension Vocabulary.Method {
+    /// For espresso, `water_g` is what ends up in the cup (the yield), so the field is called "In the cup"
+    /// instead of "Water" (M2-T154). The stored value, the contract and the export are the same.
+    var measuresInTheCup: Bool { self == .espresso }
+}
+
 /// How the brew form writes its numbers. Numbers follow the given locale; units use
 /// Foundation's measurement formatting, so no unit text is written here.
 enum BrewFormat {

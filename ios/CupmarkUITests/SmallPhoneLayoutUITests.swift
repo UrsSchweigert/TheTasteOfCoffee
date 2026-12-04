@@ -354,18 +354,29 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 right = button.frame.maxX
             }
             XCTAssertLessThanOrEqual(right, window.maxX, "\(language): the row runs off the screen")
-            let locked = element("shelf-entry-locked-reason", in: app)
-            if locked.exists {
-                XCTAssertGreaterThanOrEqual(locked.frame.minX, right - 1, "\(language): the icon covers a button")
-                XCTAssertLessThanOrEqual(locked.frame.maxX, window.maxX, "\(language): the icon is off the screen")
-            }
+            XCTAssertFalse(element("shelf-entry-locked-reason", in: app).exists, "\(language): the icon at the row's end is gone")
             XCTAssertTrue(element("shelf-entry-bean", in: app).isHittable, "\(language): the name is on the first screen")
             XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
             XCTAssertTrue(element("shelf-entry-brews", in: app).exists, "\(language): the brews link is built")
             // The width `BagPolishTests` assumes for the captions' one size (M2-T130): the row is no narrower.
             if window.width <= 375 {
                 let rowWidth = right - brew.frame.minX
-                XCTAssertGreaterThanOrEqual(rowWidth, (locked.exists ? 279 : 327) - 1, "\(language): the action row is \(rowWidth) points")
+                XCTAssertGreaterThanOrEqual(rowWidth, 327 - 1, "\(language): the action row is \(rowWidth) points")
+            }
+            // A greyed-out removal says why on a tap (M2-T147), inside the window.
+            let remove = app.buttons["shelf-entry-delete"]
+            if (remove.value as? String ?? "").isEmpty == false {
+                remove.tap()
+                let reason = element("shelf-entry-delete-reason-text", in: app)
+                XCTAssertTrue(reason.waitForExistence(timeout: 10), "\(language): the reason did not show")
+                XCTAssertGreaterThanOrEqual(reason.frame.minX, window.minX, "\(language): the reason is off the screen")
+                XCTAssertLessThanOrEqual(reason.frame.maxX, window.maxX, "\(language): the reason runs off the screen")
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "bag-screen-off-reason-small-\(language)"
+                shot.lifetime = .keepAlways
+                add(shot)
+                app.buttons["shelf-entry-delete-reason-close"].tap()
+                XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
             }
             // "Different Bean" is next to the bean in "Information", inside the window, not in the button row.
             let change = app.buttons["shelf-entry-change-bean"]
@@ -483,8 +494,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-rating-use-last-footer",
         // The header-less photo card at the top of the describe screen (M2-T117).
         "info-label-photo-footer",
-        // The bag screen (M2-T118): the action row has no header, and the "Status" row carries the icon of "Finished".
-        "shelf-entry-locked-reason",
+        // The bag screen (M2-T118): the bean's row and the "Status" row carry their own icons.
         "shelf-entry-bean-locked-reason",
         "info-shelf-entry-finished-footer",
     ]

@@ -28,6 +28,12 @@ private final class ShelfDragClock {
     var lastDragAt = Date.distantPast
 }
 
+/// One request to move VoiceOver's focus to the bag made primary; `count` makes a repeat a new request.
+private struct PrimaryFocus: Equatable {
+    let bagID: UUID
+    let count: Int
+}
+
 /// The shelf carousel of the title screen (M2-T55, reworked in M2-T59): the scan tile first, then a
 /// bag per tile, standing on a shelf drawn from the art, with previous and next arrows and page
 /// dots under it.
@@ -58,7 +64,7 @@ private final class ShelfDragClock {
 /// - The tap menu (M2-T123, ADR 0041): a tap on a bag tile opens a small popover at the tile with
 ///   "Set as primary" and "More" (`HomeBagMenuItem`; the primary bag only "More"); a tap outside closes
 ///   it. "More" opens the bag (`onOpen`), "Set as primary" moves it to the first place (`onMakeDefault`,
-///   one store write). The scan tile acts on one tap. There is no long press, no drag and no sorting by
+///   one store write, and the carousel goes to the first page, M2-T153). The scan tile acts on one tap. There is no long press, no drag and no sorting by
 ///   gesture. A `Menu` is not used: it opens when the finger touches down, so a swipe would open it.
 ///   "Open bag", "Set as primary", "Move up" and "Move down" are accessibility actions of each bag,
 ///   and the bag screen has the move buttons. The first bag is the primary one, which Add Brew uses: it
@@ -79,8 +85,9 @@ struct HomeCarouselView: View {
     let onScan: () -> Void
     /// Moves the bag one place earlier (-1) or later (+1).
     let onMove: (UUID, Int) -> Void
-    /// Makes the bag the primary one (the first): the tile's menu, or its accessibility action.
-    let onMakeDefault: (UUID) -> Void
+    /// Makes the bag the primary one (the first): the tile's menu, or its accessibility action. False when
+    /// nothing was written.
+    let onMakeDefault: (UUID) -> Bool
     /// Opens the bag's screen ("More" in the tile's menu, or the "Open bag" accessibility action).
     let onOpen: (UUID) -> Void
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
@@ -96,7 +103,9 @@ struct HomeCarouselView: View {
     /// Where the row stands and which pages are built (M2-T131); nil before the view first appears.
     @State private var pageSlide: HomePageSlide?
     @State private var dragClock = ShelfDragClock()
-    /// The bag VoiceOver focus is moved to after it was added.
+    /// The last bag made primary, for VoiceOver's focus once the first page is shown (M2-T153).
+    @State private var primaryFocus: PrimaryFocus?
+    /// The bag VoiceOver focus is moved to after it was added or made primary.
     @AccessibilityFocusState private var focusedBag: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -154,6 +163,17 @@ struct HomeCarouselView: View {
             // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
             if let added {
                 focusedBag = added.bagID
+            }
+        }
+        // After "Set as primary" the focus goes with the bag to the first page, once the slide is over and
+        // the tile there is built (M2-T153).
+        .task(id: primaryFocus) {
+            guard let target = primaryFocus else {
+                return
+            }
+            try? await Task.sleep(for: HomeCarouselMotion.focusPause)
+            if !Task.isCancelled {
+                focusedBag = target.bagID
             }
         }
         // A page is three tiles at every width (M2-T107); only a UI test overrides it.
@@ -483,11 +503,22 @@ struct HomeCarouselView: View {
         menuBag = nil
         switch item {
         case .makePrimary:
-            madeDefaultCount += 1
-            onMakeDefault(id)
+            if makePrimary(id) {
+                madeDefaultCount += 1
+            }
         case .more:
             onOpen(id)
         }
+    }
+
+    /// Writes the order, goes to the first page (M2-T153) and takes VoiceOver's focus there.
+    @discardableResult
+    private func makePrimary(_ id: UUID) -> Bool {
+        guard model.makePrimary(id, write: onMakeDefault) else {
+            return false
+        }
+        primaryFocus = PrimaryFocus(bagID: id, count: (primaryFocus?.count ?? 0) + 1)
+        return true
     }
 
     /// "Set as primary", "Move up" and "Move down" for one bag: its accessibility actions.
@@ -495,7 +526,7 @@ struct HomeCarouselView: View {
     private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool, canMakeDefault: Bool) -> some View {
         if canMakeDefault {
             Button {
-                onMakeDefault(id)
+                makePrimary(id)
             } label: {
                 Label {
                     Text(L10n.homeBagMakeDefault)

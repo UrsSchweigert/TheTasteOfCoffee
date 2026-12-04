@@ -3,7 +3,7 @@ import XCTest
 /// The bag's own bean characteristics on the bag screen (M2-T104, ADR 0052). The app starts on the
 /// shelf with the Debug-only fixture store (`UITestFixtures`): the first bag has brews and its bean is
 /// arabica with the first roast level of the vocabulary (picked), so its averages section shows the
-/// reference card with the roast scale. The test opens that bag (found by its lock reason, not by the
+/// reference card with the roast scale. The test opens that bag (found by its removal being off, not by the
 /// order of the shelf), sees the bean change locked and the characteristics editable, picks the darkest
 /// swatch and sees the card's roast scale follow and the row marked as the bag's own value; "Use the
 /// bean's value" brings the bean's level back. Nothing is typed (invariant 1); elements are found by
@@ -43,7 +43,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         return element.exists && element.isHittable
     }
 
-    /// Opens the shelf's bags one after the other until one shows the lock reason (it has brews).
+    /// Opens the shelf's bags one after the other until one has its removal off (it has brews).
     @MainActor
     private func openBagWithBrews(in app: XCUIApplication) -> Bool {
         XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
@@ -59,7 +59,7 @@ final class BagCharacteristicsUITests: XCTestCase {
                 attachDiagnostics(app, "missing: the shelf entry screen")
                 return false
             }
-            if UITestKit.scrollToMiddle(element("shelf-entry-locked-reason", in: app), in: app, attempts: 6) {
+            if UITestKit.isOff(element("shelf-entry-delete", in: app)) {
                 return true
             }
             app.navigationBars.buttons.firstMatch.tap()
@@ -99,26 +99,8 @@ final class BagCharacteristicsUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
-        // Brews lock the bean change and the removal only; the reason says the characteristics stay editable.
-        // The reason sits behind the info icon (M2-T109): a 44-point icon with a label, a hint and an overlay.
-        let icon = element("shelf-entry-locked-reason", in: app)
-        XCTAssertEqual(icon.label, "More about Bag Actions", "the label names what it explains (M2-T115)")
-        XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
-        XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01)
-        icon.tap()
-        let reason = element("shelf-entry-locked-reason-text", in: app)
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open")
-        XCTAssertTrue(reason.label.contains("characteristics can still be changed"), "the lock reason says so: \(reason.label)")
-        // The Close button closes it; the tap outside it does as well.
-        app.buttons["shelf-entry-locked-reason-close"].tap()
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close the overlay")
-        icon.tap()
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the overlay did not open again")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
-        let closedOutside = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: reason)
-        XCTAssertEqual(XCTWaiter().wait(for: [closedOutside], timeout: 10), .completed, "a tap outside did not close the overlay")
-        XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is locked")
+        // Brews lock the bean change and the removal only (why: `BagScreenUITests`, M2-T147).
+        XCTAssertTrue(UITestKit.isOff(element("shelf-entry-change-bean", in: app)), "the bean change is locked")
 
         // The characteristics are open (M2-T118); the roast swatches show the bean's level.
         XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")

@@ -11,9 +11,9 @@ final class BagPolishTests: XCTestCase {
     ]
 
     /// The row on a 375-point screen (iPhone SE): the window less the form's margins (16 each) and the row's insets
-    /// (8 each), and less the lock reason's icon (44 and 4) on a bag with brews. `SmallPhoneLayoutUITests` checks on
-    /// the simulator that the row is no narrower than this.
-    private static let rowWidths: [CGFloat] = [375 - 32 - 16, 375 - 32 - 16 - 48]
+    /// (8 each). Nothing else stands in the row (the lock reason's icon went with M2-T147). `SmallPhoneLayoutUITests`
+    /// checks on the simulator that the row is no narrower than this.
+    private static let rowWidths: [CGFloat] = [375 - 32 - 16]
 
     private static let sizes: [DynamicTypeSize] = [.xSmall, .small, .medium, .large, .xLarge, .xxLarge, .xxxLarge]
 

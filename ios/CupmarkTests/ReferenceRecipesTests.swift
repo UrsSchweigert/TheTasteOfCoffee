@@ -318,7 +318,9 @@ final class ReferenceRecipesTests: XCTestCase {
     // MARK: - The numbers of one recipe
 
     func testTheNumbersShowDoseWaterRatioTemperatureTimeAndGrindInTheDeviceLocale() throws {
-        let method = try methodAllowing(.waterTempC, .brewTimeS, .grindNormalised)
+        let method = try XCTUnwrap(Vocabulary.Method.allCases.first { method in
+            method != .espresso && [.waterTempC, .brewTimeS, .grindNormalised].allSatisfy { field in method.allows(field) }
+        })
         let data = try file(recipes: [
             entry("ref0001", ["method": method.rawValue, "dose_dg": 180, "water_g": 300, "water_temp_c": 94, "brew_time_s": 150, "grind_normalised": 4.5]),
         ])
@@ -344,6 +346,24 @@ final class ReferenceRecipesTests: XCTestCase {
         let german = StartingPointNumbers.make(for: recipe, vocabulary: vocabulary, language: .de, locale: Locale(identifier: "de_DE"), bundle: try english())
         XCTAssertEqual(german[2].value, BrewFormat.ratio(300.0 / 18.0, locale: Locale(identifier: "de_DE"), bundle: try english()))
         XCTAssertTrue(german[2].value.contains("16,7"), german[2].value)
+    }
+
+    /// Espresso weighs what is in the cup (M2-T154): its water is named so, on screen and for VoiceOver
+    /// (the title is the element's label); every other method keeps "Water".
+    func testTheWaterOfAnEspressoRecipeIsNamedInTheCup() throws {
+        let vocabulary = try VocabularyStore.load(from: appBundle)
+        let expected = ["en": (cup: "In the cup", water: "Water"), "de": (cup: "In der Tasse", water: "Wasser")]
+        for (language, texts) in expected {
+            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for method in Vocabulary.Method.allCases where method.allows(.waterG) {
+                let data = try file(recipes: [entry("ref0001", ["method": method.rawValue, "dose_dg": 180, "water_g": 36])])
+                let recipe = try XCTUnwrap(try ReferenceRecipeSet.decode(data).recipes.first)
+                let numbers = StartingPointNumbers.make(for: recipe, vocabulary: vocabulary, language: .en, bundle: bundle)
+                let water = try XCTUnwrap(numbers.first { $0.field == .water })
+                XCTAssertEqual(water.title, method == .espresso ? texts.cup : texts.water, "\(language) \(method.rawValue)")
+            }
+        }
     }
 
     func testAnInferredNumberIsMarkedAndReadAsEstimated() throws {
@@ -385,7 +405,7 @@ final class ReferenceRecipesTests: XCTestCase {
             let path = try XCTUnwrap(appBundle.path(forResource: language.rawValue, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
             let texts = [
-                L10n.startingPointFieldDose(bundle: bundle), L10n.startingPointFieldWater(bundle: bundle), L10n.startingPointFieldRatio(bundle: bundle),
+                L10n.startingPointFieldDose(bundle: bundle), L10n.startingPointFieldWater(bundle: bundle), L10n.startingPointFieldCup(bundle: bundle), L10n.startingPointFieldRatio(bundle: bundle),
                 L10n.startingPointFieldTemperature(bundle: bundle), L10n.startingPointFieldTime(bundle: bundle), L10n.startingPointFieldGrind(bundle: bundle),
                 L10n.startingPointInferred(bundle: bundle), L10n.startingPointCopied(bundle: bundle),
                 L10n.startingPointInferredSpoken("2:30", bundle: bundle), L10n.startingPointsGroupCount("32", bundle: bundle),
