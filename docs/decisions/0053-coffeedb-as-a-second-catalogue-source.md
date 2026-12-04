@@ -414,3 +414,7 @@ Total AWS without translation: under about 0.20 EUR a month, plus under 1 EUR on
 6. **The offline index (question 4 on #242)** also blocks the highlight of matched roasters in the nearby section (point 11) and the 100 km presentation (point 10).
 7. **Owner product decision:** the affiliate system, once its written terms exist (point 10; docs/03 out of scope).
 8. **The age key pair (point 9b):** the owner creates it once, gives the public key, stores the private key as the GitHub environment secret `CUPMARK_DATA_AGE_KEY` (dev and prod) and as an Xcode Cloud secret environment variable, and keeps a backup in a password manager.
+
+## Open item added 2026-12-04
+
+CoffeeDB's API description, fetched on 2026-12-04, says lists stop at the first 1,000 results, that copying the catalogue is not allowed, and that cursor paging is by agreement only. This disagrees with the reading in point 1 that a local copy is encouraged. No import is built or run until CoffeeDB has agreed in writing (issue #242).

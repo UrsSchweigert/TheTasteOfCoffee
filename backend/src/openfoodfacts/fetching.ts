@@ -1,6 +1,7 @@
 // Fetch plumbing shared by the two Open Food Facts calls, the read API and the
-// image (client.ts): a deadline over the whole exchange, a streamed byte limit,
-// and dropping bodies that are not read. No dependency; Node's fetch.
+// image (client.ts), and by the CoffeeDB client (../coffeedb/client.ts): a
+// deadline over the whole exchange, a streamed byte limit, and dropping bodies
+// that are not read. No dependency; Node's fetch.
 
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
