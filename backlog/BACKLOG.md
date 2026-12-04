@@ -2259,13 +2259,14 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
 
-### M2-T164 iOS: the six UI tests that are red on the Mac
+### M2-T164 iOS: the StoreKit renewal and refund test that sometimes fails
 - status: todo
 - owner: ios-engineer
 - depends: none
-- implements: issue #275 and its diagnosis; owner, 2026-12-04.
+- implements: issue #281; replaces "the six red UI tests" (issue #275), which passed in the full run of 2026-12-04 on the Mac (127 UI tests, 0 failures), so nothing was left to fix there.
 - acceptance:
-  - The six tests of issue #275 pass on the Mac (iOS 27.2) without being skipped or weakened; the 34-point picker is 44 points; the full UI run is green; the list of known-red tests in the next-task skill is removed; the issue is closed with the merge.
+  - The cause of the slow `testARenewalAndARefundArriveThroughTheUpdates` is found and removed; no skip and no longer allowance without a cause; the test stays a Mac-only check (ADR 0055); the issue is closed with the merge, or the note says what was ruled out.
+  - Issue #275 is closed and the list of known-red UI tests in the next-task skill is removed.
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
 
