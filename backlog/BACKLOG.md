@@ -2031,6 +2031,146 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job.
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`; see ios/README.md "The bag screens, tidied". (1) The swatches: the repeat was the reference card's read-only roast scale under the editable `RoastLevelPicker`; the card now has `showsRoastScale: false` on the confirm, bag and description screens (the tendencies still follow the roast level); `BeanDetailView` keeps it (no picker there). (2) Headers: `CollapsibleFormSection` with one-line headers (`.title3`, shrinks before it wraps); the long ones were shortened ("Characteristics", "My brews", "Details (optional)", "On the Bag (Optional)"); `LocalizationTests` fails when a bag-screen header exceeds 26 characters in en or de. (3) Collapsed by default: confirm (picks, reference, dates, bag), bag screen (characteristics, reference or averages, dates, bag, order), description (picks, reference, label photo). Decision: the question and the product of the confirm screen, the bean group of the bag screen (what was found, and the two actions), the Finished switch and the error notes stay open, because a closed group would hide what the owner needs to see to spot a wrong scan. The summary row of the bag screen opens "My brews" and scrolls to it. The state is not remembered. UI tests expand first (`UITestKit.expandFormSection`). (4) A wrong scan: found that the bean change offered only the beans already on the device (so a lone orange juice had no alternative) and that the removal sat at the very bottom. Now the bean group has "Choose a different bean" (the device's beans plus "Scan or describe another bean", which opens the scan flow and removes the old bag only when the new one is saved) and "Remove this bag" (asks first), both off with brews and the D14 reason below. No rename anywhere; a catalogue name can be corrected only by the operator (ADR 0006), which the owner should be told. The new bag does not take over the old bag's dates, size or price. (5) "This does not look like coffee": the notice and its two actions ("Not My Coffee", "Don't add this bag") are built and driven by `LookupModel.looksLikeCoffee`, but the contract's `OpenFoodFactsProduct` has name, brand and image only, so nothing sets it yet and the notice never shows. It needs a contract field and a backend rule (a follow-up for contract-keeper and backend-engineer); the app must not guess from the untrusted name. Tests: `ShelfModelTests` (actions with and without brews, the replaced bag), `SectionCollapseTests`, `LocalizationTests`, UI `BagScreenUITests` (closed groups with one-line headers, remove after asking, swap by scanning again keeps the bag, brews keep both off) and the changed `AddBagFlowUITests`, `ReferenceConfirmUITests`, `BagCharacteristicsUITests`, `CoffeeAveragesUITests`, `CoffeeAveragesSwitcherUITests`, `BagOrderUITests`, `AccessibilityVoiceOverTests`. Taps: remove a wrong bag from the shelf: bag tile 1, scroll, Remove 1, confirm 1.
 
+### M2-T143 iOS: the shelf follows the finger
+- status: todo
+- owner: ios-engineer
+- depends: M2-T131
+- implements: the owner's device check, 2026-12-04 (issue #310): the slide reacts slowly and starts only after the gesture ends. Owner agreed to the proposal.
+- acceptance:
+  - During a horizontal drag the shelf page moves with the finger, the neighbouring page coming in beside it.
+  - On release the page turn finishes quickly, or springs back after a small movement; a short quick flick turns the page. At the first and last page the shelf gives and springs back.
+  - Vertical scrolling from a bag or the scan tile still works, a drag opens no menu, hidden pages are not hittable or read by VoiceOver (M2-T107), arrows still work, and with Reduce Motion the page changes without a slide.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T144 iOS: swipe on the bag screen's title area to the previous or next bag
+- status: todo
+- owner: ios-engineer
+- depends: M2-T143
+- implements: the owner's device check, 2026-12-04 (issue #310).
+- acceptance:
+  - On a stored bag's screen a left or right swipe on the title area (photo, name, score) opens the next or previous bag in the shelf's order, with the same finger-following feel as M2-T143. No wrap-around unless the shelf wraps.
+  - Unsaved changes are never lost by a swipe; the back button returns to where the person came from; vertical scrolling is unaffected; VoiceOver has actions for previous and next.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T145 iOS: a faint layer in the bag's shelf colour behind the bag screen
+- status: todo
+- owner: ios-engineer
+- depends: M2-T118
+- implements: the owner's device check, 2026-12-04 (issue #310).
+- acceptance:
+  - Between the screen background and the content, an almost transparent layer in the colour this bag has on the title screen's shelf.
+  - Text and controls keep the contrast the accessibility audit asks for, in every bag colour and appearance; with Reduce Transparency or Increase Contrast it is dropped or solid and subtle.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T146 iOS: photo and data credits move to a Sources page in Settings
+- status: todo
+- owner: ios-engineer
+- depends: M2-T129
+- implements: the owner's device check, 2026-12-04 (issue #310): move the photo credit to Settings.
+- acceptance:
+  - Settings has a row "Sources" ("Quellen") that credits Open Food Facts (pictures and data) with the licence names and links the current credit lines give.
+  - No credit line stands under a photo (bag screen, confirm screen, bean details).
+  - ADR 0011 and docs/04 and docs/05 updated. Whether a central page is enough attribution is added to the lawyer item (issue #37) and checked before a release.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T147 iOS: why a button is off shows when it is tapped
+- status: todo
+- owner: ios-engineer
+- depends: M2-T130
+- implements: the owner's device check, 2026-12-04 (issue #310).
+- acceptance:
+  - The info icon at the end of the bag screen's button row is removed. A tap on a greyed-out button shows the reason; VoiceOver reads the reason on the button.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T148 iOS: say product, not bean; tidy the Information section
+- status: todo
+- owner: ios-engineer
+- depends: M2-T128, M2-T147
+- implements: the owner's device check, 2026-12-04 (issue #310). Owner agreed.
+- acceptance:
+  - The "Bean" line is removed from Information; the name at the top says it.
+  - "Different Bean" becomes "Wrong product?" ("Falsches Produkt?") at the bottom of Information; while it is off, a tap shows why (until M2-T152).
+  - The catalogue's name and maker show on the bag screen only when the person typed their own (M2-T128).
+  - Wherever the app says bean but means the product, it says product. docs/04 updated.
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T149 Contract and decision: change a bag's product although it has brews
+- status: todo
+- owner: contract-keeper
+- depends: none
+- implements: owner decision, 2026-12-04: allow the change with existing brews, even if that means recalculation. Replaces the product lock of D14 (ADR 0012); the delete lock stays.
+- acceptance:
+  - A new ADR: the bag's brews and ratings move to the new product; community values are corrected by the next nightly rebuild. It decides how the server moves the brews' product id (a bag can have more brews than one DynamoDB transaction holds), what happens on a conflict with offline brews, and what happens to the bag's own name, maker, characteristics and photo. No new cloud resource.
+  - `contracts/openapi.yaml` follows (the 409 for a product change goes); contract tests.
+
+### M2-T150 Backend: move a bag's brews when its product changes
+- status: todo
+- owner: backend-engineer
+- depends: M2-T149
+- implements: the ADR of M2-T149.
+- acceptance:
+  - `PUT /shelf/{id}` accepts a new product with brews, as the ADR says; safe to repeat after a partial failure; the user id comes from the token; tests, including many brews, a concurrent brew write and the rebuild's result.
+
+### M2-T151 Dev: deploy the product change
+- status: todo
+- owner: infra-engineer
+- depends: M2-T150
+- implements: ADR 0054; CLAUDE.md invariants 6 and 9.
+- acceptance:
+  - Dev stage deployed and checked; not inside the no-deploy window between the merges of M2-T132 and M2-T134. Prod is not touched.
+
+### M2-T152 iOS: change the product of a bag with brews
+- status: todo
+- owner: ios-engineer
+- depends: M2-T148, M2-T151
+- implements: owner decision, 2026-12-04.
+- acceptance:
+  - "Wrong product?" works with brews. A confirmation says how many brews and ratings move to the new product.
+  - The store, outbox and pull handle the move, also offline; personal statistics follow. Stands alone in its batch (store and sync).
+  - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
+- status: todo
+- owner: ios-engineer
+- depends: M2-T131
+- implements: the owner's device check, 2026-12-04 (issue #310): the bag becomes primary but the view stays on the old page.
+- acceptance:
+  - After "Set as primary" the shelf slides to the first page, where the bag now stands first; with Reduce Motion it changes without a slide. VoiceOver focus follows or stays on a visible element.
+  - Tests. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T154 iOS: for espresso the water field says "In the cup"
+- status: todo
+- owner: ios-engineer
+- depends: M2-T127
+- implements: the owner's device check, 2026-12-04 (issue #310).
+- acceptance:
+  - For the espresso method only, the water field is labelled "In the cup" ("In der Tasse") wherever it is shown or entered: reference recipes, saved recipes, the brew form and a brew's details. VoiceOver says the same.
+  - Other methods keep "Water" ("Wasser"). Stored values, the contract and the export do not change.
+  - Strings en and de; tests; docs/04 if it names the field. Mac: the local check and the `ios` job.
+
+### M2-T155 iOS: the same smaller section titles on the other screens
+- status: todo
+- owner: ios-engineer
+- depends: M2-T121
+- implements: the owner's decision, 2026-12-04 (issue #310).
+- acceptance:
+  - Rating, photo viewer, brew form, recipe list, choose-a-bean and describe screens use the type hierarchy of the bag screen: section titles smaller than the screen's name, text in sections smaller again.
+  - Dynamic Type and the accessibility audits still pass; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T156 iOS: the shelf bag looks like the real package
+- status: todo
+- owner: ios-engineer
+- depends: M2-T129
+- implements: owner request, 2026-12-04.
+- acceptance:
+  - A bag with a photo (own label photo first, else the Open Food Facts picture) is drawn on the shelf so that it resembles the package: its main colours on the bag, and the front of the package (cut out and straightened) as its label where that works well.
+  - Only on the device, with what iOS includes (for example Vision and Core Image): no generative AI, no service, no SDK, nothing uploaded, no cost. Without a photo, or when the result would be poor, the bag looks as today.
+  - A first step shows the owner samples from real photos (colour only, colour and label) before the shelf changes.
+  - Contrast, VoiceOver and scrolling speed hold. Whether a changed Open Food Facts picture is covered by its licence (CC BY-SA) and the Sources page is added to the lawyer item (#37).
+  - Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+---
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
@@ -4320,3 +4460,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - It needs the place to exist first: identifying a place without typing, the location question and the cost are the same open points as above, and artfulness cannot ship before them. Until then, brew photos (M2-T42 and the gallery) stay personal and carry no score.
   - Who sees place averages (free or paid) is a product decision for the owner when the idea is planned; it affects the business model.
 - first step when it is planned: a design note (ADR) answering the points above, with the owner's decision on location and invariant 1, before any contract or code.
+
+### Share package photos with Open Food Facts (deferred by the owner, 2026-12-04)
+- Photos first, no typed text; an explicit tap per upload; sent through our server with an anonymous per-user id; only barcoded products; metadata stripped.
+- Before it: privacy policy and terms (#37), the CC BY-SA licence in them (irrevocable), where their servers are (invariant 6), an Open Food Facts account and API usage form (human), the secret stored in AWS.
