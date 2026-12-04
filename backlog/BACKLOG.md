@@ -4464,3 +4464,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### Share package photos with Open Food Facts (deferred by the owner, 2026-12-04)
 - Photos first, no typed text; an explicit tap per upload; sent through our server with an anonymous per-user id; only barcoded products; metadata stripped.
 - Before it: privacy policy and terms (#37), the CC BY-SA licence in them (irrevocable), where their servers are (invariant 6), an Open Food Facts account and API usage form (human), the secret stored in AWS.
+
+### Own coffee database (wanted by the owner, 2026-12-04; to be planned)
+- Design: `docs/design/own-coffee-database-proposal.md`. Needs first: the owner's decision on typed names by the operator (invariant 1) and the admin chain M4-T35 to T40.
+
+### Retailer listing and opt-in offers (direction: ADR 0059; not planned)
+- Plan in `docs/08-monetization-strategy.md`, "Retailers". Nothing is built before a chain or merchant shows interest, except a consent text that names retailers.
