@@ -2115,7 +2115,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, contract-keeper, branch `task/m2-t149-change-coffee-contract`): written, waits for review. ADR 0064; `openapi.yaml` 0.18.0 (the 409 of `PUT /shelf/{shelf_entry_id}` is gone, no field changes); two contract tests; docs/04, 05, 07 (D14) say decided, not built. The server moves no brew: a brew's product is its shelf entry's, so the change is one write. For M2-T150: drop the `brewCount` condition and `ShelfEntryBeanLockedError`, give-to-get through the caller's shelf (ADR 0064 point 3), `backend/README.md`. For M2-T152: ADR 0064 points 11 and 16 to 18 (same bag on every path, M2-T110's add-and-remove goes; confirmation counts; pending product).
 
 ### M2-T150 Backend: a bag's coffee can change although it has brews
-- status: in-progress
+- status: done (2026-12-04: reviewer approved; backend, infra and DynamoDB Local tests green; not deployed until M2-T151)
 - owner: backend-engineer
 - depends: M2-T149
 - implements: the ADR of M2-T149.
