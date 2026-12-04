@@ -2375,7 +2375,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-04):
   - Built with schema version 9 (`OwnBagText`); the input is `ios/Cupmark/BagName/BagNameField.swift`. Choices are in ADR 0058's addendum.
   - Mac (Xcode 27.2, iOS 27.2): the local check is green (25 steps; 1574 unit tests, 5 skipped; 112 UI tests of the lighter suite), the 7 UI tests that suite skips pass, and 29 layout, bag name and bag screen UI tests pass on an iPhone SE. Waits for the `ios` job.
-  - OPEN: `CLAUDE.md` is not changed yet. The agent that built the task may not edit it on a relayed instruction; the lead applies the invariant 1 wording with the owner's approval before the merge.
+  - `CLAUDE.md` invariant 1 names the third exception (wording approved by the owner, 2026-12-04).
   - Needs the `ios` CI job; line for issue #37 added by the lead.
 
 ### M2-T129 iOS: the package photo on the bag screen
