@@ -8,6 +8,16 @@ struct ShelfBeanChoice: Identifiable, Equatable, Sendable {
     let summary: ShelfBeanSummary
 }
 
+/// The bag an add mode was to put on the new coffee is gone (removed here, or on another device and pulled).
+private struct ReplacedBagGone: Error {}
+
+/// What moves to a new coffee with a bag (ADR 0064 point 16): the bag's brews on this device that are not removed,
+/// and how many of them are rated.
+struct CoffeeChangeMoves: Equatable, Sendable {
+    let brews: Int
+    let ratings: Int
+}
+
 /// The newest brew of a stored bag, for the "Information" group (M2-T130): when, and the recipe it used.
 struct BagLastBrew: Equatable, Sendable {
     /// The brew's local id.
@@ -34,9 +44,13 @@ struct BagLastBrew: Equatable, Sendable {
 ///   saved together and the sync engine, which shares the context, never sends half of it
 ///   (ADR 0025). The outbox sends it when the device is online.
 /// - While brews on the device reference the entry (`brewCount` > 0, brews removed on the
-///   device not counted), its bean cannot change (D14) and it cannot be removed (ADR 0012):
-///   `canChangeBean` and `canDelete` are false and `lockReason` says why. `save()` and
-///   `delete()` check again against the store, so a brew added meanwhile is respected.
+///   device not counted), it cannot be removed (ADR 0012): `canDelete` is false and
+///   `lockReason` says why. `delete()` checks again against the store, so a brew added
+///   meanwhile is respected. Its coffee can change with brews or without (ADR 0064, M2-T152):
+///   the brews and ratings move with the bag, and `coffeeChangeMoves` says how many.
+/// - "Scan or describe another coffee" puts the SAME bag on the new coffee (ADR 0064 point 11):
+///   the add modes with `replacing` set write the scanned, confirmed or described coffee to that
+///   stored bag instead of adding one, with the bag's own values in the draft.
 /// - The bag's own bean characteristics (`draft.attributeOverrides`, M2-T104, ADR 0052) stay
 ///   editable with brews or without (`canEditAttributes`): they never change the shared bean or
 ///   the brews, only what this bag shows. They are saved with the draft.
@@ -60,7 +74,7 @@ final class ShelfEntryEditorModel {
         case edit(UUID)
     }
 
-    /// Why the bean change and the removal are disabled.
+    /// Why the removal is disabled.
     enum Lock: Equatable, Sendable {
         /// Brews reference the entry (D14, ADR 0012).
         case hasBrews
@@ -69,13 +83,16 @@ final class ShelfEntryEditorModel {
     enum Failure: Equatable, Sendable {
         /// The entry is gone (removed here, or on another device and pulled).
         case notFound
-        /// Brews reference the entry now, so the bean change or the removal was refused.
+        /// Brews reference the entry now, so the removal was refused.
         case hasBrews
         /// The local store could not save; nothing was changed.
         case saveFailed
     }
 
     let mode: Mode
+    /// The stored bag an add mode puts on the new coffee instead of adding a bag (M2-T152): "Scan or describe
+    /// another coffee" from the bag screen. Nil for a plain add and for `.edit`.
+    let replacing: UUID?
     var draft: ShelfEntryDraft
     /// What is typed as the name of a bag being added that needs one (M2-T128); saved with the bag.
     var nameInput = ""
@@ -122,6 +139,7 @@ final class ShelfEntryEditorModel {
     init(
         mode: Mode,
         store: AccountStore,
+        replacing: UUID? = nil,
         now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current,
         addEntry: @escaping (AccountStore, StoredShelfEntry, StoredBean) throws -> Void = { store, entry, bean in
@@ -130,6 +148,11 @@ final class ShelfEntryEditorModel {
         }
     ) {
         self.mode = mode
+        if case .edit = mode {
+            self.replacing = nil
+        } else {
+            self.replacing = replacing
+        }
         self.store = store
         self.now = now
         self.calendar = calendar
@@ -181,7 +204,26 @@ final class ShelfEntryEditorModel {
         self.draft = draft
         savedDraft = draft
         savedBeanLocalID = beanLocalID
+        if let replacing = self.replacing {
+            takeReplacedBag(replacing)
+        }
         readShelfPlace()
+    }
+
+    /// The bag that an add mode puts on the new coffee (M2-T152): its dates, size, price, finished state and own
+    /// characteristics are the draft's start, so a Save keeps them, and its own name and maker are shown. A bag that
+    /// is gone cannot be changed: nothing is saved (`failure` is `notFound`), so no second bag appears instead.
+    private func takeReplacedBag(_ localID: UUID) {
+        guard let entry = try? store.shelfEntry(localID: localID), entry.syncState != .pendingDelete else {
+            failure = .notFound
+            return
+        }
+        let draft = ShelfEntryDraft(entry)
+        self.draft = draft
+        savedDraft = draft
+        ownName = entry.ownName
+        ownMaker = entry.ownMaker
+        brewCount = entry.liveBrewCount
     }
 
     /// The taste reference for this bag (M2-T92, ADR 0050): read from the attributes in use
@@ -272,14 +314,27 @@ final class ShelfEntryEditorModel {
         }
     }
 
-    /// Why the bean change and the removal are disabled, nil when they are not.
+    /// Why the removal is disabled, nil when it is not.
     var lockReason: Lock? {
         brewCount > 0 ? .hasBrews : nil
     }
 
-    /// Whether another bean can be chosen: only for a stored entry without brews (D14).
+    /// Whether another coffee can be chosen: for a stored entry, with brews or without (ADR 0064).
     var canChangeBean: Bool {
-        !isAdding && failure != .notFound && lockReason == nil
+        !isAdding && failure != .notFound && !didDelete
+    }
+
+    /// What moves to the new coffee with the bag (ADR 0064 point 16), read from the store now: the bag's brews on
+    /// this device that are not removed, and those of them that are rated. Nil without such brews, when no
+    /// confirmation is needed. Brews logged on another device and not pulled yet move too; this device cannot count
+    /// them.
+    func coffeeChangeMoves() -> CoffeeChangeMoves? {
+        guard case .edit(let entryID) = mode,
+              let entry = try? store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+            return nil
+        }
+        brewCount = entry.liveBrewCount
+        return CoffeeChangeMoves(brews: entry.liveBrewCount, ratings: entry.liveRatedBrewCount)
     }
 
     /// Whether the entry can be removed: only a stored entry without brews (ADR 0012).
@@ -317,6 +372,10 @@ final class ShelfEntryEditorModel {
     /// described, or a barcode not answered yet). Such a bag is named when it is added, and its
     /// name can then be changed but not removed. The maker is never required.
     var needsName: Bool {
+        // A bag put on another coffee is not asked for a name: it keeps its own, or shows the composed one (ADR 0064).
+        if replacing != nil {
+            return false
+        }
         if case .addConfirming = mode {
             // Until the screen says which product it confirms, nothing is asked.
             return confirmingProduct.map { product in product.catalogueName == nil } ?? false
@@ -332,7 +391,7 @@ final class ShelfEntryEditorModel {
     /// What the top of the bag screen shows: the bean under the bag's own name and maker, and
     /// while a bag that needs a name is added, what is typed.
     var titleSummary: ShelfBeanSummary {
-        if isAdding {
+        if isAdding, replacing == nil {
             return bean.named(needsName ? BagTextRules.value(from: nameInput) : nil)
         }
         return bean.named(ownName, maker: ownMaker)
@@ -442,7 +501,7 @@ final class ShelfEntryEditorModel {
         ((try? store.beans()) ?? []).map { bean in ShelfBeanChoice(id: bean.localID, summary: ShelfBeanSummary(bean)) }
     }
 
-    /// Picks another bean. Ignored while the bean cannot change.
+    /// Picks another coffee; saved with "Save". Ignored while the coffee cannot change.
     func chooseBean(_ choice: ShelfBeanChoice) {
         guard canChangeBean else {
             return
@@ -507,6 +566,9 @@ final class ShelfEntryEditorModel {
             savedBeanLocalID = beanLocalID
             didSave = true
             return localID
+        } catch is ReplacedBagGone {
+            failure = .notFound
+            return nil
         } catch {
             failure = .saveFailed
             return nil
@@ -546,14 +608,6 @@ final class ShelfEntryEditorModel {
             failure = .saveFailed
             return false
         }
-    }
-
-    /// Removes the bag that "Wrong coffee?" replaces (M2-T110), once the replacement is saved: the same
-    /// rule and the same single write as `delete()` (a bag with brews is refused, D14, ADR 0012). False when
-    /// nothing was removed, which leaves both bags on the shelf.
-    @discardableResult
-    static func removeReplacedBag(_ entryID: UUID, in store: AccountStore) -> Bool {
-        ShelfEntryEditorModel(mode: .edit(entryID), store: store).delete()
     }
 
     /// Reads the brew count and the flag again (a pull or the engine may have changed them).
@@ -670,8 +724,12 @@ final class ShelfEntryEditorModel {
         try add(try store.catalogueBean(apiBean))
     }
 
-    /// A new entry for `bean`, a bean of the store, saved with its queued create.
+    /// A new entry for `bean`, a bean of the store, saved with its queued create. With `replacing`, the stored bag
+    /// goes on `bean` instead, in the same one save (M2-T152).
     private func add(_ bean: StoredBean) throws -> UUID {
+        if let replacing {
+            return try replace(replacing, with: bean)
+        }
         guard let purchaseDate = draft.purchaseDate else {
             throw LocalStoreError.invalidDate
         }
@@ -685,42 +743,51 @@ final class ShelfEntryEditorModel {
         return entry.localID
     }
 
-    /// Nil, with `failure` set, when the entry is gone or the bean change is refused. A pending
-    /// scan (M2-T25) that the entry was the last live entry of is dropped with the move, as
-    /// `AccountStore.markDeleted` drops it with the removal, so a bean waiting for an answer
-    /// cannot stay in the outbox with nothing on the shelf. Runs inside `save()`'s write.
+    /// Nil, with `failure` set, when the entry is gone. Another coffee is written with brews or
+    /// without (ADR 0064): `AccountStore.stageCoffeeChange` moves the bag, drops a pending scan
+    /// (M2-T25) the entry was the last live entry of (as `markDeleted` does with the removal) and
+    /// queues the change; the brews stay as they are. Runs inside `save()`'s write.
     private func update(_ entryID: UUID) throws -> UUID? {
         guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
             failure = .notFound
             return nil
         }
         brewCount = entry.liveBrewCount
+        var chosen: StoredBean?
         if beanLocalID != entry.bean?.localID {
-            guard brewCount == 0 else {
-                failure = .hasBrews
-                return nil
-            }
-            guard let beanLocalID, let chosen = try store.bean(localID: beanLocalID) else {
+            guard let beanLocalID, let bean = try store.bean(localID: beanLocalID) else {
                 failure = .notFound
                 return nil
             }
-            var orphanedScan: StoredBean?
-            if let previous = entry.bean, try store.isOrphanedScan(previous, without: entry) {
-                orphanedScan = previous
-            }
-            entry.bean = chosen
-            // The own label photo shows the old package (M2-T129): it goes after the save, and the bag falls back to
-            // the new bean's catalogue picture or none.
-            store.stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
-            if let orphanedScan {
-                try store.dropPendingBean(orphanedScan)
-            }
+            chosen = bean
         }
+        try write(entry, coffee: chosen)
+        return entry.localID
+    }
+
+    /// Puts the stored bag `entryID` on `bean` with the draft's values, the one write of an add mode with
+    /// `replacing` (M2-T152). Runs inside `save()`'s write.
+    private func replace(_ entryID: UUID, with bean: StoredBean) throws -> UUID {
+        guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+            // Thrown, so the write puts back what it already changed (a catalogue bean it inserted).
+            throw ReplacedBagGone()
+        }
+        try write(entry, coffee: bean)
+        return entry.localID
+    }
+
+    /// The draft on `entry`, and the coffee when `coffee` is given, in one save with one queued operation.
+    private func write(_ entry: StoredShelfEntry, coffee: StoredBean?) throws {
         // The flag is written by `setFinished` only: the stored value stays whatever the draft held.
         draft.finished = entry.finished
         savedDraft.finished = entry.finished
-        draft.apply(to: entry)
-        try store.markUpdated(entry)
-        return entry.localID
+        if let coffee, coffee.localID != entry.bean?.localID {
+            try store.stageCoffeeChange(of: entry, to: coffee)
+            draft.apply(to: entry)
+            try store.save()
+        } else {
+            draft.apply(to: entry)
+            try store.markUpdated(entry)
+        }
     }
 }

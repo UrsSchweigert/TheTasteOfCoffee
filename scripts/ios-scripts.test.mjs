@@ -1330,7 +1330,10 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   assert.match(editor, /liveBrewCount/);
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
   // M2-T147: off but tappable, so the action itself guards and a tap says why.
-  assert.match(screen, /if model\.canChangeBean \{\s*isChoosingBean = true\s*\} else \{\s*explainingBeanChange = true/, 'the bean change is off while brews reference the entry (D14)');
+  // M2-T152 (ADR 0064): the coffee change works with brews, and asks first, naming what moves.
+  assert.match(screen, /if let moves = model\.coffeeChangeMoves\(\), moves\.brews > 0 \{\s*coffeeChange = moves\s*\} else \{\s*isChoosingBean = true/, 'with brews the coffee change asks first');
+  assert.doesNotMatch(screen, /explainingBeanChange/, 'the coffee change is no longer off with brews');
+  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the same bag goes on the new coffee');
   assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });

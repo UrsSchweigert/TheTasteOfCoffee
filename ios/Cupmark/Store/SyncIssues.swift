@@ -239,7 +239,7 @@ extension AccountStore {
         if actions.contains(where: { action in action.createsItem }) {
             return .pendingCreate
         }
-        if actions.contains(.update) {
+        if actions.contains(where: { action in action.isReplace }) {
             return .pendingUpdate
         }
         return .synced

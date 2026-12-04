@@ -7,10 +7,15 @@ import SwiftData
 
 extension StoredShelfEntry {
     /// The brews on this device that reference the entry, not counting brews removed on the
-    /// device (`pendingDelete`). While it is above 0 the bean cannot change (D14) and the
-    /// entry cannot be removed (ADR 0012).
+    /// device (`pendingDelete`). While it is above 0 the entry cannot be removed (ADR 0012); since
+    /// ADR 0064 the coffee can change, and these brews move with it.
     var liveBrewCount: Int {
         brews.filter { brew in brew.syncState != .pendingDelete }.count
+    }
+
+    /// The live brews that are rated: what moves to a new coffee as ratings (ADR 0064 point 16).
+    var liveRatedBrewCount: Int {
+        brews.filter { brew in brew.syncState != .pendingDelete && brew.rating != nil }.count
     }
 
     /// Whole days from the roast date to the day `date` falls on in `calendar`'s time zone
@@ -69,6 +74,67 @@ extension AccountStore {
             try markUpdated(entry)
         }
         return true
+    }
+
+    // MARK: - Another coffee for the same bag (M2-T152, ADR 0064)
+
+    /// Puts `entry` on `bean`, also while it has brews (ADR 0064): one local write of the bag and one queued update,
+    /// offline too. The brews do not change and queue nothing: a brew's coffee is its bag's, so its rating, photos
+    /// and notes follow, and the personal statistics with them. The bag keeps its dates, size, price, finished state,
+    /// order, own characteristics, own name and own maker; its own package photo goes after the save (M2-T129).
+    /// A pending scan the bag was the last live bag of is dropped with its operations. Returns false and writes
+    /// nothing when the bag already has that coffee or is removed on the device. On failure nothing is changed.
+    @discardableResult
+    func changeCoffee(of entry: StoredShelfEntry, to bean: StoredBean) throws -> Bool {
+        guard entry.syncState != .pendingDelete, entry.bean?.localID != bean.localID else {
+            return false
+        }
+        try write {
+            try stageCoffeeChange(of: entry, to: bean)
+            try save()
+        }
+        return true
+    }
+
+    /// The change of `changeCoffee` without the save, for a caller that saves it with other values of the bag in
+    /// one save (`ShelfEntryEditorModel`). Call it inside `write { }`. Does nothing for the same coffee.
+    func stageCoffeeChange(of entry: StoredShelfEntry, to bean: StoredBean) throws {
+        guard entry.bean?.localID != bean.localID else {
+            return
+        }
+        var orphanedScan: StoredBean?
+        if let previous = entry.bean, try isOrphanedScan(previous, without: entry) {
+            orphanedScan = previous
+        }
+        entry.bean = bean
+        // The own label photo shows the old package (M2-T129): it goes after the save, and the bag falls back to the
+        // new coffee's catalogue picture or none.
+        stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
+        if let orphanedScan {
+            try dropPendingBean(orphanedScan)
+        }
+        entry.syncState = entry.syncState.afterLocalEdit
+        try enqueueCoffeeChange(of: entry)
+    }
+
+    /// Queues the coffee change as `changeBean` (ADR 0064 point 9), so the engine sends it without taking the
+    /// server's coffee first. A create that is not sent yet carries the coffee anyway; an update that is not sent
+    /// yet becomes the change (it is sent with the values of then); a parked operation stops the queueing, as for
+    /// every edit (ADR 0025).
+    private func enqueueCoffeeChange(of entry: StoredShelfEntry) throws {
+        let operations = try outboxOperations(for: entry.localID)
+        if operations.contains(where: { operation in operation.parked }) {
+            return
+        }
+        let unsent = operations.filter { operation in !operation.sentWithoutAnswer }
+        if unsent.contains(where: { operation in operation.action == .create || operation.action == .changeBean }) {
+            return
+        }
+        if let update = unsent.first(where: { operation in operation.action == .update }) {
+            update.actionRaw = OutboxAction.changeBean.rawValue
+            return
+        }
+        try enqueue(.changeBean, .shelfEntry, localID: entry.localID)
     }
 
     /// The local copy of a catalogue bean the API returned (lookup, confirmation or pick-list

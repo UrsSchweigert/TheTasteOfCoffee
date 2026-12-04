@@ -7712,13 +7712,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Brews erfasst. Deshalb lässt sich der Kaffee nicht ändern und die Packung nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Um den Kaffee zu korrigieren, entferne diese Brews oder lege eine neue Packung an."
+            "value" : "Für diese Packung sind Brews erfasst, deshalb lässt sie sich nicht entfernen. Ihr Kaffee und ihre Merkmale lassen sich weiter ändern. Um sie zu entfernen, entferne zuerst diese Brews."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so its coffee cannot change and it cannot be removed. Its characteristics can still be changed. To correct the coffee, remove those brews or add a new bag."
+            "value" : "Brews are logged for this bag, so it cannot be removed. Its coffee and characteristics can still be changed. To remove it, remove those brews first."
           }
         }
       }
@@ -9332,13 +9332,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Brews erfasst, deshalb kann sich der Kaffee nicht ändern. Der vorige Kaffee ist zurück, die übrigen Änderungen wurden gespeichert."
+            "value" : "Der Server hat den Kaffeewechsel dieser Packung nicht angenommen. Der vorige Kaffee ist zurück, die übrigen Änderungen wurden gespeichert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so its coffee cannot change. The previous coffee is back, and the other changes were saved."
+            "value" : "The server did not accept the coffee change for this bag. The previous coffee is back, and the other changes were saved."
           }
         }
       }
@@ -13202,13 +13202,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet den Scanner. Diese Packung wird entfernt, sobald die neue gespeichert ist."
+            "value" : "Öffnet den Scanner. Diese Packung bekommt den Kaffee, den du dort speicherst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the scanner. This bag is removed once the new one is saved."
+            "value" : "Opens the scanner. This bag is put on the coffee you save there."
           }
         }
       }
@@ -13220,13 +13220,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Scanner bietet auch an, den Kaffee aus den Listen zu beschreiben. Verlässt du ihn ohne Speichern, bleibt diese Packung."
+            "value" : "Der Scanner bietet auch an, den Kaffee aus den Listen zu beschreiben. Die Packung behält ihre Brews, Daten und deine eigenen Angaben. Verlässt du ihn ohne Speichern, ändert sich nichts."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner also offers describing the coffee from the lists. If you leave without saving, this bag stays."
+            "value" : "The scanner also offers describing the coffee from the lists. The bag keeps its brews, dates and your own values. If you leave without saving, nothing changes."
           }
         }
       }
@@ -13515,6 +13515,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Read the CC BY-SA 3.0 licence"
+          }
+        }
+      }
+    },
+    "shelf.entry.change_coffee.confirm_title" : {
+      "comment" : "Title of the alert before a bag with brews is put on another coffee (ADR 0064).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews zu einem anderen Kaffee verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move the brews to another coffee?"
+          }
+        }
+      }
+    },
+    "shelf.entry.change_coffee.confirm_message %@ %@" : {
+      "comment" : "Message of the alert before a bag with brews is put on another coffee; the first %@ is the number of the bag's brews on this device, the second how many of them are rated. Worded so that one and many read the same (no plural form).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brews und Bewertungen dieser Packung zählen dann für den Kaffee, den du wählst. Brews: %1$@. Bewertungen: %2$@. Daten und deine eigenen Angaben bleiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bag's brews and ratings then count for the coffee you choose. Brews: %1$@. Ratings: %2$@. Dates and your own values stay."
+          }
+        }
+      }
+    },
+    "shelf.entry.change_coffee.confirm_continue" : {
+      "comment" : "Button of that alert: opens the choice of another coffee.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a Coffee"
           }
         }
       }

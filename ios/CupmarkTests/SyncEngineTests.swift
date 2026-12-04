@@ -516,8 +516,10 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
 
+    /// A server without ADR 0064 (or rolled back) answers 409; the app keeps the revert (ADR 0064 point 18).
     func testA409OnAShelfPutRevertsTheBeanAndSendsTheOtherValues() async throws {
         let harness = try makeHarness()
+        harness.server.backend.setLocksBeanWithBrews(true)
         let entry = try syncedShelfEntry(harness)
         let oldBean = try XCTUnwrap(entry.bean)
         harness.server.backend.seed(brew: id(950), try brewValues(shelfEntryID: id(902)))
@@ -526,9 +528,11 @@ final class SyncEngineTests: XCTestCase {
         try harness.store.addBean(otherBean, syncState: .synced)
         let newSize = try StoreFixtures.last(Vocabulary.BagSize.self)
 
-        entry.bean = otherBean
-        entry.bagSize = newSize
-        try harness.store.markUpdated(entry)
+        try harness.store.write {
+            try harness.store.stageCoffeeChange(of: entry, to: otherBean)
+            entry.bagSize = newSize
+            try harness.store.save()
+        }
 
         let result = await harness.engine.drain()
 

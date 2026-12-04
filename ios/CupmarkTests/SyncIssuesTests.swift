@@ -298,13 +298,14 @@ final class SyncIssuesTests: XCTestCase {
     func testARevertedBeanChangeIsAFlagThatRedoOrDiscardClears() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        // A brew on the server references the entry, so the bean change answers 409 (D14).
+        // A brew on the server references the entry, so a server without ADR 0064 answers the
+        // bean change with 409 (D14); the app keeps the revert for it (point 18).
+        harness.server.backend.setLocksBeanWithBrews(true)
         var brew = try StoreFixtures.brewInput()
         brew.shelfEntryId = id(902)
         harness.server.backend.seed(brew: id(903), brew)
         let other = try syncedBean(harness, 904)
-        entry.bean = other
-        try harness.store.markUpdated(entry)
+        try harness.store.changeCoffee(of: entry, to: other)
         await drainToIdle(harness)
         XCTAssertEqual(entry.bean?.serverID, id(901), "the server's bean is back")
         XCTAssertEqual(entry.syncIssue, .beanChangeReverted)

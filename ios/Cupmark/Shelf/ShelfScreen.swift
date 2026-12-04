@@ -109,8 +109,8 @@ struct ShelfScreen: View {
     let language: VocabularyLanguage
     @State private var model: ShelfModel
     @State private var isScanning = false
-    /// The bag that "Wrong coffee?" is replacing (M2-T110): removed when the scan flow saves the new
-    /// bag, kept when the user leaves the flow without saving.
+    /// The bag that "Scan or describe another coffee" puts on a new coffee (M2-T110, M2-T152): the scan flow's Save
+    /// changes this bag's coffee instead of adding a bag; leaving the flow without saving changes nothing.
     @State private var replacingBag: UUID?
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
     /// the announcement says so, and it clears itself once the effect is over.
@@ -407,7 +407,7 @@ struct ShelfScreen: View {
         .navigationDestination(for: ShelfEntryRoute.self) { route in
             // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
             BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
-                // Back to the shelf and into the scanner; the old bag stays until the new one is saved (M2-T110).
+                // Back to the shelf and into the scanner; the bag gets the coffee the flow saves (M2-T152).
                 if var path = rootPath?.wrappedValue, !path.isEmpty {
                     path.removeLast(path.count)
                     rootPath?.wrappedValue = path
@@ -439,14 +439,13 @@ struct ShelfScreen: View {
                     client: apiClient,
                     vocabulary: vocabulary,
                     language: language,
-                    shelf: ShelfAddContext(store: store, onSaved: { localID in
-                        // The bag this one replaces goes first, once the new one is written (M2-T110).
-                        if let old = replacingBag {
-                            ShelfEntryEditorModel.removeReplacedBag(old, in: store)
-                            replacingBag = nil
+                    shelf: ShelfAddContext(store: store, replacing: replacingBag, onSaved: { localID in
+                        if replacingBag == nil {
+                            // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
+                            addedBag = BagBurst.starting(for: localID)
                         }
-                        // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
-                        addedBag = BagBurst.starting(for: localID)
+                        // A bag put on another coffee is the same bag in the same place: no "Bag added" (M2-T152).
+                        replacingBag = nil
                         isScanning = false
                     })
                 )

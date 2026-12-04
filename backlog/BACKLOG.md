@@ -2132,7 +2132,7 @@ Planning notes (planned 2026-11-25):
   - Dev stage deployed and checked; not inside the no-deploy window between the merges of M2-T132 and M2-T134. Prod is not touched.
 
 ### M2-T152 iOS: change the product of a bag with brews
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T148, M2-T151
 - implements: owner decision, 2026-12-04.
@@ -2141,6 +2141,7 @@ Planning notes (planned 2026-11-25):
   - The store, outbox and pull handle the move, also offline; personal statistics follow. Stands alone in its batch (store and sync).
   - A second device with old data does not silently undo the change: before sending a shelf change that does not itself change the coffee, the app takes the server's `bean_id` (ADR 0064 point 9).
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, branch `task/m2-t152-wrong-coffee-app`): built. "Wrong coffee?" works with brews: an alert (Cancel, "Choose a Coffee") names the brews and ratings that move; the choice and Save, or the scan flow ("Scan or describe another coffee"), put the SAME bag on the new coffee (the M2-T110 add-and-remove is gone). One store write and one queued operation, marked as the new outbox action `change_bean` (a raw value of the existing `actionRaw`: no schema change, no migration); the brews queue nothing; statistics follow. A plain shelf `PUT` first reads `GET /shelf/{id}` and takes the server's coffee (point 9); the 409 revert stays. "Remove" stays off with brews, its reason no longer says the coffee cannot change. Unit tests (`CoffeeChangeSyncTests` and the shelf, failed-write, photo and sync tests) and the covering UI tests pass on the Mac (iPhone 18 Pro, iOS 27.2; small phone SE in en, the German pass opened a bag without brews so its alert was not shown). Taps with brews: bag, scroll, "Wrong coffee?", "Choose a Coffee", a coffee, Save (5). Waits for review, the lead's full local check, the `ios` job and the owner's look on the phone.
 
 ### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
 - status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)

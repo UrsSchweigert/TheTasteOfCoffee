@@ -1,6 +1,6 @@
 # 0064 A bag's coffee can be changed although it has brews
 
-- Status: accepted (server built: M2-T150; still open: M2-T151 dev deploy, M2-T152 app)
+- Status: accepted (server built: M2-T150; dev deploy: M2-T151; app: M2-T152)
 - Date: 2026-12-04
 - Decided by: owner for the change itself (2026-12-04: allow it with existing brews, even if that means recalculation); lead (ADR 0014) for everything else
 - Changes: the bean lock of D14 (docs/07, ADR 0012). The delete lock stays.
