@@ -40,7 +40,7 @@ final class BagScreenUITests: XCTestCase {
             guard delete.exists else {
                 return false
             }
-            if delete.isEnabled == !wanted {
+            if UITestKit.isOff(delete) == wanted {
                 return true
             }
             app.navigationBars.buttons.firstMatch.tap()
@@ -107,7 +107,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertEqual(change.frame.midY, bean.frame.midY, accuracy: 12, "it is next to the bean")
         XCTAssertGreaterThanOrEqual(change.frame.minX, bean.frame.maxX - 1)
         XCTAssertTrue(bean.label.contains("Cupmark Test Blend"), "the row names the bean: \(bean.label)")
-        XCTAssertFalse(change.isEnabled, "off with brews")
+        XCTAssertTrue(UITestKit.isOff(change), "off with brews")
         let reason = app.buttons["shelf-entry-bean-locked-reason"]
         XCTAssertTrue(reason.exists, "the reason is next to it")
         XCTAssertEqual(reason.frame.midY, change.frame.midY, accuracy: 12, "the icon is not alone in a row")
@@ -172,7 +172,7 @@ final class BagScreenUITests: XCTestCase {
             let own = element("shelf-entry-package-photo-own", in: app)
             let catalogue = element("shelf-entry-package-photo-catalogue", in: app)
             let attribution = element("shelf-entry-package-photo-attribution", in: app)
-            let hasBrews = !element("shelf-entry-delete", in: app).isEnabled
+            let hasBrews = UITestKit.isOff(element("shelf-entry-delete", in: app))
             // The catalogue picture comes through the stub API: wait for it on a bag of that bean.
             _ = own.waitForExistence(timeout: 3) || catalogue.waitForExistence(timeout: 3)
             if own.exists {
@@ -317,6 +317,7 @@ final class BagScreenUITests: XCTestCase {
 
         let remove = app.buttons["shelf-entry-delete"]
         XCTAssertEqual(remove.label, "Remove this bag")
+        XCTAssertFalse(UITestKit.isOff(remove), "a bag without brews can be removed")
         XCTAssertTrue(remove.isHittable, "the removal is a visible button on the screen, no gesture needed")
         XCTAssertGreaterThanOrEqual(remove.frame.height, 44 - 0.01)
         let change = app.buttons["shelf-entry-change-bean"]
@@ -366,15 +367,45 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertEqual(rows.count, before, "Cancel removed a bag")
     }
 
-    /// A bag with brews keeps the rule of M2-T104: the bean change and the removal are off, the reason is shown.
+    /// A bag with brews keeps the rule of M2-T104: the removal and the bean change are off. Greyed out, a tap on
+    /// either shows why instead of acting, VoiceOver reads the reason as the button's value, and the button row has
+    /// no info icon (M2-T147).
     @MainActor
-    func testABagWithBrewsKeepsBothActionsOffAndSaysWhy() throws {
+    func testATapOnAGreyedOutButtonOfABagWithBrewsSaysWhy() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
-        XCTAssertFalse(element("shelf-entry-delete", in: app).isEnabled, "the removal is refused")
-        XCTAssertFalse(element("shelf-entry-change-bean", in: app).isEnabled, "the bean change is refused")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-locked-reason", in: app), in: app, attempts: 6), "the removal's reason is explained")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-bean-locked-reason", in: app), in: app, attempts: 6), "and the bean change's")
+        XCTAssertFalse(element("shelf-entry-locked-reason", in: app).exists, "the icon at the row's end is gone")
+
+        let remove = app.buttons["shelf-entry-delete"]
+        XCTAssertEqual(remove.label, "Remove this bag")
+        XCTAssertTrue(UITestKit.isOff(remove), "the removal is off")
+        XCTAssertTrue((remove.value as? String ?? "").contains("Brews are logged"), "VoiceOver reads why: \(remove.value ?? "")")
+        remove.tap()
+        let reason = element("shelf-entry-delete-reason-text", in: app)
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the tap did not show the reason")
+        XCTAssertTrue(reason.label.contains("characteristics can still be changed"), "the lock reason: \(reason.label)")
+        XCTAssertFalse(app.staticTexts["Remove this bag from your shelf?"].exists, "it must not ask to remove")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "bag-screen-off-reason"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.buttons["shelf-entry-delete-reason-close"].tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "Close did not close it")
+        // The tap outside closes it as well.
+        remove.tap()
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the reason did not show again")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "a tap outside did not close it")
+
+        let change = app.buttons["shelf-entry-change-bean"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Different Bean is in reach")
+        XCTAssertTrue(UITestKit.isOff(change), "the bean change is off")
+        change.tap()
+        let why = element("shelf-entry-change-bean-reason-text", in: app)
+        XCTAssertTrue(why.waitForExistence(timeout: 10), "the tap did not show the reason")
+        XCTAssertFalse(app.buttons["shelf-entry-replace-bean"].exists, "the choice of another bean must not open")
+        app.buttons["shelf-entry-change-bean-reason-close"].tap()
+        XCTAssertTrue(why.waitForNonExistence(timeout: 10), "Close did not close it")
     }
 
     /// "Choose a different bean" on a bag without brews offers scanning or describing another bean, and leaves the

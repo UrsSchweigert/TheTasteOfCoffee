@@ -2414,37 +2414,73 @@
       }
     },
     "brew.water" : {
-      "comment" : "Label of the water stepper, in grams; for espresso it is the yield in the cup.",
+      "comment" : "Label of the water stepper, in grams; espresso shows brew.water.cup instead.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wasser oder Ausbeute"
+            "value" : "Wasser"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Water or Yield"
+            "value" : "Water"
           }
         }
       }
     },
     "brew.water.clear" : {
-      "comment" : "Accessibility label of the button that clears the water or yield.",
+      "comment" : "Accessibility label of the button that clears the water.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wasser oder Ausbeute entfernen"
+            "value" : "Wasser entfernen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clear Water or Yield"
+            "value" : "Clear Water"
+          }
+        }
+      }
+    },
+    "brew.water.cup" : {
+      "comment" : "The water field of an espresso brew: the weight of what is in the cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Tasse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the cup"
+          }
+        }
+      }
+    },
+    "brew.water.cup.clear" : {
+      "comment" : "Clears the espresso field \"In the cup\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„In der Tasse“ entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear “In the cup”"
           }
         }
       }
@@ -3147,6 +3183,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take a Photo"
+          }
+        }
+      }
+    },
+    "button.off.value %@" : {
+      "comment" : "VoiceOver value of a greyed-out button: that it is off, then the reason (%@).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verfügbar. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available. %@"
           }
         }
       }
@@ -8623,6 +8677,24 @@
         }
       }
     },
+    "starting_point.field.cup" : {
+      "comment" : "The water of an espresso reference recipe: the weight of what is in the cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Tasse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the cup"
+          }
+        }
+      }
+    },
     "starting_point.footer" : {
       "comment" : "Footer of a reference recipe: what it is, and what copying does.",
       "extractionState" : "manual",
@@ -10689,24 +10761,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Off"
-          }
-        }
-      }
-    },
-    "shelf.entry.actions.info_subject" : {
-      "comment" : "What the info icon beside the action buttons of a bag explains.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktionen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bag Actions"
           }
         }
       }

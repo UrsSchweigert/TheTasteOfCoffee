@@ -192,6 +192,11 @@ final class BrewFormModel {
 
     // MARK: - Method rules, grinder and grind setting (M2-T26)
 
+    /// The water field is named "In the cup" for this method (espresso, M2-T154), "Water" otherwise.
+    var isWaterInTheCup: Bool {
+        draft.method?.measuresInTheCup == true
+    }
+
     /// Whether the form shows `field`: the method allows it (`BrewDraft.allows(_:)`).
     func shows(_ field: Vocabulary.BrewField) -> Bool {
         draft.allows(field)

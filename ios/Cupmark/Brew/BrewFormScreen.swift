@@ -212,7 +212,9 @@ struct BrewFormScreen: View {
                 stepperRow(.dose, title: L10n.brewDose, clearLabel: L10n.brewDoseClear, identifier: "brew-dose")
             }
             if model.shows(.waterG) {
-                stepperRow(.water, title: L10n.brewWater, clearLabel: L10n.brewWaterClear, identifier: "brew-water")
+                // Espresso weighs what is in the cup (M2-T154).
+                let isCup = model.isWaterInTheCup
+                stepperRow(.water, title: isCup ? L10n.brewWaterCup : L10n.brewWater, clearLabel: isCup ? L10n.brewWaterCupClear : L10n.brewWaterClear, identifier: "brew-water")
             }
             if model.shows(.doseDg) && model.shows(.waterG) {
                 ratioRow

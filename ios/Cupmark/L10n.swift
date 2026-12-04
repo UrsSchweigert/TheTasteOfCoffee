@@ -181,6 +181,9 @@ enum L10n {
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }
+    /// What VoiceOver reads as the value of a greyed-out button (M2-T147): that it is off, and why. A `Text`
+    /// inside a `Text`, so the reason keeps its own catalogue key.
+    static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var shelfEntryNotFound: LocalizedStringKey { "shelf.entry.not_found" }
     static var shelfEntrySaveFailed: LocalizedStringKey { "shelf.entry.save_failed" }
     static var shelfEntryOfflineNote: LocalizedStringKey { "shelf.entry.offline_note" }
@@ -235,6 +238,8 @@ enum L10n {
     static var brewDoseClear: LocalizedStringKey { "brew.dose.clear" }
     static var brewWater: LocalizedStringKey { "brew.water" }
     static var brewWaterClear: LocalizedStringKey { "brew.water.clear" }
+    static var brewWaterCup: LocalizedStringKey { "brew.water.cup" }
+    static var brewWaterCupClear: LocalizedStringKey { "brew.water.cup.clear" }
     static var brewRatio: LocalizedStringKey { "brew.ratio" }
     static var brewRatioAccessibility: LocalizedStringKey { "brew.ratio.accessibility" }
     static var brewRatioMissing: LocalizedStringKey { "brew.ratio.missing" }
@@ -596,6 +601,7 @@ enum L10n {
     static var startingPointInferredFooter: LocalizedStringKey { "starting_point.inferred.footer" }
     static func startingPointFieldDose(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.dose", bundle: bundle) }
     static func startingPointFieldWater(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.water", bundle: bundle) }
+    static func startingPointFieldCup(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.cup", bundle: bundle) }
     static func startingPointFieldRatio(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.ratio", bundle: bundle) }
     static func startingPointFieldTemperature(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.temperature", bundle: bundle) }
     static func startingPointFieldTime(bundle: Bundle = .main) -> String { String(localized: "starting_point.field.time", bundle: bundle) }
@@ -830,7 +836,6 @@ enum L10n {
     static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
-    static var shelfEntryActionsSubject: LocalizedStringKey { "shelf.entry.actions.info_subject" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
