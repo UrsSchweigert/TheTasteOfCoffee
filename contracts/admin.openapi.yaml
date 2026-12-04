@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.1.0
+  version: 0.3.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -14,12 +14,15 @@ info:
     confirmation_id; POST <route> with the same body fields and that
     confirmation_id applies it. The confirmation_id is single use, valid for
     10 minutes and bound to the operator, the action and the body (a replayed,
-    expired or mismatched one is 409). No request or response carries free
-    text except one field: the feedback message, response-only on GET
-    /admin/feedback, marked x-free-text: feedback. Every other string is an id
-    from contracts/audit/v1/audit.json (or an API enum of contracts/openapi.yaml),
-    a server-generated id with an anchored pattern, or a timestamp. Rules for
-    this file are in contracts/README.md, "The admin API".
+    expired or mismatched one is 409). No request carries free text. Responses
+    carry it in two documented kinds only: the feedback message, on GET
+    /admin/feedback, marked x-free-text: feedback; and catalogue text marked
+    x-free-text-from (the brand from Open Food Facts on GET /admin/brands, a
+    roaster's name and city from CoffeeDB on GET /admin/brands and GET
+    /admin/roasters; ADR 0053 points 3 and 6). Every other string is an id
+    from contracts/audit/v2/audit.json (or an API enum of contracts/openapi.yaml),
+    a server-generated id or other value with an anchored pattern, or a
+    timestamp. Rules for this file are in contracts/README.md, "The admin API".
 
 security:
   - bearerAuth: []
@@ -98,7 +101,7 @@ paths:
       operationId: adminListFeedback
       summary: Feedback, newest first. The only route that returns a message.
       description: >-
-        The one response in this API that holds typed text. The page renders it
+        The one response in this API that holds typed feedback. The page renders it
         as text content, never as markup. The sender's id is not returned.
       parameters:
         - $ref: '#/components/parameters/Cursor'
@@ -257,6 +260,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ModeratedBeanPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/brands:
+    get:
+      operationId: adminListBrands
+      summary: The brand register, with each brand's roaster link and open proposals (ADR 0053 point 6).
+      description: >-
+        One entry per distinct normalised Open Food Facts brand of the
+        catalogue. brand and the roaster names and cities are untrusted text:
+        the page renders them as text content, never as markup. CoffeeDB data
+        carries the credit "Data by coffeeDB", linked to coffeedb_url.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of brands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBrandPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/roasters:
+    get:
+      operationId: adminListRoasters
+      summary: The imported roasters, optionally of one country (the pick list for a link).
+      description: >-
+        The filter is the import's server-generated country_id, never a country
+        code; GET /admin/roaster_countries lists the ids that have roasters.
+        There is no search by name.
+      parameters:
+        - $ref: '#/components/parameters/CountryFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of roasters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRoasterPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/roaster_countries:
+    get:
+      operationId: adminListRoasterCountries
+      summary: The countries that have imported roasters, each with its roaster count (the country filter).
+      description: >-
+        One entry per country that has at least one imported roaster. country_id
+        is the filter of GET /admin/roasters; country_code is only for the
+        page's localised region name and is never sent back. A roaster without a
+        country is in no entry and is listed by the unfiltered GET
+        /admin/roasters only.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of roaster countries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRoasterCountryPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -427,6 +515,10 @@ paths:
     post:
       operationId: adminDecideProposal
       summary: Confirm or reject a rules proposal, confirmed by a dry run.
+      description: >-
+        A suggest_roaster_link proposal is only rejected here: confirm: true for
+        one is 400 and changes nothing. It is applied only by POST
+        /admin/brands/{brand_id}/roaster_link, the one way to link a brand.
       requestBody:
         required: true
         content:
@@ -457,6 +549,9 @@ paths:
     post:
       operationId: adminDecideProposalDryRun
       summary: Dry run of a proposal decision; changes nothing.
+      description: >-
+        confirm: true for a suggest_roaster_link proposal is 400 and returns no
+        confirmation_id, as on the write.
       requestBody:
         required: true
         content:
@@ -488,7 +583,11 @@ paths:
       description: >-
         The original record is never changed. The override is a new record
         (actor operator, process operator_write, decision override) that points
-        at the original in overrides.
+        at the original in overrides. A record with decision_id
+        suggest_roaster_link, link_roaster or unlink_roaster cannot be
+        overridden (400): a brand link changes only by POST
+        /admin/brands/{brand_id}/roaster_link, and its proposal is rejected by
+        POST /admin/proposal_decisions.
       requestBody:
         required: true
         content:
@@ -519,12 +618,93 @@ paths:
     post:
       operationId: adminOverrideDecisionDryRun
       summary: Dry run of an override; changes nothing.
+      description: >-
+        A record with decision_id suggest_roaster_link, link_roaster or
+        unlink_roaster is 400, as on the write.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/Override'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/brands/{brand_id}/roaster_link:
+    post:
+      operationId: adminSetBrandRoasterLink
+      summary: Link a brand to a roaster, or remove its link, confirmed by a dry run.
+      description: >-
+        The body holds exactly one of roaster_id and unlink: true; anything
+        else (both, neither, unlink: false) is 400. The confirmation_id is also
+        bound to the brand_id of the path: one from another brand's dry run is
+        409. An unknown brand or roaster is 404. The audit record has actor
+        operator, process operator_write, subject kind brand and decision
+        link_roaster or unlink_roaster; the server chooses its reason_id: that
+        of the open proposal for the linked roaster (the record then names the
+        proposal in overrides), otherwise owner_decision. This is the only way
+        to link or unlink a brand, so it is also how a suggest_roaster_link
+        proposal is applied: send the proposal's roaster_id. The brand's other
+        proposals stay open. Rejecting a proposal is POST
+        /admin/proposal_decisions.
+      parameters:
+        - $ref: '#/components/parameters/BrandIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandRoasterLinkChangeConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/brands/{brand_id}/roaster_link/dry_run:
+    post:
+      operationId: adminSetBrandRoasterLinkDryRun
+      summary: Dry run of a brand link or unlink; changes nothing.
+      description: >-
+        Same body rules as the write. The effect is the number of beans of the
+        brand that would change, with the roaster before and after.
+      parameters:
+        - $ref: '#/components/parameters/BrandIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandRoasterLinkChange'
       responses:
         '200':
           description: The effect and the confirmation_id.
@@ -571,6 +751,18 @@ components:
       description: Throttled.
 
   parameters:
+    BrandIdPath:
+      name: brand_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    CountryFilter:
+      name: country_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Id'
     LookupIdPath:
       name: lookup_id
       in: path
@@ -640,7 +832,7 @@ components:
 
   schemas:
     Id:
-      description: Server-generated ULID (Crockford base32, upper case), for a bean id, an audit id or a run id.
+      description: Server-generated ULID (Crockford base32, upper case), for a bean, audit, run, brand, roaster or roaster country id.
       type: string
       pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
 
@@ -670,7 +862,8 @@ components:
     SubjectId:
       description: >-
         What a record is about, by its kind: an opaque account id (user), a
-        ULID (bean, run), a placement id (placement) or a setting id (setting).
+        ULID (bean, run, brand, roaster), a placement id (placement) or a
+        setting id (setting).
         Never a brew id.
       type: string
       pattern: '^([0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{2,39})$'
@@ -719,7 +912,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v1/audit.json settings, and the server answers
+        its own bounds in audit/v2/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -764,7 +957,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v1/audit.json actors.
+      description: Closed list audit/v2/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -775,7 +968,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v1/audit.json processes.
+      description: Closed list audit/v2/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -787,9 +980,11 @@ components:
         - subscription_notification
         - bean_rules_validation
         - operator_write
+        - coffeedb_import
+        - brand_roaster_matching
 
     SubjectKind:
-      description: Closed list audit/v1/audit.json subject_kinds.
+      description: Closed list audit/v2/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -798,9 +993,11 @@ components:
         - placement
         - run
         - setting
+        - brand
+        - roaster
 
     Mode:
-      description: Closed list audit/v1/audit.json modes.
+      description: Closed list audit/v2/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -808,7 +1005,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v1/audit.json decisions.
+      description: Closed list audit/v2/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -834,9 +1031,12 @@ components:
         - reject_proposal
         - threshold_changed
         - placement_changed
+        - suggest_roaster_link
+        - link_roaster
+        - unlink_roaster
 
     Reason:
-      description: Closed list audit/v1/audit.json reasons.
+      description: Closed list audit/v2/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -862,9 +1062,11 @@ components:
         - data_error
         - owner_decision
         - restored
+        - exact_name_match
+        - suffix_name_match
 
     BeanState:
-      description: Closed list audit/v1/audit.json bean_states.
+      description: Closed list audit/v2/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -873,7 +1075,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v1/audit.json placement_kinds.
+      description: Closed list audit/v2/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -881,7 +1083,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v1/audit.json feedback_topics.
+      description: Closed list audit/v2/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -891,7 +1093,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v1/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v2/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -903,7 +1105,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v1/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v2/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -1260,6 +1462,12 @@ components:
           $ref: '#/components/schemas/ThresholdValue'
         to_value:
           $ref: '#/components/schemas/ThresholdValue'
+        from_roaster_id:
+          description: The brand's linked roaster before a link change; absent if none.
+          $ref: '#/components/schemas/Id'
+        to_roaster_id:
+          description: The linked roaster after the change; absent after an unlink.
+          $ref: '#/components/schemas/Id'
 
     DryRun:
       description: The answer of every dry-run route.
@@ -1361,7 +1569,9 @@ components:
         proposal_id:
           $ref: '#/components/schemas/Id'
         confirm:
-          description: true confirms the proposal and applies it, false rejects it.
+          description: >-
+            true confirms the proposal and applies it, false rejects it. A
+            suggest_roaster_link proposal takes false only.
           type: boolean
         reason_id:
           $ref: '#/components/schemas/Reason'
@@ -1374,7 +1584,9 @@ components:
         proposal_id:
           $ref: '#/components/schemas/Id'
         confirm:
-          description: true confirms the proposal and applies it, false rejects it.
+          description: >-
+            true confirms the proposal and applies it, false rejects it. A
+            suggest_roaster_link proposal takes false only.
           type: boolean
         reason_id:
           $ref: '#/components/schemas/Reason'
@@ -1402,3 +1614,201 @@ components:
           $ref: '#/components/schemas/Reason'
         confirmation_id:
           $ref: '#/components/schemas/ConfirmationId'
+
+    CountryCode:
+      description: >-
+        ISO 3166-1 alpha-2 code of a roaster's country, lower case, for the
+        page's localised region name only (ADR 0053 point 3). Response only:
+        requests name a roaster country by its country_id.
+      type: string
+      pattern: '^[a-z]{2}$'
+
+    CoffeeDbRoasterUrl:
+      description: >-
+        The CoffeeDB page of a roaster, built by the server; the target of the
+        credit "Data by coffeeDB". Only the roaster form of CoffeeDbUrl of
+        contracts/openapi.yaml.
+      type: string
+      pattern: '^https://coffeedb\.pro/roasters/[a-z0-9-]{1,120}$'
+
+    AdminRoaster:
+      description: >-
+        A roaster of the CoffeeDB import. name and city are untrusted text,
+        shown as plain text only and never logged. roaster_id and country_id
+        are our own server-generated ids; no CoffeeDB id is part of the API.
+        country_id and country_code come together.
+      type: object
+      additionalProperties: false
+      required: [roaster_id, name, coffeedb_url]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The roaster's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 120
+          readOnly: true
+          x-free-text-from: coffeedb
+        city:
+          description: The roaster's city as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        country_id:
+          $ref: '#/components/schemas/Id'
+        country_code:
+          $ref: '#/components/schemas/CountryCode'
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbRoasterUrl'
+      dependentRequired:
+        country_id: [country_code]
+        country_code: [country_id]
+
+    AdminRoasterPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminRoaster'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminRoasterCountry:
+      description: One country that has imported roasters. Ids, a code and a count; no name.
+      type: object
+      additionalProperties: false
+      required: [country_id, country_code, roaster_count]
+      properties:
+        country_id:
+          $ref: '#/components/schemas/Id'
+        country_code:
+          $ref: '#/components/schemas/CountryCode'
+        roaster_count:
+          description: The number of imported roasters of this country.
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+
+    AdminRoasterCountryPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminRoasterCountry'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    BrandLink:
+      description: >-
+        The confirmed link of a brand. roaster is absent when the id resolves
+        to no imported roaster (for example after a purge).
+      type: object
+      additionalProperties: false
+      required: [roaster_id]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        roaster:
+          $ref: '#/components/schemas/AdminRoaster'
+
+    BrandProposal:
+      description: >-
+        One open suggest_roaster_link record of the brand. proposal_id is its
+        audit_id, as POST /admin/proposal_decisions takes it.
+      type: object
+      additionalProperties: false
+      required: [proposal_id, roaster_id, reason_id]
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        roaster:
+          $ref: '#/components/schemas/AdminRoaster'
+
+    AdminBrand:
+      description: One entry of the brand register.
+      type: object
+      additionalProperties: false
+      required: [brand_id, brand, bean_count, proposals]
+      properties:
+        brand_id:
+          $ref: '#/components/schemas/Id'
+        brand:
+          description: >-
+            The normalised Open Food Facts brand (NFC, case and diacritics
+            folded, white space collapsed). Untrusted text; folding can
+            lengthen it beyond the bean's own brand.
+          type: string
+          minLength: 1
+          maxLength: 200
+          readOnly: true
+          x-free-text-from: open_food_facts
+        bean_count:
+          description: The number of catalogue beans with this brand.
+          $ref: '#/components/schemas/Counter'
+        link:
+          $ref: '#/components/schemas/BrandLink'
+        proposals:
+          description: Open proposals; empty if none. More than one if several roasters match the name.
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/BrandProposal'
+
+    AdminBrandPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminBrand'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    BrandRoasterLinkChange:
+      description: >-
+        Exactly one of roaster_id and unlink: true. The schema refuses both;
+        the server answers 400 for neither and for unlink: false.
+      type: object
+      additionalProperties: false
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        unlink:
+          description: Only true is accepted.
+          type: boolean
+      not:
+        required: [roaster_id, unlink]
+
+    BrandRoasterLinkChangeConfirmed:
+      description: As BrandRoasterLinkChange, with the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [confirmation_id]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        unlink:
+          description: Only true is accepted.
+          type: boolean
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+      not:
+        required: [roaster_id, unlink]
