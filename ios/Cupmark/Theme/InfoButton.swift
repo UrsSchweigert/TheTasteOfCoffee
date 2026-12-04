@@ -69,7 +69,9 @@ private struct OffReason: ViewModifier {
 
     func body(content: Content) -> some View {
         content.popover(isPresented: $isShowing) {
-            InfoOverlay(text: text, identifier: identifier) {
+            // The popover takes its height from its ideal width. On the smallest phone it is only 280 points
+            // wide, so a wider ideal would leave the end of the reason out of sight.
+            InfoOverlay(text: text, identifier: identifier, idealWidth: InfoOverlay.minimumWidth) {
                 isShowing = false
             }
             .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
@@ -79,8 +81,11 @@ private struct OffReason: ViewModifier {
 
 /// The text of an `InfoButton` in its overlay, with a Close button.
 private struct InfoOverlay: View {
+    static let minimumWidth: CGFloat = 280
+
     let text: LocalizedStringKey
     let identifier: String
+    var idealWidth: CGFloat = 340
     let close: () -> Void
 
     var body: some View {
@@ -107,7 +112,7 @@ private struct InfoOverlay: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
-        .frame(minWidth: 280, idealWidth: 340, maxWidth: 400)
+        .frame(minWidth: Self.minimumWidth, idealWidth: idealWidth, maxWidth: 400)
         .presentationBackground(Theme.surface)
         .accessibilityAddTraits(.isModal)
     }

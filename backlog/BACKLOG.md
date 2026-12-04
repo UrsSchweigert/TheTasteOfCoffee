@@ -2074,13 +2074,14 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T147 iOS: why a button is off shows when it is tapped
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T130
 - implements: the owner's device check, 2026-12-04 (issue #310).
 - acceptance:
   - The info icon at the end of the bag screen's button row is removed. A tap on a greyed-out button shows the reason; VoiceOver reads the reason on the button.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04): the info icon at the end of the button row is gone. "Remove" and "Different Bean" stay greyed out while the bag has brews but take the tap, which shows the same reason as before in a popover; their VoiceOver value is "Not available." and the reason (they are no longer announced as dimmed). "Different Bean" keeps its own info icon (the task names only the row's); M2-T148 reworks that line. Move up, Move down and Save are unchanged. No tap count of a flow changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T148 iOS: say product, not bean; tidy the Information section
 - status: todo
@@ -2130,16 +2131,17 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T131
 - implements: the owner's device check, 2026-12-04 (issue #310): the bag becomes primary but the view stays on the old page.
 - acceptance:
   - After "Set as primary" the shelf slides to the first page, where the bag now stands first; with Reduce Motion it changes without a slide. VoiceOver focus follows or stays on a visible element.
   - Tests. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04): after "Set as primary" (menu or VoiceOver action) the shelf goes to the first page; from a later page it slides there (Reduce Motion: at once) and the tiles' own reorder animation is left out; VoiceOver focus is moved to the bag (not checked with VoiceOver; Reduce Motion not tried on a screen, only in unit tests). A simulator recording shows the slide; for about 0.1 s before it the old page already shows the new order. No tap count changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T154 iOS: for espresso the water field says "In the cup"
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T127
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2147,6 +2149,7 @@ Planning notes (planned 2026-11-25):
   - For the espresso method only, the water field is labelled "In the cup" ("In der Tasse") wherever it is shown or entered: reference recipes, saved recipes, the brew form and a brew's details. VoiceOver says the same.
   - Other methods keep "Water" ("Wasser"). Stored values, the contract and the export do not change.
   - Strings en and de; tests; docs/04 if it names the field. Mac: the local check and the `ios` job.
+- note (2026-12-04): for espresso the brew form and the reference recipe screen say "In the cup" / "In der Tasse". Saved recipes, brew details and the photo viewer show no water amount (dose and ratio only), so nothing changed there. The brew form said "Water or Yield" for every method; the others now say "Water" / "Wasser". Not changed: the headers "Dose and Water" and "Water" and the ratio's "Set dose and water" and "Grams of water per gram of coffee". Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T155 iOS: the same smaller section titles on the other screens
 - status: todo

@@ -371,6 +371,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(reason.waitForExistence(timeout: 10), "\(language): the reason did not show")
                 XCTAssertGreaterThanOrEqual(reason.frame.minX, window.minX, "\(language): the reason is off the screen")
                 XCTAssertLessThanOrEqual(reason.frame.maxX, window.maxX, "\(language): the reason runs off the screen")
+                // The whole reason is on screen, without scrolling: it ends inside its own scroll view.
+                let frame = app.scrollViews.containing(.staticText, identifier: "shelf-entry-delete-reason-text").allElementsBoundByIndex.last?.frame ?? .zero
+                XCTAssertLessThanOrEqual(reason.frame.maxY, frame.maxY + 1, "\(language): the end of the reason is cut off: \(reason.frame) in \(frame)")
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "bag-screen-off-reason-small-\(language)"
                 shot.lifetime = .keepAlways
