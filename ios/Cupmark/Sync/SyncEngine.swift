@@ -360,8 +360,8 @@ final class SyncEngine {
         case (.shelfEntry, .update):
             // An edit that does not change the coffee sends the server's coffee (ADR 0064 point 9).
             switch try await takeServerBean(sequence, localID) {
-            case .proceed(let counted):
-                return try await replaceShelfEntry(sequence, localID, countsAttempt: !counted)
+            case .proceed(let counted, let serverBeanID):
+                return try await replaceShelfEntry(sequence, localID, countsAttempt: !counted, beanID: serverBeanID)
             case .finished(let outcome):
                 return outcome
             }
@@ -870,12 +870,19 @@ final class SyncEngine {
         return .next
     }
 
-    /// `PUT /shelf/{id}` of a plain update or of a change of coffee.
-    private func replaceShelfEntry(_ sequence: Int, _ localID: UUID, countsAttempt: Bool = true) async throws -> Outcome {
+    /// `PUT /shelf/{id}` of a plain update or of a change of coffee. `beanID`, when given, is sent instead of the
+    /// bag's own coffee: the server's, which this device could not read (see `takeServerBean`).
+    private func replaceShelfEntry(_ sequence: Int, _ localID: UUID, countsAttempt: Bool = true, beanID: String? = nil) async throws -> Outcome {
         try await replace(
             sequence, localID, resource: .shelfEntry, countsAttempt: countsAttempt,
             find: store.shelfEntry(localID:),
-            body: { (entry: StoredShelfEntry) in try entry.apiInput() },
+            body: { (entry: StoredShelfEntry) in
+                var input = try entry.apiInput()
+                if let beanID {
+                    input.beanId = beanID
+                }
+                return input
+            },
             put: { id, body in try await self.client.replaceShelfEntry(id, with: body) },
             get: { id in _ = try await self.client.getShelfEntry(id) },
             accept: { (entry: StoredShelfEntry, server: API.ShelfEntry) in entry.apply(server.values) }
@@ -883,10 +890,23 @@ final class SyncEngine {
     }
 
     private enum BeanCheck {
-        /// Send the `PUT` now; `counted` when the read already counted the attempt.
-        case proceed(counted: Bool)
+        /// Send the `PUT` now; `counted` when the read already counted the attempt. `serverBeanID` is the server's
+        /// coffee to send although the bag here could not be put on it (it could not be read); nil sends the bag's.
+        case proceed(counted: Bool, serverBeanID: String? = nil)
         /// The operation ended (dropped, removed, parked) or must wait.
         case finished(Outcome)
+    }
+
+    /// Whether a change of coffee of the bag is queued now: the operation being sent was turned into one while a read
+    /// was on its way (`AccountStore.stageCoffeeChange` turns an unsent `update` into `changeBean`), or another one
+    /// waits. Then the coffee on the device is the newer word and must not be replaced by the server's.
+    private func coffeeChangeQueued(_ sequence: Int, _ localID: UUID) throws -> Bool {
+        if try store.outboxOperation(sequence: sequence)?.action == .changeBean {
+            return true
+        }
+        return try store.outboxOperations(for: localID).contains { operation in
+            !operation.parked && operation.action == .changeBean
+        }
     }
 
     /// Before a shelf `PUT` that does not itself change the coffee (ADR 0064 point 9, M2-T152): `GET
@@ -897,16 +917,20 @@ final class SyncEngine {
     /// coffee. The bag's own package photo goes, as with a pull of that change (M2-T129). Nothing is flagged: the
     /// person made the change on the other device.
     /// - The item is gone here, removed, or not on the server yet: nothing to read; `replace` handles it.
-    /// - A change of coffee of this bag is still queued (`changeBean`, also one queued behind this update while it was
-    ///   on its way): the coffee on the device is the newer one, so nothing is read.
-    /// - 404: the bag is gone on the server, so it is removed here (as for a 404 on the `PUT`).
+    /// - A change of coffee of this bag is queued (`changeBean`), before the read or made while a read was on its way
+    ///   (checked again after every answer): the coffee on the device is the newer one; the bag is not touched and
+    ///   the `PUT` sends it.
+    /// - 404 on the bag: it is gone on the server, so it is removed here (as for a 404 on the `PUT`).
+    /// - The server's coffee cannot be read (`GET /beans` 404, an answer this build cannot decode, an id that is not a
+    ///   contract id): the bag here stays as it is, as the pull leaves it (`Puller`), and the `PUT` sends the server's
+    ///   `bean_id`, so the edit goes out without putting the old coffee back.
     /// - A failed read wrote nothing on the server: it backs off like a send.
     private func takeServerBean(_ sequence: Int, _ localID: UUID) async throws -> BeanCheck {
         guard let entry = try store.shelfEntry(localID: localID), entry.syncState != .pendingDelete,
               let serverID = entry.serverID, let id = ResourceID(serverID) else {
             return .proceed(counted: false)
         }
-        if try store.outboxOperations(for: localID).contains(where: { operation in !operation.parked && operation.action == .changeBean }) {
+        if try coffeeChangeQueued(sequence, localID) {
             return .proceed(counted: false)
         }
         // The read counts as an attempt, so a failing one backs off; the `PUT` after it is not counted again.
@@ -928,13 +952,13 @@ final class SyncEngine {
         guard let current = try store.shelfEntry(localID: localID) else {
             return .finished(try drop(sequence))
         }
-        if current.bean?.serverID == server.values.beanId {
+        if try coffeeChangeQueued(sequence, localID) || current.bean?.serverID == server.values.beanId {
             return .proceed(counted: true)
         }
         var bean = try store.bean(serverID: server.values.beanId)
         if bean == nil {
             guard let beanID = ResourceID(server.values.beanId) else {
-                return .finished(try park(sequence, .unexpectedResponse, resource: .shelfEntry, localID: localID))
+                return .proceed(counted: true, serverBeanID: server.values.beanId)
             }
             switch await call({ try await self.client.getBean(beanID) }) {
             case .value(let fetched):
@@ -946,12 +970,22 @@ final class SyncEngine {
                 }
             case .cancelled:
                 return .finished(.cancelled)
+            case .failed(.notFound), .failed(.undecodable), .failed(.invalidResponse):
+                // Rejected, or not readable by this build: the bag stays, the server's coffee is still sent.
+                if try coffeeChangeQueued(sequence, localID) {
+                    return .proceed(counted: true)
+                }
+                return .proceed(counted: true, serverBeanID: server.values.beanId)
             case .failed(let error):
                 return .finished(try failure(error, sequence, resource: .shelfEntry, localID: localID, answersTheWrite: false))
             }
         }
         guard let serverBean = bean, let entry = try store.shelfEntry(localID: localID), entry.syncState != .pendingDelete else {
             return .finished(try drop(sequence))
+        }
+        // A change of coffee made while the bean was fetched wins (nothing awaits from here to the write).
+        if try coffeeChangeQueued(sequence, localID) {
+            return .proceed(counted: true)
         }
         try store.write {
             if serverBean.modelContext == nil {

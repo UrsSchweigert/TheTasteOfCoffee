@@ -420,8 +420,11 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             }
             // A greyed-out removal says why on a tap (M2-T147), inside the window.
             let remove = app.buttons["shelf-entry-delete"]
-            // Read now: once "Wrong coffee?" is scrolled to, the list no longer builds the action row.
-            let hasBrews = UITestKit.isOff(remove)
+            // Read now: once "Wrong coffee?" is scrolled to, the list no longer builds the action row. Not with
+            // `UITestKit.isOff`, which knows the English value only: the first bag of the fixture has brews, so the
+            // removal carries its reason as its value in both languages, and the alert below always runs.
+            let hasBrews = (remove.value as? String ?? "").isEmpty == false
+            XCTAssertTrue(hasBrews, "\(language): the first bag of the fixture has brews")
             if (remove.value as? String ?? "").isEmpty == false {
                 remove.tap()
                 let reason = element("shelf-entry-delete-reason-text", in: app)

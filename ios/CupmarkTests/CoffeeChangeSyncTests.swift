@@ -231,6 +231,129 @@ final class CoffeeChangeSyncTests: XCTestCase {
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
 
+    /// Runs a main-actor step from inside the fake server's answer, while the engine awaits that request: what the
+    /// person does on the phone while a read is on its way.
+    private final class WhileOnItsWay: @unchecked Sendable {
+        private let lock = NSLock()
+        private var step: (@MainActor () -> Void)?
+
+        init(_ step: @escaping @MainActor () -> Void) {
+            self.step = step
+        }
+
+        /// Runs the step once, on the main actor, and waits for it.
+        func runOnce() {
+            guard let step = lock.withLock({ () -> (@MainActor () -> Void)? in
+                defer { self.step = nil }
+                return self.step
+            }) else {
+                return
+            }
+            DispatchQueue.main.sync {
+                MainActor.assumeIsolated {
+                    step()
+                }
+            }
+        }
+    }
+
+    /// The server's bag is on bean 905 (changed elsewhere, not cached here); this device marks the bag finished.
+    private func staleEditOfABagChangedElsewhere(_ harness: Harness, beanOnServer: Bool = true) throws -> Bag {
+        let bag = try syncedBagWithBrew(harness)
+        if beanOnServer {
+            harness.server.backend.seed(bean: serverBean(id(905)))
+        }
+        var changed = try XCTUnwrap(harness.server.backend.shelfEntries[id(902)])
+        changed.beanId = id(905)
+        harness.server.backend.seed(shelfEntry: id(902), changed)
+        try harness.store.setFinished(true, for: bag.entry)
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+        return bag
+    }
+
+    /// Review of M2-T152: a change of coffee made while the engine's `GET /shelf/{id}` is on its way turns that very
+    /// update into `change_bean`. The engine must see it after the answer, leave the bag on the person's coffee and
+    /// send it, not the server's.
+    func testAChangeMadeWhileTheBagIsReadIsSentAndNotUndone() async throws {
+        let harness = try makeHarness()
+        let bag = try staleEditOfABagChangedElsewhere(harness)
+        let store = harness.store
+        let hook = WhileOnItsWay {
+            try? self.chooseOtherCoffee(bag, in: store)
+        }
+        harness.server.backend.setOverride { request in
+            if request.method == "GET", request.path == "/shelf/\(FakeSyncBackend.id(902))" {
+                hook.runOnce()
+            }
+            return nil
+        }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /shelf/\(id(902))", "PUT /shelf/\(id(902))"], "no takeover, no bean fetched")
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.beanId, id(903), "the person's change is sent")
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, true)
+        XCTAssertEqual(bag.entry.bean?.serverID, id(903), "the bag keeps the person's coffee")
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
+    func testAChangeMadeWhileTheServersCoffeeIsFetchedIsSentAndNotUndone() async throws {
+        let harness = try makeHarness()
+        let bag = try staleEditOfABagChangedElsewhere(harness)
+        let store = harness.store
+        let hook = WhileOnItsWay {
+            try? self.chooseOtherCoffee(bag, in: store)
+        }
+        harness.server.backend.setOverride { request in
+            if request.method == "GET", request.path == "/beans/\(FakeSyncBackend.id(905))" {
+                hook.runOnce()
+            }
+            return nil
+        }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /shelf/\(id(902))", "GET /beans/\(id(905))", "PUT /shelf/\(id(902))"])
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.beanId, id(903))
+        XCTAssertEqual(bag.entry.bean?.serverID, id(903))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
+    /// The server's coffee cannot be read (rejected: `GET /beans` 404). The edit is not parked; the bag here stays as
+    /// the pull would leave it, and the `PUT` sends the server's coffee, never the old one over it.
+    func testAServersCoffeeThatCannotBeReadIsKeptAndTheEditStillGoesOut() async throws {
+        let harness = try makeHarness()
+        let bag = try staleEditOfABagChangedElsewhere(harness, beanOnServer: false)
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["GET /shelf/\(id(902))", "GET /beans/\(id(905))", "PUT /shelf/\(id(902))"])
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.beanId, id(905), "the server's coffee stays")
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, true, "the edit went out")
+        XCTAssertEqual(bag.entry.bean?.serverID, id(901), "the bag here is left as it is")
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty, "nothing parked")
+        XCTAssertTrue(try harness.store.syncIssues().isEmpty)
+    }
+
+    func testAServersCoffeeThatCannotBeDecodedIsKeptAndTheEditStillGoesOut() async throws {
+        let harness = try makeHarness()
+        let bag = try staleEditOfABagChangedElsewhere(harness)
+        harness.server.backend.setOverride { request in
+            request.path == "/beans/\(FakeSyncBackend.id(905))" ? StubResponse(status: 200, body: Data("{\"bean_id\": 7}".utf8)) : nil
+        }
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.beanId, id(905))
+        XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, true)
+        XCTAssertEqual(bag.entry.bean?.serverID, id(901))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
+    }
+
     func testAPlainEditWithTheSameCoffeeOnlyReadsAndSends() async throws {
         let harness = try makeHarness()
         let bag = try syncedBagWithBrew(harness)
