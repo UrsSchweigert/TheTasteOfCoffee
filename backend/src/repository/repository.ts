@@ -12,8 +12,8 @@
 // - References are kept in the same transaction as the write: a shelf entry
 //   needs its bean in the catalogue, a brew needs its shelf entry in the
 //   caller's partition, and each shelf entry counts the brews that reference it
-//   (`brewCount`, ADR 0012), so a shelf entry with brews cannot be deleted
-//   and cannot change its bean (D14).
+//   (`brewCount`, ADR 0012), so a shelf entry with brews cannot be deleted.
+//   Its bean may change with brews: a brew's bean is its entry's (ADR 0064).
 // - Every write of a caller carries a ConditionCheck that the caller's
 //   account tombstone (`DELETED#<sub>` / `META`) is not in force, in the same
 //   transaction, so a token issued before the account was deleted cannot
@@ -87,7 +87,6 @@ import {
   ItemNotFoundError,
   LabelPhotoCapReachedError,
   LabelPhotoCompletedError,
-  ShelfEntryBeanLockedError,
   ShelfEntryInUseError,
   ShelfEntryNotFoundError,
   WriteConflictError,
@@ -321,10 +320,13 @@ export const ShelfItem = KeyAttributes.extend({
   beanId: IdSchema,
   values: ShelfEntryInputSchema,
 }).refine((item) => item.beanId === item.values.bean_id);
+/** What give-to-get reads of a shelf entry (its own id) and of a brew (its entry's id). */
+const ShelfReference = KeyAttributes.extend({ shelfEntryId: IdSchema });
 /**
- * `shelfEntryId` and `beanId` are copies of the brew's shelf entry and of that
- * entry's bean at the time of the write: the reference count needs the first,
- * and the aggregator (M3) reads the bean of a removed brew from its old image.
+ * `shelfEntryId` names the brew's shelf entry, whose bean is the brew's bean.
+ * `beanId` is a copy of that bean at the time of the last write of the brew; it
+ * may differ from the entry's bean since, and nothing is decided from it
+ * (ADR 0064 point 4).
  */
 export const BrewItem = KeyAttributes.extend({
   brewId: IdSchema,
@@ -572,14 +574,13 @@ export class Repository {
   }
 
   /**
-   * Replaces a shelf entry. `bean_id` may change only while no brew references
-   * the entry (D14): one condition on the entry item, `beanId` unchanged or
-   * `brewCount` 0 (or absent), decides atomically. A brew create racing with a
-   * bean change is conditional on the bean it read (#countBrew), so one of the
-   * two transactions fails: either this replace (ShelfEntryBeanLockedError) or
-   * the brew (WriteConflictError, retried against the new bean).
-   * A failed condition reads the item once: gone is ItemNotFoundError, an
-   * unknown bean is BeanNotFoundError, otherwise ShelfEntryBeanLockedError.
+   * Replaces a shelf entry, whether or not brews reference it, `bean_id`
+   * included (ADR 0064): one transaction on the entry alone. No brew item is
+   * read or written, because a brew's bean is its entry's; `brewCount` stays.
+   * A brew write racing a bean change is conditional on the bean it read
+   * (#countBrew, #shelfUnchanged), so one of the two transactions fails and is
+   * retried (WriteConflictError). A missing entry is ItemNotFoundError (before
+   * an unknown bean).
    *
    * The bean must exist and not be rejected (M1-T11), checked in the same
    * transaction. A ConditionCheck cannot see the entry, so an entry that keeps
@@ -594,23 +595,12 @@ export class Repository {
     try {
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanUsable(values.bean_id) },
-        {
-          Update: this.#shelfReplaceUpdate(
-            key,
-            values,
-            'attribute_exists(pk) AND (beanId = :bean OR attribute_not_exists(brewCount) OR brewCount = :zero)',
-            { ':zero': 0 },
-          ),
-        },
+        { Update: this.#shelfReplaceUpdate(key, values, 'attribute_exists(pk)') },
       ]);
     } catch (error) {
       const failed = failedConditions(error);
-      if (failed?.includes(1)) {
-        // The item cannot reappear under this id (ids are server-generated ULIDs), so present now means present then.
-        if ((await this.#get(key)) === undefined) throw new ItemNotFoundError('no such shelf entry');
-        if (failed.includes(0)) throw new BeanNotFoundError('no such bean');
-        throw new ShelfEntryBeanLockedError('brews reference the shelf entry');
-      }
+      // The only condition on the entry is that it exists.
+      if (failed?.includes(1)) throw new ItemNotFoundError('no such shelf entry');
       if (failed?.includes(0)) {
         // Only the bean check failed: the bean is unknown or rejected. If the entry already names it, keep it.
         const shelf = await this.#shelfItem(user, shelfEntryId);
@@ -633,7 +623,7 @@ export class Repository {
     try {
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanExists(values.bean_id) },
-        { Update: this.#shelfReplaceUpdate(key, values, 'attribute_exists(pk) AND beanId = :bean', {}) },
+        { Update: this.#shelfReplaceUpdate(key, values, 'attribute_exists(pk) AND beanId = :bean') },
       ]);
     } catch (error) {
       const failed = failedConditions(error);
@@ -651,7 +641,6 @@ export class Repository {
     key: Key,
     values: ShelfEntryInput,
     condition: string,
-    extraValues: Record<string, unknown>,
   ): {
     TableName: string;
     Key: Key;
@@ -671,7 +660,6 @@ export class Repository {
         ':date': values.purchase_date,
         ':values': values,
         ':now': utcOf(this.#now()),
-        ...extraValues,
       },
     };
   }
@@ -914,33 +902,39 @@ export class Repository {
   /**
    * Give-to-get (M4-T11, ADR 0046 point 4): true if the caller has at least one
    * brew of `beanId` that carries a rating. Reads only the caller's own
-   * partition (the UserId of the token). A brew's `beanId` is the bean of its
-   * shelf entry, which cannot change while a brew references the entry (D14),
-   * so this is "a rated brew on one of the caller's shelf entries of this
-   * bean". A removed brew is deleted, so it counts nowhere; an unrated brew or
-   * a shelf entry alone does not count; consent is not read. Strongly
-   * consistent, so a rating that just landed unlocks at once. Pages until the
-   * first match.
+   * partition (the UserId of the token). A brew's bean is the bean of its shelf
+   * entry (ADR 0064 point 3), so this asks for the caller's shelf entries of
+   * the bean first (none: false, and no brew is read), then for a rated brew on
+   * one of them. The brew item's `beanId` is not read. A removed brew is
+   * deleted, so it counts nowhere; an unrated brew or a shelf entry alone does
+   * not count; consent is not read. Both Queries are strongly consistent, so a
+   * rating or a bean change that just landed counts at once; the two reads are
+   * not atomic, and a change between them affects only this one answer. The
+   * shelf is read to the end, the brews until the first match or the end.
    */
   public async hasRatedBrewOfBean(user: UserId, beanId: string): Promise<boolean> {
     const pk = userPk(user);
     const bean = validValues(IdSchema, beanId, 'bean id');
-    let start: Record<string, unknown> | undefined;
-    do {
-      const input: QueryCommandInput = {
-        TableName: this.#table,
-        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
-        FilterExpression: 'beanId = :bean AND attribute_exists(#values.#rating)',
-        ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
-        ExpressionAttributeValues: { ':pk': pk, ':prefix': PREFIX.brew, ':bean': bean },
-        Select: 'COUNT',
-        ConsistentRead: true,
-        ...(start === undefined ? {} : { ExclusiveStartKey: start }),
-      };
-      const result = await this.#client.send(new QueryCommand(input));
-      if ((result.Count ?? 0) > 0) return true;
-      start = result.LastEvaluatedKey;
-    } while (start !== undefined);
+    const entries = new Set<string>();
+    for await (const page of this.#queryPages({
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+      FilterExpression: 'beanId = :bean',
+      ProjectionExpression: 'pk, sk, shelfEntryId',
+      ExpressionAttributeValues: { ':pk': pk, ':prefix': PREFIX.shelf, ':bean': bean },
+    })) {
+      for (const item of page) entries.add(storedItem(ShelfReference, item, pk, 'shelf entry').shelfEntryId);
+    }
+    if (entries.size === 0) return false;
+    // The entries are matched here: an `IN` of a filter takes at most 100 values.
+    for await (const page of this.#queryPages({
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
+      FilterExpression: 'attribute_exists(#values.#rating)',
+      ProjectionExpression: 'pk, sk, shelfEntryId',
+      ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
+      ExpressionAttributeValues: { ':pk': pk, ':prefix': PREFIX.brew },
+    })) {
+      if (page.some((item) => entries.has(storedItem(ShelfReference, item, pk, 'brew').shelfEntryId))) return true;
+    }
     return false;
   }
 
@@ -1970,6 +1964,19 @@ export class Repository {
       start = result.LastEvaluatedKey;
     } while (start !== undefined);
     return items;
+  }
+
+  /** The pages of a strongly consistent Query of the table, one request per page, only as far as the caller reads. */
+  async *#queryPages(
+    query: Pick<QueryCommandInput, 'KeyConditionExpression' | 'FilterExpression' | 'ProjectionExpression' | 'ExpressionAttributeNames' | 'ExpressionAttributeValues'>,
+  ): AsyncGenerator<Record<string, unknown>[]> {
+    let start: Record<string, unknown> | undefined;
+    do {
+      const input: QueryCommandInput = { TableName: this.#table, ...query, ConsistentRead: true, ...(start === undefined ? {} : { ExclusiveStartKey: start }) };
+      const result = await this.#client.send(new QueryCommand(input));
+      yield (result.Items ?? []) as Record<string, unknown>[];
+      start = result.LastEvaluatedKey;
+    } while (start !== undefined);
   }
 
   async #tombstone(user: UserId): Promise<z.infer<typeof TombstoneItem> | undefined> {

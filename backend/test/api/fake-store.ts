@@ -2,8 +2,8 @@
 // the repository's observable rules: one partition per UserId, newest first,
 // the repository's own cursor format (base64url sort key, checked on use),
 // references (a shelf entry needs a known bean, a brew needs the caller's
-// shelf entry; a rejected bean may stay on an entry but not be newly put on one) and the 409 on deleting a shelf entry that brews reference or
-// changing its bean (D14); the shared bean catalogue with its barcode
+// shelf entry; a rejected bean may stay on an entry but not be newly put on one) and the 409 on deleting a shelf entry that brews reference (its
+// bean may change with brews, ADR 0064); the shared bean catalogue with its barcode
 // pointers (canonical EAN-13, one bean per barcode, a reject frees the barcode);
 // the Open Food Facts cache (a hit is never overwritten, a miss expires) and
 // the per-user daily lookup counter with its cap; the label photo items
@@ -24,7 +24,6 @@ import {
   beanMetaKey,
   canonicalBarcode,
   ItemNotFoundError,
-  ShelfEntryBeanLockedError,
   ShelfEntryInUseError,
   ShelfEntryNotFoundError,
   brewSortKey,
@@ -191,9 +190,6 @@ export class FakeStore implements ApiStore {
     const keepsBean = p.shelf.get(id)?.values.bean_id === input.bean_id;
     if (!(keepsBean ? this.beans.has(input.bean_id) : this.#beanUsable(input.bean_id))) {
       return Promise.reject(new BeanNotFoundError('no such bean'));
-    }
-    if (p.shelf.get(id)?.values.bean_id !== input.bean_id && this.#brewCount(p, id) > 0) {
-      return Promise.reject(new ShelfEntryBeanLockedError('bean locked'));
     }
     const entry = { shelf_entry_id: id, values: structuredClone(input) };
     p.shelf.set(id, entry);

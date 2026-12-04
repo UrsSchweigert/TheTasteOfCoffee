@@ -163,6 +163,20 @@ describe('scanForRebuild', () => {
 
 // ---------------------------------------------------------------------------
 
+describe('the bean of a cup (ADR 0064)', () => {
+  it('is the shelf entry’s: brew items that still carry the old bean count for the new one', async () => {
+    const table = new FakeTable();
+    seedCrowd(table, 5);
+    for (let n = 1; n <= 5; n += 1) table.put(shelfItem(sub(n), ulid(1000 + n), OTHER_BEAN));
+    table.put(beanItem(OTHER_BEAN));
+    const repo = repoOf(table, { now: NOW });
+    const { result } = await runNight(repo);
+    expect(new Set(result.aggregates.map((item) => item.bean_id))).toEqual(new Set([OTHER_BEAN]));
+    expect((await repo.readAggregate(OTHER_BEAN)).kind).toBe('served');
+    expect(await repo.readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
+  });
+});
+
 describe('replaceAggregates', () => {
   const fiveRaters = (): FakeTable => {
     const table = new FakeTable();

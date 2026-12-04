@@ -88,3 +88,4 @@ What this costs, what it rules out, when to revisit.
 - [0061 The CoffeeDB work is parked until the own database is in use](0061-park-coffeedb.md)
 - [0062 The navigation bar title is outside the screen's type hierarchy](0062-bar-title-outside-type-hierarchy.md)
 - [0063 Batches of up to six tasks; one full UI run per batch](0063-bigger-batches.md)
+- [0064 A bag's coffee can be changed although it has brews](0064-change-a-bags-coffee-with-brews.md)

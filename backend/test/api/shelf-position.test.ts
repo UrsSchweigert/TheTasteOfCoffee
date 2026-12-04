@@ -69,12 +69,12 @@ describe('position on the shelf', () => {
     expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
   });
 
-  it('the 409 on changing the bean under brews is unchanged, with position set or not', async () => {
+  it('the bean may change under brews, with position set or not (ADR 0064); the delete stays 409', async () => {
     const h = harness();
     h.store.beans.add(OTHER_BEAN);
     const made = await create(h, { position: 1 });
     BrewSchema.parse((await h.call('POST', '/brews', { json: brewBody(made.shelf_entry_id) })).body);
-    expect((await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ bean_id: OTHER_BEAN, position: 2 }) })).status).toBe(409);
+    expect((await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ bean_id: OTHER_BEAN, position: 2 }) })).status).toBe(200);
     expect((await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ position: 2 }) })).status).toBe(200);
     expect((await h.call('DELETE', `/shelf/${made.shelf_entry_id}`)).status).toBe(409);
   });
