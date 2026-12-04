@@ -2183,7 +2183,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T157 iOS: "Details" instead of "Mehr" in the bag's menu (German)
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T153
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2191,6 +2191,7 @@ Planning notes (planned 2026-11-25):
   - In German, the entry of the bag tile's menu that opens the bag screen (`home.bag_tile.more`, the menu that also has "Set as primary") reads "Details". English stays as it is.
   - Tests that read the label are updated; the accessibility label and hint still say what the entry does.
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, same branch as M2-T144): built: the German value of `home.bag_tile.more` is "Details"; English stays "More". The entry has no accessibility label or hint of its own, so VoiceOver reads the same word. No test read the German label (the UI tests find the entry by `home-bag-menu-more`); `HomeShelfGesturesTests` or the string check does not assert it. Waits for review, the local check and the owner's look on the phone.
 
 ---
 
