@@ -2032,7 +2032,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`; see ios/README.md "The bag screens, tidied". (1) The swatches: the repeat was the reference card's read-only roast scale under the editable `RoastLevelPicker`; the card now has `showsRoastScale: false` on the confirm, bag and description screens (the tendencies still follow the roast level); `BeanDetailView` keeps it (no picker there). (2) Headers: `CollapsibleFormSection` with one-line headers (`.title3`, shrinks before it wraps); the long ones were shortened ("Characteristics", "My brews", "Details (optional)", "On the Bag (Optional)"); `LocalizationTests` fails when a bag-screen header exceeds 26 characters in en or de. (3) Collapsed by default: confirm (picks, reference, dates, bag), bag screen (characteristics, reference or averages, dates, bag, order), description (picks, reference, label photo). Decision: the question and the product of the confirm screen, the bean group of the bag screen (what was found, and the two actions), the Finished switch and the error notes stay open, because a closed group would hide what the owner needs to see to spot a wrong scan. The summary row of the bag screen opens "My brews" and scrolls to it. The state is not remembered. UI tests expand first (`UITestKit.expandFormSection`). (4) A wrong scan: found that the bean change offered only the beans already on the device (so a lone orange juice had no alternative) and that the removal sat at the very bottom. Now the bean group has "Choose a different bean" (the device's beans plus "Scan or describe another bean", which opens the scan flow and removes the old bag only when the new one is saved) and "Remove this bag" (asks first), both off with brews and the D14 reason below. No rename anywhere; a catalogue name can be corrected only by the operator (ADR 0006), which the owner should be told. The new bag does not take over the old bag's dates, size or price. (5) "This does not look like coffee": the notice and its two actions ("Not My Coffee", "Don't add this bag") are built and driven by `LookupModel.looksLikeCoffee`, but the contract's `OpenFoodFactsProduct` has name, brand and image only, so nothing sets it yet and the notice never shows. It needs a contract field and a backend rule (a follow-up for contract-keeper and backend-engineer); the app must not guess from the untrusted name. Tests: `ShelfModelTests` (actions with and without brews, the replaced bag), `SectionCollapseTests`, `LocalizationTests`, UI `BagScreenUITests` (closed groups with one-line headers, remove after asking, swap by scanning again keeps the bag, brews keep both off) and the changed `AddBagFlowUITests`, `ReferenceConfirmUITests`, `BagCharacteristicsUITests`, `CoffeeAveragesUITests`, `CoffeeAveragesSwitcherUITests`, `BagOrderUITests`, `AccessibilityVoiceOverTests`. Taps: remove a wrong bag from the shelf: bag tile 1, scroll, Remove 1, confirm 1.
 
 ### M2-T143 iOS: the shelf follows the finger
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T131
 - implements: the owner's device check, 2026-12-04 (issue #310): the slide reacts slowly and starts only after the gesture ends. Owner agreed to the proposal.
@@ -2041,6 +2041,7 @@ Planning notes (planned 2026-11-25):
   - On release the page turn finishes quickly, or springs back after a small movement; a short quick flick turns the page. At the first and last page the shelf gives and springs back.
   - Vertical scrolling from a bag or the scan tile still works, a drag opens no menu, hidden pages are not hittable or read by VoiceOver (M2-T107), arrows still work, and with Reduce Motion the page changes without a slide.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, branch `task/m2-t143-shelf-follows-finger`, one batch with M2-T155 and M2-T119): built; see ios/README.md "The shelf follows the finger". A drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it; release turns from 30 % of a page's width or on a quick flick, else the row springs back; at the ends it gives and springs back; Reduce Motion changes the page at once on release. No text changed, no tap count changed. The start distance stays 15 pt (10 pt stopped the list from scrolling from the scene, caught by `ShelfSwipeUITests`). Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T144 iOS: swipe on the bag screen's title area to the previous or next bag
 - status: todo
@@ -2074,7 +2075,7 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T147 iOS: why a button is off shows when it is tapped
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T130
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2135,7 +2136,7 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T131
 - implements: the owner's device check, 2026-12-04 (issue #310): the bag becomes primary but the view stays on the old page.
@@ -2145,7 +2146,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04): after "Set as primary" (menu or VoiceOver action) the shelf goes to the first page; from a later page it slides there (Reduce Motion: at once) and the tiles' own reorder animation is left out; VoiceOver focus is moved to the bag (not checked with VoiceOver; Reduce Motion not tried on a screen, only in unit tests). A simulator recording shows the slide; for about 0.1 s before it the old page already shows the new order. No tap count changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T154 iOS: for espresso the water field says "In the cup"
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T127
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2156,13 +2157,14 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04): for espresso the brew form and the reference recipe screen say "In the cup" / "In der Tasse". Saved recipes, brew details and the photo viewer show no water amount (dose and ratio only), so nothing changed there. The brew form said "Water or Yield" for every method; the others now say "Water" / "Wasser". Not changed: the headers "Dose and Water" and "Water" and the ratio's "Set dose and water" and "Grams of water per gram of coffee". Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T155 iOS: the same smaller section titles on the other screens
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T121
 - implements: the owner's decision, 2026-12-04 (issue #310).
 - acceptance:
-  - Rating, photo viewer, brew form, recipe list, choose-a-bean and describe screens use the type hierarchy of the bag screen: section titles smaller than the screen's name, text in sections smaller again.
+  - Rating, photo viewer, brew form, recipe list, choose-a-bean and describe screens use the type hierarchy of the bag screen: section titles smaller than the screen's name, text in sections smaller again. The system's navigation bar title does not count as the screen's name (ADR 0062).
   - Dynamic Type and the accessibility audits still pass; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, same branch as M2-T143): built. `bagTypeHierarchy()` (`Theme/BagTypeScale.swift`) gives a form or list the bag screen's text style (`.subheadline`) and section titles (`.title3`). Applied to the rating, photo viewer (its bag and bean name is now the largest text, `.title`), brew form, recipe list, the two reference recipe screens pushed from it, both choose lists (another bean from the bag screen, another bag from the brew form) and the describe screen. The other screens' headers are unchanged (statistics, settings, export, paywall, account deletion, lookup result). The navigation bar titles are the system's and did not change. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T156 iOS: the shelf bag looks like the real package
 - status: todo
@@ -2240,7 +2242,8 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t118-t121-bag-confirm`, one batch with M2-T121): built. The bag screen now shows the name (largest) with the score under it, then one row of buttons (Brew, Repeat, Finished, Different Bean, Remove), then the groups: "Information" and "Characteristics" open; "Repeat" (recipes), "My brews", the new "Photos of this Bag", "Dates", "Bag and price" and "Order on the shelf" closed. A photo tile opens the viewer. Taps before and after: Add Brew from the bag, 1 and 1; repeat the last brew from the bag, 1 and 1; a recipe from the bag, 1 and 2 (open "Repeat", then the recipe); whole repeat-brew path (app icon, bag, repeat or recipe, Save, use last rating, Save) 6 and 6 with the last brew, 6 and 7 with a recipe (limit 8). Choices to confirm on the phone: (1) "description" was read as the "Characteristics" group, "information" as a new compact "Information" group; (2) "Repeat Last Brew" is a button of the row, the recipes are in the closed "Repeat" group; (3) the "Brews" list is the first line of "Information"; (4) "Move up" and "Move down" stay in their closed group, not in the row; (5) "Finished" is a button that stays on or off, with its explanation in the "Status" line; (6) the reason why "Different Bean" and "Remove" are off is behind an info icon at the end of the row; (7) while adding a bag there are no buttons and no "Bean" card, only the name and the groups. The room for the package photo of M2-T129 is left to the left of the name. Run on the Mac (iOS 27.2, 2026-12-03, both tasks): unit tests 1506 run, 5 skipped, 0 failures; script tests 408, 0 failures; 13 touched UI classes and three accessibility tests, 66 of 66 on the large phone; SmallPhoneLayout, BagScreen and AddBagFlow 27 of 27 on an iPhone SE (3rd generation) clone. Open: the `ios` job and the owner's look on the phone (German captions are small on the SE).
 
 ### M2-T119 iOS: Add Brew without section headers, sorted by the workflow of a brew
-- status: todo
+- status: needs-mac-verification
+- order (2026-12-04, written before the code, checked against docs/04 F2 and the form): (1) the start note of a repeat or recipe ("Copied from ..."), the bag with "Change", days since roast; (2) method; (3) dose, water ("In the cup"), ratio; (4) grinder, grind setting, grind; (5) water temperature, temperature value, water type; (6) timer and brew time; (7) milk (goes in after brewing); (8) "Also Save as a Recipe" with the offline note under it; (9) Save, then an error if any. Two points differ from the wording of the acceptance and add nothing: the form has no control that picks a recipe or reference recipe (they are picked before it, on the bag screen; the form only says what it was copied from), and it has no notes or photo (they belong to the saved brew, on the rating screen that follows Save).
 - owner: ios-engineer
 - depends: M2-T116
 - implements: owner request from the phone, 2026-12-03: take out the section headers of the add-brew screen and sort the remaining elements according to the workflow.
@@ -2250,6 +2253,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The rating's "use last" and the repeat-last-brew paths work as before; the tap count of repeat-brew and scan-to-rated-brew does not grow (counted in the task note).
   - UI tests that read section headers of the brew form are updated; the small-phone check covers the form; strings en and de.
   - Mac: the local check and the `ios` job.
+- note (2026-12-04, built on the same branch as M2-T143 and M2-T155): the section headers are gone and the groups follow the order above, set apart by compact spacing. A group the method leaves empty is not shown. The timer's info icon is at the end of its readout line, which got a small "Brew time" caption (an existing string; VoiceOver reads it as before from the readout); the recipe's info icon is beside its switch. The offline note moved to under the recipe switch. Six header strings are removed. Tap counts, counted from the code: repeat the last brew 6 as before (app icon, bag, "Repeat Last Brew", Save, "use last rating", Save), limit 8; scan to rated brew unchanged (no control was added, removed or hidden; Save stays in the bar). Waits for review, the local check and the owner confirming the order on the phone.
 
 ### M2-T120 iOS: icon right of the bean glyph, German method names, centred "don't add" text, leftovers of M2-T117
 - status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)

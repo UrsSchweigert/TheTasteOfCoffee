@@ -1495,42 +1495,6 @@
         }
       }
     },
-    "brew.amounts_header" : {
-      "comment" : "Header of the dose and water section of the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dosis und Wasser"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dose and Water"
-          }
-        }
-      }
-    },
-    "brew.bean_header" : {
-      "comment" : "Header of the bean section of the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bohne"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bean"
-          }
-        }
-      }
-    },
     "brew.cancel" : {
       "comment" : "Closes the brew form without saving.",
       "extractionState" : "manual",
@@ -1743,24 +1707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Milk"
-          }
-        }
-      }
-    },
-    "brew.more_header" : {
-      "comment" : "Header of the grind and milk section of the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mahlgrad und Milch"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grind and Milk"
           }
         }
       }
@@ -2269,24 +2215,6 @@
         }
       }
     },
-    "brew.timer.header" : {
-      "comment" : "Header of the brew timer section of the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brühzeit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brew Time"
-          }
-        }
-      }
-    },
     "brew.timer.reset" : {
       "comment" : "Resets the brew timer and clears the brew time.",
       "extractionState" : "manual",
@@ -2481,24 +2409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear “In the cup”"
-          }
-        }
-      }
-    },
-    "brew.water_header" : {
-      "comment" : "Header of the water section of the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wasser"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Water"
           }
         }
       }
@@ -6261,24 +6171,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grind %@"
-          }
-        }
-      }
-    },
-    "recipe.header" : {
-      "comment" : "Header of the recipe toggle in the brew form.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rezept"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipe"
           }
         }
       }

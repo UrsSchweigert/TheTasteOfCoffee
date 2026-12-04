@@ -56,6 +56,7 @@ struct BrewPhotoViewerScreen: View {
             }
         }
         .listSectionSpacing(.compact)
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(model.content.map { content in Text(verbatim: content.title) } ?? Text(L10n.viewerTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -101,8 +102,9 @@ struct BrewPhotoViewerScreen: View {
     private func titleSection(_ content: BrewPhotoViewerContent) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
+                // The screen's name, the largest text on it (M2-T155).
                 Text(verbatim: content.title)
-                    .font(.headline)
+                    .font(BagTypeScale.name)
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("gallery-viewer-title")

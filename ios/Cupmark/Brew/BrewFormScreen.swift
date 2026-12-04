@@ -27,6 +27,10 @@ struct BrewRoute: Identifiable, Hashable {
 ///   outbox, so it works offline. In `BrewSheet` the rating of the new brew follows (M2-T20).
 /// - A repeat (M2-T27) opens prefilled and says what it was copied from; a toggle keeps the
 ///   values as a recipe, or replaces the recipe the form was started from.
+/// - No section headers (M2-T119): the rows follow the order of a brew, in groups set apart by
+///   spacing: what it starts from and the bag, the method, dose, water and ratio, the grinder and
+///   grind, the water temperature and type, the timer, milk, keeping it as a recipe, Save. An
+///   explanation icon sits in the row it explains.
 struct BrewFormScreen: View {
     @State private var model: BrewFormModel
     let vocabulary: VocabularyStore
@@ -73,14 +77,24 @@ struct BrewFormScreen: View {
 
     var body: some View {
         Form {
-            beanSection
+            startSection
             methodSection
-            amountsSection
+            // A group the method leaves empty is not there, so no empty gap stands between the others.
+            if model.shows(.doseDg) || model.shows(.waterG) {
+                amountsSection
+            }
+            if model.shows(.grinder) || model.grindSettingRange != nil || model.shows(.grindNormalised) {
+                grindSection
+            }
+            if model.offersTemperatureChoice || model.shows(.waterType) {
+                waterSection
+            }
             if model.shows(.brewTimeS) {
                 timerSection
             }
-            waterSection
-            grindAndMilkSection
+            if model.shows(.milk) {
+                milkSection
+            }
             recipeSection
             savePillSection
             if let failure = model.failure {
@@ -96,6 +110,8 @@ struct BrewFormScreen: View {
                 .surfaceRow()
             }
         }
+        .listSectionSpacing(.compact)
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(L10n.brewTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -128,7 +144,8 @@ struct BrewFormScreen: View {
 
     // MARK: - Sections
 
-    private var beanSection: some View {
+    /// What the brew starts from (a repeat or a recipe says so) and the bag it is on.
+    private var startSection: some View {
         Section {
             if let note = startNote {
                 Label {
@@ -149,8 +166,6 @@ struct BrewFormScreen: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("brew-days-since-roast")
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.brewBeanHeader)
         }
         .surfaceRow()
     }
@@ -195,10 +210,6 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
-        } header: {
-            // The picker below already says "Method": hidden from VoiceOver so it is not read twice.
-            ThemeBeanFormHeader(title: L10n.brewMethod)
-                .accessibilityHidden(true)
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
@@ -219,8 +230,6 @@ struct BrewFormScreen: View {
             if model.shows(.doseDg) && model.shows(.waterG) {
                 ratioRow
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.brewAmountsHeader)
         }
         .surfaceRow()
     }
@@ -252,10 +261,9 @@ struct BrewFormScreen: View {
                 brewTimeS: model.draft.brewTimeS,
                 onStart: { model.startTimer() },
                 onStop: { model.stopTimer(locale: locale) },
-                onReset: { model.resetTimer() }
+                onReset: { model.resetTimer() },
+                info: InfoSpec(L10n.brewTimerFooter, identifier: "info-brew-timer-footer")
             )
-        } header: {
-            ThemeBeanFormHeader(title: L10n.brewTimerHeader, info: InfoSpec(L10n.brewTimerFooter, identifier: "info-brew-timer-footer"))
         }
         // The timer is a card (M2-T56b): its own roomy row on `Surface`.
         .cardRow()
@@ -276,6 +284,21 @@ struct BrewFormScreen: View {
             .accessibilityIdentifier("brew-save-pill")
         }
         .themePillRow()
+    }
+
+    private var grindSection: some View {
+        Section {
+            if model.shows(.grinder) {
+                grinderRow
+            }
+            if let range = model.grindSettingRange {
+                grindSettingRow(range)
+            }
+            if model.shows(.grindNormalised) {
+                stepperRow(.grind, title: L10n.brewGrind, clearLabel: L10n.brewGrindClear, identifier: "brew-grind")
+            }
+        }
+        .surfaceRow()
     }
 
     private var waterSection: some View {
@@ -300,56 +323,41 @@ struct BrewFormScreen: View {
                 OptionalVocabularyPicker(title: L10n.brewWaterType, selection: $model.draft.waterType, vocabulary: vocabulary, language: language)
                     .accessibilityIdentifier("brew-water-type")
             }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.brewWaterHeader)
         }
         .surfaceRow()
     }
 
-    private var grindAndMilkSection: some View {
+    private var milkSection: some View {
         Section {
-            if model.shows(.grinder) {
-                grinderRow
-            }
-            if let range = model.grindSettingRange {
-                grindSettingRow(range)
-            }
-            if model.shows(.grindNormalised) {
-                stepperRow(.grind, title: L10n.brewGrind, clearLabel: L10n.brewGrindClear, identifier: "brew-grind")
-            }
-            if model.shows(.milk) {
-                OptionalVocabularyPicker(title: L10n.brewMilk, selection: $model.draft.milk, vocabulary: vocabulary, language: language)
-                    .accessibilityIdentifier("brew-milk")
-            }
-        } header: {
-            ThemeBeanFormHeader(title: L10n.brewMoreHeader)
-        } footer: {
-            Text(L10n.brewOfflineNote)
-                .sectionNotePlate()
+            OptionalVocabularyPicker(title: L10n.brewMilk, selection: $model.draft.milk, vocabulary: vocabulary, language: language)
+                .accessibilityIdentifier("brew-milk")
         }
         .surfaceRow()
     }
 
     /// Keeps the values as a recipe on save (M2-T27): a new recipe, or the recipe the form was
-    /// started from, replaced. A recipe has no name, so there is nothing else to set.
+    /// started from, replaced. A recipe has no name, so there is nothing else to set. The explanation
+    /// is beside the switch.
     private var recipeSection: some View {
-        Section {
-            Toggle(isOn: $model.keepsAsRecipe) {
-                Text(model.replacesStartedRecipe ? L10n.brewRecipeUpdate : L10n.brewRecipeSave)
+        let title = model.replacesStartedRecipe ? L10n.brewRecipeUpdate : L10n.brewRecipeSave
+        return Section {
+            RowWithInfo(model.valuesAreAnotherRecipe ? nil : InfoSpec(L10n.recipeFooter, identifier: "info-recipe-footer"), subject: title) {
+                Toggle(isOn: $model.keepsAsRecipe) {
+                    Text(title)
+                }
+                .tint(Theme.accent)
+                .disabled(model.savedBrewID != nil)
+                .accessibilityIdentifier("brew-keep-recipe")
             }
-            .tint(Theme.accent)
-            .disabled(model.savedBrewID != nil)
-            .accessibilityIdentifier("brew-keep-recipe")
-        } header: {
-            ThemeBeanFormHeader(
-                title: L10n.recipeHeader,
-                info: model.valuesAreAnotherRecipe ? nil : InfoSpec(L10n.recipeFooter, identifier: "info-recipe-footer")
-            )
         } footer: {
-            if model.valuesAreAnotherRecipe {
-                // Keeping them keeps that recipe; two equal recipes are never made (ADR 0028).
-                Text(L10n.brewRecipeAlreadyKept)
-                    .accessibilityIdentifier("brew-recipe-already-kept")
+            VStack(spacing: 8) {
+                if model.valuesAreAnotherRecipe {
+                    // Keeping them keeps that recipe; two equal recipes are never made (ADR 0028).
+                    Text(L10n.brewRecipeAlreadyKept)
+                        .accessibilityIdentifier("brew-recipe-already-kept")
+                        .sectionNotePlate()
+                }
+                Text(L10n.brewOfflineNote)
                     .sectionNotePlate()
             }
         }

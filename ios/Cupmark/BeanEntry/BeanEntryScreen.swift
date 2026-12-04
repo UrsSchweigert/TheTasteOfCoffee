@@ -200,6 +200,7 @@ struct BeanEntryScreen: View {
                 .surfaceRow()
             }
         }
+        .bagTypeHierarchy()
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {
             saveBar

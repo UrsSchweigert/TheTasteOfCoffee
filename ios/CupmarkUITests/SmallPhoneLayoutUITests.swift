@@ -619,6 +619,104 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(recipeSeen.contains("info-starting-point-footer"), "the recipe screen's icon: \(recipeSeen)")
     }
 
+    /// The brew form (M2-T119) in English and German: no section header; the rows in the order of a brew; each
+    /// explanation icon inside the window, beside its row, and opening only its explanation.
+    @MainActor
+    func testTheBrewFormHasNoHeadersAndFollowsTheBrew() throws {
+        for (language, timerName, recipeName) in [("en", "Brew time", "Also Save as a Recipe"), ("de", "Brühzeit", "Auch als Rezept speichern")] {
+            let app = XCUIApplication()
+            app.launchArguments = [UITestKit.screenArgument, "brew-form", UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            app.launch()
+            XCTAssertTrue(element("brew-method", in: app).waitForExistence(timeout: 30), "\(language): the brew form did not appear")
+            let window = app.windows.firstMatch.frame
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "brew-form-top-\(language)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            func assertNoHeader() {
+                XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 0, "\(language): a header plate is on the brew form")
+            }
+            // Top to bottom: each row is reached, and where the one before it is still on screen it is above.
+            let order = [
+                "brew-bean", "brew-method", "brew-dose", "brew-water", "brew-ratio", "brew-grinder", "brew-grind",
+                "brew-temperature-choice", "brew-water-type", "brew-timer-readout", "brew-timer-start", "brew-milk",
+                "brew-keep-recipe", "brew-save-pill",
+            ]
+            var before: String?
+            for identifier in order {
+                let row = element(identifier, in: app)
+                XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8, attempts: 25) || row.exists, "\(language): \(identifier) was not reached")
+                assertNoHeader()
+                if let before, element(before, in: app).exists {
+                    XCTAssertLessThan(element(before, in: app).frame.minY, row.frame.minY, "\(language): \(before) comes before \(identifier)")
+                }
+                XCTAssertLessThanOrEqual(row.frame.maxX, window.maxX, "\(language): \(identifier) runs off the screen")
+                before = identifier
+            }
+            UITestKit.scrollToTop(app, until: element("brew-method", in: app))
+            for (identifier, rowIdentifier, name) in [("info-brew-timer-footer", "brew-timer-readout", timerName), ("info-recipe-footer", "brew-keep-recipe", recipeName)] {
+                let icon = app.buttons[identifier]
+                XCTAssertTrue(UITestKit.scrollToMiddle(icon, in: app, band: 0.15...0.8, attempts: 25), "\(language): \(identifier) was not reached")
+                let row = element(rowIdentifier, in: app)
+                XCTAssertTrue(icon.frame.minY < row.frame.maxY && icon.frame.maxY > row.frame.minY, "\(language): \(identifier) is not in its row: \(icon.frame), \(row.frame)")
+                XCTAssertGreaterThanOrEqual(icon.frame.minX, row.frame.maxX - 1, "\(language): \(identifier) covers its row")
+                XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01)
+                XCTAssertLessThanOrEqual(icon.frame.maxX, window.maxX)
+                XCTAssertTrue(icon.label.hasSuffix(name), "\(language): \(identifier) names its row: \(icon.label)")
+                let value = row.value as? String
+                icon.tap()
+                XCTAssertTrue(element("\(identifier)-text", in: app).waitForExistence(timeout: 10), "\(language): \(identifier) did not open")
+                app.buttons["\(identifier)-close"].tap()
+                XCTAssertTrue(element("\(identifier)-text", in: app).waitForNonExistence(timeout: 10))
+                XCTAssertEqual(row.value as? String, value, "\(language): the tap on \(identifier) changed its row")
+                XCTAssertFalse(app.buttons["brew-timer-stop"].exists, "\(language): the tap on \(identifier) started the timer")
+                let after = XCTAttachment(screenshot: app.screenshot())
+                after.name = "brew-form-\(identifier)-\(language)"
+                after.lifetime = .keepAlways
+                add(after)
+            }
+            app.terminate()
+        }
+    }
+
+    /// The screens that took the bag screen's type hierarchy (M2-T155), one test per language: every header plate on
+    /// them is one line and inside the window. The screenshots are kept for a look.
+    @MainActor
+    private func assertSmallerSectionTitlesFit(language: String) {
+        for (screen, ready) in [("rating", "rating-header-score"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
+            let app = XCUIApplication()
+            app.launchArguments = [UITestKit.screenArgument, screen, UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            app.launch()
+            XCTAssertTrue(element(ready, in: app).waitForExistence(timeout: 30), "\(language): \(screen) did not appear")
+            let window = app.windows.firstMatch.frame
+            let plates = app.descendants(matching: .any).matching(identifier: "header-frame")
+            var sweeps = 0
+            repeat {
+                for plate in plates.allElementsBoundByIndex where plate.exists && window.contains(plate.frame) {
+                    XCTAssertLessThanOrEqual(plate.frame.height, 84, "\(language): a header of \(screen) is two lines: \(plate.frame)")
+                }
+                if sweeps < 2 {
+                    let shot = XCTAttachment(screenshot: app.screenshot())
+                    shot.name = "type-hierarchy-\(screen)-\(language)-\(sweeps)"
+                    shot.lifetime = .keepAlways
+                    add(shot)
+                }
+                sweeps += 1
+            } while sweeps < 4 && UITestKit.swipeUpIfPossible(app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testTheSmallerSectionTitlesFitTheSmallPhoneInEnglish() throws {
+        assertSmallerSectionTitlesFit(language: "en")
+    }
+
+    @MainActor
+    func testTheSmallerSectionTitlesFitTheSmallPhoneInGerman() throws {
+        assertSmallerSectionTitlesFit(language: "de")
+    }
+
     /// The title screen's top row and a bag tile's menu (M2-T123): the name at the left and the gear at the right
     /// do not overlap, the shelf starts below them, and the menu is inside the window with 44-point entries, at the
     /// standard and the largest text size. The screenshots are kept for a look.

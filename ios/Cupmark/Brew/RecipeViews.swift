@@ -132,6 +132,7 @@ struct RecipeListScreen: View {
         }
         .listSectionSpacing(.compact)
         .animatesRemovals(of: model.recipes.map(\.id))
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(L10n.recipeListTitle))
         .navigationBarTitleDisplayMode(.inline)

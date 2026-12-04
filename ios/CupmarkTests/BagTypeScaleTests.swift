@@ -14,6 +14,34 @@ final class BagTypeScaleTests: XCTestCase {
         XCTAssertEqual(BagTypeScale.textStyle, .subheadline)
     }
 
+    func testAHeaderTakesItsOwnStyleThenTheScreensThenTitle2() {
+        XCTAssertEqual(BagTypeScale.headerStyle(own: nil, screen: nil), .title2)
+        XCTAssertEqual(BagTypeScale.headerStyle(own: nil, screen: BagTypeScale.sectionTitleStyle), .title3)
+        XCTAssertEqual(BagTypeScale.headerStyle(own: .title2, screen: BagTypeScale.sectionTitleStyle), .title2)
+    }
+
+    /// Every screen of M2-T155 asks for the hierarchy; a pushed screen does not take it over from the one before.
+    func testTheOtherScreensUseTheHierarchy() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Cupmark")
+        let screens = [
+            "Rating/RatingScreen.swift": 1, "BrewPhoto/BrewPhotoViewerScreen.swift": 1, "Brew/BrewFormScreen.swift": 1,
+            "Brew/RecipeViews.swift": 1, "Brew/StartingPointViews.swift": 2, "Shelf/ShelfEntryEditorScreen.swift": 1,
+            "Brew/BrewBagChoiceScreen.swift": 1, "BeanEntry/BeanEntryScreen.swift": 1,
+        ]
+        for (file, count) in screens {
+            let source: String
+            do {
+                source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            } catch {
+                throw XCTSkip("the sources are not readable from the test: \(error)")
+            }
+            XCTAssertEqual(source.components(separatedBy: ".bagTypeHierarchy()").count - 1, count, file)
+        }
+    }
+
     func testTheOrderHoldsAtEveryContentSizeAndTheSizesGrow() {
         let categories: [UIContentSizeCategory] = [
             .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,

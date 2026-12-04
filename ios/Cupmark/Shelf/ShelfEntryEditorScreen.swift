@@ -568,6 +568,7 @@ struct ShelfBeanChoiceList: View {
                 choiceRow(choice)
             }
         }
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(L10n.shelfEntryChooseBeanTitle))
         .navigationBarTitleDisplayMode(.inline)

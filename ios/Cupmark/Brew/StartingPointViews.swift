@@ -74,6 +74,7 @@ struct StartingPointGroupScreen: View {
             .cardRow()
         }
         .listSectionSpacing(.compact)
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(verbatim: VocabularyLabels.label(for: group.method, in: vocabulary, language: language)))
         .navigationBarTitleDisplayMode(.inline)
@@ -116,6 +117,7 @@ struct StartingPointScreen: View {
             copySection
         }
         .listSectionSpacing(.compact)
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(L10n.startingPointTitle))
         .navigationBarTitleDisplayMode(.inline)

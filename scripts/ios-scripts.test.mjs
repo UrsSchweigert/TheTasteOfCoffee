@@ -2396,7 +2396,8 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.doesNotMatch(averages, /pickerStyle\(\.menu\)/, 'no menu picker any more');
   assert.match(read('Shelf/ShelfEntryInformationSection.swift'), /daysSinceRoast/, 'the information of a bag has the days since roast (M2-T118)');
   const form = read('Brew/BrewFormScreen.swift');
-  assert.match(form, /ThemeBeanFormHeader\(title:/, 'the brew form headers carry the bean glyph');
+  assert.doesNotMatch(form, /header:|ThemeBeanFormHeader|ThemeFormHeader|ThemeSectionHeader/, 'the brew form has no section headers (M2-T119)');
+  assert.match(form, /startSection\s+methodSection[\s\S]*amountsSection[\s\S]*grindSection[\s\S]*waterSection[\s\S]*timerSection[\s\S]*milkSection\s*\}\s*recipeSection\s+savePillSection/, 'the order of a brew (M2-T119)');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
   assert.match(form, /\.marbleScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
@@ -3119,8 +3120,10 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.simultaneousGesture\(pageSwipe\)/, 'the list still scrolls from the scene');
   assert.doesNotMatch(carousel, /\.gesture\(|highPriorityGesture/, 'nothing takes the touch from the list');
   assert.match(carousel, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/);
-  assert.match(carousel, /HomeShelfSwipe\.step\(translation:/);
+  assert.match(carousel, /HomeShelfSwipe\.step\(\s*across:/);
   assert.match(carousel, /move \{ model\.goNext\(\) \}[\s\S]*move \{ model\.goPrevious\(\) \}/, 'the animation of the arrows');
+  assert.match(carousel, /\.updating\(\$isTouching\)/, 'a cancelled drag is noticed (M2-T143)');
+  assert.match(carousel, /guard !reduceMotion else \{\s*return\s*\}[\s\S]*HomeShelfSwipe\.followed\(/, 'with Reduce Motion the row does not follow the finger');
   assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
   assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
   assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
@@ -3137,7 +3140,7 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
   assert.doesNotMatch(carousel, /NavigationLink/, 'a link would open the bag without the menu');
   assert.equal((carousel.match(/DragGesture/g) ?? []).length, 1, 'one drag, for paging only');
-  assert.doesNotMatch(carousel, /\.sequenced\(|GestureState|onDrop/, 'no sorting by gesture (M2-T85)');
+  assert.doesNotMatch(carousel, /\.sequenced\(|onDrop/, 'no sorting by gesture (M2-T85)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
   assert.ok(!existsSync(join(repoRoot, 'ios/Cupmark/Home/BagReorder.swift')), 'the drag arithmetic is gone');
   assert.match(carousel, /homeBagMakeDefault/, 'Make default bag is an accessibility action');

@@ -23,9 +23,13 @@ private struct ShelfTileButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// When the scene's drag was last seen. A class, so writing it during a drag redraws nothing.
+/// When the scene's drag was last seen, and whose it is. A class, so writing it during a drag redraws nothing.
 private final class ShelfDragClock {
     var lastDragAt = Date.distantPast
+    /// Decided where the drag starts: the shelf's (horizontal) or the list's; nil between drags.
+    var isHorizontal: Bool?
+    /// Where that drag started, so a decision never carries over to another drag.
+    var start: CGPoint?
 }
 
 /// One request to move VoiceOver's focus to the bag made primary; `count` makes a repeat a new request.
@@ -45,9 +49,12 @@ private struct PrimaryFocus: Equatable {
 /// - Paging (M2-T85, M2-T123, ADR 0041): the tiles are a row clipped to the scene and moved by pages,
 ///   with no scroll view. The arrows move one page (a page is three tiles at every width,
 ///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all
-///   tiles fit), and so does a horizontal swipe on the scene (`HomeShelfSwipe`), with the same
-///   animation. The swipe is a simultaneous gesture and only a clearly horizontal drag pages, so the
-///   list still scrolls from the scene; it never triggers a tile. For VoiceOver the page dots are one
+///   tiles fit), and so does a horizontal swipe on the scene (`HomeShelfSwipe`). The swipe is a
+///   simultaneous gesture and only a drag that starts clearly horizontal is the shelf's, so the
+///   list still scrolls from the scene; it never triggers a tile. The row follows the finger (M2-T143), the
+///   neighbouring page coming in beside it; on release the page turns (a long way or a quick flick) or the row
+///   springs back. At the first and the last page the shelf gives and springs back. With Reduce Motion the row
+///   stays still and the page changes at once on release. For VoiceOver the page dots are one
 ///   adjustable element ("Shelf pages, 2 of 5": swipe up or down to change the page), and every tile is
 ///   a button of its own, so each can be reached without paging.
 /// - A page change (M2-T131): the row slides one scene width in 0.35 s; the leaving page goes out on one side and the
@@ -103,6 +110,9 @@ struct HomeCarouselView: View {
     /// Where the row stands and which pages are built (M2-T131); nil before the view first appears.
     @State private var pageSlide: HomePageSlide?
     @State private var dragClock = ShelfDragClock()
+    /// True while the scene's drag is under way; falls back by itself when the touch is taken away, so a drag the
+    /// system cancels still ends.
+    @GestureState private var isTouching = false
     /// The last bag made primary, for VoiceOver's focus once the first page is shown (M2-T153).
     @State private var primaryFocus: PrimaryFocus?
     /// The bag VoiceOver focus is moved to after it was added or made primary.
@@ -183,6 +193,15 @@ struct HomeCarouselView: View {
             var state = slide
             state.jump(to: model.selectedPage)
             pageSlide = state
+            dragClock.isHorizontal = nil
+        }
+        // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
+        .onChange(of: isTouching) { _, touching in
+            if !touching, dragClock.isHorizontal == true {
+                endDrag(step: nil)
+            } else if !touching {
+                dragClock.isHorizontal = nil
+            }
         }
         .onChange(of: model.selectedPage) { _, page in
             changePage(to: page)
@@ -229,13 +248,17 @@ struct HomeCarouselView: View {
             return
         }
         let generation = slide.generation
+        // After a finger the rest of the way is quick; an arrow's page change takes its calm slide.
+        let animation = slide.dragOffset != 0
+            ? HomeCarouselMotion.release(reduceMotion: reduceMotion)
+            : HomeCarouselMotion.slide(reduceMotion: reduceMotion)
         try? await Task.sleep(for: HomeCarouselMotion.buildPause)
         guard !Task.isCancelled else {
             return
         }
         // Animated explicitly. An implicit `.animation(_:value:)` on the offset left most slides of this list
         // row to jump in one frame (seen in simulator recordings).
-        withAnimation(HomeCarouselMotion.slide(reduceMotion: reduceMotion)) {
+        withAnimation(animation) {
             pageSlide?.start(generation: generation)
         }
         try? await Task.sleep(for: HomeCarouselMotion.settlePause)
@@ -265,24 +288,80 @@ struct HomeCarouselView: View {
         .simultaneousGesture(pageSwipe)
     }
 
-    /// The swipe on the scene (M2-T123). In global coordinates: in the list's own coordinates a scroll
+    /// The swipe on the scene (M2-T123, M2-T143). In global coordinates: in the list's own coordinates a scroll
     /// moves the view with the finger, and its vertical distance would be lost.
     private var pageSwipe: some Gesture {
         DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
-            .onChanged { _ in
-                dragClock.lastDragAt = Date()
+            .updating($isTouching) { _, touching, _ in
+                touching = true
             }
-            .onEnded { value in
+            .onChanged { value in
                 dragClock.lastDragAt = Date()
-                switch HomeShelfSwipe.step(translation: value.translation, rightToLeft: layoutDirection == .rightToLeft) {
-                case .next:
-                    move { model.goNext() }
-                case .previous:
-                    move { model.goPrevious() }
-                case nil:
-                    break
+                if dragClock.start != value.startLocation {
+                    dragClock.start = value.startLocation
+                    dragClock.isHorizontal = nil
+                }
+                let isHorizontal = dragClock.isHorizontal ?? HomeShelfSwipe.isHorizontal(value.translation)
+                dragClock.isHorizontal = isHorizontal
+                if isHorizontal {
+                    follow(value.translation.width)
                 }
             }
+            .onEnded { value in
+                // A finger that rested before lifting is no flick.
+                let rested = Date().timeIntervalSince(dragClock.lastDragAt) > HomeShelfSwipe.flickRest
+                dragClock.lastDragAt = Date()
+                let decided = dragClock.start == value.startLocation ? dragClock.isHorizontal : nil
+                guard decided ?? HomeShelfSwipe.isHorizontal(value.translation) else {
+                    dragClock.isHorizontal = nil
+                    return
+                }
+                endDrag(step: HomeShelfSwipe.step(
+                    across: value.translation.width,
+                    speed: rested ? 0 : value.velocity.width,
+                    pageWidth: pageWidth,
+                    rightToLeft: layoutDirection == .rightToLeft
+                ))
+            }
+    }
+
+    /// One page's way on the row.
+    private var pageWidth: CGFloat {
+        layout.pageStride(perPage: model.tilesPerPage)
+    }
+
+    /// The row moves with the finger (not with Reduce Motion), without an animation of its own.
+    private func follow(_ across: CGFloat) {
+        guard !reduceMotion else {
+            return
+        }
+        let step = HomeShelfSwipe.step(towards: across, rightToLeft: layoutDirection == .rightToLeft)
+        let hasPage = step == .next ? model.canGoNext : model.canGoPrevious
+        var state = slide
+        state.drag(to: HomeShelfSwipe.followed(across: across, pageWidth: pageWidth, hasPage: hasPage), pageCount: model.pageCount)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            pageSlide = state
+        }
+    }
+
+    /// The finger is gone: the page turns by `step`, where there is a page, or the row springs back.
+    private func endDrag(step: HomeShelfSwipe.Step?) {
+        dragClock.isHorizontal = nil
+        dragClock.lastDragAt = Date()
+        var page = model.selectedPage
+        if step == .next, model.canGoNext {
+            page += 1
+        } else if step == .previous, model.canGoPrevious {
+            page -= 1
+        }
+        var state = slide
+        state.release(to: page)
+        pageSlide = state
+        if page != model.selectedPage {
+            move { model.select(page: page) }
+        }
     }
 
     /// Runs a tile's tap unless it is the end of a swipe.
@@ -385,7 +464,7 @@ struct HomeCarouselView: View {
         // front lip of the shelf.
         .padding(.leading, layout.leadingMargin)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
-        .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage))
+        .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage) + slide.dragOffset)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .clipped()
         .contentShape(Rectangle())

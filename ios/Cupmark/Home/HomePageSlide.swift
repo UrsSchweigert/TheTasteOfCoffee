@@ -7,6 +7,8 @@ import SwiftUI
 enum HomeCarouselMotion {
     /// How long the slide takes.
     static let slideDuration: TimeInterval = 0.35
+    /// How long the rest of the way takes after a finger let go (M2-T143): quicker than a page turned by an arrow.
+    static let releaseDuration: TimeInterval = 0.28
     /// The pause between building the arriving page's tiles and moving the row, so they are on screen (beside the
     /// scene, clipped away) before it moves: a view inserted in the same update as the move appears at its end place.
     static let buildPause: Duration = .milliseconds(20)
@@ -21,6 +23,12 @@ enum HomeCarouselMotion {
     static func slide(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeInOut(duration: slideDuration)
     }
+
+    /// The row from where the finger left it to its page, turned or sprung back, without an overshoot; none with
+    /// Reduce Motion.
+    static func release(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .spring(duration: releaseDuration, bounce: 0)
+    }
 }
 
 /// Which pages of the shelf carousel are built and where the row stands, during a page change and at rest (M2-T131).
@@ -33,6 +41,9 @@ enum HomeCarouselMotion {
 /// 3. `settle(generation:)`: after the slide only the new page stays.
 /// A second change before the end keeps every page that may still be on screen and cancels the earlier steps by the
 /// generation.
+///
+/// A finger on the shelf (M2-T143): `drag(to:pageCount:)` builds the neighbouring pages and moves the row with the
+/// finger; `release(to:)` names the page the row ends on, and steps 2 and 3 take it there from where the finger left it.
 struct HomePageSlide: Equatable, Sendable {
     /// The page the row is moved to.
     private(set) var offsetPage: Int
@@ -42,6 +53,10 @@ struct HomePageSlide: Equatable, Sendable {
     private(set) var builtPages: ClosedRange<Int>
     /// Counts the changes; a step of an earlier change does nothing.
     private(set) var generation = 0
+    /// How far the finger has the row away from `offsetPage`, in points.
+    private(set) var dragOffset: CGFloat = 0
+    /// A finger has the row: nothing moves or settles by itself.
+    private(set) var isDragging = false
 
     init(page: Int) {
         offsetPage = page
@@ -50,7 +65,34 @@ struct HomePageSlide: Equatable, Sendable {
     }
 
     /// A change is under way: the row has still to move, or the pages that left are still built.
-    var isSliding: Bool { offsetPage != targetPage || builtPages != targetPage...targetPage }
+    var isSliding: Bool {
+        !isDragging && (offsetPage != targetPage || dragOffset != 0 || builtPages != targetPage...targetPage)
+    }
+
+    /// The finger has the row `offset` points from the page asked for. The first call builds the pages beside it and
+    /// ends any change under way.
+    mutating func drag(to offset: CGFloat, pageCount: Int) {
+        if !isDragging {
+            isDragging = true
+            offsetPage = targetPage
+            let first = max(0, targetPage - 1)
+            let last = max(targetPage, min(pageCount - 1, targetPage + 1))
+            builtPages = min(builtPages.lowerBound, first)...max(builtPages.upperBound, last)
+            generation += 1
+        }
+        dragOffset = offset
+    }
+
+    /// The finger let go (or the touch was taken away): the row goes to `page` from where it is.
+    mutating func release(to page: Int) {
+        guard isDragging else {
+            return
+        }
+        isDragging = false
+        targetPage = page
+        builtPages = min(builtPages.lowerBound, page)...max(builtPages.upperBound, page)
+        generation += 1
+    }
 
     /// Step 1 of a change to `page`; the page already asked for changes nothing.
     mutating func prepare(to page: Int) {
@@ -59,6 +101,8 @@ struct HomePageSlide: Equatable, Sendable {
         }
         targetPage = page
         builtPages = min(builtPages.lowerBound, page)...max(builtPages.upperBound, page)
+        // A change from elsewhere takes the row away from a finger.
+        isDragging = false
         generation += 1
     }
 
@@ -68,11 +112,12 @@ struct HomePageSlide: Equatable, Sendable {
             return
         }
         offsetPage = targetPage
+        dragOffset = 0
     }
 
     /// Step 3: the slide is over; only the shown page stays. Nothing before the row has moved.
     mutating func settle(generation: Int) {
-        guard generation == self.generation, offsetPage == targetPage else {
+        guard generation == self.generation, !isDragging, offsetPage == targetPage, dragOffset == 0 else {
             return
         }
         builtPages = targetPage...targetPage
@@ -83,6 +128,8 @@ struct HomePageSlide: Equatable, Sendable {
         offsetPage = page
         targetPage = page
         builtPages = page...page
+        dragOffset = 0
+        isDragging = false
         generation += 1
     }
 
