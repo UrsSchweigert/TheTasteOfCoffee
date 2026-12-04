@@ -35,7 +35,7 @@ scripts/       repo checks and operator tools
 ## How work happens
 
 - The queue is `backlog/BACKLOG.md`. Take the first task whose status is `todo` and whose dependencies are `done`. Run `/next-task` to do that.
-- One branch (`task/<id>-<slug>`, named for the first task) and one pull request per batch of up to three related tasks (owner, 2026-11-29: fewer macOS runs). Each task keeps its own acceptance criteria, owner agent, tests and backlog status; every task in the batch gets the `reviewer`'s approval; the pull request body lists each task id. Batch only tasks that are unblocked, touch different files or one area, and can be reviewed together (typically iOS tasks that share one macOS run); never batch a task that needs a human decision, spends money or touches a real account, and keep a task that changes the store, sync or the contract on its own. Never commit to `main`.
+- One branch (`task/<id>-<slug>`, named for the first task) and one pull request per batch of up to six related tasks (owner, 2026-11-29: fewer macOS runs; raised from three to six on 2026-12-04, ADR 0063). Each task keeps its own acceptance criteria, owner agent, tests and backlog status; every task in the batch gets the `reviewer`'s approval; the pull request body lists each task id. Batch only tasks that are unblocked, touch different files or one area, and can be reviewed together (typically iOS tasks that share one macOS run); never batch a task that needs a human decision, spends money or touches a real account, and keep a task that changes the store, sync or the contract on its own. Never commit to `main`.
 - The lead session delegates to the specialist agent named in the task, then to `reviewer`. The agent that wrote the code never reviews it.
 - Contract first: if a task changes the API or the vocabulary, `contract-keeper` changes `contracts/` first, then the engineers follow.
 - Tests are written with the code. A task without passing tests is not done.
@@ -74,4 +74,4 @@ Everything only the owner can do (device checks of a build, accounts and secrets
 
 - TypeScript: strict mode, no `any`, zod schemas generated from `contracts/`.
 - Swift: SwiftUI, Swift concurrency, no force unwraps, strings only through the localisation catalogue.
-- Pull requests that stay reviewable (a batch is at most three tasks, roughly under 1,000 changed lines). Plain commit messages that say what changed and why.
+- Pull requests that stay reviewable (a batch is at most six tasks; about 2,000 changed lines is a soft goal, not a limit). Plain commit messages that say what changed and why.

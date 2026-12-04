@@ -87,3 +87,4 @@ What this costs, what it rules out, when to revisit.
 - [0060 Own coffee database with an admin web page and trusted contributors](0060-own-coffee-database-and-trusted-contributors.md)
 - [0061 The CoffeeDB work is parked until the own database is in use](0061-park-coffeedb.md)
 - [0062 The navigation bar title is outside the screen's type hierarchy](0062-bar-title-outside-type-hierarchy.md)
+- [0063 Batches of up to six tasks; one full UI run per batch](0063-bigger-batches.md)
