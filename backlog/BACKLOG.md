@@ -2075,7 +2075,7 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T147 iOS: why a button is off shows when it is tapped
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T130
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2136,7 +2136,7 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T131
 - implements: the owner's device check, 2026-12-04 (issue #310): the bag becomes primary but the view stays on the old page.
@@ -2146,7 +2146,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04): after "Set as primary" (menu or VoiceOver action) the shelf goes to the first page; from a later page it slides there (Reduce Motion: at once) and the tiles' own reorder animation is left out; VoiceOver focus is moved to the bag (not checked with VoiceOver; Reduce Motion not tried on a screen, only in unit tests). A simulator recording shows the slide; for about 0.1 s before it the old page already shows the new order. No tap count changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T154 iOS: for espresso the water field says "In the cup"
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T127
 - implements: the owner's device check, 2026-12-04 (issue #310).
