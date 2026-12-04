@@ -8,7 +8,7 @@ struct SettingsRoute: Hashable {}
 /// headings (M2-T122): the grouped boxes are the grouping, and an explanation icon sits at the right end of the row
 /// it explains (`RowWithInfo`). Each topic is its own section, built by its own function: Statistics (a link, since M2-T59; the title screen has
 /// no bottom bar any more), Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
-/// data on this device (M2-T30), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
+/// data on this device (M2-T30), the data sources (M2-T146), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
 /// No control in Settings takes typed text; Send Feedback (M4-T27) pushes the one screen that does.
 /// Export and account deletion are pushed screens outside `Settings/`, which read what they
 /// need from the environment, so no settings file touches the API client.
@@ -60,6 +60,7 @@ struct SettingsScreen: View {
             notesSection
             feedbackSection
             exportSection
+            sourcesSection
             localDataSection
             accountSection
         }
@@ -283,6 +284,27 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
+        }
+        .cardRow()
+    }
+
+    /// Where the catalogue's data and pictures come from (M2-T146): one row that pushes the Sources page.
+    private var sourcesSection: some View {
+        Section {
+            NavigationLink {
+                SourcesScreen()
+            } label: {
+                Label {
+                    Text(L10n.sourcesTitle)
+                } icon: {
+                    ThemeGlyph(Theme.Art.iconList)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.textPrimary)
+            }
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-sources")
         }
         .cardRow()
     }

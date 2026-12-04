@@ -7,7 +7,7 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
     /// The person's own label photo of this bag, kept on the device (`BagLabelPhotoStore`). Never shown to anyone else.
     case own(URL)
     /// The Open Food Facts picture of the bean, loaded through our API only (`GET /catalogue_images/{image_id}`,
-    /// ADR 0011), shown with its attribution.
+    /// ADR 0011), credited on the Sources page of Settings (M2-T146).
     case catalogue(ResourceID)
 
     /// The sources to try, in this order: the own photo, then the catalogue picture. Empty: the bag has no photo.

@@ -2066,7 +2066,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T144): built (`BagTint` and `bagBackdrop` in `Theme/Theme.swift`, colour sets `BagTintKraft`, `BagTintBlack`, `BagTintCream`). Strength: kraft 0.16, black 0.35 (a faint black barely shows on the dark marble), cream 0.12; one constant each, for the owner to tune after the look on the phone. Dropped with Reduce Transparency or Increase Contrast. `scripts/check-ios-colours.mjs` now computes the plates' text over the marble under each tint (4.5:1 holds); cards are opaque, so their text is unchanged. No text added, so no strings. The screen was seen on the small phone simulator in the cream tint; Reduce Transparency and Increase Contrast are covered by a unit test only; the accessibility audit has no bag screen and was not run. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T146 iOS: photo and data credits move to a Sources page in Settings
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T129
 - implements: the owner's device check, 2026-12-04 (issue #310): move the photo credit to Settings.
@@ -2075,6 +2075,7 @@ Planning notes (planned 2026-11-25):
   - No credit line stands under a photo (bag screen, confirm screen, bean details).
   - ADR 0011 and docs/04 and docs/05 updated. Whether a central page is enough attribution is added to the lawyer item (issue #37) and checked before a release.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, same branch as M2-T144): built (`Settings/SourcesScreen.swift`, row "Sources" below Export); the credit lines under the bag screen photo and under the product section of the confirm screen and the bean details are gone; ADR 0011 addendum, docs/04 and docs/05 updated. The old in-app line named the ODbL for data and picture and gave no link. The page names the ODbL for the data and CC BY-SA 3.0 for the pictures (what Open Food Facts states, and what M2-T156 says) and links the two licence texts; there is no link to Open Food Facts, because the app names none of its hosts (ADR 0011, `ios-scripts.test.mjs`). Open: the comment on issue #37 (is a central page enough; the website and terms still name only the ODbL for data and images). Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T147 iOS: why a button is off shows when it is tapped
 - status: done (2026-12-04: merged in #333 with the full local check and the `ios` job; the owner confirmed it on the phone, issue #310)
@@ -3788,6 +3789,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
     - placeholders for the GeoNames and OpenStreetMap credits, hidden until T44 and T45 ship.
   - The privacy text draft and the companion page say that catalogue data comes from CoffeeDB, that no user data is sent to it, and that a tapped link opens their page (en and de, docs and app).
   - Mac: the `ios` job.
+- note (2026-12-04): M2-T146 already added the Settings page "Sources" with the Open Food Facts credit (`Settings/SourcesScreen.swift`); the credits of this task go on that page, not in a second "Data sources" row.
 
 ### M7-T18 Human: deploy part 1 to dev and check it on a device
 - status: blocked (waits for T10, T14, T15, T16, T17, M4-T39)

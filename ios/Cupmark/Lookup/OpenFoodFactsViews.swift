@@ -39,7 +39,7 @@ struct CatalogueImageView: View {
     }
 }
 
-/// The Open Food Facts name, brand and image of a product, with the ODbL attribution.
+/// The Open Food Facts name, brand and image of a product. The credit is on the Sources page of Settings (M2-T146).
 /// Name and brand are untrusted text from Open Food Facts: shown with `Text(verbatim:)`, so
 /// they are never read as a localisation key or as Markdown (ADR 0005).
 struct OpenFoodFactsSection<Lead: View>: View {
@@ -92,9 +92,6 @@ struct OpenFoodFactsSection<Lead: View>: View {
             }
         } header: {
             ThemeBeanFormHeader(title: title, singleLine: true, titleStyle: titleStyle)
-        } footer: {
-            Text(L10n.openFoodFactsAttribution)
-                .sectionNotePlate()
         }
         .surfaceRow()
     }
@@ -136,7 +133,7 @@ struct OptionalVocabularyPicker<Item: VocabularyItem>: View {
 /// bean, with the optional picks; Reject leads to the pick-list entry.
 ///
 /// The order (M2-T121): the product's name, as the largest text; the section "Bean" (the question, the picture, the
-/// brand, the attribution); the section "Details" (the picks), always open; then the reference and the bag's groups.
+/// brand); the section "Details" (the picks), always open; then the reference and the bag's groups.
 ///
 /// With a `bag` (M2-T101) this is the one confirm screen of the add flow: below the picks and the reference
 /// it shows the bag's dates, size and price band, and the one button saves the bean and the bag together

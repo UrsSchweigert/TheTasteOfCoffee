@@ -140,7 +140,7 @@ final class BagScreenUITests: XCTestCase {
 
     /// The package photo left of the name (M2-T129), on the fixture with photos (`-CupmarkUITestLabelPhoto`) and four
     /// bags: the bag with its own label photo shows that one, not the catalogue picture; another bag of the same bean
-    /// shows the Open Food Facts picture with its attribution; the described bean's bag shows none. The photo is as wide
+    /// shows the Open Food Facts picture, with no credit line under it (M2-T146); the described bean's bag shows none. The photo is as wide
     /// as a bag on the title screen's shelf and stands left of the name.
     @MainActor
     func testThePackagePhotoIsTheOwnPhotoElseTheCataloguePictureElseNone() throws {
@@ -179,7 +179,7 @@ final class BagScreenUITests: XCTestCase {
                 seen.append("own")
                 XCTAssertTrue(hasBrews, "the own photo is the first bag's, the one with brews")
                 XCTAssertFalse(catalogue.exists, "the own photo wins over the catalogue picture")
-                XCTAssertFalse(attribution.exists, "the own photo needs no attribution")
+                XCTAssertFalse(attribution.exists, "no credit line stands under a photo")
                 XCTAssertEqual(own.label, "Your photo of this bag's label")
                 assertPhoto(own, isLeftOf: name, bagWidth: bagWidth)
                 let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -190,8 +190,7 @@ final class BagScreenUITests: XCTestCase {
                 seen.append("catalogue")
                 XCTAssertEqual(name.label, "Cupmark Test Blend", "only the bean with an Open Food Facts picture")
                 XCTAssertEqual(catalogue.label, "Product photo from Open Food Facts")
-                XCTAssertTrue(attribution.exists, "the catalogue picture carries its attribution")
-                XCTAssertTrue(attribution.label.contains("Open Food Facts"))
+                XCTAssertFalse(attribution.exists, "the credit is on the Sources page of Settings")
                 assertPhoto(catalogue, isLeftOf: name, bagWidth: bagWidth)
                 let screenshot = XCTAttachment(screenshot: app.screenshot())
                 screenshot.name = "bag-screen-catalogue-picture"

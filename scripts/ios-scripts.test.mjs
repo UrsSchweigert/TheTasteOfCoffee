@@ -2772,6 +2772,7 @@ const SCREEN_STRUCTS = {
   'Notes/PlaceSheet.swift': ['PlaceSheet'],
   'RootView.swift': ['RootView'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
+  'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],

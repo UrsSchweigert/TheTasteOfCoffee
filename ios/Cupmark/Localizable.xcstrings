@@ -5275,24 +5275,6 @@
         }
       }
     },
-    "open_food_facts.attribution" : {
-      "comment" : "ODbL attribution under Open Food Facts data. Keep the names Open Food Facts and Open Database License.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Produktdaten und Bild von Open Food Facts, verfügbar unter der Open Database License (ODbL)."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Product data and image from Open Food Facts, available under the Open Database License (ODbL)."
-          }
-        }
-      }
-    },
     "open_food_facts.brand" : {
       "comment" : "Label of the brand from Open Food Facts.",
       "extractionState" : "manual",
@@ -13407,6 +13389,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your changes are not saved yet. Tap \"Save\" first, then swipe to the other bag."
+          }
+        }
+      }
+    },
+    "sources.title" : {
+      "comment" : "The Settings row and page that credit the data sources (M2-T146).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        }
+      }
+    },
+    "sources.open_food_facts.name" : {
+      "comment" : "The name of the source; not translated (M2-T146).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Food Facts"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Food Facts"
+          }
+        }
+      }
+    },
+    "sources.open_food_facts.data" : {
+      "comment" : "Sources page: the data and its licence (M2-T146, ADR 0011).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen und Marken von Kaffees, die über den Barcode gefunden werden, stammen von Open Food Facts. Diese Daten stehen unter der Open Database License (ODbL)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Names and brands of coffees found by their barcode come from Open Food Facts. This data is available under the Open Database License (ODbL)."
+          }
+        }
+      }
+    },
+    "sources.open_food_facts.pictures" : {
+      "comment" : "Sources page: the pictures and their licence (M2-T146).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch die Bilder dieser Kaffees stammen von Open Food Facts. Sie stehen unter der Lizenz Creative Commons Namensnennung, Weitergabe unter gleichen Bedingungen (CC BY-SA 3.0)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pictures of these coffees come from Open Food Facts too. They are available under the Creative Commons Attribution-ShareAlike licence (CC BY-SA 3.0)."
+          }
+        }
+      }
+    },
+    "sources.link.odbl" : {
+      "comment" : "Sources page: opens the licence text in the browser (M2-T146).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Database License lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the Open Database License"
+          }
+        }
+      }
+    },
+    "sources.link.cc_by_sa" : {
+      "comment" : "Sources page: opens the licence text in the browser (M2-T146).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lizenz CC BY-SA 3.0 lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the CC BY-SA 3.0 licence"
           }
         }
       }

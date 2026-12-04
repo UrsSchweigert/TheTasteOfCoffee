@@ -302,14 +302,6 @@ struct ShelfEntryEditorScreen: View {
             .sheet(isPresented: $isNaming) {
                 BagNameSheet(model: model)
             }
-            // The Open Food Facts picture carries its attribution (ADR 0011); the own photo needs none.
-            if brewRoute != nil, let shown = packagePhoto?.shown, !shown.isOwn {
-                Text(L10n.openFoodFactsAttribution)
-                    .font(.caption2)
-                    .secondaryText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("shelf-entry-package-photo-attribution")
-            }
         }
         .surfaceRow()
     }
