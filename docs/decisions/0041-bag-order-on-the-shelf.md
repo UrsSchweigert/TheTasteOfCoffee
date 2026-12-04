@@ -62,3 +62,8 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - VoiceOver: a double tap opens the menu, as for touch; "Open bag", "Set as primary", "Move up" and "Move down" are the tile's actions.
 - Not proven: gestures that passed in the simulator have failed on the owner's phone before (M2-T78, M2-T85). The task is done only after the owner has tried it on the phone.
 
+
+## The shelf follows the finger (2026-12-04, M2-T143)
+
+- Owner, 2026-12-04 (issue #310): the slide started only after the gesture ended and felt slow. Costs nothing.
+- It supersedes "with the same animation as the arrows" and the 40-point rule above: a drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it. On release the page turns from 30 % of its width or on a quick flick, quicker than an arrow's slide; else the row springs back. At the first and last page it gives and springs back. With Reduce Motion the row does not follow and the page changes at once on release. The arrows, dots, VoiceOver action and the tap menu are unchanged.

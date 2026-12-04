@@ -1,8 +1,8 @@
 import XCTest
 
-/// The swipe on the shelf scene (M2-T123, ADR 0041) on the `shelf` launch (two bags) with two tiles
-/// per page, so the scene has two pages: a horizontal swipe turns one page and never opens a bag, its
-/// menu or the scanner, and a vertical swipe that starts on the scene still scrolls the list. That
+/// The swipe on the shelf scene (M2-T123, ADR 0041; M2-T143: the row follows the finger) on the `shelf` launch (two
+/// bags) with two tiles per page, so the scene has two pages: a long swipe or a quick flick turns one page, a small
+/// slow one springs back, and none opens a bag, its menu or the scanner, and a vertical swipe that starts on the scene still scrolls the list. That
 /// the gesture works on a phone is the owner's check; this is the simulator's. Nothing is typed.
 final class ShelfSwipeUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -71,14 +71,30 @@ final class ShelfSwipeUITests: XCTestCase {
         XCTAssertTrue(waitForPage("1 of 2", of: pages), "a slow swipe did not turn back")
         assertNothingOpened(app, "a slow swipe")
 
-        // Too short to page, and still not a tap: on a bag and on the scan tile.
+        // Short and slow (M2-T143: no flick): the row springs back, and it is still not a tap.
+        let home = scan.frame
         for x: CGFloat in [-25, 25, -35] {
-            drag(bag, x: x)
+            drag(bag, x: x, velocity: XCUIGestureVelocity(80))
             assertNothingOpened(app, "a short drag of \(x) on a bag")
-            drag(scan, x: x)
+            drag(scan, x: x, velocity: XCUIGestureVelocity(80))
             assertNothingOpened(app, "a short drag of \(x) on the scan tile")
         }
         XCTAssertEqual(pages.value as? String, "1 of 2")
+        XCTAssertEqual(scan.frame.minX, home.minX, accuracy: 1, "the first page did not spring back into place")
+
+        // Short but quick: a flick turns the page.
+        drag(bag, x: -60, velocity: .fast)
+        XCTAssertTrue(waitForPage("2 of 2", of: pages), "a short flick did not turn the page")
+        assertNothingOpened(app, "a short flick")
+        XCTAssertTrue(scan.waitForNonExistence(timeout: 10), "the first page's tiles are still built")
+        // At the last page the shelf gives and springs back: a long pull leaves the page and its tiles.
+        let lastBag = bag.frame
+        drag(bag, x: -200, velocity: .slow)
+        assertNothingOpened(app, "a pull past the last page")
+        XCTAssertEqual(pages.value as? String, "2 of 2")
+        XCTAssertEqual(bag.frame.minX, lastBag.minX, accuracy: 1, "the shelf did not spring back")
+        drag(bag, x: 150)
+        XCTAssertTrue(waitForPage("1 of 2", of: pages))
 
         // The arrows still page, and a tap still opens the menu.
         app.buttons["home-carousel-next"].tap()
