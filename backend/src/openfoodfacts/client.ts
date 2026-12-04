@@ -1,6 +1,6 @@
 // The outbound Open Food Facts client (task M1-T4b; docs/05-system-design.md,
-// Barcode lookup; ADR 0005). The only code in the backend that calls a host
-// outside AWS.
+// Barcode lookup; ADR 0005). The only code behind an API request that calls a
+// host outside AWS (the scheduled import has its own client, src/coffeedb/).
 //
 // - One URL shape, built here from a constant origin and a canonical EAN-13:
 //   `https://world.openfoodfacts.org/api/v2/product/<ean>.json?fields=product_name,brands,image_front_url,categories_tags`.
