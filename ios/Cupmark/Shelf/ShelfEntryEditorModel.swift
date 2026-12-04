@@ -77,6 +77,15 @@ final class ShelfEntryEditorModel {
 
     let mode: Mode
     var draft: ShelfEntryDraft
+    /// What is typed as the name of a bag being added that needs one (M2-T128); saved with the bag.
+    var nameInput = ""
+    /// The person's own name for the stored bag (M2-T128, ADR 0058); nil without one. Written at
+    /// once (`saveOwnTexts`), not with the draft: it is never part of what the outbox sends.
+    private(set) var ownName: String?
+    /// The person's own maker (roaster) for the stored bag, written the same way.
+    private(set) var ownMaker: String?
+    /// The product of the one confirm screen (`addConfirming`), once it is known.
+    private var confirmingProduct: ShelfBeanSummary?
     /// The chosen bean's local id when editing; nil when adding (the bean is the mode's).
     var beanLocalID: UUID?
     private(set) var bean: ShelfBeanSummary
@@ -161,6 +170,8 @@ final class ShelfEntryEditorModel {
                 productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
                 issue = entry.syncIssue
                 isFinished = entry.finished
+                ownName = entry.ownName
+                ownMaker = entry.ownMaker
             } else {
                 draft = ShelfEntryDraft(purchaseDate: nil)
                 bean = ShelfBeanSummary(nil)
@@ -286,6 +297,10 @@ final class ShelfEntryEditorModel {
         guard draft.isComplete, failure != .notFound else {
             return false
         }
+        // A bag without a catalogue name is not added without a name of its own (M2-T128).
+        if isAdding, needsName, BagTextRules.value(from: nameInput) == nil {
+            return false
+        }
         // A saved new bag cannot be saved again (a second tap would add a second bag).
         if isAdding, didSave {
             return false
@@ -295,6 +310,86 @@ final class ShelfEntryEditorModel {
 
     /// True once an add mode wrote its entry.
     private(set) var didSave = false
+
+    // MARK: - The person's own name and maker for the bag (M2-T128, ADR 0058)
+
+    /// Whether the catalogue and Open Food Facts have no name for the bag's bean (one the person
+    /// described, or a barcode not answered yet). Such a bag is named when it is added, and its
+    /// name can then be changed but not removed. The maker is never required.
+    var needsName: Bool {
+        if case .addConfirming = mode {
+            // Until the screen says which product it confirms, nothing is asked.
+            return confirmingProduct.map { product in product.catalogueName == nil } ?? false
+        }
+        return bean.catalogueName == nil
+    }
+
+    /// Tells the one confirm screen's bag which product it confirms.
+    func setConfirmingProduct(name: String?, brand: String?) {
+        confirmingProduct = ShelfBeanSummary(name: name, brand: brand, attributes: [])
+    }
+
+    /// What the top of the bag screen shows: the bean under the bag's own name and maker, and
+    /// while a bag that needs a name is added, what is typed.
+    var titleSummary: ShelfBeanSummary {
+        if isAdding {
+            return bean.named(needsName ? BagTextRules.value(from: nameInput) : nil)
+        }
+        return bean.named(ownName, maker: ownMaker)
+    }
+
+    /// True while a bag that needs a name is added and has no usable one yet.
+    var isAwaitingName: Bool {
+        isAdding && needsName && BagTextRules.value(from: nameInput) == nil
+    }
+
+    /// Whether the own name may only be changed: there is one, and no catalogue name could take
+    /// its place.
+    var mustKeepOwnName: Bool {
+        needsName && ownName != nil
+    }
+
+    /// Whether Save of the two fields would write: both fit, the name is not emptied where it
+    /// must stay, and something differs.
+    func canSaveOwnTexts(name: String, maker: String) -> Bool {
+        guard !isAdding, BagTextRules.isAllowed(name), BagTextRules.isAllowed(maker) else {
+            return false
+        }
+        let newName = BagTextRules.value(from: name)
+        if mustKeepOwnName, newName == nil {
+            return false
+        }
+        return newName != ownName || BagTextRules.value(from: maker) != ownMaker
+    }
+
+    /// Writes the stored bag's own name and maker at once; a blank one removes that value, so the
+    /// catalogue's shows again. False when nothing was written (a refused text, a bag that is
+    /// gone, or a failed write, which `failure` then says).
+    @discardableResult
+    func saveOwnTexts(name: String, maker: String) -> Bool {
+        guard canSaveOwnTexts(name: name, maker: maker), case .edit(let entryID) = mode, !didDelete else {
+            return false
+        }
+        do {
+            guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+                failure = .notFound
+                return false
+            }
+            guard try store.setOwnTexts(name: name, maker: maker, for: entry) else {
+                return false
+            }
+            ownName = entry.ownName
+            ownMaker = entry.ownMaker
+            if failure == .saveFailed {
+                failure = nil
+            }
+            return true
+        } catch {
+            // The store already put back what it changed (`AccountStore.write`).
+            failure = .saveFailed
+            return false
+        }
+    }
 
     // MARK: - Dates for the pickers
 
@@ -476,6 +571,8 @@ final class ShelfEntryEditorModel {
         averages = ShelfEntryEditorModel.averages(of: entry)
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
         issue = entry.syncIssue
+        ownName = entry.ownName
+        ownMaker = entry.ownMaker
         takeFinished(from: entry)
         readShelfPlace()
     }
@@ -580,6 +677,10 @@ final class ShelfEntryEditorModel {
         }
         let entry = StoredShelfEntry(purchaseDate: purchaseDate)
         draft.apply(to: entry)
+        // The name goes into the context first, so the one save of `addEntry` writes both or neither.
+        if needsName {
+            try store.stageOwnTexts(name: nameInput, maker: nil, ofShelfEntry: entry.localID)
+        }
         try addEntry(store, entry, bean)
         return entry.localID
     }

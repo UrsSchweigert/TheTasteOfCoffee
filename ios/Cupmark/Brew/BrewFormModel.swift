@@ -92,7 +92,7 @@ final class BrewFormModel {
         recentBrews = brews.prefix(BrewFormModel.recentBrewLimit).map { brew in BrewDraft(brew) }
         let entry = try? store.shelfEntry(localID: localID)
         if let entry, entry.syncState != .pendingDelete {
-            bean = ShelfBeanSummary(entry.bean)
+            bean = ShelfBeanSummary(bag: entry)
             roastDate = entry.roastDate
             let copy = BrewFormModel.startingDraft(start, entry: entry, store: store)
             draft = copy?.draft ?? BrewDraft(method: entry.liveBrewsNewestFirst.first?.method)
@@ -440,7 +440,7 @@ final class BrewFormModel {
             }
         }
         shelfEntryLocalID = localID
-        bean = ShelfBeanSummary(entry.bean)
+        bean = ShelfBeanSummary(bag: entry)
         roastDate = entry.roastDate
         if failure == .notFound {
             failure = nil
@@ -459,7 +459,7 @@ final class BrewFormModel {
             failure = .notFound
             return
         }
-        bean = ShelfBeanSummary(entry.bean)
+        bean = ShelfBeanSummary(bag: entry)
         roastDate = entry.roastDate
         if failure == .notFound {
             failure = nil

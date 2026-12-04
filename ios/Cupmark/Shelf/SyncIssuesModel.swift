@@ -98,7 +98,7 @@ final class SyncIssuesModel {
             return try store.bean(localID: item.localID).map { bean in SyncIssueSubject.bean(ShelfBeanSummary(bean)) }
         case .shelfEntry:
             return try store.shelfEntry(localID: item.localID).map { entry in
-                SyncIssueSubject.shelfEntry(ShelfBeanSummary(entry.bean), purchaseDate: entry.purchaseDate)
+                SyncIssueSubject.shelfEntry(ShelfBeanSummary(bag: entry), purchaseDate: entry.purchaseDate)
             }
         case .brew:
             return try store.brew(localID: item.localID).map { brew in SyncIssueSubject.brew(methodID: brew.methodID, brewedAt: brew.brewedAt) }

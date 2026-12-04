@@ -1,4 +1,5 @@
 import Security
+import SwiftData
 import XCTest
 @testable import Cupmark
 
@@ -434,6 +435,43 @@ final class AccountDeletionTests: XCTestCase {
         XCTAssertEqual(app.auth.phase, .signedOut)
         XCTAssertEqual(app.auth.failure, .accountDeleted)
         XCTAssertNil(records.record)
+    }
+
+    // MARK: - Bag names and makers (M2-T128, ADR 0058)
+
+    /// Account deletion deletes the bags' own names and makers (they are in the account's store), sends none
+    /// of them, and leaves another account's on the device.
+    func testAccountDeletionDeletesTheBagTextsAndKeepsAnotherAccountsTexts() async throws {
+        let script = DeleteScript([204])
+        let server = try StubServer { request in try script.respond(to: request) }
+        let credentials = signedIn(account)
+        let records = FakeAccountDeletionStore()
+        try seedLocalData(of: account)
+        for owner in [account, bystander] {
+            let store = try AccountStore.open(for: owner, in: stores, brewPhotos: brewPhotos)
+            let bean = StoredBean(try StoreFixtures.bean())
+            try store.addBean(bean, syncState: .synced)
+            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+            try store.setOwnTexts(name: "Own bag name", maker: "Own bag maker", for: entry)
+        }
+        let app = try await launch(server: server, credentials: credentials, records: records)
+
+        app.deletion.start()
+        await app.deletion.running?.value
+        await settle()
+
+        try assertLocalDataGone(of: account)
+        XCTAssertEqual(try bagTextCount(of: account), 0)
+        XCTAssertEqual(try bagTextCount(of: bystander), 1)
+        for request in server.requests {
+            XCTAssertFalse(String(decoding: request.body ?? Data(), as: UTF8.self).contains("Own bag"))
+        }
+    }
+
+    private func bagTextCount(of account: AccountID) throws -> Int {
+        let store = try AccountStore.open(for: account, in: stores, brewPhotos: brewPhotos)
+        return try store.context.fetchCount(FetchDescriptor<OwnBagText>())
     }
 
     // MARK: - Private notes (M4-T19, ADR 0044)

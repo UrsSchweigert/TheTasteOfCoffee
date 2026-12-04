@@ -558,6 +558,57 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertEqual(try reopened.shelfEntry(localID: entryIDs[0])?.attributeOverrideIDs, BeanAttributeIDs(roastLevel: roast))
     }
 
+    /// A store written by version 8 opens with version 9 (M2-T128, ADR 0058) through the
+    /// lightweight stage: every item, the note and the outbox stay, no bag has a name or maker of its own,
+    /// and one given then queues nothing and is still there after the store opens again.
+    func testAVersion8StoreOpensWithVersion9AndKeepsEveryItemWithoutBagTexts() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let beanID = UUID()
+        let entryID = UUID()
+        let brewID = UUID()
+        let methodID = try StoreFixtures.first(Vocabulary.Method.self).rawValue
+        let paid = Entitlement(state: .subscribed)
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV8.self), account: account) { context in
+            let bean = CupmarkSchemaV7.StoredBean(localID: beanID, serverID: StoreFixtures.beanID, barcode: "4006381333931")
+            bean.syncStateRaw = SyncState.synced.rawValue
+            context.insert(bean)
+            let entry = CupmarkSchemaV7.StoredShelfEntry(localID: entryID, serverID: StoreFixtures.shelfEntryID, purchaseDate: try StoreFixtures.day("2026-11-20"))
+            entry.syncStateRaw = SyncState.synced.rawValue
+            entry.position = 0
+            context.insert(entry)
+            entry.bean = bean
+            let brew = CupmarkSchemaV7.StoredBrew(localID: brewID, brewedAtMilliseconds: 5_000, methodID: methodID)
+            context.insert(brew)
+            brew.shelfEntry = entry
+            context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "brew", actionRaw: "create", localID: brewID))
+            context.insert(try PrivateNote.make(subject: .brew(brewID), text: "Grind finer", at: Date(timeIntervalSince1970: 1_790_000_000)))
+        }
+
+        do {
+            let store = try AccountStore.open(for: account, in: folder)
+
+            let entries = try store.shelfEntries()
+            XCTAssertEqual(entries.map(\.localID), [entryID])
+            XCTAssertEqual(entries.first?.position, 0)
+            XCTAssertEqual(entries.first?.bean?.localID, beanID)
+            XCTAssertNil(entries.first?.ownName, "a store of version 8 has no bag name")
+            XCTAssertNil(entries.first?.ownMaker)
+            XCTAssertEqual(try store.brew(localID: brewID)?.shelfEntry?.localID, entryID)
+            XCTAssertEqual(try store.privateNote(for: .brew(brewID), entitlement: paid)?.text, "Grind finer")
+            XCTAssertEqual(try store.outboxOperations().count, 1)
+
+            let entry = try XCTUnwrap(entries.first)
+            try store.setOwnTexts(name: "Morning", maker: "Corner", for: entry)
+            XCTAssertEqual(try store.outboxOperations().count, 1)
+        }
+
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try reopened.shelfEntry(localID: entryID)?.ownName, "Morning")
+        XCTAssertEqual(try reopened.shelfEntry(localID: entryID)?.ownMaker, "Corner")
+        XCTAssertEqual(try reopened.outboxOperations().count, 1)
+    }
+
     func testAVersion2StoreOpensAgainWithItsQueuedPhotos() throws {
         let folder = directory
         let account = AccountID(subject: AuthFixtures.subject)

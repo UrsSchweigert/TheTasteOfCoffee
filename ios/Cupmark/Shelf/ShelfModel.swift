@@ -10,6 +10,13 @@ struct ShelfBeanSummary: Equatable, Sendable {
     let name: String?
     let brand: String?
     let attributes: [BeanAttributeRow]
+    /// The person's own name for the bag (M2-T128, ADR 0058), which then is the bag's title.
+    /// Only a summary of a bag has one, never a summary of a bean. Typed text of this device:
+    /// `Text(verbatim:)` only, never sent or logged.
+    private(set) var ownName: String?
+    /// The person's own maker (roaster) for the bag, which wins over the catalogue's. The same
+    /// rules as `ownName`.
+    private(set) var ownMaker: String?
 
     init(name: String?, brand: String?, attributes: [BeanAttributeRow]) {
         self.name = ShelfBeanSummary.shown(name)
@@ -28,6 +35,44 @@ struct ShelfBeanSummary: Equatable, Sendable {
                 BeanAttributeRow.rows(operatorAttributes: bean.operatorAttributes, pickedAttributes: bean.pickedAttributes)
             } ?? []
         )
+    }
+
+    /// The bag: its bean, under the person's own name and maker for it where it has them.
+    init(bag entry: StoredShelfEntry?) {
+        self.init(entry?.bean)
+        ownName = entry?.ownName
+        ownMaker = entry?.ownMaker
+    }
+
+    /// This summary under the bag's own texts.
+    func named(_ ownName: String?, maker ownMaker: String? = nil) -> ShelfBeanSummary {
+        var summary = self
+        summary.ownName = ownName
+        summary.ownMaker = ownMaker
+        return summary
+    }
+
+    /// The maker shown: the person's own, else the catalogue's brand.
+    var maker: String? {
+        ownMaker ?? brand
+    }
+
+    /// The text that names the bag: the own name, else the catalogue's name, else, for a bean
+    /// with a brand and no name, the maker. Nil where the attributes stand in.
+    var title: String? {
+        ownName ?? name ?? (brand == nil ? nil : maker)
+    }
+
+    /// The maker as a line of its own under the title; nil without one, and where the maker is
+    /// the title itself.
+    var makerLine: String? {
+        ownName == nil && name == nil && brand != nil ? nil : maker
+    }
+
+    /// The name the catalogue or Open Food Facts gives the bean (its name, else its brand), nil
+    /// for a bean the person described.
+    var catalogueName: String? {
+        name ?? brand
     }
 
     /// Whether the bean has Open Food Facts text to show; otherwise its attributes are shown.
@@ -66,7 +111,7 @@ struct ShelfRow: Identifiable, Equatable, Sendable {
 
     init(_ entry: StoredShelfEntry, now: Date, calendar: Calendar, pendingBean: PendingBeanState? = nil, averages: ShelfAverages = .none) {
         id = entry.localID
-        bean = ShelfBeanSummary(entry.bean)
+        bean = ShelfBeanSummary(bag: entry)
         purchaseDate = entry.purchaseDate
         roastDate = entry.roastDate
         daysSinceRoast = entry.daysSinceRoast(on: now, calendar: calendar)

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const script = join(dirname(fileURLToPath(import.meta.url)), 'check-no-free-text.sh');
 const FEEDBACK = 'ios/Cupmark/Feedback/FeedbackScreen.swift';
 const NOTES = 'ios/Cupmark/Notes/NoteEditor.swift';
+const BAG_NAME = 'ios/Cupmark/BagName/BagNameField.swift';
 const OTHER = 'ios/Cupmark/Home/HomeScreen.swift';
 
 function run(t, files) {
@@ -58,4 +59,27 @@ test('SecureField in an allowed file fails', (t) => {
 
 test('no typed-text control passes', (t) => {
   assert.equal(run(t, { [OTHER]: 'Text("hi")\n' }).status, 0);
+});
+
+const field = 'import SwiftUI\nstruct F: View { var body: some View { TextField("a", text: $t) } }\n';
+
+test('a TextField in the bag-name input file passes (ADR 0058)', (t) => {
+  const r = run(t, { [BAG_NAME]: field });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('only a TextField is allowed there: TextEditor, SecureField and searchable fail', (t) => {
+  for (const body of [editor, 'SecureField("p", text: $p)\n', 'List {}.searchable(text: $q)\n', 'let f = UITextField()\n']) {
+    const r = run(t, { [BAG_NAME]: `${field}${body}` });
+    assert.equal(r.status, 1, body);
+    assert.match(r.stdout, /BagNameField\.swift/);
+  }
+});
+
+test('the allowance is that one file: another file of its directory or a similar path fails', (t) => {
+  for (const rel of ['ios/Cupmark/BagName/BagNameSheet.swift', 'ios/Cupmark/BagName/More/BagNameField.swift', 'ios/Cupmark/BagNameField.swift', 'ios/Cupmark/Shelf/BagNameField.swift']) {
+    const r = run(t, { [BAG_NAME]: field, [rel]: field });
+    assert.equal(r.status, 1, rel);
+    assert.ok(r.stdout.includes(rel), rel);
+  }
 });

@@ -68,7 +68,11 @@ enum UITestAPI {
         if method == "POST", path == "/beans",
            ProcessInfo.processInfo.arguments.contains(UITestFixtures.beanCreatedArgument)
             || ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument),
-           let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
+           let body = try? JSONEncoder().encode(
+            ProcessInfo.processInfo.arguments.contains(UITestFixtures.namelessBeanArgument)
+                ? UITestFixtures.describedBean()
+                : UITestFixtures.catalogueBean()
+           ) {
             return (201, body)
         }
         if method == "POST", path == "/feedback" {

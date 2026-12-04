@@ -153,6 +153,8 @@ extension AccountStore {
             stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
         }
         try removePrivateNote(ofRemoved: item)
+        // A bag takes its own name and maker with it (M2-T128).
+        try removeOwnTexts(ofRemoved: item)
         context.delete(item)
     }
 

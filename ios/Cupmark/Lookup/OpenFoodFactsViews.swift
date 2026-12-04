@@ -162,16 +162,22 @@ struct OpenFoodFactsConfirmView: View {
         Form {
             Section {
                 BagTitleView(
-                    summary: ShelfBeanSummary(name: product.name, brand: product.brand, attributes: []),
+                    summary: ShelfBeanSummary(name: product.name, brand: product.brand, attributes: []).named(bag?.titleSummary.ownName),
                     vocabulary: vocabulary,
                     language: language,
                     showsBrand: false,
+                    isAwaitingName: bag?.isAwaitingName ?? false,
                     identifier: "lookup-product-name"
                 ) {
                     EmptyView()
                 }
             }
             .surfaceRow()
+            // A hit without a name or a brand: the bag is named here (M2-T128).
+            if let bag, bag.needsName {
+                BagNameSection(model: bag)
+                    .disabled(isSaving)
+            }
             if looksLikeCoffee == false {
                 Section {
                     Label {
@@ -269,6 +275,14 @@ struct OpenFoodFactsConfirmView: View {
         // The text inside the sections is smaller than their titles and the name (M2-T121).
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
+        .scrollDismissesKeyboard(.interactively)
+        .onAppear {
+            bag?.setConfirmingProduct(name: product.name, brand: product.brand)
+        }
+        // The bag is made when the lookup screen appears, which may be after this view.
+        .onChange(of: bag == nil) {
+            bag?.setConfirmingProduct(name: product.name, brand: product.brand)
+        }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {
             actions

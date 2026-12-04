@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A bean as the shelf shows it: the Open Food Facts name and brand, or else its attribute
+/// A bean as the shelf shows it: a bag's own name and maker (M2-T128), else the Open Food Facts name and brand, or else its attribute
 /// labels from contracts/i18n, or "Bean without details".
 ///
 /// Name and brand are untrusted Open Food Facts text (ADR 0005): `Text(verbatim:)` only, so
@@ -12,22 +12,21 @@ struct BeanSummaryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if summary.hasOpenFoodFactsText {
-                if let name = summary.name {
-                    Text(verbatim: name)
-                        .font(.headline)
-                }
-                if let brand = summary.brand {
-                    Text(verbatim: brand)
-                        .font(.subheadline)
-                        .secondaryText()
-                }
+            // The title (a bag's own name wins, M2-T128), then the maker (the own one wins).
+            if let name = summary.title {
+                Text(verbatim: name)
+                    .font(.headline)
             } else if summary.attributes.isEmpty {
                 Text(L10n.shelfBeanUnnamed)
                     .font(.headline)
             } else {
                 Text(verbatim: attributeList)
                     .font(.headline)
+            }
+            if let brand = summary.makerLine {
+                Text(verbatim: brand)
+                    .font(.subheadline)
+                    .secondaryText()
             }
         }
     }
