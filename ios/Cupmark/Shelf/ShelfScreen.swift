@@ -405,7 +405,8 @@ struct ShelfScreen: View {
             BrewSheet(store: store, route: route, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
-            ShelfEntryEditorScreen(store: store, mode: .edit(route.localID), vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
+            // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
+            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
                 // Back to the shelf and into the scanner; the old bag stays until the new one is saved (M2-T110).
                 if var path = rootPath?.wrappedValue, !path.isEmpty {
                     path.removeLast(path.count)

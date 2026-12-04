@@ -23,13 +23,19 @@ private struct ShelfTileButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// When the scene's drag was last seen, and whose it is. A class, so writing it during a drag redraws nothing.
-private final class ShelfDragClock {
+/// When a horizontal swipe's drag was last seen, and whose it is. A class, so writing it during a drag redraws
+/// nothing. The shelf scene's, and the bag screen's title area's (M2-T144).
+final class ShelfDragClock {
     var lastDragAt = Date.distantPast
     /// Decided where the drag starts: the shelf's (horizontal) or the list's; nil between drags.
     var isHorizontal: Bool?
     /// Where that drag started, so a decision never carries over to another drag.
     var start: CGPoint?
+
+    /// Whether a tap now is a tap of its own, not part or the end of a swipe.
+    var allowsTap: Bool {
+        isHorizontal != true && HomeShelfSwipe.allowsTap(lastDragAt: lastDragAt, now: Date())
+    }
 }
 
 /// One request to move VoiceOver's focus to the bag made primary; `count` makes a repeat a new request.

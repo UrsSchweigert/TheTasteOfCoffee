@@ -30,12 +30,17 @@ struct ShelfEntryEditorScreen: View {
     /// presented in a sheet: no "Cancel" (the back button leaves), and a save does not dismiss, because the
     /// caller closes the flow itself in `onFinished`.
     private let isEmbedded: Bool
+    /// The neighbouring bags and how to turn to them (M2-T144); nil where the screen shows one bag only.
+    private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingDelete = false
     /// A tap on a greyed-out button shows why it is off (M2-T147): the removal, "Different Bean".
     @State private var explainingDelete = false
     @State private var explainingBeanChange = false
+    /// A swipe to another bag was refused because of unsaved changes (M2-T144).
+    @State private var explainingSwipe = false
+    @State private var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
     @State private var isNaming = false
     /// The list of other beans is pushed ("Different Bean").
@@ -67,6 +72,7 @@ struct ShelfEntryEditorScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
+        paging: BagPaging? = nil,
         onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
@@ -80,6 +86,7 @@ struct ShelfEntryEditorScreen: View {
         self.language = language
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
+        self.paging = paging
         self.onChooseDifferentBean = onChooseDifferentBean
     }
 
@@ -261,25 +268,25 @@ struct ShelfEntryEditorScreen: View {
 
     private func titleSection(scrollTo proxy: ScrollViewProxy) -> some View {
         // The very top: the name, the largest text, with the score under it (M2-T118). A tap on the score scrolls
-        // to the dimension section below.
+        // to the dimension section below. A swipe on it turns to the neighbouring bag (M2-T144).
         Section {
-            BagTitleView(summary: model.titleSummary, vocabulary: vocabulary, language: language, isAwaitingName: model.isAwaitingName, onEdit: editNameAction, identifier: "shelf-entry-bean") {
-                // The package photo (M2-T129): own, else the catalogue's, else nothing.
-                if brewRoute != nil, let packagePhoto {
-                    BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
-                }
-            } details: {
-                if brewRoute != nil {
-                    CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
-                        // The group starts closed: open it, then scroll once its rows are there.
-                        averagesGroup.expand()
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(150))
-                            withAnimation {
-                                proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
-                            }
-                        }
+            Group {
+                if let paging, brewRoute != nil {
+                    BagSwipeArea(
+                        neighbours: paging.neighbours,
+                        isBlocked: model.hasChanges,
+                        clock: swipeClock,
+                        onBlocked: { explainingSwipe = true },
+                        onTurn: paging.turn
+                    ) {
+                        titleView(scrollTo: proxy)
+                    } neighbour: { other in
+                        BagTitlePreview(bag: other, store: model.store, vocabulary: vocabulary, language: language, photoSize: BagPackagePhotoSize.bagSize(screen: screenSize))
                     }
+                    .listRowInsets(EdgeInsets())
+                    .offReason(isShowing: $explainingSwipe, text: L10n.bagSwipeUnsaved, identifier: "bag-swipe-unsaved")
+                } else {
+                    titleView(scrollTo: proxy)
                 }
             }
             .sheet(isPresented: $isNaming) {
@@ -297,12 +304,66 @@ struct ShelfEntryEditorScreen: View {
         .surfaceRow()
     }
 
+    private func titleView(scrollTo proxy: ScrollViewProxy) -> some View {
+        BagTitleView(
+            summary: model.titleSummary,
+            vocabulary: vocabulary,
+            language: language,
+            isAwaitingName: model.isAwaitingName,
+            onEdit: editNameAction,
+            onPrevious: turnAction(paging?.neighbours.previous),
+            onNext: turnAction(paging?.neighbours.next),
+            identifier: "shelf-entry-bean"
+        ) {
+            // The package photo (M2-T129): own, else the catalogue's, else nothing.
+            if brewRoute != nil, let packagePhoto {
+                BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+            }
+        } details: {
+            if brewRoute != nil {
+                CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
+                    // Not at the end of a swipe that started on the score (M2-T144).
+                    guard swipeClock.allowsTap else {
+                        return
+                    }
+                    // The group starts closed: open it, then scroll once its rows are there.
+                    averagesGroup.expand()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(150))
+                        withAnimation {
+                            proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// VoiceOver's "Previous bag" and "Next bag" (M2-T144): the same turn as the swipe, with the same refusal while
+    /// changes are not saved. Nil where there is no such bag.
+    private func turnAction(_ other: UUID?) -> (@MainActor () -> Void)? {
+        guard let paging, let other, brewRoute != nil else {
+            return nil
+        }
+        return {
+            if model.hasChanges {
+                explainingSwipe = true
+            } else {
+                paging.turn(other)
+            }
+        }
+    }
+
     /// The pencil next to the name of a stored bag; nil while adding (M2-T128).
     private var editNameAction: (@MainActor () -> Void)? {
         guard brewRoute != nil else {
             return nil
         }
-        return { isNaming = true }
+        return {
+            if swipeClock.allowsTap {
+                isNaming = true
+            }
+        }
     }
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag

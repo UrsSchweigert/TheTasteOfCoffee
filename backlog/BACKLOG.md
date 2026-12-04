@@ -2044,7 +2044,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t143-shelf-follows-finger`, one batch with M2-T155 and M2-T119): built; see ios/README.md "The shelf follows the finger". A drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it; release turns from 30 % of a page's width or on a quick flick, else the row springs back; at the ends it gives and springs back; Reduce Motion changes the page at once on release. No text changed, no tap count changed. The start distance stays 15 pt (10 pt stopped the list from scrolling from the scene, caught by `ShelfSwipeUITests`). Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T144 iOS: swipe on the bag screen's title area to the previous or next bag
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T143
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2052,6 +2052,7 @@ Planning notes (planned 2026-11-25):
   - On a stored bag's screen a left or right swipe on the title area (photo, name, score) opens the next or previous bag in the shelf's order, with the same finger-following feel as M2-T143. No wrap-around unless the shelf wraps.
   - Unsaved changes are never lost by a swipe; the back button returns to where the person came from; vertical scrolling is unaffected; VoiceOver has actions for previous and next.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, branch `task/m2-t144-bag-screen-swipe`, one batch with M2-T145, T146, T148 and T157): built (`Shelf/BagPaging.swift`). Decisions taken, to be confirmed by the owner's check: (1) with unsaved changes the title gives, springs back and says why in a popover (nothing is saved or dropped by itself); (2) the order is the title screen's shelf, so a finished bag's screen turns to no other bag; (3) only the title area moves during the drag, the rest of the screen changes when the turn ends. No wrap-around. No tap count changed. `BagSwipeUITests` passed on the large and the small phone simulator (iOS 27.2). VoiceOver actions and Reduce Motion were not tried on a screen. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T145 iOS: a faint layer in the bag's shelf colour behind the bag screen
 - status: todo

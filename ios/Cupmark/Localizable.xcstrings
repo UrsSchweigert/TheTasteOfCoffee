@@ -13356,6 +13356,60 @@
           }
         }
       }
+    },
+    "bag.previous" : {
+      "comment" : "VoiceOver action on the bag screen's name (M2-T144).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous bag"
+          }
+        }
+      }
+    },
+    "bag.next" : {
+      "comment" : "VoiceOver action on the bag screen's name (M2-T144).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next bag"
+          }
+        }
+      }
+    },
+    "bag.swipe_unsaved" : {
+      "comment" : "Why a swipe on the bag screen's title did not turn the bag (M2-T144).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen sind noch nicht gespeichert. Tippe zuerst auf „Speichern“, dann wische zur anderen Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your changes are not saved yet. Tap \"Save\" first, then swipe to the other bag."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -669,6 +669,10 @@ enum L10n {
     static var homeBagMakeDefault: LocalizedStringKey { "home.bag_tile.make_default" }
     static var homeBagMore: LocalizedStringKey { "home.bag_tile.more" }
     static var homeBagOpen: LocalizedStringKey { "home.bag_tile.open" }
+    // The swipe to the neighbouring bag on the bag screen (M2-T144).
+    static var bagPrevious: LocalizedStringKey { "bag.previous" }
+    static var bagNext: LocalizedStringKey { "bag.next" }
+    static var bagSwipeUnsaved: LocalizedStringKey { "bag.swipe_unsaved" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }
