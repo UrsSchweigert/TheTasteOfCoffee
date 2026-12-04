@@ -31,3 +31,14 @@ ADR 0048 fixes what the admin page shows and does. M4-T34 turns it into a contra
 - Backend (M4-T35 to T37) loads the audit lists from `contracts/audit/v1/audit.json` and generates its zod types from `admin.openapi.yaml`; the backend generator must learn the admin document and the `x-free-text` marker. The page (T40) uses the same ids.
 - Routes are contract only until T36 and T37; no infrastructure changes here.
 - A new id in `audit.json`, a new route or a new setting is a contract change in this repository first.
+
+## Addendum, 2026-12-04 (M7-T4): brand-to-roaster routes and audit/v2
+
+- Decided by: agent (contract-keeper), under ADR 0014; implements ADR 0053 point 6. Additive, no route or id removed, no cost.
+- `audit/v2/audit.json` is v1 with ids appended; v1 is not edited. The admin contract and its lint bind v2. The two matcher reasons are `exact_name_match` and `suffix_name_match`.
+- The admin document now also returns catalogue text (`x-free-text-from`: the Open Food Facts brand, a roaster's name and city from CoffeeDB), response-only, in three listed fields. No request carries text.
+- The link write takes no `reason_id`: the server records the matched proposal's reason, otherwise `owner_decision`.
+- "Exactly one of `roaster_id` and `unlink: true`" is not fully expressible in the schema subset without `oneOf`: the schema refuses both (`not`), the server refuses neither and `unlink: false` with 400.
+- The write has a path parameter, so the confirmation is bound to the `brand_id` as well as to the operator, the action and the body.
+- A roaster in the admin API carries `coffeedb_url`, because CoffeeDB's terms ask for the credit next to each record.
+

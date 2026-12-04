@@ -3626,7 +3626,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Stands alone (contract).
 
 ### M7-T4 Contract: admin routes for brand-to-roaster links; audit/v2
-- status: todo
+- status: in-progress (2026-12-04: contract written, waits for review: `audit/v2/audit.json` (v1 untouched, hash pinned), `admin.openapi.yaml` 0.2.0 with the brand, roaster and link routes, the admin lint bound to v2, ADR 0051 addendum; no CoffeeDB data used. Follow-ups: M7-T11 moves the backend's audit generator to v2; M7-T15 has no admin route that lists roaster countries)
 - owner: contract-keeper
 - depends: M7-T1, M4-T34
 - implements: ADR 0053 point 6; ADR 0048 points 3, 4 and 6; ADR 0051
