@@ -2,7 +2,8 @@
 // src/generated/vocabulary.ts from the published versions in
 // contracts/vocabulary and the contract's x-vocabulary* tags, and
 // src/generated/export.ts from the x-csv-* extensions of GET /export, and
-// src/generated/aggregation.ts from contracts/aggregation/v1 (reason ids, histogram buckets).
+// src/generated/aggregation.ts from contracts/aggregation/v1 (reason ids, histogram buckets),
+// and src/generated/audit.ts from contracts/audit/v1 (audit record ids).
 // With --check, writes nothing and exits 1 if a committed file differs from a
 // fresh generation (no drift between contracts and backend).
 import { readFileSync, writeFileSync } from 'node:fs';

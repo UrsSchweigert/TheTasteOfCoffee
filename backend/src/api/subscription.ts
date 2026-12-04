@@ -90,6 +90,8 @@ export interface SubscriptionOutcome {
   readonly error?: string;
   /** A fixed reason code for the log. */
   readonly reason?: string;
+  /** The account a notification was applied to or found stale for; for the audit record only, never logged. */
+  readonly account?: string;
 }
 
 function refused(status: number, error: string, reason?: string): SubscriptionOutcome {
@@ -232,6 +234,10 @@ export async function postAppleNotification(
   const write = recordOf(tx, config, notification.signedDate, grace);
   if (typeof write === 'string') return ok(write);
 
-  const applied = await store.applyNotification(write, notification.notificationUUID);
-  return ok(applied);
+  let account: string | undefined;
+  const applied = await store.applyNotification(write, notification.notificationUUID, (sub) => {
+    account = sub;
+  });
+  // An 'unknown' outcome names no account (the profile is gone or the account is being deleted).
+  return { ...ok(applied), ...(account === undefined || applied === 'unknown' ? {} : { account }) };
 }

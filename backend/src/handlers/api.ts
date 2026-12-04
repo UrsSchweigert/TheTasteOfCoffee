@@ -28,7 +28,8 @@ import { s3CatalogueImageStore } from '../images/catalogue-store.ts';
 import { s3LabelPhotoStore } from '../images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
-import { AggregateRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
+import { createAudit } from '../audit/writer.ts';
+import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
 
@@ -63,6 +64,13 @@ function build(): typeof api {
   const repository = new Repository({ client, tableName });
   const subscriptions = new SubscriptionRepository({ client, tableName });
   return createApi({
+    // The audit writer (M4-T35). It never fails a request; a failed write is one log line.
+    audit: createAudit({
+      store: new AuditRepository({ client, tableName }),
+      log: (line) => {
+        console.log(line);
+      },
+    }),
     store: repository,
     placements: repository,
     placementConfig: { dailyCap: placementCapFromEnv(process.env[ENV.placementDailyCap]) },
@@ -70,7 +78,7 @@ function build(): typeof api {
     aggregates: new AggregateRepository({ client, tableName }),
     subscriptions: {
       claimSubscription: (user, write) => subscriptions.claimSubscription(user, write),
-      applyNotification: (write, uuid) => subscriptions.applyNotification(write, uuid),
+      applyNotification: (write, uuid, onAccount) => subscriptions.applyNotification(write, uuid, onAccount),
       getProfileRecord: (user) => repository.getProfileRecord(user),
     },
     subscriptionConfig: {

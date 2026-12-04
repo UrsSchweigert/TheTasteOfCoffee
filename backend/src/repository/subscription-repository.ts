@@ -177,8 +177,10 @@ export class SubscriptionRepository {
    * profile, or the account is being deleted (nothing written, answer 200). 'replay': the uuid was
    * consumed. 'stale': the stored record is as new or newer, or belongs to another original
    * transaction of the account. 'applied': the record and the marker were written together.
+   * `onAccount`, if given, receives the id of the owning account once it is read (for the audit
+   * record, M4-T35); it changes nothing here.
    */
-  public async applyNotification(input: SubscriptionWrite, notificationUuid: string): Promise<NotificationOutcome> {
+  public async applyNotification(input: SubscriptionWrite, notificationUuid: string, onAccount?: (sub: string) => void): Promise<NotificationOutcome> {
     const write = this.#valid(input);
     const markerKey = appleNotificationKey(notificationUuid);
     const now = this.#now();
@@ -191,6 +193,7 @@ export class SubscriptionRepository {
     if (owner === undefined) return 'unknown';
     const sub = this.#ownerOf(owner, ownerKey);
     const account = storedUserKeys(sub);
+    onAccount?.(sub);
     const profile = await this.#profile({ pk: account.pk, sk: SORT_KEY.profile });
     if (profile === undefined) return 'unknown';
     const current = profile.subscription;

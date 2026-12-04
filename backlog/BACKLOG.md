@@ -3299,7 +3299,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (contract).
 
 ### M4-T35 Backend: audit log and visibility of automated steps
-- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
+- status: in-progress (2026-12-04, branch `task/m4-t35-audit-log`: backend code and tests written; NO test, lint, typecheck, generate check or build has run yet. Two infra changes are still needed and are not made: the nightly role must be allowed to write `AUDIT#*` (`NIGHTLY_WRITE_PARTITIONS`), and the alarm on the alerts topic for a failed audit write needs a log metric filter (a billed custom metric, so the lead decides))
 - owner: backend-engineer
 - depends: M4-T34
 - implements: ADR 0048; owner request of 2026-11-30 ("every automated step visible")

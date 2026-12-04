@@ -51,11 +51,20 @@
 // body, token, header, query, barcode, image id, image URL, user id, photo
 // id, bean id, S3 key, presigned URL, policy, signature, credential or Open
 // Food Facts text.
+//
+// (M4-T35) Export, account deletion, a consent withdrawal and the two
+// subscription routes also write an audit record (src/audit/writer.ts), after
+// the operation ran; it never changes the answer.
 import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
 import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
+import type { ProfileInput } from '../generated/contract.ts';
+import type { AuditProcess } from '../generated/audit.ts';
+import { payloadDecision } from '../audit/subscription.ts';
+import { auditFailureLine } from '../audit/writer.ts';
+import type { Audit } from '../audit/writer.ts';
 import {
   AccountDeletedError,
   BarcodeTakenError,
@@ -141,6 +150,10 @@ export interface ApiDependencies {
   /** The stage's accepted App Store environments and product map. Absent: the sandbox only and the placeholder products. */
   readonly subscriptionConfig?: SubscriptionConfig;
   readonly log?: (entry: LogEntry) => void;
+  /** The audit writer (M4-T35). Absent: nothing is recorded. It never throws. */
+  readonly audit?: Audit;
+  /** Receives the line of an audit step that could not be read (the writer logs its own failed writes); for tests. */
+  readonly auditLog?: (line: string) => void;
   /** The clock of the entitlement (the trial and the subscription expiry); for tests. Default: the system clock. */
   readonly now?: () => Date;
   /** Wait before retry number `retry` (1, 2) of a write that raced; for tests. Default: 10 to 50 ms, then 20 to 100 ms. */
@@ -236,6 +249,69 @@ async function run(operation: () => Promise<ApiResult>): Promise<Outcome> {
   } catch (error) {
     return outcomeOf(error);
   }
+}
+
+// ---- audit records (M4-T35; ADR 0048 points 3, 4 and 7) ----
+// Written after the step ran, so they can neither gate nor change it; the writer
+// never throws. Without `deps.audit` nothing here reads or writes anything.
+
+/** A user's own request that ran: export or account deletion. */
+async function auditUserRequest(deps: ApiDependencies, user: UserId, process: AuditProcess, completed: boolean): Promise<void> {
+  await deps.audit?.({
+    actor: 'user_request',
+    process,
+    subject: { kind: 'user', id: user.value },
+    decision: completed ? 'request_completed' : 'request_failed',
+    reason: completed ? 'none' : 'run_error',
+    at: (deps.now ?? defaultNow)(),
+  });
+}
+
+/** Whether the caller consented before a PUT /profile that says no; 'unread' if that could not be read. */
+async function consentBefore(deps: ApiDependencies, user: UserId, input: ProfileInput): Promise<boolean | 'unread'> {
+  if (deps.audit === undefined || input.consent.contribute_to_aggregates) return false;
+  try {
+    return (await deps.store.getProfileRecord(user))?.values.consent.contribute_to_aggregates === true;
+  } catch {
+    return 'unread';
+  }
+}
+
+/** A withdrawal is a PUT /profile that turns consent from yes to no. */
+async function auditConsentWithdrawal(deps: ApiDependencies, user: UserId, before: boolean | 'unread', outcome: Outcome): Promise<void> {
+  const status = outcome.result.statusCode ?? 500;
+  // A refused request (400, 401 of a deleted account) was not carried out and is not a request of this kind.
+  if (before === false || (status !== 200 && status < 500)) return;
+  if (before === 'unread') {
+    // Whether this was a withdrawal is unknown: no record is made up, the failure is reported like a failed write.
+    (deps.auditLog ?? defaultAuditLog)(auditFailureLine('consent_withdrawal', new Error('unread')));
+    return;
+  }
+  await auditUserRequest(deps, user, 'consent_withdrawal', status === 200);
+}
+
+/**
+ * What a subscription route decided about a payload. A record of an applied
+ * payload is written every time; an ignored or rejected one at most once per UTC
+ * day and account, because anyone can send those at will (ADR 0048 point 3).
+ */
+async function auditPayload(deps: ApiDependencies, process: AuditProcess, outcome: SubscriptionOutcome, account: string | undefined): Promise<void> {
+  const decided = payloadDecision(outcome);
+  if (decided === undefined) return;
+  await deps.audit?.(
+    {
+      actor: 'payload',
+      process,
+      ...(account === undefined ? {} : { subject: { kind: 'user' as const, id: account } }),
+      ...decided,
+      at: (deps.now ?? defaultNow)(),
+    },
+    { oncePerDay: decided.decision !== 'payload_applied' },
+  );
+}
+
+function defaultAuditLog(line: string): void {
+  console.log(line);
 }
 
 /** True if the request has no query string and no body, as get, delete and (for the query) create and replace must. */
@@ -464,7 +540,10 @@ const accountRoutes: Route[] = [
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parseJsonBody(event, ProfileInputSchema) : undefined;
       if (input === undefined) return BAD_REQUEST;
-      return run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
+      const before = await consentBefore(deps, user, input);
+      const outcome = await run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
+      await auditConsentWithdrawal(deps, user, before, outcome);
+      return outcome;
     },
   },
   {
@@ -474,12 +553,15 @@ const accountRoutes: Route[] = [
     operation: 'exportData',
     handle: async ({ event, user, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      let outcome: Outcome;
       try {
-        return { result: csvResponse(exportCsv(await deps.store.exportItems(user))) };
+        outcome = { result: csvResponse(exportCsv(await deps.store.exportItems(user))) };
       } catch (error) {
         // ExportTooLargeError: over MAX_EXPORT_BYTES, the Lambda response limit (export.ts).
-        return failed(500, error);
+        outcome = failed(500, error);
       }
+      await auditUserRequest(deps, user, 'export', outcome.result.statusCode === 200);
+      return outcome;
     },
   },
   {
@@ -490,11 +572,15 @@ const accountRoutes: Route[] = [
     // Exempt from the tombstone check: a retry, and a repeat after the 204, must run again.
     handle: async ({ event, user, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      let outcome: Outcome;
       try {
-        return await deleteAccount(deps.store, deps.accountDeletion, user, cognitoUsernameFromEvent(event));
+        outcome = await deleteAccount(deps.store, deps.accountDeletion, user, cognitoUsernameFromEvent(event));
       } catch (error) {
-        return failed(500, error);
+        outcome = failed(500, error);
       }
+      // The record is outside the user's partition, so it outlives the deletion (ADR 0048 point 5).
+      await auditUserRequest(deps, user, 'account_deletion', outcome.result.statusCode === 204);
+      return outcome;
     },
   },
 ];
@@ -615,11 +701,14 @@ const subscriptionRoutes: Route[] = [
       if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
       const store = deps.subscriptions;
       const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
+      let outcome: SubscriptionOutcome;
       try {
-        return await attempt(() => postSubscriptionTransaction(store, config, user, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+        outcome = await attempt(() => postSubscriptionTransaction(store, config, user, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
       } catch (error) {
         return outcomeOf(error);
       }
+      await auditPayload(deps, 'subscription_transaction', outcome, user.value);
+      return outcome;
     },
   },
 ];
@@ -650,11 +739,14 @@ const publicRoutes: readonly PublicRoute[] = [
       if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
       const store = deps.subscriptions;
       const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
+      let outcome: SubscriptionOutcome;
       try {
-        return await attempt(() => postAppleNotification(store, config, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+        outcome = await attempt(() => postAppleNotification(store, config, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
       } catch (error) {
         return outcomeOf(error);
       }
+      await auditPayload(deps, 'subscription_notification', outcome, outcome.account);
+      return outcome;
     },
   },
 ];

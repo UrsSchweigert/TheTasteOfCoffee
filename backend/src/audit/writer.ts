@@ -1,0 +1,143 @@
+// The audit writer (M4-T35; ADR 0048 point 4): the one function every automated
+// step uses to record what it did. A record holds ids from contracts/audit/,
+// server-generated ids, numbers and a server timestamp, nothing else; the schema
+// below refuses anything more, so no message, name, email or free text can get in.
+// It never throws: a failed audit write must not fail a user's request or the
+// nightly run. It writes one log line instead, with fixed words only (no subject).
+import { z } from 'zod';
+import {
+  AUDIT_ACTORS,
+  AUDIT_COUNT_KEYS,
+  AUDIT_DECISIONS,
+  AUDIT_MODES,
+  AUDIT_PROCESSES,
+  AUDIT_REASONS,
+  AUDIT_SETTINGS,
+  AUDIT_SUBJECT_KINDS,
+} from '../generated/audit.ts';
+import type { AuditActor, AuditCountKey, AuditDecision, AuditMode, AuditProcess, AuditReason, AuditSubjectKind } from '../generated/audit.ts';
+import { AGGREGATION_CONTRACT_VERSION } from '../generated/aggregation.ts';
+import { newUlid } from '../ids/ulid.ts';
+
+/** The rule version of the nightly rebuild's decisions: the aggregation contract it was built against. */
+export const NIGHTLY_RULE_VERSION = `aggregation.v${String(AGGREGATION_CONTRACT_VERSION)}`;
+/** The version of a step no rule or model decided (a user's request, a payload, an operator write). */
+export const NO_RULE_VERSION = 'none';
+
+/** The largest count of the admin contract (`Counter`). */
+const MAX_COUNT = 1_000_000_000;
+
+const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
+/** An opaque account id: the subject of an app or operator token. */
+const OPAQUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** The admin contract's `PlacementId`. */
+const PLACEMENT_ID = /^[a-z][a-z0-9_]{2,39}$/;
+
+const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>> = {
+  user: (value) => OPAQUE_ID.test(value),
+  bean: (value) => ULID.test(value),
+  run: (value) => ULID.test(value),
+  placement: (value) => PLACEMENT_ID.test(value),
+  setting: (value) => (AUDIT_SETTINGS as readonly string[]).includes(value),
+};
+
+const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<
+  AuditCountKey,
+  z.ZodOptional<z.ZodNumber>
+>;
+
+/** One record, in the names of the admin contract's `AuditRecord`. */
+export const AuditRecordSchema = z
+  .strictObject({
+    audit_id: z.string().regex(ULID),
+    at: z.iso.datetime({ precision: 3 }),
+    actor: z.enum(AUDIT_ACTORS),
+    process_id: z.enum(AUDIT_PROCESSES),
+    subject_kind: z.enum(AUDIT_SUBJECT_KINDS),
+    subject_id: z.string(),
+    mode: z.enum(AUDIT_MODES),
+    decision_id: z.enum(AUDIT_DECISIONS),
+    reason_id: z.enum(AUDIT_REASONS),
+    version: z.enum([NO_RULE_VERSION, NIGHTLY_RULE_VERSION]),
+    counts: z.strictObject(countShape).optional(),
+    overrides: z.string().regex(ULID).optional(),
+    operator_id: z.string().regex(OPAQUE_ID).optional(),
+  })
+  .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { message: 'the subject id does not match its kind' })
+  .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { message: 'an operator record names its operator, and no other does' });
+
+export type AuditRecord = z.infer<typeof AuditRecordSchema>;
+
+export interface AuditEvent {
+  readonly actor: AuditActor;
+  readonly process: AuditProcess;
+  /** Absent: the step is about no account or item; the record then names a new run id. */
+  readonly subject?: { readonly kind: AuditSubjectKind; readonly id: string };
+  /** Default: decided. */
+  readonly mode?: AuditMode;
+  readonly decision: AuditDecision;
+  readonly reason: AuditReason;
+  /** Default: none. */
+  readonly version?: string;
+  readonly counts?: Readonly<Partial<Record<AuditCountKey, number>>>;
+  readonly overrides?: string;
+  readonly operatorId?: string;
+  /** A server time already read by the caller; default: now. Never a client time. */
+  readonly at?: Date;
+}
+
+export interface AuditAppendOptions {
+  /** At most one record per UTC day for this process, decision, reason and account (for steps anyone can trigger at will). */
+  readonly oncePerDay?: boolean;
+}
+
+export interface AuditStore {
+  append(record: AuditRecord, options?: AuditAppendOptions): Promise<void>;
+}
+
+/** Records one step. Resolves in every case. */
+export type Audit = (event: AuditEvent, options?: AuditAppendOptions) => Promise<void>;
+
+export interface AuditDependencies {
+  readonly store: AuditStore;
+  /** Receives the one JSON line of a failed write. */
+  readonly log: (line: string) => void;
+  /** Clock, for tests. */
+  readonly now?: () => Date;
+}
+
+/** The error's class name when it is a plain identifier, else a fixed word. Never the message. */
+function errorName(error: unknown): string {
+  return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
+}
+
+/** The log line of a failed audit write; an alarm on the alerts topic is to match `operation` and `status`. */
+export function auditFailureLine(process: AuditProcess, error: unknown): string {
+  return JSON.stringify({ operation: 'audit', status: 'FAILED', process_id: process, error: errorName(error) });
+}
+
+export function createAudit(deps: AuditDependencies): Audit {
+  return async (event, options) => {
+    try {
+      const at = event.at ?? deps.now?.() ?? new Date();
+      const record = AuditRecordSchema.parse({
+        audit_id: newUlid(at.getTime()),
+        at: at.toISOString(),
+        actor: event.actor,
+        process_id: event.process,
+        subject_kind: event.subject?.kind ?? 'run',
+        subject_id: event.subject?.id ?? newUlid(at.getTime()),
+        mode: event.mode ?? 'decided',
+        decision_id: event.decision,
+        reason_id: event.reason,
+        version: event.version ?? NO_RULE_VERSION,
+        ...(event.counts === undefined ? {} : { counts: event.counts }),
+        ...(event.overrides === undefined ? {} : { overrides: event.overrides }),
+        ...(event.operatorId === undefined ? {} : { operator_id: event.operatorId }),
+      });
+      await deps.store.append(record, options);
+    } catch (error) {
+      deps.log(auditFailureLine(event.process, error));
+    }
+  };
+}

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { generateAggregationFromDir } from './aggregation.ts';
+import { generateAuditFromDir } from './audit.ts';
 import { generateExportSource } from './csv-export.ts';
 import { generateVocabularyFactsSource } from './vocabulary-facts.ts';
 import { readVocabularyDir, generateVocabularySource } from './vocabulary.ts';
@@ -16,6 +17,9 @@ export const GENERATED_VOCABULARY_FILE = join(BACKEND_DIR, 'src', 'generated', '
 /** The aggregation contract version the backend builds against (M3-T3). A new version is a deliberate change here. */
 export const AGGREGATION_DIR = join(BACKEND_DIR, '..', 'contracts', 'aggregation', 'v1');
 export const GENERATED_AGGREGATION_FILE = join(BACKEND_DIR, 'src', 'generated', 'aggregation.ts');
+/** The audit lists version the backend builds against (M4-T35). */
+export const AUDIT_DIR = join(BACKEND_DIR, '..', 'contracts', 'audit', 'v1');
+export const GENERATED_AUDIT_FILE = join(BACKEND_DIR, 'src', 'generated', 'audit.ts');
 export const GENERATED_VOCABULARY_FACTS_FILE = join(BACKEND_DIR, 'src', 'generated', 'vocabulary-facts.ts');
 export const GENERATED_EXPORT_FILE = join(BACKEND_DIR, 'src', 'generated', 'export.ts');
 
@@ -49,6 +53,11 @@ export function generateVocabularyFactsFromContract(): string {
   return generateVocabularyFactsSource(readVocabularyDir(VOCABULARY_DIR));
 }
 
+/** Generated source for the audit lists of contracts/audit/v1 (M4-T35), as on disk now. */
+export function generateAuditFromContract(): string {
+  return generateAuditFromDir(AUDIT_DIR);
+}
+
 /** Every generated file and its fresh source. */
 export function generatedFiles(): { file: string; source: string }[] {
   return [
@@ -57,5 +66,6 @@ export function generatedFiles(): { file: string; source: string }[] {
     { file: GENERATED_EXPORT_FILE, source: generateExportFromContract() },
     { file: GENERATED_AGGREGATION_FILE, source: generateAggregationFromContract() },
     { file: GENERATED_VOCABULARY_FACTS_FILE, source: generateVocabularyFactsFromContract() },
+    { file: GENERATED_AUDIT_FILE, source: generateAuditFromContract() },
   ];
 }
