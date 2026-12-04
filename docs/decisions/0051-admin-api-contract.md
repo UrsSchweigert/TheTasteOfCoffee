@@ -42,3 +42,14 @@ ADR 0048 fixes what the admin page shows and does. M4-T34 turns it into a contra
 - The write has a path parameter, so the confirmation is bound to the `brand_id` as well as to the operator, the action and the body.
 - A roaster in the admin API carries `coffeedb_url`, because CoffeeDB's terms ask for the credit next to each record.
 
+## Addendum, 2026-12-04 (M7-T70): roaster countries, and one way to apply a link
+
+- Decided by: agent (contract-keeper), under ADR 0014; from the review of M7-T4. No cost, no invariant change, no id added. Not breaking: nothing implements these routes yet, and the refusals settle a case that was unspecified.
+- `GET /admin/roaster_countries` (paged): `country_id`, `country_code` and `roaster_count` (at least 1), for countries that have roasters. No label, unlike the app's route of ADR 0053 point 3: the page shows its localised region name from the code, so no further catalogue text enters the admin API.
+- A brand is linked or unlinked only by `POST /admin/brands/{brand_id}/roaster_link`. A `suggest_roaster_link` proposal is applied there, with its `roaster_id`; the link record names the proposal in `overrides`, which closes it. The brand's other proposals stay open until rejected.
+- `POST /admin/proposal_decisions` with `confirm: true` for such a proposal is 400 (dry run and write); with `confirm: false` it rejects it.
+- `POST /admin/overrides` of a `suggest_roaster_link`, `link_roaster` or `unlink_roaster` record is 400 (dry run and write), so an override is no second way. A wrong link is corrected on the link route.
+- This refines "confirm or reject a rules proposal" and "override an automated decision" of ADR 0048 point 6 for these three decision ids only.
+- Alternative rejected: letting `proposal_decisions` apply the link too. It would be a second write with its own effect, confirmation binding and audit shape, and its `reason_id` is an operator choice while the link record's is the server's (above).
+- 400, not 409: 409 means a refused confirmation. The schema cannot express the rule, because it depends on the stored record; the server tests it (M7-T12).
+

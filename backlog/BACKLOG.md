@@ -3645,7 +3645,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T70 Contract: admin roaster countries, and one way to apply a link proposal
-- status: todo
+- status: done (2026-12-04: contract only; `GET /admin/roaster_countries`; a link is applied only by the brand link route, ADR 0051 addendum; waits for the reviewer's approval in this batch)
 - owner: contract-keeper
 - depends: M7-T4
 - implements: the review of M7-T4 (2026-12-04).
@@ -3772,6 +3772,8 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
 - implements: ADR 0053 point 6; ADR 0048 point 6; ADR 0051
 - acceptance:
   - The T4 routes behind the operator guard: list brands, list roasters by country, dry run, then confirmed link or unlink.
+  - `GET /admin/roaster_countries` (M7-T70) lists the countries that have roasters with their counts.
+  - The brand link route is the only way to apply a link: `proposal_decisions` with `confirm: true` for a `suggest_roaster_link` proposal, and `overrides` of a `suggest_roaster_link`, `link_roaster` or `unlink_roaster` record, are 400 on dry run and write (tests; ADR 0051 addendum).
   - A confirmed link writes the link on the brand item and sets `roaster_link` (`roaster_id`, `link_source: operator`) on every bean `META` of that brand, in pages. It is idempotent and writes one audit record with the confirmation.
   - An unlink removes those `roaster_link`s that came from this brand. A link from a catalogue coffee (T23) is never touched.
   - Tests: confirmation replay and expiry refused; an app-pool token refused; a bean created after the link inherits it (with T13).

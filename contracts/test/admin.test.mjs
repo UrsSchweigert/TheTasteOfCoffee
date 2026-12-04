@@ -100,6 +100,7 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/placements', 'GET /admin/placement_counters', 'GET /admin/feedback', 'GET /admin/subscriptions/{lookup_id}',
     'GET /admin/data_requests/{lookup_id}', 'GET /admin/rebuild_status', 'GET /admin/audit', 'GET /admin/proposals',
     'GET /admin/moderated_beans', 'GET /admin/thresholds', 'GET /admin/brands', 'GET /admin/roasters',
+    'GET /admin/roaster_countries',
   ];
   const writes = ['/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link'];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
@@ -452,6 +453,38 @@ test('the roaster list filters by a server-generated country_id, never a code', 
   const url = ROASTER.coffeedb_url;
   for (const schema of [schemas(doc).CoffeeDbRoasterUrl, app.components.schemas.CoffeeDbUrl]) assert.match(url, new RegExp(schema.pattern, 'u'));
   assert.ok(compileAdminSchemas(doc)('AdminRoaster', { ...ROASTER, coffeedb_url: 'https://coffeedb.pro/coffees/example' }).length > 0);
+});
+
+test('the roaster countries are paged: a server id, a response-only code and a count, no text', () => {
+  const route = doc.paths['/admin/roaster_countries'];
+  assert.deepEqual(Object.keys(route), ['get']);
+  assert.deepEqual(route.get.parameters.map((p) => p.$ref.split('/').pop()), ['Cursor', 'Limit']);
+  assert.deepEqual(route.get.responses['200'].content['application/json'].schema, { $ref: '#/components/schemas/AdminRoasterCountryPage' });
+  const validate = compileAdminSchemas(doc);
+  const country = { country_id: ULID, country_code: 'de', roaster_count: 3 };
+  assert.deepEqual(validate('AdminRoasterCountryPage', { items: [country], next_cursor: 'abc' }), []);
+  for (const missing of Object.keys(country)) {
+    const { [missing]: omitted, ...rest } = country;
+    assert.ok(validate('AdminRoasterCountry', rest).length > 0, missing);
+  }
+  assert.ok(validate('AdminRoasterCountry', { ...country, country_id: 'de' }).length > 0);
+  assert.ok(validate('AdminRoasterCountry', { ...country, country_code: 'DE' }).length > 0);
+  assert.ok(validate('AdminRoasterCountry', { ...country, roaster_count: 0 }).length > 0);
+  assert.ok(validate('AdminRoasterCountry', { ...country, roaster_count: 1.5 }).length > 0);
+  assert.ok(validate('AdminRoasterCountry', { ...country, label: 'Germany' }).length > 0);
+});
+
+test('one way to apply a link: the other writes say they refuse it', () => {
+  const text = (route) => doc.paths[route].post.description ?? '';
+  for (const route of ['/admin/proposal_decisions', '/admin/proposal_decisions/dry_run']) {
+    for (const needle of ['suggest_roaster_link', 'confirm: true', '400']) assert.ok(text(route).includes(needle), `${route}: ${needle}`);
+    assert.ok('400' in doc.paths[route].post.responses, route);
+  }
+  for (const route of ['/admin/overrides', '/admin/overrides/dry_run']) {
+    for (const needle of ['suggest_roaster_link', 'link_roaster', 'unlink_roaster', '400']) assert.ok(text(route).includes(needle), `${route}: ${needle}`);
+    assert.ok('400' in doc.paths[route].post.responses, route);
+  }
+  assert.ok(text('/admin/brands/{brand_id}/roaster_link').includes('only way'));
 });
 
 test('catalogue text: the three listed fields, read only, response only', () => {
