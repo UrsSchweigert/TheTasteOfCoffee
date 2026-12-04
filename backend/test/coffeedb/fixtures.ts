@@ -7,22 +7,30 @@ export const FAKE_KEY = `cdb_live_${'0123456789abcdef'.repeat(4)}`;
 export const LOT_ID = '00000000-0000-4000-8000-000000000001';
 export const OTHER_LOT_ID = '00000000-0000-4000-8000-000000000002';
 
+export const ROASTER_ID = '00000000-0000-4000-8000-0000000000a1';
+
 export const roasterRecord = (fields: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: 'roaster-1',
+  id: ROASTER_ID,
   slug: 'example-roasters',
   name: 'Example Roasters',
   city: 'Exampletown',
   country_code: 'de',
   website: 'https://roaster.example',
+  coffeedb_url: 'https://coffeedb.pro/roasters/example-roasters',
   ...fields,
 });
 
 export const lotRecord = (fields: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: LOT_ID,
-  roaster: { id: 'roaster-1', slug: 'example-roasters', name: 'Example Roasters' },
+  roaster_id: ROASTER_ID,
+  roaster_slug: 'example-roasters',
+  roaster_name: 'Example Roasters',
+  roaster_logo_url: null,
   name: 'Example Lot',
   available: true,
   archived: false,
+  is_enriched: true,
+  coffeedb_url: `https://coffeedb.pro/coffees/${LOT_ID}`,
   country_code: 'ET',
   variety_id: 'example-variety',
   process_id: 'washed',

@@ -32,6 +32,8 @@ export type CoffeeDbFailureReason =
   | 'redirect'
   | 'unauthorized'
   | 'forbidden'
+  /** The plan does not allow a cursor walk. */
+  | 'bulk_export_not_allowed'
   | 'status'
   | 'content_type'
   | 'too_large'

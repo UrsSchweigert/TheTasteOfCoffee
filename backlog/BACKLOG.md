@@ -3581,7 +3581,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T5 Backend: CoffeeDB client and the key from Parameter Store
-- status: in-progress (2026-12-04: code and tests written in `backend/src/coffeedb/` and `backend/test/coffeedb/`; **the tests, lint and typecheck have not run yet**, and the review is open. The list envelope, the `by-ids` request form and the nullable fields are assumptions to check against CoffeeDB's OpenAPI document before the first real run.)
+- status: in-progress (2026-12-04: code and tests written in `backend/src/coffeedb/` and `backend/test/coffeedb/`; **the tests, lint and typecheck have not run yet**, and the review is open. Request and response shapes were checked against CoffeeDB's OpenAPI description of 2026-12-04. **To decide before T7 and T21:** that description says `cursor` paging is by agreement only, and that plans with a catalogue limit stop lists at the first 1,000 results and do not allow copying the catalogue; this conflicts with ADR 0053.)
 - owner: backend-engineer
 - depends: M7-T1
 - implements: ADR 0053 points 1 and 4; ADR 0013

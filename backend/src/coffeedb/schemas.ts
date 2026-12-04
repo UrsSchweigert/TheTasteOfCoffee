@@ -2,10 +2,10 @@
 // untrusted. Unknown keys are dropped by zod; only the fields the roaster
 // import (M7-T6) and the lot import (M7-T21) need are read.
 //
-// ASSUMED, not yet checked against CoffeeDB's OpenAPI document (no call was
-// made while building this): the list envelope `{ data, next_cursor }`, the
-// nesting `roaster.id` of a lot, and which fields may be null. A different
-// shape fails as `malformed`.
+// Field names, types and nullability were checked against CoffeeDB's OpenAPI
+// description (3.1, fetched by the owner on 2026-12-04; not in the repo). It
+// declares no field of a roaster or a lot as required: what this import cannot
+// do without (ids, slug, name, the two flags) is required here all the same.
 //
 // A field of the wrong type, or a required field that is missing or empty after
 // cleaning, makes the record unusable, and the client then refuses the whole
@@ -29,9 +29,8 @@ export const TASTING_NOTE_MAX_CODE_POINTS = 100;
 export const MAX_TASTING_NOTES = 30;
 export const IMAGE_URL_MAX_LENGTH = 500;
 
-/** A lot id: a UUID, as the contract's CoffeeDbUrl takes it. */
-export const COFFEE_LOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ROASTER_ID = /^[A-Za-z0-9_-]{1,100}$/;
+/** A roaster or lot id: a lower-case UUID, as the contract's CoffeeDbUrl takes a lot's. */
+export const COFFEEDB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ROASTER_SLUG = /^[a-z0-9-]{1,120}$/;
 /** A variety, process or roast level id of CoffeeDB. Bounded, because unmapped ids are counted in the run log (M7-T21). */
 const REFERENCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -66,7 +65,7 @@ export interface CoffeeDbCoffeeLot {
 const text = z.string().nullish();
 
 const roasterRecord = z.object({
-  id: z.string().regex(ROASTER_ID),
+  id: z.string().regex(COFFEEDB_UUID),
   slug: z.string().regex(ROASTER_SLUG),
   name: z.string(),
   city: text,
@@ -75,8 +74,8 @@ const roasterRecord = z.object({
 });
 
 const coffeeLotRecord = z.object({
-  id: z.string().regex(COFFEE_LOT_ID),
-  roaster: z.object({ id: z.string().regex(ROASTER_ID) }),
+  id: z.string().regex(COFFEEDB_UUID),
+  roaster_id: z.string().regex(COFFEEDB_UUID),
   name: z.string(),
   available: z.boolean(),
   archived: z.boolean(),
@@ -88,11 +87,22 @@ const coffeeLotRecord = z.object({
   image_url: text,
 });
 
-/** The list envelope. */
+/**
+ * The list envelope, `{ data, pagination }`. `limit`, `offset` and `total` are
+ * not read; `next_cursor` belongs to cursor walks only and is null when one is
+ * complete. Which of these a call needs is the client's rule.
+ */
 export const pageEnvelope = z.object({
   data: z.array(z.unknown()),
-  next_cursor: z.string().nullish(),
+  pagination: z
+    .object({
+      has_more: z.boolean().optional(),
+      next_cursor: z.string().nullish(),
+    })
+    .optional(),
 });
+
+export type PageEnvelope = z.infer<typeof pageEnvelope>;
 
 /** The error body, `{ error: { code, message } }`; only the code is read. */
 export const errorEnvelope = z.object({ error: z.object({ code: z.string() }) });
@@ -141,7 +151,7 @@ export function parseCoffeeLot(value: unknown): CoffeeDbCoffeeLot | undefined {
   if (name === undefined) return undefined;
   return {
     id: record.id,
-    roasterId: record.roaster.id,
+    roasterId: record.roaster_id,
     name,
     available: record.available,
     archived: record.archived,

@@ -12,7 +12,7 @@ import {
   ROASTER_NAME_MAX_CODE_POINTS,
   ROASTER_WEBSITE_MAX_CODE_POINTS,
 } from '../../src/coffeedb/schemas.ts';
-import { FAKE_KEY, LOT_ID, OTHER_LOT_ID, lotRecord, roasterRecord } from './fixtures.ts';
+import { FAKE_KEY, LOT_ID, OTHER_LOT_ID, ROASTER_ID, lotRecord, roasterRecord } from './fixtures.ts';
 
 interface Recorded {
   readonly url: string;
@@ -40,8 +40,12 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
 }
 
-const page = (data: unknown[], extra: Record<string, unknown> = {}, headers: Record<string, string> = {}): Response =>
-  json({ data, ...extra }, 200, headers);
+/** The envelope; by default one that suits an offset list and a finished cursor walk. */
+const page = (data: unknown[], pagination: Record<string, unknown> = {}, headers: Record<string, string> = {}): Response =>
+  json({ data, pagination: { limit: 200, has_more: false, next_cursor: null, ...pagination } }, 200, headers);
+
+/** A roaster page body that is well formed apart from its records. */
+const listOf = (...data: unknown[]): string => JSON.stringify({ data, pagination: { has_more: false } });
 
 const raw = (body: string | Uint8Array<ArrayBuffer>): Response => new Response(body, { headers: { 'content-type': 'application/json' } });
 
@@ -68,12 +72,12 @@ describe('request', () => {
     const { client, calls } = setup(() => page([]));
     await client.listRoasters({ offset: 400, updatedSince: '2026-12-01T00:00:00Z' });
     await client.listCoffeeLots({ cursor: 'start' });
-    await client.listCoffeeLots({ cursor: 'a&b=c', updatedSince: '2026-12-01' });
+    await client.listCoffeeLots({ cursor: 'a&b=c', updatedSince: '2026-12-01T00:00:00.000Z' });
     await client.coffeeLotsByIds([LOT_ID, OTHER_LOT_ID]);
     expect(calls.map((call) => call.url)).toEqual([
       'https://www.coffeedb.pro/api/v1/roasters?limit=200&offset=400&updated_since=2026-12-01T00%3A00%3A00Z',
       'https://www.coffeedb.pro/api/v1/coffee-lots?enriched=true&limit=200&cursor=start',
-      'https://www.coffeedb.pro/api/v1/coffee-lots?enriched=true&limit=200&cursor=a%26b%3Dc&updated_since=2026-12-01',
+      'https://www.coffeedb.pro/api/v1/coffee-lots?enriched=true&limit=200&cursor=a%26b%3Dc&updated_since=2026-12-01T00%3A00%3A00.000Z',
       `https://www.coffeedb.pro/api/v1/coffee-lots/by-ids?ids=${LOT_ID}%2C${OTHER_LOT_ID}`,
     ]);
     expect(COFFEEDB_BASE_URL).toBe('https://www.coffeedb.pro/api/v1');
@@ -98,7 +102,8 @@ describe('request', () => {
     ['an offset over the limit', (c) => c.listRoasters({ offset: 10_001 })],
     ['a fractional offset', (c) => c.listRoasters({ offset: 1.5 })],
     ['a bad date', (c) => c.listRoasters({ offset: 0, updatedSince: 'yesterday' })],
-    ['an empty cursor', (c) => c.listCoffeeLots({ cursor: '' })],
+    ['a date without a time', (c) => c.listRoasters({ offset: 0, updatedSince: '2026-12-01' })],
+    ['an empty cursor',(c) => c.listCoffeeLots({ cursor: '' })],
     ['no ids', (c) => c.coffeeLotsByIds([])],
     ['201 ids', (c) => c.coffeeLotsByIds(Array.from({ length: 201 }, () => LOT_ID))],
     ['a path as an id', (c) => c.coffeeLotsByIds(['../me'])],
@@ -125,13 +130,17 @@ describe('request', () => {
 describe('success', () => {
   it('reads roasters, ignores unknown keys and hands on the remaining quota', async () => {
     const result = await roasters(() =>
-      page([roasterRecord({ logo: 'x', instagram: 'y', extra: { deep: 1 } })], { total: 1 }, { 'x-ratelimit-remaining': '987' }),
+      page(
+        [roasterRecord({ logo_image_url: 'x', instagram: 'y', extra: { deep: 1 } })],
+        { offset: 0, total: 201, has_more: true },
+        { 'x-ratelimit-remaining': '987' },
+      ),
     );
     expect(result).toStrictEqual({
       kind: 'page',
       items: [
         {
-          id: 'roaster-1',
+          id: ROASTER_ID,
           slug: 'example-roasters',
           name: 'Example Roasters',
           city: 'Exampletown',
@@ -140,19 +149,20 @@ describe('success', () => {
         },
       ],
       nextCursor: undefined,
+      hasMore: true,
       rateLimitRemaining: 987,
     });
   });
 
   it('reads lots and the next cursor', async () => {
-    const { client } = setup(() => page([lotRecord()], { next_cursor: 'abc123' }));
+    const { client } = setup(() => page([lotRecord()], { has_more: true, next_cursor: 'abc123' }));
     const result = await client.listCoffeeLots({ cursor: 'start' });
     expect(result).toStrictEqual({
       kind: 'page',
       items: [
         {
           id: LOT_ID,
-          roasterId: 'roaster-1',
+          roasterId: ROASTER_ID,
           name: 'Example Lot',
           available: true,
           archived: false,
@@ -165,8 +175,45 @@ describe('success', () => {
         },
       ],
       nextCursor: 'abc123',
+      hasMore: true,
       rateLimitRemaining: undefined,
     });
+  });
+
+  it('ends a cursor walk on a null next_cursor', async () => {
+    const { client } = setup(() => page([]));
+    expect(await client.listCoffeeLots({ cursor: 'abc123' })).toMatchObject({ nextCursor: undefined, hasMore: false });
+  });
+
+  it('needs no pagination for by-ids', async () => {
+    const { client } = setup(() => json({ data: [lotRecord()] }));
+    expect(await client.coffeeLotsByIds([LOT_ID])).toMatchObject({ kind: 'page', nextCursor: undefined, hasMore: false });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['no pagination', {}],
+    ['no next_cursor', { pagination: { has_more: false } }],
+    ['more to come but no cursor', { pagination: { has_more: true, next_cursor: null } }],
+    ['a cursor with a space', { pagination: { has_more: true, next_cursor: 'a b' } }],
+    ['the cursor at the top level', { next_cursor: 'abc123' }],
+  ])('does not take a cursor page with %s for the end', async (_name, extra) => {
+    const { client } = setup(() => json({ data: [lotRecord()], ...extra }));
+    await expect(client.listCoffeeLots({ cursor: 'start' })).rejects.toMatchObject({ reason: 'malformed' });
+  });
+
+  it('refuses an offset page that does not say whether more follows', async () => {
+    expect(await reasonOf(() => json({ data: [] }))).toBe('malformed');
+  });
+
+  it.each(['light', 'medium-light', 'medium', 'medium-dark', 'dark', 'omni'])('keeps the roast level %s', async (level) => {
+    const { client } = setup(() => page([lotRecord({ roast_level: level })]));
+    expect(await client.listCoffeeLots({ cursor: 'start' })).toMatchObject({ items: [{ roastLevel: level }] });
+  });
+
+  it('reads a lot whose nullable fields are all null', async () => {
+    const nulls = { country_code: null, variety_id: null, process_id: null, roast_level: null, tasting_notes: null, image_url: null };
+    const { client } = setup(() => page([lotRecord({ ...nulls, roaster_slug: null, roaster_name: null })]));
+    expect(await client.listCoffeeLots({ cursor: 'start' })).toMatchObject({ items: [{ tastingNotes: [], imageUrl: undefined }] });
   });
 
   it('cleans text and leaves out optional values it cannot use', async () => {
@@ -242,6 +289,10 @@ describe('failures', () => {
     expect(await reasonOf(respond)).toBe('forbidden');
   });
 
+  it('names the refusal of a cursor walk', async () => {
+    expect(await reasonOf(() => json({ error: { code: 'bulk_export_not_allowed', message: 'no' } }, 403))).toBe('bulk_export_not_allowed');
+  });
+
   it.each([404, 500, 503])('%i is a status error', async (status) => {
     expect(await reasonOf(() => json({ data: [] }, status))).toBe('status');
   });
@@ -291,10 +342,11 @@ describe('failures', () => {
   it.each([
     ['bad JSON', '{"data":['],
     ['no data list', '{"items":[]}'],
-    ['a record of the wrong type', JSON.stringify({ data: [roasterRecord({ name: 7 })] })],
-    ['a record without a name after cleaning', JSON.stringify({ data: [roasterRecord(), roasterRecord({ name: ' ​ ' })] })],
-    ['a slug the CoffeeDB URL cannot hold', JSON.stringify({ data: [roasterRecord({ slug: 'a/b' })] })],
-    ['more than a page', JSON.stringify({ data: Array.from({ length: 201 }, () => roasterRecord()) })],
+    ['a record of the wrong type', listOf(roasterRecord({ name: 7 }))],
+    ['a record without a name after cleaning', listOf(roasterRecord(), roasterRecord({ name: ' ​ ' }))],
+    ['an id that is no UUID', listOf(roasterRecord({ id: 'roaster-1' }))],
+    ['a slug the CoffeeDB URL cannot hold', listOf(roasterRecord({ slug: 'a/b' }))],
+    ['more than a page', listOf(...Array.from({ length: 201 }, () => roasterRecord()))],
   ])('refuses the whole page for %s', async (_name, body) => {
     expect(await reasonOf(() => raw(body))).toBe('malformed');
   });
