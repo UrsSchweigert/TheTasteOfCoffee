@@ -6,8 +6,9 @@ import { BatchWriteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonical } from '../../src/repository/aggregate-schemas.ts';
-import { AggregateRepository } from '../../src/repository/index.ts';
-import { BEAN, OTHER_BEAN, RUN_DAY, RUN_MS, DAY, profileItem, runNight, seedCrowd, sub } from '../repository/aggregate-fixtures.ts';
+import { AggregateRepository, Repository } from '../../src/repository/index.ts';
+import { verifiedUserId } from '../events.ts';
+import { BEAN, OTHER_BEAN, RUN_DAY, RUN_MS, DAY, beanItem, profileItem, runNight, seedCrowd, sub, ulid } from '../repository/aggregate-fixtures.ts';
 import { FakeTable } from '../repository/fake-table.ts';
 import type { Item } from '../repository/fake-table.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
@@ -128,5 +129,32 @@ describe.skipIf(!local.reachable)('aggregates on DynamoDB Local', () => {
     expect(new Set(keys)).toEqual(new Set([`BEAN#${BEAN}`]));
     expect(await r.readAggregate(OTHER_BEAN)).toEqual({ kind: 'not_enough_raters' });
     expect(RUN_DAY).toBe('2026-11-27');
+  });
+
+  it('after bags with brews change their bean, the next night counts their cups for the new bean only (ADR 0064)', async () => {
+    await clear();
+    await seed((t) => {
+      seedCrowd(t, 5, { brewsEach: 2 });
+      t.put(beanItem(OTHER_BEAN));
+    });
+    const r = repo(new Date(RUN_MS));
+    await runNight(r);
+    expect((await r.readAggregate(BEAN)).kind).toBe('served');
+    expect((await r.readAggregate(OTHER_BEAN)).kind).toBe('not_enough_raters');
+
+    const repository = new Repository({ client: documentClient, tableName });
+    for (let n = 1; n <= 5; n += 1) {
+      await repository.replaceShelfEntry(verifiedUserId(sub(n)), ulid(1000 + n), { vocabulary_version: 1, bean_id: OTHER_BEAN, purchase_date: '2026-11-01' });
+    }
+    // The brew items still carry the old copy.
+    expect((await everything()).filter((i) => i.type === 'BREW').map((i) => i.beanId)).toEqual(Array.from({ length: 10 }, () => BEAN));
+
+    const night = await runNight(r, RUN_MS + 60_000);
+    expect(night.result.aggregates.map((item) => item.bean_id).every((id) => id === OTHER_BEAN)).toBe(true);
+    expect(await r.readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
+    expect((await r.readAggregate(OTHER_BEAN)).kind).toBe('served');
+    const again = await runNight(r, RUN_MS + 120_000);
+    expect(again.written).toBe(0);
+    expect(again.deleted).toBe(0);
   });
 });

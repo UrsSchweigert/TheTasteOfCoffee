@@ -65,11 +65,6 @@ export class ShelfEntryInUseError extends RepositoryError {
   public override readonly name = 'ShelfEntryInUseError';
 }
 
-/** A shelf entry replace would change `bean_id` while brews reference the entry (API: 409; D14). */
-export class ShelfEntryBeanLockedError extends RepositoryError {
-  public override readonly name = 'ShelfEntryBeanLockedError';
-}
-
 /**
  * `POST /beans` with `open_food_facts_confirmed`, but the server holds no cached
  * Open Food Facts hit for the barcode, only a miss or nothing (API: 409).

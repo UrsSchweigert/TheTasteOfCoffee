@@ -29,7 +29,7 @@
 //    parseBody). Bad input is 400.
 // 4. The operation. Repository errors map to 404 (not in the caller's
 //    partition, or a referenced bean or shelf entry is missing), 409 (a shelf
-//    entry that brews reference is deleted or would change its bean, D14; a
+//    entry that brews reference is deleted; a
 //    bean for a barcode that already points to a bean; a bean from an Open
 //    Food Facts hit the server has not cached), 400 (a cursor the repository
 //    refuses), 401 (the caller's account tombstone is in force: every write
@@ -74,7 +74,6 @@ import {
   InvalidValuesError,
   ItemNotFoundError,
   OpenFoodFactsHitMissingError,
-  ShelfEntryBeanLockedError,
   ShelfEntryInUseError,
   ShelfEntryNotFoundError,
   WriteConflictError,
@@ -214,7 +213,6 @@ function outcomeOf(error: unknown): Outcome {
   }
   if (
     error instanceof ShelfEntryInUseError ||
-    error instanceof ShelfEntryBeanLockedError ||
     error instanceof BarcodeTakenError ||
     error instanceof OpenFoodFactsHitMissingError
   ) {

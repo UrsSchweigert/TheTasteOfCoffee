@@ -77,16 +77,13 @@ describe('finished on the shelf', () => {
     expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
   });
 
-  it('the 409 on changing the bean under brews is unchanged, with finished set or not', async () => {
+  it('the bean may change under brews, with finished set or not (ADR 0064); the delete stays 409', async () => {
     const h = harness();
     h.store.beans.add(OTHER_BEAN);
     const made = await create(h);
     BrewSchema.parse((await h.call('POST', '/brews', { json: brewBody(made.shelf_entry_id) })).body);
-    const conflict = await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ bean_id: OTHER_BEAN, finished: true }) });
-    expect(conflict.status).toBe(409);
-    // Marking the bag finished keeps its brews and is allowed.
-    const ok = await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ finished: true }) });
-    expect(ok.status).toBe(200);
+    expect((await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ bean_id: OTHER_BEAN, finished: true }) })).status).toBe(200);
+    expect((await h.call('PUT', `/shelf/${made.shelf_entry_id}`, { json: shelfBody({ finished: true }) })).status).toBe(200);
     expect((await h.call('GET', '/brews')).status).toBe(200);
     expect((await h.call('DELETE', `/shelf/${made.shelf_entry_id}`)).status).toBe(409);
   });

@@ -234,7 +234,7 @@ describe('references', () => {
   });
 });
 
-describe('changing the bean of a shelf entry (D14)', () => {
+describe('changing the bean of a shelf entry (ADR 0064)', () => {
   const OTHER_BEAN = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG';
 
   it('is 200 while no brew references the entry', async () => {
@@ -246,22 +246,36 @@ describe('changing the bean of a shelf entry (D14)', () => {
     expect(ShelfEntrySchema.parse(response.body).values.bean_id).toBe(OTHER_BEAN);
   });
 
-  it('is 409 with no body while brews reference the entry, and changes nothing', async () => {
+  it('is 200 with many brews: one write, the brews are unchanged, a repeat gives the same, the delete stays locked', async () => {
     const h = harness();
     h.store.beans.add(OTHER_BEAN);
     const shelf = await newShelf(h);
-    const brew = BrewSchema.parse((await h.call('POST', '/brews', { json: brewBody(shelf) })).body);
-    const before = h.store.snapshot(verifiedUserId(ALICE_SUB));
-    const conflict = await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) });
-    expect(conflict.status).toBe(409);
-    expect(conflict.result.body).toBeUndefined();
-    expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
-    expect(h.logs.at(-1)).toMatchObject({ operation: 'replaceShelfEntry', status: 409, error: 'ShelfEntryBeanLockedError' });
+    for (let i = 0; i < 120; i += 1) expect((await h.call('POST', '/brews', { json: brewBody(shelf) })).status).toBe(201);
+    const brews = (await h.call('GET', '/brews', { query: 'limit=100' })).body;
+    const calls = h.store.calls.length;
 
-    // Any other change still succeeds; after the brews are gone the bean may change.
-    expect((await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ price_band: 'from_80' }) })).status).toBe(200);
-    await h.call('DELETE', `/brews/${brew.brew_id}`);
-    expect((await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) })).status).toBe(200);
+    const first = await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) });
+    expect(first.status).toBe(200);
+    expect(ShelfEntrySchema.parse(first.body).values.bean_id).toBe(OTHER_BEAN);
+    expect(h.store.calls.slice(calls)).toEqual(['replaceShelfEntry']);
+    const after = h.store.snapshot(verifiedUserId(ALICE_SUB));
+    const repeat = await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) });
+    expect(repeat.status).toBe(200);
+    expect(repeat.body).toEqual(first.body);
+    expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(after);
+    expect((await h.call('GET', `/shelf/${shelf}`)).body).toEqual(first.body);
+    expect((await h.call('GET', '/brews', { query: 'limit=100' })).body).toEqual(brews);
+    expect((await h.call('DELETE', `/shelf/${shelf}`)).status).toBe(409);
+  });
+
+  it('another user cannot change the bean: 404 from their own partition, and nothing changes', async () => {
+    const h = harness();
+    h.store.beans.add(OTHER_BEAN);
+    const shelf = await newShelf(h);
+    await h.call('POST', '/brews', { json: brewBody(shelf) });
+    const before = h.store.snapshot(verifiedUserId(ALICE_SUB));
+    expect((await h.call('PUT', `/shelf/${shelf}`, { sub: BOB_SUB, json: shelfBody({ bean_id: OTHER_BEAN }) })).status).toBe(404);
+    expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
   });
 
   it('a missing entry and an unknown bean stay 404', async () => {
@@ -269,17 +283,9 @@ describe('changing the bean of a shelf entry (D14)', () => {
     expect((await h.call('PUT', `/shelf/${ID}`, { json: shelfBody() })).status).toBe(404);
     const shelf = await newShelf(h);
     await h.call('POST', '/brews', { json: brewBody(shelf) });
+    const before = h.store.snapshot(verifiedUserId(ALICE_SUB));
     expect((await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: ID }) })).status).toBe(404);
-  });
-
-  it('is not retried', async () => {
-    const h = harness();
-    h.store.beans.add(OTHER_BEAN);
-    const shelf = await newShelf(h);
-    await h.call('POST', '/brews', { json: brewBody(shelf) });
-    const calls = h.store.calls.length;
-    expect((await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: OTHER_BEAN }) })).status).toBe(409);
-    expect(h.store.calls.slice(calls)).toEqual(['replaceShelfEntry']);
+    expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
   });
 });
 
