@@ -10,6 +10,7 @@ Everything the app and the backend agree on. Owned by the `contract-keeper` agen
 - `admin.openapi.yaml`: the operator API behind the admin page (ADR 0048, ADR 0051), a separate contract the app never calls. See "The admin API" below.
 - `audit/v<N>/audit.json`: the closed lists of the audit records and the admin API. Not vocabulary, not the app's API.
 - `aggregation/v<N>/`: the plausibility reason ids and histogram buckets of the nightly aggregates, plus the aggregate item shapes (documented below). Not vocabulary, not API.
+- `mappings/coffeedb/v<N>/`: the tables from CoffeeDB's reference ids and tasting-note words to vocabulary ids (documented below). Not vocabulary, not API.
 - `lib/`, `test/`, `bin/`, `package.json`: the checks, the lock tool and the API lint (`bin/lint-openapi.mjs` and `bin/lint-admin.mjs`, also run by `scripts/check-no-free-text.sh`). Run `npm ci && npm test` here (Node 22).
 
 ## Vocabulary v1
@@ -126,6 +127,28 @@ Notes:
 - An item with no counted cup does not exist. A bean below 5 raters still has its item; it is stored, not served.
 - `run_day` is on every aggregate and ranking item. An unchanged `AGG#` item is rewritten only to refresh the stamp once it is 2 days behind the run (ADR 0035 point 8).
 
+## CoffeeDB mapping tables (M7-T19, ADR 0053 point 5)
+
+`mappings/coffeedb/v1/` translates what CoffeeDB sends into ids of vocabulary v5, which every file names as `vocabulary_version`. It sits outside `vocabulary/` like `aggregation/`: it defines no list, so no vocabulary version changes. Not in `openapi.yaml`: CoffeeDB's reference ids never appear in the API (ADR 0053 point 2). The backend import (M7-T21) is the reader and uses types or data generated from these files. The files hold ids and our own keywords only: no CoffeeDB name, description or other text (the repository is public).
+
+| File | Maps | To |
+| --- | --- | --- |
+| `processes.json` | 43 processing method ids | `processes` |
+| `varieties.json` | 152 variety ids | `varieties` |
+| `countries.json` | 87 ISO 3166-1 alpha-2 codes, lowercase | `origins`, countries only (never a region) |
+| `roast_levels.json` | `light`, `medium-light`, `medium`, `medium-dark`, `dark`, `omni` | `roast_levels` |
+| `flavour_keywords.json` | our own English and German tasting-note words | the 13 `flavour_categories` of `flavour_notes.json` |
+| `source_ids.json` | snapshot of the source ids above, fetched on `fetched_on` | |
+
+Rules:
+
+- A table row is `{ source_id, target_id }`. Every snapshot id has exactly one row. `target_id` is a vocabulary id or `unmapped`.
+- `unmapped`, and any id that is not in the table, is dropped and counted by the import, never guessed and never turned into `other`, `unknown` or `blend`.
+- A source id is mapped when it names the same thing as the target, or a variant of it: a spelling, a colour form of a variety, a honey colour, an anaerobic or carbonic form of a process. A cross, a derived cultivar, a species, a decaf process, and an added microbe or technique that v5 cannot express stay `unmapped`. `semi-washed` stays `unmapped` (as in ADR 0050).
+- Countries come from the code alone; a region such as Hawaii or Sumatra is not derived. A vocabulary country that the snapshot does not list has no row.
+- Matching a tasting note (for M7-T21): normalise to NFC, lowercase, turn every character that is not a letter into a space and collapse spaces; match keywords as whole words, longest first (most words, then most characters), and do not reuse a matched word (`orange blossom` is floral, not citrus). A note gives the set of all matched categories, possibly none. There is no substring or stem matching.
+- Checks are in `lib/mappings.mjs`, tests in `test/mappings.test.mjs`, one schema per file in `mappings/coffeedb/schema/`. A changed table is a new `v<N+1>/` once a backend has used `v1`, never an edit.
+
 ## File shapes
 
 Generators and tests rely on these rules.
@@ -151,6 +174,7 @@ Generators and tests rely on these rules.
 - Every method field rule names a method of its version and a `BrewParameters` field (including `grinder` and `grind_setting` from v3), never `method`; `grind_setting` is allowed only where `grinder` is.
 - A version directory holds nothing but vocabulary files, and every array is an id list.
 - `checkFieldRules` runs for every version from 3 on, and `lib/openapi.mjs` shares `isExactStep` with `lib/vocabulary.mjs`.
+- `mappings/coffeedb/v1/` validates against its schemas; every snapshot id has one row; every target exists in vocabulary v5; keywords are lowercase words or short phrases without duplicates (`test/mappings.test.mjs`).
 - `aggregation/v1/` validates against its schemas; the reason ids are exactly the eight of ADR 0035; histogram buckets are contiguous, non-overlapping, cover the field ranges of the vocabulary version they name, name every method once per parameter (temperature only the methods whose field rule allows it), have unique ids and integer edges (`test/aggregation.test.mjs`).
 - A version marked `published` has a lock, and every file in it matches the lock byte for byte (CRLF is read as LF, so line endings cannot break it; `.gitattributes` also keeps `contracts/vocabulary/**` at LF). A changed, added or removed file fails, and so does a lock whose version directory is gone.
 
@@ -312,7 +336,7 @@ A step that is exact in binary (whole numbers, 0.5) stays a JSON number with `mu
 - `Roaster`: `roaster_id` (our ULID `Id`), `name`, `city` and `website` (response-only text, `x-free-text-from: coffeedb`, `readOnly`, `maxLength` 120, 100 and 200), `country_id` (our ULID for the roaster's country) with `country_code` (`CountryCode`, `^[a-z]{2}$`; the two come together, `dependentRequired`), `coffeedb_url` (`CoffeeDbUrl`, the anchored pattern of ADR 0053 point 3, the target of the credit "Data by coffeeDB"), and `link_source` (`RoasterLinkSource`, `x-api-enum: roaster_link_source`: `operator`, `catalogue`). Required: `roaster_id`, `name`, `coffeedb_url`, `link_source`.
 - **`coffeedb` text** follows the rules of `open_food_facts` exactly (see "Exceptions"): `readOnly`, `maxLength` 1 to 200, and no request may reach it (`findRequestFreeText`).
 - **The country code is response-only.** `RESPONSE_ONLY_FIELDS` in `lib/openapi.mjs` names `country_code`: a property of that name (after snake_case) must be exactly a `$ref` to `CountryCode` (`checkResponseOnlyFields`), and `findRequestFreeText` fails when any request body, parameter or query reaches the `CountryCode` schema, a property named `country_code` or a parameter named `country_code`. Requests name a roaster country only by its `country_id`. The rule catches the name `country_code` (after snake_case) and a `$ref` to `CountryCode` only: a future request field with another name and an inline `^[a-z]{2}$` pattern would pass the lint, so ADR 0053 point 3 (requests carry only `country_id`) is then enforced by review. The `readOnly` keyword stays reserved for free text, so the generators are unchanged; the lint is what keeps the code out of requests.
-- **No CoffeeDB id in the contract.** Every id is our own ULID. A test greps every contract file for UUID values and UUID-shaped patterns (the admin API's opaque account id, Cognito's subject, is the one named exception, and the link pattern `CoffeeDbUrl` the other) and for CoffeeDB's other id kind, and checks that no string schema of the app API but the signed `Cursor` accepts a bare UUID.
+- **No CoffeeDB id in the API.** Every id is our own ULID. (The reference ids in `mappings/coffeedb/` are import data, not API.) A test greps every contract file for UUID values and UUID-shaped patterns (the admin API's opaque account id, Cognito's subject, is the one named exception, and the link pattern `CoffeeDbUrl` the other) and for CoffeeDB's other id kind, and checks that no string schema of the app API but the signed `Cursor` accepts a bare UUID.
 - **The CSV export is unchanged.** The roaster is catalogue data, not the user's: `CSV_EXPORT` does not list `Bean`, and a test pins that no exported schema reaches `Bean` or `Roaster`.
 - Additive and backward compatible: an older client ignores the new field. No vocabulary change. Tests: `contracts/test/openapi.test.mjs` (section "CoffeeDB").
 
