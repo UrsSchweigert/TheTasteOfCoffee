@@ -2193,6 +2193,19 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 - note (2026-12-04, ios-engineer, same branch as M2-T144): built: the German value of `home.bag_tile.more` is "Details"; English stays "More". The entry has no accessibility label or hint of its own, so VoiceOver reads the same word. No test read the German label (the UI tests find the entry by `home-bag-menu-more`). Waits for review, the local check and the owner's look on the phone.
 
+### M2-T158 iOS: the shelf finishes the swipe at the finger's speed
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M2-T143, M2-T144
+- implements: the owner's device check of #340 (issue #310); owner approved 2026-12-04: following the finger is nice, but on lifting there is a pause and then a slower slide.
+- acceptance:
+  - After a finger lifts, the row starts moving at once: no perceptible pause.
+  - The finishing movement carries on at the finger's speed and then slows down, without overshooting past the page in a way that shows an unbuilt page; spring-back too.
+  - The finish is quick: shorter than before, and shorter still when little distance is left; no long tail.
+  - Arrows and "Set as primary" keep the calm slide; Reduce Motion unchanged; the bag screen's title swipe (M2-T144) feels the same as the shelf.
+  - Unit tests for the pure parts (initial velocity and duration from distance and speed); the existing swipe UI tests pass; no small-phone run needed.
+- note (2026-12-04, ios-engineer, branch `task/m2-t144-bag-screen-swipe`): built (`HomeShelfRelease`, ios/README.md "The finish of a swipe"): a spring without bounce of 0.14 to 0.24 s that starts at the finger's speed, in place of 0.28 s from standstill; the shelf's release no longer goes through `runSlide`'s build pause. Simulator recordings (iOS 27.2): the row moved within 20 to 50 ms of the last drag frame both before and after, so the simulator shows no long pause; the finish took about 0.15 to 0.2 s after, against about 0.3 to 0.37 s before. The bag screen's turn (M2-T144) did not animate before this task (the title stood still, then the next bag); it does now. Only the owner's phone can judge whether the pause is gone and the feel. Waits for review, the local check and the owner's look on the phone.
+
 ---
 
 ## M3 Aggregation

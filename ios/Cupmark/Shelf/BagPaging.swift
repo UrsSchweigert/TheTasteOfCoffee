@@ -198,12 +198,19 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
                 guard decided ?? HomeShelfSwipe.isHorizontal(value.translation) else {
                     return
                 }
-                end(across: value.translation.width, step: HomeShelfSwipe.step(
-                    across: value.translation.width,
-                    speed: rested ? 0 : value.velocity.width,
+                let speed = rested ? 0 : value.velocity.width
+                let across = value.translation.width
+                let step = HomeShelfSwipe.step(
+                    across: across,
+                    speed: speed,
                     pageWidth: width,
                     rightToLeft: layoutDirection == .rightToLeft
-                ))
+                )
+                // One turn of the main actor later, as the shelf does it (M2-T158): in the gesture's own update the
+                // animation can be lost.
+                Task { @MainActor in
+                    end(across: across, speed: speed, step: step)
+                }
             }
     }
 
@@ -215,34 +222,45 @@ struct BagSwipeArea<Content: View, Neighbour: View>: View {
         offset = HomeShelfSwipe.followed(across: across, pageWidth: width, hasPage: hasPage)
     }
 
-    private func end(across: CGFloat, step: HomeShelfSwipe.Step?) {
+    private func end(across: CGFloat, speed: CGFloat, step: HomeShelfSwipe.Step?) {
         guard !isTurning else {
             return
         }
         guard let step, let other = neighbours.bag(for: step) else {
-            springBack()
+            springBack(speed: speed)
             return
         }
         if isBlocked {
-            springBack()
+            springBack(speed: speed)
             onBlocked()
         } else if reduceMotion {
             offset = 0
             onTurn(other)
         } else {
-            isTurning = true
-            withAnimation(HomeCarouselMotion.release(reduceMotion: reduceMotion)) {
-                offset = across < 0 ? -width : width
+            let target = across < 0 ? -width : width
+            // Inside the animation: a write before it would take the animation away from the whole update, and the
+            // title would stand still and then be the next bag's (seen in a simulator recording).
+            withAnimation(release(to: target, speed: speed)) {
+                isTurning = true
+                offset = target
             } completion: {
                 onTurn(other)
             }
         }
     }
 
-    private func springBack() {
-        withAnimation(HomeCarouselMotion.release(reduceMotion: reduceMotion)) {
+    private func springBack(speed: CGFloat = 0) {
+        withAnimation(release(to: 0, speed: speed)) {
             offset = 0
         }
+    }
+
+    /// The same finish as the shelf's (M2-T158), from where the finger left the area to `target`.
+    private func release(to target: CGFloat, speed: CGFloat) -> Animation? {
+        HomeCarouselMotion.release(
+            HomeShelfRelease(way: target - offset, speed: speed, pageWidth: width),
+            reduceMotion: reduceMotion
+        )
     }
 }
 
