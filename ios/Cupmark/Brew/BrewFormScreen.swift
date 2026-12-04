@@ -96,6 +96,7 @@ struct BrewFormScreen: View {
                 .surfaceRow()
             }
         }
+        .bagTypeHierarchy()
         .marbleScreen()
         .navigationTitle(Text(L10n.brewTitle))
         .navigationBarTitleDisplayMode(.inline)

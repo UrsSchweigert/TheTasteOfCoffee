@@ -300,9 +300,10 @@ struct ThemeFormHeader: View {
     var info: InfoSpec?
     /// A second explanation icon beside the first (the inferred numbers of a reference recipe, M2-T116).
     var extraInfo: InfoSpec?
+    @Environment(\.sectionTitleStyle) private var screenTitleStyle
 
     var body: some View {
-        ThemeSectionHeader(title: title) {
+        ThemeSectionHeader(title: title, titleStyle: BagTypeScale.headerStyle(own: nil, screen: screenTitleStyle)) {
             HeaderInfoButton(spec: info, section: title)
             HeaderInfoButton(spec: extraInfo, section: title)
         }
@@ -443,12 +444,13 @@ struct ThemeBeanFormHeader: View {
     var hidesTitleFromVoiceOver = false
     /// An explanation behind an icon at the header's trailing end (M2-T114).
     var info: InfoSpec?
-    /// The title's text style; the bag screen and the confirm screen use the small one (`BagTypeScale`).
-    var titleStyle: Font.TextStyle = .title2
+    /// The title's text style; nil takes the screen's (`bagTypeHierarchy()`), else `.title2`.
+    var titleStyle: Font.TextStyle?
+    @Environment(\.sectionTitleStyle) private var screenTitleStyle
     @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
-        ThemeSectionHeader(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
+        ThemeSectionHeader(title: title, titleStyle: BagTypeScale.headerStyle(own: titleStyle, screen: screenTitleStyle), singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
             // One row of their own, so the order also holds when the header stacks at the accessibility sizes.
             HStack(spacing: 12) {
                 let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)

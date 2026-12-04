@@ -619,6 +619,44 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(recipeSeen.contains("info-starting-point-footer"), "the recipe screen's icon: \(recipeSeen)")
     }
 
+    /// The screens that took the bag screen's type hierarchy (M2-T155), one test per language: every header plate on
+    /// them is one line and inside the window. The screenshots are kept for a look.
+    @MainActor
+    private func assertSmallerSectionTitlesFit(language: String) {
+        for (screen, ready) in [("rating", "rating-header-score"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
+            let app = XCUIApplication()
+            app.launchArguments = [UITestKit.screenArgument, screen, UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            app.launch()
+            XCTAssertTrue(element(ready, in: app).waitForExistence(timeout: 30), "\(language): \(screen) did not appear")
+            let window = app.windows.firstMatch.frame
+            let plates = app.descendants(matching: .any).matching(identifier: "header-frame")
+            var sweeps = 0
+            repeat {
+                for plate in plates.allElementsBoundByIndex where plate.exists && window.contains(plate.frame) {
+                    XCTAssertLessThanOrEqual(plate.frame.height, 84, "\(language): a header of \(screen) is two lines: \(plate.frame)")
+                }
+                if sweeps < 2 {
+                    let shot = XCTAttachment(screenshot: app.screenshot())
+                    shot.name = "type-hierarchy-\(screen)-\(language)-\(sweeps)"
+                    shot.lifetime = .keepAlways
+                    add(shot)
+                }
+                sweeps += 1
+            } while sweeps < 4 && UITestKit.swipeUpIfPossible(app)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testTheSmallerSectionTitlesFitTheSmallPhoneInEnglish() throws {
+        assertSmallerSectionTitlesFit(language: "en")
+    }
+
+    @MainActor
+    func testTheSmallerSectionTitlesFitTheSmallPhoneInGerman() throws {
+        assertSmallerSectionTitlesFit(language: "de")
+    }
+
     /// The title screen's top row and a bag tile's menu (M2-T123): the name at the left and the gear at the right
     /// do not overlap, the shelf starts below them, and the menu is inside the window with 44-point entries, at the
     /// standard and the largest text size. The screenshots are kept for a look.

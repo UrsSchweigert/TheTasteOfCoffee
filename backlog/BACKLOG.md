@@ -2153,13 +2153,14 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04): for espresso the brew form and the reference recipe screen say "In the cup" / "In der Tasse". Saved recipes, brew details and the photo viewer show no water amount (dose and ratio only), so nothing changed there. The brew form said "Water or Yield" for every method; the others now say "Water" / "Wasser". Not changed: the headers "Dose and Water" and "Water" and the ratio's "Set dose and water" and "Grams of water per gram of coffee". Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T155 iOS: the same smaller section titles on the other screens
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T121
 - implements: the owner's decision, 2026-12-04 (issue #310).
 - acceptance:
   - Rating, photo viewer, brew form, recipe list, choose-a-bean and describe screens use the type hierarchy of the bag screen: section titles smaller than the screen's name, text in sections smaller again.
   - Dynamic Type and the accessibility audits still pass; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, same branch as M2-T143): built. `bagTypeHierarchy()` (`Theme/BagTypeScale.swift`) gives a form or list the bag screen's text style (`.subheadline`) and section titles (`.title3`). Applied to the rating, photo viewer (its bag and bean name is now the largest text, `.title`), brew form, recipe list, the two reference recipe screens pushed from it, both choose lists (another bean from the bag screen, another bag from the brew form) and the describe screen. The other screens' headers are unchanged (statistics, settings, export, paywall, account deletion, lookup result). The navigation bar titles are the system's and did not change. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T156 iOS: the shelf bag looks like the real package
 - status: todo

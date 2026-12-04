@@ -149,6 +149,7 @@ struct RatingScreen: View {
                 .surfaceRow()
             }
         }
+        .bagTypeHierarchy()
         .marbleScreen()
         .brewPhotoPresentations(photos)
         .alert(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete) {
