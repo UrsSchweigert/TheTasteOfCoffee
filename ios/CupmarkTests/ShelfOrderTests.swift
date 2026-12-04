@@ -274,6 +274,26 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertEqual(model.sceneRows.map(\.id), [e[2], e[0], e[1]].map(\.localID))
     }
 
+    /// The whole path of "Set as primary" (M2-T153): the store's order, then the first page of the shelf.
+    func testMakeDefaultFromTheSecondPageShowsTheFirstPageWithTheBag() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1, 2, 3], in: store)
+        let model = ShelfModel(store: store)
+        model.reload()
+        let carousel = HomeCarouselModel(bagIDs: model.sceneRows.map(\.id))
+        carousel.tilesPerPage = 3
+        carousel.goNext()
+        XCTAssertEqual(carousel.selectedPage, 1)
+
+        XCTAssertTrue(carousel.makePrimary(e[3].localID) { model.makeDefault($0) == .moved })
+        model.reload()
+        carousel.update(bagIDs: model.sceneRows.map(\.id))
+
+        XCTAssertEqual(carousel.selectedPage, 0)
+        XCTAssertEqual(carousel.items[1], .bag(e[3].localID))
+        XCTAssertEqual(carousel.brewTargetBagID, e[3].localID)
+    }
+
     func testTheDefaultBagIsTheFirstOfTheOrderAndTheListKeepsItsOwnOrder() throws {
         let store = try AccountStore.inMemory()
         let e = try shelf([1, 0, nil], in: store)

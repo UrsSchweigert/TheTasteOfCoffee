@@ -48,6 +48,9 @@ final class HomeCarouselModel {
     /// The tile in view; the first tile of the selected page. Set by `select(page:)` and
     /// `select(index:)` and `update(bagIDs:)`; the carousel does not swipe.
     var selection: HomeCarouselItem? = .scan
+    /// The bag whose move to the first place must not count as a reorder, because the page slides at the same
+    /// time (`makePrimary`).
+    private var unanimatedPrimary: UUID?
 
     init(bagIDs: [UUID] = []) {
         update(bagIDs: bagIDs)
@@ -64,7 +67,11 @@ final class HomeCarouselModel {
             return
         }
         if Self.isReorder(from: items, to: updated) {
-            reorderCount += 1
+            if let unanimatedPrimary, updated.dropFirst().first == .bag(unanimatedPrimary) {
+                self.unanimatedPrimary = nil
+            } else {
+                reorderCount += 1
+            }
         }
         let previousIndex = selectedIndex
         items = updated
@@ -139,6 +146,21 @@ final class HomeCarouselModel {
     }
 
     // MARK: - Moving
+
+    /// "Set as primary" (M2-T153): `write` puts the bag first in the store, and only if it did, the carousel
+    /// goes to the first page, where the bag now stands. From another page the view slides there, so the tiles'
+    /// own reorder animation is left out (two motions at once would cross); on the first page the bags still
+    /// slide to their new places (M2-T87). False when nothing was written; the page then stays.
+    @discardableResult
+    func makePrimary(_ id: UUID, write: (UUID) -> Bool) -> Bool {
+        unanimatedPrimary = selectedPage == 0 ? nil : id
+        guard write(id) else {
+            unanimatedPrimary = nil
+            return false
+        }
+        select(page: 0)
+        return true
+    }
 
     /// One page back: the first tile of the previous page.
     func goPrevious() {
