@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.2.0
+  version: 0.3.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -303,7 +303,8 @@ paths:
       summary: The imported roasters, optionally of one country (the pick list for a link).
       description: >-
         The filter is the import's server-generated country_id, never a country
-        code. There is no search by name.
+        code; GET /admin/roaster_countries lists the ids that have roasters.
+        There is no search by name.
       parameters:
         - $ref: '#/components/parameters/CountryFilter'
         - $ref: '#/components/parameters/Cursor'
@@ -315,6 +316,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminRoasterPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/roaster_countries:
+    get:
+      operationId: adminListRoasterCountries
+      summary: The countries that have imported roasters, each with its roaster count (the country filter).
+      description: >-
+        One entry per country that has at least one imported roaster. country_id
+        is the filter of GET /admin/roasters; country_code is only for the
+        page's localised region name and is never sent back. A roaster without a
+        country is in no entry and is listed by the unfiltered GET
+        /admin/roasters only.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of roaster countries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminRoasterCountryPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -485,6 +515,10 @@ paths:
     post:
       operationId: adminDecideProposal
       summary: Confirm or reject a rules proposal, confirmed by a dry run.
+      description: >-
+        A suggest_roaster_link proposal is only rejected here: confirm: true for
+        one is 400 and changes nothing. It is applied only by POST
+        /admin/brands/{brand_id}/roaster_link, the one way to link a brand.
       requestBody:
         required: true
         content:
@@ -515,6 +549,9 @@ paths:
     post:
       operationId: adminDecideProposalDryRun
       summary: Dry run of a proposal decision; changes nothing.
+      description: >-
+        confirm: true for a suggest_roaster_link proposal is 400 and returns no
+        confirmation_id, as on the write.
       requestBody:
         required: true
         content:
@@ -546,7 +583,11 @@ paths:
       description: >-
         The original record is never changed. The override is a new record
         (actor operator, process operator_write, decision override) that points
-        at the original in overrides.
+        at the original in overrides. A record with decision_id
+        suggest_roaster_link, link_roaster or unlink_roaster cannot be
+        overridden (400): a brand link changes only by POST
+        /admin/brands/{brand_id}/roaster_link, and its proposal is rejected by
+        POST /admin/proposal_decisions.
       requestBody:
         required: true
         content:
@@ -577,6 +618,9 @@ paths:
     post:
       operationId: adminOverrideDecisionDryRun
       summary: Dry run of an override; changes nothing.
+      description: >-
+        A record with decision_id suggest_roaster_link, link_roaster or
+        unlink_roaster is 400, as on the write.
       requestBody:
         required: true
         content:
@@ -613,8 +657,11 @@ paths:
         operator, process operator_write, subject kind brand and decision
         link_roaster or unlink_roaster; the server chooses its reason_id: that
         of the open proposal for the linked roaster (the record then names the
-        proposal in overrides), otherwise owner_decision. Rejecting a proposal
-        is POST /admin/proposal_decisions.
+        proposal in overrides), otherwise owner_decision. This is the only way
+        to link or unlink a brand, so it is also how a suggest_roaster_link
+        proposal is applied: send the proposal's roaster_id. The brand's other
+        proposals stay open. Rejecting a proposal is POST
+        /admin/proposal_decisions.
       parameters:
         - $ref: '#/components/parameters/BrandIdPath'
       requestBody:
@@ -1522,7 +1569,9 @@ components:
         proposal_id:
           $ref: '#/components/schemas/Id'
         confirm:
-          description: true confirms the proposal and applies it, false rejects it.
+          description: >-
+            true confirms the proposal and applies it, false rejects it. A
+            suggest_roaster_link proposal takes false only.
           type: boolean
         reason_id:
           $ref: '#/components/schemas/Reason'
@@ -1535,7 +1584,9 @@ components:
         proposal_id:
           $ref: '#/components/schemas/Id'
         confirm:
-          description: true confirms the proposal and applies it, false rejects it.
+          description: >-
+            true confirms the proposal and applies it, false rejects it. A
+            suggest_roaster_link proposal takes false only.
           type: boolean
         reason_id:
           $ref: '#/components/schemas/Reason'
@@ -1626,6 +1677,35 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/AdminRoaster'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminRoasterCountry:
+      description: One country that has imported roasters. Ids, a code and a count; no name.
+      type: object
+      additionalProperties: false
+      required: [country_id, country_code, roaster_count]
+      properties:
+        country_id:
+          $ref: '#/components/schemas/Id'
+        country_code:
+          $ref: '#/components/schemas/CountryCode'
+        roaster_count:
+          description: The number of imported roasters of this country.
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+
+    AdminRoasterCountryPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminRoasterCountry'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
 
