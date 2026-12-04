@@ -441,4 +441,19 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertTrue(model.didDelete)
         XCTAssertNil(model.failure)
     }
+
+    // MARK: - Why a button is off (M2-T147)
+
+    /// What VoiceOver reads as the value of a greyed-out button: that it is off, and the reason (put together
+    /// by `L10n.buttonOffValue`; `BagScreenUITests` reads the value on the screen).
+    func testTheTextsOfAnOffButtonSayThatItIsOffAndWhy() throws {
+        let app = Bundle(for: AccountStore.self)
+        for (language, off, word) in [("en", "Not available. %@", "Brews are logged"), ("de", "Nicht verfügbar. %@", "Zubereitungen")] {
+            let path = try XCTUnwrap(app.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "button.off.value %@", value: "?", table: nil), off, language)
+            let reason = bundle.localizedString(forKey: "shelf.entry.locked_reason", value: "?", table: nil)
+            XCTAssertTrue(reason.contains(word), "\(language): \(reason)")
+        }
+    }
 }

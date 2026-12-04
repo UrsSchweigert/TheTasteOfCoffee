@@ -187,7 +187,8 @@ extension EnvironmentValues {
 /// The face of one button of the bag screen's action row (M2-T118): an icon over a short caption (the button's full
 /// name is its accessibility label), at least 44 points each way. The one primary action is filled with the accent;
 /// the others are outlined; a removal is in the error colour; a switch that is on has a thicker edge (and another
-/// icon, so it is not colour alone). A disabled one is dimmed. The caption has the row's one size (M2-T130); at the
+/// icon, so it is not colour alone). A disabled one is dimmed, and so is one that is off but still takes the tap
+/// that says why (`isOff`, M2-T147). The caption has the row's one size (M2-T130); at the
 /// accessibility text sizes the icon stands beside it and the buttons stack.
 struct BagActionTile: View {
     let icon: BagActionIcon
@@ -195,6 +196,7 @@ struct BagActionTile: View {
     var isPrimary = false
     var isDestructive = false
     var isSelected = false
+    var isOff = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.bagCaptionSize) private var captionSize
@@ -222,7 +224,7 @@ struct BagActionTile: View {
             shape.strokeBorder(Theme.accent.opacity(isSelected ? 1 : 0.35), lineWidth: isSelected ? 2 : 1)
         }
         .contentShape(shape)
-        .opacity(isEnabled ? 1 : 0.45)
+        .opacity(isEnabled && !isOff ? 1 : 0.45)
     }
 
     private var colour: Color {

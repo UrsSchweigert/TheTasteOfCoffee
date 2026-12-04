@@ -182,6 +182,38 @@ final class BagOrderUITests: XCTestCase {
         XCTAssertTrue(after.contains(second), "Add Brew opens with the primary bag: \(after) vs \(second)")
     }
 
+    /// "Set as primary" on a bag of the second page: the shelf goes to the first page, where the bag now stands
+    /// first (M2-T153). Pages of two tiles, so the fixture's second bag is alone on the second page.
+    @MainActor
+    func testSetAsPrimaryOnTheSecondPageShowsTheFirstPageWithTheBag() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkTilesPerPage", "2"])
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertEqual(tiles.count, 1, "one bag on the first page")
+        let first = name(tiles.firstMatch.label)
+        let next = app.buttons["home-carousel-next"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app), "the arrow is not in reach")
+        next.tap()
+        let scan = app.buttons["shelf-scan"]
+        XCTAssertTrue(scan.waitForNonExistence(timeout: 10), "the second page is not shown")
+        XCTAssertEqual(tiles.count, 1)
+        let second = name(tiles.firstMatch.label)
+        XCTAssertNotEqual(first, second)
+
+        tiles.firstMatch.tap()
+        let primary = app.buttons["home-bag-menu-primary"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10), "the menu did not open")
+        primary.tap()
+
+        XCTAssertTrue(scan.waitForExistence(timeout: 10), "the shelf did not go to the first page")
+        XCTAssertTrue(waitForFirstTile(app, named: second), "the bag does not stand first there")
+        XCTAssertTrue(tiles.firstMatch.isHittable)
+        XCTAssertGreaterThan(tiles.firstMatch.frame.minX, scan.frame.minX, "after the scan tile")
+        XCTAssertEqual(tiles.count, 1, "only the first page is built")
+        XCTAssertFalse(app.buttons["home-carousel-previous"].isEnabled, "it is the first page")
+        attachDiagnostics(app, "after Set as primary from the second page")
+    }
+
     /// The primary bag's menu holds only "More"; a tap outside closes it without opening anything,
     /// and "More" opens the bag screen. A long press does not reorder the bags any more.
     @MainActor

@@ -29,6 +29,41 @@ final class BrewFormTests: XCTestCase {
         return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    // MARK: - The name of the water field (M2-T154)
+
+    func testOnlyEspressoNamesTheWaterFieldInTheCupAndTheStoredValueIsTheSame() throws {
+        let store = try AccountStore.inMemory()
+        let bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(bean, syncState: .synced)
+        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300))
+        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        let model = try model(entry, store)
+
+        XCTAssertFalse(model.isWaterInTheCup, "no method yet")
+        for method in Vocabulary.Method.allCases {
+            model.draft.method = method
+            XCTAssertEqual(model.isWaterInTheCup, method == .espresso, method.rawValue)
+        }
+
+        model.draft.method = .espresso
+        model.draft.setValue(36, of: .water)
+        XCTAssertEqual(try encodedParameters(model.draft)["water_g"] as? Int, 36, "the same field of the contract")
+    }
+
+    func testTheWaterFieldsTextsInEnglishAndGerman() throws {
+        let expected = [
+            "en": ["brew.water": "Water", "brew.water.cup": "In the cup", "brew.water.clear": "Clear Water", "brew.water.cup.clear": "Clear “In the cup”"],
+            "de": ["brew.water": "Wasser", "brew.water.cup": "In der Tasse", "brew.water.clear": "Wasser entfernen", "brew.water.cup.clear": "„In der Tasse“ entfernen"],
+        ]
+        for (language, texts) in expected {
+            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for (key, text) in texts {
+                XCTAssertEqual(bundle.localizedString(forKey: key, value: "?", table: nil), text, "\(language) \(key)")
+            }
+        }
+    }
+
     // MARK: - Mapping to BrewInput
 
     func testDraftMapsEveryValueToBrewInput() throws {

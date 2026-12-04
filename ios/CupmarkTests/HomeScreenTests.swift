@@ -113,6 +113,82 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertFalse(HomeCarouselModel.isReorder(from: [.scan], to: [.scan, .bag(first)]))
     }
 
+    // MARK: - "Set as primary" goes to the first page (M2-T153)
+
+    /// A carousel of five bags in pages of three, on its second page, with `write` doing what the store's
+    /// save does: the scene is updated with the new order before the write returns.
+    private func pagedCarousel(_ ids: [UUID], page: Int) -> HomeCarouselModel {
+        let model = HomeCarouselModel(bagIDs: ids)
+        model.tilesPerPage = 3
+        model.select(page: page)
+        return model
+    }
+
+    private func moveToFront(_ id: UUID, of ids: [UUID]) -> [UUID] {
+        [id] + ids.filter { $0 != id }
+    }
+
+    func testSetAsPrimaryFromALaterPageGoesToTheFirstPageWithoutAReorderOnTopOfTheSlide() {
+        let ids = (0..<5).map { _ in UUID() }
+        // Every bag of the second page: its first tile (the one the selection holds) and the others.
+        for index in 2..<5 {
+            let model = pagedCarousel(ids, page: 1)
+            let moved = model.makePrimary(ids[index]) { id in
+                model.update(bagIDs: moveToFront(id, of: ids))
+                return true
+            }
+            XCTAssertTrue(moved)
+            XCTAssertEqual(model.selectedPage, 0, "bag \(index): the first page is shown")
+            XCTAssertEqual(model.items[1], .bag(ids[index]), "the bag stands first, on that page")
+            XCTAssertEqual(model.brewTargetBagID, ids[index], "Add Brew is for the primary bag")
+            XCTAssertEqual(model.reorderCount, 0, "the page slides; the tiles do not move on their own as well")
+            // A later change of order animates again.
+            model.update(bagIDs: ids)
+            XCTAssertEqual(model.reorderCount, 1)
+        }
+    }
+
+    func testSetAsPrimaryReachesTheFirstPageAlsoWhenTheSceneIsUpdatedAfterTheWrite() {
+        let ids = (0..<5).map { _ in UUID() }
+        let model = pagedCarousel(ids, page: 1)
+        XCTAssertTrue(model.makePrimary(ids[4]) { _ in true })
+        model.update(bagIDs: moveToFront(ids[4], of: ids))
+        XCTAssertEqual(model.selectedPage, 0)
+        XCTAssertEqual(model.brewTargetBagID, ids[4])
+        XCTAssertEqual(model.reorderCount, 0)
+    }
+
+    func testSetAsPrimaryOnTheFirstPageKeepsThePageAndSlidesTheBags() {
+        let ids = (0..<5).map { _ in UUID() }
+        let model = pagedCarousel(ids, page: 0)
+        XCTAssertTrue(model.makePrimary(ids[1]) { id in
+            model.update(bagIDs: moveToFront(id, of: ids))
+            return true
+        })
+        XCTAssertEqual(model.selectedPage, 0)
+        XCTAssertEqual(model.reorderCount, 1, "the bags slide to their places (M2-T87)")
+    }
+
+    func testAFailedSetAsPrimaryKeepsThePageAndLaterReordersAnimate() {
+        let ids = (0..<5).map { _ in UUID() }
+        let model = pagedCarousel(ids, page: 1)
+        XCTAssertFalse(model.makePrimary(ids[4]) { _ in false })
+        XCTAssertEqual(model.selectedPage, 1, "nothing was written: the page stays")
+        model.update(bagIDs: moveToFront(ids[4], of: ids))
+        XCTAssertEqual(model.reorderCount, 1)
+    }
+
+    /// With Reduce Motion the page change that follows is a jump: no slide (M2-T131), and the focus waits for
+    /// the slide to be over where there is one.
+    func testTheFocusAfterSetAsPrimaryWaitsForTheSlide() {
+        XCTAssertGreaterThan(HomeCarouselMotion.focusPause, HomeCarouselMotion.settlePause)
+        XCTAssertNil(HomeCarouselMotion.slide(reduceMotion: true))
+        var slide = HomePageSlide(page: 2)
+        slide.jump(to: 0)
+        XCTAssertEqual(slide.offsetPage, 0)
+        XCTAssertFalse(slide.isSliding)
+    }
+
     func testDotsAreOnePerTileAndAWindowWithManyTiles() {
         let few = HomeCarouselModel(bagIDs: [first, second])
         XCTAssertEqual(few.dots.map(\.index), [0, 1, 2])

@@ -100,6 +100,13 @@ enum UITestKit {
         return true
     }
 
+    /// A button that is greyed out but still takes the tap that says why (M2-T147): it stays enabled, and
+    /// its accessibility value begins with "Not available" (English launches).
+    @MainActor
+    static func isOff(_ element: XCUIElement) -> Bool {
+        (element.value as? String ?? "").hasPrefix("Not available")
+    }
+
     /// The first element with `identifier`, whatever its type (SwiftUI picks the type).
     @MainActor
     static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

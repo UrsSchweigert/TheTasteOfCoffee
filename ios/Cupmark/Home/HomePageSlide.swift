@@ -13,6 +13,10 @@ enum HomeCarouselMotion {
     /// After the move starts, how long until the pages that left are taken away: the slide and a small margin.
     static let settlePause: Duration = .milliseconds(Int(slideDuration * 1000) + 50)
 
+    /// How long after "Set as primary" VoiceOver's focus moves to the bag: the slide is over and the pages
+    /// that left are gone (M2-T153).
+    static let focusPause: Duration = settlePause + buildPause + .milliseconds(100)
+
     /// The slide of the row: calm, eased at both ends; none with Reduce Motion.
     static func slide(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .easeInOut(duration: slideDuration)
