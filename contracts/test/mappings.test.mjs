@@ -98,6 +98,10 @@ test('mapping rules that are decisions stay as decided', () => {
   assert.equal(targetOf('countries', 'de'), UNMAPPED);
   assert.equal(targetOf('varieties', 'maragogype'), 'maragogipe');
   assert.equal(targetOf('varieties', 'jarc-74110'), 'ethiopia_74110');
+  assert.equal(targetOf('processes', 'cold-washed'), 'washed');
+  assert.equal(targetOf('processes', 'double-washed'), 'washed');
+  assert.equal(targetOf('varieties', 'gori-gesha'), 'geisha');
+  assert.equal(targetOf('varieties', 'striped-red-bourbon'), 'bourbon');
   // Ambiguous or not expressible in v5: dropped, never guessed.
   for (const id of ['semi-washed', 'natural-or-washed', 'decaf', 'ea-washed', 'co-fermentation', 'experimental']) {
     assert.equal(targetOf('processes', id), UNMAPPED, id);

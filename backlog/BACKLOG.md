@@ -3779,7 +3779,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The owner reports the checks, and fix tasks exist for each failure.
 
 ### M7-T19 Contract: CoffeeDB mapping tables to vocabulary v5 ids
-- status: in-progress (2026-12-04: tables, schemas, `lib/mappings.mjs` and `test/mappings.test.mjs` are written; **the tests have not run yet** and the review is open. Mapped: processes 20 of 43, varieties 52 of 152, countries 41 of 87, roast levels 5 of 6; no vocabulary or API change)
+- status: done (2026-12-04: tables, schemas, `lib/mappings.mjs` and `test/mappings.test.mjs`; contract tests pass; reviewer approved. Mapped: processes 20 of 43, varieties 52 of 152, countries 41 of 87, roast levels 5 of 6; no vocabulary or API change)
 - owner: contract-keeper
 - depends: M7-T1
 - implements: ADR 0053 point 5; CLAUDE.md invariant 2
