@@ -24,4 +24,4 @@ Contributor text reaches other users after review, which no earlier exception al
 
 Wherever this ADR and ADR 0059 and 0048 speak of "the owner" or "the operator" as the one who uses the admin page, it means a **group of admins** whose membership can be changed. Every admin may do what the operator may do, including typing names and makers and setting the contributor role. Each admin has their own login with a one-time code, and the audit log names the admin by opaque id. This replaces "the pool holds exactly one user" in ADR 0048 point 2; the rest of that point holds (separate pool, no sign-up, no SMS).
 
-Proposed until the owner says otherwise: only the owner adds and removes admins.
+Decided (owner, 2026-12-04): only the owner, or a deputy the owner passes this responsibility to, adds and removes admins.
