@@ -173,6 +173,8 @@ struct ShelfEntryEditorScreen: View {
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
+        // A stored bag's colour on the shelf, faint, over the marble (M2-T145).
+        .bagBackdrop(backdrop)
         .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -250,6 +252,14 @@ struct ShelfEntryEditorScreen: View {
                 await loadCommunity()
             }
         }
+    }
+
+    /// The tint of a stored bag's picture on the shelf; nil while adding (M2-T145).
+    private var backdrop: BagTint? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return BagTint(art: HomeBagArt.name(for: localID))
     }
 
     /// The bean the community read is for; nil for a bag being added (no averages there, T24 shows the bean).

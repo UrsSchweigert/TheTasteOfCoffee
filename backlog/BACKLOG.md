@@ -2055,7 +2055,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t144-bag-screen-swipe`, one batch with M2-T145, T146, T148 and T157): built (`Shelf/BagPaging.swift`). Decisions taken, to be confirmed by the owner's check: (1) with unsaved changes the title gives, springs back and says why in a popover (nothing is saved or dropped by itself); (2) the order is the title screen's shelf, so a finished bag's screen turns to no other bag; (3) only the title area moves during the drag, the rest of the screen changes when the turn ends. No wrap-around. No tap count changed. `BagSwipeUITests` passed on the large and the small phone simulator (iOS 27.2). VoiceOver actions and Reduce Motion were not tried on a screen. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T145 iOS: a faint layer in the bag's shelf colour behind the bag screen
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T118
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2063,6 +2063,7 @@ Planning notes (planned 2026-11-25):
   - Between the screen background and the content, an almost transparent layer in the colour this bag has on the title screen's shelf.
   - Text and controls keep the contrast the accessibility audit asks for, in every bag colour and appearance; with Reduce Transparency or Increase Contrast it is dropped or solid and subtle.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, same branch as M2-T144): built (`BagTint` and `bagBackdrop` in `Theme/Theme.swift`, colour sets `BagTintKraft`, `BagTintBlack`, `BagTintCream`). Strength: kraft 0.16, black 0.35 (a faint black barely shows on the dark marble), cream 0.12; one constant each, for the owner to tune after the look on the phone. Dropped with Reduce Transparency or Increase Contrast. `scripts/check-ios-colours.mjs` now computes the plates' text over the marble under each tint (4.5:1 holds); cards are opaque, so their text is unchanged. No text added, so no strings. The screen was seen on the small phone simulator in the cream tint; Reduce Transparency and Increase Contrast are covered by a unit test only; the accessibility audit has no bag screen and was not run. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T146 iOS: photo and data credits move to a Sources page in Settings
 - status: todo

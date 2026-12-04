@@ -45,6 +45,16 @@ enum Theme {
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")
+    /// The colours of the three bags of the title screen's shelf (M2-T145), for the faint layer behind a bag's
+    /// screen (`BagBackdrop`). Never text.
+    static let bagTintKraft = Color("BagTintKraft")
+    static let bagTintBlack = Color("BagTintBlack")
+    static let bagTintCream = Color("BagTintCream")
+    /// How strong that layer is, per colour: the dark one needs more to be seen on the dark marble.
+    /// `scripts/check-ios-colours.mjs` recomputes the plates' text over the marble under each.
+    static let bagTintKraftOpacity = 0.16
+    static let bagTintBlackOpacity = 0.35
+    static let bagTintCreamOpacity = 0.12
 
     /// How much of the marble shows through a plate that carries cream text on it: the plate is
     /// `espresso` at this opacity over the marble art, and fully opaque with Reduce Transparency.
@@ -229,6 +239,74 @@ extension View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .marblePlate(cornerRadius: 12)
+    }
+}
+
+// MARK: - The bag screen's backdrop (M2-T145)
+
+/// The colour a bag has on the title screen's shelf, with the strength of its layer.
+enum BagTint: CaseIterable, Sendable {
+    case kraft
+    case black
+    case cream
+
+    /// The tint of a bag picture of the shelf (`HomeBagArt.name(for:)`); nil for any other name.
+    init?(art: String) {
+        switch art {
+        case Theme.Art.bagKraft: self = .kraft
+        case Theme.Art.bagBlack: self = .black
+        case Theme.Art.bagCream: self = .cream
+        default: return nil
+        }
+    }
+
+    var colour: Color {
+        switch self {
+        case .kraft: Theme.bagTintKraft
+        case .black: Theme.bagTintBlack
+        case .cream: Theme.bagTintCream
+        }
+    }
+
+    var opacity: Double {
+        switch self {
+        case .kraft: Theme.bagTintKraftOpacity
+        case .black: Theme.bagTintBlackOpacity
+        case .cream: Theme.bagTintCreamOpacity
+        }
+    }
+
+    /// With Reduce Transparency or Increase Contrast there is no layer: the screen is as plain as every other.
+    static func isShown(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
+        !reduceTransparency && !increasedContrast
+    }
+}
+
+/// An almost transparent layer of a bag's colour between the screen background and the content (M2-T145).
+/// Decorative: hidden from VoiceOver, and it takes no touches.
+private struct BagBackdrop: ViewModifier {
+    let tint: BagTint?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.background {
+            if let tint, BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
+                tint.colour
+                    .opacity(tint.opacity)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The layer of a bag's colour behind this screen (M2-T145). Put it before `marbleScreen()`, so it lies
+    /// between the marble and the content; nil adds none.
+    func bagBackdrop(_ tint: BagTint?) -> some View {
+        modifier(BagBackdrop(tint: tint))
     }
 }
 
