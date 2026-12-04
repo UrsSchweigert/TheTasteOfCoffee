@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "vocabulary_version": 5,
+  "mappings": [
+    { "source_id": "light", "target_id": "light" },
+    { "source_id": "medium-light", "target_id": "medium_light" },
+    { "source_id": "medium", "target_id": "medium" },
+    { "source_id": "medium-dark", "target_id": "medium_dark" },
+    { "source_id": "dark", "target_id": "dark" },
+    { "source_id": "omni", "target_id": "unmapped" }
+  ]
+}

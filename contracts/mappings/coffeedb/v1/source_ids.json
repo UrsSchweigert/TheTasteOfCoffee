@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "vocabulary_version": 5,
+  "fetched_on": "2026-12-04",
+  "processes": [
+    "aerobic-fermentation", "aerobic-washed", "anaerobic", "anaerobic-honey", "anaerobic-natural",
+    "anaerobic-washed", "black-honey", "carbonic-maceration", "co-fermentation", "co2-decaf", "cold-washed",
+    "culture-washed", "decaf", "double-anaerobic-honey", "double-anaerobic-washed", "double-washed",
+    "dual-fermentation", "ea-washed", "experimental", "honey", "hybrid-washed", "koji-fermentation",
+    "lactic-washed", "monsooned", "mountain-water-process", "natural", "natural-carbonic",
+    "natural-or-washed", "pulped-natural", "purple-honey", "red-honey",
+    "rhizopus-extended-fermentation-honey", "semi-washed", "sugarcane-decaf", "swiss-water-decaf",
+    "thermal-shock", "washed", "washed-thermal-shock", "wet-hulled", "white-honey",
+    "yeast-inoculated-natural", "yeast-inoculated-washed", "yellow-honey"
+  ],
+  "varieties": [
+    "ab", "acaia", "aji", "anacafe-14", "andungsari", "arabica", "aramosa", "arara", "arotaype", "arusha",
+    "ateng", "ateng-super", "batian", "blend-of-varieties", "blue-mountain", "bor-bor", "bourbon",
+    "bourbon-aji", "bourbon-amarillo", "bourbon-aruzi", "bourbon-de-colasay", "bourbon-sidra", "castillo",
+    "catigua-mg2", "catimor", "catuai", "catucai", "caturra", "caturra-like-hybrid", "caturron", "cauvery",
+    "centroamericano", "chiang-mai", "chiroso", "colombia", "dega", "esperanza", "et-40", "et47",
+    "eugenioides", "excelsa", "field-blend", "french-mission", "garnica", "gayo-1", "geisha", "gesha-1931",
+    "gori-gesha", "green-tip-geisha", "h17", "heirloom", "hemavathi", "icatu", "ihcafe-90", "jaadi",
+    "jarc-74110", "jarc-74111", "jarc-74112", "jarc-74114", "jarc-74140", "jarc-74148", "jarc-74158", "java",
+    "k7", "kartika", "kent", "khawlani", "kimono", "komasti", "kona-typica", "kurume", "laurina", "lempira",
+    "liberica", "mandela", "maracaturra", "maragesha", "maragogype", "mariana", "marsellesa", "marshell",
+    "mibirizi", "mikicho", "milenio-f1", "mokka", "mundo-maya", "mundo-novo", "napo-payamino", "nyasaland",
+    "obata", "ombligon", "orange-bourbon", "oro-azteca", "pacamara", "pacas", "pache", "papayo", "parainema",
+    "paraiso", "peaberry", "pink-bourbon", "pluma", "purple-caturra", "rab-c15", "red-bourbon", "red-catuai",
+    "red-caturra", "red-geisha", "robusta", "rosado", "rubi", "ruiru-11", "s795", "san-isidro", "san-ramon",
+    "san-roque", "sarchimor", "selection-9", "setami", "sidra", "sl10", "sl14", "sl28", "sl34", "sl9",
+    "striped-red-bourbon", "sudan-rume", "syrina", "tabi", "tekisic", "tha1", "timor-hybrid", "timtim",
+    "topazio", "tr4", "tupi", "typica", "typica-mejorado", "udhini", "venecia", "villa-sarchi", "villalobos",
+    "wolisho", "wush-wush", "yellow-bourbon", "yellow-catuai", "yellow-catucai", "yellow-caturra",
+    "yellow-gesha", "yellow-icatu", "yellow-pacamara", "yemenia"
+  ],
+  "countries": [
+    "ae", "ao", "at", "au", "be", "bi", "bo", "br", "ca", "cd", "ch", "cl", "cm", "cn", "co", "cr", "cu",
+    "cv", "cz", "de", "dk", "ec", "ee", "eg", "es", "et", "fi", "fr", "gb", "ge", "gr", "gt", "hk", "hn",
+    "hr", "id", "ie", "in", "is", "it", "jm", "jp", "ke", "kr", "kw", "la", "lt", "lv", "ma", "mm", "mw",
+    "mx", "my", "mz", "ni", "nl", "no", "np", "nz", "pa", "pe", "pg", "ph", "pl", "pt", "ro", "rw", "sa",
+    "se", "sg", "si", "st", "sv", "th", "tl", "tr", "tw", "tz", "ua", "ug", "us", "ve", "vn", "ye", "za",
+    "zm", "zw"
+  ],
+  "roast_levels": [
+    "light", "medium-light", "medium", "medium-dark", "dark", "omni"
+  ]
+}
