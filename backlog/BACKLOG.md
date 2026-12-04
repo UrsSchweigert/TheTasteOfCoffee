@@ -3581,7 +3581,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T5 Backend: CoffeeDB client and the key from Parameter Store
-- status: in-progress (2026-12-04: code and tests written in `backend/src/coffeedb/` and `backend/test/coffeedb/`; **the tests, lint and typecheck have not run yet**, and the review is open. Request and response shapes were checked against CoffeeDB's OpenAPI description of 2026-12-04. **To decide before T7 and T21:** that description says `cursor` paging is by agreement only, and that plans with a catalogue limit stop lists at the first 1,000 results and do not allow copying the catalogue; this conflicts with ADR 0053.)
+- status: done (2026-12-04: reviewed; backend lint, 2689 tests and build pass; no caller yet. Open: CoffeeDB's API description forbids copying the catalogue, #242)
 - owner: backend-engineer
 - depends: M7-T1
 - implements: ADR 0053 points 1 and 4; ADR 0013
@@ -3600,7 +3600,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests with a fake fetch: success, 3xx, 401, 403 `access_withdrawn`, 429, a slow body, an oversized body, bad JSON.
 
 ### M7-T6 Backend: CoffeeDB item store with source tagging; the roaster import
-- status: todo
+- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
 - owner: backend-engineer
 - depends: M7-T3, M7-T5
 - implements: ADR 0053 points 1, 2 and 6
@@ -3619,7 +3619,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - docs/05 Data model gains the items.
 
 ### M7-T7 Backend: the import job handler
-- status: todo
+- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
 - owner: backend-engineer
 - depends: M7-T6
 - implements: ADR 0053 point 1
@@ -3810,7 +3810,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Generated types updated; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T21 Backend: coffee lot import, changes walk and weekly reconcile
-- status: todo
+- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
 - owner: backend-engineer
 - depends: M7-T6, M7-T7, M7-T19
 - implements: ADR 0053 points 1, 2 and 5
