@@ -448,7 +448,7 @@ final class ShelfModelTests: XCTestCase {
     /// by `L10n.buttonOffValue`; `BagScreenUITests` reads the value on the screen).
     func testTheTextsOfAnOffButtonSayThatItIsOffAndWhy() throws {
         let app = Bundle(for: AccountStore.self)
-        for (language, off, word) in [("en", "Not available. %@", "Brews are logged"), ("de", "Nicht verfügbar. %@", "Zubereitungen")] {
+        for (language, off, word) in [("en", "Not available. %@", "Brews are logged"), ("de", "Nicht verfügbar. %@", "Brews")] {
             let path = try XCTUnwrap(app.path(forResource: language, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
             XCTAssertEqual(bundle.localizedString(forKey: "button.off.value %@", value: "?", table: nil), off, language)

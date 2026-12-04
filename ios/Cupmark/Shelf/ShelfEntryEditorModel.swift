@@ -548,7 +548,7 @@ final class ShelfEntryEditorModel {
         }
     }
 
-    /// Removes the bag that "Choose a different bean" replaces (M2-T110), once the replacement is saved: the same
+    /// Removes the bag that "Wrong coffee?" replaces (M2-T110), once the replacement is saved: the same
     /// rule and the same single write as `delete()` (a bag with brews is refused, D14, ADR 0012). False when
     /// nothing was removed, which leaves both bags on the shelf.
     @discardableResult

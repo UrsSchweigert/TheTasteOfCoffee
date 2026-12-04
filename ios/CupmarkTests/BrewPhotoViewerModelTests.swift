@@ -201,7 +201,7 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         removed.entry.syncState = .pendingDelete
         try removed.store.save()
         let model = try makeModel(removed.store, photo: removed.photo, language: .de)
-        XCTAssertEqual(model.content?.title, "Zubereitung ohne Packung")
+        XCTAssertEqual(model.content?.title, "Brew ohne Packung")
         XCTAssertFalse(model.content?.caption.isEmpty ?? true)
     }
 

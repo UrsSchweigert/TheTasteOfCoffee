@@ -50,10 +50,10 @@ final class AddBagFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "the separate add-bag screen appeared")
     }
 
-    /// The confirm screen's order and type (M2-T121): the product's name first and the largest, then the section
-    /// "Bean", then "Details", open.
+    /// The confirm screen's order and type (M2-T121): the coffee's name first and the largest, then the section
+    /// "Coffee", then "Details", open.
     @MainActor
-    func testTheConfirmScreenIsNameThenBeanThenDetails() throws {
+    func testTheConfirmScreenIsNameThenCoffeeThenDetails() throws {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
         XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
 
@@ -61,13 +61,13 @@ final class AddBagFlowUITests: XCTestCase {
         let question = element("lookup-confirm-question", in: app)
         XCTAssertEqual(name.label, "Cupmark Test Blend")
         XCTAssertTrue(question.label.contains("Is This Your Coffee?"))
-        // The headers of the two sections, by their words inside a header plate (the bar also says "Bean").
+        // The headers of the two sections, by their words inside a header plate (the bar also says "Coffee").
         let plates = app.descendants(matching: .any).matching(identifier: "header-frame")
         XCTAssertTrue(plates.firstMatch.exists, "no header plate")
-        let bean = plates.containing(.staticText, identifier: "Bean").firstMatch
-        XCTAssertTrue(bean.exists, "the section Bean")
+        let bean = plates.containing(.staticText, identifier: "Coffee").firstMatch
+        XCTAssertTrue(bean.exists, "the section Coffee")
         XCTAssertLessThanOrEqual(name.frame.maxY, bean.frame.minY + 1, "the name comes first")
-        XCTAssertLessThanOrEqual(bean.frame.maxY, question.frame.minY + 1, "the section Bean holds the question")
+        XCTAssertLessThanOrEqual(bean.frame.maxY, question.frame.minY + 1, "the section Coffee holds the question")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "confirm-screen-top"
         screenshot.lifetime = .keepAlways
@@ -76,7 +76,7 @@ final class AddBagFlowUITests: XCTestCase {
         let details = plates.containing(.staticText, identifier: "Details").firstMatch
         XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons["lookup-origin"], in: app, band: 0.15...0.7), "Details is open: its origin row is there")
         XCTAssertTrue(details.exists, "the section Details")
-        XCTAssertGreaterThan(details.frame.minY, element("lookup-confirm-question", in: app).exists ? element("lookup-confirm-question", in: app).frame.maxY : -.greatestFiniteMagnitude, "Details follows Bean")
+        XCTAssertGreaterThan(details.frame.minY, element("lookup-confirm-question", in: app).exists ? element("lookup-confirm-question", in: app).frame.maxY : -.greatestFiniteMagnitude, "Details follows Coffee")
         XCTAssertFalse(app.buttons["form-picks-header"].exists, "Details is not collapsible")
     }
 

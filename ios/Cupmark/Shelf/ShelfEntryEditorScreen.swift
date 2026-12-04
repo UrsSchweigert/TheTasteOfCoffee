@@ -4,17 +4,16 @@ import SwiftUI
 /// Adds a bag to the shelf, or shows and edits one (M2-T18, docs/04 F1 step 5).
 ///
 /// - The order (M2-T118): the name (the largest text) with the score; for a stored bag one row of action buttons
-///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" (with the bean and
-///   "Different Bean", M2-T130) and the characteristics (the bean's description) start open. The taste reference is a
+///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" (with "Wrong coffee?"
+///   at its bottom, M2-T148) and the characteristics (the coffee's description) start open. The taste reference is a
 ///   card of its own directly under "Information". While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing but the bag's own name and maker is typed.
 /// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
-/// - A stored entry also offers another bean and removal. Both are off while brews on the device reference the
+/// - A stored entry also offers another coffee and removal. Both are off while brews on the device reference the
 ///   entry (D14, ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button.
-///   "Different Bean" also has the reason behind the info icon of its row.
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
@@ -30,15 +29,19 @@ struct ShelfEntryEditorScreen: View {
     /// presented in a sheet: no "Cancel" (the back button leaves), and a save does not dismiss, because the
     /// caller closes the flow itself in `onFinished`.
     private let isEmbedded: Bool
+    /// The neighbouring bags and how to turn to them (M2-T144); nil where the screen shows one bag only.
+    private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingDelete = false
-    /// A tap on a greyed-out button shows why it is off (M2-T147): the removal, "Different Bean".
+    /// A tap on a greyed-out button shows why it is off (M2-T147): the removal, "Wrong coffee?".
     @State private var explainingDelete = false
     @State private var explainingBeanChange = false
+    /// A swipe to another bag was refused because of unsaved changes (M2-T144).
+    @State private var explainingSwipe = false
+    @State private var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
     @State private var isNaming = false
-    /// The list of other beans is pushed ("Different Bean").
+    /// The list of other coffees is pushed ("Wrong coffee?").
     @State private var isChoosingBean = false
     /// The brew photos of this bag (M2-T118); nil while adding.
     @State private var photos: BagPhotosModel?
@@ -53,7 +56,7 @@ struct ShelfEntryEditorScreen: View {
     @State private var repeats: BrewStartModel?
     /// "My brews of this coffee" starts closed (M2-T110); the summary row at the top opens it.
     @State private var averagesGroup = SectionCollapse()
-    /// "Choose a different bean" on a stored bag without brews (M2-T110): the shelf removes this bag once the
+    /// "Wrong coffee?" on a stored bag without brews (M2-T110): the shelf removes this bag once the
     /// replacement is saved, and opens the scan flow. Nil where the screen has no shelf behind it.
     private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
     /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
@@ -67,6 +70,7 @@ struct ShelfEntryEditorScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
+        paging: BagPaging? = nil,
         onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
@@ -80,6 +84,7 @@ struct ShelfEntryEditorScreen: View {
         self.language = language
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
+        self.paging = paging
         self.onChooseDifferentBean = onChooseDifferentBean
     }
 
@@ -127,9 +132,9 @@ struct ShelfEntryEditorScreen: View {
             if let route = brewRoute {
                 // What is known about the bag, then the bean's description: both open (M2-T118).
                 ShelfEntryInformationSection(model: model, vocabulary: vocabulary, language: language) {
-                    beanRow
-                } brews: {
                     brewsLink(route)
+                } wrongCoffee: {
+                    wrongCoffeeButton
                 }
                 // The taste reference (M2-T130): its own card under "Information", no header; nothing without a match.
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
@@ -166,6 +171,8 @@ struct ShelfEntryEditorScreen: View {
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
+        // A stored bag's colour on the shelf, faint, over the marble (M2-T145).
+        .bagBackdrop(backdrop)
         .marbleScreen()
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -245,6 +252,14 @@ struct ShelfEntryEditorScreen: View {
         }
     }
 
+    /// The tint of a stored bag's picture on the shelf; nil while adding (M2-T145).
+    private var backdrop: BagTint? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return BagTint(art: HomeBagArt.name(for: localID))
+    }
+
     /// The bean the community read is for; nil for a bag being added (no averages there, T24 shows the bean).
     private var communityReadKey: String? {
         brewRoute == nil ? nil : model.beanServerID
@@ -261,40 +276,82 @@ struct ShelfEntryEditorScreen: View {
 
     private func titleSection(scrollTo proxy: ScrollViewProxy) -> some View {
         // The very top: the name, the largest text, with the score under it (M2-T118). A tap on the score scrolls
-        // to the dimension section below.
+        // to the dimension section below. A swipe on it turns to the neighbouring bag (M2-T144).
         Section {
-            BagTitleView(summary: model.titleSummary, vocabulary: vocabulary, language: language, isAwaitingName: model.isAwaitingName, onEdit: editNameAction, identifier: "shelf-entry-bean") {
-                // The package photo (M2-T129): own, else the catalogue's, else nothing.
-                if brewRoute != nil, let packagePhoto {
-                    BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
-                }
-            } details: {
-                if brewRoute != nil {
-                    CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
-                        // The group starts closed: open it, then scroll once its rows are there.
-                        averagesGroup.expand()
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(150))
-                            withAnimation {
-                                proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
-                            }
-                        }
+            Group {
+                if let paging, brewRoute != nil {
+                    BagSwipeArea(
+                        neighbours: paging.neighbours,
+                        isBlocked: model.hasChanges,
+                        clock: swipeClock,
+                        onBlocked: { explainingSwipe = true },
+                        onTurn: paging.turn
+                    ) {
+                        titleView(scrollTo: proxy)
+                    } neighbour: { other in
+                        BagTitlePreview(bag: other, store: model.store, vocabulary: vocabulary, language: language, photoSize: BagPackagePhotoSize.bagSize(screen: screenSize))
                     }
+                    .listRowInsets(EdgeInsets())
+                    .offReason(isShowing: $explainingSwipe, text: L10n.bagSwipeUnsaved, identifier: "bag-swipe-unsaved")
+                } else {
+                    titleView(scrollTo: proxy)
                 }
             }
             .sheet(isPresented: $isNaming) {
                 BagNameSheet(model: model)
             }
-            // The Open Food Facts picture carries its attribution (ADR 0011); the own photo needs none.
-            if brewRoute != nil, let shown = packagePhoto?.shown, !shown.isOwn {
-                Text(L10n.openFoodFactsAttribution)
-                    .font(.caption2)
-                    .secondaryText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("shelf-entry-package-photo-attribution")
-            }
         }
         .surfaceRow()
+    }
+
+    private func titleView(scrollTo proxy: ScrollViewProxy) -> some View {
+        BagTitleView(
+            summary: model.titleSummary,
+            vocabulary: vocabulary,
+            language: language,
+            isAwaitingName: model.isAwaitingName,
+            onEdit: editNameAction,
+            onPrevious: turnAction(paging?.neighbours.previous),
+            onNext: turnAction(paging?.neighbours.next),
+            identifier: "shelf-entry-bean"
+        ) {
+            // The package photo (M2-T129): own, else the catalogue's, else nothing.
+            if brewRoute != nil, let packagePhoto {
+                BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: screenSize))
+            }
+        } details: {
+            if brewRoute != nil {
+                CoffeeSummaryRow(averages: model.averages, product: model.productAverage) {
+                    // Not at the end of a swipe that started on the score (M2-T144).
+                    guard swipeClock.allowsTap else {
+                        return
+                    }
+                    // The group starts closed: open it, then scroll once its rows are there.
+                    averagesGroup.expand()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(150))
+                        withAnimation {
+                            proxy.scrollTo(CoffeeAveragesSection.anchor, anchor: .top)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// VoiceOver's "Previous bag" and "Next bag" (M2-T144): the same turn as the swipe, with the same refusal while
+    /// changes are not saved. Nil where there is no such bag.
+    private func turnAction(_ other: UUID?) -> (@MainActor () -> Void)? {
+        guard let paging, let other, brewRoute != nil else {
+            return nil
+        }
+        return {
+            if model.hasChanges {
+                explainingSwipe = true
+            } else {
+                paging.turn(other)
+            }
+        }
     }
 
     /// The pencil next to the name of a stored bag; nil while adding (M2-T128).
@@ -302,7 +359,11 @@ struct ShelfEntryEditorScreen: View {
         guard brewRoute != nil else {
             return nil
         }
-        return { isNaming = true }
+        return {
+            if swipeClock.allowsTap {
+                isNaming = true
+            }
+        }
     }
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
@@ -348,7 +409,7 @@ struct ShelfEntryEditorScreen: View {
                     .accessibilityIdentifier("shelf-entry-finished")
                 }
                 // The ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110): this one, and
-                // "Different Bean" next to the bean in "Information" (M2-T130).
+                // "Wrong coffee?" at the bottom of "Information" (M2-T148).
                 Button(role: .destructive) {
                     if model.canDelete {
                         confirmingDelete = true
@@ -372,7 +433,7 @@ struct ShelfEntryEditorScreen: View {
         .surfaceRow()
     }
 
-    /// The accessibility value of the removal and of "Different Bean": empty while they can be used, else that
+    /// The accessibility value of the removal and of "Wrong coffee?": empty while they can be used, else that
     /// they are off and why (M2-T147).
     private var offValue: Text {
         model.lockReason == nil ? Text(verbatim: String()) : L10n.buttonOffValue(L10n.shelfEntryLockedReason)
@@ -391,52 +452,31 @@ struct ShelfEntryEditorScreen: View {
         return captions
     }
 
-    /// The bean of the bag with "Different Bean" next to it (M2-T130; under it at the accessibility text sizes). Off
-    /// while the bag has brews (D14): a tap on the greyed-out button shows why (M2-T147), and so does this row's icon.
-    private var beanRow: some View {
-        RowWithInfo(
-            model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-bean-locked-reason") : nil,
-            subject: L10n.shelfEntryBeanHeader
-        ) {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.shelfEntryBeanHeader)
-                    model.bean.nameText(vocabulary: vocabulary, language: language)
-                        .secondaryText()
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("shelf-entry-info-bean")
-                Button {
-                    if model.canChangeBean {
-                        isChoosingBean = true
-                    } else {
-                        explainingBeanChange = true
-                    }
-                } label: {
-                    Text(L10n.shelfEntryActionChangeBean)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(model.canChangeBean ? Theme.accent : Theme.textSecondary)
-                        .padding(.horizontal, 10)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
-                        }
-                        .contentShape(Rectangle())
-                }
-                .ownTapInSharedRow()
-                .disabled(!model.canChangeBean && model.lockReason == nil)
-                .offReason(isShowing: $explainingBeanChange, text: L10n.shelfEntryLockedReason, identifier: "shelf-entry-change-bean-reason")
-                .accessibilityLabel(Text(L10n.shelfEntryChangeBean))
-                .accessibilityValue(offValue)
-                .accessibilityIdentifier("shelf-entry-change-bean")
+    /// "Wrong coffee?" at the bottom of "Information" (M2-T148): puts the bag on another coffee. While the bag has
+    /// brews it is off (D14) like every greyed-out button of this screen: a tap says why (M2-T147), with no info icon.
+    private var wrongCoffeeButton: some View {
+        Button {
+            if model.canChangeBean {
+                isChoosingBean = true
+            } else {
+                explainingBeanChange = true
             }
+        } label: {
+            Text(L10n.shelfEntryActionChangeBean)
+                .fontWeight(.semibold)
+                .foregroundStyle(model.canChangeBean ? Theme.accent : Theme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.borderless)
+        .minimumTapTarget()
+        .disabled(!model.canChangeBean && model.lockReason == nil)
+        .offReason(isShowing: $explainingBeanChange, text: L10n.shelfEntryLockedReason, identifier: "shelf-entry-change-bean-reason")
+        .accessibilityHint(Text(L10n.shelfEntryChangeBean))
+        .accessibilityValue(offValue)
+        .accessibilityIdentifier("shelf-entry-change-bean")
     }
 
     /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack

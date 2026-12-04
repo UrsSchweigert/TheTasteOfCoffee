@@ -24,6 +24,9 @@ struct BagTitleView<Photo: View, Details: View>: View {
     var isAwaitingName = false
     /// Opens the own name and maker; nil shows no button.
     var onEdit: (@MainActor () -> Void)? = nil
+    /// VoiceOver's actions on the name to turn to the neighbouring bag (M2-T144); nil offers none.
+    var onPrevious: (@MainActor () -> Void)? = nil
+    var onNext: (@MainActor () -> Void)? = nil
     /// The name's accessibility identifier.
     let identifier: String
     @ViewBuilder let photo: Photo
@@ -45,6 +48,22 @@ struct BagTitleView<Photo: View, Details: View>: View {
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityActions {
+                            if let onPrevious {
+                                Button {
+                                    onPrevious()
+                                } label: {
+                                    Text(L10n.bagPrevious)
+                                }
+                            }
+                            if let onNext {
+                                Button {
+                                    onNext()
+                                } label: {
+                                    Text(L10n.bagNext)
+                                }
+                            }
+                        }
                         .accessibilityIdentifier(identifier)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let onEdit {

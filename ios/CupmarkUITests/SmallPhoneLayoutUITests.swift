@@ -381,17 +381,13 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 app.buttons["shelf-entry-delete-reason-close"].tap()
                 XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
             }
-            // "Different Bean" is next to the bean in "Information", inside the window, not in the button row.
+            // "Wrong coffee?" is at the bottom of "Information" (M2-T148), inside the window, not in the button row.
             let change = app.buttons["shelf-entry-change-bean"]
-            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Different Bean is in reach")
+            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Wrong coffee? is in reach")
             XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
             XCTAssertLessThanOrEqual(change.frame.maxX, window.maxX, "\(language): it runs off the screen")
-            XCTAssertGreaterThanOrEqual(change.frame.minX, element("shelf-entry-info-bean", in: app).frame.maxX - 1, "\(language): it covers the bean's name")
-            let beanLocked = app.buttons["shelf-entry-bean-locked-reason"]
-            if beanLocked.exists {
-                XCTAssertGreaterThanOrEqual(beanLocked.frame.minX, change.frame.maxX - 1, "\(language): the icon covers the button")
-                XCTAssertLessThanOrEqual(beanLocked.frame.maxX, window.maxX, "\(language): the icon is off the screen")
-            }
+            XCTAssertGreaterThanOrEqual(change.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "\(language): no row repeats the coffee's name")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-small-\(language)"
             screenshot.lifetime = .keepAlways
@@ -497,8 +493,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-rating-use-last-footer",
         // The header-less photo card at the top of the describe screen (M2-T117).
         "info-label-photo-footer",
-        // The bag screen (M2-T118): the bean's row and the "Status" row carry their own icons.
-        "shelf-entry-bean-locked-reason",
+        // The bag screen (M2-T118): the "Status" row carries its own icon.
         "info-shelf-entry-finished-footer",
     ]
 
@@ -548,7 +543,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         return seen
     }
 
-    /// The bag's screen with its brews: the bean card, the repeat-brew card, the characteristics, the averages and
+    /// The bag's screen with its brews: the information card, the repeat-brew card, the characteristics, the averages and
     /// the finished switch.
     @MainActor
     func testNoInfoIconIsAloneInARowOnTheBagScreen() throws {

@@ -23,13 +23,19 @@ private struct ShelfTileButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// When the scene's drag was last seen, and whose it is. A class, so writing it during a drag redraws nothing.
-private final class ShelfDragClock {
+/// When a horizontal swipe's drag was last seen, and whose it is. A class, so writing it during a drag redraws
+/// nothing. The shelf scene's, and the bag screen's title area's (M2-T144).
+final class ShelfDragClock {
     var lastDragAt = Date.distantPast
     /// Decided where the drag starts: the shelf's (horizontal) or the list's; nil between drags.
     var isHorizontal: Bool?
     /// Where that drag started, so a decision never carries over to another drag.
     var start: CGPoint?
+
+    /// Whether a tap now is a tap of its own, not part or the end of a swipe.
+    var allowsTap: Bool {
+        isHorizontal != true && HomeShelfSwipe.allowsTap(lastDragAt: lastDragAt, now: Date())
+    }
 }
 
 /// One request to move VoiceOver's focus to the bag made primary; `count` makes a repeat a new request.
@@ -61,6 +67,8 @@ private struct PrimaryFocus: Equatable {
 ///   arriving page comes in from the other, at full opacity, while the shelf layers stay still. The pages stand a whole
 ///   scene width apart, so no tile of a neighbour shows at rest. `HomePageSlide` says which pages are built during and
 ///   after the slide. Reduce Motion: no slide and no fade, the page changes at once (`HomeCarouselMotion`).
+/// - After a finger the rest of the way starts at once, at the finger's speed, and takes about a quarter of a second at
+///   most (M2-T158, `HomeShelfRelease`).
 /// - A change of order (M2-T87: Set as primary, Move up, Move down) slides the bags to their new
 ///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
 ///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
@@ -198,7 +206,7 @@ struct HomeCarouselView: View {
         // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
         .onChange(of: isTouching) { _, touching in
             if !touching, dragClock.isHorizontal == true {
-                endDrag(step: nil)
+                endDrag(step: nil, speed: 0)
             } else if !touching {
                 dragClock.isHorizontal = nil
             }
@@ -233,6 +241,10 @@ struct HomeCarouselView: View {
             state.jump(to: page)
             pageSlide = state
         } else {
+            // Already on its way there: a finger's release moves the row itself (M2-T158).
+            guard page != state.targetPage else {
+                return
+            }
             state.prepare(to: page)
             // The arriving tiles are put in place without any animation; only the move is animated.
             var transaction = Transaction()
@@ -248,18 +260,17 @@ struct HomeCarouselView: View {
             return
         }
         let generation = slide.generation
-        // After a finger the rest of the way is quick; an arrow's page change takes its calm slide.
-        let animation = slide.dragOffset != 0
-            ? HomeCarouselMotion.release(reduceMotion: reduceMotion)
-            : HomeCarouselMotion.slide(reduceMotion: reduceMotion)
-        try? await Task.sleep(for: HomeCarouselMotion.buildPause)
-        guard !Task.isCancelled else {
-            return
-        }
-        // Animated explicitly. An implicit `.animation(_:value:)` on the offset left most slides of this list
-        // row to jump in one frame (seen in simulator recordings).
-        withAnimation(animation) {
-            pageSlide?.start(generation: generation)
+        // After a finger the row is already on its way (`endDrag`); only the settling is left.
+        if slide.hasToMove {
+            try? await Task.sleep(for: HomeCarouselMotion.buildPause)
+            guard !Task.isCancelled else {
+                return
+            }
+            // Animated explicitly. An implicit `.animation(_:value:)` on the offset left most slides of this list
+            // row to jump in one frame (seen in simulator recordings).
+            withAnimation(HomeCarouselMotion.slide(reduceMotion: reduceMotion)) {
+                pageSlide?.start(generation: generation)
+            }
         }
         try? await Task.sleep(for: HomeCarouselMotion.settlePause)
         guard !Task.isCancelled else {
@@ -316,12 +327,13 @@ struct HomeCarouselView: View {
                     dragClock.isHorizontal = nil
                     return
                 }
+                let speed = rested ? 0 : value.velocity.width
                 endDrag(step: HomeShelfSwipe.step(
                     across: value.translation.width,
-                    speed: rested ? 0 : value.velocity.width,
+                    speed: speed,
                     pageWidth: pageWidth,
                     rightToLeft: layoutDirection == .rightToLeft
-                ))
+                ), speed: speed)
             }
     }
 
@@ -346,8 +358,9 @@ struct HomeCarouselView: View {
         }
     }
 
-    /// The finger is gone: the page turns by `step`, where there is a page, or the row springs back.
-    private func endDrag(step: HomeShelfSwipe.Step?) {
+    /// The finger is gone, moving at `speed`: the page turns by `step`, where there is a page, or the row springs
+    /// back. The row starts at once (M2-T158): the pages beside it were built during the drag.
+    private func endDrag(step: HomeShelfSwipe.Step?, speed: CGFloat) {
         dragClock.isHorizontal = nil
         dragClock.lastDragAt = Date()
         var page = model.selectedPage
@@ -356,11 +369,38 @@ struct HomeCarouselView: View {
         } else if step == .previous, model.canGoPrevious {
             page -= 1
         }
+        guard slide.isDragging else {
+            // Nothing was moved by the finger (Reduce Motion).
+            if page != model.selectedPage {
+                move { model.select(page: page) }
+            }
+            return
+        }
+        // One turn of the main actor later, not in the gesture's own update: there the animation is lost and the row
+        // jumps to its place (seen in simulator recordings of a spring back). Nothing waits and nothing is built
+        // first: the pages beside the row are there since the drag.
+        Task { @MainActor in
+            finishDrag(on: page, speed: speed)
+        }
+    }
+
+    /// The rest of the way after a finger let go (M2-T158).
+    private func finishDrag(on page: Int, speed: CGFloat) {
         var state = slide
+        // A new drag or another change has the row by now.
+        guard state.isDragging, dragClock.isHorizontal == nil else {
+            return
+        }
+        let way = state.way(to: page, pageStride: pageWidth, rightToLeft: layoutDirection == .rightToLeft)
         state.release(to: page)
-        pageSlide = state
-        if page != model.selectedPage {
-            move { model.select(page: page) }
+        state.start(generation: state.generation)
+        let release = HomeShelfRelease(way: way, speed: speed, pageWidth: pageWidth)
+        // One animation for the row, the dots and the arrows: the first animation of an update takes over all of it.
+        withAnimation(HomeCarouselMotion.release(release, reduceMotion: reduceMotion)) {
+            pageSlide = state
+            if page != model.selectedPage {
+                model.select(page: page)
+            }
         }
     }
 

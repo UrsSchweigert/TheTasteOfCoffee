@@ -7,8 +7,6 @@ import SwiftUI
 enum HomeCarouselMotion {
     /// How long the slide takes.
     static let slideDuration: TimeInterval = 0.35
-    /// How long the rest of the way takes after a finger let go (M2-T143): quicker than a page turned by an arrow.
-    static let releaseDuration: TimeInterval = 0.28
     /// The pause between building the arriving page's tiles and moving the row, so they are on screen (beside the
     /// scene, clipped away) before it moves: a view inserted in the same update as the move appears at its end place.
     static let buildPause: Duration = .milliseconds(20)
@@ -24,10 +22,38 @@ enum HomeCarouselMotion {
         reduceMotion ? nil : .easeInOut(duration: slideDuration)
     }
 
-    /// The row from where the finger left it to its page, turned or sprung back, without an overshoot; none with
-    /// Reduce Motion.
-    static func release(reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : .spring(duration: releaseDuration, bounce: 0)
+    /// The row from where the finger left it to its page, turned or sprung back: it carries on at the finger's speed
+    /// and slows down, without an overshoot (M2-T158, `HomeShelfRelease`); none with Reduce Motion.
+    static func release(_ release: HomeShelfRelease, reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .interpolatingSpring(duration: release.duration, bounce: 0, initialVelocity: release.initialVelocity)
+    }
+}
+
+/// How the rest of the way goes after a finger let go (M2-T158): a spring without bounce that takes over the finger's
+/// speed, shorter the less way is left. Pure, so it is tested without a view.
+struct HomeShelfRelease: Equatable, Sendable {
+    /// For a way of next to nothing.
+    static let shortestDuration: TimeInterval = 0.14
+    /// For a way of a whole page; an arrow's slide takes longer (`HomeCarouselMotion.slideDuration`).
+    static let longestDuration: TimeInterval = 0.24
+
+    /// The spring's duration.
+    let duration: TimeInterval
+    /// The speed at the start, in shares of the way left per second, as `Animation.interpolatingSpring` takes it.
+    let initialVelocity: Double
+
+    /// - Parameters:
+    ///   - way: from where the finger left the row to where it ends, in points; to the right is positive.
+    ///   - speed: the finger's speed as it lifted, in points per second; to the right is positive.
+    ///   - pageWidth: one page's way.
+    init(way: CGFloat, speed: CGFloat, pageWidth: CGFloat) {
+        let share = pageWidth > 0 ? min(1, Double(abs(way) / pageWidth)) : 1
+        let duration = Self.shortestDuration + (Self.longestDuration - Self.shortestDuration) * share
+        let towards = way != 0 ? Double(speed / way) : 0
+        self.duration = duration
+        // A finger that left going the other way hands over no speed. A spring without bounce that starts faster than
+        // 2 pi / duration of its way per second runs past its end, where a page may not be built.
+        initialVelocity = min(max(towards, 0), 2 * Double.pi / duration)
     }
 }
 
@@ -44,6 +70,7 @@ enum HomeCarouselMotion {
 ///
 /// A finger on the shelf (M2-T143): `drag(to:pageCount:)` builds the neighbouring pages and moves the row with the
 /// finger; `release(to:)` names the page the row ends on, and steps 2 and 3 take it there from where the finger left it.
+/// Step 2 follows the release at once (M2-T158): the pages are already built, so there is nothing to wait for.
 struct HomePageSlide: Equatable, Sendable {
     /// The page the row is moved to.
     private(set) var offsetPage: Int
@@ -64,9 +91,20 @@ struct HomePageSlide: Equatable, Sendable {
         builtPages = page...page
     }
 
+    /// The row has not been moved to the page asked for yet.
+    var hasToMove: Bool {
+        offsetPage != targetPage || dragOffset != 0
+    }
+
+    /// From where the row is to where `page` has it, in points, to the right positive: pages stand `pageStride` apart.
+    func way(to page: Int, pageStride: CGFloat, rightToLeft: Bool) -> CGFloat {
+        let direction: CGFloat = rightToLeft ? 1 : -1
+        return direction * CGFloat(page - offsetPage) * pageStride - dragOffset
+    }
+
     /// A change is under way: the row has still to move, or the pages that left are still built.
     var isSliding: Bool {
-        !isDragging && (offsetPage != targetPage || dragOffset != 0 || builtPages != targetPage...targetPage)
+        !isDragging && (hasToMove || builtPages != targetPage...targetPage)
     }
 
     /// The finger has the row `offset` points from the page asked for. The first call builds the pages beside it and

@@ -2190,7 +2190,7 @@ test('brew photos: the camera prompt says a brew too, and the photo picker needs
   const pbxproj = readFileSync(new URL('../ios/Cupmark.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
   const units = catalog.strings.NSCameraUsageDescription.localizations;
   assert.match(units.en.stringUnit.value, /photograph its label or a brew/);
-  assert.match(units.de.stringUnit.value, /Etikett oder eine Zubereitung/);
+  assert.match(units.de.stringUnit.value, /Etikett oder einen Brew/);
   // The system picker runs out of process: no photo library permission is asked for or declared.
   // M2-T73b adds the when-in-use location prompt, and nothing else.
   assert.deepEqual([...usageDescriptionSettings(pbxproj).keys()], ['NSCameraUsageDescription', 'NSLocationWhenInUseUsageDescription']);
@@ -2772,6 +2772,7 @@ const SCREEN_STRUCTS = {
   'Notes/PlaceSheet.swift': ['PlaceSheet'],
   'RootView.swift': ['RootView'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
+  'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],

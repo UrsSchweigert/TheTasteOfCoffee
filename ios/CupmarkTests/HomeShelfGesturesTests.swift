@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Cupmark
 
@@ -134,9 +135,10 @@ final class HomeShelfGesturesTests: XCTestCase {
     }
 
     func testTheReleaseIsQuickAndStillWithReduceMotion() {
-        XCTAssertNil(HomeCarouselMotion.release(reduceMotion: true))
-        XCTAssertNotNil(HomeCarouselMotion.release(reduceMotion: false))
-        XCTAssertLessThan(HomeCarouselMotion.releaseDuration, HomeCarouselMotion.slideDuration)
+        let release = HomeShelfRelease(way: -300, speed: -500, pageWidth: 300)
+        XCTAssertNil(HomeCarouselMotion.release(release, reduceMotion: true))
+        XCTAssertNotNil(HomeCarouselMotion.release(release, reduceMotion: false))
+        XCTAssertLessThan(HomeShelfRelease.longestDuration, HomeCarouselMotion.slideDuration)
     }
 
     func testATapRightAfterADragIsIgnored() {
@@ -151,5 +153,67 @@ final class HomeShelfGesturesTests: XCTestCase {
         XCTAssertEqual(HomeBagMenuItem.items(isPrimary: true), [.more])
         XCTAssertEqual(HomeBagMenuItem.items(isPrimary: false), [.makePrimary, .more])
         XCTAssertEqual(Set(HomeBagMenuItem.allCases.map(\.identifier)).count, HomeBagMenuItem.allCases.count)
+    }
+
+    // MARK: - The finish after a finger let go (M2-T158)
+
+    func testTheFinishTakesOverTheFingersSpeed() {
+        // 200 points left to the left, the finger going left at 800 points per second: 4 ways per second.
+        let left = HomeShelfRelease(way: -200, speed: -800, pageWidth: 300)
+        XCTAssertEqual(left.initialVelocity, 4, accuracy: 0.001)
+        let right = HomeShelfRelease(way: 200, speed: 800, pageWidth: 300)
+        XCTAssertEqual(right, left)
+        // A finger that rested, or that left going away from where the row ends, hands over nothing.
+        XCTAssertEqual(HomeShelfRelease(way: -200, speed: 0, pageWidth: 300).initialVelocity, 0)
+        XCTAssertEqual(HomeShelfRelease(way: -200, speed: 800, pageWidth: 300).initialVelocity, 0)
+        XCTAssertEqual(HomeShelfRelease(way: 0, speed: 800, pageWidth: 300).initialVelocity, 0)
+    }
+
+    func testTheFinishIsShortAndShorterWithLessWayLeft() {
+        let page = HomeShelfRelease(way: -300, speed: 0, pageWidth: 300)
+        let half = HomeShelfRelease(way: -150, speed: 0, pageWidth: 300)
+        let little = HomeShelfRelease(way: 20, speed: 0, pageWidth: 300)
+        XCTAssertEqual(page.duration, HomeShelfRelease.longestDuration, accuracy: 0.001)
+        XCTAssertLessThan(half.duration, page.duration)
+        XCTAssertLessThan(little.duration, half.duration)
+        XCTAssertGreaterThanOrEqual(little.duration, HomeShelfRelease.shortestDuration)
+        // Never longer, however far, and with no width known.
+        XCTAssertEqual(HomeShelfRelease(way: 900, speed: 0, pageWidth: 300).duration, HomeShelfRelease.longestDuration, accuracy: 0.001)
+        XCTAssertEqual(HomeShelfRelease(way: 90, speed: 0, pageWidth: 0).duration, HomeShelfRelease.longestDuration, accuracy: 0.001)
+    }
+
+    /// The spring never runs past its end, however fast the finger was, and has no long tail.
+    func testTheFinishNeverOvershootsAndHasNoLongTail() {
+        for way: CGFloat in [4, 40, 150, 300] {
+            for speed: CGFloat in [0, 300, 1500, 20000] {
+                let release = HomeShelfRelease(way: way, speed: speed, pageWidth: 300)
+                let spring = Spring(duration: release.duration, bounce: 0)
+                for millisecond in 0...600 {
+                    let share = spring.value(target: 1.0, initialVelocity: release.initialVelocity, time: Double(millisecond) / 1000)
+                    XCTAssertLessThanOrEqual(share, 1.0005, "\(way) points at \(speed) runs past at \(millisecond) ms")
+                }
+                let late = spring.value(target: 1.0, initialVelocity: release.initialVelocity, time: release.duration * 1.1)
+                XCTAssertGreaterThan(late, 0.99, "\(way) points at \(speed) is still under way")
+            }
+        }
+    }
+
+    func testTheWayToAPageIsFromWhereTheFingerLeftTheRow() {
+        var slide = HomePageSlide(page: 1)
+        slide.drag(to: -80, pageCount: 3)
+        XCTAssertEqual(slide.way(to: 2, pageStride: 300, rightToLeft: false), -220)
+        XCTAssertEqual(slide.way(to: 1, pageStride: 300, rightToLeft: false), 80)
+        // Right to left the next page stands on the other side.
+        var mirrored = HomePageSlide(page: 1)
+        mirrored.drag(to: 80, pageCount: 3)
+        XCTAssertEqual(mirrored.way(to: 2, pageStride: 300, rightToLeft: true), 220)
+        // Released and started at once: nothing is left to move, only the other pages to take away.
+        slide.release(to: 2)
+        XCTAssertTrue(slide.hasToMove)
+        slide.start(generation: slide.generation)
+        XCTAssertFalse(slide.hasToMove)
+        XCTAssertTrue(slide.isSliding)
+        slide.settle(generation: slide.generation)
+        XCTAssertFalse(slide.isSliding)
     }
 }

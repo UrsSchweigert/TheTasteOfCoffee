@@ -109,7 +109,7 @@ struct ShelfScreen: View {
     let language: VocabularyLanguage
     @State private var model: ShelfModel
     @State private var isScanning = false
-    /// The bag that "Choose a different bean" is replacing (M2-T110): removed when the scan flow saves the new
+    /// The bag that "Wrong coffee?" is replacing (M2-T110): removed when the scan flow saves the new
     /// bag, kept when the user leaves the flow without saving.
     @State private var replacingBag: UUID?
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
@@ -405,7 +405,8 @@ struct ShelfScreen: View {
             BrewSheet(store: store, route: route, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
-            ShelfEntryEditorScreen(store: store, mode: .edit(route.localID), vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
+            // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
+            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
                 // Back to the shelf and into the scanner; the old bag stays until the new one is saved (M2-T110).
                 if var path = rootPath?.wrappedValue, !path.isEmpty {
                     path.removeLast(path.count)

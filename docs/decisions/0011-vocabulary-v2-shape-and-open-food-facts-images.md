@@ -25,6 +25,14 @@ Separately, the contract had the app load Open Food Facts product images straigh
 - Robusta kept as a variety, with Liberica added beside it: rejected, because it mixes species and cultivar.
 - Hotlinking Open Food Facts images: rejected for privacy.
 
+## Addendum 2026-12-04: the credit moves to a Sources page (M2-T146)
+
+Decided by: owner (device check, issue #310).
+
+- No credit line stands under a photo or on the screens that show Open Food Facts data (bag screen, confirm screen, bean details). Settings has a page "Sources" that credits Open Food Facts for data (Open Database License, ODbL) and pictures (Creative Commons Attribution-ShareAlike, CC BY-SA 3.0, the licence Open Food Facts states for its pictures; the earlier line named the ODbL for both), with links to the two licence texts.
+- The app still names no Open Food Facts host, so the page does not link to Open Food Facts itself.
+- Whether one central page is enough attribution is a question for the lawyer (issue #37), to be answered before a release.
+
 ## Consequences
 
 - The vocabulary schema gains a parent field for region entries, with a test that every parent is a country in the same list.

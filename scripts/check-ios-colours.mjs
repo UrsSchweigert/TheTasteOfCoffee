@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'BagTintKraft', 'BagTintBlack', 'BagTintCream'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -182,7 +182,9 @@ export const IMAGES = {
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
 /** The opacities `Theme.swift` declares, by constant name. */
-export const OPACITY_NAMES = ['marblePlateOpacity', 'nearbyScrimOpacity'];
+export const OPACITY_NAMES = ['marblePlateOpacity', 'nearbyScrimOpacity', 'bagTintKraftOpacity', 'bagTintBlackOpacity', 'bagTintCreamOpacity'];
+/** The faint layers behind a bag's screen (M2-T145): `[colour set, opacity constant]`. */
+export const BAG_TINTS = [['BagTintKraft', 'bagTintKraftOpacity'], ['BagTintBlack', 'bagTintBlackOpacity'], ['BagTintCream', 'bagTintCreamOpacity']];
 
 /** The numbers of the opacity constants in Theme.swift, `{ name: value }`. */
 export function readOpacities(source = readFileSync(join(THEME_DIR, 'Theme.swift'), 'utf8')) {
@@ -218,6 +220,13 @@ export function imagePairings(sets, opacities = readOpacities()) {
       out.push({ label: `Espresso on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
       // The score under a bag's name (HomeCarouselView, M2-T65) is the same Espresso on the same plain label area.
       out.push({ label: `Espresso bag score on a bag label, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.bagLabel[pixel])) });
+    }
+    // The bag screen (M2-T145): the header and note plates there sit on the marble under the bag's faint layer.
+    for (const [colour, opacity] of BAG_TINTS) {
+      for (const pixel of ['darkest', 'lightest']) {
+        const under = mix(sets[colour][mode], unit(IMAGES.marble[pixel]), opacities[opacity]);
+        out.push({ label: `Cream on the marble plate over ${colour}, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], under, opacities.marblePlateOpacity)) });
+      }
     }
     // The default bag's star (HomeCarouselView, M2-T78): cream on the marble plate over the bag art,
     // and over the marble where the bag picture is transparent; the lightest pixel of each is the worst.

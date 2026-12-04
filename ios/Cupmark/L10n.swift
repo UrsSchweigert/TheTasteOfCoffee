@@ -75,7 +75,6 @@ enum L10n {
     static var openFoodFactsHeader: LocalizedStringKey { "open_food_facts.header" }
     static var openFoodFactsName: LocalizedStringKey { "open_food_facts.name" }
     static var openFoodFactsBrand: LocalizedStringKey { "open_food_facts.brand" }
-    static var openFoodFactsAttribution: LocalizedStringKey { "open_food_facts.attribution" }
     static var openFoodFactsImageAccessibility: LocalizedStringKey { "open_food_facts.image.accessibility" }
     static var openFoodFactsImageLoading: LocalizedStringKey { "open_food_facts.image.loading" }
     static var beanVerified: LocalizedStringKey { "bean.verified" }
@@ -669,6 +668,17 @@ enum L10n {
     static var homeBagMakeDefault: LocalizedStringKey { "home.bag_tile.make_default" }
     static var homeBagMore: LocalizedStringKey { "home.bag_tile.more" }
     static var homeBagOpen: LocalizedStringKey { "home.bag_tile.open" }
+    // The Sources page of Settings (M2-T146).
+    static var sourcesTitle: LocalizedStringKey { "sources.title" }
+    static var sourcesOpenFoodFactsName: LocalizedStringKey { "sources.open_food_facts.name" }
+    static var sourcesOpenFoodFactsData: LocalizedStringKey { "sources.open_food_facts.data" }
+    static var sourcesOpenFoodFactsPictures: LocalizedStringKey { "sources.open_food_facts.pictures" }
+    static var sourcesLinkOpenDatabase: LocalizedStringKey { "sources.link.odbl" }
+    static var sourcesLinkAttributionShareAlike: LocalizedStringKey { "sources.link.cc_by_sa" }
+    // The swipe to the neighbouring bag on the bag screen (M2-T144).
+    static var bagPrevious: LocalizedStringKey { "bag.previous" }
+    static var bagNext: LocalizedStringKey { "bag.next" }
+    static var bagSwipeUnsaved: LocalizedStringKey { "bag.swipe_unsaved" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }

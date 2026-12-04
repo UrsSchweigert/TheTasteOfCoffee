@@ -25,8 +25,8 @@ extension BeanAttributeSource {
 }
 
 /// F1 step 2: a catalogue bean. Its verified state, its attributes (the operator's value wins
-/// over a picked one) and, if present, its Open Food Facts name, brand and image with the
-/// attribution. Read-only.
+/// over a picked one) and, if present, its Open Food Facts name, brand and image (credited on
+/// the Sources page of Settings). Read-only.
 struct BeanDetailView: View {
     let bean: API.Bean
     let vocabulary: VocabularyStore

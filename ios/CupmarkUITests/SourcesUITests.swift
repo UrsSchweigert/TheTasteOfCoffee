@@ -1,0 +1,35 @@
+import XCTest
+
+/// "Sources" in Settings (M2-T146): the one page that credits Open Food Facts, with both licences and their links.
+/// Nothing is typed (invariant 1); the links are not followed.
+final class SourcesUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testSettingsHasASourcesPageThatNamesBothLicences() throws {
+        let app = UITestKit.launch(screen: "settings")
+        let row = UITestKit.element("settings-sources", in: app)
+        XCTAssertTrue(app.buttons["shelf-statistics"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, attempts: 25), "the Sources row is not in reach")
+        XCTAssertEqual(row.label, "Sources")
+        row.tap()
+
+        let data = app.staticTexts["sources-data"]
+        XCTAssertTrue(data.waitForExistence(timeout: 10), "the Sources page did not open")
+        XCTAssertTrue(data.label.contains("Open Food Facts") && data.label.contains("ODbL"), data.label)
+        let pictures = app.staticTexts["sources-pictures"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(pictures, in: app), "the pictures' licence is not in reach")
+        XCTAssertTrue(pictures.label.contains("CC BY-SA"), pictures.label)
+        for identifier in ["sources-link-odbl", "sources-link-cc-by-sa"] {
+            let link = UITestKit.element(identifier, in: app)
+            XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "\(identifier) is not in reach")
+            XCTAssertGreaterThanOrEqual(link.frame.height, 44 - 0.01, "\(identifier) is lower than 44 points")
+        }
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "sources-page"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+}

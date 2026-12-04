@@ -1,0 +1,124 @@
+import XCTest
+
+/// The swipe on the bag screen's title area (M2-T144) on the `shelf` launch (two bags): it turns to the neighbouring
+/// bag in the shelf's order, does not wrap around, keeps unsaved changes, leaves vertical scrolling alone, and "back"
+/// returns to where the person came from. Nothing is typed (invariant 1).
+final class BagSwipeUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    /// Opens the shelf's first bag from its tile and returns the app.
+    @MainActor
+    private func openFirstBag() -> XCUIApplication {
+        let app = UITestKit.launch(screen: "shelf")
+        let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the shelf has no bag")
+        XCTAssertTrue(UITestKit.openBag(fromTile: tile, in: app), "the bag's menu did not open")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag did not open")
+        return app
+    }
+
+    @MainActor
+    private func drag(_ element: XCUIElement, x: CGFloat, y: CGFloat = 0) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = start.withOffset(CGVector(dx: x, dy: y))
+        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
+    }
+
+    /// The name at the top, once it reads (or no longer reads) `label`.
+    @MainActor
+    private func waitForName(_ label: String, is wanted: Bool = true, in app: XCUIApplication) -> Bool {
+        let name = UITestKit.element("shelf-entry-bean", in: app)
+        let format = wanted ? "label == %@" : "label != %@"
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, label), object: name)
+        return XCTWaiter().wait(for: [reached], timeout: 10) == .completed
+    }
+
+    @MainActor
+    private func keepScreenshot(_ app: XCUIApplication, _ name: String) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    @MainActor
+    func testASwipeOnTheTitleTurnsToTheNeighbouringBagWithoutWrappingAndBackReturns() throws {
+        let app = openFirstBag()
+        let name = UITestKit.element("shelf-entry-bean", in: app)
+        let first = name.label
+
+        // No bag before the first one: the area springs back.
+        drag(name, x: 160)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(name.label, first, "a swipe before the first bag changed the bag or left the screen")
+        XCTAssertTrue(app.buttons["shelf-entry-brew"].exists)
+        // Nor does a quick flick leave the screen (iOS 26 and later also go back on a swipe in the content).
+        name.swipeRight(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["shelf-entry-brew"].exists, "a flick to the right on the first bag left the screen")
+        XCTAssertEqual(name.label, first)
+
+        drag(name, x: -160)
+        XCTAssertTrue(waitForName(first, is: false, in: app), "a swipe to the left did not show the next bag")
+        let second = name.label
+        XCTAssertTrue(app.buttons["shelf-entry-brew"].exists, "the next bag's screen is complete")
+        keepScreenshot(app, "bag-swipe-second-bag")
+
+        // No wrap-around at the end.
+        drag(name, x: -160)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(name.label, second, "a swipe past the last bag changed the bag")
+
+        drag(name, x: 160)
+        XCTAssertTrue(waitForName(first, in: app), "a swipe to the right did not show the bag before")
+
+        // A swipe that starts on the score turns too and does not open "My brews".
+        let score = app.buttons["coffee-summary"]
+        if score.exists {
+            drag(score, x: -160)
+            XCTAssertTrue(waitForName(second, in: app), "a swipe on the score did not turn the bag")
+        } else {
+            drag(name, x: -160)
+            XCTAssertTrue(waitForName(second, in: app))
+        }
+
+        // One "back" returns to the title screen, however often the bag was turned.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "back did not show the shelf")
+        XCTAssertEqual(app.navigationBars.count, 0)
+    }
+
+    @MainActor
+    func testASwipeKeepsUnsavedChangesAndAVerticalSwipeScrolls() throws {
+        let app = openFirstBag()
+        let name = UITestKit.element("shelf-entry-bean", in: app)
+        let first = name.label
+
+        // A vertical drag from the title scrolls and turns nothing.
+        let top = name.frame.minY
+        drag(name, x: 20, y: -200)
+        XCTAssertTrue(!name.exists || name.frame.minY < top - 40, "a vertical swipe from the title did not scroll")
+
+        // A change that is not saved: the roast date.
+        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open")
+        let roast = app.switches["shelf-entry-roast-known"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(roast, in: app), "the roast date switch is not in reach")
+        let before = roast.value as? String
+        roast.switches.firstMatch.tap()
+        XCTAssertNotEqual(roast.value as? String, before, "the switch did not change")
+        XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled)
+
+        UITestKit.scrollToTop(app, until: name, swipes: 12)
+        XCTAssertTrue(name.isHittable)
+        drag(name, x: -160)
+        let reason = app.staticTexts["bag-swipe-unsaved-text"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the swipe did not say why it stayed")
+        keepScreenshot(app, "bag-swipe-unsaved")
+        app.buttons["bag-swipe-unsaved-close"].tap()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(name.label, first)
+        XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled, "the change is still there")
+    }
+}
