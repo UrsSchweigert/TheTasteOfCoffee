@@ -1,6 +1,6 @@
 # 0062 The navigation bar title is outside the screen's type hierarchy
 
-- Status: accepted, to be confirmed by the owner on the phone
+- Status: accepted (the owner confirmed it on the phone, 2026-12-04)
 - Date: 2026-12-04
 - Decided by: agent (lead), under ADR 0014
 
