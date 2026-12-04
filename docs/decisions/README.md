@@ -85,3 +85,4 @@ What this costs, what it rules out, when to revisit.
 - [0058 A person can give a bag their own name and roaster, kept on the phone only](0058-own-bag-name-on-the-device.md)
 - [0059 Retailers as a second revenue source: direction, opt-in ads, averages](0059-retailer-revenue-direction.md)
 - [0060 Own coffee database with an admin web page and trusted contributors](0060-own-coffee-database-and-trusted-contributors.md)
+- [0061 The CoffeeDB work is parked until the own database is in use](0061-park-coffeedb.md)

@@ -17,8 +17,8 @@ One new group on the bean, `curated`: product name, maker, picture id, revision.
 
 | Field | Order, first wins |
 | --- | --- |
-| Name, maker | User's own on their phone (ADR 0058), operator, CoffeeDB roaster (maker), Open Food Facts |
-| Properties | User's override on their bag (ADR 0052), operator, CoffeeDB mapping (planned, M7-T19), user picks |
+| Name, maker | User's own on their phone (ADR 0058), CoffeeDB (name, roaster), operator, Open Food Facts |
+| Properties | User's override on their bag (ADR 0052), CoffeeDB mapping (M7-T19), operator, user picks |
 | Picture | User's own label photo on their bag, operator, Open Food Facts copy |
 
 Community numbers keep reading only the operator's properties.
