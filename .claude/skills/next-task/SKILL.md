@@ -54,6 +54,7 @@ The lead runs on the owner's Mac (owner decision, 2026-12-02, issue #271): macOS
 
 A normal batch gets the lighter suite (`--ui`). Run `scripts/local-check.sh --ui-full` only:
 
+- when the change touches a test listed in `scripts/ci/pr-skipped-ui-tests.txt` or shared UI-test support;
 - when the lighter run fails;
 - when the owner reports a problem on a build;
 - when the owner asks for it ("full run").
