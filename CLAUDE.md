@@ -74,4 +74,4 @@ Everything only the owner can do (device checks of a build, accounts and secrets
 
 - TypeScript: strict mode, no `any`, zod schemas generated from `contracts/`.
 - Swift: SwiftUI, Swift concurrency, no force unwraps, strings only through the localisation catalogue.
-- Pull requests that stay reviewable (a batch is at most six tasks, roughly under 2,000 changed lines). Plain commit messages that say what changed and why.
+- Pull requests that stay reviewable (a batch is at most six tasks; about 2,000 changed lines is a soft goal, not a limit). Plain commit messages that say what changed and why.
