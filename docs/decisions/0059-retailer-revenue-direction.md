@@ -14,8 +14,11 @@ The owner wants to earn from supermarket and drugstore chains besides subscripti
 - The owner keeps an own coffee database whose entries reach all users and supersede Open Food Facts; wanted with or without a retailer.
 - First chains in mind: Edeka, Lidl and Rossmann in Odelzhausen.
 
+## Addendum, 2026-12-04 (owner)
+The opt-in rule covers everything paid, including roaster placements and affiliate links: nothing paid is shown unless the user switched it on.
+
 ## Not decided here
-Prices, the product information label, the minimum number of raters for a retailer report, whether the opt-in rule also covers roaster placements and affiliate links, and any typed-text exception for the owner's database entries (invariant 1). Each needs its own decision before it is built.
+Prices, the product information label and the minimum number of raters for a retailer report. (The typed-text exception for the database: ADR 0060.) Each needs its own decision before it is built.
 
 ## Consequences
 Nothing changes in code, contract or cloud resources. Before building: the consent text must name retailers as receivers of averages, public pages that say "no ads" must change, and a lawyer checks labelling, price and data protection questions. Invariants 1 to 9 stay as they are.

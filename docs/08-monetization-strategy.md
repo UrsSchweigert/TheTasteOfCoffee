@@ -65,7 +65,8 @@ Not pursued: ad networks, paid ranking positions, selling individual ratings or 
 - **Promises to change before shipping:** the companion page says "no ads"; privacy text and App Privacy answers.
 - **Scope:** docs/03 has no business tier in version 1; this work is after version 1 unless the owner changes that.
 - **Effort:** weekly offers are manual work for one person.
-- **Open:** does the opt-in rule also cover roaster placements and affiliate links? Is paid product information an "Anzeige"? Is the goal first revenue or first reach with the pilot merchant?
+- **Decided:** the opt-in rule covers everything paid, roaster placements and affiliate links included.
+- **Open:** Is paid product information an "Anzeige"? Is the goal first revenue or first reach with the pilot merchant?
 - Alternatives kept in mind: sell to coffee brands and own-label roasters; or an independent "which supermarket coffee is good" guide.
 
 ---

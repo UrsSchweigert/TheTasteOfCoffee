@@ -3294,7 +3294,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (contract).
 
 ### M4-T35 Backend: audit log and visibility of automated steps
-- status: blocked (waits for T33, T34)
+- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
 - owner: backend-engineer
 - depends: M4-T34
 - implements: ADR 0048; owner request of 2026-11-30 ("every automated step visible")
@@ -3325,7 +3325,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - User-facing behaviour of the app's routes does not change for a bean not hidden.
 
 ### M4-T38 Infra: operator login and admin API authorizer
-- status: blocked (decisions 2 and 3 approved by the owner 2026-12-01; waits for T33; the deploy still needs the owner's approval)
+- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
 - owner: infra-engineer
 - needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
 - depends: M4-T33
@@ -4426,6 +4426,69 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
 - **An admin "hide roaster" write** for a roaster's takedown request (CoffeeDB terms: take it down when asked).
 - **Roaster logos:** not imported; they belong to the roasters and need CoffeeDB's and the roasters' terms.
 
+## M8 Own coffee database
+
+Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
+
+### M8-T1 Design and contract: curated entries, contributor role, review
+- status: todo
+- owner: contract-keeper
+- depends: M4-T34
+- implements: ADR 0060.
+- acceptance:
+  - A design ADR settles the points ADR 0060 leaves open and the precedence per field.
+  - `contracts/openapi.yaml` and `contracts/admin.openapi.yaml`: the `curated` group, the text source, the contributor submission route, the review, edit, publish and role routes; the two typed fields are marked and length limited, and the lints allow only them.
+
+### M8-T2 Backend: curated entries, review queue and publishing
+- status: todo
+- owner: backend-engineer
+- depends: M8-T1, M4-T37
+- implements: ADR 0060.
+- acceptance:
+  - Operator creates, edits, overwrites and publishes entries and pictures, with dry run and audit; reads follow the precedence; tests.
+
+### M8-T3 Backend: trusted contributor role and submissions
+- status: todo
+- owner: backend-engineer
+- depends: M8-T2
+- implements: ADR 0060.
+- acceptance:
+  - Only the operator sets the role; submissions are accepted only from it, stay invisible to others until published, and are deleted or detached on account deletion as the design says; the user id comes from the token; tests.
+
+### M8-T4 Admin page: review queue, coffee entries, contributor switch
+- status: todo
+- owner: backend-engineer
+- depends: M4-T40, M8-T3
+- implements: ADR 0060.
+- acceptance:
+  - Review, edit, publish and reject; add a coffee; switch the role on a user code. Text is shown as text, never as markup; tests.
+
+### M8-T5 iOS: show curated entries by precedence
+- status: todo
+- owner: ios-engineer
+- depends: M8-T2
+- implements: ADR 0060.
+- acceptance:
+  - Name, maker, picture and properties follow the precedence; the Open Food Facts credit applies only when its data is shown; entries refresh; tests, local check and `ios` job.
+
+### M8-T6 iOS: trusted contributor code, consent and entry screen
+- status: todo
+- owner: ios-engineer
+- depends: M8-T3, M8-T5
+- implements: ADR 0060.
+- acceptance:
+  - The app shows the code, and the contributor screens only with the role and after consent; the typed fields live in one directory allowed by the no-free-text check; `CLAUDE.md` invariant 1 names the exception; tests, local check and `ios` job.
+
+### M8-T7 Dev deploy of the admin page and database; operator login
+- status: todo
+- owner: infra-engineer
+- depends: M4-T39, M8-T4
+- implements: ADR 0060.
+- acceptance:
+  - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
+
+---
+
 ## Later ideas (not planned, not scheduled)
 
 Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned with `/plan-milestone` when its turn comes. The notes list what a plan has to settle first, so nothing here is decided yet.
@@ -4464,9 +4527,6 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### Share package photos with Open Food Facts (deferred by the owner, 2026-12-04)
 - Photos first, no typed text; an explicit tap per upload; sent through our server with an anonymous per-user id; only barcoded products; metadata stripped.
 - Before it: privacy policy and terms (#37), the CC BY-SA licence in them (irrevocable), where their servers are (invariant 6), an Open Food Facts account and API usage form (human), the secret stored in AWS.
-
-### Own coffee database (wanted by the owner, 2026-12-04; to be planned)
-- Design: `docs/design/own-coffee-database-proposal.md`. Needs first: the owner's decision on typed names by the operator (invariant 1) and the admin chain M4-T35 to T40.
 
 ### Retailer listing and opt-in offers (direction: ADR 0059; not planned)
 - Plan in `docs/08-monetization-strategy.md`, "Retailers". Nothing is built before a chain or merchant shows interest, except a consent text that names retailers.
