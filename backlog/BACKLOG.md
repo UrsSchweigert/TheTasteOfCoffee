@@ -2229,6 +2229,46 @@ Planning notes (planned 2026-11-25):
   - The three tint strengths (kraft, black, cream) are visibly stronger; text on the background keeps its contrast (`check-ios-colours`); Reduce Transparency and Increase Contrast still drop the tint.
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 
+### M2-T161 iOS: the shelf arrows dim when they cannot be used
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
+- acceptance:
+  - A disabled shelf arrow looks disabled, and keeps its contrast rules and VoiceOver state; a test.
+  - Mac: the local check and the `ios` job.
+- note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+
+### M2-T162 iOS: info popovers are not cut off on the smallest phone
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
+- acceptance:
+  - Every plain info popover shows its whole text on a 375 by 667 screen in German and at large text sizes (it wraps or scrolls); a small-phone test.
+  - Mac: the local check and the `ios` job.
+- note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+
+### M2-T163 iOS: follow-ups of the UI batch review (accessibility, tests, docs)
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: issue #286; owner, 2026-12-04.
+- acceptance:
+  - Each point of issue #286 is done, or the task note says why it no longer applies; the issue is closed with the merge.
+  - Mac: the local check and the `ios` job.
+- note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+
+### M2-T164 iOS: the six UI tests that are red on the Mac
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: issue #275 and its diagnosis; owner, 2026-12-04.
+- acceptance:
+  - The six tests of issue #275 pass on the Mac (iOS 27.2) without being skipped or weakened; the 34-point picker is 44 points; the full UI run is green; the list of known-red tests in the next-task skill is removed; the issue is closed with the merge.
+  - Mac: the local check and the `ios` job.
+- note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
