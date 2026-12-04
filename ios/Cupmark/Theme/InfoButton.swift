@@ -69,9 +69,7 @@ private struct OffReason: ViewModifier {
 
     func body(content: Content) -> some View {
         content.popover(isPresented: $isShowing) {
-            // The popover takes its height from its ideal width. On the smallest phone it is only 280 points
-            // wide, so a wider ideal would leave the end of the reason out of sight.
-            InfoOverlay(text: text, identifier: identifier, idealWidth: InfoOverlay.minimumWidth) {
+            InfoOverlay(text: text, identifier: identifier) {
                 isShowing = false
             }
             .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
@@ -79,13 +77,14 @@ private struct OffReason: ViewModifier {
     }
 }
 
-/// The text of an `InfoButton` in its overlay, with a Close button.
+/// The text of an `InfoButton` in its overlay, with a Close button. A popover takes its height from the text at the
+/// overlay's ideal width, and on the smallest phone it is not much wider than 280 points: a wider ideal made it too
+/// low and left the end of the text out of sight (M2-T147, M2-T162). So the ideal width is the least one.
 private struct InfoOverlay: View {
-    static let minimumWidth: CGFloat = 280
+    private static let width: CGFloat = 280
 
     let text: LocalizedStringKey
     let identifier: String
-    var idealWidth: CGFloat = 340
     let close: () -> Void
 
     var body: some View {
@@ -112,7 +111,7 @@ private struct InfoOverlay: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
-        .frame(minWidth: Self.minimumWidth, idealWidth: idealWidth, maxWidth: 400)
+        .frame(minWidth: Self.width, idealWidth: Self.width, maxWidth: 400)
         .presentationBackground(Theme.surface)
         .accessibilityAddTraits(.isModal)
     }
@@ -126,10 +125,14 @@ private struct InfoOverlay: View {
 struct InfoSpec {
     let text: LocalizedStringKey
     let identifier: String
+    /// What the icon explains, where the header's own title does not say it: beside a second icon of the same
+    /// header, which VoiceOver could not tell apart otherwise (M2-T163).
+    let subject: LocalizedStringKey?
 
-    init(_ text: LocalizedStringKey, identifier: String) {
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey? = nil) {
         self.text = text
         self.identifier = identifier
+        self.subject = subject
     }
 }
 
@@ -142,7 +145,7 @@ struct HeaderInfoButton: View {
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier, subject: section)
+            InfoButton(spec.text, identifier: spec.identifier, subject: spec.subject ?? section)
         }
     }
 }

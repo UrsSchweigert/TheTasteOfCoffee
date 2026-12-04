@@ -109,4 +109,14 @@ final class ReferenceConfirmUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(element("reference-card", in: app), in: app), "the card and its ranges stay")
         XCTAssertFalse(element("reference-tendency-acidity", in: app).exists, "no roast level: no tendency rows")
     }
+
+    /// Where no bag is added (`BeanDetailView`) there is no swatch row to choose on, so the card draws the roast scale
+    /// itself (M2-T163: the "draws no scale" checks of the other screens have their opposite).
+    @MainActor
+    func testTheBeanOnItsOwnStillDrawsTheRoastScale() throws {
+        let app = UITestKit.launch(screen: "bean-detail")
+        let scale = element("reference-roast-scale", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(scale, in: app), "the card draws its roast scale")
+        XCTAssertFalse(element("roast-swatch-row", in: app).exists, "nothing to choose here")
+    }
 }

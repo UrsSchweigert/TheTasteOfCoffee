@@ -38,6 +38,7 @@ class AccessibilityUITestCase: XCTestCase {
         case scannerFallback = "scanner-fallback"
         case lookupResult = "lookup-result"
         case beanEntry = "bean-entry"
+        case beanDetail = "bean-detail"
         case brewForm = "brew-form"
         case timer
         case rating

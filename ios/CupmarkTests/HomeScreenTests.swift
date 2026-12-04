@@ -892,6 +892,13 @@ final class HomeSceneLayoutTests: XCTestCase {
         }
     }
 
+    /// M2-T161: an arrow that cannot be used looks it; one that can is drawn in full.
+    func testADisabledArrowIsDimmedAndAnEnabledOneIsNot() {
+        XCTAssertEqual(HomeSceneLayout.arrowOpacity(isEnabled: true), 1)
+        XCTAssertLessThanOrEqual(HomeSceneLayout.arrowOpacity(isEnabled: false), 0.5)
+        XCTAssertGreaterThanOrEqual(HomeSceneLayout.arrowOpacity(isEnabled: false), 0.3, "still seen as an arrow")
+    }
+
     /// M2-T60: the row's height is the scene's, plus the controls when the carousel is paged.
     func testTheRowHeightIsTheSceneAndTheControls() {
         let layout = HomeSceneLayout(width: 361, screenHeight: 852)

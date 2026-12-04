@@ -49,6 +49,9 @@ struct UITestLaunch: Equatable, Sendable {
         case lookupResult = "lookup-result"
         /// The pick-list bean entry for the fixture barcode.
         case beanEntry = "bean-entry"
+        /// The catalogue bean on its own (`BeanDetailView`), which the app shows where no bag is added: the one place
+        /// that still draws the reference's roast scale (M2-T163).
+        case beanDetail = "bean-detail"
         /// The brew form of the fixture bag.
         case brewForm = "brew-form"
         /// The brew form as a repeat of the last brew, prefilled, with the timer ready.
@@ -126,11 +129,17 @@ struct UITestLaunch: Equatable, Sendable {
         FixedEntitlementProvider(entitlement)
     }
 
+    /// A UI-test launch starts with no entitlement kept from an earlier launch, and with it none of the trial
+    /// banner's choices. Called by the root view beside `applyAnimationSetting()`, before the screen is made.
+    @MainActor
+    func forgetCachedEntitlement() {
+        ServerEntitlementProvider.forgetCachedEntitlement()
+    }
+
     /// Turns the UIKit animations off when the launch asked for it (the SwiftUI ones are turned
     /// off by `UITestRootView`). Called once, on the main actor, from the root view's `.task` (after the first frame, before the screen is made).
     @MainActor
     func applyAnimationSetting() {
-        ServerEntitlementProvider.forgetCachedEntitlement()
         if animationsDisabled {
             UIView.setAnimationsEnabled(false)
         }

@@ -46,7 +46,7 @@ enum TrialBannerState: Equatable, Sendable {
     case hidden
     /// The trial runs and has more than `choiceWindowDays` days left.
     case trial(daysLeft: Int)
-    /// The last `choiceWindowDays` days: "Stay free" or "Subscribe".
+    /// The last `choiceWindowDays` days: "Stay free" is offered beside "View plans" and "Hide".
     case trialEnding(daysLeft: Int)
     /// The trial is over (expired) or there never was one (free): no number is shown, the locked
     /// states and the teaser (TODO(M4-T23): the give-to-get teaser fills `GiveToGetTeaserSlot`).

@@ -110,7 +110,7 @@ struct StartingPointScreen: View {
                 ThemeFormHeader(
                     title: methodTitle,
                     info: InfoSpec(L10n.startingPointFooter, identifier: "info-starting-point-footer"),
-                    extraInfo: numbers.contains(where: \.isInferred) ? InfoSpec(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer") : nil
+                    extraInfo: numbers.contains(where: \.isInferred) ? InfoSpec(L10n.startingPointInferredFooter, identifier: "info-starting-point-inferred-footer", subject: L10n.startingPointInferredSubject) : nil
                 )
             }
             .cardRow()

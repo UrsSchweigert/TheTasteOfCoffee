@@ -158,6 +158,10 @@ export function l10nNames(source) {
 /**
  * Problems with explanation texts: a footer or note key longer than the limit must be used only through the info
  * component. `sources` are the Swift files other than L10n.swift as `{ file, text }`.
+ *
+ * What it does NOT see, and skips without a word: a key whose last part is neither `footer...` nor `note`, and a key
+ * with no `static var` in L10n.swift (a `static func`, or a key written out at the use). Name a new explanation
+ * `...footer` or `...note` and give it a `static var`, or check it by eye on the smallest phone.
  */
 export function checkExplanations(catalog, l10nSource, sources, perLine = CHARS_PER_LINE) {
   const problems = [];

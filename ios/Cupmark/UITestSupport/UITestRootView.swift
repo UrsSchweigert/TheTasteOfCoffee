@@ -37,6 +37,7 @@ struct UITestRootView: View {
             }
         }
         .task {
+            launch.forgetCachedEntitlement()
             launch.applyAnimationSetting()
             if harness == nil {
                 harness = UITestHarness(launch: launch, vocabulary: vocabulary)
@@ -164,7 +165,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -211,7 +212,7 @@ final class UITestHarness {
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
@@ -255,6 +256,10 @@ final class UITestHarness {
                 NavigationStack {
                     BeanEntryScreen(model: beanEntry, vocabulary: vocabulary, language: language, shelf: shelf, camera: UITestLabelPhotoCameraEnvironment.forLaunch())
                 }
+            }
+        case .beanDetail:
+            NavigationStack {
+                BeanDetailView(bean: UITestFixtures.catalogueBean(), vocabulary: vocabulary, language: language, loadImage: { _ in nil })
             }
         case .brewForm:
             BrewSheet(store: seeded.store, route: BrewRoute(shelfEntryLocalID: seeded.shelfEntry), vocabulary: vocabulary, language: language)

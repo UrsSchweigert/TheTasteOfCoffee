@@ -52,9 +52,9 @@ enum Theme {
     static let bagTintCream = Color("BagTintCream")
     /// How strong that layer is, per colour: the dark one needs more to be seen on the dark marble.
     /// `scripts/check-ios-colours.mjs` recomputes the plates' text over the marble under each.
-    static let bagTintKraftOpacity = 0.16
-    static let bagTintBlackOpacity = 0.35
-    static let bagTintCreamOpacity = 0.12
+    static let bagTintKraftOpacity = 0.26
+    static let bagTintBlackOpacity = 0.5
+    static let bagTintCreamOpacity = 0.2
 
     /// How much of the marble shows through a plate that carries cream text on it: the plate is
     /// `espresso` at this opacity over the marble art, and fully opaque with Reduce Transparency.

@@ -2210,7 +2210,7 @@ Planning notes (planned 2026-11-25):
 ---
 
 ### M2-T159 iOS: the whole bag screen follows the finger when turning to another bag
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T144, M2-T158
 - implements: the owner's device check, 2026-12-04 (issue #310): after a title swipe the rest of the screen just changes. The owner chose "the whole screen follows" over "the rest slides in afterwards".
@@ -2219,18 +2219,20 @@ Planning notes (planned 2026-11-25):
   - The swipe still starts on the title area only; vertical scrolling, unsaved changes (M2-T144), the back gesture and VoiceOver's actions behave as before. With Reduce Motion the bag changes at once.
   - If preparing the neighbouring screen makes the drag stutter, say so in the task note; the fallback is that the rest slides in after release.
   - Tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): built as the full version, not the fallback (`BagScreen`, `BagTurnMotion` in `Shelf/BagPaging.swift`; ios/README.md "The bag screen follows the finger"). The whole screen under the navigation bar follows the finger, with the neighbouring bag's screen beside it; the marble stays still and each screen carries its own tint; the same screen stays after the turn. The swipe still starts on the title area; with unsaved changes the whole screen gives and springs back. Simulator recording (iPhone 18 Pro, iOS 27.2): the neighbour was complete while held and nothing changed after the finish. No stutter seen on the simulator; only the phone can tell. Not tried on a screen: Reduce Motion, VoiceOver, a bag with a package photo or community numbers during a drag (both load as the neighbour is built and could arrive late). No tap count changed. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T160 iOS: a somewhat stronger bag colour behind the bag screen
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: M2-T145
 - implements: the owner's device check, 2026-12-04 (issue #310): the colour can be a bit stronger.
 - acceptance:
   - The three tint strengths (kraft, black, cream) are visibly stronger; text on the background keeps its contrast (`check-ios-colours`); Reduce Transparency and Increase Contrast still drop the tint.
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): kraft 0.16 to 0.26, black 0.35 to 0.50, cream 0.12 to 0.20. Lowest cream-on-plate contrast over the tint: kraft 8.7:1, black 11.2:1, cream 8.2:1 (needs 4.5:1). Reduce Transparency and Increase Contrast still drop the layer. Waits for the owner's look on the phone.
 
 ### M2-T161 iOS: the shelf arrows dim when they cannot be used
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: none
 - implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
@@ -2238,9 +2240,10 @@ Planning notes (planned 2026-11-25):
   - A disabled shelf arrow looks disabled, and keeps its contrast rules and VoiceOver state; a test.
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): an arrow that cannot be used is drawn at 0.4 (`HomeSceneLayout.arrowOpacity`), seen on the simulator; it stays disabled for VoiceOver. A disabled control is exempt from the contrast minimum; enabled arrows are unchanged. Unit test. Waits for the local check and the `ios` job.
 
 ### M2-T162 iOS: info popovers are not cut off on the smallest phone
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: none
 - implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
@@ -2248,9 +2251,10 @@ Planning notes (planned 2026-11-25):
   - Every plain info popover shows its whole text on a 375 by 667 screen in German and at large text sizes (it wraps or scrolls); a small-phone test.
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause: a popover takes its height from the text at the overlay's ideal width (340), wider than the popover on the small phone, so it came out too low (110 to 195 points for the Settings texts) and cut them. The ideal width is now 280 for every info icon (also on large phones). UI test on the SE class in German at XXXL (`testTheInfoPopoversShowTheirWholeTextInGermanAtALargeTextSize`, the six Settings icons): failed on four before, passes now. The accessibility sizes use the scrolling sheet as before and have no new test. Waits for the local check and the `ios` job.
 
 ### M2-T163 iOS: follow-ups of the UI batch review (accessibility, tests, docs)
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - depends: none
 - implements: issue #286; owner, 2026-12-04.
@@ -2258,6 +2262,7 @@ Planning notes (planned 2026-11-25):
   - Each point of issue #286 is done, or the task note says why it no longer applies; the issue is closed with the merge.
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): points of issue #286: (1) the second info icon of a reference recipe is now "More about Estimated Numbers" / "Mehr zu geschätzten Zahlen"; (2) the Reduce Motion "cross-fade" wording no longer applies (M2-T131: the page changes at once, as the README says); (3) the closed `form-picks` group no longer applies (M2-T117 removed the group); (4) noted: header length is checked only at the default text size (26 characters, `LocalizationTests`), and at the accessibility sizes headers may stack on two lines (M2-T86); (5) UI test of the full swap added; (6) positive roast-scale check added on `BeanDetailView`, with a Debug-only UI-test screen `bean-detail`; (7) `forgetCachedEntitlement()` is its own named call; (8) comment on what `checkExplanations` skips; (9) stale comment fixed; (10) addendum to ADR 0039; (11) the account deletion text is for the owner's information only, nothing to do; (12) issue #276 is still open: close it, and #286, with the merge.
 
 ### M2-T164 iOS: the StoreKit renewal and refund test that sometimes fails
 - status: todo
@@ -2269,6 +2274,7 @@ Planning notes (planned 2026-11-25):
   - Issue #275 is closed and the list of known-red UI tests in the next-task skill is removed.
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
+- note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause NOT found, task not done. The failures on record (runner iOS 18.6 once, Mac three times or more) are all the first wait after `forceRenewalOfSubscription`: no renewal reached the store within 60 s. Did not reproduce on iOS 27.2: 8 repetitions in one process, one full unit run after a fresh install and the prime (1613 tests, 0 failures), 40 repetitions each in a new process. In every good run the renewal had reached the API when the call returned. So not ruled out: whether StoreKitTest made the transaction at all in a failing run, or made it and `Transaction.updates` did not deliver it. The test now says which on a timeout (session transactions, posts, owed ids, in the failure message only; nothing skipped, no longer allowance). Next: read that message at the next failure; keep issue #281 open. Not done here: removing the known-red list from `.claude/skills/next-task/SKILL.md` (and the same sentence in the header of `scripts/local-check.sh`) and closing #275: the lead does it.
 
 ## M3 Aggregation
 

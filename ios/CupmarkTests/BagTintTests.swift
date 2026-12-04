@@ -14,7 +14,7 @@ final class BagTintTests: XCTestCase {
     func testTheLayerIsFaint() {
         for tint in BagTint.allCases {
             XCTAssertGreaterThan(tint.opacity, 0)
-            XCTAssertLessThanOrEqual(tint.opacity, 0.4)
+            XCTAssertLessThanOrEqual(tint.opacity, 0.5)
         }
     }
 

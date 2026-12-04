@@ -8623,6 +8623,24 @@
         }
       }
     },
+    "starting_point.inferred.info_subject" : {
+      "comment" : "What the second info icon of a reference recipe explains, said by VoiceOver as 'More about <this>' (German dative after 'Mehr zu'). Not shown on screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geschätzten Zahlen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated Numbers"
+          }
+        }
+      }
+    },
     "starting_point.inferred.spoken %@" : {
       "comment" : "What VoiceOver reads for an estimated number; %@ is the number as it is read, for example \"2 minutes\".",
       "extractionState" : "manual",
