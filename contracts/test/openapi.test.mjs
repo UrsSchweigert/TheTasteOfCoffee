@@ -1938,7 +1938,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.17.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.18.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2107,9 +2107,14 @@ test('export feedback lint fails: the marker on another column, another source, 
 
 // ---- 0.17.0: looks_like_coffee (M2-T111) ----
 
-test('0.17.0: the version is pinned and looks_like_coffee is optional', () => {
-  assert.equal(doc.info.version, '0.17.0');
+test('0.17.0: looks_like_coffee is optional', () => {
   const product = doc.components.schemas.OpenFoodFactsProduct;
   assert.ok(product.properties.looks_like_coffee);
   assert.ok(!(product.required ?? []).includes('looks_like_coffee'));
+});
+
+// ---- 0.18.0: a shelf entry's bean may change with brews (M2-T149, ADR 0064) ----
+
+test('0.18.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.18.0');
 });
