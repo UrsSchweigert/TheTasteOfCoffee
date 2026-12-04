@@ -259,8 +259,9 @@ struct ShelfScreen: View {
                     onScan: { isScanning = true },
                     // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
                     onMove: { id, offset in _ = model.moveBag(id, by: offset) },
-                    // "Set as primary" in a tile's menu (M2-T123): first in the order, used by Add Brew.
-                    onMakeDefault: { id in _ = model.makeDefault(id) },
+                    // "Set as primary" in a tile's menu (M2-T123): first in the order, used by Add Brew; the
+                    // carousel then goes to the first page (M2-T153).
+                    onMakeDefault: { id in model.makeDefault(id) == .moved },
                     // The tile is a button; the entry route is registered at the stack root.
                     onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
                     burst: addedBag

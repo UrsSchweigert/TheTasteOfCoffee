@@ -12,8 +12,9 @@ import SwiftUI
 /// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
-/// - A stored entry also offers another bean and removal. Both are disabled while brews on
-///   the device reference the entry, with the reason behind the info icon of each one's row (D14, ADR 0012).
+/// - A stored entry also offers another bean and removal. Both are off while brews on the device reference the
+///   entry (D14, ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button.
+///   "Different Bean" also has the reason behind the info icon of its row.
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
@@ -32,6 +33,9 @@ struct ShelfEntryEditorScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingDelete = false
+    /// A tap on a greyed-out button shows why it is off (M2-T147): the removal, "Different Bean".
+    @State private var explainingDelete = false
+    @State private var explainingBeanChange = false
     /// The own name and maker are being edited (M2-T128).
     @State private var isNaming = false
     /// The list of other beans is pushed ("Different Bean").
@@ -302,67 +306,76 @@ struct ShelfEntryEditorScreen: View {
     }
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
-    /// has brews, the removal is off and the reason is behind the icon at the row's end.
+    /// has brews, the removal is off: greyed out, and a tap shows why instead of asking to remove (M2-T147).
     /// "Finished" writes at once, not with "Save" (M2-T68; the explanation is in the "Status" row of Information).
     private func actionsSection(_ route: BrewRoute) -> some View {
-        Section {
-            RowWithInfo(
-                model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-locked-reason") : nil,
-                subject: L10n.shelfEntryActionsSubject
-            ) {
-                BagActionRow(captions: actionCaptions) {
-                    Button {
-                        brewing = route
-                    } label: {
-                        BagActionTile(icon: .art(Theme.Art.iconAddBrew), title: L10n.shelfEntryActionBrew, isPrimary: true)
-                            .minimumTapTarget()
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(L10n.brewStart))
-                    .accessibilityIdentifier("shelf-entry-brew")
-                    // One tap from a repeat of the last brew (M2-T27); only with one.
-                    if let repeats, repeats.lastBrew != nil {
-                        Button {
-                            brewing = repeats.route(.lastBrew)
-                        } label: {
-                            BagActionTile(icon: .art(Theme.Art.iconReset), title: L10n.shelfEntryActionRepeat)
-                                .minimumTapTarget()
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text(L10n.brewRepeatLast))
-                        .accessibilityHint(Text(L10n.brewRepeatHint))
-                        .accessibilityIdentifier("shelf-entry-repeat-last")
-                    }
-                    if model.canSetFinished {
-                        Button {
-                            model.setFinished(!model.isFinished)
-                        } label: {
-                            BagActionTile(icon: .system(model.isFinished ? "checkmark.circle.fill" : "circle"), title: L10n.shelfEntryFinished, isSelected: model.isFinished)
-                                .minimumTapTarget()
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text(L10n.shelfEntryFinished))
-                        .accessibilityValue(Text(model.isFinished ? L10n.shelfEntryFinishedOn : L10n.shelfEntryFinishedOff))
-                        .accessibilityAddTraits(.isToggle)
-                        .accessibilityIdentifier("shelf-entry-finished")
-                    }
-                    // The ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110): this one, and
-                    // "Different Bean" next to the bean in "Information" (M2-T130).
-                    Button(role: .destructive) {
-                        confirmingDelete = true
-                    } label: {
-                        BagActionTile(icon: .art(Theme.Art.iconTrash), title: L10n.shelfEntryActionRemove, isDestructive: true)
-                            .minimumTapTarget()
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(!model.canDelete)
-                    .accessibilityLabel(Text(L10n.shelfEntryDelete))
-                    .accessibilityIdentifier("shelf-entry-delete")
+        let isDeleteLocked = model.lockReason != nil
+        return Section {
+            BagActionRow(captions: actionCaptions) {
+                Button {
+                    brewing = route
+                } label: {
+                    BagActionTile(icon: .art(Theme.Art.iconAddBrew), title: L10n.shelfEntryActionBrew, isPrimary: true)
+                        .minimumTapTarget()
                 }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(L10n.brewStart))
+                .accessibilityIdentifier("shelf-entry-brew")
+                // One tap from a repeat of the last brew (M2-T27); only with one.
+                if let repeats, repeats.lastBrew != nil {
+                    Button {
+                        brewing = repeats.route(.lastBrew)
+                    } label: {
+                        BagActionTile(icon: .art(Theme.Art.iconReset), title: L10n.shelfEntryActionRepeat)
+                            .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(L10n.brewRepeatLast))
+                    .accessibilityHint(Text(L10n.brewRepeatHint))
+                    .accessibilityIdentifier("shelf-entry-repeat-last")
+                }
+                if model.canSetFinished {
+                    Button {
+                        model.setFinished(!model.isFinished)
+                    } label: {
+                        BagActionTile(icon: .system(model.isFinished ? "checkmark.circle.fill" : "circle"), title: L10n.shelfEntryFinished, isSelected: model.isFinished)
+                            .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(L10n.shelfEntryFinished))
+                    .accessibilityValue(Text(model.isFinished ? L10n.shelfEntryFinishedOn : L10n.shelfEntryFinishedOff))
+                    .accessibilityAddTraits(.isToggle)
+                    .accessibilityIdentifier("shelf-entry-finished")
+                }
+                // The ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110): this one, and
+                // "Different Bean" next to the bean in "Information" (M2-T130).
+                Button(role: .destructive) {
+                    if model.canDelete {
+                        confirmingDelete = true
+                    } else {
+                        explainingDelete = true
+                    }
+                } label: {
+                    BagActionTile(icon: .art(Theme.Art.iconTrash), title: L10n.shelfEntryActionRemove, isDestructive: true, isOff: isDeleteLocked)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                // Off for a reason, it stays tappable and says why (M2-T147).
+                .disabled(!model.canDelete && !isDeleteLocked)
+                .offReason(isShowing: $explainingDelete, text: L10n.shelfEntryLockedReason, identifier: "shelf-entry-delete-reason")
+                .accessibilityLabel(Text(L10n.shelfEntryDelete))
+                .accessibilityValue(offValue)
+                .accessibilityIdentifier("shelf-entry-delete")
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
         }
         .surfaceRow()
+    }
+
+    /// The accessibility value of the removal and of "Different Bean": empty while they can be used, else that
+    /// they are off and why (M2-T147).
+    private var offValue: Text {
+        model.lockReason == nil ? Text(verbatim: String()) : L10n.buttonOffValue(L10n.shelfEntryLockedReason)
     }
 
     /// The captions of the buttons the row shows now, under the same conditions as the buttons themselves.
@@ -379,7 +392,7 @@ struct ShelfEntryEditorScreen: View {
     }
 
     /// The bean of the bag with "Different Bean" next to it (M2-T130; under it at the accessibility text sizes). Off
-    /// while the bag has brews (D14), with the reason behind this row's own icon.
+    /// while the bag has brews (D14): a tap on the greyed-out button shows why (M2-T147), and so does this row's icon.
     private var beanRow: some View {
         RowWithInfo(
             model.lockReason != nil ? InfoSpec(L10n.shelfEntryLockedReason, identifier: "shelf-entry-bean-locked-reason") : nil,
@@ -399,7 +412,11 @@ struct ShelfEntryEditorScreen: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("shelf-entry-info-bean")
                 Button {
-                    isChoosingBean = true
+                    if model.canChangeBean {
+                        isChoosingBean = true
+                    } else {
+                        explainingBeanChange = true
+                    }
                 } label: {
                     Text(L10n.shelfEntryActionChangeBean)
                         .fontWeight(.semibold)
@@ -413,8 +430,10 @@ struct ShelfEntryEditorScreen: View {
                         .contentShape(Rectangle())
                 }
                 .ownTapInSharedRow()
-                .disabled(!model.canChangeBean)
+                .disabled(!model.canChangeBean && model.lockReason == nil)
+                .offReason(isShowing: $explainingBeanChange, text: L10n.shelfEntryLockedReason, identifier: "shelf-entry-change-bean-reason")
                 .accessibilityLabel(Text(L10n.shelfEntryChangeBean))
+                .accessibilityValue(offValue)
                 .accessibilityIdentifier("shelf-entry-change-bean")
             }
         }
