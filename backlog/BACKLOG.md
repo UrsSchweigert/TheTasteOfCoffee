@@ -2044,7 +2044,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t143-shelf-follows-finger`, one batch with M2-T155 and M2-T119): built; see ios/README.md "The shelf follows the finger". A drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it; release turns from 30 % of a page's width or on a quick flick, else the row springs back; at the ends it gives and springs back; Reduce Motion changes the page at once on release. No text changed, no tap count changed. The start distance stays 15 pt (10 pt stopped the list from scrolling from the scene, caught by `ShelfSwipeUITests`). Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T144 iOS: swipe on the bag screen's title area to the previous or next bag
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341 with the full local check; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T143
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2055,7 +2055,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t144-bag-screen-swipe`, one batch with M2-T145, T146, T148 and T157): built (`Shelf/BagPaging.swift`). Decisions taken, to be confirmed by the owner's check: (1) with unsaved changes the title gives, springs back and says why in a popover (nothing is saved or dropped by itself); (2) the order is the title screen's shelf, so a finished bag's screen turns to no other bag; (3) only the title area moves during the drag, the rest of the screen changes when the turn ends. No wrap-around. No tap count changed. `BagSwipeUITests` passed on the large and the small phone simulator (iOS 27.2). VoiceOver actions and Reduce Motion were not tried on a screen. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T145 iOS: a faint layer in the bag's shelf colour behind the bag screen
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341; the owner saw it on the phone and wants it a bit stronger: M2-T160)
 - owner: ios-engineer
 - depends: M2-T118
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2066,7 +2066,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T144): built (`BagTint` and `bagBackdrop` in `Theme/Theme.swift`, colour sets `BagTintKraft`, `BagTintBlack`, `BagTintCream`). Strength: kraft 0.16, black 0.35 (a faint black barely shows on the dark marble), cream 0.12; one constant each, for the owner to tune after the look on the phone. Dropped with Reduce Transparency or Increase Contrast. `scripts/check-ios-colours.mjs` now computes the plates' text over the marble under each tint (4.5:1 holds); cards are opaque, so their text is unchanged. No text added, so no strings. The screen was seen on the small phone simulator in the cream tint; Reduce Transparency and Increase Contrast are covered by a unit test only; the accessibility audit has no bag screen and was not run. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T146 iOS: photo and data credits move to a Sources page in Settings
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341; the owner confirmed the Sources page on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T129
 - implements: the owner's device check, 2026-12-04 (issue #310): move the photo credit to Settings.
@@ -2088,7 +2088,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04): the info icon at the end of the button row is gone. "Remove" and "Different Bean" stay greyed out while the bag has brews but take the tap, which shows the same reason as before in a popover; their VoiceOver value is "Not available." and the reason (they are no longer announced as dimmed). "Different Bean" keeps its own info icon (the task names only the row's); M2-T148 reworks that line. Move up, Move down and Save are unchanged. No tap count of a flow changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
 ### M2-T148 iOS: one word each for bag, coffee and brew; tidy the Information section
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341; the owner confirmed the wording on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T128, M2-T147
 - implements: the owner's device check, 2026-12-04 (issue #310), and the owner's wording decision of the same day (replaces "product" with "coffee").
@@ -2176,6 +2176,7 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T129
 - implements: owner request, 2026-12-04.
 - acceptance:
+  - The faint background of the bag screen (M2-T145) reflects the bag's colours or graphic as a pattern (owner, 2026-12-04, issue #310), with text still readable.
   - A bag with a photo (own label photo first, else the Open Food Facts picture) is drawn on the shelf so that it resembles the package: its main colours on the bag, and the front of the package (cut out and straightened) as its label where that works well.
   - Only on the device, with what iOS includes (for example Vision and Core Image): no generative AI, no service, no SDK, nothing uploaded, no cost. Without a photo, or when the result would be poor, the bag looks as today.
   - A first step shows the owner samples from real photos (colour only, colour and label) before the shelf changes.
@@ -2183,7 +2184,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T157 iOS: "Details" instead of "Mehr" in the bag's menu (German)
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341; the owner confirmed "Details" on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T153
 - implements: the owner's device check, 2026-12-04 (issue #310).
@@ -2194,7 +2195,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T144): built: the German value of `home.bag_tile.more` is "Details"; English stays "More". The entry has no accessibility label or hint of its own, so VoiceOver reads the same word. No test read the German label (the UI tests find the entry by `home-bag-menu-more`). Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T158 iOS: the shelf finishes the swipe at the finger's speed
-- status: needs-mac-verification
+- status: done (2026-12-04: merged in #341 with the full local check; the owner confirmed it on the phone, issue #310)
 - owner: ios-engineer
 - depends: M2-T143, M2-T144
 - implements: the owner's device check of #340 (issue #310); owner approved 2026-12-04: following the finger is nice, but on lifting there is a pause and then a slower slide.
@@ -2207,6 +2208,26 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t144-bag-screen-swipe`): built (`HomeShelfRelease`, ios/README.md "The finish of a swipe"): a spring without bounce of 0.14 to 0.24 s that starts at the finger's speed, in place of 0.28 s from standstill; the shelf's release no longer goes through `runSlide`'s build pause. Simulator recordings (iOS 27.2): the row moved within 20 to 50 ms of the last drag frame both before and after, so the simulator shows no long pause; the finish took about 0.15 to 0.2 s after, against about 0.3 to 0.37 s before. The bag screen's turn (M2-T144) did not animate before this task (the title stood still, then the next bag); it does now. Only the owner's phone can judge whether the pause is gone and the feel. Waits for review, the local check and the owner's look on the phone.
 
 ---
+
+### M2-T159 iOS: the whole bag screen follows the finger when turning to another bag
+- status: todo
+- owner: ios-engineer
+- depends: M2-T144, M2-T158
+- implements: the owner's device check, 2026-12-04 (issue #310): after a title swipe the rest of the screen just changes. The owner chose "the whole screen follows" over "the rest slides in afterwards".
+- acceptance:
+  - A swipe that starts on the title area moves the whole bag screen (title, buttons, sections, background tint) with the finger, the neighbouring bag's screen coming in beside it; release finishes or springs back as in M2-T158. Nothing pops in at the end.
+  - The swipe still starts on the title area only; vertical scrolling, unsaved changes (M2-T144), the back gesture and VoiceOver's actions behave as before. With Reduce Motion the bag changes at once.
+  - If preparing the neighbouring screen makes the drag stutter, say so in the task note; the fallback is that the rest slides in after release.
+  - Tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
+### M2-T160 iOS: a somewhat stronger bag colour behind the bag screen
+- status: todo
+- owner: ios-engineer
+- depends: M2-T145
+- implements: the owner's device check, 2026-12-04 (issue #310): the colour can be a bit stronger.
+- acceptance:
+  - The three tint strengths (kraft, black, cream) are visibly stronger; text on the background keeps its contrast (`check-ios-colours`); Reduce Transparency and Increase Contrast still drop the tint.
+  - Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ## M3 Aggregation
 
