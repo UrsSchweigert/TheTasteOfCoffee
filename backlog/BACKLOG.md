@@ -2083,16 +2083,20 @@ Planning notes (planned 2026-11-25):
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 - note (2026-12-04): the info icon at the end of the button row is gone. "Remove" and "Different Bean" stay greyed out while the bag has brews but take the tap, which shows the same reason as before in a popover; their VoiceOver value is "Not available." and the reason (they are no longer announced as dimmed). "Different Bean" keeps its own info icon (the task names only the row's); M2-T148 reworks that line. Move up, Move down and Save are unchanged. No tap count of a flow changes. Built on branch `task/m2-t153-small-phone-fixes` (one batch with M2-T153, T147, T154). Waits for the `ios` job (iOS 18.6) and the owner's look on the phone.
 
-### M2-T148 iOS: say product, not bean; tidy the Information section
+### M2-T148 iOS: one word each for bag, coffee and brew; tidy the Information section
 - status: todo
 - owner: ios-engineer
 - depends: M2-T128, M2-T147
-- implements: the owner's device check, 2026-12-04 (issue #310). Owner agreed.
+- implements: the owner's device check, 2026-12-04 (issue #310), and the owner's wording decision of the same day (replaces "product" with "coffee").
+- wording (owner, 2026-12-04):
+  - **Bag** / "Packung": the pack the person owns (shelf, price, size, photos, own name, used up). German never says "Beutel".
+  - **Coffee** / "Kaffee": the product inside, the same for everyone (name, roaster, origin, roast, community values). "Bean" / "Bohne" is not used for it.
+  - **Brew**: German says "Brew" too ("der Brew", "die Brews"), not "Zubereitung", "Brühung" or "Brühvorgang". "Zubereitungsart" for the method may stay where it means the method.
 - acceptance:
   - The "Bean" line is removed from Information; the name at the top says it.
-  - "Different Bean" becomes "Wrong product?" ("Falsches Produkt?") at the bottom of Information; while it is off, a tap shows why (until M2-T152).
+  - "Different Bean" becomes "Wrong coffee?" ("Falscher Kaffee?") at the bottom of Information; while it is off, a tap shows why (until M2-T152). It has no info icon of its own: every greyed-out button works the same way.
   - The catalogue's name and maker show on the bag screen only when the person typed their own (M2-T128).
-  - Wherever the app says bean but means the product, it says product. docs/04 updated.
+  - All strings follow the wording above (for example "Describe the Coffee", "Save Coffee", "Choose a Coffee", "Best coffee", "Buy This Coffee Again?", "Use the coffee's origin"), en and de, with the website and docs/04 updated and the three words noted there.
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T149 Contract and decision: change a bag's product although it has brews
@@ -2126,7 +2130,7 @@ Planning notes (planned 2026-11-25):
 - depends: M2-T148, M2-T151
 - implements: owner decision, 2026-12-04.
 - acceptance:
-  - "Wrong product?" works with brews. A confirmation says how many brews and ratings move to the new product.
+  - "Wrong coffee?" works with brews. A confirmation says how many brews and ratings move to the new product.
   - The store, outbox and pull handle the move, also offline; personal statistics follow. Stands alone in its batch (store and sync).
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
