@@ -164,7 +164,7 @@ final class ThemeBlocksTests: XCTestCase {
         _ = CoffeeSummaryRow(averages: empty, product: nil) {}
         _ = ThemeChipButton(isSelected: true, action: {}) { Text(L10n.statisticsMethodAll) }
         _ = ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing)
-        _ = ThemeBeanFormHeader(title: L10n.brewAmountsHeader)
+        _ = ThemeBeanFormHeader(title: L10n.ratingScoresHeader)
     }
 
     /// The identifiers of the screens restyled in M2-T56b are still in the source: a restyle moves a

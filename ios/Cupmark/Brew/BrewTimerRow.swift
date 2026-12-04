@@ -17,6 +17,8 @@ struct BrewTimerRow: View {
     let onStart: @MainActor () -> Void
     let onStop: @MainActor () -> Void
     let onReset: @MainActor () -> Void
+    /// The explanation of the timer, an icon at the end of the readout's line (M2-T119: the form has no headers).
+    var info: InfoSpec?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -26,8 +28,16 @@ struct BrewTimerRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TimelineView(.animation(minimumInterval: BrewTimerRow.redrawInterval, paused: !timer.isRunning)) { _ in
-                readout(seconds: shownSeconds)
+            RowWithInfo(info, subject: L10n.brewTimer) {
+                VStack(alignment: .leading, spacing: 2) {
+                    // For the eye only: VoiceOver reads the readout as "Brew time" with the time.
+                    Text(L10n.brewTimer)
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityHidden(true)
+                    TimelineView(.animation(minimumInterval: BrewTimerRow.redrawInterval, paused: !timer.isRunning)) { _ in
+                        readout(seconds: shownSeconds)
+                    }
+                }
             }
             buttons
         }

@@ -229,11 +229,9 @@ enum L10n {
     static var brewTitle: LocalizedStringKey { "brew.title" }
     static var brewCancel: LocalizedStringKey { "brew.cancel" }
     static var brewSave: LocalizedStringKey { "brew.save" }
-    static var brewBeanHeader: LocalizedStringKey { "brew.bean_header" }
     static var brewMethod: LocalizedStringKey { "brew.method" }
     static var brewMethodChoose: LocalizedStringKey { "brew.method.choose" }
     static var brewMethodFooter: LocalizedStringKey { "brew.method.footer" }
-    static var brewAmountsHeader: LocalizedStringKey { "brew.amounts_header" }
     static var brewDose: LocalizedStringKey { "brew.dose" }
     static var brewDoseClear: LocalizedStringKey { "brew.dose.clear" }
     static var brewWater: LocalizedStringKey { "brew.water" }
@@ -246,13 +244,11 @@ enum L10n {
     /// The ratio as shown ("1:16.2"); the catalog value places `%@`, the number in the device locale.
     /// `bundle` is the app bundle; tests pass a language's `.lproj` bundle.
     static func brewRatioValue(_ number: String, bundle: Bundle = .main) -> String { String(localized: "brew.ratio.value \(number)", bundle: bundle) }
-    static var brewWaterHeader: LocalizedStringKey { "brew.water_header" }
     static var brewTemperature: LocalizedStringKey { "brew.temperature" }
     static var brewTemperatureHeated: LocalizedStringKey { "brew.temperature.heated" }
     static var brewTemperatureValue: LocalizedStringKey { "brew.temperature.value" }
     static var brewTemperatureClear: LocalizedStringKey { "brew.temperature.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
-    static var brewMoreHeader: LocalizedStringKey { "brew.more_header" }
     static var brewGrind: LocalizedStringKey { "brew.grind" }
     static var brewGrindClear: LocalizedStringKey { "brew.grind.clear" }
     static var brewGrinder: LocalizedStringKey { "brew.grinder" }
@@ -263,7 +259,6 @@ enum L10n {
     static var brewNotFound: LocalizedStringKey { "brew.not_found" }
     static var brewSaveFailed: LocalizedStringKey { "brew.save_failed" }
     static var brewTimer: LocalizedStringKey { "brew.timer" }
-    static var brewTimerHeader: LocalizedStringKey { "brew.timer.header" }
     static var brewTimerFooter: LocalizedStringKey { "brew.timer.footer" }
     static var brewTimerStart: LocalizedStringKey { "brew.timer.start" }
     static var brewTimerStartHint: LocalizedStringKey { "brew.timer.start.hint" }
@@ -411,7 +406,6 @@ enum L10n {
     static var brewStartNotFound: LocalizedStringKey { "brew.start_not_found" }
     static var brewRecipeSave: LocalizedStringKey { "brew.recipe.save" }
     static var brewRecipeUpdate: LocalizedStringKey { "brew.recipe.update" }
-    static var recipeHeader: LocalizedStringKey { "recipe.header" }
     static var recipeFooter: LocalizedStringKey { "recipe.footer" }
     static var recipeListTitle: LocalizedStringKey { "recipe_list.title" }
     static var recipeEmpty: LocalizedStringKey { "recipe_list.empty" }

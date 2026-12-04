@@ -2396,7 +2396,8 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.doesNotMatch(averages, /pickerStyle\(\.menu\)/, 'no menu picker any more');
   assert.match(read('Shelf/ShelfEntryInformationSection.swift'), /daysSinceRoast/, 'the information of a bag has the days since roast (M2-T118)');
   const form = read('Brew/BrewFormScreen.swift');
-  assert.match(form, /ThemeBeanFormHeader\(title:/, 'the brew form headers carry the bean glyph');
+  assert.doesNotMatch(form, /header:|ThemeBeanFormHeader|ThemeFormHeader|ThemeSectionHeader/, 'the brew form has no section headers (M2-T119)');
+  assert.match(form, /startSection\s+methodSection[\s\S]*amountsSection[\s\S]*grindSection[\s\S]*waterSection[\s\S]*timerSection[\s\S]*milkSection\s*\}\s*recipeSection\s+savePillSection/, 'the order of a brew (M2-T119)');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
   assert.match(form, /\.marbleScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
