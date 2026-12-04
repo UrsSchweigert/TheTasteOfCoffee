@@ -1329,8 +1329,9 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   assert.match(editor, /store\.markDeleted\(entry\)/);
   assert.match(editor, /liveBrewCount/);
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
-  assert.match(screen, /\.disabled\(!model\.canChangeBean\)/, 'the bean change is disabled while brews reference the entry (D14)');
-  assert.match(screen, /\.disabled\(!model\.canDelete\)/, 'the removal is disabled while brews reference the entry (ADR 0012)');
+  // M2-T147: off but tappable, so the action itself guards and a tap says why.
+  assert.match(screen, /if model\.canChangeBean \{\s*isChoosingBean = true\s*\} else \{\s*explainingBeanChange = true/, 'the bean change is off while brews reference the entry (D14)');
+  assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });
 
@@ -3132,7 +3133,7 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\}\s*\.fixedSize\(horizontal: true, vertical: false\)\s*\.animation\(reduceMotion/, 'the row of tiles is as wide as all its tiles (M2-T107)');
   assert.match(carousel, /\.frame\(width: layout\.bagWidth, height: layout\.bagHeight\)\s*\.background\(alignment: \.topLeading\)/, 'a tile has a fixed outer frame (M2-T107)');
   assert.match(carousel, /model\.pageCount/, 'the page value counts pages');
-  assert.match(carousel, /onMakeDefault\(id\)/, 'the menu makes the bag the primary one');
+  assert.match(carousel, /model\.makePrimary\(id, write: onMakeDefault\)/, 'the menu makes the bag the primary one and shows the first page (M2-T153)');
   assert.match(carousel, /let onOpen: \(UUID\) -> Void/, 'the tile is a button that opens the bag through the root path');
   assert.doesNotMatch(carousel, /NavigationLink/, 'a link would open the bag without the menu');
   assert.equal((carousel.match(/DragGesture/g) ?? []).length, 1, 'one drag, for paging only');
