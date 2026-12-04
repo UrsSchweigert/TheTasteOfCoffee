@@ -2361,7 +2361,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 
 ### M2-T128 iOS: your own name and roaster for a bag, kept on the phone only (ADR 0058)
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, `ios` job green, confirmed by the owner's phone checks, #310)
 - owner: ios-engineer
 - depends: M2-T118
 - implements: owner request and decision, 2026-12-03, extended 2026-12-04 with the roaster (maker); ADR 0058. The one change of the store goes alone in its batch.
@@ -4437,10 +4437,20 @@ Goal: coffees the operator maintains, with trusted contributors, reach every use
 
 Admins (owner, 2026-12-04, ADR 0060 addendum): the operator is a group of admins that can be changed, not one user. M4-T36 to T38 and T40 and M8 are built for several admins; only the owner or a deputy the owner names adds and removes them (owner, 2026-12-04).
 
+### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database
+- status: todo
+- owner: planner
+- depends: none
+- implements: owner, 2026-12-04; ADR 0053, 0060.
+- acceptance:
+  - A short note in plain words for the owner: for each open part of M7, keep, change, or drop, given the own coffee database and its trusted contributors; the licence question (#242) and the effort and cost of each choice; a recommendation.
+  - Nothing of M7 is changed or removed without the owner's answer. No M7 task is built before the answer.
+  - Done before M8-T1.
+
 ### M8-T1 Design and contract: curated entries, contributor role, review
 - status: todo
 - owner: contract-keeper
-- depends: M4-T34
+- depends: M4-T34, M8-T0
 - implements: ADR 0060.
 - acceptance:
   - A design ADR settles the points ADR 0060 leaves open and the precedence per field.
