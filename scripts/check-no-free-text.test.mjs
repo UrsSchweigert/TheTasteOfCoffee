@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,4 +82,14 @@ test('the allowance is that one file: another file of its directory or a similar
     assert.equal(r.status, 1, rel);
     assert.ok(r.stdout.includes(rel), rel);
   }
+});
+
+test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {
+  const root = new URL('../ios/Cupmark/', import.meta.url);
+  const users = (pattern) => readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && pattern.test(readFileSync(new URL(rel, root), 'utf8')))
+    .sort();
+  assert.deepEqual(users(/\bBagNameField\s*\(/), ['BagName/BagNameSection.swift', 'BagName/BagNameSheet.swift']);
+  assert.deepEqual(users(/\bBagName(Section|Sheet)\s*\(/), ['Lookup/OpenFoodFactsViews.swift', 'Shelf/ShelfEntryEditorScreen.swift']);
 });
