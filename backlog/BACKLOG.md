@@ -2157,6 +2157,18 @@ Planning notes (planned 2026-11-25):
   - Rating, photo viewer, brew form, recipe list, choose-a-bean and describe screens use the type hierarchy of the bag screen: section titles smaller than the screen's name, text in sections smaller again.
   - Dynamic Type and the accessibility audits still pass; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
+### M2-T156 iOS: the shelf bag looks like the real package
+- status: todo
+- owner: ios-engineer
+- depends: M2-T129
+- implements: owner request, 2026-12-04.
+- acceptance:
+  - A bag with a photo (own label photo first, else the Open Food Facts picture) is drawn on the shelf so that it resembles the package: its main colours on the bag, and the front of the package (cut out and straightened) as its label where that works well.
+  - Only on the device, with what iOS includes (for example Vision and Core Image): no generative AI, no service, no SDK, nothing uploaded, no cost. Without a photo, or when the result would be poor, the bag looks as today.
+  - A first step shows the owner samples from real photos (colour only, colour and label) before the shelf changes.
+  - Contrast, VoiceOver and scrolling speed hold. Whether a changed Open Food Facts picture is covered by its licence (CC BY-SA) and the Sources page is added to the lawyer item (#37).
+  - Mac: the local check and the `ios` job; the owner checks it on the phone.
+
 ---
 
 ## M3 Aggregation
