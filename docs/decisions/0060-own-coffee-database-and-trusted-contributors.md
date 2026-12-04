@@ -19,3 +19,9 @@ How a user is named to the operator without email or name (a code the app shows)
 
 ## Consequences
 Contributor text reaches other users after review, which no earlier exception allowed. The user id still comes from the token; the role is stored server-side and set only by the operator. No fixed-fee resource.
+
+## Addendum, 2026-12-04 (owner): admins are a group
+
+Wherever this ADR and ADR 0059 and 0048 speak of "the owner" or "the operator" as the one who uses the admin page, it means a **group of admins** whose membership can be changed. Every admin may do what the operator may do, including typing names and makers and setting the contributor role. Each admin has their own login with a one-time code, and the audit log names the admin by opaque id. This replaces "the pool holds exactly one user" in ADR 0048 point 2; the rest of that point holds (separate pool, no sign-up, no SMS).
+
+Proposed until the owner says otherwise: only the owner adds and removes admins.
