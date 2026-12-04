@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v1/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v2/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -9,6 +9,9 @@
 // admin document too. What differs here, on purpose:
 //   - the one free-text field is marked `x-free-text: feedback` (ADR 0043),
 //     is response-only and lives in exactly one place (checkAdminFreeText);
+//   - catalogue text (`x-free-text-from`, ADR 0053 point 6) is response-only
+//     and lives in the fields of ADMIN_CATALOGUE_TEXT only
+//     (checkAdminCatalogueText);
 //   - every write route is a pair: POST <route>/dry_run, then POST <route>
 //     with a required confirmation_id (checkAdminStructure);
 //   - enums bind to the audit lists (`x-audit-list`), not the coffee
@@ -20,12 +23,14 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, forEachSchema, lintSchemas, parseOpenApi, resolveRef,
+  API_ENUMS, API_ENUM_KEYWORD, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, checkResponseOnlyFields, findRequestFreeText,
+  forEachSchema, lintSchemas, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
 export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
-export const AUDIT_VERSION = 1;
+/** The audit lists the admin contract binds. */
+export const AUDIT_VERSION = 2;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -34,6 +39,17 @@ export const ADMIN_FREE_TEXT_MAX_LENGTH = 1000;
 export const FEEDBACK_SCHEMA = 'FeedbackItem';
 export const FEEDBACK_PROPERTY = 'message';
 export const FEEDBACK_OPERATION = 'adminListFeedback';
+
+/**
+ * The only fields of the admin API that carry catalogue text (response-only,
+ * `x-free-text-from`, the rules of ADR 0005 and ADR 0053 point 3), and the
+ * only operations whose responses may reach their schemas.
+ */
+export const ADMIN_CATALOGUE_TEXT = [
+  { schema: 'AdminBrand', property: 'brand', source: 'open_food_facts', operations: ['adminListBrands'] },
+  { schema: 'AdminRoaster', property: 'name', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
+  { schema: 'AdminRoaster', property: 'city', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
+];
 
 export const CONFIRMATION_PROPERTY = 'confirmation_id';
 export const CONFIRMATION_SCHEMA = 'ConfirmationId';
@@ -93,6 +109,21 @@ export function validateAudit(content, schema) {
 }
 
 const idsOf = (list) => list.map((entry) => entry.id);
+
+/**
+ * A new audit version only appends: every list of `previous` is a prefix of
+ * the same list of `next` (entries equal, same order), so no id is removed,
+ * renamed, reordered or changed. Removing or renaming one needs an ADR.
+ */
+export function checkAuditSuccession(previous, next) {
+  const problems = [];
+  if (next.version !== previous.version + 1) problems.push(`version ${next.version} does not follow ${previous.version}`);
+  for (const [name, list] of Object.entries(previous.lists)) {
+    const head = (next.lists[name] ?? []).slice(0, list.length);
+    if (JSON.stringify(head) !== JSON.stringify(list)) problems.push(`${name}: version ${next.version} does not start with the entries of version ${previous.version}`);
+  }
+  return problems;
+}
 
 /**
  * The audit lists: snake_case, unique ids; the reasons and count keys start
@@ -441,12 +472,50 @@ export function checkAdminFreeText(doc) {
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
     for (const name of Object.keys(schema.properties)) {
-      if (TEXT_LIKE_NAMES.includes(name) && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
+      const isCatalogueText = path.length === 1 && ADMIN_CATALOGUE_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
+      if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
         problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
       }
     }
   });
   return problems;
+}
+
+/**
+ * Catalogue text: the marker `x-free-text-from` sits on the fields of
+ * ADMIN_CATALOGUE_TEXT and nowhere else, with their source; each of those
+ * fields carries it; no request body, parameter or callback reaches such text
+ * or a response-only field (country_code); and only the listed operations
+ * return the schemas that hold it. readOnly and maxLength are lintSchemas'.
+ */
+export function checkAdminCatalogueText(doc) {
+  const problems = [];
+  const pathOf = (f) => `#/components/schemas/${f.schema}/properties/${f.property}`;
+  const walk = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
+    else if (isMap(node)) {
+      const at = '#/' + path.join('/');
+      if (FREE_TEXT_KEYWORD in node && !ADMIN_CATALOGUE_TEXT.some((f) => pathOf(f) === at)) {
+        problems.push(`${at}: ${FREE_TEXT_KEYWORD} is only allowed on ${ADMIN_CATALOGUE_TEXT.map(pathOf).join(', ')}`);
+      }
+      for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
+    }
+  };
+  walk(doc, []);
+  for (const field of ADMIN_CATALOGUE_TEXT) {
+    const node = doc?.components?.schemas?.[field.schema]?.properties?.[field.property];
+    if (node?.[FREE_TEXT_KEYWORD] !== field.source) problems.push(`${pathOf(field)}: must carry ${FREE_TEXT_KEYWORD}: ${field.source}`);
+  }
+  for (const { op, where } of operations(doc)) {
+    if (op.responses === undefined) continue;
+    const reached = reachableSchemas(doc, op.responses);
+    for (const field of ADMIN_CATALOGUE_TEXT) {
+      if (reached.has(field.schema) && !field.operations.includes(op.operationId)) {
+        problems.push(`${where}: its responses reach ${field.schema}; only ${field.operations.join(', ')} may return it`);
+      }
+    }
+  }
+  return [...new Set([...problems, ...findRequestFreeText(doc), ...checkResponseOnlyFields(doc)])];
 }
 
 /**
@@ -552,7 +621,7 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en']) {
 /** Compiles the component schemas with ajv in strict mode; returns `validate(name, value)`. */
 export function compileAdminSchemas(doc) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-  for (const keyword of [...AUDIT_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
+  for (const keyword of [...AUDIT_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
   ajv.addFormat('date', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   ajv.addFormat('date-time', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/);
   const schemas = JSON.parse(JSON.stringify(doc.components?.schemas ?? {}).replaceAll(`"${SCHEMAS_PREFIX}`, '"#/$defs/'));
@@ -572,6 +641,7 @@ export function checkAdminOpenApi(doc, audit, languages) {
   const problems = [
     ...checkAdminStructure(doc),
     ...checkAdminFreeText(doc),
+    ...checkAdminCatalogueText(doc),
     ...lintAdminSchemas(doc),
     ...checkAdminBindings(doc, audit, languages),
   ];

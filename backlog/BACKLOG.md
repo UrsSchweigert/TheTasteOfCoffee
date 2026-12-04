@@ -2124,7 +2124,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, backend-engineer, branch `task/m2-t150-change-coffee-backend`): built, waits for review. The shelf replace needs only that the entry exists; `ShelfEntryBeanLockedError` is gone; give-to-get goes through the caller's shelf. Backend only, no IAM or infra change, not deployed (M2-T151).
 
 ### M2-T151 Dev: deploy the product change
-- status: todo
+- status: done (2026-12-04: deploy run 47425460598 succeeded with its health check; approved by the lead at the owner's request; no signed-in check of the new behaviour yet, that comes with M2-T152)
 - owner: infra-engineer
 - depends: M2-T150
 - implements: ADR 0054; CLAUDE.md invariants 6 and 9.
@@ -3626,7 +3626,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Stands alone (contract).
 
 ### M7-T4 Contract: admin routes for brand-to-roaster links; audit/v2
-- status: todo
+- status: done (2026-12-04: contract only; reviewer approved; the roaster-countries follow-up is M7-T70)
 - owner: contract-keeper
 - depends: M7-T1, M4-T34
 - implements: ADR 0053 point 6; ADR 0048 points 3, 4 and 6; ADR 0051
@@ -3643,6 +3643,15 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
     - `POST /admin/brands/{brand_id}/roaster_link` and its `/dry_run` sibling: body `roaster_id` or `unlink: true`, plus `confirmation_id` on the write.
     - Ids only in every request.
   - The admin lint, the contract tests and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
+
+### M7-T70 Contract: admin roaster countries, and one way to apply a link proposal
+- status: todo
+- owner: contract-keeper
+- depends: M7-T4
+- implements: the review of M7-T4 (2026-12-04).
+- acceptance:
+  - A paged admin route lists the countries that have roasters (`country_id`, read-only `country_code`, roaster count), so M7-T15's country filter does not page through every roaster. M7-T12 builds it with the other routes.
+  - The contract says whether `POST /admin/proposal_decisions` with `confirm: true` applies or refuses a `suggest_roaster_link` proposal: exactly one way applies a link.
 
 ### M7-T5 Backend: CoffeeDB client and the key from Parameter Store
 - status: done (2026-12-04: reviewed; backend lint, 2689 tests and build pass; no caller yet. Open: CoffeeDB's API description forbids copying the catalogue, #242)
@@ -3759,7 +3768,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
 ### M7-T12 Backend: admin routes for brand-to-roaster links
 - status: todo
 - owner: backend-engineer
-- depends: M7-T11, M4-T36, M4-T37
+- depends: M7-T11, M4-T36, M4-T37, M7-T70
 - implements: ADR 0053 point 6; ADR 0048 point 6; ADR 0051
 - acceptance:
   - The T4 routes behind the operator guard: list brands, list roasters by country, dry run, then confirmed link or unlink.

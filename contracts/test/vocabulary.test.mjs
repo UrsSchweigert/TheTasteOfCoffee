@@ -706,7 +706,7 @@ test('the satisfaction range is checked like the other ranges', () => {
 
 test('the feedback and counter ids are the same as the audit lists of the admin API (the mirror)', () => {
   const lists = collectIds(loadVocabulary(5)).lists;
-  const audit = JSON.parse(readFileSync(new URL('../audit/v1/audit.json', import.meta.url), 'utf8')).lists;
+  const audit = JSON.parse(readFileSync(new URL('../audit/v2/audit.json', import.meta.url), 'utf8')).lists;
   for (const name of ['feedback_topics', 'placement_events']) {
     assert.deepEqual(audit[name].map((entry) => entry.id), lists[name], name);
   }

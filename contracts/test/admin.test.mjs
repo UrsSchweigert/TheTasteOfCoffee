@@ -1,11 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  ADMIN_CATALOGUE_TEXT,
   AUDIT_LISTS,
+  AUDIT_VERSION,
   FEEDBACK_OPERATION,
   checkAdminBindings,
+  checkAdminCatalogueText,
+  checkAuditSuccession,
   checkAdminFreeText,
   checkAdminOpenApi,
   checkAdminStructure,
@@ -94,9 +99,9 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
   const reads = [
     'GET /admin/placements', 'GET /admin/placement_counters', 'GET /admin/feedback', 'GET /admin/subscriptions/{lookup_id}',
     'GET /admin/data_requests/{lookup_id}', 'GET /admin/rebuild_status', 'GET /admin/audit', 'GET /admin/proposals',
-    'GET /admin/moderated_beans', 'GET /admin/thresholds',
+    'GET /admin/moderated_beans', 'GET /admin/thresholds', 'GET /admin/brands', 'GET /admin/roasters',
   ];
-  const writes = ['/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides'];
+  const writes = ['/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link'];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
   assert.deepEqual(
     found.filter((r) => r.startsWith('POST')).sort(),
@@ -109,7 +114,7 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
   const writes = ops(doc).filter(({ method, route }) => method !== 'get' && !route.endsWith('/dry_run'));
-  assert.equal(writes.length, 5);
+  assert.equal(writes.length, 6);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
     assert.ok(body.required.includes('confirmation_id'), route);
@@ -297,7 +302,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing placement_changed');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing unlink_roaster');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -359,8 +364,114 @@ test('the lint is wired into scripts/check-no-free-text.sh and the README docume
   const script = readFileSync(join(CONTRACTS_DIR, '..', 'scripts', 'check-no-free-text.sh'), 'utf8');
   assert.ok(script.includes('lint-admin.mjs'));
   const readme = readFileSync(join(CONTRACTS_DIR, 'README.md'), 'utf8');
-  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'x-free-text: feedback', 'confirmation_id', 'dry_run', 'x-audit-list']) {
+  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'audit/v2/audit.json', 'x-free-text-from', 'GET /admin/brands', 'x-free-text: feedback', 'confirmation_id', 'dry_run', 'x-audit-list']) {
     assert.ok(readme.includes(needle), needle);
   }
   for (const name of AUDIT_LISTS) assert.ok(readme.includes(`\`${name}\``), name);
 });
+
+// ---- audit/v2 and the brand-to-roaster routes (M7-T4, ADR 0053 point 6) ----
+
+const ULID = '01HZX3Q7E5K9M2N4P6R8T0V1WX';
+const OTHER_ULID = '01HZX3Q7E5K9M2N4P6R8T0V1WY';
+const ROASTER = { roaster_id: ULID, name: 'Example Roastery', city: 'Example City', country_id: OTHER_ULID, country_code: 'de', coffeedb_url: 'https://coffeedb.pro/roasters/example' };
+
+test('audit/v1 is untouched', () => {
+  const bytes = readFileSync(join(CONTRACTS_DIR, 'audit', 'v1', 'audit.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), '19b004e4fcb56e56cd5ac442be8fea5ba35ebb332cb3061dd5828f7df671abb9');
+  assert.deepEqual(validateAudit(loadAudit(1), auditSchema), []);
+});
+
+test('audit/v2 is the bound version: v1 plus exactly the ids of M7-T4', () => {
+  assert.equal(AUDIT_VERSION, 2);
+  assert.equal(audit.version, 2);
+  const v1 = loadAudit(1);
+  assert.deepEqual(checkAuditSuccession(v1, audit), []);
+  const added = Object.fromEntries(
+    Object.keys(audit.lists)
+      .map((name) => [name, ids(audit.lists[name]).slice(v1.lists[name].length)])
+      .filter(([, list]) => list.length > 0),
+  );
+  assert.deepEqual(added, {
+    processes: ['coffeedb_import', 'brand_roaster_matching'],
+    subject_kinds: ['brand', 'roaster'],
+    decisions: ['suggest_roaster_link', 'link_roaster', 'unlink_roaster'],
+    reasons: ['exact_name_match', 'suffix_name_match'],
+  });
+});
+
+test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
+  const v1 = loadAudit(1);
+  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 2 does not start');
+  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 2');
+  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 2');
+  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 2');
+  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.version = 3; })), 'does not follow');
+});
+
+test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.deepEqual(validate('AdminRoaster', ROASTER), []);
+  assert.ok(validate('AdminRoaster', { ...ROASTER, country_id: 'de' }).length > 0);
+  assert.ok(validate('AdminRoaster', { ...ROASTER, slug: 'example' }).length > 0);
+  const { country_code: omitted, ...half } = ROASTER;
+  assert.ok(validate('AdminRoaster', half).length > 0);
+  const brand = { brand_id: ULID, brand: 'example brand', bean_count: 3, proposals: [] };
+  assert.deepEqual(validate('AdminBrand', brand), []);
+  assert.deepEqual(validate('AdminBrand', { ...brand, link: { roaster_id: ULID }, proposals: [{ proposal_id: ULID, roaster_id: ULID, reason_id: 'suffix_name_match', roaster: ROASTER }] }), []);
+  assert.ok(validate('AdminBrand', { ...brand, bean_count: -1 }).length > 0);
+  assert.ok(validate('AdminBrand', { ...brand, brand: 'x'.repeat(201) }).length > 0);
+  const record = { audit_id: ULID, at: '2026-12-04T10:00:00Z', actor: 'rule', process_id: 'brand_roaster_matching', subject_kind: 'brand', subject_id: ULID, mode: 'proposed', decision_id: 'suggest_roaster_link', reason_id: 'exact_name_match', version: 'brand_roaster.v1' };
+  assert.deepEqual(validate('AuditRecord', record), []);
+});
+
+test('the link write and its dry run take roaster_id or unlink, never both, and ids only', () => {
+  const validate = compileAdminSchemas(doc);
+  for (const [name, extra] of [['BrandRoasterLinkChange', {}], ['BrandRoasterLinkChangeConfirmed', { confirmation_id: ULID }]]) {
+    assert.deepEqual(validate(name, { roaster_id: ULID, ...extra }), [], name);
+    assert.deepEqual(validate(name, { unlink: true, ...extra }), [], name);
+    assert.ok(validate(name, { roaster_id: ULID, unlink: true, ...extra }).length > 0, name);
+    assert.ok(validate(name, { roaster_id: 'Example Roastery', ...extra }).length > 0, name);
+    assert.ok(validate(name, { roaster_id: ULID, brand: 'text', ...extra }).length > 0, name);
+    assert.deepEqual(schemas(doc)[name].not, { required: ['roaster_id', 'unlink'] }, name);
+  }
+  assert.ok(validate('BrandRoasterLinkChangeConfirmed', { roaster_id: ULID }).length > 0);
+  for (const route of ['/admin/brands/{brand_id}/roaster_link', '/admin/brands/{brand_id}/roaster_link/dry_run']) {
+    assert.deepEqual(doc.paths[route].post.parameters, [{ $ref: '#/components/parameters/BrandIdPath' }]);
+    assert.ok('404' in doc.paths[route].post.responses);
+  }
+});
+
+test('the roaster list filters by a server-generated country_id, never a code', () => {
+  const params = doc.paths['/admin/roasters'].get.parameters.map((p) => doc.components.parameters[p.$ref.split('/').pop()]);
+  assert.deepEqual(params.map((p) => p.name), ['country_id', 'cursor', 'limit']);
+  assert.deepEqual(params[0].schema, { $ref: '#/components/schemas/Id' });
+  const app = loadOpenApi();
+  assert.equal(schemas(doc).CountryCode.pattern, app.components.schemas.CountryCode.pattern);
+  // Every roaster link the admin API may return is also valid in the app's API.
+  const url = ROASTER.coffeedb_url;
+  for (const schema of [schemas(doc).CoffeeDbRoasterUrl, app.components.schemas.CoffeeDbUrl]) assert.match(url, new RegExp(schema.pattern, 'u'));
+  assert.ok(compileAdminSchemas(doc)('AdminRoaster', { ...ROASTER, coffeedb_url: 'https://coffeedb.pro/coffees/example' }).length > 0);
+});
+
+test('catalogue text: the three listed fields, read only, response only', () => {
+  assert.deepEqual(checkAdminCatalogueText(doc), []);
+  assert.equal(JSON.stringify(doc).split('"x-free-text-from"').length - 1, ADMIN_CATALOGUE_TEXT.length);
+  for (const field of ADMIN_CATALOGUE_TEXT) assert.equal(schemas(doc)[field.schema].properties[field.property].readOnly, true);
+});
+
+test('catalogue text fails: marker elsewhere, wrong source, in a request, on another route, writable, country_code in a request', () => {
+  const extra = broken((d) => { schemas(d).Placement.properties.title = { type: 'string', readOnly: true, maxLength: 50, 'x-free-text-from': 'coffeedb' }; });
+  assertProblem(checkAdminCatalogueText(extra), 'x-free-text-from is only allowed on');
+  assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).AdminBrand.properties.brand['x-free-text-from'] = 'coffeedb'; })), 'must carry x-free-text-from: open_food_facts');
+  const inRequest = broken((d) => { schemas(d).BrandRoasterLinkChange.properties.roaster = { $ref: '#/components/schemas/AdminRoaster' }; });
+  assertProblem(checkAdminCatalogueText(inRequest), 'it is allowed in responses only');
+  const elsewhere = broken((d) => { schemas(d).AuditRecord.properties.roaster = { $ref: '#/components/schemas/AdminRoaster' }; });
+  assertProblem(checkAdminCatalogueText(elsewhere), 'its responses reach AdminRoaster');
+  assertProblem(lintAdminSchemas(broken((d) => { delete schemas(d).AdminRoaster.properties.name.readOnly; })), 'readOnly: true');
+  const code = broken((d) => { schemas(d).BrandRoasterLinkChange.properties.country_code = { $ref: '#/components/schemas/CountryCode' }; });
+  assertProblem(checkAdminCatalogueText(code), 'requests carry only ids');
+  // A text-like name is still refused anywhere else.
+  assertProblem(checkAdminFreeText(broken((d) => { schemas(d).AdminBrand.properties.name = { type: 'boolean' }; })), 'property name is named like text');
+});
+
