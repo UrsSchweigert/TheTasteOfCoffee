@@ -14,3 +14,9 @@ The owner's own coffee database (ADR 0060) overlaps with the CoffeeDB plan (ADR 
 
 ## Consequences
 ADR 0053 is not withdrawn but nothing of it is built meanwhile. It records that roasters within 100 km are presented, which CoffeeDB was told: the owner should tell them this is postponed. CoffeeDB data is never copied into own entries.
+
+## Addendum, 2026-12-04 (owner, later the same day): CoffeeDB comes first, and its data wins
+
+- Order of precedence for a coffee's name, maker and properties: the person's own values on their phone (ADR 0052, 0058), then **CoffeeDB**, then the own database (ADR 0060), then Open Food Facts. An own entry cannot override a CoffeeDB value.
+- CoffeeDB is built **before** the own database, so the whole chain can be tested. This replaces the parking above for M7-T2 and T4 to T28 (the roaster on a coffee and the roaster-then-coffee pick flow). The rest of M7 stays parked (the lead's reading of the scope; the owner may widen it).
+- Unchanged: CoffeeDB data is not used in the product until the written reply is there (issue #242); the key, the deploy and the first import are the owner's steps.
