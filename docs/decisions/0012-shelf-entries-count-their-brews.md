@@ -3,6 +3,7 @@
 - Status: accepted (2026-11-25, after review)
 - Date: 2026-11-25
 - Decided by: agent (backend-engineer), task M1-T5
+- Changed by: [ADR 0064](0064-change-a-bags-coffee-with-brews.md) (2026-12-04, decided, not built): the bean lock (D14) goes and the brew item's `beanId` is no longer read; `brewCount` and the delete lock stay
 
 ## Context
 

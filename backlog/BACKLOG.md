@@ -2105,21 +2105,22 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T144): built. The strings and the website follow the three words (en and de); docs/04 has a section "Three words" and keeps "bean" for the data model, the API and the code. The row naming the coffee and the lock icon beside "Different Bean" are gone; "Wrong coffee?" is the last row of "Information", greyed out with brews, where a tap shows why. The catalogue name and maker already showed on the bag screen only with the person's own name or roaster (M2-T128), so nothing changed there. Open for the owner: "product" stays in the not-coffee notice (`lookup.not_coffee.message`, "coffee ... coffee" reads badly) and for the subscription product on the website; German keeps the verbs "brühen"/"zubereiten", "Zubereitungsart" and the date label "Zubereitet". Taps: "Wrong coffee?" needs a scroll and one tap; no other flow changed. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T149 Contract and decision: change a bag's product although it has brews
-- status: todo
+- status: done (2026-12-04: ADR 0064 and contract 0.18.0; reviewer approved; the full local check is in the pull request)
 - owner: contract-keeper
 - depends: none
 - implements: owner decision, 2026-12-04: allow the change with existing brews, even if that means recalculation. Replaces the product lock of D14 (ADR 0012); the delete lock stays.
 - acceptance:
   - A new ADR: the bag's brews and ratings move to the new product; community values are corrected by the next nightly rebuild. It decides how the server moves the brews' product id (a bag can have more brews than one DynamoDB transaction holds), what happens on a conflict with offline brews, and what happens to the bag's own name, maker, characteristics and photo. No new cloud resource.
   - `contracts/openapi.yaml` follows (the 409 for a product change goes); contract tests.
+- note (2026-12-04, contract-keeper, branch `task/m2-t149-change-coffee-contract`): written, waits for review. ADR 0064; `openapi.yaml` 0.18.0 (the 409 of `PUT /shelf/{shelf_entry_id}` is gone, no field changes); two contract tests; docs/04, 05, 07 (D14) say decided, not built. The server moves no brew: a brew's product is its shelf entry's, so the change is one write. For M2-T150: drop the `brewCount` condition and `ShelfEntryBeanLockedError`, give-to-get through the caller's shelf (ADR 0064 point 3), `backend/README.md`. For M2-T152: ADR 0064 points 11 and 16 to 18 (same bag on every path, M2-T110's add-and-remove goes; confirmation counts; pending product).
 
-### M2-T150 Backend: move a bag's brews when its product changes
+### M2-T150 Backend: a bag's coffee can change although it has brews
 - status: todo
 - owner: backend-engineer
 - depends: M2-T149
 - implements: the ADR of M2-T149.
 - acceptance:
-  - `PUT /shelf/{id}` accepts a new product with brews, as the ADR says; safe to repeat after a partial failure; the user id comes from the token; tests, including many brews, a concurrent brew write and the rebuild's result.
+  - `PUT /shelf/{id}` accepts a new product with brews, as ADR 0064 says: one write on the shelf entry, no brew is rewritten; give-to-get looks through the caller's shelf (point 3, both Queries paged to the end); repeating the request gives the same result; the user id comes from the token; tests, including many brews, a concurrent brew write and the rebuild's result.
 
 ### M2-T151 Dev: deploy the product change
 - status: todo
@@ -2137,6 +2138,7 @@ Planning notes (planned 2026-11-25):
 - acceptance:
   - "Wrong coffee?" works with brews. A confirmation says how many brews and ratings move to the new product.
   - The store, outbox and pull handle the move, also offline; personal statistics follow. Stands alone in its batch (store and sync).
+  - A second device with old data does not silently undo the change: before sending a shelf change that does not itself change the coffee, the app takes the server's `bean_id` (ADR 0064 point 9).
   - Strings en and de where text changes; tests; small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T153 iOS: after "Set as primary" the shelf goes to the first page
