@@ -60,6 +60,13 @@ const policyDoc = (stage = 'dev') => ({
       Resource: TABLE_ARN.replace('dev', stage),
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['BEAN#*', 'RANK#*'] } },
     },
+    {
+      Sid: 'WriteAudit',
+      Effect: 'Allow',
+      Action: 'dynamodb:PutItem',
+      Resource: TABLE_ARN.replace('dev', stage),
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*'] } },
+    },
   ],
 });
 const runLine = (over = {}) =>
@@ -225,6 +232,10 @@ const failures = [
   ['a table wildcard resource', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[2].Resource = `${TABLE_ARN}/index/*`; }, /FAIL {2}role .*not the scoped one/],
   ['no LeadingKeys condition', (f) => { delete f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[2].Condition; }, /FAIL {2}role .*not the scoped one/],
   ['a LeadingKeys condition that allows USER#', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[2].Condition['ForAllValues:StringLike']['dynamodb:LeadingKeys'].push('USER#*'); }, /FAIL {2}role .*not the scoped one/],
+  ['no audit statement', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement.pop(); }, /FAIL {2}role .*not the scoped one/],
+  ['an audit statement that may delete', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[3].Action = ['dynamodb:DeleteItem', 'dynamodb:PutItem']; }, /FAIL {2}role .*not the scoped one/],
+  ['an audit statement without a LeadingKeys condition', (f) => { delete f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[3].Condition; }, /FAIL {2}role .*not the scoped one/],
+  ['an audit condition that allows more', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement[3].Condition['ForAllValues:StringLike']['dynamodb:LeadingKeys'].push('AUDIT_SUBJECT#*'); }, /FAIL {2}role .*not the scoped one/],
   ['an extra statement', (f) => { f['iam get-role-policy cupmark-dev-nightly-aggregates'].Statement.push({ Sid: 'Extra', Effect: 'Allow', Action: 's3:GetObject', Resource: 'arn:aws:s3:::cupmark-dev-photos-1/x' }); }, /FAIL {2}role .*not the scoped one/],
   ['a managed policy on the role', (f) => { f['iam list-attached-role-policies cupmark-dev-nightly-aggregates'].AttachedPolicies = [{ PolicyName: 'AdministratorAccess' }]; }, /FAIL {2}role cupmark-dev-nightly-aggregates: expected exactly one inline policy/],
   ['a scheduler role that can invoke anything', (f) => { f['iam get-role-policy cupmark-dev-nightly-scheduler'].Statement[0].Resource = '*'; }, /FAIL {2}role cupmark-dev-nightly-scheduler: expected one statement/],

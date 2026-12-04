@@ -3302,7 +3302,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Stands alone (contract).
 
 ### M4-T35 Backend: audit log and visibility of automated steps
-- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
+- status: done (2026-12-04: audit writer, TTL and calls in place; the nightly role's `PutItem` on `AUDIT#*` is its own statement `WriteAudit`; backend and infra tests, synth and the nightly script tests pass; reviewer approved. Deferred by owner decision of 2026-12-04: the metric and alarm for a failed audit write come with the admin page (M4-T40); until then a failure is one fixed log line only (ADR 0048 addendum))
 - owner: backend-engineer
 - depends: M4-T34
 - implements: ADR 0048; owner request of 2026-11-30 ("every automated step visible")
@@ -3357,6 +3357,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T36, M4-T37, M4-T39
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
+  - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
   - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, aggregates and moderation, nightly health, the audit log; every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.

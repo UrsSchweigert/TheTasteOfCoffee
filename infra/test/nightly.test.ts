@@ -99,7 +99,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   it('has a role with exactly the log and table statements, on the table ARN only, and the boundary', () => {
     const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
     const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
-    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates']);
+    expect(statements.map((s) => s.Sid)).toEqual(['Logs', 'ScanTable', 'WriteAggregates', 'WriteAudit']);
     // Scan carries no key, so it has no key condition; exactly the table ARN (no index, no stream).
     expect(statements[1]).toEqual({ Sid: 'ScanTable', Effect: 'Allow', Action: 'dynamodb:Scan', Resource: { 'Fn::GetAtt': [tableId, 'Arn'] } });
     // Writes: only BEAN# and RANK# partitions (DeleteItem and PutItem stay: batch sub-requests are authorised against them).
@@ -110,6 +110,16 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
       Resource: { 'Fn::GetAtt': [tableId, 'Arn'] },
       Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['BEAN#*', 'RANK#*'] } },
     });
+    // The run's audit record (M4-T35): a put into AUDIT#<month>, no delete, no batch write.
+    expect(statements[3]).toEqual({
+      Sid: 'WriteAudit',
+      Effect: 'Allow',
+      Action: 'dynamodb:PutItem',
+      Resource: { 'Fn::GetAtt': [tableId, 'Arn'] },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['AUDIT#*'] } },
+    });
+    // No other audit partition: the job writes no per-account copy and no once-a-day marker.
+    expect(JSON.stringify(statements)).not.toMatch(/AUDIT_|USER#|DELETED#|BARCODE#/);
     expect(JSON.stringify(role?.Properties.Policies)).not.toMatch(/"\*"|index|stream/);
     expect(role?.Properties.ManagedPolicyArns).toBeUndefined();
     // The boundary comes from the stage (Aspect on every role), as for the other roles.

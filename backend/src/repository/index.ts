@@ -29,5 +29,7 @@ export type { WriteReport } from './aggregate-write.ts';
 export { SCAN_PAGE_SIZE } from './scan.ts';
 export type { RebuildScan } from './scan.ts';
 export type { ExistingAggregates } from './existing-aggregates.ts';
+export { AUDIT_ONCE_TTL_SECONDS, AUDIT_RETENTION_MONTHS, AUDIT_WRITE_TIMEOUT_MS, AuditRepository } from './audit-repository.ts';
+export type { AuditRepositoryOptions } from './audit-repository.ts';
 export { NOTIFICATION_MARKER_TTL_SECONDS, SubscriptionRepository } from './subscription-repository.ts';
 export type { ClaimOutcome, NotificationOutcome, SubscriptionRepositoryOptions, SubscriptionWrite } from './subscription-repository.ts';

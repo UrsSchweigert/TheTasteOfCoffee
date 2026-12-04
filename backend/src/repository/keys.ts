@@ -58,6 +58,9 @@ export const PREFIX = {
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',
   appleNotification: 'APPLE_NOTIF#',
+  audit: 'AUDIT#',
+  auditSubject: 'AUDIT_SUBJECT#',
+  auditOnce: 'AUDIT_ONCE#',
 } as const;
 
 export const SORT_KEY = {
@@ -303,6 +306,42 @@ export function appleNotificationKey(uuid: string): Key {
 export function storedUserKeys(sub: string): { readonly pk: string; readonly tombstone: Key } {
   if (!isCognitoSub(sub)) throw new InvalidKeyError('a stored user id is invalid');
   return { pk: `${PREFIX.user}${sub}`, tombstone: { pk: `${PREFIX.deletedAccount}${sub}`, sk: SORT_KEY.tombstone } };
+}
+
+// ---- audit records (M4-T35; ADR 0048 points 4 and 5) ----
+// None of these is in a user partition: account deletion keeps the records (ADR
+// 0048 point 5); they leave by the table's TTL. Only AuditRepository writes them.
+
+/** `AUDIT#<YYYY-MM>` / `<auditId>`: one record of the log, a partition per UTC month; ULIDs sort by time. */
+export function auditLogKey(at: Date, auditId: string): Key {
+  return { pk: `${PREFIX.audit}${utcOf(at, 'audit time').slice(0, 7)}`, sk: id(auditId, 'audit id') };
+}
+
+/** `AUDIT_SUBJECT#<sub>` / `<auditId>`: the copy of a record about one account, for the per-account view (M4-T36). */
+export function auditAccountKey(sub: string, auditId: string): Key {
+  return { pk: `${PREFIX.auditSubject}${accountPart(sub)}`, sk: id(auditId, 'audit id') };
+}
+
+const AUDIT_WORD = /^[a-z][a-z0-9_]{1,39}$/;
+
+/**
+ * `AUDIT_ONCE#<YYYY-MM-DD>` / `<process>#<decision>#<reason>#<sub or none>`: the marker of a
+ * record that is written at most once per UTC day; TTL `expires_at`.
+ */
+export function auditOnceKey(at: Date, process: string, decision: string, reason: string, sub: string | undefined): Key {
+  const words = [process, decision, reason].map((word) => {
+    if (!AUDIT_WORD.test(word)) throw new InvalidKeyError('invalid audit id part');
+    return word;
+  });
+  return {
+    pk: `${PREFIX.auditOnce}${utcOf(at, 'audit time').slice(0, 10)}`,
+    sk: [...words, sub === undefined ? 'none' : accountPart(sub)].join('#'),
+  };
+}
+
+function accountPart(sub: string): string {
+  if (!isCognitoSub(sub)) throw new InvalidKeyError('invalid account id');
+  return sub;
 }
 
 // ---- account deletion (M1-T6; ADR 0017, Addendum) ----

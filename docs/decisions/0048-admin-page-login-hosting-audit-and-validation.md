@@ -162,3 +162,7 @@ All views are read first; writes only where named in point 6. Every automated de
 - The page's address is the CloudFront default domain, unknown until the first deploy; the operator pool's callback and sign-out URLs and the API's CORS origin depend on it (T38 and T39 order).
 - Risks accepted: a single operator and a lost TOTP device is a human recovery; the page is a single point of operator access protected by one pool and MFA only (no WAF, by the rules); CloudFront default-domain addresses are not secret, the login is the protection.
 - Revisit: the model step with its own ADR and cost approval; a second operator (a pool change and a new guard); audit retention; counter retention; a per-user lookup aid in the app (proposed addition); alarms on admin routes if abuse is seen.
+
+## Addendum 2026-12-04: alarm for a failed audit write deferred
+
+Owner decision: until the admin page exists, a failed audit write is one fixed log line (`{"operation":"audit","status":"FAILED","process_id":...,"error":...}`) with no metric and no alarm. This replaces, for now, the sentence of the decision above that such a failure raises a metric on the alerts topic. The metric and alarm are an acceptance criterion of M4-T40.

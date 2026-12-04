@@ -17,7 +17,8 @@
 #     export schedule cupmark-<stage>-weekly-export.
 #  3. Role policies read with iam get-role-policy and compared with the expected
 #     statements: the function role (Logs, ScanTable with dynamodb:Scan only, WriteAggregates
-#     with the three write actions under a LeadingKeys condition of BEAN#* and RANK#*), no
+#     with the three write actions under a LeadingKeys condition of BEAN#* and RANK#*,
+#     WriteAudit with dynamodb:PutItem only under a LeadingKeys condition of AUDIT#*), no
 #     dynamodb:* and no wildcard resource except the log streams; the scheduler role may
 #     only invoke this one function. simulate-principal-policy is not used.
 #  4. Only when the stage's failureAlarms.enabled (infra/src/config.ts) is true: the errors
@@ -213,7 +214,7 @@ if [[ -n "$ROLE_NAME" && "$ROLE_NAME" != "$FN" ]]; then
   fail "function role: expected the role $FN, the function uses another role; its policy is not read"
 elif [[ -n "$ROLE_NAME" ]] && role_policies "$FN"; then
   if jq -e --arg table "arn:aws:dynamodb:$REGION:" --arg tablename ":table/$TABLE" --arg logs ":log-group:/aws/lambda/$FN:*" "$NORMALISE"' as $s
-    | ($s | map(.sid) | sort) == ["Logs", "ScanTable", "WriteAggregates"]
+    | ($s | map(.sid) | sort) == ["Logs", "ScanTable", "WriteAggregates", "WriteAudit"]
     and ($s | all(.effect == "Allow"))
     and ($s | all(.actions | all(. != "*" and (endswith(":*") | not) and (test("\\*") | not))))
     and ($s | map(select(.sid != "Logs")) | all(.resources | length == 1 and (.[0] | startswith($table) and endswith($tablename))))
@@ -222,10 +223,13 @@ elif [[ -n "$ROLE_NAME" ]] && role_policies "$FN"; then
     and ($s | map(select(.sid == "ScanTable")) | all(.actions == ["dynamodb:Scan"] and .condition == null))
     and ($s | map(select(.sid == "WriteAggregates")) | all(.actions == ["dynamodb:BatchWriteItem", "dynamodb:DeleteItem", "dynamodb:PutItem"]
       and (.condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] | [.] | flatten | sort) == ["BEAN#*", "RANK#*"]
+      and (.condition | keys) == ["ForAllValues:StringLike"]))
+    and ($s | map(select(.sid == "WriteAudit")) | all(.actions == ["dynamodb:PutItem"]
+      and (.condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] | [.] | flatten) == ["AUDIT#*"]
       and (.condition | keys) == ["ForAllValues:StringLike"]))' "$tmp/policy.json" >/dev/null; then
-    pass "role $ROLE_NAME: Logs, Scan of the table, writes on BEAN#* and RANK#* only (LeadingKeys), no dynamodb:*, no wildcard resource"
+    pass "role $ROLE_NAME: Logs, Scan of the table, writes on BEAN#* and RANK#*, puts on AUDIT#* only (LeadingKeys), no dynamodb:*, no wildcard resource"
   else
-    fail "role $ROLE_NAME: the policy is not the scoped one (expected statements Logs, ScanTable, WriteAggregates with a LeadingKeys condition on the writes, no wildcard action or resource)"
+    fail "role $ROLE_NAME: the policy is not the scoped one (expected statements Logs, ScanTable, WriteAggregates, WriteAudit with a LeadingKeys condition on the writes, no wildcard action or resource)"
     jq -r "$NORMALISE"' | .[] | "      \(.sid): \(.actions | join(",")) on \(.resources | length) resource(s), condition \(if .condition == null then "none" else (.condition | keys | join(",")) end)"' "$tmp/policy.json" >&2 || true
   fi
 elif [[ "$FUNCTION_OK" -eq 1 && -z "$ROLE_NAME" ]]; then

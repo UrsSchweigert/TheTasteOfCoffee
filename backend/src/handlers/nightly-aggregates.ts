@@ -15,13 +15,20 @@
 //
 // One log line per run, fixed keys, numbers and fixed words only: no user id,
 // bean id, error message or other text. No custom metrics (they bill per metric).
+//
+// After the log line, a run that is not a dry run writes one audit record
+// (M4-T35, ADR 0048 point 3): the outcome, and for a success the plausibility
+// counts per reason id and a few totals. Numbers only. A failed audit write
+// neither fails the run nor changes what it wrote.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { utcDay } from '../aggregation/age.ts';
 import { rebuild as rebuildAggregates } from '../aggregation/rebuild/rebuild.ts';
 import type { AggregateItem, RankingItem, RebuildInput, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
+import { NIGHTLY_RULE_VERSION, createAudit } from '../audit/writer.ts';
+import type { Audit } from '../audit/writer.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
-import { AggregateRepository } from '../repository/index.ts';
+import { AggregateRepository, AuditRepository } from '../repository/index.ts';
 import type { ExistingAggregates, RebuildScan, WriteReport } from '../repository/index.ts';
 
 /**
@@ -58,6 +65,8 @@ export interface NightlyDependencies {
   readonly log: (line: string) => void;
   /** The rebuild core; replaceable for tests. */
   readonly rebuild?: (input: RebuildInput) => RebuildResult;
+  /** The audit writer (M4-T35). Absent: no record. It never throws. */
+  readonly audit?: Audit;
 }
 
 /** The part of the Lambda context the job uses. */
@@ -108,12 +117,13 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
       const report = dryRun ? undefined : await deps.store.replaceAggregates(result, scan.existing, utcDay(runTimeMs));
 
       const reasons = Object.fromEntries(REASON_IDS.map((id) => [id, result.counts.reasons[id]]));
+      const timed = timing();
       deps.log(
         JSON.stringify({
           operation: 'nightly-aggregates',
           status: 'OK',
           dry_run: dryRun,
-          ...timing(),
+          ...timed,
           items_scanned: scan.itemsScanned,
           users_seen: result.counts.users_seen,
           brews_seen: result.counts.brews_seen,
@@ -128,7 +138,27 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           items_deleted: report?.deleted ?? 0,
         }),
       );
+      if (!dryRun) {
+        await deps.audit?.({
+          actor: 'job',
+          process: 'nightly_rebuild',
+          decision: 'rebuild_completed',
+          reason: 'none',
+          version: NIGHTLY_RULE_VERSION,
+          counts: {
+            ...result.counts.reasons,
+            brews_seen: result.counts.brews_seen,
+            brews_counted: result.counts.brews_counted,
+            beans_seen: scan.beans.length,
+            beans_with_aggregates: result.counts.beans_with_aggregates,
+            beans_ranked: result.counts.beans_ranked,
+            duration_s: Math.round(timed.duration_ms / 1000),
+          },
+          at: new Date(runTimeMs),
+        });
+      }
     } catch (error) {
+      const timed = timing();
       deps.log(
         JSON.stringify({
           operation: 'nightly-aggregates',
@@ -136,9 +166,20 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
           dry_run: dryRun,
           stage,
           error: errorName(error),
-          ...timing(),
+          ...timed,
         }),
       );
+      if (!dryRun) {
+        await deps.audit?.({
+          actor: 'job',
+          process: 'nightly_rebuild',
+          decision: 'rebuild_failed',
+          reason: 'run_error',
+          version: NIGHTLY_RULE_VERSION,
+          counts: { duration_s: Math.round(timed.duration_ms / 1000) },
+          at: new Date(runTimeMs),
+        });
+      }
       // The Lambda runtime also logs the error's own message and stack. So error
       // messages in the repository and arithmetic code must stay fixed text
       // without values (see src/repository/errors.ts).
@@ -159,6 +200,12 @@ export async function handler(event: unknown, context: NightlyContext): Promise<
     const client = DynamoDBDocumentClient.from(newDynamoClient());
     configured = createNightlyHandler({
       store: new AggregateRepository({ client, tableName }),
+      audit: createAudit({
+        store: new AuditRepository({ client, tableName }),
+        log: (line) => {
+          console.log(line);
+        },
+      }),
       now: () => Date.now(),
       log: (line) => {
         console.log(line);
