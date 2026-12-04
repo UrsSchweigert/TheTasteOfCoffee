@@ -2172,6 +2172,16 @@ Planning notes (planned 2026-11-25):
   - Contrast, VoiceOver and scrolling speed hold. Whether a changed Open Food Facts picture is covered by its licence (CC BY-SA) and the Sources page is added to the lawyer item (#37).
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 
+### M2-T157 iOS: "Details" instead of "Mehr" in the bag's menu (German)
+- status: todo
+- owner: ios-engineer
+- depends: M2-T153
+- implements: the owner's device check, 2026-12-04 (issue #310).
+- acceptance:
+  - In German, the entry of the bag tile's menu that opens the bag screen (`home.bag_tile.more`, the menu that also has "Set as primary") reads "Details". English stays as it is.
+  - Tests that read the label are updated; the accessibility label and hint still say what the entry does.
+  - Mac: the local check and the `ios` job; the owner checks it on the phone.
+
 ---
 
 ## M3 Aggregation
