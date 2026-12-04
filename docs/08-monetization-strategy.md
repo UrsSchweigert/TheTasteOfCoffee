@@ -1,5 +1,77 @@
 # Monetization strategy
 
+## Current strategy (updated 2026-12-04)
+
+This section is the current plan. The rest of the document is the research of 2026-11-27 and 2026-11-29; **where it differs from this section, this section applies.** Marks: **decided** (owner or an ADR), **proposed** (not decided), **guess** (a number nobody has tested). Legal points are not legal advice.
+
+### Income sources
+
+| Source | Who pays | State |
+| --- | --- | --- |
+| Subscription | Users | Decided; being built (M4) |
+| Retailer listing | A chain or merchant | Direction decided (ADR 0059); not built |
+| Retailer offers (ads) | A chain or merchant | Direction decided (ADR 0059); not built |
+| Local roaster shelf, affiliate links | Roasters, shops | Wanted (ADR 0039 era, section 3); not built |
+| Roaster insight report | Roasters | Proposed, later (section 3) |
+
+Not pursued: ad networks, paid ranking positions, selling individual ratings or the data set.
+
+### Subscription (decided: ADR 0039, 0044, 0046)
+
+- 19.99 EUR a year or 2.99 EUR a month, through Apple In-App Purchase.
+- Every new account has the paid features for 30 days without a card, then stays free or subscribes.
+- Paid: community averages and markers, method breakdown, top recipes, rankings, adding private notes. Free: all personal logging, statistics, export, and the community overall for a coffee the user rated (5-rater rule).
+- This replaces the 29.99 / 3.99 recommendation and the "no free trial" advice below.
+
+### Retailers
+
+**Decided (ADR 0059):** chains pay to have their range described and to advertise; ads appear only for users who switched that chain on; averages may be passed to a chain; first chains in mind are Edeka, Lidl and Rossmann in Odelzhausen.
+
+**The offer to a chain (proposed):** "Your customers face dozens of coffees and cannot tell them apart. We make your shelf readable: every coffee scans to a full page with photo, roast, taste notes and a brew recipe. Your offers appear in a labelled place for customers who asked for them. You get a quarterly report in averages only. No customer data, no IT integration."
+
+| | Listing | Offers |
+| --- | --- | --- |
+| Seen by | Everyone who scans the chain's bag | Only users who switched the chain on |
+| Content | Photo, origin, roast, taste notes, recipes, labelled "Angaben des Händlers" | Bean, price, validity, region, labelled "Anzeige" |
+| Rules | Facts only, same template for everyone; no prices, no superlatives, no effect on scores or order | Off by default, one tap off; never inside a ranking |
+
+- The choice of chains stays on the phone: the app loads the region's offers and filters them itself. The chain gets anonymous daily counts (ADR 0043).
+- Reasons to opt in (proposed): a coffee on the user's shelf, or one they rated highly, is on offer. No reward for opting in or for rating a chain's coffees.
+- No subscriber-only discounts at first: they would need the chain's till system and raise App Review and price-law questions.
+- Texts: taste notes, origin, process, roast and recipes are vocabulary ids (German and English for free). At most one short description per coffee, entered by the operator, which needs its own ADR (invariant 1).
+- Reports (proposed): at least 20 raters, quarterly, rounded, no per-store or per-day cuts, never combined with opt-in data.
+
+**Pilot (proposed, all numbers guesses):** 3 months, one merchant, 30 to 80 coffees, free, ends by itself, either side leaves with 14 days' notice; their content is removed, ratings stay. Afterwards 100 to 300 EUR a month per merchant or region for the listing; offers included or 0.10 to 0.50 EUR per opted-in user a month. No meaningful ad income before a few thousand active users in one region.
+
+**First contact:**
+1. Describe 30 to 50 of one chain's coffees from bags bought and photographed, as the demo.
+2. Start with the Edeka in Odelzhausen: many Edeka stores are run by independent merchants who can decide themselves (assumption, to check). Lidl and Rossmann are run centrally, so a branch probably cannot agree (assumption); approach them with results.
+3. Visit, scan a coffee from their shelf in front of them, leave one page.
+4. Ask local roasters for introductions; write to coffee buyers of regional or organic chains with a 60-second video.
+
+**What would be built, after a yes:**
+- Now, small: consent text naming retailers as receivers of averages; a change to the "shown to everyone" placement rule below.
+- Listing (medium): the own coffee database (`docs/design/own-coffee-database-proposal.md`), retailer ids in a new vocabulary version, "available at", a recipe per coffee (ADR 0034 recipes carry no bean: needs an ADR), the bag screen section.
+- Offers (medium): an offers route without free text, the chain pick list in Settings (stored on the phone), the labelled shelf, expiry, counters.
+- Later (small): an operator export of averages per chain.
+- Not to build: retailer portal, till or loyalty integration, coupons, push notifications, location targeting.
+- Added cloud cost: estimated cents a month; no fixed fee (invariant 5).
+
+### Risks and open points
+
+- **Reach:** the app is not released; a chain buys little today. Cheaper first test: describe the 50 most common supermarket coffees and see whether testers scan and rate them.
+- **Trust:** a paying retailer beside independent ratings is the main danger. Ratings cannot be bought, hidden or reordered; say so publicly.
+- **Law (for a lawyer):** labelling of paid listings and ads, price statements (PAngV section 11, UWG), consent for averages (GDPR), Open Food Facts share-alike (D5), rights to pack photos, business registration and tax.
+- **Promises to change before shipping:** the companion page says "no ads"; privacy text and App Privacy answers.
+- **Scope:** docs/03 has no business tier in version 1; this work is after version 1 unless the owner changes that.
+- **Effort:** weekly offers are manual work for one person.
+- **Open:** does the opt-in rule also cover roaster placements and affiliate links? Is paid product information an "Anzeige"? Is the goal first revenue or first reach with the pilot merchant?
+- Alternatives kept in mind: sell to coffee brands and own-label roasters; or an independent "which supermarket coffee is good" guide.
+
+---
+
+# Research of 2026-11-27 and 2026-11-29
+
 Status: adopted by the owner on 2026-11-27 as the plan to follow from M4 ("we will follow this plan"). It is a plan, not a set of final decisions: each price, tier and revenue line still gets its own ADR when M4 reaches it, and every [R], [E] and [A] claim must be checked first. The paragraph below describes how the document was written. Nothing here changes code, contracts, infrastructure or other documents. It changes no code, contract, infrastructure or other document. Where it disagrees with docs/03 (price points, what is in scope), it says so and leaves the decision to the owner.
 
 ## How to read the claims
