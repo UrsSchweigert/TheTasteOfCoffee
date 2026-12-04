@@ -99,15 +99,18 @@ final class BagCharacteristicsUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
-        // Brews lock the bean change and the removal only (why: `BagScreenUITests`, M2-T147).
-        XCTAssertTrue(UITestKit.isOff(element("shelf-entry-change-bean", in: app)), "the bean change is locked")
+        // Brews lock the coffee change and the removal only (why: `BagScreenUITests`, M2-T147). "Wrong coffee?" is the
+        // last row of "Information" (M2-T148), so the list builds it only once it is near.
+        let change = element("shelf-entry-change-bean", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Wrong coffee? is in reach")
+        XCTAssertTrue(UITestKit.isOff(change), "the coffee change is locked")
 
         // The characteristics are open (M2-T118); the roast swatches show the bean's level.
         XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")
         let row = element("roast-swatch-row", in: app)
         let picker = element("shelf-entry-change-bean", in: app)
         if row.exists, picker.exists {
-            XCTAssertGreaterThan(row.frame.minY, picker.frame.maxY, "the characteristics come below the bean picker")
+            XCTAssertGreaterThan(row.frame.minY, picker.frame.maxY, "the characteristics come below Information")
         }
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app), "the roast swatch row is on the bag screen")
         XCTAssertEqual(row.label, "Roast Level")
@@ -136,7 +139,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         // "Use the bean's value": the bean's level is back, on the swatches and on the card.
         let useBean = app.buttons["shelf-entry-attribute-use-bean-roast-level"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(useBean, in: app) || scrollUp(to: useBean, in: app), "Use the bean's value is on the screen")
-        XCTAssertEqual(useBean.label, "Use the bean's roast level")
+        XCTAssertEqual(useBean.label, "Use the coffee's roast level")
         useBean.tap()
         XCTAssertTrue(waitForValue(row, beanLevel), "the swatches show the bean's level again")
         XCTAssertFalse(element("shelf-entry-attribute-own-roast-level", in: app).exists, "no own value any more")

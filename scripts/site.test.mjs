@@ -97,20 +97,20 @@ test('site: the facts of the policy match the decisions it states', () => {
 
 test('site: the privacy text says brew photos stay on the device and are never uploaded, in both languages (M2-T42b)', () => {
   assert.match(pages.en, /Brew photos stay on the device and are never uploaded\./);
-  assert.match(pages.de, /Fotos von Zubereitungen bleiben auf dem Gerät und werden nie hochgeladen\./);
+  assert.match(pages.de, /Fotos von Brews bleiben auf dem Gerät und werden nie hochgeladen\./);
   // M2-T45: the backup setting is Apple's service, off by default, and the pages say so alike.
   assert.match(pages.en, /If you turn on "Include brew photos in the device backup" in Settings, Apple includes them in the backup of that phone \(iCloud or a computer\); that backup \(in iCloud, or made by Apple's software on a computer\) is Apple's service under Apple's terms, and Cupmark does not receive the photos\. The setting is off by default\./);
-  assert.match(pages.de, /Wenn Sie in den Einstellungen „Fotos von Zubereitungen in die Gerätesicherung einbeziehen“ einschalten, nimmt Apple sie in die Sicherung dieses iPhones auf \(iCloud oder ein Computer\); diese Sicherung \(in iCloud oder mit der Software von Apple auf einem Computer erstellt\) ist ein Dienst von Apple unter den Bedingungen von Apple, und Cupmark erhält die Fotos nicht\. Die Einstellung ist standardmäßig aus\./);
+  assert.match(pages.de, /Wenn Sie in den Einstellungen „Fotos von Brews in die Gerätesicherung einbeziehen“ einschalten, nimmt Apple sie in die Sicherung dieses iPhones auf \(iCloud oder ein Computer\); diese Sicherung \(in iCloud oder mit der Software von Apple auf einem Computer erstellt\) ist ein Dienst von Apple unter den Bedingungen von Apple, und Cupmark erhält die Fotos nicht\. Die Einstellung ist standardmäßig aus\./);
   // The camera section also says the camera photographs a brew, as the permission prompt does.
   assert.match(pages.en, /to photograph a label or a brew/);
-  assert.match(pages.de, /um ein Etikett oder eine Zubereitung zu fotografieren/);
+  assert.match(pages.de, /um ein Etikett oder einen Brew zu fotografieren/);
 });
 
 test('site: the privacy text follows the nightly rebuild of community averages (M2-T53, ADR 0035)', () => {
   assert.match(pages.en, /all your rated brews count towards averages, including those made before you said yes/);
   assert.match(pages.en, /removed from the community numbers at the next successful nightly update/);
   assert.match(pages.en, /usually up to a day old; if the nightly update fails for more than three days, no averages are shown/);
-  assert.match(pages.de, /zählen alle Ihre bewerteten Zubereitungen mit, auch frühere/);
+  assert.match(pages.de, /zählen alle Ihre bewerteten Brews mit, auch frühere/);
   assert.match(pages.de, /bei der nächsten erfolgreichen nächtlichen Neuberechnung aus den Durchschnittswerten entfernt/);
   assert.match(pages.de, /in der Regel bis zu einen Tag alt; schlägt die Neuberechnung länger als drei Tage fehl, werden keine Durchschnittswerte gezeigt/);
   assert.doesNotMatch(pages.en, /subtracted from the averages|said yes when you wrote them/);

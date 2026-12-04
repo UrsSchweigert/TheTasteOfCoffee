@@ -98,13 +98,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten, die Etikettenfotos nicht bestätigter Bohnen und deine Anmeldung werden gelöscht. Deine Bewertungen verschwinden bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten der Community. Das lässt sich nicht rückgängig machen."
+            "value" : "Deine Daten, die Etikettenfotos nicht bestätigter Kaffees und deine Anmeldung werden gelöscht. Deine Bewertungen verschwinden bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten der Community. Das lässt sich nicht rückgängig machen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your data, the label photos of unverified beans and your sign-in are deleted. Your ratings leave the community figures at the next successful nightly update. This cannot be undone."
+            "value" : "Your data, the label photos of unverified coffees and your sign-in are deleted. Your ratings leave the community figures at the next successful nightly update. This cannot be undone."
           }
         }
       }
@@ -332,13 +332,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Löscht deine Daten, die Etikettenfotos nicht bestätigter Bohnen und deine Anmeldung, auf dem Server und auf diesem iPhone. Deine Bewertungen verschwinden bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten der Community."
+            "value" : "Löscht deine Daten, die Etikettenfotos nicht bestätigter Kaffees und deine Anmeldung, auf dem Server und auf diesem iPhone. Deine Bewertungen verschwinden bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten der Community."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deletes your data, the label photos of unverified beans and your sign-in, on the server and on this iPhone. Your ratings leave the community figures at the next successful nightly update."
+            "value" : "Deletes your data, the label photos of unverified coffees and your sign-in, on the server and on this iPhone. Your ratings leave the community figures at the next successful nightly update."
           }
         }
       }
@@ -476,7 +476,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Daten: Regal, Zubereitungen, Bewertungen, Rezepte, Statistik und Einstellungen, auf dem Server und auf diesem iPhone, auch noch nicht gesendete Änderungen."
+            "value" : "Deine Daten: Regal, Brews, Bewertungen, Rezepte, Statistik und Einstellungen, auf dem Server und auf diesem iPhone, auch noch nicht gesendete Änderungen."
           }
         },
         "en" : {
@@ -530,13 +530,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Etikettenfotos, die du von nicht bestätigten Bohnen gemacht hast. Fotos bestätigter Bohnen bleiben im Katalog, ganz ohne Bezug zu dir."
+            "value" : "Die Etikettenfotos, die du von nicht bestätigten Kaffees gemacht hast. Fotos bestätigter Kaffees bleiben im Katalog, ganz ohne Bezug zu dir."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The label photos you took of beans that are not verified. Photos of verified beans stay in the catalogue without any link to you."
+            "value" : "The label photos you took of coffees that are not verified. Photos of verified coffees stay in the catalogue without any link to you."
           }
         }
       }
@@ -1178,13 +1178,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Cupmark-Team hat diese Bohne geprüft."
+            "value" : "Das Cupmark-Team hat diesen Kaffee geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Cupmark team has checked this bean."
+            "value" : "The Cupmark team has checked this coffee."
           }
         }
       }
@@ -1232,13 +1232,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Bohne konnte gerade nicht gespeichert werden. Deine Angaben bleiben erhalten. Versuche es gleich noch einmal."
+            "value" : "Der Kaffee konnte gerade nicht gespeichert werden. Deine Angaben bleiben erhalten. Versuche es gleich noch einmal."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The bean could not be saved right now. Your picks are kept. Try again in a moment."
+            "value" : "The coffee could not be saved right now. Your picks are kept. Try again in a moment."
           }
         }
       }
@@ -1430,13 +1430,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne speichern"
+            "value" : "Kaffee speichern"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save Bean"
+            "value" : "Save Coffee"
           }
         }
       }
@@ -1448,13 +1448,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Bohne kommt in den Katalog, sobald du online bist. Du kannst die Packung schon jetzt ins Regal legen und Brühungen erfassen."
+            "value" : "Der Kaffee kommt in den Katalog, sobald du online bist. Du kannst die Packung schon jetzt ins Regal legen und Brews erfassen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The bean is added to the catalogue once you are online. You can put the bag on your shelf and log brews now."
+            "value" : "The coffee is added to the catalogue once you are online. You can put the bag on your shelf and log brews now."
           }
         }
       }
@@ -1484,13 +1484,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne beschreiben"
+            "value" : "Kaffee beschreiben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe the Bean"
+            "value" : "Describe the Coffee"
           }
         }
       }
@@ -1880,7 +1880,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippen öffnet eine neue Zubereitung dieser Packung mit diesen Werten und Timer. Wische über ein Rezept, um es zu entfernen."
+            "value" : "Tippen öffnet einen neuen Brew dieser Packung mit diesen Werten und Timer. Wische über ein Rezept, um es zu entfernen."
           }
         },
         "en" : {
@@ -1916,7 +1916,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet eine neue Zubereitung dieser Packung mit diesen Werten."
+            "value" : "Öffnet einen neuen Brew dieser Packung mit diesen Werten."
           }
         },
         "en" : {
@@ -1934,7 +1934,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzte Zubereitung wiederholen"
+            "value" : "Letzten Brew wiederholen"
           }
         },
         "en" : {
@@ -1988,7 +1988,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung erfassen"
+            "value" : "Brew erfassen"
           }
         },
         "en" : {
@@ -2006,7 +2006,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Rezept oder diese Zubereitung ist nicht mehr auf diesem iPhone. Stelle die Werte für diese Zubereitung ein."
+            "value" : "Dieses Rezept oder dieser Brew ist nicht mehr auf diesem iPhone. Stelle die Werte für diesen Brew ein."
           }
         },
         "en" : {
@@ -2024,7 +2024,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werte deiner letzten Zubereitung"
+            "value" : "Werte deines letzten Brews"
           }
         },
         "en" : {
@@ -2276,7 +2276,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Startet die Zeitmessung der Zubereitung."
+            "value" : "Startet die Zeitmessung des Brews."
           }
         },
         "en" : {
@@ -2330,7 +2330,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Zubereitung"
+            "value" : "Neuer Brew"
           }
         },
         "en" : {
@@ -2492,7 +2492,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Zubereitung aus dieser Packung."
+            "value" : "Noch kein Brew aus dieser Packung."
           }
         },
         "en" : {
@@ -2510,7 +2510,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung löschen"
+            "value" : "Brew löschen"
           }
         },
         "en" : {
@@ -2528,7 +2528,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung löschen"
+            "value" : "Brew löschen"
           }
         },
         "en" : {
@@ -2546,7 +2546,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung löschen?"
+            "value" : "Diesen Brew löschen?"
           }
         },
         "en" : {
@@ -2564,7 +2564,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zubereitung, ihre Bewertung und ihre Fotos werden von diesem iPhone entfernt und können nicht wiederhergestellt werden."
+            "value" : "Der Brew, seine Bewertung und seine Fotos werden von diesem iPhone entfernt und können nicht wiederhergestellt werden."
           }
         },
         "en" : {
@@ -2582,7 +2582,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zubereitung konnte auf diesem iPhone nicht entfernt werden. Bitte versuche es noch einmal."
+            "value" : "Der Brew konnte auf diesem iPhone nicht entfernt werden. Bitte versuche es noch einmal."
           }
         },
         "en" : {
@@ -2654,7 +2654,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung konnte nicht als Rezept gespeichert werden."
+            "value" : "Dieser Brew konnte nicht als Rezept gespeichert werden."
           }
         },
         "en" : {
@@ -2690,7 +2690,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitungen"
+            "value" : "Brews"
           }
         },
         "en" : {
@@ -2852,7 +2852,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung ist nicht mehr auf diesem iPhone, das Foto wurde nicht hinzugefügt."
+            "value" : "Dieser Brew ist nicht mehr auf diesem iPhone, das Foto wurde nicht hinzugefügt."
           }
         },
         "en" : {
@@ -2870,7 +2870,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung hat schon die höchste Zahl an Fotos. Lösche zuerst eins."
+            "value" : "Dieser Brew hat schon die höchste Zahl an Fotos. Lösche zuerst eins."
           }
         },
         "en" : {
@@ -3014,7 +3014,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung hat %@ Fotos, mehr geht nicht. Lösche eins, um ein weiteres hinzuzufügen."
+            "value" : "Dieser Brew hat %@ Fotos, mehr geht nicht. Lösche eins, um ein weiteres hinzuzufügen."
           }
         },
         "en" : {
@@ -3032,7 +3032,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Kamerazugriff ist aus. Erlaube ihn in den Einstellungen, um eine Zubereitung zu fotografieren."
+            "value" : "Der Kamerazugriff ist aus. Erlaube ihn in den Einstellungen, um einen Brew zu fotografieren."
           }
         },
         "en" : {
@@ -3068,7 +3068,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos der Zubereitung, %1$@ von %2$@"
+            "value" : "Fotos des Brews, %1$@ von %2$@"
           }
         },
         "en" : {
@@ -3122,13 +3122,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Bohne, alle Bewertenden: %1$@ (Bewertende: %2$@)"
+            "value" : "Dieser Kaffee, alle Bewertenden: %1$@ (Bewertende: %2$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This bean, all raters: %1$@ (raters: %2$@)"
+            "value" : "This coffee, all raters: %1$@ (raters: %2$@)"
           }
         }
       }
@@ -3140,13 +3140,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch nicht genug Bewertungen für Community-Werte zu dieser Bohne."
+            "value" : "Noch nicht genug Bewertungen für Community-Werte zu diesem Kaffee."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not enough ratings yet for community numbers on this bean."
+            "value" : "Not enough ratings yet for community numbers on this coffee."
           }
         }
       }
@@ -3158,13 +3158,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewerte eine Zubereitung dieser Bohne, um den Gesamtwert der Community zu sehen, oder abonniere für alle Kriterien."
+            "value" : "Bewerte einen Brew dieses Kaffees, um den Gesamtwert der Community zu sehen, oder abonniere für alle Kriterien."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rate a brew of this bean to see the community's overall, or subscribe for all criteria."
+            "value" : "Rate a brew of this coffee to see the community's overall, or subscribe for all criteria."
           }
         }
       }
@@ -3176,7 +3176,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewerte eine Zubereitung, um hier deine Durchschnitte zu sehen"
+            "value" : "Bewerte einen Brew, um hier deine Durchschnitte zu sehen"
           }
         },
         "en" : {
@@ -3194,7 +3194,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Durchschnitt deiner bewerteten Zubereitungen dieses Beutels, auf der Skala bis 10."
+            "value" : "Durchschnitt deiner bewerteten Brews dieser Packung, auf der Skala bis 10."
           }
         },
         "en" : {
@@ -3212,7 +3212,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das sind die Werte deiner einen bewerteten Zubereitung. Durchschnitte gibt es ab der zweiten bewerteten Zubereitung."
+            "value" : "Das sind die Werte deines einen bewerteten Brews. Durchschnitte gibt es ab dem zweiten bewerteten Brew."
           }
         },
         "en" : {
@@ -3230,7 +3230,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Zubereitungen"
+            "value" : "Meine Brews"
           }
         },
         "en" : {
@@ -3266,7 +3266,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewertete Zubereitungen"
+            "value" : "Bewertete Brews"
           }
         },
         "en" : {
@@ -3320,7 +3320,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesamt %1$@ (Zubereitungen: %2$@)"
+            "value" : "Gesamt %1$@ (Brews: %2$@)"
           }
         },
         "en" : {
@@ -3482,7 +3482,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Datei listet dein Profil, dein Regal, deine Zubereitungen, deine Rezepte und die Verknüpfungen zu deinen Etikettenfotos als CSV-Datei auf. Sie entsteht aus den Daten auf dem Server, deshalb sind noch nicht gesendete Änderungen nicht enthalten."
+            "value" : "Die Datei listet dein Profil, dein Regal, deine Brews, deine Rezepte und die Verknüpfungen zu deinen Etikettenfotos als CSV-Datei auf. Sie entsteht aus den Daten auf dem Server, deshalb sind noch nicht gesendete Änderungen nicht enthalten."
           }
         },
         "en" : {
@@ -3608,13 +3608,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne ohne Angaben"
+            "value" : "Kaffee ohne Angaben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean without details"
+            "value" : "Coffee without details"
           }
         }
       }
@@ -3698,7 +3698,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos, die du einer Zubereitung hinzufügst, erscheinen hier."
+            "value" : "Fotos, die du einem Brew hinzufügst, erscheinen hier."
           }
         },
         "en" : {
@@ -3860,7 +3860,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung"
+            "value" : "Brew"
           }
         },
         "en" : {
@@ -3896,7 +3896,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos der Zubereitungen"
+            "value" : "Fotos der Brews"
           }
         },
         "en" : {
@@ -4040,13 +4040,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Foto hilft uns, die Bohne zu prüfen und in den Katalog aufzunehmen. Es wird vertraulich geprüft und nie anderen Nutzern gezeigt. Standort- und Kameradaten werden entfernt."
+            "value" : "Das Foto hilft uns, den Kaffee zu prüfen und in den Katalog aufzunehmen. Es wird vertraulich geprüft und nie anderen Nutzern gezeigt. Standort- und Kameradaten werden entfernt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The photo helps us check the bean and add it to the catalogue. It is reviewed privately and never shown to other users. Location and camera details are removed."
+            "value" : "The photo helps us check the coffee and add it to the catalogue. It is reviewed privately and never shown to other users. Location and camera details are removed."
           }
         }
       }
@@ -4076,13 +4076,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Bohne werden keine weiteren Etikettenfotos angenommen."
+            "value" : "Für diesen Kaffee werden keine weiteren Etikettenfotos angenommen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This bean takes no more label photos."
+            "value" : "This coffee takes no more label photos."
           }
         }
       }
@@ -4346,13 +4346,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bis zu 3 Fotos des Etiketts helfen uns, die Bohne zu prüfen. Sie werden vertraulich geprüft und nie anderen Nutzern gezeigt. Standort- und Kameradaten werden entfernt."
+            "value" : "Bis zu 3 Fotos des Etiketts helfen uns, den Kaffee zu prüfen. Sie werden vertraulich geprüft und nie anderen Nutzern gezeigt. Standort- und Kameradaten werden entfernt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to 3 photos of the label help us check the bean. They are reviewed privately and never shown to other users. Location and camera details are removed."
+            "value" : "Up to 3 photos of the label help us check the coffee. They are reviewed privately and never shown to other users. Location and camera details are removed."
           }
         }
       }
@@ -4544,13 +4544,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Food Facts kennt diesen Barcode. Bestätige, wenn er zu deiner Packung passt, dann kommt er als ungeprüfte Bohne in den Cupmark-Katalog."
+            "value" : "Open Food Facts kennt diesen Barcode. Bestätige, wenn er zu deiner Packung passt, dann kommt er als ungeprüfter Kaffee in den Cupmark-Katalog."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Food Facts knows this barcode. Confirm if it matches your bag, and it is added to the Cupmark catalogue as an unverified bean."
+            "value" : "Open Food Facts knows this barcode. Confirm if it matches your bag, and it is added to the Cupmark catalogue as an unverified coffee."
           }
         }
       }
@@ -4742,7 +4742,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lege die Packung jetzt ins Regal und erfasse Brühungen. Der Barcode wird gesucht, sobald du online bist."
+            "value" : "Lege die Packung jetzt ins Regal und erfasse Brews. Der Barcode wird gesucht, sobald du online bist."
           }
         },
         "en" : {
@@ -4904,13 +4904,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne"
+            "value" : "Kaffee"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean"
+            "value" : "Coffee"
           }
         }
       }
@@ -5048,7 +5048,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Zubereitungen in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
+            "value" : "Cupmark kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
           }
         },
         "en" : {
@@ -5120,7 +5120,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanne eine Packung oder wähle ihre Angaben aus Listen, stelle sie in dein Regal und erfasse jede Zubereitung mit einer Bewertung. Du wählst alles aus, eintippen musst du nichts."
+            "value" : "Scanne eine Packung oder wähle ihre Angaben aus Listen, stelle sie in dein Regal und erfasse jeden Brew mit einer Bewertung. Du wählst alles aus, eintippen musst du nichts."
           }
         },
         "en" : {
@@ -5318,13 +5318,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Produktfoto von Open Food Facts"
+            "value" : "Foto des Kaffees von Open Food Facts"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Product photo from Open Food Facts"
+            "value" : "Photo of the coffee from Open Food Facts"
           }
         }
       }
@@ -5336,13 +5336,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Produktfoto wird geladen"
+            "value" : "Foto des Kaffees wird geladen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading product photo"
+            "value" : "Loading the photo of the coffee"
           }
         }
       }
@@ -5498,13 +5498,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt die Bohne nur mit ihrem Barcode hinzu. Sie kann später nicht mehr beschrieben werden."
+            "value" : "Fügt den Kaffee nur mit seinem Barcode hinzu. Er kann später nicht mehr beschrieben werden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adds the bean with its barcode only. It cannot be described later."
+            "value" : "Adds the coffee with its barcode only. It cannot be described later."
           }
         }
       }
@@ -5552,7 +5552,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung"
+            "value" : "Brew"
           }
         },
         "en" : {
@@ -5588,13 +5588,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Bohne wieder kaufen?"
+            "value" : "Diesen Kaffee wieder kaufen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buy This Bean Again?"
+            "value" : "Buy This Coffee Again?"
           }
         }
       }
@@ -5750,7 +5750,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung ist nicht mehr auf diesem iPhone."
+            "value" : "Dieser Brew ist nicht mehr auf diesem iPhone."
           }
         },
         "en" : {
@@ -5948,7 +5948,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Zubereitung wurde mit einer neueren Version von Cupmark gespeichert. Aktualisiere die App, um ihre Bewertung zu ändern."
+            "value" : "Dieser Brew wurde mit einer neueren Version von Cupmark gespeichert. Aktualisiere die App, um seine Bewertung zu ändern."
           }
         },
         "en" : {
@@ -6092,7 +6092,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit der Bewertung der wiederholten Zubereitung beginnen"
+            "value" : "Mit der Bewertung des wiederholten Brews beginnen"
           }
         },
         "en" : {
@@ -6218,7 +6218,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet einen neuen Brühvorgang für die Packung, mit den Werten dieses Rezepts vorausgefüllt."
+            "value" : "Öffnet einen neuen Brew für die Packung, mit den Werten dieses Rezepts vorausgefüllt."
           }
         },
         "en" : {
@@ -6290,7 +6290,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch nichts zum Wiederholen. Erfasste Zubereitungen und gespeicherte Rezepte erscheinen hier."
+            "value" : "Noch nichts zum Wiederholen. Erfasste Brews und gespeicherte Rezepte erscheinen hier."
           }
         },
         "en" : {
@@ -6812,13 +6812,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Kamera kann gerade nicht scannen. Versuche es später noch einmal, prüfe die Einstellungen oder beschreibe die Bohne mit Auswahllisten."
+            "value" : "Die Kamera kann gerade nicht scannen. Versuche es später noch einmal, prüfe die Einstellungen oder beschreibe den Kaffee mit Auswahllisten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The camera cannot scan right now. Try again later, check Settings, or describe the bean with pick lists."
+            "value" : "The camera cannot scan right now. Try again later, check Settings, or describe the coffee with pick lists."
           }
         }
       }
@@ -6866,13 +6866,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube Cupmark in den Einstellungen den Kamerazugriff, um Barcodes zu scannen, oder beschreibe die Bohne mit Auswahllisten."
+            "value" : "Erlaube Cupmark in den Einstellungen den Kamerazugriff, um Barcodes zu scannen, oder beschreibe den Kaffee mit Auswahllisten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow camera access for Cupmark in Settings to scan barcodes, or describe the bean with pick lists."
+            "value" : "Allow camera access for Cupmark in Settings to scan barcodes, or describe the coffee with pick lists."
           }
         }
       }
@@ -6902,13 +6902,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne stattdessen beschreiben"
+            "value" : "Kaffee stattdessen beschreiben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe the bean instead"
+            "value" : "Describe the coffee instead"
           }
         }
       }
@@ -6956,13 +6956,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Gerät kann keine Barcodes scannen. Du kannst die Bohne stattdessen mit Auswahllisten beschreiben."
+            "value" : "Dieses Gerät kann keine Barcodes scannen. Du kannst den Kaffee stattdessen mit Auswahllisten beschreiben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This device cannot scan barcodes. You can describe the bean with pick lists instead."
+            "value" : "This device cannot scan barcodes. You can describe the coffee with pick lists instead."
           }
         }
       }
@@ -6992,7 +6992,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Zubereitungen, auch frühere. Wenn du eine Zubereitung oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Zubereitungen, Rezepte und Statistik funktionieren in beiden Fällen gleich."
+            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
           }
         },
         "en" : {
@@ -7136,7 +7136,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Zubereitungen bleiben nur auf diesem iPhone. Bei einem neuen iPhone werden sie nicht aus einer Sicherung geholt."
+            "value" : "Fotos von Brews bleiben nur auf diesem iPhone. Bei einem neuen iPhone werden sie nicht aus einer Sicherung geholt."
           }
         },
         "en" : {
@@ -7154,7 +7154,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Zubereitungen sind Teil der Sicherung dieses iPhones bei Apple, in iCloud oder auf einem Computer."
+            "value" : "Fotos von Brews sind Teil der Sicherung dieses iPhones bei Apple, in iCloud oder auf einem Computer."
           }
         },
         "en" : {
@@ -7172,7 +7172,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Zubereitungen in die Gerätesicherung einbeziehen"
+            "value" : "Fotos von Brews in die Gerätesicherung einbeziehen"
           }
         },
         "en" : {
@@ -7226,13 +7226,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne ohne Angaben"
+            "value" : "Kaffee ohne Angaben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean without details"
+            "value" : "Coffee without details"
           }
         }
       }
@@ -7244,7 +7244,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitungen"
+            "value" : "Brews"
           }
         },
         "en" : {
@@ -7316,13 +7316,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Änderung gilt nur für diese Packung und wird mit „Speichern“ übernommen, auch wenn Zubereitungen erfasst sind. Die Bohne im Katalog und deine Zubereitungen bleiben, wie sie sind."
+            "value" : "Eine Änderung gilt nur für diese Packung und wird mit „Speichern“ übernommen, auch wenn Brews erfasst sind. Der Kaffee im Katalog und deine Brews bleiben, wie sie sind."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A change applies to this bag only and is kept with \"Save\", also when brews are logged. The bean in the catalogue and your brews stay as they are."
+            "value" : "A change applies to this bag only and is kept with \"Save\", also when brews are logged. The coffee in the catalogue and your brews stay as they are."
           }
         }
       }
@@ -7352,13 +7352,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Bohne: %@."
+            "value" : "Dein Wert für diese Packung. Kaffee: %@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your value for this bag. The bean's: %@."
+            "value" : "Your value for this bag. The coffee's: %@."
           }
         }
       }
@@ -7370,13 +7370,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Die Bohne hat keinen."
+            "value" : "Dein Wert für diese Packung. Der Kaffee hat keinen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your value for this bag. The bean has none."
+            "value" : "Your value for this bag. The coffee has none."
           }
         }
       }
@@ -7388,13 +7388,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Herkunft der Bohne verwenden"
+            "value" : "Herkunft des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's origin"
+            "value" : "Use the coffee's origin"
           }
         }
       }
@@ -7406,13 +7406,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufbereitung der Bohne verwenden"
+            "value" : "Aufbereitung des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's process"
+            "value" : "Use the coffee's process"
           }
         }
       }
@@ -7424,13 +7424,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röstgrad der Bohne verwenden"
+            "value" : "Röstgrad des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's roast level"
+            "value" : "Use the coffee's roast level"
           }
         }
       }
@@ -7442,13 +7442,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Art der Bohne verwenden"
+            "value" : "Art des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's species"
+            "value" : "Use the coffee's species"
           }
         }
       }
@@ -7460,13 +7460,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varietät der Bohne verwenden"
+            "value" : "Varietät des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's variety"
+            "value" : "Use the coffee's variety"
           }
         }
       }
@@ -7478,13 +7478,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wert der Bohne verwenden"
+            "value" : "Wert des Kaffees verwenden"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use the bean's value"
+            "value" : "Use the coffee's value"
           }
         }
       }
@@ -7532,13 +7532,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne"
+            "value" : "Kaffee"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean"
+            "value" : "Coffee"
           }
         }
       }
@@ -7580,19 +7580,19 @@
       }
     },
     "shelf.entry.change_bean" : {
-      "comment" : "Link on the bag screen to the choice of a different bean (only without brews).",
+      "comment" : "VoiceOver hint of \"Wrong coffee?\" on the bag screen (M2-T148).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere Bohne wählen"
+            "value" : "Anderen Kaffee wählen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a different bean"
+            "value" : "Choose a different coffee"
           }
         }
       }
@@ -7604,13 +7604,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohne wählen"
+            "value" : "Kaffee wählen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a Bean"
+            "value" : "Choose a Coffee"
           }
         }
       }
@@ -7694,7 +7694,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Letzte Zubereitung"
+            "value" : "Letzter Brew"
           }
         },
         "en" : {
@@ -7712,13 +7712,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Zubereitungen erfasst. Deshalb lässt sich die Bohne nicht ändern und die Packung nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Um die Bohne zu korrigieren, entferne diese Zubereitungen oder lege eine neue Packung an."
+            "value" : "Für diese Packung sind Brews erfasst. Deshalb lässt sich der Kaffee nicht ändern und die Packung nicht entfernen. Ihre Merkmale lassen sich weiter ändern. Um den Kaffee zu korrigieren, entferne diese Brews oder lege eine neue Packung an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so its bean cannot change and it cannot be removed. Its characteristics can still be changed. To correct the bean, remove those brews or add a new bag."
+            "value" : "Brews are logged for this bag, so its coffee cannot change and it cannot be removed. Its characteristics can still be changed. To correct the coffee, remove those brews or add a new bag."
           }
         }
       }
@@ -8090,7 +8090,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Packungen %1$@ (Zubereitungen: %2$@)"
+            "value" : "Alle Packungen %1$@ (Brews: %2$@)"
           }
         },
         "en" : {
@@ -8216,13 +8216,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melde dich an, um deine Bohnen, Zubereitungen und Bewertungen zu speichern. Cupmark fragt weder nach deinem Namen noch nach deiner E-Mail-Adresse."
+            "value" : "Melde dich an, um deine Kaffees, Brews und Bewertungen zu speichern. Cupmark fragt weder nach deinem Namen noch nach deiner E-Mail-Adresse."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to keep your beans, brews and ratings. Cupmark does not ask for your name or your email address."
+            "value" : "Sign in to keep your coffees, brews and ratings. Cupmark does not ask for your name or your email address."
           }
         }
       }
@@ -8774,13 +8774,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beste Bohne"
+            "value" : "Bester Kaffee"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Best bean"
+            "value" : "Best coffee"
           }
         }
       }
@@ -8792,13 +8792,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nach mittlerer Gesamtpunktzahl. Eine Zubereitungsart oder Bohne zählt ab %@ bewerteten Zubereitungen."
+            "value" : "Nach mittlerer Gesamtpunktzahl. Eine Zubereitungsart oder ein Kaffee zählt ab %@ bewerteten Brews."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "By mean overall score. A method or bean takes part once it has %@ rated brews."
+            "value" : "By mean overall score. A method or coffee takes part once it has %@ rated brews."
           }
         }
       }
@@ -8846,7 +8846,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch nicht genug bewertete Zubereitungen."
+            "value" : "Noch nicht genug bewertete Brews."
           }
         },
         "en" : {
@@ -8864,7 +8864,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Zubereitung. Erfasse eine Zubereitung aus deinem Regal."
+            "value" : "Noch kein Brew. Erfasse einen Brew aus deinem Regal."
           }
         },
         "en" : {
@@ -8882,7 +8882,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitungen"
+            "value" : "Brews"
           }
         },
         "en" : {
@@ -8900,7 +8900,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewertete Zubereitungen"
+            "value" : "Bewertete Brews"
           }
         },
         "en" : {
@@ -8918,7 +8918,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Zubereitungen"
+            "value" : "Alle Brews"
           }
         },
         "en" : {
@@ -8954,7 +8954,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Bewertung sagt, ob du die Bohne wieder kaufen würdest."
+            "value" : "Noch keine Bewertung sagt, ob du den Kaffee wieder kaufen würdest."
           }
         },
         "en" : {
@@ -9116,7 +9116,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Zubereitungsart bekommt ihr eigenes Geschmacksprofil, sobald sie %@ bewertete Zubereitungen hat."
+            "value" : "Eine Zubereitungsart bekommt ihr eigenes Geschmacksprofil, sobald sie %@ bewertete Brews hat."
           }
         },
         "en" : {
@@ -9152,7 +9152,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine bewertete Zubereitung. Bewerte eine Zubereitung, um das hier zu sehen."
+            "value" : "Noch kein bewerteter Brew. Bewerte einen Brew, um das hier zu sehen."
           }
         },
         "en" : {
@@ -9224,7 +9224,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die mittlere Punktzahl jedes Kriteriums über alle deine bewerteten Zubereitungen."
+            "value" : "Die mittlere Punktzahl jedes Kriteriums über alle deine bewerteten Brews."
           }
         },
         "en" : {
@@ -9296,7 +9296,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitungen pro Woche"
+            "value" : "Brews pro Woche"
           }
         },
         "en" : {
@@ -9314,13 +9314,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Zubereitungen erfasst, deshalb kann sich die Bohne nicht ändern. Die vorige Bohne ist zurück, die übrigen Änderungen wurden gespeichert."
+            "value" : "Für diese Packung sind Brews erfasst, deshalb kann sich der Kaffee nicht ändern. Der vorige Kaffee ist zurück, die übrigen Änderungen wurden gespeichert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews are logged for this bag, so its bean cannot change. The previous bean is back, and the other changes were saved."
+            "value" : "Brews are logged for this bag, so its coffee cannot change. The previous coffee is back, and the other changes were saved."
           }
         }
       }
@@ -9332,13 +9332,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohnenwechsel rückgängig gemacht"
+            "value" : "Kaffeewechsel rückgängig gemacht"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bean change undone"
+            "value" : "Coffee change undone"
           }
         }
       }
@@ -9350,7 +9350,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung"
+            "value" : "Brew"
           }
         },
         "en" : {
@@ -9368,7 +9368,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf dem Server sind Zubereitungen zu dieser Packung erfasst, deshalb wurde sie nicht entfernt. Sie ist wieder in deinem Regal."
+            "value" : "Auf dem Server sind Brews zu dieser Packung erfasst, deshalb wurde sie nicht entfernt. Sie ist wieder in deinem Regal."
           }
         },
         "en" : {
@@ -9440,7 +9440,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Packung sind Zubereitungen erfasst. Entferne sie zuerst."
+            "value" : "Für diese Packung sind Brews erfasst. Entferne sie zuerst."
           }
         },
         "en" : {
@@ -9458,13 +9458,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Packungen in deinem Regal nutzen diese Bohne. Entferne sie zuerst."
+            "value" : "Packungen in deinem Regal nutzen diesen Kaffee. Entferne sie zuerst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bags on your shelf use this bean. Remove them first."
+            "value" : "Bags on your shelf use this coffee. Remove them first."
           }
         }
       }
@@ -9890,7 +9890,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brühvorgang"
+            "value" : "Brew"
           }
         },
         "en" : {
@@ -9944,7 +9944,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Brühvorgang und seine Bewertung"
+            "value" : "Dieser Brew und seine Bewertung"
           }
         },
         "en" : {
@@ -9962,7 +9962,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet die Bewertung dieses Brühvorgangs."
+            "value" : "Öffnet die Bewertung dieses Brews."
           }
         },
         "en" : {
@@ -9998,7 +9998,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeigt das gespeicherte Rezept mit denselben Werten wie dieser Brühvorgang."
+            "value" : "Zeigt das gespeicherte Rezept mit denselben Werten wie dieser Brew."
           }
         },
         "en" : {
@@ -10016,7 +10016,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Brühvorgang merkt sich nicht, aus welchem Rezept er stammt. Der Rezeptlink zeigt das gespeicherte Rezept mit denselben Werten, falls es eines gibt."
+            "value" : "Ein Brew merkt sich nicht, aus welchem Rezept er stammt. Der Rezeptlink zeigt das gespeicherte Rezept mit denselben Werten, falls es eines gibt."
           }
         },
         "en" : {
@@ -10052,7 +10052,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zubereitung ohne Packung"
+            "value" : "Brew ohne Packung"
           }
         },
         "en" : {
@@ -10124,7 +10124,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasse zuerst eine Zubereitung (in den letzten 20 Minuten)"
+            "value" : "Erfasse zuerst einen Brew (in den letzten 20 Minuten)"
           }
         },
         "en" : {
@@ -10214,7 +10214,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beutel hinzugefügt, %@"
+            "value" : "Packung hinzugefügt, %@"
           }
         },
         "en" : {
@@ -10484,7 +10484,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos deiner Zubereitungen erscheinen hier."
+            "value" : "Fotos deiner Brews erscheinen hier."
           }
         },
         "en" : {
@@ -10520,7 +10520,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasst eine Zubereitung von %@."
+            "value" : "Erfasst einen Brew von %@."
           }
         },
         "en" : {
@@ -10676,19 +10676,19 @@
       }
     },
     "shelf.entry.action.change_bean" : {
-      "comment" : "Short caption of the button that chooses a different bean.",
+      "comment" : "The button at the bottom of the bag screen's Information that puts the bag on another coffee (M2-T148).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere Bohne"
+            "value" : "Falscher Kaffee?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Different Bean"
+            "value" : "Wrong coffee?"
           }
         }
       }
@@ -10754,7 +10754,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Zubereitungen und Durchschnitte bleiben."
+            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Brews und Durchschnitte bleiben."
           }
         },
         "en" : {
@@ -10898,7 +10898,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zubereitung kommt auf diese Packung."
+            "value" : "Der Brew kommt auf diese Packung."
           }
         },
         "en" : {
@@ -10934,7 +10934,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotografiert eine Zubereitung der letzten 20 Minuten"
+            "value" : "Fotografiert einen Brew der letzten 20 Minuten"
           }
         },
         "en" : {
@@ -10952,7 +10952,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu welcher Zubereitung gehört das Foto?"
+            "value" : "Zu welchem Brew gehört das Foto?"
           }
         },
         "en" : {
@@ -13166,13 +13166,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere Bohne scannen oder beschreiben"
+            "value" : "Anderen Kaffee scannen oder beschreiben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan or describe another bean"
+            "value" : "Scan or describe another coffee"
           }
         }
       }
@@ -13202,13 +13202,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Scanner bietet auch an, die Bohne aus den Listen zu beschreiben. Verlässt du ihn ohne Speichern, bleibt diese Packung."
+            "value" : "Der Scanner bietet auch an, den Kaffee aus den Listen zu beschreiben. Verlässt du ihn ohne Speichern, bleibt diese Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner also offers describing the bean from the lists. If you leave without saving, this bag stays."
+            "value" : "The scanner also offers describing the coffee from the lists. If you leave without saving, this bag stays."
           }
         }
       }
@@ -13238,13 +13238,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Produkt scheint kein Kaffee zu sein. Scanne eine andere Packung oder beschreibe die Bohne; es wurde nichts hinzugefügt."
+            "value" : "Dieses Produkt scheint kein Kaffee zu sein. Scanne eine andere Packung oder beschreibe den Kaffee; es wurde nichts hinzugefügt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This product does not seem to be coffee. Scan another bag or describe the bean; nothing was added yet."
+            "value" : "This product does not seem to be coffee. Scan another bag or describe the coffee; nothing was added yet."
           }
         }
       }
@@ -13328,13 +13328,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere Bohne"
+            "value" : "Anderer Kaffee"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another Bean"
+            "value" : "Another Coffee"
           }
         }
       }

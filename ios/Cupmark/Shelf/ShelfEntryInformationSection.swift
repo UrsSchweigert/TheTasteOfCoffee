@@ -2,20 +2,19 @@ import SwiftUI
 
 /// "Information" of a stored bag (M2-T118): what is known about the bag, in compact read-only rows, open when the
 /// screen opens. It reads the editor's draft, so it follows a change made in the groups below ("Dates", "Bag and
-/// price") before it is saved. The first rows are the bean with "Different Bean" and the link to the bag's brews,
-/// which the screen provides, then the bag's last brew with the recipe it used (M2-T130; a tap opens that brew as the
-/// brew list does). The "Status" row says whether the bag is finished and carries the explanation of the "Finished"
-/// button.
-struct ShelfEntryInformationSection<Bean: View, Brews: View>: View {
+/// price") before it is saved. The first row is the link to the bag's brews, which the screen provides, then the bag's
+/// last brew with the recipe it used (M2-T130; a tap opens that brew as the brew list does). The "Status" row says
+/// whether the bag is finished and carries the explanation of the "Finished" button. At the bottom is "Wrong coffee?",
+/// which the screen provides (M2-T148). No row names the coffee: the name at the top of the screen says it.
+struct ShelfEntryInformationSection<Brews: View, WrongCoffee: View>: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    @ViewBuilder let bean: Bean
     @ViewBuilder let brews: Brews
+    @ViewBuilder let wrongCoffee: WrongCoffee
 
     var body: some View {
         CollapsibleFormSection(title: L10n.shelfEntryInformationHeader, identifier: "form-information", startsOpen: true) {
-            bean
             brews
             if let last = model.lastBrew {
                 lastBrewRow(last)
@@ -50,6 +49,7 @@ struct ShelfEntryInformationSection<Bean: View, Brews: View>: View {
                     Text(model.isFinished ? L10n.shelfFinishedHeader : L10n.shelfEntryStatusInUse)
                 }
             }
+            wrongCoffee
         }
     }
 

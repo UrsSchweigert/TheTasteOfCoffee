@@ -48,7 +48,7 @@ struct BagScreen: View {
     let store: AccountStore
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// "Different Bean" through the scanner (M2-T110), with the bag then shown.
+    /// "Wrong coffee?" through the scanner (M2-T110), with the bag then shown.
     let onChooseDifferentBean: @MainActor (UUID) -> Void
     @State private var bag: UUID
     @State private var neighbours = BagNeighbours()
