@@ -1311,7 +1311,7 @@ Planning notes (planned 2026-11-25):
   - **Outcome (2026-11-29):** the trial ran once (run 46291179369, job 141434949058, head aa595a5) and failed its own rule. The UI step ran 26 min 14 s (the step timeout) and ran 0 of 46 tests: xcodebuild went silent 6 s into the step and no simulator clone was ever created (no booted simulator in either device set, no CupmarkUITests-Runner or testmanagerd). Runner: macos-15-arm64 image 20261123.0558.1, hw.ncpu 3, 7 GiB, Xcode 16.4 (16F6), destination iPhone 16 iOS 26.2. Unit tests passed (1128 tests; the simulator took 2 min 28 s to boot). Step times: checkout 5 s, Available simulators 37 s, Build 1 min 32 s, Unit 5 min 17 s, UI 26 min 14 s, diagnostics 31 s. The same silence after the unit tests happened on a serial run (run 46253630447), so it is a hazard of the image, not proven to be the parallel flags. Serial UI baseline: 19 min 10 s to 22 min 2 s. Decision: the parallel flags are reverted; the runner logging and the improved diagnostics (testing device set, clone loop) stay; guard tests forbid `parallel-testing` in ci.yml. A retry needs the points in ios/README.md. M2-T63 (fewer launches, less scanning) is the better lever.
 
 ### M2-T63 Faster UI tests without losing assertions
-- status: needs-mac-verification (written on Linux 2026-11-30; the Swift is first compiled and run by the `ios` job; the node checks pass; the unmet parts moved to M2-T76)
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: ios-engineer
 - depends: M2-T62
 - implements: owner request of 2026-11-29; the per-test timings of the last green run (job 141371031882)
@@ -1431,7 +1431,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check.
   - Follow-up for the next contract patch (contract-keeper): the `position` description in `contracts/openapi.yaml` says a client sorts on (position, creation time, id); the app sorts on (position, purchase date newest first, local creation time newest first, local id), ADR 0041 "Store and sync notes" (M2-T78). Align the wording; no schema change.
 ### M2-T69 Pin the CI simulator to iOS 18.6 and add a stall watchdog
-- status: needs-mac-verification
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: infra-engineer
 - depends: M2-T62
 - implements: owner request of 2026-11-29 (the owner lifted "leave CI alone" for this change only); the stalls after the unit tests in runs 46253630447 and 46291179369, both on iOS 26.2 (`OS=latest`)
@@ -1453,7 +1453,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the `ios` job; `needs-mac-verification`, then the owner's device check with the phone set to Light and to Dark (the screens, the keyboard-free pickers, the share sheet for export, the Sign in with Apple sheet, the status bar).
 
 ### M2-T73a Vocabulary v4: the nearby search radii
-- status: needs-mac-verification
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: contract-keeper
 - depends: M2-T68
 - implements: the first acceptance bullet of M2-T73
@@ -1464,7 +1464,7 @@ Planning notes (planned 2026-11-25):
   - Deploy order: the backend (it accepts `vocabulary_version` 1 to 4) must be deployed to dev before a v4 app build is installed. Merge, confirm the dev deploy of the merge commit, and only then install the app.
 
 ### M2-T73 Nearby roasters and coffee shops (MapKit, free tier)
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer (umbrella: the radius vocabulary is M2-T73a, the app work is M2-T73b)
 - depends: M2-T73a
 - implements: owner request of 2026-11-29 (nearby roasters within 50 km and coffee shops within 1 km, both radii configurable in Settings; MapKit, free tier); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
@@ -1473,7 +1473,7 @@ Planning notes (planned 2026-11-25):
   - Note (M2-T73b written, unverified until the macOS run): the app work is in `ios/Cupmark/Nearby/`; the strips sit between the pills and the bag sections of the title screen; the owner's device check judges the real MapKit results, the roaster quality over a large radius, and the App Privacy answers.
 
 ### M2-T73b Nearby roasters and coffee shops: the app
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T73a
 - implements: M2-T73 (owner request of 2026-11-29); the entry "Owner request for M4 (2026-11-29)" above holds the limits found
@@ -1486,7 +1486,7 @@ Planning notes (planned 2026-11-25):
   - Tests: unit tests for the radius ids, the search with the fake (order, limits, empty, error, denied), the distance text; UI test with the fake location and the fake search; Mac: the `ios` job, `needs-mac-verification`, then the owner's device check of the real results (roaster quality over a large radius is judged there: if thin, the owner decides whether OpenStreetMap through the backend, option B, is worth its cost).
 
 ### M2-T74 Pull requests run the lighter UI tests; the full suite runs on main
-- status: needs-mac-verification
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: ios-engineer
 - depends: M2-T69
 - implements: owner decision of 2026-11-29 ("please do the heavy tests on main only and the lighter version in every pr"); the analysis in M2-T63
@@ -1510,7 +1510,7 @@ Planning notes (planned 2026-11-25):
   - Only if it stalls again: record in ios/README.md what the stall looks like and which step catches it. No change to the pin or the retry count without a new owner decision.
 
 ### M2-T85 Long press makes the bag the default
-- status: needs-mac-verification
+- status: superseded (2026-12-04: the long press was replaced by the tap menu of M2-T123)
 - owner: ios-engineer
 - depends: M2-T78
 - implements: owner request 2026-11-30 (the drag of the bags did not work on the device: a long press makes the bag the default instead)
@@ -1534,7 +1534,7 @@ Planning notes (planned 2026-11-25):
   - The `ios-newest` job passes the failed-write tests (that, not only the pinned job, is part of done). Changed by the lead on 2026-12-01 (ADR 0025 Addendum M2-T83): while no runner image has Xcode 27, a unit-test run on a Mac with Xcode 27 stands in for it; `ios-newest` takes over when the image arrives. A static guard (`scripts/ios-scripts.test.mjs`) keeps the fetch in its place meanwhile.
 
 ### M2-T84 A non-blocking CI job on the newest Xcode and iOS
-- status: needs-mac-verification
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: infra-engineer (CI only) with ios-engineer, the lead decides when (after M2-T83)
 - depends: M2-T69
 - implements: owner question of 2026-11-30 ("why do you require the tests on such an old version of Xcode?"): CI is pinned to Xcode 16.4 and iOS 18.6 because runs on `OS=latest` (iOS 26.2) stalled twice (M2-T69); the pin hides problems the owner's phone (iOS 26.7.3) can meet, as M2-T83 shows.
@@ -1543,7 +1543,7 @@ Planning notes (planned 2026-11-25):
   - Document in `ios/README.md` which runtime each job uses and why; a guard test keeps the two destinations explicit. No change to the blocking pin without a new owner decision.
 
 ### M2-T86 Calmer section headers
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T82
 - implements: owner request of 2026-11-30 (device check of M2-T82): "The calm title screen looks almost good. Make it even more calm: 1) the headers 'Deine Packungen', 'Aufgebraucht' and 'Deine Tassen' ('Deine Cup Shots') one line only; also make the Aufgebraucht font a tad smaller. 2) Use the cup icon rather than the photos icon at the Deine Cup Shots section."
@@ -1555,7 +1555,7 @@ Planning notes (planned 2026-11-25):
   - Device check: headers one line at the normal size and at the largest non-accessibility size; Aufgebraucht smaller; the Brew Shots header has the cup icon and the new name, the pill reads "Brew Shot" on one line; largest non-accessibility size: the Brew Shots header with the Galerie link stays on one line and the link word is not cut off; other screens' headers still wrap. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
 
 ### M2-T87 Animate the bags changing places
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T85
 - implements: owner request of 2026-11-30 (device check of M2-T85, which works): "the reorder is an instant jump, a bit rough just with the click"
@@ -1566,7 +1566,7 @@ Planning notes (planned 2026-11-25):
   - Device check: long press a tile: the bag slides to the front, the others shift right, no jump; with Reduce Motion on it jumps without animation. Unverified here: no Xcode; the `ios` job and the owner's device check remain.
 
 ### M2-T88 Title-screen headers: written out in full, one size
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: lead (small change; the owner's screenshot of 2026-11-30 21:21)
 - depends: M2-T86
 - implements: owner request: the section headers showed "Deine Packun..." and "Deine Brew..." (cut off); they must be written out, one line, and all three the same size ("Deine Packungen", "Aufgebraucht", "Deine Brew Shots" all `.title3`).
@@ -1575,7 +1575,7 @@ Planning notes (planned 2026-11-25):
   - Device check: all three headers read in full on one line at normal and the largest non-accessibility text size, same size; German and English.
 
 ### M2-T89 Nearby tiles: name and city, 50 roast backgrounds
-- status: needs-mac-verification (code written on Linux 2026-12-01; the 50 photos (fal.ai flux/dev, 1.375 USD, contact sheet `docs/design/nearby-roast-backgrounds-preview.png`) are in the same pull request; the scrim runs 72 % to 90 % espresso: the project rule needs 5:1 on the worst pixel, which is 0.70 (4.998) at the very least, and 17 of the 50 photos have pure white pixels under the text, so 0.72, since 17 of the 50 photos have pure white pixels under the text)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T73b
 - implements: owner request of 2026-12-01; ADR 0045 addendum
@@ -1589,7 +1589,7 @@ Planning notes (planned 2026-11-25):
   - Device check: a tile shows name and city and a roast background that stays the same for the same name after a relaunch; two tiles with the same name appear once; a strip with no places is gone; VoiceOver reads name, city and distance; Reduce Transparency shows a plain plate.
 
 ### M2-T90 Title screen: Finished below the cup shots, two rows of cup shots, bigger bag labels
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T88
 - implements: owner request of 2026-12-01 (title screen).
@@ -1613,7 +1613,7 @@ Planning notes (planned 2026-11-25):
   - `scripts/reference-taste.test.mjs` runs in CI (converter rules on synthetic rows; the committed file against vocabulary v4).
 
 ### M2-T92 Reference values on the bag screen and the confirm-a-bag screen
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T91
 - implements: ADR 0050; owner requests of 2026-12-01 (the bag screen, with a screenshot; the confirm-a-bag screen too)
@@ -1631,7 +1631,7 @@ Planning notes (planned 2026-11-25):
 - Open: the roast tendency table and the CQI-derived numbers still need the owner's confirmation before a release (ADR 0050, point 7).
 
 ### M2-T76 More UI test merges
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: ios-engineer
 - depends: M2-T63
 - implements: the parts of M2-T63 that were not delivered; the Fable analysis in M2-T63
@@ -1651,7 +1651,7 @@ Planning notes (planned 2026-11-25):
   - Launches fewer: 9 (4 + 1 + 1 + 1 + 2). Tests 66 to 57. XCTAssert/XCTFail/XCTUnwrap lines in the UI test classes 485 to 484: the one fewer is the duplicated set-up wait for `rating-save` in the second photo test (the marker test's four duplicated set-up checks were counted against 3 new anchor assertions, 2 new smoke assertions and the others that moved). Not done: the optional launch screen.
 
 ### M2-T79 The marble look behind every screen
-- status: in-progress (parent, never taken by /next-task; M2-T79a and M2-T79b done and checked by the owner on 2026-11-30; M2-T79c (the brew-side icons) is in code and needs-mac-verification, then the owner's device check; done when all three are done)
+- status: done (2026-12-04: all three sub-tasks done)
 - owner: ios-engineer
 - depends: M2-T79c
 - implements: owner feedback of 2026-11-30 ("none of the screens other than the main screen has the brown marble background, iconography, colors. no other screen")
@@ -1687,7 +1687,7 @@ Planning notes (planned 2026-11-25):
 - screenshots: the repo has no screenshot artifact path for these screens (the UI tests attach nothing of Settings, Statistics, Export, deletion, sync issues, onboarding or sign in); adding one is a CI change and needs the owner's approval, so none was added.
 
 ### M2-T79c Marble: brew-side screens, icons and the device check
-- status: needs-mac-verification (in code on 2026-11-30; no CI screenshot path exists, so the screens are checked at the owner's device check)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T79b
 - implements: M2-T79 (owner feedback of 2026-11-30)
@@ -1700,7 +1700,7 @@ Planning notes (planned 2026-11-25):
 - art gaps (SF Symbol stays; generating art costs money and is the owner's call): play, stop, reset, the list of brews and the list entry, star, bookmark, trash, warning triangle, the cloud-with-issue marks, checkmarks, the offline clock, the verified seal, the lookup reasons (hourglass, raised hand, cloud-slash), the camera and photo symbols, the slider clear cross.
 
 ### M2-T80 The missing icons, rendered with fal.ai
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - result (2026-11-30, Linux, nothing compiled): 21 icons rendered or drawn and wired (list in `docs/design/title-screen-look.md`, "The function icons (M2-T80)"; contact sheet `docs/design/icons-t80-preview.png`). Six fal.ai Kontext calls, 0.24 USD at list price (about 0.22 EUR) in total, 0.04 USD each, logged in `scripts/art/README.md`; the cap was 5 EUR. Kept as SF Symbols with the reason: check marks, camera and photo symbols, the swipe actions' bookmark and trash, retry and undo arrows, question marks, chevrons (same document). Pairings added to `scripts/check-ios-colours.mjs` (44 to 52: accent, secondary and error colours on cards) and `ThemeColourTests`, all 4.5:1; exception: the delete icons keep the system red on `Surface` (3.44:1 light, 4.75:1 dark), held only to a documented 3:1 lower bound for non-text graphics, not pinned at 4.5; the guard tests are updated; the Swift was re-read, not built. To run on a Mac: `ThemeArtTests`, `ThemeBlocksTests`, `ThemeColourTests`, then the owner's device check of the icons at 24 pt.
 - owner: ios-engineer (art generation with `scripts/art/`), reviewer for the result
 - depends: M2-T79c
@@ -1713,7 +1713,7 @@ Planning notes (planned 2026-11-25):
   - A contact sheet of the new icons (`scripts/art/sheet.py`) is attached to the pull request description as a file in `docs/design/`. `needs-mac-verification`, then the owner's device check.
 
 ### M2-T81 Blue tint and tappable-looking badges
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - result (2026-11-30, Linux, nothing compiled): `.tint(Theme.accent)` at the app root and the UI-test root; `Theme.applyControlAppearance()` moved out of `App.init` (a precaution, not a proven cause) into `Theme.applyControlAppearanceOnce()`, called from the root view's `onAppear`; the implicit tint made explicit (BrewSummaryView title and method text `TextPrimary`; the Zubereitungen link icon, the export, share, sign-out, scan, photo and label-photo Label icons `Accent`; toolbar buttons `.tint(Theme.accent)`; the "Clear" buttons `Accent`); the lone badge rows are gone (Settings and Export have a `ThemeBeanFormHeader` with text on their first section; Sync Issues, Bean Entry, Bean Detail, Recipe list and Brew list lost the badge, their navigation title and existing section headers name them; sign in, onboarding and the deletion progress screen keep it above a title); guard tests in `scripts/ios-scripts.test.mjs` updated and a new one added.
 - owner: ios-engineer
 - depends: M2-T80
@@ -1727,7 +1727,7 @@ Planning notes (planned 2026-11-25):
   - Owner's observations on the build without this fix: Save and Cancel are cream (fine); the date picker text is cream until tapped, then the opened calendar is blue (the two DatePickers now have `.tint(Theme.accent)`, plus `UIDatePicker.appearance().tintColor` as the UIKit fallback); the unverified icon and "Ändern" are light brown (fine); the photo picker label is cream and small (fine); blue were the icons of "Meine Daten exportieren", of remove-local-data and of sign out in Settings (now explicit: Accent, system red dimmed when nothing can be removed, Accent). Check these again, and the opened calendar.
 
 ### M2-T82 A calmer title screen: collapsible bag sections, new section names
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T80, M2-T81 (same screens; avoids conflicts)
 - implements: owner request of 2026-11-30 (device check: "the title screen is too cluttered")
@@ -1739,7 +1739,7 @@ Planning notes (planned 2026-11-25):
   - Result (2026-11-30): "Deine Packungen" and "Deine Tassen" (was "Letzte Fotos") renamed; both bag groups are `CollapsibleSectionHeader` buttons (`SectionCollapse`, collapsed by default, `@State`, template chevron in Accent) with ids `shelf-bags-header` / `shelf-finished-header`; empty and error notes stay visible; UI tests call `UITestKit.expandBags` / `expandFinished` first, plus one collapse/expand UI test. Unverified: no Xcode here; the `ios` job and the owner's device check remain.
 
 ### M2-T93 The newest-Xcode job must not hide its failures
-- status: needs-mac-verification
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: infra-engineer (CI only)
 - depends: M2-T84
 - implements: CI duration assessment of 2026-12-01 (`docs/design/ci-duration-assessment-2026-12-01.md`): the nightly `ios-newest` run 46570066087 failed on a `simctl` timeout and showed as green, because the job uses `continue-on-error`; nobody was told.
@@ -1749,7 +1749,7 @@ Planning notes (planned 2026-11-25):
   - Result (2026-12-01): `ios-newest` keeps `continue-on-error` in `ci.yml` (deploy.yml deploys only after a CI run that concluded `success`, and `ci.yml` may not grant job permissions). The new strict workflow `.github/workflows/ios-newest-report.yml` runs after every CI run on `main` from a push or the nightly, reads the job's steps and log with the read-only API, and opens or comments on the one issue "ios-newest failed" (run link, commit, failed step, kind: stall, build failure, test failure or setup failure; stall = step or job timeout, `simctl` timeout, watchdog gave up) and closes it when the job passes; job permissions `actions: read` and `issues: write` only, gh CLI, no checkout, no third-party action. Guards pinned in `scripts/check-workflows.test.mjs` (including the classifier run against sample steps and logs). Unverified: the workflow_run trigger, the job-log API and the stall patterns need a real run; the first nightly or `main` run after the merge shows it (note: a `workflow_run` workflow only runs once the file is on `main`).
 
 ### M2-T94 Full regression in its own workflow (the owner's idea of 2026-12-01)
-- status: blocked (owner decision: the coverage policy; the gate rule was decided on 2026-12-01 and is in the skill)
+- status: removed (owner, 2026-12-04: the UI tests left CI with ADR 0056)
 - owner: infra-engineer (CI only)
 - depends: M2-T93
 - implements: CI duration assessment of 2026-12-01, step 2: the full UI suite and `ios-newest` move into a separate workflow that runs on every push to `main` with one fixed concurrency group (coalesced, nobody waits for it), nightly at 03:23 UTC and on demand (`workflow_dispatch`); `ci.yml` skips the `ios` job on pushes to `main`. A failure points at 1 to 3 commits within about 50 minutes (a pure nightly leaves about 15 candidates). Schedules run only on the default branch, can be delayed and stop after 60 days of repository inactivity.
@@ -1757,7 +1757,7 @@ Planning notes (planned 2026-11-25):
   - The owner has decided that pushes to `main` run only the light subset and the full suite runs coalesced and nightly. The new workflow reports failures as in M2-T93. About five guard tests in `scripts/check-workflows.test.mjs` change with it. Measure after it: the dev deploy starts about 22 minutes sooner; the cycle time of the next 10 app merges.
 
 ### M2-T95 Shard the pull request iOS job (an experiment)
-- status: blocked (owner decision: several macOS jobs per run)
+- status: removed (owner, 2026-12-04: it sped up UI tests that no longer run on CI, ADR 0056)
 - owner: infra-engineer (CI only)
 - depends: M2-T94
 - implements: CI duration assessment of 2026-12-01, step 3: split the PR `ios` job into a build-for-testing job, a unit job and two UI shards on separate runners (each runner stays serial with one simulator, unlike the reverted M2-T62), about 13 to 14 minutes instead of about 23 (an estimate; one trial run settles the fixed cost of a shard). Optional later: three shards that run the full suite on every PR (the skip list goes), and a unit-only tier for PRs that change only generated code and unit tests.
@@ -1765,7 +1765,7 @@ Planning notes (planned 2026-11-25):
   - The owner approves more than one macOS job per run. One trial run measures the real time and the stall rate with overlapping jobs; the plan is kept only if the PR cycle drops by at least 5 minutes with no rise in stalls.
 
 ### M2-T100 Shelf scene: the scan-bag tile further left so four bags fit
-- status: needs-mac-verification
+- status: superseded (2026-12-04: the shelf layout was replaced by M2-T107)
 - owner: ios-engineer
 - depends: none
 - implements: owner request of 2026-12-01 (screenshot of the title screen on an iPhone with a 750 pt wide screen): "move the scan bag tile more to the left so that 4 bags fit onto the shelf".
@@ -1790,7 +1790,7 @@ Planning notes (planned 2026-11-25):
   - Needed: yes, a contract change and a store and sync change. Options for the lead: (a) a per-user override of the five attributes on the shelf entry (new optional field group on `ShelfEntryInput`, new stored fields, replaced by the existing `PUT /shelf/{id}`; no effect on other users; the aggregator would have to decide whether it reads the bean's or the override, ADR 0012 and M3); (b) a `PUT /beans/{id}/picked_attributes` that changes the shared bean (every user of the barcode sees the change; needs an abuse rule, a conflict rule between users and the operator's values, and a re-aggregation story). Option (a) fits the "my bag" wording and the aggregates; it still needs an ADR. The layout part (characteristics below the bean picker) needs no contract change and can be done first.
 
 ### M2-T97 Confirm-a-bag screen: roast level as the swatch slider; more bags get reference values
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T92
 - implements: owner feedback of 2026-12-01: "in the scan package add bean process, i would have expected the swatch slider; i added a bean and it didn't have reference values".
@@ -1804,7 +1804,7 @@ Planning notes (planned 2026-11-25):
 - Device check (owner): (1) confirm screen and manual bean entry: tap each roast swatch, the mark and the card move; "Not set" clears; (2) add an arabica light bean by hand: the card appears while picking and on the saved bean; (3) the add-bag screen and a saved bag with no brew: card with range rows; (4) a bag with no species: "Assumed arabica"; a liberica bag: the one-line note; (5) VoiceOver on the swatches and at the largest text size.
 
 ### M2-T98 Photo viewer title: bag and bean, then the photo
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: none
 - implements: owner feedback of 2026-12-01: "on the screen that appears when you open a photo the titles shall indicate what bag and what bean followed by the photo".
@@ -1815,7 +1815,7 @@ Planning notes (planned 2026-11-25):
 - Device check (owner): open a cup shot from the title screen: the first row names the bag and bean, then the method and day; at the largest text size the title wraps and nothing is cut; VoiceOver reads the title first.
 
 ### M2-T99 Nearby tiles: equal height
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T89
 - implements: owner feedback of 2026-12-01: "on the title screen make the tiles equally tall (for roasters and locations)".
@@ -1846,7 +1846,7 @@ Planning notes (planned 2026-11-25):
   - Tests: round trip; an unknown id and a version-1 request with a version-2 field are 400; another user's entry is 404; a PUT without the field clears the override; the aggregation rebuild gives the same output with and without overrides (they never feed aggregates; invariant 4 untouched). `docs/05-system-design.md` names the field.
 
 ### M2-T104 iOS: edit the bag's bean characteristics, brews or not
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job, which must also open a V6 store; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T102, M2-T103, M2-T101
 - implements: ADR 0052; replaces the model half of M2-T96. Stands alone: it changes the store schema and the sync body. Ends `needs-mac-verification` until a Mac run opens a V6 store.
@@ -1877,7 +1877,7 @@ Planning notes (planned 2026-11-25):
   - Device check for the owner after the merge: the failed-write paths on the phone (iOS 26.7.3) and, if available, on the iOS 27.2 simulator.
 
 ### M2-T107 Shelf scene: three tiles per page, bigger bags, no bag peeking in at the page edges
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer (layout: opus `reviewer`)
 - depends: M2-T100
 - implements: owner request of 2026-12-01 (device screenshots of the title screen at 17:19, an iPhone with a 750 px wide screen, after M2-T100/T101): "the scan button is even smaller, the rightmost bag is cut off and when the page is changed it is partially there. Let's do 3 items on one shelf page (including the scan tile on the first page); that should allow you to make the bags bigger."
@@ -1890,7 +1890,7 @@ Planning notes (planned 2026-11-25):
 - Done note (2026-12-01, needs a Mac run): `Theme.Art.Scene` (ios/Cupmark/Theme/ThemeArt.swift): `tilesPerPage` 3, `endInset` 60 (was 55; now the same at both ends), `tileGap` 40 (was 30), and derived `tileWidth` = (1200 - 2 x 60 - 2 x 40) / 3 = 333.3 px, `tileFactor` 4/3 over the art's own 250 px (`bagWidth`/`bagHeight` stay the images' pixel size, `ThemeArtTests` unchanged), `tileHeight` 453.3, `sceneHeight` = tileHeight - bagBase + frontTop + frontHeight = 497.3 (`height` 384 stays the art's own, so `ThemeArtTests` 340 - 56 + 100 = 384 still holds). Why: with equal margins and no tile peeking in, three tiles per 1200 px shelf can be a third larger than the 250 px art without a shelf redraw; the shelf layers keep their pixel size (bag base 56 on the back layer, front layer 10 over it, a bag's foot 6 px behind the lip, as before), only the scene is taller. `HomeSceneLayout`: `bagWidth`/`bagHeight` are the drawn tile, `scale` divides the fifth-of-the-screen limit by `sceneHeight`, `scanHeight` = `bagHeight` (same footprint), `shadowWidth` x 4/3 and `shadowHeight` unchanged (it must stay inside the scene), `static tilesPerPage` = 3 replaces the width-derived property, `static isOnPage(index:selectedIndex:perPage:)`. `HomeCarouselView`: tiles off the page get `opacity(0)`, `allowsHitTesting(false)` and `accessibilityHidden` (the fade runs with the existing 0.25 s slide; Reduce Motion: none), the page size is set once in `onAppear` (`-CupmarkTilesPerPage` still wins); scan icon 34 pt and a `.footnote` label. Consequence to check on the device: the scene is about 150 pt high on a 393 by 852 phone (a 361 pt row; it was 115), within the 20 % limit; on a 667 pt screen the height limit decides and the scene is a little narrower than the row, centred. The fixture's two bags are three tiles: exactly one page, so tests that need paging use `-CupmarkTilesPerPage 2` (as before). Tests: `HomeScreenTests` (`testAPageIsThreeTilesAtEveryWidth`, `testOnlyTheTilesOfTheShownPageAreOnThePage`, `testThreeTilesFillTheShelfWithEqualMargins` at 320, 343, 375, 393 and 430 pt replace the width-derived page-size test and M2-T100's first-page test; the standing-line test now expects 60 px and the scan footprint), `HomeScreenUITests.testATileOfAnotherPageIsNotThereAndNothingPeeksIn` (new), the scene-height step of the read-only test (ratio (tile + 44) / tile instead of 384 / 340); `scripts/ios-scripts.test.mjs` (hidden-tile rule). CI round 1 (PR #241): off-page tiles are now not built (placeholder `Color.clear` of the tile size, `.transition(.identity)`), because an `accessibilityHidden` button was still found by XCUITest queries; `UITestKit.scrollUntilHittable` uses the band 0 to 0.9 so a row under the home indicator no longer counts (the taller scene pushed the last rows there); `T107 TILES` and `T107 TAP` prints stay for the next run. Unverified: nothing compiled or run (Linux).
 
 ### M2-T105 CI: the first macOS step stalls too often (`simctl list`)
-- status: needs-mac-verification (written on Linux 2026-12-01; the node tests pass; only a real macOS stall shows that the recovery clears it)
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: infra-engineer (CI only)
 - depends: none
 - implements: lead record of 2026-12-01: `xcrun simctl list devices available` timed out (30 s, two tries) at the first macOS step on four runs in one afternoon (PR #231 at three heads, then the post-merge run of `main` 8ecfe49); no build had started, one re-run cleared it each time. M2-T75's bounded retry gives up cleanly but does not clear the stall.
@@ -1901,7 +1901,7 @@ Planning notes (planned 2026-11-25):
 - done note (2026-12-01): `scripts/ci/simulator-ready.sh list` (3 tries x 30 s; between tries `simctl shutdown all`, `killall -9 com.apple.CoreSimulator.CoreSimulatorService`, 5 s pause, all failure-tolerant and bounded; logs which try answered) is used by the `ios` `Available simulators` step, the `ios-newest` selection step and `boot-simulator.sh`, which now boots in 2 rounds with a reset between. Step timeouts: Available simulators 2 to 4, Boot simulator 5 to 12, ios-newest selection 2 to 4; job timeouts 79 to 88 and 40 to 42 (budget comments and `scripts/check-workflows.test.mjs` updated). Tests in `scripts/ci/bounded.test.mjs`; record in `ios/README.md`.
 
 ### M2-T101 One flow to add a bag: describe with swatches, one confirm screen, a particle effect on save
-- status: needs-mac-verification (written on Linux 2026-12-01; the Swift is first compiled and run by the `ios` job; the node checks pass)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner on the phone)
 - owner: ios-engineer
 - depends: M2-T97 (the swatch picker), M2-T100 (the shelf)
 - implements: owner request of 2026-12-01: "i want to be able to click the add package/bean; if i need to describe the bean i want the swatches; then one more screen only (not two) to confirm and make adjustments/enrichments; when i save i want the bag to appear with a particle effect."
@@ -1994,7 +1994,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`; component `InfoButton` and `InfoNote` in `ios/Cupmark/Theme/InfoButton.swift` (see ios/README.md). Rule used for "longer than two small lines": over 110 characters in English or 130 in German as a footer or note (about two lines of footnote text on a 6.1-inch phone). **Audit** (the catalogue has 75 texts over 85 characters; each was placed): moved behind the icon, 14 footers: `export.footer` (Export), `label_photo.footer` (bean description, label photo group), `label_photo.uploads.footer` (bean detail), `account_deletion.settings_footer`, `settings.nearby.footer`, `settings.subscription.footer` (Settings), `shelf.entry.attributes.footer` (bag screen, characteristics), `shelf.entry.locked_reason` (bag screen, next to the two disabled actions; the UI tests read it through the overlay), `starting_point.footer`, `starting_point.inferred.footer`, `starting_points.footer` (starting points), `rating.scores.footer`, `rating.use_last.footer` (rating), `viewer.links.footer` (photo viewer), `brew.timer.footer` (brew form). Shortened instead, because they were only a little over: `reference_card.note`, `settings.photo_backup.footer_on`, `local_data.footer`, `lookup.not_coffee.message`, and the German of `brew.repeat.footer`, `coffee_averages.footer_single`, `settings.photo_backup.footer_off`, `shelf.entry.finished.footer`. **Stay visible, named:** the consent text (`settings.consent.footer`, `onboarding.consent.message`, `onboarding.consent.not_shared`), the paywall's renewal and cancellation terms (`paywall.terms`), and, my own decisions for the owner to overrule: the paywall's description of what the subscription gives (`paywall.intro.body`, `paywall.situation.free`; the store asks for it), the account deletion screen (`account_deletion.what.data`, `.what.photos`, `.confirm.message`, `.different_account.message`, `.unreadable_record.message`, `.sign_in_note`, `.progress.message`: what is deleted is a disclosure), `lookup.confirm.message` (says the confirmed bean joins the shared catalogue), the onboarding pages (`onboarding.private.message`, `onboarding.log.message`: they are the screen's content), and the main message of state cards (`lookup.*.message`, `bean_entry.*.message`, `scanner.*.message`, `not_configured.message`, `sync_issues.*.message`, `export.failed.too_large`, `paywall.notice.*`, `nearby.permission.message`, `sign_in.message`): the text of an error, empty or permission state is the content of that screen, not an explanation of a control. Not audited: texts that appear only in system alerts (`account_deletion.confirm.message`, `local_data.confirm.message` are alert messages) and accessibility hints. Check: `scripts/check-ios-strings.mjs` (`checkExplanations`) fails for a footer or note key over the limit that is shown as plain text and is not in `STAYS_VISIBLE`; tested in `scripts/ios-scripts.test.mjs`. UI test: `BagCharacteristicsUITests` opens and closes the overlay of the lock reason (Close button and tap outside), checks the label "More information" and the 44-point target. The same commit also carries the fixes of two script guards that M2-T110 broke (`ios-scripts.test.mjs`: the bag screens' headers are now `CollapsibleFormSection`s).
 
 ### M2-T115 iOS: small-phone checks for the bag screens, the paywall and the account screens; header lengths of every screen
-- status: needs-mac-verification (2026-12-03: written and run on the Mac; plain words: the SE test class covers the bag screens and the paywall and fails for a missing header, the title keys of the paywall, deletion, sign-in and statistics are length-checked in EN and DE, Export hides its title from VoiceOver again and every info icon says "More about <section>"; what the owner should look at on the phone is how VoiceOver reads the icons and that the shortened intro title reads well; see the results in the task report)
+- status: done (2026-12-04: merged; its checks have run on the macOS runner)
 - owner: ios-engineer
 - depends: M2-T114
 - implements: the two acceptance gaps the reviewer found in M2-T114 (2026-12-02): `SmallPhoneLayoutUITests` covers Settings only, and the header-length check skips headers built from navigation titles or own title views.
@@ -2006,7 +2006,7 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the SE run.
 
 ### M2-T116 iOS: the info icon goes in the header plate (never alone in a row), "Reference Recipes", no "(optional)" on the describe header
-- status: needs-mac-verification (2026-12-03: built and run locally on the Mac, iOS 27.2: unit tests 1498 green, SmallPhoneLayoutUITests (11, on an iPhone SE 3rd generation clone), CoffeeAveragesUITests (1), StartingPointsUITests (1), BagScreenUITests (5) and BagCharacteristicsUITests (1) green; the owner still has to look at it on the iPhone 8, and the pull request needs ci-ok; the rest of the UI suite was not run)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T115
 - implements: owner feedback from an iPhone 8 class phone (750 x 1334, iOS 26.7.3, German), 2026-12-03.
@@ -2197,7 +2197,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - **Moved (owner told 2026-12-02):** the bullet "If the barcode lookup returned a product that is not coffee, say so on the confirm screen" is not met here: the notice and its two actions are built (`LookupModel.looksLikeCoffee`, `OpenFoodFactsViews.swift`) but nothing sets the flag, because the contract's `OpenFoodFactsProduct` has no field for it and the app does not guess from the untrusted name. It is now task M2-T111. The orange-juice case itself is fixed by "Remove this bag" and "Choose a different bean".
 
 ### M2-T117 iOS: the describe screen leads with the label photo and the bean description
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - note (2026-12-03): built. The describe screen now starts with "Photograph the label" (with the scan-package icon), then the bean description, both without a heading; the taste reference and the barcode come below. The info icons sit next to the photo button and in the Origin row. The photo button appears only on a phone with a camera, as before, and the photo is handled as before. The order of the picks is unchanged (origin, species, process, variety, roast level). Still open: the `ios` job and the owner's look on the phone (the real camera and the photo preview cannot be tested on the simulator).
 - owner: ios-engineer
 - depends: M2-T116
@@ -2209,7 +2209,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T118 iOS: the bag screen, in the order score and name, actions, information
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T116
 - implements: owner request from the phone, 2026-12-03.
@@ -2235,7 +2235,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T120 iOS: icon right of the bean glyph, German method names, centred "don't add" text, leftovers of M2-T117
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer (contract-keeper first for the names in `contracts/i18n/de.json`)
 - depends: M2-T117
 - implements: the owner's device check, 2026-12-03.
@@ -2248,7 +2248,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t120-t122-icons-settings`): built. (a) In a header with a glyph the info icon is now to the right of the glyph (one rule in `ThemeBeanFormHeader`; the collapsible header "My brews" already had that order). (b) German labels: espresso "Siebträger", moka_pot "Moka" (`contracts/i18n/de.json`; ids and vocabulary version unchanged, nothing generated changed). (c) "Don't add this bag" is centred. (d) The icons of the describe screen now read "More about Photographing the Label" / "Mehr zu Etikettfotos" and "More about Bean Details" / "Mehr zu Angaben zur Bohne"; the two unused header strings are gone, `CollapsibleFormSection` lost its unused `startsOpen`, the stale README lines are corrected. Run on the Mac (iOS 27.2, 2026-12-03): unit tests 1501 run, 5 skipped, 0 failures; script tests 408 and contracts tests 259, 0 failures; UI classes SmallPhoneLayout, Paywall, ReferenceConfirm, BrewPhotoBackup, Nearby, AddBagFlow, BagCharacteristics, BagScreen, StartingPoints, Feedback, HomeScreen and the Settings accessibility audit: 62 run, one wrong assertion in a new test fixed, then SmallPhoneLayout 10 of 10 on the large phone and on an iPhone SE (3rd generation) clone. Still to do: the `ios` CI job on the pushed head and the owner's look on the phone.
 
 ### M2-T121 iOS: the confirm screen in the order product name, bean, details; one type hierarchy
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T117
 - implements: the owner's device check, 2026-12-03. Batch with M2-T118.
@@ -2261,7 +2261,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t118-t121-bag-confirm`): built. The confirm screen shows the product's name (largest), then the section "Bean" (the question, picture, brand, attribution), then "Details", always open; the reference, dates and bag groups follow, closed. The not-coffee warning, when there is one, is right under the name. Sizes: name `.title`, section titles `.title3` (the title screen's small head font), text in sections `.subheadline`, on this screen and the bag screen; the order is unit-tested at every text size. Taps: the same to add a bag; choosing a detail is one tap fewer. Places elsewhere that break the order, not changed, for the owner to decide: the rating screen (the bag name and the "Overall" line are smaller than the section titles, the score is the largest); the brew photo viewer (the title is smaller than "Details"); the brew form, rating, recipe list, "Choose a bean" and describe screens still use the large section titles; the saved-bean detail screen has no product name at the top. Open: the `ios` job and the owner's look on the phone.
 
 ### M2-T122 iOS: Settings without headings
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T120
 - implements: the owner's device check, 2026-12-03.
@@ -2275,7 +2275,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, same branch): built. Settings has no "Settings" row and no section headings. Each info icon is at the right end of its row: the consent switch, the nearby switch (its text is about the whole box), the photo backup switch, "Manage subscription" (its text is about managing and cancelling), "Delete Account", and "Remove Data of Other Accounts" while there is such data. Private notes had a heading and no row, so it now has a row "Private Notes" / "Private Notizen" with the icon: please confirm on the phone. "Status" reads "Subscription Status" / "Abo-Status". Not covered by a UI test: the icon in the other-accounts row (no fixture has another account's data). Still to do: the `ios` CI job and the owner's look on the phone.
 
 ### M2-T123 iOS: the shelf swipes again, a tap opens a small menu, Cupmark logo beside the gear
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T118
 - implements: the owner's request and decision from the phone, 2026-12-03. Supersedes the "no swiping" and the long press of M2-T85 (ADR 0041 gets a new section).
@@ -2305,7 +2305,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Mac: the local check and the `ios` job.
 
 ### M2-T125 iOS: describe screen fine tuning (smaller photo card, reference without a heading, no icon on the Origin row)
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T122
 - implements: the owner's device check of M2-T117, 2026-12-03 (retake and remove work).
@@ -2333,7 +2333,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Not changed: intensities, buy again, flavour notes, grind coarseness, the feedback satisfaction score, the 5-rater threshold, rankings' format, cloud resources and cost.
 
 ### M2-T127 Reference recipes for espresso (Siebträger)
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer (research of the numbers first)
 - depends: M2-T125
 - implements: owner request, 2026-12-03: "add espresso recipes (if you cannot find anything, please infer)".
@@ -2379,7 +2379,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Needs the `ios` CI job; line for issue #37 added by the lead.
 
 ### M2-T129 iOS: the package photo on the bag screen
-- status: needs-mac-verification (owner, 2026-12-03: missing on the new bag screen; build it right after M2-T130, left of the name and score)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T118
 - implements: owner request and decision, 2026-12-03.
@@ -2391,7 +2391,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t129-package-photo`): built. The bag screen shows the package photo left of the name and score (above them at the accessibility text sizes), fitted into the size of a bag on the title screen's shelf for the same screen (`HomeSceneLayout`; about 100 by 136 points on a large phone, 89 by 121 on the SE). Sources in order: the own label photo of this bag; else the bean's Open Food Facts picture through `GET /catalogue_images/{image_id}` (ADR 0011), only for a bean whose Open Food Facts data is shown, with the attribution line under the card; else none, and the name keeps the whole width. A photo that cannot be read falls back to the next source, without an error. **Store schema: unchanged** (still version 8, no migration): the own copy is linked to the bag by its file name, `Application Support/LabelPhotos/<account id>/Bags/<bag local id>.jpg`, so a bag added before this change has no file and simply falls back. The copy is the describe screen's photo, kept in memory from the bean's save and written when the bag is saved on the one confirm screen (describing a pending bean later gives its bags the photo too), re-encoded small on the device (1024 px, 512 KiB, no metadata), `.completeFileProtection`. **Device backup: excluded**, like the rest of `LabelPhotos`, and not tied to the brew photo switch: that switch names brew photos and was the owner's decision for them, and a copy missing after a restore only means the bag falls back to the catalogue picture. Removed with the bag on every path (the user's removal, also while it waits as `pendingDelete`, and the bag "Different Bean" replaces; the engine's, the pull's and a discarded sync issue's removals), when the bag is put on another bean here or by a pull from another device, by a sweep at every store open, and with account deletion and "Remove Data of Other Accounts"; a sign-out keeps it with the store. Nothing new is uploaded (the upload of the label photo is unchanged), no API or contract change, not in the export, never shown to others. Privacy: the app's privacy text (`site/index.html` and `site/de/index.html`, "Label photos") says a label photo "is never shown to other users, not even back to you"; the server copy still is not, but the app now shows the person their own device copy, so that sentence was changed in the same branch (EN and DE); the owner has the lawyer check it (comment on issue #37). The App Store privacy answers do not change (nothing new is collected or sent). Taps: unchanged everywhere (the photo is not a control). Run on the Mac (iOS 27.2, 2026-12-03): unit tests 1553 run, 5 skipped, 0 failures (31 new in `BagPackagePhotoTests`); script tests 408, 0 failures; check-no-free-text, strings and accessibility checks pass; UI classes BagScreen, AddBagFlow and SmallPhoneLayout on the large phone: 32 run, two failures in the new tests that were test-side (a lazy list counted 3 of 4 cards; the name's text width read as its column), fixed, then both new tests pass; on an iPhone SE (3rd generation) clone SmallPhoneLayout and BagScreen 27 of 27. Not covered: a real camera capture on the phone, the `ios` CI job, the owner's look on the phone.
 
 ### M2-T130 iOS: bag screen fine tuning from the device check
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T123
 - implements: the owner's device check of M2-T118, 2026-12-03.
@@ -2404,7 +2404,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03): built on branch `task/m2-t130-bag-polish`. In plain words: "Different Bean" now sits beside the bean in "Information" (greyed out with its own info icon while the bag has brews); the four captions of the button row are all one size (on the smallest phone in German that is 8.5 points, set by "Aufgebraucht"); "Information" shows the bag's own last brew with its recipe, and a tap opens that brew; the reference box, until now inside the closed "My brews", stands directly under "Information" without a header and lists its ranges itself. Run on the Mac (iOS 27.2): unit tests 1515 run, 5 skipped, 0 failures; touched UI classes 43 of 43 and one home screen test; on an iPhone SE (3rd gen) simulator BagScreenUITests 10 of 10 and SmallPhoneLayoutUITests 15 of 15 (after one test-side fix of how the reference card's heading is measured); script checks and no-free-text pass. Still to do: review, the `ios` CI job on the pushed head, the full UI suite, and the owner's device check.
 
 ### M2-T131 iOS: the shelf pages slide, they do not fade
-- status: needs-mac-verification
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: ios-engineer
 - depends: M2-T123
 - implements: the owner's device check of M2-T123, 2026-12-03 (swiping works; the fade is wrong). Replaces the fade of M2-T108.
@@ -2559,7 +2559,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - A UI test cannot stand in for the gestures: the task is done only when the owner has confirmed them, with the phone's iOS version in the task note.
 
 ### M2-T111 Lookup: say when a scanned product is not coffee
-- status: needs-mac-verification (contract, backend and iOS built; iOS tests run on the Mac, see the 2026-12-03 iOS note)
+- status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
 - owner: contract-keeper first, then backend-engineer, then ios-engineer
 - depends: M2-T110
 - implements: the bullet moved out of M2-T110 (owner request 2026-12-02: a scanned package of orange juice must be recognised, not only removable). Stands alone: it changes the contract.
