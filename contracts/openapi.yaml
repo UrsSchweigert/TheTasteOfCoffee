@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.19.0
+  version: 0.20.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -1110,6 +1110,11 @@ paths:
           `false`. Numbers are written in their shortest decimal form, with no
           exponent and no trailing zeros, for example `7` and `7.5`. Dates are
           `YYYY-MM-DD`, and timestamps are RFC 3339 as stored.
+        - The score columns (`scores_aroma` to `scores_overall`) hold the
+          stored values, on the scale of the row's `vocabulary_version` (1 to
+          10 up to version 5, 1 to 5 from version 6, ADR 0057). Nothing is
+          converted, so a reader of the file uses `vocabulary_version` to
+          compare rows.
         - A multi-valued field is one column, its ids joined by `;` in the
           stored order. Ids never contain `;`. `flavour_notes` is the only
           such field.
@@ -1185,14 +1190,14 @@ paths:
         | `grind_setting` | brew, recipe | GrindSetting |
         | `water_type` | brew, recipe | WaterType |
         | `milk` | brew, recipe | MilkType |
-        | `scores_aroma` | brew | Score |
-        | `scores_flavour` | brew | Score |
-        | `scores_aftertaste` | brew | Score |
-        | `scores_acidity` | brew | Score |
-        | `scores_body` | brew | Score |
-        | `scores_sweetness` | brew | Score |
-        | `scores_balance` | brew | Score |
-        | `scores_overall` | brew | Score |
+        | `scores_aroma` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_flavour` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_aftertaste` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_acidity` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_body` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_sweetness` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_balance` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
+        | `scores_overall` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
         | `intensities_acidity` | brew | IntensityLevel |
         | `intensities_body` | brew | IntensityLevel |
         | `intensities_bitterness` | brew | IntensityLevel |
@@ -1467,7 +1472,7 @@ components:
       description: Published vocabulary version the values were picked from. Maximum is the latest published version.
       type: integer
       minimum: 1
-      maximum: 5
+      maximum: 6
       x-vocabulary-version: true
 
     # ---- Feedback and placement counters (M4-T6, ADR 0043) ----
@@ -1778,6 +1783,13 @@ components:
       multipleOf: 0.5
 
     Score:
+      description: >-
+        One score of a rating. Its scale is the one of the brew's
+        vocabulary_version (criteria.scale): 1 to 10 for versions 1 to 5, 1 to
+        5 (beans) from version 6 (ADR 0057), always in half steps. The bounds
+        here are the widest over all published versions; the server checks
+        each value against the version sent and answers 400 outside it. A
+        stored score is returned as it was sent, never converted.
       type: number
       minimum: 1
       maximum: 10
@@ -2422,7 +2434,9 @@ components:
         grind_setting: [grinder]
 
     Scores:
-      description: One score per criterion; a rating scores all eight (F3).
+      description: >-
+        One score per criterion; a rating scores all eight (F3). All eight are
+        on the scale of the brew's vocabulary_version (see Score).
       type: object
       additionalProperties: false
       x-vocabulary-keys: criteria
@@ -2720,13 +2734,20 @@ components:
       x-api-enum: community_status
 
     ScoreMean:
-      description: A mean on the score scale, rounded to one decimal by the server.
+      description: >-
+        A mean on the scale of the latest vocabulary version (beans, 1 to 5,
+        ADR 0057), rounded to one decimal by the server; ratings made on an
+        older scale are converted first. The bounds are still the wider ones
+        of the old scale until M2-T135 tightens them.
       type: number
       minimum: 1
       maximum: 10
 
     ScoreSpread:
-      description: The standard deviation of the scores, rounded to one decimal by the server.
+      description: >-
+        The standard deviation of the scores on the scale of the latest
+        vocabulary version (beans, ADR 0057), after conversion of ratings made
+        on an older scale, rounded to one decimal by the server.
       type: number
       minimum: 0
       maximum: 5

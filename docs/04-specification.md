@@ -28,7 +28,7 @@ The app and the website use one word for each thing (M2-T148).
 
 Consequences: there is no username, no display name, no bean nickname, no comment and no support form in the app. Identity comes from Sign in with Apple. Support runs through a mailto link outside the app.
 
-The machine-readable lists live in `contracts/vocabulary/v<N>/` (latest published: v2). They are the single source of truth for the app, the API and the tests.
+The machine-readable lists live in `contracts/vocabulary/v<N>/` (latest published: v6; the app bundles v5 until M2-T140). They are the single source of truth for the app, the API and the tests.
 
 ## F1 Scan and catalogue
 
@@ -70,7 +70,7 @@ A brew can have up to 6 photos, taken with the camera or picked from the photo l
 
 ## F3 Rating
 
-Each brew is scored on eight criteria, 1 to 10 in half steps. They follow the attribute set used in professional cupping, reduced to what a home drinker can judge.
+Each brew is scored on eight criteria, 1 to 10 in half steps up to vocabulary v5. From v6 the scale is five beans, 1 to 5 in half steps (ADR 0057): the API accepts it, the app switches with M2-T140, and a stored rating keeps its own scale (`contracts/README.md`, "Converting scores between versions"). They follow the attribute set used in professional cupping, reduced to what a home drinker can judge.
 
 | Criterion | Question shown to the user |
 | --- | --- |

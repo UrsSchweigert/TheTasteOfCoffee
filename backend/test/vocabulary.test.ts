@@ -31,8 +31,8 @@ describe('src/generated/vocabulary.ts', () => {
     expect(committed === generateVocabularyFromContract(), 'run `npm run generate` and commit the result').toBe(true);
   });
 
-  it('holds v1 to v5, the published versions', () => {
-    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5']);
+  it('holds v1 to v6, the published versions', () => {
+    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6']);
     const lists = publishedVocabularies[1]?.lists ?? {};
     expect(lists.methods).toEqual(ids(v1('brew').methods));
     expect(lists.milk_types).toEqual(ids(v1('brew').milk_types));
@@ -125,6 +125,13 @@ describe('src/generated/vocabulary.ts', () => {
 describe('conformsToVocabulary', () => {
   const brew = BrewInputSchema.parse(validBrewInput());
 
+  it('has the rating scale of each version: 1 to 10 up to v5, 1 to 5 in v6', () => {
+    for (const version of [1, 2, 3, 4, 5]) {
+      expect(publishedVocabularies[version]?.ranges['criteria.scale@1'], `v${String(version)}`).toEqual({ minimum: 1, maximum: 10, multipleOf: 0.5 });
+    }
+    expect(publishedVocabularies[6]?.ranges['criteria.scale@1']).toEqual({ minimum: 1, maximum: 5, multipleOf: 0.5 });
+  });
+
   it('accepts a valid v1 brew', () => {
     expect(conformsToVocabulary('BrewInput', brew, 1)).toBe(true);
   });
@@ -135,11 +142,11 @@ describe('conformsToVocabulary', () => {
   });
 
   it('rejects an unpublished or unknown version', () => {
-    expect(publishedVocabulary(5)).toBeDefined();
-    expect(publishedVocabulary(6)).toBeUndefined();
+    expect(publishedVocabulary(6)).toBeDefined();
+    expect(publishedVocabulary(7)).toBeUndefined();
     expect(publishedVocabulary(0)).toBeUndefined();
     expect(publishedVocabulary(1.5)).toBeUndefined();
-    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 6 }, 6)).toBe(false);
+    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 7 }, 7)).toBe(false);
     expect(conformsToVocabulary('NoSuchSchema', brew, 1)).toBe(false);
   });
 
@@ -228,18 +235,18 @@ describe('the vocabulary generator', () => {
   });
 
   it('leaves out a draft version, and refuses one that is half published', () => {
-    // A draft v6, copied from v5 as contracts/README.md "Publishing a version" says.
+    // A draft v7, copied from v6 as contracts/README.md "Publishing a version" says.
     const root = copy();
-    cpSync(join(root, 'v5'), join(root, 'v6'), { recursive: true });
+    cpSync(join(root, 'v6'), join(root, 'v7'), { recursive: true });
     for (const name of ['bean', 'brew', 'criteria', 'feedback', 'flavour_notes', 'shelf']) {
-      const file = join(root, 'v6', `${name}.json`);
-      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 5', '"version": 6').replace('"status": "published"', '"status": "draft"'));
+      const file = join(root, 'v7', `${name}.json`);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 6', '"version": 7').replace('"status": "published"', '"status": "draft"'));
     }
     const source = generateVocabularySource(contract, readVocabularyDir(root));
-    expect(source).toContain('"5"');
-    expect(source).not.toContain('"6"');
+    expect(source).toContain('"6"');
+    expect(source).not.toContain('"7"');
     expect(source).toBe(generateVocabularyFromContract());
-    const file = join(root, 'v6', 'bean.json');
+    const file = join(root, 'v7', 'bean.json');
     writeFileSync(file, readFileSync(file, 'utf8').replace('"status": "draft"', '"status": "published"'));
     expect(() => generateVocabularySource(contract, readVocabularyDir(root))).toThrow(/some files are published/);
   });

@@ -2531,7 +2531,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t131-shelf-slide`): why it faded: each tile was swapped between the real button and an empty placeholder in the same moment the row moved, so the old tiles faded where they stood and the new ones faded in where they ended up; nothing moved. Now both pages are put in place first, then slide together by one shelf width (the pages stand a shelf width apart), and the old page is taken away after the slide. Swipe and arrows use the same path. With Reduce Motion the page changes at once: no slide, and no longer the short cross-fade of M2-T108. A first version still jumped on most page changes; the move is now animated explicitly. Simulator recordings (iOS 27.2) of the final animation code, driven by a temporary timer that was removed again: 19 of 19 changes slid, and with Reduce Motion 11 of 11 changed in one frame. Still open: the `ios` job and the owner's check on the phone (iOS 26.7.3), which has not been tried.
 
 ### M2-T132 Contract: vocabulary v6 (scale 1 to 5), conversion cases, API version 6
-- status: todo
+- status: in-progress (2026-12-05: built and tested on the Mac; waits for the reviewer and the `ios` job on the pull request)
 - owner: contract-keeper
 - depends: none
 - implements: M2-T126; ADR 0057; `docs/design/bean-rating-proposal.md`, "Converting old ratings"; docs/04 Input model and F3; CLAUDE.md invariants 1, 2 and "contract first".
@@ -2545,6 +2545,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - The iOS app stays on v5: `scripts/generate-ios-vocabulary.mjs` gets a pinned app version (5), `--check` and the Xcode folder reference agree with the pin, a script test covers it, and README publishing step 5 says the pin ends with M2-T140. `generate-ios-api.mjs --check` passes. The `ios` job passes (the generated API file changes).
   - `contracts` tests, `backend` `npm test` and `check:generated`, script tests and `check-no-free-text.sh` pass. ADR 0057 gets an addendum with: union bounds in the API, the unit of the stored sums, the app pin, the export keeping stored values. docs/04 "latest published" is corrected.
   - Gate 1 of M2-T126 (no dev deploy from `main`) starts with this merge; the pull request body says so.
+- note (2026-12-05, contract-keeper, branch `task/m2-t132-vocabulary-v6`): v6 published and locked; API 0.20.0; lint takes the union for `criteria.scale` only (`UNION_RANGES`); conversion rule in `contracts/README.md`, cases in `contracts/conversion/score_cases.json`; app pinned to v5 (`APP_VOCABULARY_VERSION`); ADR 0057 addendum. Backend: only generated files and tests. `API.swift` changed in doc comments, the contract version and nothing else (`swiftc -parse` with Xcode 27.2; no app build or simulator run here, the `ios` job decides). For later tasks: the CI `ios` job's path list does not hold `contracts/conversion/`, so once the iOS tests read the cases file (M2-T138), add it there. The pull request body says that gate 1 of M2-T126 starts with the merge: nothing is deployed from `main` to dev until M2-T134 is merged.
 
 ### M2-T133 Backend: one score conversion by vocabulary version, used by the plausibility rules
 - status: todo

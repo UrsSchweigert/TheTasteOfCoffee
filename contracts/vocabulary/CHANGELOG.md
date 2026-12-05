@@ -2,6 +2,17 @@
 
 A published version is immutable. Every change to a list goes into the next `v<N>/` directory and is recorded here. Removing or renaming an id is a breaking change and needs an ADR in `docs/decisions/`.
 
+## 2026-12-05: v6 published
+
+Task M2-T132 (ADR 0057, the owner's decision of 2026-12-03: ratings in beans, 1 to 5 in half steps). Published directly: the owner decided the scale, and no list changes. `v6.lock.json` locks all six files; v6 is now immutable. v1 to v5 are untouched.
+
+- `criteria.json` `scale`: 1 to 10 becomes 1 to 5, step 0.5 as before. Every other file is v5 byte for byte except `version`. No list, id or label changed; the flavour notes did not change (v3 as approved).
+- The API follows (`openapi.yaml` 0.20.0): `VocabularyVersion.maximum: 6`. `Score` keeps the widest bounds over all published versions (1 to 10, step 0.5); the version sent decides. The lint accepts a differing range for `criteria.scale` only (`UNION_RANGES`). The backend loads and accepts versions 1 to 6.
+- Stored ratings are not rewritten. The conversion rule is in `contracts/README.md`, "Converting scores between versions", with cases in `contracts/conversion/score_cases.json`.
+- The iOS app stays on v5 (`APP_VOCABULARY_VERSION`) until M2-T140. The reference recipe and taste sets stay stamped `vocabulary_version` 5, the version the app bundles.
+- Deploy: nothing goes from `main` to dev between this merge and the merge of M2-T134 (M2-T126, gate 1).
+- Not breaking for the API: no id, field or bound was removed or narrowed. The meaning of community means and spreads changes to beans (with M2-T134 and M2-T136); an older app build would show them on the wrong scale, accepted by ADR 0057 while the app is on TestFlight only.
+
 ## 2026-12-01: v5 published
 
 Task M4-T6 (ADR 0043: typed feedback and anonymous placement counters). Published directly: the lists are small, the ids are the ones of the ADR and of `audit/v1/audit.json`, and every file but the new one is v4 byte for byte except `version`. `v5.lock.json` locks all six files; v5 is now immutable. v1 to v4 are untouched.
