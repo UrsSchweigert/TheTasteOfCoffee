@@ -89,3 +89,4 @@ What this costs, what it rules out, when to revisit.
 - [0062 The navigation bar title is outside the screen's type hierarchy](0062-bar-title-outside-type-hierarchy.md)
 - [0063 Batches of up to six tasks; one full UI run per batch](0063-bigger-batches.md)
 - [0064 A bag's coffee can be changed although it has brews](0064-change-a-bags-coffee-with-brews.md)
+- [0065 The shelf bag looks like its package, made on the phone](0065-bag-looks-like-its-package.md)

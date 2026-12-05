@@ -156,6 +156,8 @@ final class SyncHost {
         engine?.nextIdleWake = nil
         store?.onSave = nil
         engine = nil
+        // No picture of a bag is made or kept once the store is closed (M2-T156).
+        store?.lookLibrary?.stop()
         store = nil
         puller = nil
         labelPhotoQueue = nil

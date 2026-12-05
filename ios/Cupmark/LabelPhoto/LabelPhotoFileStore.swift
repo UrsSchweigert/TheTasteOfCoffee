@@ -23,13 +23,18 @@ import os
 /// it; the store's sweep (`AccountStore.sweepBagLabelPhotos()`) deletes the photos of bags that are gone;
 /// `removeFolder(of:)` (account deletion) and `removeFolders(exceptOf:)` ("Remove Data of Other Accounts") delete it
 /// with everything else of the account.
+///
+/// The `Looks` subfolder (M2-T156, `BagLookStore`) holds the pictures made from the bags' photos and is kept and
+/// removed in the same way as `Bags`.
 struct LabelPhotoFolders: Sendable {
     /// The subfolder of an account's folder that holds its queued photos.
     static let queueFolderName = "Queued"
     /// The subfolder of an account's folder that holds its bags' own label photos (M2-T129).
     static let bagFolderName = "Bags"
+    /// The subfolder with the pictures made from the bags' photos (M2-T156).
+    static let lookFolderName = "Looks"
     /// The subfolders that stay with the account's store across a sign-out.
-    static let keptFolderNames: Set<String> = [queueFolderName, bagFolderName]
+    static let keptFolderNames: Set<String> = [queueFolderName, bagFolderName, lookFolderName]
 
     let root: URL
 
@@ -57,6 +62,11 @@ struct LabelPhotoFolders: Sendable {
         BagLabelPhotoStore(directory: store(for: account).directory.appending(path: LabelPhotoFolders.bagFolderName, directoryHint: .isDirectory))
     }
 
+    /// The cache of the pictures made from the photos of `account`'s bags (M2-T156).
+    func looks(for account: AccountID) -> BagLookStore {
+        BagLookStore(directory: store(for: account).directory.appending(path: LabelPhotoFolders.lookFolderName, directoryHint: .isDirectory))
+    }
+
     /// Deletes the folder of `account` and every photo in it, queued ones included.
     func removeFolder(of account: AccountID) {
         try? FileManager.default.removeItem(at: store(for: account).directory)
@@ -76,6 +86,7 @@ struct LabelPhotoFolders: Sendable {
         }
         LabelPhotoFolders.removeIfEmpty(queue(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(bags(for: account).directory)
+        LabelPhotoFolders.removeIfEmpty(looks(for: account).directory)
         LabelPhotoFolders.removeIfEmpty(folder)
     }
 
@@ -94,6 +105,7 @@ struct LabelPhotoFolders: Sendable {
             }
             LabelPhotoFolders.removeIfEmpty(queue(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(bags(for: other).directory)
+            LabelPhotoFolders.removeIfEmpty(looks(for: other).directory)
             LabelPhotoFolders.removeIfEmpty(entry)
         }
         store(for: account).removeStale(now: now)

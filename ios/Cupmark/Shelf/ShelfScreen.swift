@@ -264,7 +264,9 @@ struct ShelfScreen: View {
                     onMakeDefault: { id in model.makeDefault(id) == .moved },
                     // The tile is a button; the entry route is registered at the stack root.
                     onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
-                    burst: addedBag
+                    burst: addedBag,
+                    // The bags that look like their package (M2-T156), made once per photo and only drawn here.
+                    looks: store.bagLookLibrary.looks
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
@@ -472,6 +474,10 @@ struct ShelfScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             reloadHome()
         }
+        // A bag's own photo is written after the bag was saved (M2-T129): its look follows (M2-T156).
+        .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: store)) { _ in
+            refreshLooks()
+        }
         .task(id: addedBag) {
             await finishAddedBagEffect()
         }
@@ -498,6 +504,8 @@ struct ShelfScreen: View {
         .onChange(of: scenePhase) { _, phase in
             // Days since roast move on with the calendar day.
             if phase == .active {
+                // A bag's look that could not be made or loaded gets another try (M2-T156).
+                store.bagLookLibrary.retryFailed()
                 reloadHome()
                 askForConfirmationIfDue()
                 nearby.screenAppeared()
@@ -660,6 +668,12 @@ struct ShelfScreen: View {
         carousel.update(bagIDs: model.sceneRows.map(\.id))
         cupShot.reload()
         recentPhotos.reload()
+        refreshLooks()
+    }
+
+    /// Reads or makes the looks of the shelf's bags (M2-T156), off the main actor; nothing for a photo already done.
+    private func refreshLooks() {
+        store.bagLookLibrary.refresh(model.sceneRows.map(\.id), client: apiClient)
     }
 
     /// The bag "Add Brew" is for: the one the carousel is on, or the default bag, the first of the

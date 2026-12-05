@@ -59,6 +59,27 @@ enum UITestFixtures {
         ProcessInfo.processInfo.arguments.contains(labelPhotoArgument)
     }
 
+    /// Launch argument (M2-T156), used together with `labelPhotoArgument`: the first bag's own photo is a large
+    /// made-up package, so the shelf bag gets a photo label and not only colours.
+    static let packageLookArgument = "-CupmarkUITestPackageLook"
+
+    /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
+    /// words would be.
+    static func packageJPEG() -> Data {
+        let size = CGSize(width: 600, height: 800)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.08, green: 0.2, blue: 0.45, alpha: 1).setFill()
+            context.fill(CGRect(x: 60, y: 64, width: 480, height: 672))
+            UIColor(red: 0.8, green: 0.15, blue: 0.1, alpha: 1).setFill()
+            context.fill(CGRect(x: 60, y: 300, width: 480, height: 190))
+        }
+        return image.jpegData(compressionQuality: 0.9) ?? Data()
+    }
+
     static let catalogueBeanID = "01JD00000000000000000000B1"
     static let describedBeanID = "01JD00000000000000000000B2"
     static let shelfEntryID = "01JD00000000000000000000S1"
@@ -72,6 +93,36 @@ enum UITestFixtures {
     /// The bags' own label photos of this launch (M2-T129), the same way.
     private static let bagPhotoFolder = FileManager.default.temporaryDirectory
         .appending(path: "CupmarkUITestBagPhotos-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    /// The pictures made from the bags' photos in this launch (M2-T156), the same way.
+    private static let bagLookFolder = FileManager.default.temporaryDirectory
+        .appending(path: "CupmarkUITestBagLooks-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    /// The foreground mask of Vision may not work in a simulator, so a UI-test launch gives the picture work a known
+    /// one (M2-T156): the middle of the photo is the package, with two lines of text on it and no flat front found.
+    private static let packageVision = PackageVision(
+        mask: { image in
+            var mask = PixelImage(width: image.width, height: image.height)
+            let marginX: CGFloat = CGFloat(image.width) * 0.1
+            let marginY: CGFloat = CGFloat(image.height) * 0.08
+            let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            let package = whole.insetBy(dx: marginX, dy: marginY)
+            for y in 0..<image.height {
+                for x in 0..<image.width {
+                    let white: Double = package.contains(CGPoint(x: x, y: y)) ? 1 : 0
+                    mask.set(x, y, PackageRGB(r: white, g: white, b: white))
+                }
+            }
+            return mask.cgImage
+        },
+        textBoxes: { _ in
+            [
+                PackageQuad(CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.08)),
+                PackageQuad(CGRect(x: 0.35, y: 0.54, width: 0.3, height: 0.05))
+            ]
+        },
+        documentQuad: { _ in nil }
+    )
 
     /// The brew photo backup setting of a UI-test launch: its own `UserDefaults` suite, emptied
     /// at the first use in the process, so every launch starts with the default (off) and the
@@ -131,10 +182,13 @@ enum UITestFixtures {
         // The brew photos of a launch go to one folder of the temporary directory, emptied here.
         try? FileManager.default.removeItem(at: brewPhotoFolder)
         try? FileManager.default.removeItem(at: bagPhotoFolder)
+        try? FileManager.default.removeItem(at: bagLookFolder)
         let store = try AccountStore.inMemory(
             brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
-            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder)
+            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
+            bagLooks: BagLookStore(directory: bagLookFolder)
         )
+        store.packageVision = packageVision
         if withProfile {
             let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
             profile.syncState = .synced
@@ -153,7 +207,8 @@ enum UITestFixtures {
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
         // The first bag's own label photo (M2-T129), as the add flow keeps it.
         if hasPackagePhotos {
-            try store.bagLabelPhotos?.write(labelPhoto: UITestBrewPhotoPicker.fixtureJPEG(), for: entry.localID)
+            let large = ProcessInfo.processInfo.arguments.contains(packageLookArgument)
+            try store.bagLabelPhotos?.write(labelPhoto: large ? packageJPEG() : UITestBrewPhotoPicker.fixtureJPEG(), for: entry.localID)
         }
         let second = StoredShelfEntry(
             try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar),

@@ -56,6 +56,19 @@ enum Theme {
     static let bagTintBlackOpacity = 0.5
     static let bagTintCreamOpacity = 0.2
 
+    /// `cream`'s own components, for the work on a bag's photo (M2-T156): the bag screen's background is made only as
+    /// dark as cream text needs. A test checks them against the colour set.
+    static let creamComponents = PackageRGB(r: creamShare(243), g: creamShare(227), b: creamShare(200))
+
+    private static func creamShare(_ byte: Double) -> Double {
+        byte / 255
+    }
+
+    /// A colour taken from the photo of a bag's package (M2-T156), for the shelf bag's label. A graphic, never text.
+    static func packageColour(_ colour: PackageRGB) -> Color {
+        Color(red: colour.r, green: colour.g, blue: colour.b)
+    }
+
     /// How much of the marble shows through a plate that carries cream text on it: the plate is
     /// `espresso` at this opacity over the marble art, and fully opaque with Reduce Transparency.
     /// With it, cream text on the lightest pixel of the marble is above 7:1;
@@ -282,31 +295,43 @@ enum BagTint: CaseIterable, Sendable {
     }
 }
 
-/// An almost transparent layer of a bag's colour between the screen background and the content (M2-T145).
-/// Decorative: hidden from VoiceOver, and it takes no touches.
+/// What lies between the screen background and the content of a bag's screen: the soft blur of its package
+/// (M2-T156), else an almost transparent layer of its shelf colour (M2-T145). With Reduce Transparency or Increase
+/// Contrast neither. Decorative: hidden from VoiceOver, and it takes no touches.
 private struct BagBackdrop: ViewModifier {
     let tint: BagTint?
+    let picture: CGImage?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content.background {
-            if let tint, BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
-                tint.colour
-                    .opacity(tint.opacity)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            if BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
+                if let picture {
+                    // Stretched to the screen, so the colours stay where they are on the package.
+                    Image(decorative: picture, scale: 1)
+                        .resizable()
+                        .interpolation(.medium)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else if let tint {
+                    tint.colour
+                        .opacity(tint.opacity)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
         }
     }
 }
 
 extension View {
-    /// The layer of a bag's colour behind this screen (M2-T145). Put it before `marbleScreen()`, so it lies
-    /// between the marble and the content; nil adds none.
-    func bagBackdrop(_ tint: BagTint?) -> some View {
-        modifier(BagBackdrop(tint: tint))
+    /// The layer of a bag behind this screen (M2-T145, M2-T156). Put it before `marbleScreen()`, so it lies
+    /// between the marble and the content; both nil adds none.
+    func bagBackdrop(_ tint: BagTint?, picture: CGImage? = nil) -> some View {
+        modifier(BagBackdrop(tint: tint, picture: picture))
     }
 }
 

@@ -40,11 +40,10 @@ extension AccountStore {
         }
         let entries = bagLabelPhotosToRemove
         bagLabelPhotosToRemove.removeAll()
-        guard let bagLabelPhotos else {
-            return
-        }
         for entry in entries {
-            bagLabelPhotos.remove(entry)
+            bagLabelPhotos?.remove(entry)
+            // The pictures made from the bag's photo (M2-T156) go with it.
+            bagLooks?.remove(entry)
         }
     }
 
@@ -61,7 +60,7 @@ extension AccountStore {
     /// open, `SyncHost`). If the bags cannot be read, nothing is deleted. Returns how many files went.
     @discardableResult
     func sweepBagLabelPhotos() -> Int {
-        guard let bagLabelPhotos else {
+        guard bagLabelPhotos != nil || bagLooks != nil else {
             return 0
         }
         let live: Set<UUID>
@@ -71,7 +70,8 @@ extension AccountStore {
             bagLabelPhotoLogger.error("The bag photo sweep could not read the bags; no file was deleted.")
             return 0
         }
-        return bagLabelPhotos.removeAll(except: live)
+        bagLooks?.removeAll(except: live)
+        return bagLabelPhotos?.removeAll(except: live) ?? 0
     }
 }
 
@@ -106,6 +106,11 @@ enum BagLabelPhotoKeeper {
             files.remove(entry)
         }
         let kept = written.intersection(live)
+        // Another photo: the pictures made from the one before (M2-T156) go.
+        for entry in kept {
+            store.bagLooks?.remove(entry)
+            store.lookLibrary?.photoChanged(of: entry)
+        }
         if !kept.isEmpty {
             NotificationCenter.default.post(name: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
         }

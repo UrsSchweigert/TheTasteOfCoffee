@@ -164,6 +164,16 @@ extension Theme {
             static let labelY = 132.0 / 340.0
             static let labelWidth = 132.0 / 250.0
             static let labelHeight = 156.0 / 340.0
+            /// The label with the package's front (M2-T156), in pixels of the 250 by 340 bag art: x, y, width and
+            /// height, and of it the cream strip at the bottom with the name and the score.
+            static let photoLabel = (x: 60.0, y: 70.0, width: 166.0, height: 242.0)
+            static let photoStripHeight = 66.0
+            /// The plain cream label of a bag in its package's colour without a photo label (M2-T156), in the same
+            /// pixels: it covers the printed label of the black art and holds the name's area above.
+            static let colourLabel = (x: 66.0, y: 121.0, width: 154.0, height: 178.0)
+            /// The bands of the second colour at the top and bottom of that label.
+            static let colourBandTop = 10.0
+            static let colourBandBottom = 6.0
         }
 
         /// The pill art is 700 by 180 pixels with round ends; its straight middle, which fills

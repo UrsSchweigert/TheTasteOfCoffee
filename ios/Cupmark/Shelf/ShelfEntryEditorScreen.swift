@@ -33,6 +33,7 @@ struct ShelfEntryEditorScreen: View {
     /// The neighbouring bags and how to turn to them (M2-T144); nil where the screen shows one bag only.
     private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.apiClient) private var apiClient
     @State private var confirmingDelete = false
     /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State private var explainingDelete = false
@@ -186,8 +187,8 @@ struct ShelfEntryEditorScreen: View {
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
-        // A stored bag's colour on the shelf, faint, over the marble (M2-T145).
-        .bagBackdrop(backdrop)
+        // The soft blur of the bag's package (M2-T156), else its colour on the shelf, faint (M2-T145).
+        .bagBackdrop(backdrop, picture: backdropPicture)
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -247,10 +248,12 @@ struct ShelfEntryEditorScreen: View {
             repeats?.reload()
             photos?.reload()
             packagePhoto?.reload()
+            refreshLook()
         }
         // A bag's own photo is written after the bag was saved, off the main actor (M2-T129).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: model.store)) { _ in
             packagePhoto?.reload(photoChanged: true)
+            refreshLook()
         }
         .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
         .onGeometryChange(for: CGSize.self) { proxy in
@@ -266,6 +269,7 @@ struct ShelfEntryEditorScreen: View {
             // The action row and the photos group are there before their own group is opened.
             repeats?.reload()
             photos?.reload()
+            refreshLook()
         }
         // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
         // hidden while offline or on a failed read. Again when the entitlement changes (a purchase).
@@ -291,6 +295,21 @@ struct ShelfEntryEditorScreen: View {
             return nil
         }
         return BagTint(art: HomeBagArt.name(for: localID))
+    }
+
+    /// The soft blur of a stored bag's package (M2-T156); nil while adding, without a photo and until it is made.
+    private var backdropPicture: CGImage? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return model.store.bagLookLibrary.look(of: localID)?.backdrop
+    }
+
+    private func refreshLook() {
+        guard case .edit(let localID) = model.mode else {
+            return
+        }
+        model.store.bagLookLibrary.refresh([localID], client: apiClient)
     }
 
     /// The bean the community read is for; nil for a bag being added (no averages there, T24 shows the bean).

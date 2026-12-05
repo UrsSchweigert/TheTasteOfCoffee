@@ -72,8 +72,9 @@ private struct PrimaryFocus: Equatable {
 /// - A change of order (M2-T87: Set as primary, Move up, Move down) slides the bags to their new
 ///   places in about 0.3 s (`HomeCarouselModel.reorderCount`, tiles keep their identity by their
 ///   bag id); the default mark moves with its bag. Reduce Motion: they jump.
+/// - A bag with a photo of its package can look like it (M2-T156, `looks`): colour, and the front as its label.
 /// - A bag's name is drawn by the app on the plain label area of the bag art, scaled down to fit
-///   (the pictures hold no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
+///   (the art holds no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
 /// - The tap menu (M2-T123, ADR 0041): a tap on a bag tile opens a small popover at the tile with
@@ -108,6 +109,8 @@ struct HomeCarouselView: View {
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
     /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
     var burst: BagBurst? = nil
+    /// The bags that look like their package (M2-T156); a bag without a look is drawn as always.
+    var looks: [UUID: BagLook] = [:]
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
@@ -542,7 +545,7 @@ struct HomeCarouselView: View {
             Button {
                 tap { menuBag = id }
             } label: {
-                bagFace(title: title, score: score, art: HomeBagArt.name(for: id))
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: looks[id])
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
                             defaultMark
@@ -734,39 +737,116 @@ struct HomeCarouselView: View {
 
     /// The bag's picture with its name on the label area, in dark espresso. The name wraps, scales
     /// down and is limited to a few lines, so a long name never leaves the label.
-    private func bagFace(title: String, score: String?, art: String) -> some View {
-        Image(decorative: art)
-            .resizable()
+    ///
+    /// With a look made from the bag's photo (M2-T156) the bag has the package's colour; its label is the package's
+    /// front with the name and score on a cream strip under it, or, where there is no good front, a cream label with
+    /// bands of the second colour and the name and score where they always are. All pictures are decorative.
+    private func bagFace(title: String, score: String?, art: String, look: BagLook?) -> some View {
+        bagPicture(art: art, look: look)
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .allowsHitTesting(false)
             .overlay(alignment: .topLeading) {
-                // The name takes the room the score leaves (it wraps, then scales down); the score is
-                // on a line of its own at the bottom of the label with a fixed size, so it is never the
-                // part that shrinks or is cut. Both are in the label's frame and clip nothing.
-                VStack(spacing: 1) {
-                    Text(verbatim: title)
-                        .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
-                        .foregroundStyle(Theme.espresso)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
-                        .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if let score {
-                        Text(verbatim: score)
-                            .font(.system(size: Self.scoreSize, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.espresso)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
-                            .fixedSize(horizontal: false, vertical: true)
+                if let look, let front = look.label {
+                    photoLabel(front: front, title: title, score: score)
+                } else {
+                    ZStack(alignment: .topLeading) {
+                        if let look {
+                            colourLabel(accent: look.accent)
+                        }
+                        plainLabel(title: title, score: score)
                     }
                 }
-                .frame(width: layout.labelSize.width, height: layout.labelSize.height)
-                .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
-                .allowsHitTesting(false)
             }
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func bagPicture(art: String, look: BagLook?) -> some View {
+        if let look {
+            Image(decorative: look.bag, scale: 1)
+                .resizable()
+        } else {
+            Image(decorative: art)
+                .resizable()
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// The name takes the room the score leaves (it wraps, then scales down); the score is
+    /// on a line of its own at the bottom of the label with a fixed size, so it is never the
+    /// part that shrinks or is cut. Both are in the label's frame and clip nothing.
+    private func plainLabel(title: String, score: String?) -> some View {
+        VStack(spacing: 1) {
+            Text(verbatim: title)
+                .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
+                .foregroundStyle(Theme.espresso)
+                .multilineTextAlignment(.center)
+                .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
+                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let score {
+                scoreText(score)
+            }
+        }
+        .frame(width: layout.labelSize.width, height: layout.labelSize.height)
+        .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
+        .allowsHitTesting(false)
+    }
+
+    private func scoreText(_ score: String) -> some View {
+        Text(verbatim: score)
+            .font(.system(size: Self.scoreSize, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Theme.espresso)
+            .lineLimit(1)
+            .minimumScaleFactor(0.9)
+            .fixedSize()
+    }
+
+    private func colourLabel(accent: PackageRGB) -> some View {
+        let frame = layout.colourLabelFrame
+        return VStack(spacing: 0) {
+            Theme.packageColour(accent)
+                .frame(height: layout.colourBandTop)
+            Theme.cream
+            Theme.packageColour(accent)
+                .frame(height: layout.colourBandBottom)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
+    }
+
+    private func photoLabel(front: CGImage, title: String, score: String?) -> some View {
+        let frame = layout.photoLabelFrame
+        return VStack(spacing: 0) {
+            Image(decorative: front, scale: 1)
+                .resizable()
+                .scaledToFill()
+                .frame(width: layout.photoSize.width, height: layout.photoSize.height)
+                .clipped()
+            HStack(spacing: 2) {
+                Text(verbatim: title)
+                    .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
+                    .foregroundStyle(Theme.espresso)
+                    .multilineTextAlignment(score == nil ? .center : .leading)
+                    .lineLimit(2)
+                    .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+                    .frame(maxWidth: .infinity, alignment: score == nil ? .center : .leading)
+                if let score {
+                    scoreText(score)
+                }
+            }
+            .padding(.horizontal, 3)
+            .frame(width: frame.width, height: layout.photoStripHeight)
+            .background(Theme.cream)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
     }
 
     // MARK: - Arrows and dots
