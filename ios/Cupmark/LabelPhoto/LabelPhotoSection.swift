@@ -82,7 +82,7 @@ struct LabelPhotoSection: View {
             }
             if draft.hasNoLabel {
                 VStack(alignment: .leading, spacing: 4) {
-                    NoShelfLabelHint(identifier: "label-photo-no-label")
+                    NoShelfLabelHint(rule: draft.noLabelRule, identifier: "label-photo-no-label")
                     PackagePhotoInstruction(identifier: "label-photo-instruction")
                 }
             }

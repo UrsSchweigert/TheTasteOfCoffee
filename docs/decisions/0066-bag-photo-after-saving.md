@@ -23,3 +23,14 @@ Until now a bag had an own photo only if one was taken while describing its coff
 - The check tells whether a photo label can be made, not whether the photo is good; a photo of another side of the package can pass.
 - The instruction on the camera is drawn over the system camera, also over its "Retake / Use Photo" step. It was seen in the iOS 27.2 simulator's camera before the shot; the step after the shot and its place on a phone are not confirmed yet.
 - The website privacy text names both kinds of photo.
+
+## Addendum M2-T167 (2026-12-05)
+
+From the owner's phone check of #358 and the review of M2-T166:
+
+- **The name on the photo label's strip has the strip's full width** and up to two lines; the score moved to a small cream plate in the photo's top trailing corner. What VoiceOver reads for a bag is unchanged (the bag's face is decorative).
+- **The instruction names the four rules** of a shelf label: the front of the package, all of it in view, some space around it, the words sharp and readable. It replaces the sentence of point 4, on the same places, and is now also on the camera of the extra label photos of a saved coffee.
+- **The note names the rule that failed**, taken from the existing reasons only: no words on the package (front), a word at the photo's border (all in view), the package larger than the accepted share of the photo (space around it), the package smaller than that share or too few pixels (readable). An irregular outline, a word the label's shape would cut and no package found keep the general note. There is no separate sharpness check; "sharp" is part of the rule only.
+- **VoiceOver reads the note once**, when the check's answer arrives (the model posts it), not each time the row scrolls back into view.
+- **A line under the bag screen's photo button** says that the photo is saved at once and "Save" is not needed.
+- **A coffee change during the write wins.** Every coffee change (saved by the person or pulled) stages the photo's removal; the store counts those removals per bag, and a photo whose bag had one since the photo was taken is removed again when it is written. A bean merged by sync is the same coffee and does not count.

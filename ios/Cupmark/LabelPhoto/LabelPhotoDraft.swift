@@ -74,19 +74,25 @@ final class LabelPhotoDraft {
     /// True when no shelf label can be made from the attached photo (M2-T166): the screen says so. The photo stays
     /// attached and is used as before; nothing is blocked, also not while the check runs.
     private(set) var hasNoLabel = false
+    /// The rule the attached photo missed, where the check knows it (M2-T167): the note names it.
+    private(set) var noLabelRule: BagLabelCheck.Rule?
 
     private let prepare: Prepare
     private let check: Check
+    /// Tells VoiceOver once, when the check's answer arrives (M2-T167: not each time the note scrolls into view).
+    private let announce: @MainActor (String) -> Void
     /// Raised by every capture and removal, so a slow encoding that finishes after a newer
     /// capture, or after Remove, is dropped.
     @ObservationIgnored private var generation = 0
 
     init(
         prepare: @escaping Prepare = { try await PreparedLabelPhoto.prepare($0) },
-        check: @escaping Check = { _ in .notChecked }
+        check: @escaping Check = { _ in .notChecked },
+        announce: @escaping @MainActor (String) -> Void = NoShelfLabelNote.announce
     ) {
         self.prepare = prepare
         self.check = check
+        self.announce = announce
     }
 
     /// The encoded JPEG to upload, if one is attached.
@@ -104,14 +110,18 @@ final class LabelPhotoDraft {
         generation += 1
         let current = generation
         state = .preparing
-        hasNoLabel = false
+        clearNoLabel()
         do {
             let prepared = try await prepare(capture)
             guard current == generation else { return }
             state = .attached(prepared)
             let result = await check(prepared.photo.data)
             guard current == generation else { return }
-            hasNoLabel = result == .noLabel
+            hasNoLabel = result.isNoLabel
+            noLabelRule = result.missedRule
+            if hasNoLabel {
+                announce(NoShelfLabelNote.text(noLabelRule))
+            }
         } catch {
             guard current == generation else { return }
             state = .failed
@@ -122,6 +132,11 @@ final class LabelPhotoDraft {
     func remove() {
         generation += 1
         state = .empty
+        clearNoLabel()
+    }
+
+    private func clearNoLabel() {
         hasNoLabel = false
+        noLabelRule = nil
     }
 }

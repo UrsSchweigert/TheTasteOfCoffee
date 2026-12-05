@@ -109,10 +109,16 @@ enum L10n {
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     static var bagPhotoSaveFirst: LocalizedStringKey { "bag_photo.save_first" }
+    static var bagPhotoSavedAtOnce: LocalizedStringKey { "bag_photo.saved_at_once" }
     // How to photograph a package, and the note after a photo no shelf label can be made from (M2-T166).
     // Strings, not keys: the camera and the VoiceOver announcement are UIKit.
     static var packagePhotoInstruction: String { String(localized: "package_photo.instruction") }
     static var packagePhotoNoLabel: String { String(localized: "package_photo.no_label") }
+    // The note names the rule the photo missed, where it is known (M2-T167).
+    static var packagePhotoNoLabelFront: String { String(localized: "package_photo.no_label.front") }
+    static var packagePhotoNoLabelAllInView: String { String(localized: "package_photo.no_label.all_in_view") }
+    static var packagePhotoNoLabelSpaceAround: String { String(localized: "package_photo.no_label.space_around") }
+    static var packagePhotoNoLabelReadable: String { String(localized: "package_photo.no_label.readable") }
     static var labelPhotoAttachedAccessibility: LocalizedStringKey { "label_photo.attached.accessibility" }
     static var labelPhotoFailedMessage: LocalizedStringKey { "label_photo.failed.message" }
     static var labelPhotoFailedTitle: LocalizedStringKey { "label_photo.failed.title" }

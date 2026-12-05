@@ -79,8 +79,10 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app, attempts: 10), "no Add Photo")
         XCTAssertEqual(add.label, "Add Photo")
         let instruction = element("bag-photo-instruction", in: app)
-        XCTAssertEqual(instruction.label, "Get the whole package in, with some space around it.")
+        XCTAssertEqual(instruction.label, "Photograph the front of the package: all of it in view, with some space around it, and the words sharp and readable.")
         XCTAssertFalse(app.buttons["bag-photo-remove"].exists)
+        // M2-T167: the owner expected the greyed "Save" to save the photo.
+        XCTAssertEqual(element("bag-photo-saved-at-once", in: app).label, "A photo you take or remove here is saved at once. You do not need to tap Save.")
         keepScreenshot(app, "bag-photo-add")
         add.tap()
 
@@ -149,7 +151,8 @@ final class BagOwnPhotoUITests: XCTestCase {
 
         let hint = element("bag-photo-no-label", in: app)
         XCTAssertTrue(hint.waitForExistence(timeout: 10), "nothing says there is no label")
-        XCTAssertTrue(hint.label.contains("No label for your shelf can be made from this photo."), hint.label)
+        // The stand-in finds no words on the package: the note names the rule, the front (M2-T167).
+        XCTAssertTrue(hint.label.contains("this photo does not show the front of the package"), hint.label)
         let retake = app.buttons["bag-photo-retake"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(retake, in: app, attempts: 10))
         XCTAssertTrue(app.buttons["bag-photo-remove"].exists, "the photo is kept")
@@ -164,7 +167,7 @@ final class BagOwnPhotoUITests: XCTestCase {
     func testTheDescribeScreenSaysHowToTakeThePhotoAndWhenNoLabelCanBeMade() throws {
         let empty = UITestKit.launch(screen: "bean-entry", extraArguments: ["-CupmarkUITestLabelCamera"])
         XCTAssertTrue(empty.buttons["label-photo-take"].waitForExistence(timeout: 30), "no photo card")
-        XCTAssertEqual(element("label-photo-instruction", in: empty).label, "Get the whole package in, with some space around it.")
+        XCTAssertEqual(element("label-photo-instruction", in: empty).label, "Photograph the front of the package: all of it in view, with some space around it, and the words sharp and readable.")
         keepScreenshot(empty, "bag-describe-instruction")
         empty.terminate()
 

@@ -14,6 +14,48 @@ private final class FakeBagCamera: LabelPhotoCameraEnvironment {
     }
 }
 
+/// Holds a prepare step until the test opens it.
+private final class BagPhotoGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    func wait() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let resumeNow = lock.withLock { () -> Bool in
+                if isOpen {
+                    return true
+                }
+                self.continuation = continuation
+                return false
+            }
+            if resumeNow {
+                continuation.resume()
+            }
+        }
+    }
+
+    func open() {
+        let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            isOpen = true
+            let waiting = continuation
+            continuation = nil
+            return waiting
+        }
+        waiting?.resume()
+    }
+}
+
+/// The announcements a model made, in order.
+@MainActor
+private final class Announcements {
+    var texts: [String] = []
+
+    func record(_ text: String) {
+        texts.append(text)
+    }
+}
+
 /// The own photo of a stored bag taken, replaced and removed on its screen (M2-T166): applied at once on the device,
 /// the header photo and the look follow, and nothing is queued, put in the outbox or sent.
 ///
@@ -238,6 +280,7 @@ final class BagOwnPhotoTests: XCTestCase {
         await model.attach(try capture())
 
         XCTAssertTrue(model.hasNoLabel)
+        XCTAssertEqual(model.noLabelRule, .allInView, "the note names the rule (M2-T167)")
         XCTAssertTrue(model.hasPhoto, "the photo is kept")
         XCTAssertEqual(model.activity, .idle)
         XCTAssertEqual(try store.outboxOperations().count, operations)
@@ -250,8 +293,106 @@ final class BagOwnPhotoTests: XCTestCase {
         store.packageVision = BagLookFixtures.vision(maskRect: nil)
         await model.attach(try capture())
         XCTAssertTrue(model.hasNoLabel, "no package found")
+        XCTAssertNil(model.noLabelRule, "no known reason: the general note")
         model.remove()
         XCTAssertFalse(model.hasNoLabel)
+        XCTAssertNil(model.noLabelRule)
+    }
+
+    /// M2-T167: the note says which rule failed, from the existing reasons; the general text where none is known.
+    func testTheNoteNamesTheRuleThatFailed() async throws {
+        let jpeg = try BagLookFixtures.jpeg()
+        let noWords = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(words: []))
+        XCTAssertEqual(noWords, .noLabel(.front))
+        let fills = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1)))
+        XCTAssertEqual(fills, .noLabel(.spaceAround))
+        let tiny = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(maskRect: CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)))
+        XCTAssertEqual(tiny, .noLabel(.readable))
+        let none = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(maskRect: nil))
+        XCTAssertEqual(none, .noLabel(nil))
+
+        XCTAssertEqual(BagLabelCheck.rule(for: .noText), .front)
+        XCTAssertEqual(BagLabelCheck.rule(for: .cutOff), .allInView)
+        XCTAssertEqual(BagLabelCheck.rule(for: .resolution), .readable)
+        for reason: PackageFront.Rejection in [.size, .outline, .wordsCut, .failed] {
+            XCTAssertNil(BagLabelCheck.rule(for: reason), "\(reason)")
+        }
+        XCTAssertEqual(BagLabelCheck.rule(forArea: 0.99, range: 0.1...0.9), .spaceAround)
+        XCTAssertEqual(BagLabelCheck.rule(forArea: 0.05, range: 0.1...0.9), .readable)
+        XCTAssertNil(BagLabelCheck.rule(forArea: 0.5, range: 0.1...0.9))
+
+        // Every rule has its own text, none of them the general one.
+        let texts = Set(BagLabelCheck.Rule.allCases.map { NoShelfLabelNote.text($0) })
+        XCTAssertEqual(texts.count, BagLabelCheck.Rule.allCases.count)
+        XCTAssertFalse(texts.contains(NoShelfLabelNote.text(nil)))
+    }
+
+    /// Review of M2-T166: VoiceOver is told once, when the answer arrives, not each time the note is drawn.
+    func testTheNoteIsAnnouncedOnceWhenTheAnswerArrives() async throws {
+        let store = try makeStore()
+        store.packageVision = BagLookFixtures.vision(words: [])
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let announced = Announcements()
+        let model = BagOwnPhotoModel(entryLocalID: entry.localID, store: store, announce: { text in announced.record(text) })
+
+        await model.attach(try capture())
+        model.reload()
+        model.reload()
+
+        XCTAssertEqual(announced.texts, [NoShelfLabelNote.text(.front)])
+        store.packageVision = BagLookFixtures.vision()
+        await model.attach(try capture())
+        XCTAssertEqual(announced.texts.count, 1, "a usable photo says nothing")
+
+        let draftAnnounced = Announcements()
+        let draft = LabelPhotoDraft(
+            check: { _ in .noLabel(.spaceAround) },
+            announce: { text in draftAnnounced.record(text) }
+        )
+        await draft.attach(try capture())
+        XCTAssertEqual(draft.noLabelRule, .spaceAround)
+        XCTAssertEqual(draftAnnounced.texts, [NoShelfLabelNote.text(.spaceAround)])
+    }
+
+    /// Review of M2-T166: a coffee change saved or pulled while a photo is prepared or written leaves no photo of the
+    /// old package on the bag.
+    func testACoffeeChangeWhileThePhotoIsWrittenKeepsNoPhoto() async throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let id = entry.localID
+        try bags.write(labelPhoto: try BagLookFixtures.jpeg(), for: id)
+        let other = StoredBean(API.Bean(
+            beanId: FakeSyncBackend.id(906), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
+            openFoodFactsMatch: false, openFoodFacts: nil,
+            pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
+        ))
+        try store.addBean(other, syncState: .synced)
+        let gate = BagPhotoGate()
+        let model = BagOwnPhotoModel(entryLocalID: id, store: store, prepare: { capture in
+            await gate.wait()
+            return try await PreparedLabelPhoto.prepare(capture)
+        })
+        let shot = try capture(BagLookFixtures.red)
+
+        let attaching = Task { await model.attach(shot) }
+        while model.activity != .preparing {
+            await Task.yield()
+        }
+        // As the pull or the editor's save does it: another coffee, and the photo staged to go.
+        entry.bean = other
+        store.stageBagLabelPhotoRemoval(ofShelfEntry: id)
+        try store.save()
+        gate.open()
+        await attaching.value
+
+        XCTAssertTrue(bags.entries().isEmpty, "the old package's photo is not kept")
+        XCTAssertFalse(model.hasPhoto)
+
+        // A photo taken after the change is kept.
+        let later = BagOwnPhotoModel(entryLocalID: id, store: store)
+        await later.attach(try capture())
+        XCTAssertTrue(later.hasPhoto)
+        XCTAssertEqual(bags.entries(), [id])
     }
 
     func testACheckThatCannotRunSaysNothing() async throws {
@@ -273,7 +414,7 @@ final class BagOwnPhotoTests: XCTestCase {
         let usable = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision())
         XCTAssertEqual(usable, .usable)
         let fewWords = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(words: []))
-        XCTAssertEqual(fewWords, .noLabel)
+        XCTAssertEqual(fewWords, .noLabel(.front))
         let failed = await BagLabelCheck.run(jpeg, vision: BagLookFixtures.vision(maskFails: true))
         XCTAssertEqual(failed, .notChecked)
         let notAPicture = await BagLabelCheck.run(Data("x".utf8), vision: BagLookFixtures.vision())

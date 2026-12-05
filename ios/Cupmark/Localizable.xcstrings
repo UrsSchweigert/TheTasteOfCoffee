@@ -937,6 +937,24 @@
         }
       }
     },
+    "bag_photo.saved_at_once" : {
+      "comment" : "Bag screen, under the photo button: a photo taken or removed there is kept at once, without Save (M2-T167).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto, das du hier aufnimmst oder entfernst, wird sofort gespeichert. Du musst nicht auf „Speichern“ tippen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo you take or remove here is saved at once. You do not need to tap Save."
+          }
+        }
+      }
+    },
     "bean.attribute.origin" : {
       "comment" : "Label of the bean's origin.",
       "extractionState" : "manual",
@@ -5366,19 +5384,19 @@
       }
     },
     "package_photo.instruction" : {
-      "comment" : "How to photograph a package, under the camera button and on the camera (M2-T166).",
+      "comment" : "How to photograph a package, under the camera button and on the camera (M2-T166); names the four rules of a shelf label (M2-T167).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nimm die ganze Packung auf, mit etwas Platz drum herum."
+            "value" : "Fotografiere die Vorderseite der Packung: ganz im Bild, mit etwas Platz drum herum, die Schrift scharf und lesbar."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get the whole package in, with some space around it."
+            "value" : "Photograph the front of the package: all of it in view, with some space around it, and the words sharp and readable."
           }
         }
       }
@@ -5397,6 +5415,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No label for your shelf can be made from this photo. Keep it, or retake it."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.all_in_view" : {
+      "comment" : "After a photo no shelf label can be made from because part of the package is cut off (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Ein Teil der Packung ist abgeschnitten. Behalte das Foto oder nimm es neu auf, mit der ganzen Packung im Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: part of the package is cut off. Keep the photo, or retake it with all of the package in view."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.front" : {
+      "comment" : "After a photo no shelf label can be made from because it shows no words: not the front (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Dieses Foto zeigt nicht die Vorderseite der Packung. Behalte es oder nimm die Vorderseite neu auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: this photo does not show the front of the package. Keep it, or retake it with the front."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.readable" : {
+      "comment" : "After a photo no shelf label can be made from because the package is too small to read (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Die Packung ist zu klein, um ihre Schrift zu lesen. Behalte das Foto oder nimm es näher auf, mit scharfer, lesbarer Schrift."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: the package is too small to read its words. Keep the photo, or retake it closer, with the words sharp and readable."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.space_around" : {
+      "comment" : "After a photo no shelf label can be made from because the package fills it (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Die Packung füllt das ganze Foto. Behalte es oder nimm es neu auf, mit etwas Platz um die Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: the package fills the photo. Keep it, or retake it with some space around the package."
           }
         }
       }

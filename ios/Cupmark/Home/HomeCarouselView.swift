@@ -804,6 +804,14 @@ struct HomeCarouselView: View {
             .fixedSize()
     }
 
+    private func photoScore(_ score: String) -> some View {
+        scoreText(score)
+            .padding(.horizontal, HomeSceneLayout.photoScorePadding.width)
+            .padding(.vertical, HomeSceneLayout.photoScorePadding.height)
+            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .padding(HomeSceneLayout.photoScoreInset)
+    }
+
     private func colourLabel(accent: PackageRGB) -> some View {
         let frame = layout.colourLabelFrame
         return VStack(spacing: 0) {
@@ -819,6 +827,8 @@ struct HomeCarouselView: View {
         .allowsHitTesting(false)
     }
 
+    /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
+    /// photo's top trailing corner, so it never takes room from the name.
     private func photoLabel(front: CGImage, title: String, score: String?) -> some View {
         let frame = layout.photoLabelFrame
         return VStack(spacing: 0) {
@@ -827,21 +837,20 @@ struct HomeCarouselView: View {
                 .scaledToFill()
                 .frame(width: layout.photoSize.width, height: layout.photoSize.height)
                 .clipped()
-            HStack(spacing: 2) {
-                Text(verbatim: title)
-                    .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
-                    .foregroundStyle(Theme.espresso)
-                    .multilineTextAlignment(score == nil ? .center : .leading)
-                    .lineLimit(2)
-                    .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                    .frame(maxWidth: .infinity, alignment: score == nil ? .center : .leading)
-                if let score {
-                    scoreText(score)
+                .overlay(alignment: .topTrailing) {
+                    if let score {
+                        photoScore(score)
+                    }
                 }
-            }
-            .padding(.horizontal, 3)
-            .frame(width: frame.width, height: layout.photoStripHeight)
-            .background(Theme.cream)
+            Text(verbatim: title)
+                .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
+                .foregroundStyle(Theme.espresso)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+                .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
+                .frame(width: frame.width)
+                .background(Theme.cream)
         }
         .frame(width: frame.width, height: frame.height)
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))

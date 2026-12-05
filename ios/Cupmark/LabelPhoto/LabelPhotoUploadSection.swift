@@ -35,7 +35,9 @@ struct LabelPhotoUploadSection: View {
             .animatesRemovals(of: model.photos.map(\.id))
             .accessibilityIdentifier("label-photo-uploads")
             .fullScreenCover(isPresented: $isCapturing) {
+                // The extra label photos are of the package too: the same instruction on the camera (review of M2-T166).
                 LabelPhotoCamera(
+                    instruction: L10n.packagePhotoInstruction,
                     onCapture: { capture in
                         isCapturing = false
                         let target = retakeID
