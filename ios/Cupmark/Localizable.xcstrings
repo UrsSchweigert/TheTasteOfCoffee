@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "accessibility.value_of_scale %@ %@" : {
-      "comment" : "What VoiceOver reads as the value of a control on a scale without a unit, such as a rating score or the grind; the first %@ is the value, the second the top of the scale, both in the device locale, for example \"7.5 of 10\".",
+      "comment" : "What VoiceOver reads as the value of a control on a scale without a unit, such as a rating score or the grind; the first %@ is the value, the second the top of the scale, both in the device locale, for example \"3.5 of 5\".",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -3565,6 +3565,24 @@
         }
       }
     },
+    "export.scale_note" : {
+      "comment" : "On the export screen (M2-T140, ADR 0057): ratings made before the bean scale are in the file as they were made, on their own scale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Bewertungen stehen in der Datei auf der Skala, mit der sie gemacht wurden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older ratings are in the file on the scale they were made with."
+          }
+        }
+      }
+    },
     "export.share" : {
       "comment" : "Share button for the finished export file.",
       "extractionState" : "manual",
@@ -5978,7 +5996,7 @@
       }
     },
     "rating.marker.own %@" : {
-      "comment" : "Under a rating slider, once its score is set (M2-T48): the user's mean of this criterion over their other rated brews of the same coffee; %1$@ is the number, one decimal.",
+      "comment" : "Under a rating criterion's row of beans, once its score is set (M2-T48): the user's mean of this criterion over their other rated brews of the same coffee; %1$@ is the number, one decimal.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -5996,7 +6014,7 @@
       }
     },
     "rating.marker.own_spoken %@" : {
-      "comment" : "VoiceOver reading of the average marker of a rating slider (M2-T48); %1$@ is the number on the scale, for example 7.5 of 10.",
+      "comment" : "VoiceOver reading of the average marker of a rating criterion's row of beans (M2-T48); %1$@ is the number on the scale, for example 3.5 of 5.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6014,7 +6032,7 @@
       }
     },
     "rating.marker.community_spoken %@ %@" : {
-      "comment" : "VoiceOver reading of the community's value (the ring under a rating slider, and an averages row); %1$@ is the mean on the scale, for example 7.4 of 10, %2$@ the number of raters (M4-T23).",
+      "comment" : "VoiceOver reading of the community's value (the ring on a rating criterion's row of beans, and an averages row); %1$@ is the mean on the scale, for example 3.7 of 5, %2$@ the number of raters (M4-T23).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -6122,25 +6140,25 @@
       }
     },
     "rating.scores.footer" : {
-      "comment" : "Explains the score sliders.",
+      "comment" : "Explains the rows of beans of the rating (M2-T140).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziehe jeden Regler, um Punkte zu geben; mit VoiceOver wische darauf nach oben oder unten. Ein Regler ohne Punkte bekommt beim Berühren den angezeigten Wert. Die Bewertung lässt sich speichern, sobald jedes Kriterium Punkte hat."
+            "value" : "Tippe auf eine Bohne für ganze Punkte und noch einmal für eine halbe; du kannst auch über die Reihe ziehen. Mit VoiceOver wische auf einer Reihe nach oben oder unten. Die Bewertung lässt sich speichern, sobald jedes Kriterium Punkte hat."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag each slider to give a score; with VoiceOver, swipe up or down on it. Touching a slider that has no score yet gives it the score shown. The rating can be saved once every criterion has a score."
+            "value" : "Tap a bean for a whole score and tap it again for a half; you can also drag across the row. With VoiceOver, swipe up or down on a row. The rating can be saved once every criterion has a score."
           }
         }
       }
     },
     "rating.scores.header" : {
-      "comment" : "Header of the section with one slider per rating criterion.",
+      "comment" : "Header of the section with one row of beans per rating criterion.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

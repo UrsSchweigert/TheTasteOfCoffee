@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Every list and number comes from the bundled vocabulary: the criteria, the intensity
 /// dimensions and levels and the flavour notes from the generated `Vocabulary` enums, the
-/// score scale from `Vocabulary.Ranges.scale`, and the most flavour notes from
+/// score scale from `Vocabulary.Ranges.scale` (five beans, 1 to 5 in half steps, from v6), and
+/// the most flavour notes from
 /// `Vocabulary.Constants.maxPicks` (`flavour_notes.max_picks`). Nothing is typed
 /// (invariant 1).
 ///
@@ -40,16 +41,20 @@ struct RatingDraft: Equatable, Sendable {
         buyAgain = nil
     }
 
-    /// The values of a stored rating, nil for none. Only what the bundled vocabulary knows is
-    /// taken: a score is snapped onto the scale, an unknown id is left out, and notes beyond
-    /// the limit are dropped.
-    init(_ values: RatingValues?) {
+    /// The values of a stored rating, nil for none, made with vocabulary `version` (its brew's
+    /// `vocabulary_version`). Only what the bundled vocabulary knows is taken: each score is put
+    /// on the draft's scale (`RatingDraft.editableScore`: converted from the rating's own scale,
+    /// then onto the nearest half step, halves up), an unknown id is left out, and notes beyond
+    /// the limit are dropped. The stored rating is never changed: this is a copy for editing,
+    /// stored only when the person changes it and saves (M2-T140).
+    init(_ values: RatingValues?, madeWith version: Int) {
         self.init()
         guard let values else {
             return
         }
         for criterion in Vocabulary.Criterion.allCases {
-            setScore(values.score(for: criterion), for: criterion)
+            let stored = values.score(for: criterion)
+            scores[criterion] = stored.flatMap { score in RatingDraft.editableScore(score, madeWith: version) }
         }
         for (dimensionID, levelID) in values.intensities ?? [:] {
             if let dimension = Vocabulary.IntensityDimension(rawValue: dimensionID),
@@ -61,6 +66,17 @@ struct RatingDraft: Equatable, Sendable {
             flavourNotes.append(note)
         }
         buyAgain = values.buyAgain
+    }
+
+    /// A stored `score` of vocabulary `version` as the draft edits it (M2-T140, decided in the
+    /// task): converted to the draft's scale by the one conversion (`RatingScale.convert`, 8 of
+    /// 10 is 4), then onto the nearest half step with halves up (7.5 of 10 is 3.75 and gives 4;
+    /// 6.5 is 3.25 and gives 3.5; 1 is 1). A score of the draft's own scale is only snapped.
+    /// For a version whose scale cannot be converted (newer than this build, or unknown: such a
+    /// brew opens read-only) the score is taken as it is and snapped, as before the switch.
+    static func editableScore(_ score: Double, madeWith version: Int) -> Double? {
+        let onDraftScale = RatingScale.convert(score, from: version, to: Vocabulary.version) ?? score
+        return scale.snapped(onDraftScale)
     }
 
     // MARK: - Scores
@@ -169,21 +185,21 @@ struct RatingDraft: Equatable, Sendable {
     }
 }
 
-/// How the rating screen writes a score: with the decimals the scale's step needs (`7.5`,
-/// in German `7,5`).
+/// How the rating screen writes a score: with the decimals the scale's step needs (`3.5`,
+/// in German `3,5`).
 enum RatingFormat {
     static func score(_ value: Double, locale: Locale = .current) -> String {
         BrewFormat.number(value, fractionDigits: BrewFormat.fractionDigits(for: RatingDraft.scale), locale: locale)
     }
 
-    /// What VoiceOver reads as a score's value (M2-T33): the score on the scale, "7.5 of 10"
-    /// (German "7,5 von 10"). `bundle` is the app bundle; tests pass a language's `.lproj`.
+    /// What VoiceOver reads as a score's value (M2-T33): the score on the scale, "3.5 of 5"
+    /// (German "3,5 von 5"). `bundle` is the app bundle; tests pass a language's `.lproj`.
     static func spokenScore(_ value: Double, locale: Locale = .current, bundle: Bundle = .main) -> String {
         AccessibilityValue.ofScale(score(value, locale: locale), maximum: RatingDraft.scale.maximum, locale: locale, bundle: bundle)
     }
 
     /// A stored score or a mean as shown (M2-T138): on the shown scale (`RatingScale.shownScale`),
-    /// with the decimals its step needs. The same as `score` while the app rates on that scale.
+    /// with the decimals its step needs. The same as `score`: the app rates on that scale.
     static func shownScore(_ value: Double, locale: Locale = .current) -> String {
         BrewFormat.number(value, fractionDigits: BrewFormat.fractionDigits(for: RatingScale.shownScale), locale: locale)
     }

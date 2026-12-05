@@ -144,7 +144,7 @@ final class UITestStubURLProtocol: URLProtocol {
 /// The fixed answer of the community route of a UI-test launch (M4-T23). The bodies are what the server returns; the
 /// app decides what to show from them and from the launch's fixed entitlement.
 enum UITestCommunityMode: String, Sendable {
-    /// Status `ok`: every criterion, 12 raters, overall 7.4.
+    /// Status `ok`: every criterion on the bean scale (1 to 5), 12 raters, overall 3.7.
     case full
     /// Status `overall_only` (give-to-get): the overall and 12 raters.
     case overallOnly = "overall-only"
@@ -170,14 +170,14 @@ enum UITestCommunityMode: String, Sendable {
         case .notEnough:
             return (200, (try? encoder.encode(API.Community(status: .notEnoughRatings))) ?? Data())
         case .overallOnly:
-            return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: true, overall: 7.4, raters: 12))) ?? Data())
+            return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 12))) ?? Data())
         case .full:
-            let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 1.1) }
+            let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 0.6) }
             let criteria = API.CommunityCriteria(
-                aroma: stats(7.0), flavour: stats(7.2), aftertaste: stats(6.8), acidity: stats(7.6),
-                body: stats(7.1), sweetness: stats(7.3), balance: stats(7.5), overall: stats(7.4)
+                aroma: stats(3.5), flavour: stats(3.6), aftertaste: stats(3.4), acidity: stats(3.8),
+                body: stats(3.6), sweetness: stats(3.7), balance: stats(3.8), overall: stats(3.7)
             )
-            return (200, (try? encoder.encode(API.Community(status: .ok, verified: true, overall: 7.4, raters: 12, criteria: criteria))) ?? Data())
+            return (200, (try? encoder.encode(API.Community(status: .ok, verified: true, overall: 3.7, raters: 12, criteria: criteria))) ?? Data())
         }
     }
 }

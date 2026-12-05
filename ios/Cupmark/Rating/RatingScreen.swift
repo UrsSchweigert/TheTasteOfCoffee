@@ -3,10 +3,12 @@ import SwiftUI
 
 /// The rating of one brew (M2-T20, docs/04 F3).
 ///
-/// - One slider per criterion, on the vocabulary's scale (`Vocabulary.Ranges.scale`, 1 to 10
-///   in half steps), with the criterion's question from contracts/i18n. A criterion without a
-///   score shows "Not set"; touching its slider sets it. Save is enabled only when every
-///   criterion has a score.
+/// - One row of beans per criterion (`BeanRatingControl`, M2-T140, ADR 0057), on the
+///   vocabulary's scale (`RatingDraft.scale`: five beans, 1 to 5 in half steps from v6), with
+///   the criterion's question from contracts/i18n. A criterion without a score shows "Not
+///   rated"; a tap on a bean, a drag across the row or a VoiceOver swipe sets it. Save is
+///   enabled only when every criterion has a score. A rating made on an older scale opens
+///   converted and is stored again only when it is changed and saved (`RatingFormModel`).
 /// - Intensity of each `intensity_dimensions` entry: optional, one of `intensity_levels`, as
 ///   a segmented control (a pushed list at accessibility text sizes).
 /// - Flavour notes: optional, category then note, up to `flavour_notes.max_picks`; once that
@@ -84,7 +86,7 @@ struct RatingScreen: View {
             form
 #if DEBUG
                 .task {
-                    // A UI-test launch that starts at the note row (M4-T22): it sits below the sliders, which a
+                    // A UI-test launch that starts at the note row (M4-T22): it sits below the bean rows, which a
                     // UI test's drags cannot reliably scroll past. Again after the rows above it may have settled
                     // (the photos, the note's own load), so a slow simulator ends there too.
                     guard uiTestStartsAtNote else {
@@ -192,7 +194,7 @@ struct RatingScreen: View {
             // A pull may have removed the brew meanwhile.
             model.refresh()
         }
-        // The bean's community numbers (M4-T23): the ring under a slider once its score is set (M2-T48's rule, in
+        // The bean's community numbers (M4-T23): the ring on a bean row once its score is set (M2-T48's rule, in
         // `RatingFormModel.markers`). Offline or a failed read: nothing shows, the screen works as before.
         .task(id: model.beanServerID) {
             await loadCommunity()
@@ -210,7 +212,7 @@ struct RatingScreen: View {
         model.setCommunityValues(community.state.values)
     }
 
-    /// The two states of the community numbers without a number, above the sliders: "not enough ratings yet", and
+    /// The two states of the community numbers without a number, above the bean rows: "not enough ratings yet", and
     /// the locked line, a button to the paywall from the brew list and nothing straight after a brew (the logging
     /// flow, `Mode.paywallAccess`).
     @ViewBuilder
@@ -234,9 +236,10 @@ struct RatingScreen: View {
 
     // MARK: - Sections
 
-    /// The score header card (M2-T56b): the overall score as a large number (it follows the slider
-    /// below, "Not set" until it has one), then the bean, the method and the time. The row reads the
-    /// draft only; the slider, its markers and the saving are the criteria rows' and unchanged.
+    /// The score header card (M2-T56b): the overall score as a large number on the bean scale (it
+    /// follows the bean row below, "Not rated" until it has one; VoiceOver "3.5 of 5"), then the
+    /// bean, the method and the time. The row reads the draft only; the beans, their markers and
+    /// the saving are the criteria rows'.
     private var scoreHeader: some View {
         let criterion = Vocabulary.Criterion.overall
         let label = VocabularyLabels.label(for: criterion, in: vocabulary, language: language)
@@ -257,7 +260,7 @@ struct RatingScreen: View {
                     .monospacedDigit()
                     .accentText()
             } else {
-                Text(L10n.lookupPickNotSet)
+                Text(verbatim: L10n.beanRatingNotRated())
                     .font(.title3)
                     .secondaryText()
             }
@@ -273,7 +276,7 @@ struct RatingScreen: View {
         if let text = model.spokenScoreText(for: criterion, locale: locale) {
             return Text(verbatim: text)
         }
-        return Text(L10n.lookupPickNotSet)
+        return Text(verbatim: L10n.beanRatingNotRated())
     }
 
     private var brewSection: some View {
@@ -335,19 +338,17 @@ struct RatingScreen: View {
 
     private var scoresSection: some View {
         Section {
-            // Above the sliders, so it is read before the first one is moved.
+            // Above the bean rows, so it is read before the first one is set.
             communityLine
             ForEach(Vocabulary.Criterion.allCases) { criterion in
-                RatingScoreRow(
+                RatingBeanRow(
                     title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
                     question: question(for: criterion),
-                    valueText: model.scoreText(for: criterion, locale: locale),
-                    spokenValueText: model.spokenScoreText(for: criterion, locale: locale),
+                    rules: BeanRatingRules(scale: RatingDraft.scale),
+                    value: scoreBinding(for: criterion),
                     markers: model.markers(for: criterion),
                     markerIdentifier: "rating-marker-\(criterion.rawValue)",
-                    sliderIdentifier: "rating-score-\(criterion.rawValue)",
-                    value: scoreBinding(for: criterion),
-                    onBegin: { model.beginSliding(criterion) }
+                    rowIdentifier: "rating-score-\(criterion.rawValue)"
                 )
             }
             if !model.draft.isComplete {
@@ -456,10 +457,15 @@ struct RatingScreen: View {
 
     // MARK: - Bindings and texts
 
-    private func scoreBinding(for criterion: Vocabulary.Criterion) -> Binding<Double> {
+    /// A criterion's score for its bean row: nil while it has none. The row only ever sets a value.
+    private func scoreBinding(for criterion: Vocabulary.Criterion) -> Binding<Double?> {
         Binding(
-            get: { model.sliderValue(for: criterion) },
-            set: { value in model.setSliderValue(value, for: criterion) }
+            get: { model.draft.score(for: criterion) },
+            set: { value in
+                if let value {
+                    model.setScore(value, for: criterion)
+                }
+            }
         )
     }
 
@@ -500,95 +506,37 @@ struct RatingScreen: View {
     }
 }
 
-/// One criterion: its label, its score (or "Not set"), its question and a slider on the
-/// vocabulary's scale and step. VoiceOver reads the label and the score on its scale
-/// ("Aroma, 7.5 of 10", M2-T33), adjusts by one step with swipes up and down (the slider's
-/// adjustable action), and gives the question as the hint. At accessibility text sizes the
-/// label and the score stack.
-struct RatingScoreRow: View {
+/// One criterion (M2-T140): its row of beans (`BeanRatingControl`: the label, the score or "Not
+/// rated", the question, and the beans on the vocabulary's scale) and, once the score is set,
+/// the numbers of its markers. VoiceOver reads the row as one adjustable element, "Aroma, 3.5 of
+/// 5", with the question as its hint, and swipes up and down by a half step. The markers (a thin
+/// bar for the user's own average, a ring for the community's) are drawn on the row and never
+/// change the value.
+struct RatingBeanRow: View {
     let title: String
     let question: String?
-    let valueText: String?
-    /// VoiceOver's value, "7.5 of 10"; `valueText` when nil.
-    var spokenValueText: String? = nil
+    let rules: BeanRatingRules
+    @Binding var value: Double?
     /// The average markers (M2-T48), nil until the score is set and while there is nothing
-    /// to show. They never change the slider's value or behaviour.
-    var markers: SliderMarkers? = nil
+    /// to show.
+    var markers: RatingMarkers? = nil
     /// The accessibility identifier of the marker's label.
     var markerIdentifier = "rating-marker"
-    /// On the slider only: an identifier on the whole row would also replace the markers' own.
-    var sliderIdentifier = "rating-score"
-    @Binding var value: Double
-    /// Called when the slider is touched, before it moves.
-    let onBegin: @MainActor () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// On the row of beans only: an identifier on the whole row would also replace the markers' own.
+    var rowIdentifier = "rating-score"
     @Environment(\.locale) private var locale
-
-    private var bounds: ClosedRange<Double> {
-        RatingDraft.scale.minimum...RatingDraft.scale.maximum
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                Text(verbatim: title)
-                    .font(.headline)
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Spacer(minLength: 0)
-                }
-                if let valueText {
-                    Text(verbatim: valueText)
-                        .font(.headline)
-                        .monospacedDigit()
-                        .accentText()
-                } else {
-                    Text(L10n.lookupPickNotSet)
-                        .secondaryText()
-                }
-            }
-            .accessibilityHidden(true)
-            if let question {
-                Text(verbatim: question)
-                    .font(.subheadline)
-                    .secondaryText()
-                    .accessibilityHidden(true)
-            }
-            Slider(
+            BeanRatingControl(
+                title: title,
+                rules: rules,
                 value: $value,
-                in: bounds,
-                step: RatingDraft.scale.multipleOf,
-                label: {
-                    Text(verbatim: title)
-                },
-                onEditingChanged: { editing in
-                    if editing {
-                        onBegin()
-                    }
-                }
+                ownAverage: markers?.own,
+                communityMean: markers?.community?.mean,
+                identifier: rowIdentifier,
+                question: question
             )
-            .tint(Theme.accent)
-            .opacity(valueText == nil ? 0.5 : 1)
-            // The marker is drawn over the bottom edge of the slider and takes no touch, so
-            // the slider keeps its value, its adjustable action and its hit area.
-            .overlay(alignment: .bottom) {
-                if let markers {
-                    SliderMarkerTrack(markers: markers)
-                        .offset(y: 7)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.bottom, markers == nil ? 0 : 8)
-            // A slider keeps a 44-point target (pinned by a static test, M2-T56b). The frame comes
-            // after the marker overlay and its padding, so the marker stays where it was.
-            .frame(minHeight: 44)
-            .accessibilityLabel(Text(verbatim: title))
-            .accessibilityValue(accessibilityValue)
-            .accessibilityHint(Text(verbatim: question ?? title))
-            .accessibilityIdentifier(sliderIdentifier)
             if let markers {
                 markerLabels(markers)
             }
@@ -596,18 +544,19 @@ struct RatingScoreRow: View {
         .padding(.vertical, 4)
     }
 
-    /// The numbers of the markers, under the slider at every text size so they never push the
-    /// score off the row. Each is its own accessibility element, "Your average for this
-    /// coffee, 7.5 of 10", present only while the marker is (after the score is set).
+    /// The numbers of the markers, under the beans at every text size so they never push the
+    /// score off the row. Each is its own accessibility element, "Your average for this coffee,
+    /// 3.5 of 5", present only while the marker is (after the score is set). Each starts with
+    /// the shape of its marker on the row.
     @ViewBuilder
-    private func markerLabels(_ markers: SliderMarkers) -> some View {
+    private func markerLabels(_ markers: RatingMarkers) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let own = markers.own {
                 let mean = own.formatted(StatisticsRules.meanStyle().locale(locale))
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    DiamondShape()
+                    Capsule()
                         .fill(Theme.averageMarker)
-                        .frame(width: 8, height: 8)
+                        .frame(width: 3, height: 10)
                         .accessibilityHidden(true)
                     Text(verbatim: L10n.ratingMarkerOwn(mean))
                         .font(.footnote)
@@ -628,7 +577,7 @@ struct RatingScoreRow: View {
                 )
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Circle()
-                        .stroke(Theme.averageMarker, lineWidth: 2)
+                        .stroke(Theme.textPrimary, lineWidth: 2)
                         .frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                     Text(verbatim: text)
@@ -642,57 +591,6 @@ struct RatingScoreRow: View {
                 .accessibilityIdentifier("\(markerIdentifier)-community")
             }
         }
-    }
-
-    private var accessibilityValue: Text {
-        if let text = spokenValueText ?? valueText {
-            return Text(verbatim: text)
-        }
-        return Text(L10n.lookupPickNotSet)
-    }
-}
-
-/// A diamond, the shape of the user's average marker (a circle is the thumb's).
-struct DiamondShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// The markers on a slider's scale: a diamond at the user's average and, while there is one,
-/// a ring at the community's. Drawn with shapes in `Theme.averageMarker`, under the track so
-/// it does not hide the thumb; the numbers are in the labels under the slider. The thumb of
-/// a system slider is inset from the ends of the track, so the positions are too.
-struct SliderMarkerTrack: View {
-    let markers: SliderMarkers
-    /// Half the width of the system slider's thumb, in points.
-    private static let inset: CGFloat = 14
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = max(0, proxy.size.width - 2 * Self.inset)
-            ZStack(alignment: .topLeading) {
-                if let own = markers.own {
-                    DiamondShape()
-                        .fill(Theme.averageMarker)
-                        .frame(width: 10, height: 10)
-                        .position(x: Self.inset + width * SliderMarkers.fraction(of: own), y: 5)
-                }
-                if let community = markers.community {
-                    Circle()
-                        .stroke(Theme.averageMarker, lineWidth: 2)
-                        .frame(width: 10, height: 10)
-                        .position(x: Self.inset + width * SliderMarkers.fraction(of: community.mean), y: 5)
-                }
-            }
-        }
-        .frame(height: 10)
     }
 }
 

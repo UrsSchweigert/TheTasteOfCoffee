@@ -386,7 +386,11 @@ final class TasteReferenceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(rawGroups.count, 30)
         XCTAssertEqual(set.groups.count, rawGroups.count, "every group of the committed file is usable")
         XCTAssertEqual(set.skippedEntries, 0)
-        XCTAssertEqual(raw["vocabulary_version"] as? Int, Vocabulary.version, "a newer vocabulary needs a regenerated file")
+        // Its numbers are on the scale of its own version, v5 (1 to 10), and are converted when read (M2-T138); the app
+        // bundles v6 since M2-T140. Never a newer version than the app's.
+        let version = try XCTUnwrap(raw["vocabulary_version"] as? Int)
+        XCTAssertLessThanOrEqual(version, Vocabulary.version, "a newer vocabulary needs a newer app")
+        XCTAssertEqual(version, 5)
         XCTAssertEqual(set.roastScale.map(\.level), Vocabulary.RoastLevel.allCases, "five steps in order")
         let floor = try XCTUnwrap(raw["min_group_n"] as? Int)
         for group in set.groups {

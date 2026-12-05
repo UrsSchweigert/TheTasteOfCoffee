@@ -3,10 +3,10 @@ import SwiftUI
 /// What VoiceOver reads as the value of a control (M2-T33, docs/04 Non-functional:
 /// Dynamic Type and VoiceOver on every control). A value with a unit (grams, °C) is read as
 /// shown; a value on a scale without a unit (a rating score, the grind) is read with the top
-/// of its scale, "7.5 of 10", so the number means something without the slider in view.
+/// of its scale, "3.5 of 5", so the number means something without the control in view.
 enum AccessibilityValue {
-    /// `valueText` (already formatted for `locale`) on a scale up to `maximum`: "7.5 of 10" in
-    /// English, "7,5 von 10" in German. The top is written with the digits it needs, so a
+    /// `valueText` (already formatted for `locale`) on a scale up to `maximum`: "3.5 of 5" in
+    /// English, "3,5 von 5" in German. The top is written with the digits it needs, so a
     /// scale up to 10 reads "10", not "10.0". `bundle` is the app bundle; tests pass a
     /// language's `.lproj` bundle.
     static func ofScale(_ valueText: String, maximum: Double, locale: Locale = .current, bundle: Bundle = .main) -> String {

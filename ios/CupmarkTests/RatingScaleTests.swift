@@ -9,8 +9,8 @@ import XCTest
 /// offline, across a restart, and from every earlier store schema).
 ///
 /// The versions are named, not derived: the contract's cases name them too. v5 rates 1 to 10,
-/// v6 1 to 5 (the first change of scale). The app bundles v5 until M2-T140; tests that act as a
-/// build bundling v6 inject it (`appVersion`).
+/// v6 1 to 5 (the first change of scale). The app bundled v5 until M2-T140 and bundles v6 since;
+/// tests that act as a build bundling one or the other inject it (`appVersion`).
 @MainActor
 final class RatingScaleTests: XCTestCase {
     /// The last version on the 1 to 10 scale.
@@ -179,7 +179,7 @@ final class RatingScaleTests: XCTestCase {
         }
         XCTAssertFalse(published.isEmpty)
         XCTAssertEqual(Vocabulary.scoreScales, published, "every published version, also those the app does not bundle")
-        XCTAssertNotNil(RatingScale.of(version: beanVersion), "v6 too, although the app bundles v5 until M2-T140")
+        XCTAssertNotNil(RatingScale.of(version: beanVersion), "v6, the bundled version since M2-T140")
         XCTAssertEqual(RatingScale.of(version: Vocabulary.version), Vocabulary.Ranges.scale, "the bundled version's own scale")
         XCTAssertNil(RatingScale.of(version: (Vocabulary.scoreScales.keys.max() ?? 0) + 1), "a version published after this build is unknown")
         XCTAssertNil(RatingScale.of(version: 0))
@@ -261,7 +261,8 @@ final class RatingScaleTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let rated = try syncedBrew(store, server, on: entry, brewID: 1, version: tenPointVersion, rating: try StoreFixtures.rating(), minute: 0)
+        // Scores only the 1 to 10 scale has, so moving the brew to v6 as it is puts it off its scale.
+        let rated = try syncedBrew(store, server, on: entry, brewID: 1, version: tenPointVersion, rating: try apiRating(8), minute: 0)
         let ratedBytes = rated.ratingData
 
         // The rating write of a build that bundles v6, with a score on the old scale.

@@ -60,7 +60,7 @@ struct UITestLaunch: Equatable, Sendable {
         case rating
         /// The note row of that brew on its own, with the paywall access of the rating opened from the
         /// brew list (`RatingScreen.Mode.later.paywallAccess`): where a locked note opens the paywall
-        /// (M4-T22). On its own because on the rating it sits below a long run of sliders that a UI
+        /// (M4-T22). On its own because on the rating it sits below a long run of bean rows that a UI
         /// test cannot reliably scroll past.
         case noteRowLater = "note-row-later"
         /// The same row with the access of the rating straight after a brew
@@ -68,7 +68,7 @@ struct UITestLaunch: Equatable, Sendable {
         case noteRowAfterBrew = "note-row-after-brew"
         /// The rating of the fixture bag's unrated brew straight after a brew (`.afterBrew`, the logging
         /// flow), started scrolled to its note row (`uiTestRatingStartsAtNote`), so the row is reached
-        /// without dragging past the sliders.
+        /// without dragging past the bean rows.
         case ratingAtNote = "rating-at-note"
         /// The rating of the same brew opened from the brew list (`.later`), where a locked community value is a
         /// button to the paywall (M4-T23).

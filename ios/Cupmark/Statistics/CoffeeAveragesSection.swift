@@ -149,7 +149,7 @@ private extension View {
 }
 
 /// The score at the top of a stored bag's screen, under its name (M2-T48; in the name's card since M2-T118): "Overall
-/// 7.4, rated brews 3" and, with more than one bag of the bean, the product line. The overall line is shown only with a
+/// 3.7, rated brews 3" and, with more than one bag of the bean, the product line. The overall line is shown only with a
 /// rated brew that scores `overall` (no zeros, no empty state: the section below has that). A tap calls `onSelect`,
 /// which scrolls to the dimension section. At least 44 points; VoiceOver reads the label "Your ratings of this
 /// coffee", the text as the value and the hint says where the tap goes.
@@ -212,7 +212,7 @@ struct CoffeeSummaryRow: View {
 }
 
 /// One criterion: its label and value, a bar, and the community value when there is one.
-/// VoiceOver reads the label and value as one element, "Aroma, 7.5 of 10"
+/// VoiceOver reads the label and value as one element, "Aroma, 3.5 of 5"
 /// (`RatingFormat.spokenScore`), and the reference band, when there is one, as the next element,
 /// "Aroma, reference range 7.0 to 8.0".
 ///
@@ -295,7 +295,7 @@ struct CoffeeAverageRowView: View {
         )
     }
 
-    /// "7.5 of 10", then the community's value when there is one.
+    /// "3.5 of 5", then the community's value when there is one.
     private var spokenValue: String {
         let own = RatingFormat.spokenShownScore(row.mean, locale: locale)
         guard let community = row.community else {

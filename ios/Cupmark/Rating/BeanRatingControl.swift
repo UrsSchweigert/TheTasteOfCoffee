@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 // The bean rating control (M2-T139, ADR 0057, docs/design/bean-rating-proposal.md "Proposed input" and
-// "Indicators"): five beans per criterion, in half-bean steps, for vocabulary v6. A component of its own; no screen
-// uses it until M2-T140. Nothing is typed (invariant 1): a tap, a drag across the row or a VoiceOver swipe.
+// "Indicators"): five beans per criterion, in half-bean steps, for vocabulary v6. The rating screen uses it for every
+// criterion (M2-T140, `RatingBeanRow`). Nothing is typed (invariant 1): a tap, a drag across the row or a VoiceOver
+// swipe.
 
 /// The rules of the control, pure so they are tested without a view. The scale is passed in from the vocabulary
 /// (`Vocabulary.scoreScales`), never typed: one bean per whole number up to the maximum.
@@ -46,8 +47,8 @@ struct BeanRatingRules: Equatable, Sendable {
         return clamped(steps * scale.multipleOf)
     }
 
-    /// A VoiceOver swipe up (`up`) or down by one step. An unset row starts where the rating slider starts, the middle
-    /// of the scale, so the first swipe gives the middle plus or minus one step, as the slider does.
+    /// A VoiceOver swipe up (`up`) or down by one step. An unset row starts from the middle of the scale, so the first
+    /// swipe gives the middle plus or minus one step (as the rating's sliders did before M2-T140).
     func adjusted(_ current: Double?, up: Bool) -> Double {
         let start = current ?? scale.middle
         let next = start + (up ? scale.multipleOf : -scale.multipleOf)
@@ -79,7 +80,9 @@ struct BeanRatingRules: Equatable, Sendable {
 ///
 /// Every bean is a 44 by 44 point target, also on the iPhone SE, and the row keeps that width at every text size (only
 /// the title above it wraps), so it never clips. VoiceOver: one adjustable element, labelled by the criterion, valued
-/// "3.5 of 5" or "Not rated"; swipe up and down move by one half step.
+/// "3.5 of 5" or "Not rated", with the question as its hint; swipe up and down move by one half step. A VoiceOver
+/// double tap sets nothing (M2-T140): the row's default action is its own empty one, so it never reaches the tap
+/// gesture, which would read the activation point in the middle of the row as a tap on the third bean.
 struct BeanRatingControl: View {
     let title: String
     let rules: BeanRatingRules
@@ -89,6 +92,8 @@ struct BeanRatingControl: View {
     /// The community's mean, drawn as a ring; nil draws none.
     var communityMean: Double? = nil
     var identifier = "bean-rating"
+    /// The criterion's question, under the title and as VoiceOver's hint; nil shows none.
+    var question: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -122,6 +127,13 @@ struct BeanRatingControl: View {
                     .foregroundStyle(value == nil ? Theme.textSecondary : Theme.accent)
             }
             .accessibilityHidden(true)
+            if let question {
+                Text(verbatim: question)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
             beans
         }
     }
@@ -151,6 +163,13 @@ struct BeanRatingControl: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(Text(verbatim: spokenValue))
+        .accessibilityHint(hint)
+        // A VoiceOver double tap does nothing: without this default action SwiftUI activates the row through its tap
+        // gesture at the activation point, the middle of the row, which set the third bean. The value is set with the
+        // adjustable action below (BeanRatingControlTests activates the row through UIKit's accessibility to check it).
+        .accessibilityAction {}
+        // The default action adds the button trait; the row is read as adjustable only, as before.
+        .accessibilityRemoveTraits(.isButton)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment:
@@ -196,6 +215,11 @@ struct BeanRatingControl: View {
             return L10n.beanRatingNotRated()
         }
         return BeanRatingText.number(value, rules: rules, locale: locale)
+    }
+
+    /// VoiceOver's hint: the criterion's question, or none.
+    private var hint: Text {
+        Text(verbatim: question ?? String())
     }
 
     /// "3.5 of 5", or "Not rated".
