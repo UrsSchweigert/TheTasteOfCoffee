@@ -556,15 +556,22 @@ struct RatingValues: Codable, Equatable, Sendable {
         (flavourNotes ?? []).compactMap { id in StoredVocabulary.decode(id, as: Vocabulary.FlavourNote.self) }
     }
 
-    /// The rating to send. Throws for an unknown id, or `incompleteRating` when a criterion
-    /// of the bundled vocabulary has no score.
-    func apiRating() throws -> API.Rating {
+    /// The rating to send with `vocabularyVersion`. Throws for an unknown id,
+    /// `incompleteRating` when a criterion of the bundled vocabulary has no score, and
+    /// `scoreOffScale` or `unknownScoreScale` unless every score lies on the scale of
+    /// `vocabularyVersion` (`RatingScale.validate`, M2-T137): the scores are sent as they are,
+    /// never converted, so they must already be on the scale of the version they go with.
+    /// `checksScale` false skips that last check; only the pull's comparison uses it.
+    func apiRating(vocabularyVersion: Int, checksScale: Bool = true) throws -> API.Rating {
         for id in scores.keys.sorted() where Vocabulary.Criterion(rawValue: id) == nil {
             throw LocalStoreError.unknownVocabularyID(namespace: Vocabulary.Criterion.namespace, id: id)
         }
         let missing = Vocabulary.Criterion.allCases.filter { criterion in scores[criterion.rawValue] == nil }
         guard missing.isEmpty else {
             throw LocalStoreError.incompleteRating(missing: missing)
+        }
+        if checksScale {
+            try RatingScale.validate(scores, version: vocabularyVersion)
         }
         // `API.Scores` has one property per criterion, keyed by the criterion id, so it is
         // built from the id map without naming any criterion here.
@@ -658,9 +665,13 @@ extension StoredBrew {
         BrewDerivedValues.daysSinceRoast(roastDate: shelfEntry?.roastDate, brewedAt: brewedAt, calendar: calendar)
     }
 
-    /// The `POST /brews` or `PUT /brews/{id}` body. Throws while the shelf entry has no
-    /// server id.
-    func apiInput() throws -> API.BrewInput {
+    /// The `POST /brews` or `PUT /brews/{id}` body: the stored values with the stored
+    /// `vocabulary_version`, the rating's scores as stored (never converted, M2-T137). Throws
+    /// while the shelf entry has no server id, and for a rating that is not on the scale of the
+    /// brew's version (`RatingValues.apiRating(vocabularyVersion:)`), so the engine parks it
+    /// instead of sending it. `checksScale` false skips that check; only the pull's comparison
+    /// with the server's values uses it.
+    func apiInput(checksScale: Bool = true) throws -> API.BrewInput {
         guard let shelfEntryID = shelfEntry?.serverID else {
             throw LocalStoreError.missingServerID
         }
@@ -672,7 +683,7 @@ extension StoredBrew {
             shelfEntryId: shelfEntryID,
             brewedAt: brewedAt,
             parameters: try apiParameters(),
-            rating: try rating?.apiRating()
+            rating: try rating?.apiRating(vocabularyVersion: vocabularyVersion, checksScale: checksScale)
         )
     }
 }

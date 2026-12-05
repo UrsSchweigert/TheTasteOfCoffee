@@ -340,7 +340,9 @@ final class Puller {
                     report.unresolvedItems += 1
                     continue
                 }
-                if !Puller.sameValues(try? local.apiInput(), server.values) {
+                // Compared without the scale check: a rating of a version this build does not
+                // know is compared as it is stored, not taken again at every pull (M2-T137).
+                if !Puller.sameValues(try? local.apiInput(checksScale: false), server.values) {
                     do {
                         // Throws before it changes anything.
                         try local.apply(server.values)

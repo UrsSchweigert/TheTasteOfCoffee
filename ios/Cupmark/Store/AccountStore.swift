@@ -306,9 +306,13 @@ final class AccountStore {
         try save()
     }
 
-    /// Queues the create of an item made on the device.
+    /// Queues the create of an item made on the device. A brew whose rating is not on the scale
+    /// of its `vocabularyVersion` throws instead (`checkRatingScale`, M2-T137).
     private func enqueueCreate<Model: SyncTracked>(of item: Model) throws {
         if item.syncState == .pendingCreate {
+            if let brew = item as? StoredBrew {
+                try brew.checkRatingScale()
+            }
             try enqueue(.create, Model.outboxResource, localID: item.localID)
         }
     }

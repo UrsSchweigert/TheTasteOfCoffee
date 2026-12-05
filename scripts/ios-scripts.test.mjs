@@ -21,6 +21,7 @@ import {
   appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
+  publishedScoreScales,
   lowerCamel,
   singular,
   swiftCase,
@@ -233,8 +234,39 @@ test('generateSwift output changes when an id is added (the drift check can see 
 test('the committed Vocabulary.swift matches the latest published vocabulary', () => {
   const version = appVocabularyVersion();
   const brewFields = brewParameterFields(loadOpenApi());
-  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields });
+  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales() });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
+});
+
+// M2-T137: the rating scale of every published version, also of versions the app does not bundle.
+test('publishedScoreScales reads criteria.json scale of every published version, v6 included', () => {
+  const scales = publishedScoreScales();
+  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6]);
+  for (const { version, scale } of scales) assert.deepEqual(scale, loadVocabulary(version).criteria.scale, `v${version}`);
+  assert.equal(scales.find((s) => s.version === 6).scale.maximum, 5);
+  assert.equal(scales.find((s) => s.version === 5).scale.maximum, 10);
+});
+
+test('the committed Vocabulary.swift has the score scale of every published version, and only there', () => {
+  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  const block = /static let scoreScales: \[Int: VocabularyRange\] = \[\n([\s\S]*?)\n    \]/.exec(swift);
+  assert.ok(block, 'scoreScales is generated');
+  const rows = block[1].split('\n').map((row) => row.trim());
+  assert.deepEqual(rows, publishedScoreScales().map(({ version, scale }) =>
+    `${version}: VocabularyRange(minimum: ${scale.minimum.toFixed(1)}, maximum: ${scale.maximum.toFixed(1)}, multipleOf: ${scale.multipleOf}),`));
+});
+
+test('generateSwift checks the score scales it is given', () => {
+  const files = { ...fixture(), criteria: { version: 9, status: 'published', scale: { minimum: 1, maximum: 5, multipleOf: 0.5 } } };
+  const scale = (maximum, multipleOf = 0.5) => ({ minimum: 1, maximum, multipleOf });
+  const ok = generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 9, scale: scale(5) }, { version: 8, scale: scale(10) }] });
+  assert.match(ok, /        8: VocabularyRange\(minimum: 1\.0, maximum: 10\.0, multipleOf: 0\.5\),\n        9: VocabularyRange/, 'sorted by version');
+  assert.doesNotMatch(generateSwift({ version: 9, files, languages: ['en'] }), /scoreScales/, 'only when asked for');
+  assert.throws(() => generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 8, scale: scale(10) }] }), /bundled v9 is missing/);
+  assert.throws(() => generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 9, scale: scale(10) }] }), /differs from its criteria\.json scale/);
+  assert.throws(() => generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 9, scale: scale(5) }, { version: 9, scale: scale(5) }] }), /appears twice/);
+  assert.throws(() => generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 9, scale: scale(5) }, { version: 8, scale: scale(10, 0.1) }] }), /not exact/);
+  assert.throws(() => generateSwift({ version: 9, files, languages: ['en'], scoreScales: [{ version: 9, scale: scale(5) }, { version: 8, scale: { minimum: 0, maximum: 10, multipleOf: 0.5 } }] }), /0 < minimum < maximum/);
 });
 
 // ---- Vocabulary v3 (draft, M2-T3): grinders with a scale, and the method field rules. ----
@@ -3456,4 +3488,34 @@ test('Settings has no section headings and every info icon is at the end of a ro
 test('"Don\'t add this bag" is centred in the not-coffee notice (M2-T120)', () => {
   const view = stripSwiftComments(iosCupmarkSources()['Lookup/OpenFoodFactsViews.swift']);
   assert.match(view, /Text\(L10n\.lookupCancel\)\s*\.multilineTextAlignment\(\.center\)\s*\.frame\(maxWidth: \.infinity\)/);
+});
+
+// M2-T137 (ADR 0057): a rating's scale is its brew's vocabulary_version, so the places that set a
+// stored vocabularyVersion are few and known. A brew's version is set only by the rating write
+// (which replaces the rating on the new scale), the edit rule (which refuses to move a rated brew
+// across a change of scale) and the apply of the server's values; shelf entries, recipes and beans
+// have no rating. A new place fails here, so it is checked against the rule before it is added.
+test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
+  const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+  const setters = new Set();
+  for (const file of walk('ios/Cupmark')) {
+    if (file.startsWith('ios/Cupmark/Generated/') || file === 'ios/Cupmark/Store/StoreSchema.swift') continue;
+    for (const raw of readFileSync(join(repoRoot, file), 'utf8').split('\n')) {
+      const text = raw.replace(/\/\/.*$/, '');
+      if (/^\s*case\s+vocabularyVersion\s*=/.test(text)) continue;
+      if (/\bvocabularyVersion\s*=(?!=)/.test(text)) setters.add(file);
+    }
+  }
+  assert.deepEqual([...setters].sort(), [
+    'ios/Cupmark/Brew/BrewParameterRules.swift',
+    'ios/Cupmark/Shelf/ShelfEntryDraft.swift',
+    'ios/Cupmark/Store/AccountStore+Rating.swift',
+    'ios/Cupmark/Store/AccountStore+Recipes.swift',
+    'ios/Cupmark/Store/StoredValues.swift',
+  ]);
+  // No scale number is typed in the app: the scales are the generated ones.
+  const rating = readFileSync(join(repoRoot, 'ios/Cupmark/Store/RatingScale.swift'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(rating, /Vocabulary\.scoreScales\[version\]/);
+  assert.doesNotMatch(rating, /\b(10|5)(\.0)?\b/, 'RatingScale.swift types no scale bound');
 });

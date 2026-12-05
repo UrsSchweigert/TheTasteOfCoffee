@@ -12,17 +12,27 @@ extension AccountStore {
     /// - a brew whose create has not been sent yet keeps that one create, which then carries
     ///   the rating, since the body is built from the stored brew when it is sent.
     ///
-    /// The rating must be complete and in the bundled vocabulary (`RatingValues.apiRating()`),
-    /// otherwise it throws `incompleteRating` or `unknownVocabularyID` and changes nothing.
-    /// The brew's `vocabulary_version` is raised to the bundled version if it was older, since
-    /// the rating's ids are picked from it; ids are never removed from a later version
-    /// (contracts/vocabulary/CHANGELOG.md). On any failure nothing is changed: the brew gets
-    /// its saved rating, version and sync state back (`write`).
-    func rateBrew(_ brew: StoredBrew, rating: RatingValues) throws {
-        _ = try rating.apiRating()
+    /// The rating replaces the brew's whole rating, and its ids and scores are those of the
+    /// app's vocabulary, `appVersion` (the bundled one; tests inject another). So the brew's
+    /// `vocabulary_version` becomes `appVersion`: raised if it was older, since the rating's ids
+    /// are picked from it (ids are never removed from a later version,
+    /// contracts/vocabulary/CHANGELOG.md), and its scores are on that version's scale (M2-T137,
+    /// ADR 0057). This is the one write that moves a rated brew across a change of scale, and
+    /// it does so only because it replaces the rating with scores on the new scale.
+    ///
+    /// Throws, and changes nothing, when the rating is incomplete or names an unknown id
+    /// (`incompleteRating`, `unknownVocabularyID`), when a score is not on the scale of
+    /// `appVersion` (`scoreOffScale`), and when the brew was stored with a newer vocabulary than
+    /// `appVersion` (`newerVocabulary`; such a brew is read-only, `RatingFormModel.isReadOnly`).
+    /// On any failure the brew gets its saved rating, version and sync state back (`write`).
+    func rateBrew(_ brew: StoredBrew, rating: RatingValues, appVersion: Int = Vocabulary.version) throws {
+        guard brew.vocabularyVersion <= appVersion else {
+            throw LocalStoreError.newerVocabulary(version: brew.vocabularyVersion)
+        }
+        _ = try rating.apiRating(vocabularyVersion: appVersion)
         try write {
             try brew.setRating(rating)
-            brew.vocabularyVersion = max(brew.vocabularyVersion, Vocabulary.version)
+            brew.vocabularyVersion = appVersion
             try markUpdated(brew)
         }
     }

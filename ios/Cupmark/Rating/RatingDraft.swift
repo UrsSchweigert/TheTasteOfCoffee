@@ -158,13 +158,14 @@ struct RatingDraft: Equatable, Sendable {
         )
     }
 
-    /// The contract's `Rating`. Throws `LocalStoreError.incompleteRating` with the criteria
-    /// that have no score, so an incomplete rating can never be sent.
+    /// The contract's `Rating`, for the bundled vocabulary version, whose scale the draft is on.
+    /// Throws `LocalStoreError.incompleteRating` with the criteria that have no score, so an
+    /// incomplete rating can never be sent.
     func apiRating() throws -> API.Rating {
         guard let values else {
             throw LocalStoreError.incompleteRating(missing: missingCriteria)
         }
-        return try values.apiRating()
+        return try values.apiRating(vocabularyVersion: Vocabulary.version)
     }
 }
 

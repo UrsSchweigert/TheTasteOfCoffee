@@ -57,6 +57,17 @@ enum LocalStoreError: Error, Equatable {
     case conflictingWaterTemperature
     /// A rating score is NaN or infinite, so it cannot be stored or sent.
     case nonFiniteScore(id: String)
+    /// A rating score is not on the scale of the vocabulary version it would be stored or sent
+    /// with (M2-T137, ADR 0057): a v6 rating with a score of 8, for example.
+    case scoreOffScale(id: String, version: Int)
+    /// The score scale of this vocabulary version is not known to this build (a newer one), so
+    /// a rating of it cannot be checked, stored by a local write or sent.
+    case unknownScoreScale(version: Int)
+    /// The brew was stored with a newer vocabulary than this build bundles; it is read-only here.
+    case newerVocabulary(version: Int)
+    /// The write would move a rated brew to a vocabulary version with another score scale
+    /// without replacing its rating (M2-T137): its scores would then be read on the wrong scale.
+    case ratingScaleWouldChange(from: Int, to: Int)
     /// The shelf entry still has brews (ADR 0012); remove them first.
     case shelfEntryHasBrews
     /// The bean still has shelf entries on the device, also ones waiting to be deleted on

@@ -492,7 +492,7 @@ final class RatingTests: XCTestCase {
         XCTAssertFalse(RatingFormModel(brew: brew.localID, store: try AccountStore.inMemory()).isReadOnly, "a brew that is not there is not found, not read-only")
     }
 
-    func testRatingRaisesAnOlderVocabularyVersionAndKeepsANewerOne() throws {
+    func testRatingRaisesAnOlderVocabularyVersionAndRefusesANewerOne() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let rating = RatingValues(try StoreFixtures.rating())
@@ -509,8 +509,15 @@ final class RatingTests: XCTestCase {
         newerInput.vocabularyVersion = Vocabulary.version + 1
         let newer = try StoredBrew(newerInput)
         try store.addBrew(newer, shelfEntry: entry)
-        try store.rateBrew(newer, rating: rating)
+        let queued = try queue(store)
+        // M2-T137: a brew of a newer vocabulary is read-only in the store too, not only on the
+        // screen; its scale may differ (v6 is 1 to 5), so a rating of the bundled scale is refused.
+        XCTAssertThrowsError(try store.rateBrew(newer, rating: rating)) { error in
+            XCTAssertEqual(error as? LocalStoreError, .newerVocabulary(version: Vocabulary.version + 1))
+        }
         XCTAssertEqual(newer.vocabularyVersion, Vocabulary.version + 1, "a newer version is never lowered")
+        XCTAssertNil(newer.rating)
+        XCTAssertEqual(try queue(store), queued, "nothing more is queued")
     }
 
     func testARemovedBrewCannotBeRated() throws {

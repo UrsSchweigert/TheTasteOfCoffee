@@ -28,3 +28,11 @@ Decided by the lead (ADR 0014).
 4. **The export keeps stored values.** The score columns of the CSV export hold what is stored, on the scale of the row's `vocabulary_version`; nothing is converted.
 
 The conversion rule is written once, in `contracts/README.md`, "Converting scores between versions", with its cases in `contracts/conversion/score_cases.json`.
+
+## Addendum (2026-12-05, M2-T137): the app's store and outbox keep each rating's scale
+
+Decided by the lead (ADR 0014) while building M2-T137. No store schema change: a rating's scale is its brew's `vocabularyVersion`.
+
+1. **Every scale is generated.** `scripts/generate-ios-vocabulary.mjs` writes `Vocabulary.scoreScales`, the `criteria.json` `scale` of every published version (v6 too while the app bundles v5). `RatingScale` (`ios/Cupmark/Store/RatingScale.swift`) reads them and holds the one conversion of `contracts/README.md`; it returns values and never changes a model. The iOS tests read `contracts/conversion/score_cases.json`, so `contracts/conversion/` is in the CI `ios` job's paths.
+2. **Checked against the version it goes with.** A rating is checked against the scale of the `vocabulary_version` it is stored and sent with: before a local write queues a brew (create or edit), and again when the body is built, where a rating off its scale makes the operation park as not sendable instead of being sent. A pulled rating is stored as received and compared with the server's without that check, so a brew of a version this build does not know is not taken again at every pull.
+3. **No silent move across scales.** The rating write sets the brew to the app's version because it replaces the whole rating with scores on that scale; it refuses a brew of a newer version than the app's (read-only in the store too, not only on the screen). The edit rule for brew parameters (`setEditedParameters`, no screen uses it yet) refuses, and changes nothing, when a rated v1 or v2 brew would gain a v3-only field on a build whose scale differs; on a build with the same scale it moves the brew as before. A script test pins the few places that set a stored `vocabularyVersion`.

@@ -45,7 +45,8 @@ jobs:
   # alone needs no macOS run (scripts/check-workflows.test.mjs checks both halves).
   # IOS_PATHS covers ios/ and everything the iOS
   # generators read: the scripts themselves, the contracts/lib modules they
-  # import, and their inputs (M2-T6). scripts/check-workflows.test.mjs derives
+  # import, and their inputs (M2-T6), and contracts/conversion/, whose cases the
+  # iOS unit tests read (M2-T137). scripts/check-workflows.test.mjs derives
   # that list from the scripts and fails if an entry is missing.
   changes:
     name: changes
@@ -71,6 +72,7 @@ jobs:
             ios/
             contracts/vocabulary/
             contracts/i18n/
+            contracts/conversion/
             contracts/openapi.yaml
             contracts/lib/vocabulary.mjs
             contracts/lib/lock.mjs

@@ -2639,7 +2639,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Must be done before M2-T140 is merged. Prod is not touched.
 
 ### M2-T137 iOS: ratings keep their own scale in the store and the outbox
-- status: todo
+- status: in-progress (2026-12-05: built on `task/m2-t137-rating-scale-store`; waits for review and the `ios` job)
 - owner: ios-engineer
 - depends: M2-T132
 - implements: M2-T126; ADR 0057 (old ratings not rewritten, converted on reading); docs/04 F3 and Non-functional (offline); ADR 0025.
@@ -2651,6 +2651,14 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - No write raises a rated brew's `vocabularyVersion` across a change of score scale unless the same write replaces the rating with scores on the new scale: tests for `setEditedParameters` (a rated v1 or v2 brew gaining a v3-only field) and every other write that raises the version.
   - A rating is validated against the scale of the version it is sent with: v6 with a score of 8 never reaches the outbox; a pulled v5 or v6 rating is stored as received; a pulled brew of a newer version stays read-only as today.
   - Unit and script tests pass. Mac: the local check and the `ios` job.
+- note (2026-12-05, ios-engineer, branch `task/m2-t137-rating-scale-store`): built. **Store schema: unchanged** (still version 9, no migration); a rating's scale is its brew's `vocabularyVersion`. In plain words: nothing the person sees changes; the store and the sync now know that a rating belongs to the scale of its own version and keep it there.
+  - The generator writes `Vocabulary.scoreScales`, the scale of every published version (v1 to v6) from each `criteria.json` (`publishedScoreScales`, checked against the bundled one); the app still bundles v5. `RatingScale` (`ios/Cupmark/Store/RatingScale.swift`) has the one conversion (copies only) and the check against a version's scale; no scale number is typed (script test).
+  - Checked against the version it goes with: before a local write queues a brew (create or edit) and when the body is built; an off-scale rating that got into the queue anyway is parked as not sendable, never sent. Pulled ratings are stored as received; the pull compares without that check, so a brew of a version this build does not know is not taken again at every pull.
+  - The rating write sets the brew to the app's version (it replaces the whole rating on that scale) and now refuses a brew of a newer version in the store too (was only blocked on the screen; the old test that rated one is changed). `setEditedParameters` (no screen uses it) throws `ratingScaleWouldChange` and changes nothing when a rated v1 or v2 brew would gain a v3-only field on a build with another scale. A script test pins the five files that set a stored `vocabularyVersion`. Decisions in ADR 0057, addendum M2-T137; docs/05 "Client sync" has one sentence.
+  - `contracts/conversion/` is added to the CI `ios` job's paths (the iOS tests read the cases file); check-workflows test updated.
+  - Tests: `RatingScaleTests` (14): contract cases, generated scales against `contracts/vocabulary`, no conversion back or guess, a converted copy changes nothing stored, validation, v6 with 8 never queued (rating write, new brew, in-place edit), a forced off-scale operation is parked, a v6 rating moves the brew and goes out with 6, newer brew refused, the edit rule for rated v1 and v2 brews, pending create and update of v5 ratings sent offline first, then after a restart as a build with v6 injected with version 5 and unchanged values, the pull (v5, v6 and an unknown version), and stores of every earlier schema (1 to 8) with pending rated brews of v1 to v5 that open, keep each rating byte for byte and are sent with their own version. Mutation check: removing the queue check, the edit rule or the pull change each fails these tests.
+  - Run on the Mac (Xcode 27.2, iPhone 18 Pro, iOS 27.2): unit tests 1704 run, 5 skipped, 0 failures; UI tests AveragesInContext, CommunityNumbers, BrewPhoto, the rating audit and the two VoiceOver rating tests, 14 of 14; script tests 466 of 466; check-no-free-text, both generators' `--check` and the strings check pass. Not run: the full UI suite (the lead's), the `ios` job (older compiler).
+  - For M2-T140: the frozen schemas' `vocabularyVersion` default is `Vocabulary.version`, so it changes from 5 to 6 with the switch; earlier vocabulary bumps did the same without trouble, but the switch should open a store written by this build in its tests.
 
 ### M2-T138 iOS: every shown number is converted to the app's rating scale
 - status: todo

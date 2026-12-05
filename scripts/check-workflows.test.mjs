@@ -446,6 +446,8 @@ test('IOS_PATHS covers every path the iOS generators read', async () => {
   assert.deepEqual(missing, [], `IOS_PATHS in ci.yml lacks paths the iOS generators read: ${missing.join(', ')}`);
   assert.ok(IOS_PATHS.includes('ios/'));
   assert.ok(IOS_PATHS.includes('.github/workflows/ci.yml'));
+  // Read by the iOS unit tests, not by a generator (RatingScaleTests, M2-T137).
+  assert.ok(IOS_PATHS.includes('contracts/conversion/'));
 });
 
 test('IOS_PATHS coverage: without the entries for any generator input, the check fails and the shell gives ios=false', async () => {

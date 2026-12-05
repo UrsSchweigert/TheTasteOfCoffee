@@ -509,7 +509,7 @@ final class BrewMethodRulesTests: XCTestCase {
         var edit = try old.apiParameters()
         edit.doseDg = 200
 
-        old.setEditedParameters(edit)
+        try old.setEditedParameters(edit)
 
         XCTAssertEqual(old.vocabularyVersion, 2, "no v3-only field, so the version stays")
         XCTAssertEqual(old.doseDg, 200)
@@ -517,7 +517,7 @@ final class BrewMethodRulesTests: XCTestCase {
 
         edit.grinder = try grinderWithScale
         edit.grindSetting = try grinderWithScale.scale?.middle
-        old.setEditedParameters(edit)
+        try old.setEditedParameters(edit)
 
         XCTAssertEqual(old.vocabularyVersion, Vocabulary.version, "a grinder needs the bundled version")
         XCTAssertEqual(old.grinder, try grinderWithScale)
@@ -535,7 +535,7 @@ final class BrewMethodRulesTests: XCTestCase {
         var edit = try old.apiParameters()
         edit.doseDg = 200
 
-        old.setEditedParameters(edit)
+        try old.setEditedParameters(edit)
 
         XCTAssertEqual(old.vocabularyVersion, 3, "the brew keeps the version the server checks it against")
         XCTAssertEqual(old.doseDg, 200)
@@ -553,7 +553,7 @@ final class BrewMethodRulesTests: XCTestCase {
 
         var edit = try newer.apiParameters()
         edit.doseDg = 200
-        newer.setEditedParameters(edit)
+        try newer.setEditedParameters(edit)
 
         XCTAssertEqual(newer.vocabularyVersion, Vocabulary.version + 1)
         XCTAssertEqual(newer.doseDg, 180)
@@ -568,7 +568,7 @@ final class BrewMethodRulesTests: XCTestCase {
         var edit = try StoreFixtures.parameters()
         edit.method = try methodWithoutTemperature()
 
-        brew.setEditedParameters(edit)
+        try brew.setEditedParameters(edit)
 
         XCTAssertEqual(brew.vocabularyVersion, Vocabulary.version)
         XCTAssertNil(brew.waterTempC)

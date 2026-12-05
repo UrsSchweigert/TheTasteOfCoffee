@@ -129,16 +129,28 @@ extension StoredBrew {
     /// them, so a brew of v3 or later keeps its `vocabulary_version` and the parameters lose any
     /// field its method does not allow. A brew older than v3 keeps its version and its values as
     /// they are (those versions have no method rules), unless the edit sets a field that only
-    /// v3 has: then it moves to the bundled version and the rules apply. A brew of a newer
-    /// version than this build bundles is never changed.
-    func setEditedParameters(_ parameters: API.BrewParameters) {
-        guard vocabularyVersion <= Vocabulary.version else {
+    /// v3 has: then it moves to the bundled version (`appVersion`; tests inject another) and the
+    /// rules apply. A brew of a newer version than this build bundles is never changed.
+    ///
+    /// A rated brew never moves to a version with another score scale here (M2-T137, ADR 0057):
+    /// its scores would then be read and sent on the wrong scale (a v1 score of 8 as 8 of 5).
+    /// Such an edit throws `ratingScaleWouldChange` and changes nothing; the rating has to be
+    /// replaced on the new scale first (`AccountStore.rateBrew`, which moves the brew with it).
+    func setEditedParameters(_ parameters: API.BrewParameters, appVersion: Int = Vocabulary.version) throws {
+        guard vocabularyVersion <= appVersion else {
             return
         }
+        var version = vocabularyVersion
         if parameters.setsV3OnlyField && vocabularyVersion < Self.firstVersionWithMethodRules {
-            vocabularyVersion = Vocabulary.version
+            if ratingData != nil, !RatingScale.sameScale(vocabularyVersion, appVersion) {
+                throw LocalStoreError.ratingScaleWouldChange(from: vocabularyVersion, to: appVersion)
+            }
+            version = appVersion
         }
-        setParameters(vocabularyVersion >= Self.firstVersionWithMethodRules ? parameters.conformingToMethodRules() : parameters)
+        if version != vocabularyVersion {
+            vocabularyVersion = version
+        }
+        setParameters(version >= Self.firstVersionWithMethodRules ? parameters.conformingToMethodRules() : parameters)
     }
 
     /// The first vocabulary version with method field rules (v3, D13).
