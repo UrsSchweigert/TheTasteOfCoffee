@@ -5365,6 +5365,42 @@
         }
       }
     },
+    "package_photo.instruction" : {
+      "comment" : "How to photograph a package, under the camera button and on the camera (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm die ganze Packung auf, mit etwas Platz drum herum."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get the whole package in, with some space around it."
+          }
+        }
+      }
+    },
+    "package_photo.no_label" : {
+      "comment" : "After a photo no label for the shelf bag can be made from (M2-T166). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus diesem Foto lässt sich kein Etikett für dein Regal machen. Behalte es oder nimm es neu auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf can be made from this photo. Keep it, or retake it."
+          }
+        }
+      }
+    },
     "pending_beans.done" : {
       "comment" : "Button that closes the confirmation screen when nothing is left to confirm.",
       "extractionState" : "manual",
@@ -13353,6 +13389,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Another Coffee"
+          }
+        }
+      }
+    },
+    "bag_photo.add" : {
+      "comment" : "Bag screen: takes the first own photo of a stored bag (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Photo"
+          }
+        }
+      }
+    },
+    "bag_photo.footer" : {
+      "comment" : "Explanation beside the photo control of a stored bag (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto der Packung, nur für dich. Es bleibt auf diesem iPhone: Es wird nicht gesendet, synchronisiert oder exportiert und ist nicht Teil der Gerätesicherung. Der Kaffee ändert sich dadurch nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo of the package, shown only to you. It stays on this iPhone: it is not sent, synced, exported or backed up. The coffee does not change."
+          }
+        }
+      }
+    },
+    "bag_photo.info_subject" : {
+      "comment" : "What the info icon of the photo control explains (M2-T166); VoiceOver says \"More about …\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das Foto dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the photo of this bag"
+          }
+        }
+      }
+    },
+    "bag_photo.permission_denied" : {
+      "comment" : "Bag screen with camera access denied (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube den Kamerazugriff in den Einstellungen, um diese Packung zu fotografieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow camera access in Settings to take a photo of this bag."
+          }
+        }
+      }
+    },
+    "bag_photo.remove.title" : {
+      "comment" : "Title of the question before the own photo of a bag is removed (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Foto entfernen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this photo?"
+          }
+        }
+      }
+    },
+    "bag_photo.save_first" : {
+      "comment" : "Why the camera button is off while another coffee is chosen but not saved (M2-T166).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichere zuerst den neuen Kaffee und fotografiere ihn dann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save the new coffee first, then take its photo."
           }
         }
       }

@@ -77,6 +77,8 @@ extension LabelPhotoCapture {
 /// The system UI has its own shutter, "Retake" and "Use Photo" controls with their own
 /// accessibility labels and localisation.
 struct LabelPhotoCamera: UIViewControllerRepresentable {
+    /// A short instruction shown over the camera, for the photos of a package (M2-T166); nil shows none.
+    var instruction: String? = nil
     let onCapture: @MainActor (LabelPhotoCapture) -> Void
     let onCancel: @MainActor () -> Void
 
@@ -90,7 +92,44 @@ struct LabelPhotoCamera: UIViewControllerRepresentable {
         picker.cameraCaptureMode = .photo
         picker.allowsEditing = false
         picker.delegate = context.coordinator
+        if let instruction {
+            picker.cameraOverlayView = LabelPhotoCamera.overlay(instruction, frame: picker.view.bounds)
+        }
         return picker
+    }
+
+    /// The instruction on a dark plate below the system camera's top bar. It takes no touches, so the system's
+    /// controls work as without it.
+    static func overlay(_ instruction: String, frame: CGRect) -> UIView {
+        let overlay = UIView(frame: frame)
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.isUserInteractionEnabled = false
+        let plate = UIView()
+        plate.backgroundColor = Theme.cameraNotePlate
+        plate.layer.cornerRadius = 12
+        plate.translatesAutoresizingMaskIntoConstraints = false
+        let label = UILabel()
+        label.text = instruction
+        label.textColor = Theme.cameraNoteText
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.font = UIFont.preferredFont(forTextStyle: .subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        // Larger would cover the picture being framed.
+        label.maximumContentSizeCategory = .accessibilityMedium
+        label.translatesAutoresizingMaskIntoConstraints = false
+        plate.addSubview(label)
+        overlay.addSubview(plate)
+        NSLayoutConstraint.activate([
+            plate.topAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 60),
+            plate.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            plate.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, constant: -32),
+            label.topAnchor.constraint(equalTo: plate.topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: plate.bottomAnchor, constant: -8),
+            label.leadingAnchor.constraint(equalTo: plate.leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: plate.trailingAnchor, constant: -12),
+        ])
+        return overlay
     }
 
     func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}

@@ -114,6 +114,10 @@ final class BagPackagePhotoModel {
         if photoChanged {
             revision += 1
         }
+        // A removed own photo leaves the screen at once, not only after the next source loaded (M2-T166).
+        if let shown, shown.isOwn, !candidates.contains(shown.source) {
+            self.shown = nil
+        }
     }
 
     /// Shows the first source that can be read, at `pixelSize` on its longest side; none when no source can.

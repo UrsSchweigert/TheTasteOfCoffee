@@ -12,6 +12,8 @@ import SwiftUI
 /// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
+/// - The own photo of a stored bag (M2-T166): "Add Photo", or "Retake Photo" and "Remove Photo", in "Information"
+///   above "Wrong coffee?" (`BagOwnPhotoRows`). It applies at once, like "Finished", and stays on the device.
 /// - A stored entry also offers another coffee and removal. The removal is off while brews on the device reference the
 ///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. Another
 ///   coffee works with brews too (ADR 0064, M2-T152): an alert first says how many brews and ratings move, with Cancel.
@@ -51,6 +53,13 @@ struct ShelfEntryEditorScreen: View {
     /// The package photo left of the name (M2-T129): the own label photo, else the catalogue picture, else none; nil
     /// while adding.
     @State private var packagePhoto: BagPackagePhotoModel?
+    /// Takes, replaces and removes the own photo of a stored bag (M2-T166); nil while adding.
+    @State private var ownPhoto: BagOwnPhotoModel?
+    @Environment(\.bagPhotoCamera) private var bagPhotoCamera
+    @Environment(\.scenePhase) private var scenePhase
+#if DEBUG
+    @Environment(\.uiTestBagCapture) private var uiTestBagCapture
+#endif
     /// The size of the screen, measured, for the package photo's size (a bag of the title screen's shelf).
     @State private var screenSize: CGSize = .zero
     /// The brew form of this entry, while open (M2-T19).
@@ -83,6 +92,7 @@ struct ShelfEntryEditorScreen: View {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
             _packagePhoto = State(initialValue: BagPackagePhotoModel(entryLocalID: localID, store: store))
+            _ownPhoto = State(initialValue: BagOwnPhotoModel(entryLocalID: localID, store: store))
         }
         self.vocabulary = vocabulary
         self.language = language
@@ -149,6 +159,8 @@ struct ShelfEntryEditorScreen: View {
                 // What is known about the bag, then the bean's description: both open (M2-T118).
                 ShelfEntryInformationSection(model: model, vocabulary: vocabulary, language: language) {
                     brewsLink(route)
+                } photo: {
+                    ownPhotoRows
                 } wrongCoffee: {
                     wrongCoffeeButton
                 }
@@ -248,12 +260,28 @@ struct ShelfEntryEditorScreen: View {
             repeats?.reload()
             photos?.reload()
             packagePhoto?.reload()
+            ownPhoto?.reload()
             refreshLook()
         }
-        // A bag's own photo is written after the bag was saved, off the main actor (M2-T129).
+        // A bag's own photo is written after the bag was saved, off the main actor (M2-T129), and taken or removed
+        // on its screen (M2-T166).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: model.store)) { _ in
             packagePhoto?.reload(photoChanged: true)
+            ownPhoto?.reload()
             refreshLook()
+        }
+        .presentsBagOwnPhoto(ownPhoto)
+        // Camera access may have been changed in Settings meanwhile.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                readCamera()
+            }
+        }
+        .onChange(of: ownPhoto?.isCapturing) { _, isCapturing in
+            // The system may have asked for access while the camera was up.
+            if isCapturing == false {
+                readCamera()
+            }
         }
         .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
         .onGeometryChange(for: CGSize.self) { proxy in
@@ -269,6 +297,7 @@ struct ShelfEntryEditorScreen: View {
             // The action row and the photos group are there before their own group is opened.
             repeats?.reload()
             photos?.reload()
+            readCamera()
             refreshLook()
         }
         // The bean's community numbers (M4-T23), for a stored bag only: asked of the server, kept for the session,
@@ -281,6 +310,33 @@ struct ShelfEntryEditorScreen: View {
                 await loadCommunity()
             }
         }
+    }
+
+    /// "Add Photo", or "Retake Photo" and "Remove Photo" (M2-T166), in "Information".
+    @ViewBuilder
+    private var ownPhotoRows: some View {
+        if let ownPhoto {
+            BagOwnPhotoRows(model: ownPhoto, isCoffeeUnsaved: model.hasUnsavedCoffeeChange) {
+                takeOwnPhoto(ownPhoto)
+            }
+        }
+    }
+
+    private func takeOwnPhoto(_ ownPhoto: BagOwnPhotoModel) {
+#if DEBUG
+        // UI tests: the simulator has no camera to open.
+        if uiTestBagCapture, let capture = UITestBagCamera.capture() {
+            Task {
+                await ownPhoto.attach(capture)
+            }
+            return
+        }
+#endif
+        ownPhoto.isCapturing = true
+    }
+
+    private func readCamera() {
+        ownPhoto?.refresh(camera: bagPhotoCamera ?? LiveLabelPhotoCameraEnvironment())
     }
 
     /// The size of the whole screen: `BagScreen`'s measure for its pages, so a page coming in has its layout from

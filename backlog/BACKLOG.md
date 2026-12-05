@@ -2285,6 +2285,32 @@ Planning notes (planned 2026-11-25):
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause NOT found, task not done. The failures on record (runner iOS 18.6 once, Mac three times or more) are all the first wait after `forceRenewalOfSubscription`: no renewal reached the store within 60 s. Did not reproduce on iOS 27.2: 8 repetitions in one process, one full unit run after a fresh install and the prime (1613 tests, 0 failures), 40 repetitions each in a new process. In every good run the renewal had reached the API when the call returned. So not ruled out: whether StoreKitTest made the transaction at all in a failing run, or made it and `Transaction.updates` did not deliver it. The test now says which on a timeout (session transactions, posts, owed ids, in the failure message only; nothing skipped, no longer allowance). Next: read that message at the next failure; keep issue #281 open. Not done here: removing the known-red list from `.claude/skills/next-task/SKILL.md` (and the same sentence in the header of `scripts/local-check.sh`) and closing #275: the lead does it.
 
+### M2-T166 iOS: take or replace a bag's photo after the bag is saved
+- status: done (2026-12-05: reviewer approved; the full local check with all UI tests passed; the owner's check on the phone is open, issue #310. Not shown by any test: a real capture)
+- owner: ios-engineer
+- depends: M2-T156
+- implements: owner, 2026-12-05, during the phone check of M2-T156 (issue #310): "give the user the ability to take a picture/replace a picture after the fact".
+- acceptance:
+  - A stored bag's screen offers "Add Photo" (no own photo yet) or "Retake Photo" and "Remove Photo" (own photo), with the camera only, as on the describe screen; camera denied offers Settings; no camera, nothing is shown. Finished bags too.
+  - The photo is the bag's own photo on the device (`BagLabelPhotoStore`): never uploaded, queued, synced or exported, excluded from backup, deleted as today. It does not change the coffee.
+  - The bag screen's photo, the shelf look (M2-T156) and the background follow at once; after removing, the bag falls back to the catalogue picture or none.
+  - At most 3 taps to add a photo from the bag screen (open it, shutter, "Use Photo"). Strings en and de, VoiceOver, tests, small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+  - Added (owner, 2026-12-05, "can you add instructions or a check on the picture taking screen?"): wherever the bag's photo is taken (describe screen, bag screen; on the camera itself where the existing camera allows it) it says "Get the whole package in, with some space around it." (en and de).
+  - Added: after the shot, an on-device check with the M2-T156 steps (package found, front usable as label). If not, a short non-blocking hint with "Retake"; the photo can be kept and nothing else is blocked (the describe flow's photo is used as before). Off the main actor, no hint when the check cannot run, tests through `PackageVision`, nothing uploaded because of the check.
+- note (2026-12-05, ios-engineer, branch `task/m2-t166-bag-photo-later`): built; ADR 0066. Control in "Information" above "Wrong coffee?"; applies at once. Unit tests and the task's UI tests pass on the Mac (iPhone 18 Pro and the small phone). Not verified: the real camera, the instruction's place on it and the check with real photos (owner's phone); the `ios` job. The website privacy text changed and is not published by this task. On this Mac the iOS 27.2 simulator reports a camera: the instruction was seen on its camera, but it takes no picture there; one icon added to the small-phone test's list of icons beside their control.
+
+- note (2026-12-05, review of M2-T166, minor, not done): a coffee change saved or pulled while a retaken photo is still being written can leave the old package photo on the bag (short window; `BagLabelPhotoKeeper.keep` does not compare the coffee); VoiceOver repeats the "no shelf label" note when its row scrolls back into view; the extra label photos on the saved-bean screen open the camera without the instruction.
+
+### M2-T167 iOS: the name on a bag's photo label strip gets the full width
+- status: todo
+- owner: ios-engineer
+- depends: M2-T156
+- implements: owner, 2026-12-05: on the phone the name was cut to "Kaffee Crema G..." beside the score.
+- acceptance:
+  - On a shelf bag with a photo label, the name has the full width of the strip and up to two lines; the score moves out of its way (above the name, or in a corner of the label).
+  - Checked on the small phone and at large text sizes; what VoiceOver reads is unchanged.
+  - Tests; Mac: the local check and the `ios` job; the owner checks it on the phone.
+
 ### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
 - status: done (2026-12-05: merged in #353; the cause was `new App()` without `outdir`; a test run now uses one temporary folder and removes it; reviewer approved)
 - owner: infra-engineer

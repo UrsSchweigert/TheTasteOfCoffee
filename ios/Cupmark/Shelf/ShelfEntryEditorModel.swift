@@ -342,6 +342,12 @@ final class ShelfEntryEditorModel {
         !isAdding && failure != .notFound && lockReason == nil
     }
 
+    /// Whether a stored bag has another coffee chosen that is not saved yet. Saving it removes the bag's own photo
+    /// (M2-T129), so none is taken before (M2-T166).
+    var hasUnsavedCoffeeChange: Bool {
+        !isAdding && beanLocalID != savedBeanLocalID
+    }
+
     var hasChanges: Bool {
         draft != savedDraft || beanLocalID != savedBeanLocalID
     }

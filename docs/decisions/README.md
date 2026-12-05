@@ -90,4 +90,5 @@ What this costs, what it rules out, when to revisit.
 - [0063 Batches of up to six tasks; one full UI run per batch](0063-bigger-batches.md)
 - [0064 A bag's coffee can be changed although it has brews](0064-change-a-bags-coffee-with-brews.md)
 - [0065 The shelf bag looks like its package, made on the phone](0065-bag-looks-like-its-package.md)
+- [0066 A bag's photo can be taken after saving, and a photo is checked for the shelf label](0066-bag-photo-after-saving.md)
 - [0067 CoffeeDB by direct lookup, behind a switch; no copy of the catalogue](0067-coffeedb-direct-lookup-behind-a-switch.md)

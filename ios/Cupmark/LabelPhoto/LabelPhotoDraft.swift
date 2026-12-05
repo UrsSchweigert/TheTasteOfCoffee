@@ -67,16 +67,26 @@ final class LabelPhotoDraft {
     }
 
     typealias Prepare = @Sendable (LabelPhotoCapture) async throws -> PreparedLabelPhoto
+    /// The check of an attached photo (M2-T166, `BagLabelCheck`).
+    typealias Check = @Sendable (Data) async -> BagLabelCheck
 
     private(set) var state: State = .empty
+    /// True when no shelf label can be made from the attached photo (M2-T166): the screen says so. The photo stays
+    /// attached and is used as before; nothing is blocked, also not while the check runs.
+    private(set) var hasNoLabel = false
 
     private let prepare: Prepare
+    private let check: Check
     /// Raised by every capture and removal, so a slow encoding that finishes after a newer
     /// capture, or after Remove, is dropped.
     @ObservationIgnored private var generation = 0
 
-    init(prepare: @escaping Prepare = { try await PreparedLabelPhoto.prepare($0) }) {
+    init(
+        prepare: @escaping Prepare = { try await PreparedLabelPhoto.prepare($0) },
+        check: @escaping Check = { _ in .notChecked }
+    ) {
         self.prepare = prepare
+        self.check = check
     }
 
     /// The encoded JPEG to upload, if one is attached.
@@ -88,15 +98,20 @@ final class LabelPhotoDraft {
         state == .preparing
     }
 
-    /// Encodes `capture` and attaches it, replacing any earlier photo.
+    /// Encodes `capture` and attaches it, replacing any earlier photo. Then checks whether a shelf label can be made
+    /// from it; the photo is attached before the check starts.
     func attach(_ capture: LabelPhotoCapture) async {
         generation += 1
         let current = generation
         state = .preparing
+        hasNoLabel = false
         do {
             let prepared = try await prepare(capture)
             guard current == generation else { return }
             state = .attached(prepared)
+            let result = await check(prepared.photo.data)
+            guard current == generation else { return }
+            hasNoLabel = result == .noLabel
         } catch {
             guard current == generation else { return }
             state = .failed
@@ -107,5 +122,6 @@ final class LabelPhotoDraft {
     func remove() {
         generation += 1
         state = .empty
+        hasNoLabel = false
     }
 }
