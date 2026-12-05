@@ -31,6 +31,9 @@ final class BagLookLibrary {
     @ObservationIgnored private let maker: BagLookMaker
     /// The source key each bag was last settled with.
     @ObservationIgnored private var keys: [UUID: String] = [:]
+    /// The source keys that gave nothing this time (the catalogue picture did not load, or the work could not run):
+    /// not tried again until `retryFailed()`, so a save or a page of the shelf repeats no request.
+    @ObservationIgnored private var failed: Set<String> = []
     @ObservationIgnored private var queue: [UUID] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var client: APIClient?
@@ -64,6 +67,12 @@ final class BagLookLibrary {
         worker = Task { [weak self] in
             await self?.work()
         }
+    }
+
+    /// Lets the next `refresh` try again what failed: when the app comes to the foreground (a new start has a new
+    /// library).
+    func retryFailed() {
+        failed = []
     }
 
     func waitUntilIdle() async {
@@ -114,6 +123,9 @@ final class BagLookLibrary {
         }
         // Another photo than before: the old pictures would show the wrong package.
         forget(entry)
+        if failed.contains(key) {
+            return
+        }
         let kept = await Task.detached(priority: .utility) { () -> (BagLookRecord, BagLook?)? in
             guard let record = files.record(of: entry), record.source == key else {
                 return nil
@@ -125,11 +137,20 @@ final class BagLookLibrary {
             return
         }
         var data = ownData
-        if case .catalogue(let id) = source, let client {
-            data = try? await client.catalogueImage(id)
+        if case .catalogue(let id) = source {
+            guard let client else {
+                // Nothing was asked: a later refresh with a client does.
+                return
+            }
+            do {
+                data = try await client.catalogueImage(id)
+            } catch {
+                failed.insert(key)
+                return
+            }
         }
         guard let data else {
-            // Offline, or the file could not be read: tried again at the next refresh.
+            // The own file could not be read: nothing was asked, tried again at the next refresh.
             return
         }
         let maker = maker
@@ -139,20 +160,30 @@ final class BagLookLibrary {
             }
             return (record, BagLook(record))
         }.value
+        guard let made else {
+            failed.insert(key)
+            return
+        }
         // Written here, on the main actor, only while the bag and its photo are still the same: never after the bag
         // was removed or the store closed.
-        guard let made, !isStopped, isCurrent(source, of: entry) else {
+        guard !isStopped, isCurrent(key, of: entry) else {
             return
         }
         files.write(made.0, for: entry)
         publish(made.1, key: key, for: entry)
     }
 
-    private func isCurrent(_ source: BagPackagePhotoSource, of entry: UUID) -> Bool {
-        guard let store else {
+    /// Whether `key` still names the bag's photo. The own photo is read again, as another photo keeps the file name;
+    /// on the main actor (a small file), so nothing changes between this and the write.
+    private func isCurrent(_ key: String, of entry: UUID) -> Bool {
+        guard let store, let source = BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first else {
             return false
         }
-        return BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first == source
+        var ownData: Data?
+        if case .own(let url) = source {
+            ownData = try? Data(contentsOf: url)
+        }
+        return BagLookSource.key(of: source, ownData: ownData) == key
     }
 
     private func publish(_ look: BagLook?, key: String, for entry: UUID) {

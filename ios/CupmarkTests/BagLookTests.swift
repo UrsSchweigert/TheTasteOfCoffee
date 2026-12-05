@@ -531,14 +531,136 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(requests.value, 1)
     }
 
-    func testACataloguePictureThatCannotBeLoadedIsTriedAgainLater() async throws {
+    func testACataloguePictureThatFailsIsAskedAgainOnlyAfterARetry() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        let requests = Counter()
+        let server = try StubServer { _ in
+            requests.add()
+            return requests.value == 1 ? StubResponse(status: 404, body: Data()) : StubResponse(status: 200, body: picture)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let library = store.bagLookLibrary
 
-        await refresh(store.bagLookLibrary, entry.localID)
+        // Without a client nothing is asked and nothing counts as failed.
+        await refresh(library, entry.localID)
+        XCTAssertEqual(requests.value, 0)
 
-        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
+        await refresh(library, entry.localID, client: client)
+        // As on later saves and when the shelf appears again.
+        await refresh(library, entry.localID, client: client)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 1)
+        XCTAssertNil(library.look(of: entry.localID))
         XCTAssertFalse(isKept(entry.localID))
+
+        // Back in the foreground, online again.
+        library.retryFailed()
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 2)
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertTrue(isKept(entry.localID))
+    }
+
+    func testAMakeThatCannotRunIsTriedAgainOnlyAfterARetry() async throws {
+        let store = try makeStore(maskFails: true)
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID)
+        await refresh(library, entry.localID)
+        XCTAssertEqual(masks.value, 1)
+
+        library.retryFailed()
+        await refresh(library, entry.localID)
+        XCTAssertEqual(masks.value, 2)
+    }
+
+    /// Starts making the look of `entry`, runs `meanwhile` while the picture work is held at its first request, then
+    /// lets it finish.
+    private func whileMaking(_ entry: UUID, in store: AccountStore, _ meanwhile: () async throws -> Void) async throws {
+        let started = expectation(description: "the picture work runs")
+        let gate = DispatchSemaphore(value: 0)
+        let counter = masks
+        store.packageVision = BagLookFixtures.vision(onMask: {
+            counter.add()
+            if counter.value == 1 {
+                started.fulfill()
+                _ = gate.wait(timeout: .now() + 10)
+            }
+        })
+        store.bagLookLibrary.refresh([entry], client: nil)
+        await fulfillment(of: [started], timeout: 10)
+        try await meanwhile()
+        gate.signal()
+        await store.bagLookLibrary.waitUntilIdle()
+    }
+
+    func testAPhotoReplacedWhileItsLookIsMadeDoesNotGetTheOldLook() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let id = entry.localID
+
+        try await whileMaking(id, in: store) {
+            try bags.write(labelPhoto: try BagLookFixtures.jpeg(colour: BagLookFixtures.red), for: id)
+        }
+
+        XCTAssertNil(store.bagLookLibrary.look(of: id))
+        XCTAssertFalse(isKept(id))
+        await refresh(store.bagLookLibrary, id)
+        XCTAssertEqual(masks.value, 2)
+        XCTAssertTrue(isKept(id))
+    }
+
+    func testRemovingTheBagWhileItsLookIsMadeWritesNothing() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let id = entry.localID
+
+        try await whileMaking(id, in: store) {
+            try store.markDeleted(entry)
+        }
+
+        XCTAssertNil(store.bagLookLibrary.look(of: id))
+        XCTAssertFalse(isKept(id))
+    }
+
+    func testClosingTheStoreWhileALookIsMadeWritesNothing() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let id = entry.localID
+
+        try await whileMaking(id, in: store) {
+            store.bagLookLibrary.stop()
+        }
+
+        XCTAssertNil(store.bagLookLibrary.look(of: id))
+        XCTAssertFalse(isKept(id))
+    }
+
+    func testPuttingTheBagOnAnotherCoffeeDropsItsLook() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let id = entry.localID
+        await refresh(store.bagLookLibrary, id)
+        XCTAssertNotNil(store.bagLookLibrary.look(of: id))
+        // Another coffee, without a picture of its own.
+        var values = try StoreFixtures.bean()
+        values.beanId = "01JD00000000000000000BEAN2"
+        values.barcode = nil
+        values.openFoodFactsMatch = false
+        values.openFoodFacts = nil
+        let other = StoredBean(values)
+        try store.addBean(other, syncState: .synced)
+
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
+        XCTAssertFalse(isKept(id))
+
+        await refresh(store.bagLookLibrary, id)
+        XCTAssertNil(store.bagLookLibrary.look(of: id))
+        XCTAssertFalse(isKept(id))
     }
 
     func testASignOutKeepsThePicturesAndAccountDeletionAndRemovingOtherAccountsDeleteThem() throws {

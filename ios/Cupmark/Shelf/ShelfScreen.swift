@@ -504,6 +504,8 @@ struct ShelfScreen: View {
         .onChange(of: scenePhase) { _, phase in
             // Days since roast move on with the calendar day.
             if phase == .active {
+                // A bag's look that could not be made or loaded gets another try (M2-T156).
+                store.bagLookLibrary.retryFailed()
                 reloadHome()
                 askForConfirmationIfDue()
                 nearby.screenAppeared()

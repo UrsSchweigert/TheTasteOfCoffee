@@ -16,12 +16,12 @@ The owner wants a bag with a photo to resemble its package (issue #310), with wh
 3. **The photo label is refused when in doubt:** package under 15 % or over 94 % of the photo; a large word (at least 60 % of the tallest line) at any border; where the package runs over the top, any word within 8 % of it; where it runs over another border, a large word near it; fewer than two level lines of text; an irregular outline; a large word the label's shape would cut; too few pixels; the text request failing. On the six samples this gives labels for four, refuses the shop-shelf photo (cut brand) by itself, and refuses the clipped glossy bag, which the samples had shown with its brand partly hidden.
 4. **Text recognition is used for places only.** `VNRecognizeTextRequest` gives the boxes of lines; no recognised string is read, kept or sent. It is not an input of the person's, so invariant 1 is not touched.
 5. **Background:** the package alone on a 66 by 143 grid, stretched, blurred, toned so that cream has 4.7 : 1 against the brightest pixel, and checked: below 4.5 : 1 there is no background. Reduce Transparency and Increase Contrast drop it, as they drop the layer of M2-T145. The app is always dark (ADR 0040), so there is one appearance.
-6. **Cache:** one file per bag in the account's label photo folder (`Looks/`), with a version number of the picture work. Not in the SwiftData store (no schema change), not backed up, synced or exported. Also a photo that gives no look is recorded, so it is not worked on again; a failed request is not recorded and is tried again.
+6. **Cache:** one file per bag in the account's label photo folder (`Looks/`), with a version number of the picture work. Not in the SwiftData store (no schema change), not backed up, synced or exported. Also a photo that gives no look is recorded, so it is not worked on again; a failed request (the picture did not load, or the work could not run) is not recorded on disk; it is remembered in memory and tried again when the app is next started or comes to the foreground.
 7. **Testing:** the system requests sit behind `PackageVision`; unit and UI tests give a known mask and word places.
 
 ## Consequences
 
-- The shelf asks our API once for the catalogue picture of each bag without an own photo.
+- The shelf asks our API for the catalogue picture of each bag without an own photo until it has a result, and at most once per start or return to the foreground while that fails.
 - The shelf and the background show a changed (cut, straightened, blurred) Open Food Facts picture, licensed CC BY-SA 3.0. Whether the credit on the Sources page covers an adaptation is for the lawyer item (issue #37).
 - The own label photo may be of a side or the back of the package; then the bag looks like that side.
 - How well the mask and the checks work on the person's own photos is only known from a phone.
