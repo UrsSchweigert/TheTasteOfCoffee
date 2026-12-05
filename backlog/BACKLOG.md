@@ -2175,7 +2175,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T143): built. `bagTypeHierarchy()` (`Theme/BagTypeScale.swift`) gives a form or list the bag screen's text style (`.subheadline`) and section titles (`.title3`). Applied to the rating, photo viewer (its bag and bean name is now the largest text, `.title`), brew form, recipe list, the two reference recipe screens pushed from it, both choose lists (another bean from the bag screen, another bag from the brew form) and the describe screen. The other screens' headers are unchanged (statistics, settings, export, paywall, account deletion, lookup result). The navigation bar titles are the system's and did not change. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T156 iOS: the shelf bag looks like the real package
-- status: in-progress
+- status: done (2026-12-05: reviewer approved and the full local check with all UI tests passed; the owner's check on the phone is open, issue #310. Not shown by any test: the package finder on a real device, which does not run in the simulator)
 - owner: ios-engineer
 - depends: M2-T129
 - implements: owner request, 2026-12-04.
