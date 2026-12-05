@@ -2588,7 +2588,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-05, backend-engineer, same branch as M2-T133): built. The rebuild sums quarter beans, `AGG#ALL` and `AGG#METHOD#` carry `score_units_per_bean` 4, `readAggregate` gives mean and spread on 1 to 5 in tenths, and an item without the unit is "not available" (below 5 raters it stays "not enough raters", as with a stale item) and is rewritten by the next run. `AGG#TOP#` items carry no unit in the contract, so their read is not gated; they hold recipe buckets only and serve no score. No contract, infra or resource change. Waits for review and CI. Gate 1 of M2-T126 ends when this is merged.
 
 ### M2-T135 Contract: tighten the community score bounds to beans
-- status: todo
+- status: done (2026-12-05: API 0.21.0; reviewer approved; contracts, backend, infra and script tests passed)
 - owner: contract-keeper
 - depends: M2-T134
 - implements: M2-T126; ADR 0057 ("spread is halved too"); docs/04 F4.
@@ -2597,12 +2597,14 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - `backend` types are regenerated; the served-response checks reject a mean of 7.5 and a spread of 2.1 in tests.
   - `scripts/generate-ios-api.mjs` is run and `--check` passes; `Score` stays 1 to 10.
   - All contract, backend, infra and script tests pass.
+- note (2026-12-05, contract-keeper, branch `task/m2-t135-bean-bounds`): built. API 0.21.0: `ScoreMean` 1 to 5, `ScoreSpread` 0 to 2, tied to the latest `criteria.scale` by a contract test; `Score` unchanged (1 to 10). Backend: only the generated file and tests (community and rankings answer 500 with no body for a mean of 7.5 or a spread of 2.1). `API.swift` differs in doc comments and the contract version only. An installed app does not check response bounds (both are plain `Double`), so nothing changes for it with this task; what it shows once the bean backend is deployed is gate 2 of M2-T126 (beans labelled "of 10" until M2-T140). Not breaking. Waits for review and CI.
 
 ### M2-T136 Dev: deploy the bean-rating backend and rebuild the aggregates
 - status: todo
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - depends: M2-T133, M2-T134, M2-T135
 - implements: M2-T126; the proposal, "Compatibility" (backend first, dev, one step); CLAUDE.md invariants 6 and 9.
+- order (lead, 2026-12-05, ADR 0014; told to the owner): the deploy waits until the app tasks before the switch are done (T137, T138, T139), and T136 and T140 then run back to back. App batches meanwhile: T137 on its own; then T138, T139, T167, M2-T164, M2-T124 and M4-T28 together.
 - acceptance:
   - `cdk diff` of the dev stage shows only `cupmark-` code and configuration changes, no new, replaced or deleted table, bucket or other resource; it is recorded in the task note. Anything else stops the task.
   - `cdk deploy` of the dev stage succeeds; the nightly rebuild function is then invoked once and its log shows a successful run (counts only, no user data read or copied).
@@ -3741,7 +3743,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Tests with a fake fetch: success, 3xx, 401, 403 `access_withdrawn`, 429, a slow body, an oversized body, bad JSON.
 
 ### M7-T6 Backend: CoffeeDB item store with source tagging; the roaster import
-- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
+- status: todo (unblocked 2026-12-05 on the owner's working assumption that CoffeeDB's written reply will be positive, ADR 0061 addendum: made-up fixtures only; no call, key, data or import run until the reply is on #242)
 - owner: backend-engineer
 - depends: M7-T3, M7-T5
 - implements: ADR 0053 points 1, 2 and 6
@@ -3760,7 +3762,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - docs/05 Data model gains the items.
 
 ### M7-T7 Backend: the import job handler
-- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
+- status: todo (unblocked 2026-12-05 on the owner's working assumption that CoffeeDB's written reply will be positive, ADR 0061 addendum: made-up fixtures only; no call, key, data or import run until the reply is on #242)
 - owner: backend-engineer
 - depends: M7-T6
 - implements: ADR 0053 point 1
@@ -3957,7 +3959,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - Generated types updated; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T21 Backend: coffee lot import, changes walk and weekly reconcile
-- status: blocked (CoffeeDB's API description of 2026-12-04 forbids copying the catalogue; waits for their written agreement, #242)
+- status: todo (unblocked 2026-12-05 on the owner's working assumption that CoffeeDB's written reply will be positive, ADR 0061 addendum: made-up fixtures only; no call, key, data or import run until the reply is on #242)
 - owner: backend-engineer
 - depends: M7-T6, M7-T7, M7-T19
 - implements: ADR 0053 points 1, 2 and 5

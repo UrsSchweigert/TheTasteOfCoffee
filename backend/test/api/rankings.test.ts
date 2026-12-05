@@ -374,6 +374,26 @@ describe('stale items', () => {
   });
 });
 
+describe('the served page is checked against the bean bounds (M2-T135)', () => {
+  it('the response schema rejects an overall of 7.5', () => {
+    const item = (overall: number) => ({ status: 'ok', items: [{ bean_id: bean(1), overall }] });
+    expect(RankingPageSchema.safeParse(item(5)).success).toBe(true);
+    expect(RankingPageSchema.safeParse(item(7.5)).success).toBe(false);
+  });
+
+  it('a stored aggregate that would serve an overall of 7.5 is a 500 with no body', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.list({ kind: 'all' }, [bean(1)]);
+    // 30 quarter beans.
+    w.agg(bean(1), 5, RUN_DAY, 30);
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body).toBeUndefined();
+    expect(w.logs.at(-1)?.error).toBe('CorruptItemError');
+  });
+});
+
 describe('failures', () => {
   it('without the aggregate store the route is 500 with no body, and an unreadable item is a 500 with no body', async () => {
     const w = world({ withAggregates: false });

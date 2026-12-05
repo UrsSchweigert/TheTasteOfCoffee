@@ -704,10 +704,10 @@ export type AppleNotificationRequest = z.infer<typeof AppleNotificationRequestSc
 export const CommunityStatusSchema = z.enum(['ok', 'overall_only', 'not_enough_ratings', 'not_available']);
 export type CommunityStatus = z.infer<typeof CommunityStatusSchema>;
 
-export const ScoreMeanSchema = z.number().min(1).max(10);
+export const ScoreMeanSchema = z.number().min(1).max(5);
 export type ScoreMean = z.infer<typeof ScoreMeanSchema>;
 
-export const ScoreSpreadSchema = z.number().min(0).max(5);
+export const ScoreSpreadSchema = z.number().min(0).max(2);
 export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
 
 export const ShareSchema = z.number().min(0).max(1);

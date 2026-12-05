@@ -618,6 +618,49 @@ describe('one read path (ADR 0035 point 10)', () => {
   });
 });
 
+describe('the served answer is checked against the bean bounds: mean 1 to 5, spread 0 to 2 (M2-T135)', () => {
+  const W = 5 * 2520;
+  /** An item whose stored sums for one criterion no rating in beans can produce. */
+  function offScale(criterion: 'aroma' | 'overall', totals: { weighted_count: number; sum: number; sum_of_squares: number }): AggregateItem {
+    const item = aggItem({ raters: 5 });
+    return { ...item, criteria: { ...item.criteria, [criterion]: totals } };
+  }
+  // In quarter beans: every cup at 30 is a mean of 7.5 beans; half at 4 and half at 21 is a mean of 3.1 and a spread of 2.1.
+  const MEAN_7_5 = { weighted_count: W, sum: W * 30, sum_of_squares: W * 30 * 30 };
+  const SPREAD_2_1 = { weighted_count: 2 * 2520, sum: 2520 * (4 + 21), sum_of_squares: 2520 * (4 * 4 + 21 * 21) };
+
+  it('the response schema takes the ends of the scale and rejects a mean of 7.5 and a spread of 2.1', () => {
+    const one = { mean: 3, spread: 1 };
+    const body = (aroma: { mean: number; spread: number }) => ({
+      status: 'ok',
+      verified: true,
+      overall: 3,
+      raters: 5,
+      criteria: { aroma, flavour: one, aftertaste: one, acidity: one, body: one, sweetness: one, balance: one, overall: one },
+    });
+    expect(CommunitySchema.safeParse(body({ mean: 1, spread: 0 })).success).toBe(true);
+    expect(CommunitySchema.safeParse(body({ mean: 5, spread: 2 })).success).toBe(true);
+    expect(CommunitySchema.safeParse(body({ mean: 7.5, spread: 1 })).success).toBe(false);
+    expect(CommunitySchema.safeParse(body({ mean: 3, spread: 2.1 })).success).toBe(false);
+    expect(CommunitySchema.safeParse({ ...body(one), overall: 7.5 }).success).toBe(false);
+    expect(CommunitySchema.safeParse({ ...body(one), methods: [{ method: 'v60', overall: 7.5 }] }).success).toBe(false);
+  });
+
+  it.each([
+    ['a mean of 7.5', offScale('aroma', MEAN_7_5)],
+    ['a spread of 2.1', offScale('aroma', SPREAD_2_1)],
+    ['an overall of 7.5', offScale('overall', MEAN_7_5)],
+  ])('a stored item that would serve %s is a 500 with no body', async (_name, item) => {
+    const w = world();
+    w.entitle('trial');
+    w.put(item);
+    const response = await w.get();
+    expect(response.status).toBe(500);
+    expect(response.result.body).toBeUndefined();
+    expect(w.logs.at(-1)?.error).toBe('CorruptItemError');
+  });
+});
+
 describe('beans, from brews of both scales through the nightly rebuild (M2-T134)', () => {
   /** `n` other users with consent and one rated brew of BEAN each, stored on the scale of `version`. */
   function raters(w: World, first: number, n: number, version: 5 | 6, score: number): void {

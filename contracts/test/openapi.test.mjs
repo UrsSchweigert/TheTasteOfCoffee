@@ -1441,10 +1441,10 @@ test('rankings: the query holds vocabulary ids and the paging parameters only, a
   assert.equal(s.RankingPage.properties.items.maxItems, 100);
   const ajv = compileComponentSchemas(doc);
   const bean = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
-  assert.deepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 8.4 }] }), []);
+  assert.deepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 4.2 }] }), []);
   assert.notDeepEqual(ajv('RankingPage', { status: 'overall_only', items: [] }), []);
-  assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 11 }] }), []);
-  assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 8, raters: 7 }] }), []);
+  assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 5.1 }] }), []);
+  assert.notDeepEqual(ajv('RankingPage', { status: 'ok', items: [{ bean_id: bean, overall: 4, raters: 7 }] }), []);
 });
 
 test('community answer: only status is required, the outcomes are a closed list, every part is optional', () => {
@@ -1454,25 +1454,26 @@ test('community answer: only status is required, the outcomes are a closed list,
   assert.deepEqual(s.Community.required, ['status']);
   assert.deepEqual(Object.keys(s.Community.properties), ['status', 'verified', 'overall', 'raters', 'criteria', 'buy_again_share', 'intensities', 'flavour_notes', 'methods']);
   const ajv = compileComponentSchemas(doc);
-  const stats = { mean: 7.5, spread: 1.2 };
+  const stats = { mean: 3.8, spread: 0.6 };
   const criteria = Object.fromEntries(['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall'].map((c) => [c, stats]));
   assert.deepEqual(ajv('Community', { status: 'not_enough_ratings' }), []);
   assert.deepEqual(ajv('Community', { status: 'not_available' }), []);
-  assert.deepEqual(ajv('Community', { status: 'overall_only', verified: true, overall: 7.4, raters: 5 }), []);
-  assert.deepEqual(ajv('Community', { status: 'ok', verified: false, overall: 7.4, raters: 12, criteria }), []);
+  assert.deepEqual(ajv('Community', { status: 'overall_only', verified: true, overall: 3.7, raters: 5 }), []);
+  assert.deepEqual(ajv('Community', { status: 'ok', verified: false, overall: 3.7, raters: 12, criteria }), []);
   assert.deepEqual(ajv('Community', {
-    status: 'ok', verified: true, overall: 7.4, raters: 12, criteria, buy_again_share: 0.75,
-    intensities: { acidity: { low: 0.1, medium: 0.3, high: 0.6 } }, flavour_notes: ['berry', 'cherry'], methods: [{ method: 'v60', overall: 8 }],
+    status: 'ok', verified: true, overall: 3.7, raters: 12, criteria, buy_again_share: 0.75,
+    intensities: { acidity: { low: 0.1, medium: 0.3, high: 0.6 } }, flavour_notes: ['berry', 'cherry'], methods: [{ method: 'v60', overall: 4 }],
   }), []);
   // Decimals have bounds; the rater count is served from 5; a status outside the list or an extra field fails.
   for (const bad of [
-    { status: 'ok', overall: 10.5 }, { status: 'ok', overall: 0.5 }, { status: 'ok', raters: 4 }, { status: 'ok', buy_again_share: 1.1 },
+    { status: 'ok', overall: 5.1 }, { status: 'ok', overall: 7.5 }, { status: 'ok', overall: 0.5 },
+    { status: 'ok', criteria: { ...criteria, aroma: { mean: 7.5, spread: 0.6 } } }, { status: 'ok', criteria: { ...criteria, aroma: { mean: 3.8, spread: 2.1 } } }, { status: 'ok', raters: 4 }, { status: 'ok', buy_again_share: 1.1 },
     { status: 'ok', intensities: { acidity: 2.4 } }, { status: 'ok', intensities: { acidity: { low: 1.1, medium: 0, high: 0 } } },
     { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5 } } }, { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5, high: 0, extra: 0 } } },
     { status: 'ok', intensities: { sweetness: { low: 1, medium: 0, high: 0 } } }, { status: 'ok', flavour_notes: ['berry', 'berry'] },
     { status: 'ok', flavour_notes: ['berry', 'cherry', 'plum', 'peach', 'apricot', 'apple'] }, { status: 'ok', flavour_notes: ['coffee'] },
     { status: 'ok', criteria: { aroma: stats } }, { status: 'ok', criteria: { ...criteria, spread: stats } },
-    { status: 'ok', methods: [{ method: 'v61', overall: 8 }] }, { status: 'gold' }, { status: 'ok', cups: 9 }, {},
+    { status: 'ok', methods: [{ method: 'v61', overall: 4 }] }, { status: 'gold' }, { status: 'ok', cups: 9 }, {},
   ]) assert.notDeepEqual(ajv('Community', bad), [], JSON.stringify(bad));
   // The keys of the criteria and intensities are the vocabulary lists (bound by x-vocabulary-keys).
   assert.equal(s.CommunityCriteria['x-vocabulary-keys'], 'criteria');
@@ -1978,7 +1979,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.20.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.21.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2232,10 +2233,6 @@ test('pick-flow requests take ids only: a country code or another pattern string
 
 // ---- 0.20.0: vocabulary v6, ratings 1 to 5 (M2-T132, ADR 0057) ----
 
-test('0.20.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.20.0');
-});
-
 test('the descriptions say which scale a score, a community number and an exported score are on', () => {
   const s = schemas(doc);
   assert.match(s.Score.description, /scale is the one of the brew's vocabulary_version/);
@@ -2246,6 +2243,25 @@ test('the descriptions say which scale a score, a community number and an export
   const rows = description.split('\n').filter((line) => line.startsWith('| `scores_'));
   assert.equal(rows.length, loadVocabulary(6).criteria.criteria.length);
   for (const row of rows) assert.match(row, /scale of the row's `vocabulary_version`/, row);
-  // The community bounds are tightened by M2-T135, not here.
-  assert.deepEqual([s.ScoreMean.minimum, s.ScoreMean.maximum, s.ScoreSpread.minimum, s.ScoreSpread.maximum], [1, 10, 0, 5]);
+});
+
+// ---- 0.21.0: community bounds in beans (M2-T135, ADR 0057) ----
+
+test('0.21.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.21.0');
+});
+
+test('ScoreMean and ScoreSpread are bounded by the latest rating scale; Score keeps the union', () => {
+  const s = schemas(doc);
+  const { scale } = loadVocabulary(context.latestPublished).criteria;
+  assert.deepEqual([s.ScoreMean.minimum, s.ScoreMean.maximum], [scale.minimum, scale.maximum]);
+  // The standard deviation of values in [minimum, maximum] is at most half the width.
+  assert.deepEqual([s.ScoreSpread.minimum, s.ScoreSpread.maximum], [0, (scale.maximum - scale.minimum) / 2]);
+  assert.deepEqual([s.ScoreMean.multipleOf, s.ScoreSpread.multipleOf], [undefined, undefined]);
+  assert.deepEqual([s.Score.minimum, s.Score.maximum], [1, 10]);
+  const validate = compileComponentSchemas(doc);
+  for (const mean of [1, 3.8, 5]) assert.deepEqual(validate('ScoreMean', mean), [], `mean ${mean}`);
+  for (const mean of [0.9, 5.1, 7.5]) assert.notDeepEqual(validate('ScoreMean', mean), [], `mean ${mean}`);
+  for (const spread of [0, 2]) assert.deepEqual(validate('ScoreSpread', spread), [], `spread ${spread}`);
+  for (const spread of [-0.1, 2.1]) assert.notDeepEqual(validate('ScoreSpread', spread), [], `spread ${spread}`);
 });
