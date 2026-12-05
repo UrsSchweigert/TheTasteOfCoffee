@@ -1727,7 +1727,7 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   assert.doesNotMatch(averages, /(>=|<=)\s*\d|fractionLength\(/, "no threshold or decimal count of its own in the averages");
   const section = masked('ios/Cupmark/Statistics/CoffeeAveragesSection.swift');
   assert.match(section, /StatisticsRules\.meanStyle\(\)/, 'one decimal from StatisticsRules');
-  assert.match(section, /RatingFormat\.spokenScore\(/, 'VoiceOver reads "x of 10" through the existing formatting');
+  assert.match(section, /RatingFormat\.spokenShownScore\(/, 'VoiceOver reads "x of 10" (the shown scale, M2-T138) through the existing formatting');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
   assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: model\.averages/, 'the shelf entry screen shows the section');
 });
@@ -3518,4 +3518,45 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   const rating = readFileSync(join(repoRoot, 'ios/Cupmark/Store/RatingScale.swift'), 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(rating, /Vocabulary\.scoreScales\[version\]/);
   assert.doesNotMatch(rating, /\b(10|5)(\.0)?\b/, 'RatingScale.swift types no scale bound');
+});
+
+// M2-T138 (ADR 0057): every shown number is on the app's rating scale. A stored rating is read for a
+// screen or a calculation only through `StoredBrew.shownRating` (`RatingScale.convert` per brew,
+// before averaging). The raw `rating` is read by the editing code (Rating/), the sync (Sync/) and
+// the store's own encoding and checks; elsewhere only whether a brew is rated (`rating != nil`).
+test('stored scores are shown only through the conversion (M2-T138)', () => {
+  const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+  const allowed = [
+    'ios/Cupmark/Generated/',
+    'ios/Cupmark/Rating/',
+    'ios/Cupmark/Sync/',
+    'ios/Cupmark/Store/StoredValues.swift',
+    'ios/Cupmark/Store/RatingScale.swift',
+  ];
+  const direct = [];
+  for (const file of walk('ios/Cupmark')) {
+    if (allowed.some((prefix) => file.startsWith(prefix))) continue;
+    readFileSync(join(repoRoot, file), 'utf8').split('\n').forEach((raw, index) => {
+      const text = raw.replace(/\/\/.*$/, '');
+      if (/\bcase\s/.test(text)) return;
+      // `.rating` as a member read, not `.ratingData`, not a call or case `.rating(...)`, not a presence check.
+      if (/\.rating\b(?![\w(])(?!\s*[!=]=\s*nil)/.test(text)) direct.push(`${file}:${index + 1}`);
+    });
+  }
+  assert.deepEqual(direct, [], 'read the rating through shownRating');
+  const sources = iosCupmarkSources();
+  assert.match(sources['Statistics/StatisticsModel.swift'], /rating: brew\.shownRating/);
+  assert.match(sources['Brew/BrewListModel.swift'], /brew\.shownRating\?\.score\(for: \.overall\)/);
+  assert.match(sources['BrewPhoto/BrewPhotoViewerModel.swift'], /brew\.shownRating\?\.score\(for: \.overall\)/);
+  assert.match(sources['Store/RatingScale.swift'], /rating\?\.converted\(from: vocabularyVersion, to: RatingScale\.shownVersion\)/);
+  // The cupping reference is converted from its file's version by the same function; the file is not edited.
+  assert.match(sources['Statistics/TasteReference.swift'], /\.converted\(from: referenceVersion, to: RatingScale\.shownVersion\)/);
+  assert.match(sources['Brew/ReferenceRecipes.swift'], /RatingScale\.convert\(median, from: from, to: to\)/);
+  // Bars end at the shown scale's top.
+  assert.match(sources['Statistics/CoffeeAverages.swift'], /value \/ RatingScale\.shownScale\.maximum/);
+  // Community values come on the server's scale and are never converted by the app.
+  for (const rel of Object.keys(sources).filter((name) => name.startsWith('Community/'))) {
+    assert.doesNotMatch(stripSwiftComments(sources[rel]), /RatingScale\.convert|\.converted\(/, `${rel} converts nothing`);
+  }
 });

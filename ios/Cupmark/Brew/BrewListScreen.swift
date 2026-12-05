@@ -203,7 +203,7 @@ struct BrewListRowView: View {
     /// (M2-T48). VoiceOver reads "Overall 8.0, coffee average 7.4".
     private func scoreLine(_ overall: Double) -> some View {
         HStack(spacing: 12) {
-            Text(verbatim: L10n.brewListOverall(RatingFormat.score(overall, locale: locale)))
+            Text(verbatim: L10n.brewListOverall(RatingFormat.shownScore(overall, locale: locale)))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .accentText()

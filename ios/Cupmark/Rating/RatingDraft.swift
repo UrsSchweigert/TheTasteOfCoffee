@@ -181,4 +181,15 @@ enum RatingFormat {
     static func spokenScore(_ value: Double, locale: Locale = .current, bundle: Bundle = .main) -> String {
         AccessibilityValue.ofScale(score(value, locale: locale), maximum: RatingDraft.scale.maximum, locale: locale, bundle: bundle)
     }
+
+    /// A stored score or a mean as shown (M2-T138): on the shown scale (`RatingScale.shownScale`),
+    /// with the decimals its step needs. The same as `score` while the app rates on that scale.
+    static func shownScore(_ value: Double, locale: Locale = .current) -> String {
+        BrewFormat.number(value, fractionDigits: BrewFormat.fractionDigits(for: RatingScale.shownScale), locale: locale)
+    }
+
+    /// What VoiceOver reads for a shown score: "3.5 of 5" on the scale of `RatingScale.shownScale`.
+    static func spokenShownScore(_ value: Double, locale: Locale = .current, bundle: Bundle = .main) -> String {
+        AccessibilityValue.ofScale(shownScore(value, locale: locale), maximum: RatingScale.shownScale.maximum, locale: locale, bundle: bundle)
+    }
 }

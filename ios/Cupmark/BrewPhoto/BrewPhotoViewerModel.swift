@@ -199,12 +199,12 @@ final class BrewPhotoViewerModel {
         if let grind = draft.value(of: .grind) {
             add(.grind, L10n.viewerDetailGrind(bundle: bundle), BrewFormat.value(grind, of: .grind, locale: locale))
         }
-        if let overall = brew.rating?.score(for: .overall) {
+        if let overall = brew.shownRating?.score(for: .overall) {
             add(
                 .score,
                 VocabularyLabels.label(for: Vocabulary.Criterion.overall, in: vocabulary, language: language),
-                RatingFormat.score(overall, locale: locale),
-                spoken: RatingFormat.spokenScore(overall, locale: locale, bundle: bundle)
+                RatingFormat.shownScore(overall, locale: locale),
+                spoken: RatingFormat.spokenShownScore(overall, locale: locale, bundle: bundle)
             )
         }
         return result

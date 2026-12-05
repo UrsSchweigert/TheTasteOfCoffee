@@ -52,8 +52,9 @@ struct StatisticsBrew: Equatable, Sendable {
     let method: Vocabulary.Method?
     /// The bean of the brew's shelf entry, nil if it has none.
     let bean: StatisticsBean?
-    /// Nil for an unrated brew: counted in the brews, left out of every score.
-    let rating: RatingValues?
+    /// Nil for an unrated brew: counted in the brews, left out of every score. On the shown scale
+    /// (`StoredBrew.shownRating`, M2-T138): every brew's scores are converted before averaging.
+    let shownRating: RatingValues?
     /// Removed on the device (`pendingDelete`): left out of everything.
     let isRemoved: Bool
     /// The local id of the brew's shelf entry (one bag), nil if it has none. The averages of
@@ -77,7 +78,7 @@ struct StatisticsBrew: Equatable, Sendable {
         self.brewedAt = brewedAt
         self.method = method
         self.bean = bean
-        self.rating = rating
+        self.shownRating = rating
         self.isRemoved = isRemoved
     }
 }
@@ -198,8 +199,8 @@ extension PersonalStatistics {
         method: Vocabulary.Method? = nil
     ) -> PersonalStatistics {
         let live = brews.filter { brew in !brew.isRemoved && (method == nil || brew.method == method) }
-        let rated = live.filter { brew in brew.rating != nil }
-        let ratings = rated.compactMap { brew in brew.rating }
+        let rated = live.filter { brew in brew.shownRating != nil }
+        let ratings = rated.compactMap { brew in brew.shownRating }
 
         return PersonalStatistics(
             totalBrews: live.count,
@@ -217,7 +218,7 @@ extension PersonalStatistics {
     /// The methods with at least one rated brew that is not removed, in vocabulary order: what
     /// the statistics screen offers in its method picker (M2-T50).
     static func ratedMethods(in brews: [StatisticsBrew]) -> [Vocabulary.Method] {
-        let present = Set(brews.filter { brew in !brew.isRemoved && brew.rating != nil }.compactMap { brew in brew.method })
+        let present = Set(brews.filter { brew in !brew.isRemoved && brew.shownRating != nil }.compactMap { brew in brew.method })
         return Vocabulary.Method.allCases.filter { method in present.contains(method) }
     }
 
@@ -255,7 +256,7 @@ extension PersonalStatistics {
     /// The taste profile of each method with enough rated brews.
     static func methodProfiles(of rated: [StatisticsBrew]) -> [MethodProfile] {
         Vocabulary.Method.allCases.compactMap { method in
-            let ratings = rated.filter { brew in brew.method == method }.compactMap { brew in brew.rating }
+            let ratings = rated.filter { brew in brew.method == method }.compactMap { brew in brew.shownRating }
             guard ratings.count >= StatisticsRules.minimumRatedBrews else {
                 return nil
             }
@@ -285,7 +286,7 @@ extension PersonalStatistics {
     static func bestMethod(of rated: [StatisticsBrew]) -> RankedScore<Vocabulary.Method>? {
         let order = Dictionary(uniqueKeysWithValues: Vocabulary.Method.allCases.enumerated().map { index, method in (method, index) })
         let samples = rated.compactMap { brew -> (key: Vocabulary.Method, brewedAt: Date, overall: Double)? in
-            guard let method = brew.method, let overall = brew.rating?.score(for: .overall) else {
+            guard let method = brew.method, let overall = brew.shownRating?.score(for: .overall) else {
                 return nil
             }
             return (key: method, brewedAt: brew.brewedAt, overall: overall)
@@ -299,7 +300,7 @@ extension PersonalStatistics {
     static func bestBean(of rated: [StatisticsBrew]) -> BestBean? {
         var beans: [UUID: StatisticsBean] = [:]
         let samples = rated.compactMap { brew -> (key: UUID, brewedAt: Date, overall: Double)? in
-            guard let bean = brew.bean, let overall = brew.rating?.score(for: .overall) else {
+            guard let bean = brew.bean, let overall = brew.shownRating?.score(for: .overall) else {
                 return nil
             }
             beans[bean.id] = bean

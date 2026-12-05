@@ -10,6 +10,18 @@ import Foundation
 // not bundle; no scale number is typed here.
 
 enum RatingScale {
+    /// The version whose scale every shown number is on (M2-T138): the app's rating scale, the
+    /// bundled vocabulary's. Stored scores are converted to it per brew before anything is shown
+    /// or averaged (`StoredBrew.shownRating`). Tests set another for one task
+    /// (`RatingScale.$shownVersion.withValue`) to see what a build bundling a newer version shows.
+    @TaskLocal static var shownVersion: Int = Vocabulary.version
+
+    /// The scale of `shownVersion`: the top of every bar, and what VoiceOver says a shown score
+    /// is "of". The bundled scale when `shownVersion` is unknown (it never is in the app).
+    static var shownScale: VocabularyRange {
+        of(version: shownVersion) ?? Vocabulary.Ranges.scale
+    }
+
     /// The score scale of vocabulary `version`, nil for a version this build does not know (one
     /// published after it was built).
     static func of(version: Int) -> VocabularyRange? {
@@ -74,6 +86,15 @@ extension RatingValues {
 }
 
 extension StoredBrew {
+    /// The rating as every screen shows and averages it (M2-T138): a copy with each score
+    /// converted from the brew's own version to `RatingScale.shownVersion`. Nil for an unrated
+    /// brew, and for one whose scores cannot be converted (a brew of a version newer than the
+    /// shown one, or unknown): it is shown as rated but counts in no number. The stored rating is
+    /// untouched; the editing code and the sync read `rating`.
+    var shownRating: RatingValues? {
+        rating?.converted(from: vocabularyVersion, to: RatingScale.shownVersion)
+    }
+
     /// Throws unless the stored rating, if any, lies on the scale of the brew's
     /// `vocabularyVersion` (`RatingScale.validate`). Run before a local write queues the brew,
     /// so a rating on the wrong scale never reaches the outbox (M2-T137).

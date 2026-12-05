@@ -20,7 +20,8 @@ struct BrewListRow: Identifiable, Equatable, Sendable {
 
     init(_ brew: StoredBrew, recipes: Set<API.BrewParameters> = [], coffeeAverageOverall: Double? = nil) {
         id = brew.localID
-        let overall = brew.rating?.score(for: .overall)
+        // On the shown scale (M2-T138), as the coffee's average beside it.
+        let overall = brew.shownRating?.score(for: .overall)
         self.overall = overall
         // An unrated row shows neither number; a rated row without an overall has nothing to
         // compare.
