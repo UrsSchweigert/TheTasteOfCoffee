@@ -33,3 +33,11 @@ The switch stays off for real data until the reply is there. Building with made-
 - Dropped: the import, the weekly reconcile, the purge, and everything that needs the whole list on hand (the offline roaster index, matching roasters in the nearby list, city geocoding of all roasters). Anything of that wanted later needs a granted synced copy and a new decision.
 - Simpler and cheaper than ADR 0053: no scheduled job; Lambda and DynamoDB per request.
 - The credits and the other duties of the terms (credit per record, no affiliate links, no republishing) stay.
+
+## Addendum, 2026-12-05 (owner: "ok" to the lead's suggestions)
+
+- Coffees picked from CoffeeDB have no picture for now.
+- Scanned coffees get no CoffeeDB data; matching barcode brands to roasters stays parked.
+- Ask CoffeeDB in writing whether the roaster's name of a saved coffee may be kept as well; until they say yes, only the coffee's name is kept.
+- Offers from roasters stay parked until the lookup works.
+- The website's planned-use text now describes direct lookup (no import, no 100 km presentation, no machine translation).
