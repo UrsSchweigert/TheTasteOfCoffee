@@ -115,6 +115,9 @@ final class BagSwipeUITests: XCTestCase {
 
         UITestKit.scrollToTop(app, until: name, swipes: 12)
         XCTAssertTrue(name.isHittable)
+        // Let the list stop moving first: a drag into a list still settling from the scroll is taken as a scroll
+        // (seen once in six runs).
+        Thread.sleep(forTimeInterval: 1)
         drag(name, x: -160)
         XCTAssertTrue(waitForName(first, is: false, in: app), "the swipe did not turn after a change")
         XCTAssertFalse(app.staticTexts["bag-swipe-unsaved-text"].exists, "no hint about unsaved changes")
