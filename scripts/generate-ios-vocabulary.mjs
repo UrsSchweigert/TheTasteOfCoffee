@@ -362,12 +362,61 @@ function describeBrewFields(files, fieldRules, brewFields, lists) {
   return { fields, rules: fieldRules, scaledBy };
 }
 
+// The file and key of a version's rating scale (ADR 0057).
+const SCORE_SCALE_FILE = 'criteria';
+const SCORE_SCALE_KEY = 'scale';
+
+/**
+ * `criteria.json` `scale` of every published vocabulary version, as
+ * `[{ version, scale: { minimum, maximum, multipleOf } }]` in version order.
+ * A stored rating is on the scale of its brew's `vocabulary_version`, also of a
+ * version the app does not bundle (M2-T137, ADR 0057), so the app needs them
+ * all. Throws for a published version without a scale.
+ */
+export function publishedScoreScales(vocabularyDir) {
+  return listVersions(vocabularyDir)
+    .map((version) => ({ version, files: loadVocabulary(version, vocabularyDir) }))
+    .filter(({ files }) => isPublished(files))
+    .map(({ version, files }) => {
+      const scale = files[SCORE_SCALE_FILE]?.[SCORE_SCALE_KEY];
+      if (!isRange(scale)) throw new Error(`vocabulary v${version}: ${SCORE_SCALE_FILE}.json has no ${SCORE_SCALE_KEY} { minimum, maximum, multipleOf }`);
+      return { version, scale: { minimum: scale.minimum, maximum: scale.maximum, multipleOf: scale.multipleOf } };
+    });
+}
+
+/**
+ * Checks `scoreScales` (publishedScoreScales) against the bundled version and
+ * returns them sorted. Each version once, each step exact in binary floating
+ * point, and the bundled version's own scale, if the files have one, equal
+ * to its entry.
+ */
+function checkScoreScales(scoreScales, version, files) {
+  const seen = new Set();
+  for (const { version: v, scale } of scoreScales) {
+    if (!Number.isInteger(v) || v < 1) throw new Error(`score scales: ${v} is not a vocabulary version`);
+    if (seen.has(v)) throw new Error(`score scales: v${v} appears twice`);
+    seen.add(v);
+    if (!isRange(scale)) throw new Error(`score scales: v${v} is not a range { minimum, maximum, multipleOf }`);
+    if (!isExactStep(scale.multipleOf)) throw new Error(`score scales: v${v} step ${scale.multipleOf} is not exact in binary floating point (ADR 0004)`);
+    if (!(scale.minimum > 0 && scale.minimum < scale.maximum)) throw new Error(`score scales: v${v} needs 0 < minimum < maximum`);
+  }
+  const own = files[SCORE_SCALE_FILE]?.[SCORE_SCALE_KEY];
+  if (isRange(own)) {
+    const entry = scoreScales.find((s) => s.version === version);
+    if (entry === undefined) throw new Error(`score scales: the bundled v${version} is missing`);
+    if (RANGE_KEYS.some((k) => entry.scale[k] !== own[k])) throw new Error(`score scales: v${version} differs from its ${SCORE_SCALE_FILE}.json ${SCORE_SCALE_KEY}`);
+  }
+  return [...scoreScales].sort((a, b) => a.version - b.version);
+}
+
 /**
  * The Swift source for one vocabulary version and its label languages.
  * `brewFields`, the BrewParameters fields of openapi.yaml, is needed only
- * when the version has method field rules (v3 on).
+ * when the version has method field rules (v3 on). `scoreScales`
+ * (publishedScoreScales) adds `Vocabulary.scoreScales`, the rating scale of
+ * every published version; the app's file is always generated with it.
  */
-export function generateSwift({ version, files, languages, brewFields }) {
+export function generateSwift({ version, files, languages, brewFields, scoreScales }) {
   const referenceProblems = checkParentReferences(files);
   if (referenceProblems.length > 0) throw new Error(`vocabulary problems:\n${referenceProblems.join('\n')}`);
   const rangeProblems = checkEntryRanges(files);
@@ -376,6 +425,7 @@ export function generateSwift({ version, files, languages, brewFields }) {
   const types = new Map(lists.map((l) => [l.namespace, typeName(l.namespace)]));
   if (new Set(types.values()).size !== types.size) throw new Error('two namespaces map to the same Swift type name');
   const brew = describeBrewFields(files, fieldRules, brewFields, lists);
+  const scales = scoreScales === undefined ? undefined : checkScoreScales(scoreScales, version, files);
 
   const out = [];
   const line = (text = '') => out.push(text);
@@ -392,6 +442,15 @@ export function generateSwift({ version, files, languages, brewFields }) {
   line('    /// Vocabulary file names without `.json`, as bundled.');
   line(`    static let files: [String] = [${Object.keys(files).sort().map(swiftString).join(', ')}]`);
   line('');
+  if (scales !== undefined) {
+    line('    /// `criteria.json` `scale` of every published vocabulary version, by version, also of');
+    line('    /// versions this build does not bundle: a stored rating\'s scores are on the scale of its');
+    line('    /// brew\'s `vocabulary_version` (ADR 0057). Read them through `RatingScale`.');
+    line('    static let scoreScales: [Int: VocabularyRange] = [');
+    for (const { version: v, scale } of scales) line(`        ${v}: ${swiftRange(scale)},`);
+    line('    ]');
+    line('');
+  }
   line('    /// Every id list, by the JSON property that holds it.');
   line('    enum Namespace: String, CaseIterable, Sendable {');
   for (const list of lists) line(`        case ${swiftMember(list.namespace)} = ${swiftString(list.namespace)}`);
@@ -653,7 +712,7 @@ function main() {
   const languages = LANGUAGES.filter((lang) => lang in i18n);
   if (languages.length !== LANGUAGES.length) throw new Error(`contracts/i18n is missing one of ${LANGUAGES.join(', ')}`);
   const brewFields = brewParameterFields(loadOpenApi());
-  const source = generateSwift({ version, files, languages, brewFields });
+  const source = generateSwift({ version, files, languages, brewFields, scoreScales: publishedScoreScales() });
   const target = relative(root, GENERATED_FILE);
 
   if (!check) {

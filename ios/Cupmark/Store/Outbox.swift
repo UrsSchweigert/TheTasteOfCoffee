@@ -287,7 +287,14 @@ extension AccountStore {
     /// already carries it: the body is built when an operation is sent, so a create or an
     /// update that is still waiting sends the new values too. Nothing is queued for an item
     /// with a parked operation (it stays on the device, flagged) or one being deleted.
+    ///
+    /// A brew whose rating is not on the scale of its `vocabularyVersion` throws first
+    /// (`checkRatingScale`, M2-T137), so such a rating never reaches the outbox: the caller's
+    /// write is then undone.
     func enqueueEdit<Model: SyncTracked>(of item: Model) throws {
+        if let brew = item as? StoredBrew {
+            try brew.checkRatingScale()
+        }
         let resource = Model.outboxResource
         guard resource.sendsUpdates, item.syncState != .pendingDelete else {
             return

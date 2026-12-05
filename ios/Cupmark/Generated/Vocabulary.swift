@@ -11,6 +11,18 @@ enum Vocabulary {
     /// Vocabulary file names without `.json`, as bundled.
     static let files: [String] = ["bean", "brew", "criteria", "feedback", "flavour_notes", "shelf"]
 
+    /// `criteria.json` `scale` of every published vocabulary version, by version, also of
+    /// versions this build does not bundle: a stored rating's scores are on the scale of its
+    /// brew's `vocabulary_version` (ADR 0057). Read them through `RatingScale`.
+    static let scoreScales: [Int: VocabularyRange] = [
+        1: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
+        2: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
+        3: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
+        4: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
+        5: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
+        6: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
+    ]
+
     /// Every id list, by the JSON property that holds it.
     enum Namespace: String, CaseIterable, Sendable {
         case processes = "processes"

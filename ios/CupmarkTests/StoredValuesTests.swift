@@ -47,7 +47,7 @@ final class StoredValuesTests: XCTestCase {
         }
         XCTAssertEqual(values.flavourNotes, rating.flavourNotes?.map(\.rawValue))
         XCTAssertEqual(values.knownFlavourNotes, rating.flavourNotes)
-        XCTAssertEqual(try values.apiRating(), rating)
+        XCTAssertEqual(try values.apiRating(vocabularyVersion: Vocabulary.version), rating)
 
         let data = try XCTUnwrap(RatingValues.encoded(values))
         XCTAssertEqual(RatingValues.decoded(data), values)
@@ -167,18 +167,18 @@ final class StoredValuesTests: XCTestCase {
         var values = RatingValues(try StoreFixtures.rating())
         values.flavourNotes = (values.flavourNotes ?? []) + [unknownID]
         XCTAssertEqual(values.knownFlavourNotes, try StoreFixtures.rating().flavourNotes)
-        XCTAssertThrowsError(try values.apiRating()) { error in
+        XCTAssertThrowsError(try values.apiRating(vocabularyVersion: Vocabulary.version)) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownVocabularyID(namespace: .flavourNotes, id: unknownID))
         }
     }
 
     func testARatingWithoutEveryScoreIsNotSent() throws {
-        XCTAssertThrowsError(try RatingValues(scores: [:]).apiRating()) { error in
+        XCTAssertThrowsError(try RatingValues(scores: [:]).apiRating(vocabularyVersion: Vocabulary.version)) { error in
             XCTAssertEqual(error as? LocalStoreError, .incompleteRating(missing: Vocabulary.Criterion.allCases))
         }
         var values = RatingValues(try StoreFixtures.rating())
         values.scores[unknownID] = 5
-        XCTAssertThrowsError(try values.apiRating()) { error in
+        XCTAssertThrowsError(try values.apiRating(vocabularyVersion: Vocabulary.version)) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownVocabularyID(namespace: .criteria, id: unknownID))
         }
     }
