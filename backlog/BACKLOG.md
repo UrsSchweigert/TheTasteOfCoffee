@@ -2274,7 +2274,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): points of issue #286: (1) the second info icon of a reference recipe is now "More about Estimated Numbers" / "Mehr zu geschätzten Zahlen"; (2) the Reduce Motion "cross-fade" wording no longer applies (M2-T131: the page changes at once, as the README says); (3) the closed `form-picks` group no longer applies (M2-T117 removed the group); (4) noted: header length is checked only at the default text size (26 characters, `LocalizationTests`), and at the accessibility sizes headers may stack on two lines (M2-T86); (5) UI test of the full swap added; (6) positive roast-scale check added on `BeanDetailView`, with a Debug-only UI-test screen `bean-detail`; (7) `forgetCachedEntitlement()` is its own named call; (8) comment on what `checkExplanations` skips; (9) stale comment fixed; (10) addendum to ADR 0039; (11) the account deletion text is for the owner's information only, nothing to do; (12) issue #276 is still open: close it, and #286, with the merge.
 
 ### M2-T164 iOS: the StoreKit renewal and refund test that sometimes fails
-- status: in-progress (2026-12-05: on `task/m2-t167-bag-photo-followups`, the known-red list is removed and the note says what was ruled out; the cause is still not found. Done when the lead accepts the "ruled out" route of the first criterion and closes #275; #281 stays open)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the cause of the StoreKit test was not found, the note says what was ruled out, #281 stays open; #275 closed)
 - owner: ios-engineer
 - depends: none
 - implements: issue #281; replaces "the six red UI tests" (issue #275), which passed in the full run of 2026-12-04 on the Mac (127 UI tests, 0 failures), so nothing was left to fix there.
@@ -2307,7 +2307,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-05, review of M2-T166, minor, not done): a coffee change saved or pulled while a retaken photo is still being written can leave the old package photo on the bag (short window; `BagLabelPhotoKeeper.keep` does not compare the coffee); VoiceOver repeats the "no shelf label" note when its row scrolls back into view; the extra label photos on the saved-bean screen open the camera without the instruction.
 
 ### M2-T167 iOS: the name on a bag's photo label strip gets the full width
-- status: in-progress (2026-12-05: built on branch `task/m2-t167-bag-photo-followups`; waits for review, the lead's full UI run, the `ios` job and the owner's phone check)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the owner's phone check is open, #310)
 - owner: ios-engineer
 - depends: M2-T156
 - implements: owner, 2026-12-05: on the phone the name was cut to "Kaffee Crema G..." beside the score.
@@ -2455,7 +2455,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, lead): the owner chose the app icon for the top row (not the amber bean): `IconAppBean` is a 256 pt copy of the app icon. The `ios` job runs unit tests only (ADR 0056), so the swipe and the menu are not tested on iOS 18.6 or 26: the owner's phone is the test, and records its iOS version.
 
 ### M2-T124 iOS: a welcome screen that explains the first month and what comes after, with a link to the explainer video
-- status: in-progress (2026-12-05: built on branch `task/m2-t167-bag-photo-followups`; waits for review, the lead's full UI run, the `ios` job and the owner's look on the phone)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the video address is still to come, the owner's look is open, #310)
 - owner: ios-engineer
 - depends: M2-T122
 - implements: owner request, 2026-12-03.
@@ -2672,7 +2672,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - For M2-T140: the frozen schemas' `vocabularyVersion` default is `Vocabulary.version`, so it changes from 5 to 6 with the switch; earlier vocabulary bumps did the same without trouble, but the switch should open a store written by this build in its tests.
 
 ### M2-T138 iOS: every shown number is converted to the app's rating scale
-- status: in-progress (2026-12-05: built on branch `task/m2-t167-bag-photo-followups`; waits for review, the lead's full UI run and the `ios` job)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green)
 - owner: ios-engineer
 - depends: M2-T137
 - implements: M2-T126; ADR 0057; docs/04 F3 (Personal statistics, My brews of this coffee, Averages in context); ADR 0050 (taste reference).
@@ -2686,7 +2686,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Unit tests pass. Mac: the local check and the `ios` job.
 
 ### M2-T139 iOS: the bean rating control
-- status: in-progress (2026-12-05: built on branch `task/m2-t167-bag-photo-followups`; waits for review, the lead's full UI run and the `ios` job)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; not used by a screen until M2-T140; VoiceOver double tap on the row to be checked on a device then)
 - owner: ios-engineer
 - depends: M2-T132
 - implements: M2-T126; ADR 0057; the proposal, "Proposed input" and "Indicators"; docs/04 Input model and Accessibility.
@@ -3408,7 +3408,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the `ios` job.
 
 ### M4-T28 iOS: placement event batching
-- status: in-progress (2026-12-05: built on branch `task/m2-t167-bag-photo-followups`; waits for review and the `ios` job)
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; sends nothing until the consent text of M4-T29)
 - owner: ios-engineer
 - depends: M4-T16
 - implements: ADR 0043 (placement counters)
