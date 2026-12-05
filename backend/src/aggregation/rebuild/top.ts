@@ -36,7 +36,7 @@ export function topGroupOf(beanId: string, method: Method, cups: readonly Weight
   const byScore = new Map<number, number>();
   for (const { cup, weight } of cups) {
     whole = addWeight(whole, weight);
-    byScore.set(cup.halfPoints.overall, addWeight(byScore.get(cup.halfPoints.overall) ?? 0, weight));
+    byScore.set(cup.units.overall, addWeight(byScore.get(cup.units.overall) ?? 0, weight));
   }
   // The highest score whose cups at or above it reach a quarter. The lowest score always does (it holds everything).
   let cut = Number.NaN;
@@ -55,13 +55,13 @@ export function topGroupOf(beanId: string, method: Method, cups: readonly Weight
   // passes L and the result does not depend on the order of the cups.
   const totalOf = new Map<string, number>();
   for (const { cup, weight } of cups) {
-    if (cup.halfPoints.overall >= cut) totalOf.set(cup.userId, safeAdd(totalOf.get(cup.userId) ?? 0, weight, 'user weight in the top group'));
+    if (cup.units.overall >= cut) totalOf.set(cup.userId, safeAdd(totalOf.get(cup.userId) ?? 0, weight, 'user weight in the top group'));
   }
   const counts = new Map<string, number>();
   const raters = new Set<string>();
   const ratersByParameter = new Map<HistogramParameterId, Set<string>>();
   for (const { cup, weight } of cups) {
-    if (cup.halfPoints.overall < cut) continue;
+    if (cup.units.overall < cut) continue;
     const total = totalOf.get(cup.userId) ?? 0;
     const capped = total <= WEIGHT_DENOMINATOR ? weight : Number((BigInt(weight) * BigInt(WEIGHT_DENOMINATOR)) / BigInt(total));
     raters.add(cup.userId);

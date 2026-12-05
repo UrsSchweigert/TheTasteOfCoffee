@@ -5,8 +5,9 @@
 import { HISTOGRAM_PARAMETER_IDS, type HistogramParameterId } from '../../generated/aggregation.ts';
 import { FlavourNoteSchema, IntensityLevelSchema, ScoresSchema, IntensitiesSchema } from '../../generated/contract.ts';
 import type { FlavourNote, IntensityLevel, Method, PriceBand } from '../../generated/contract.ts';
-import { WEIGHT_DENOMINATOR } from '../config.ts';
+import { SCORE_UNITS_PER_BEAN, WEIGHT_DENOMINATOR } from '../config.ts';
 import { addWeight, WeightedAccumulator } from '../arithmetic.ts';
+import type { ScoreUnits } from '../score.ts';
 import { BUCKET_IDS } from './buckets.ts';
 import type { AggregateItem, Criterion, CriterionTotals, IntensityDimension } from './types.ts';
 
@@ -23,7 +24,8 @@ export interface CountedCup {
   /** UTC day of `brewedAt`. */
   readonly day: string;
   readonly priceBand: PriceBand | undefined;
-  readonly halfPoints: Readonly<Record<Criterion, number>>;
+  /** The eight scores in quarter beans. */
+  readonly units: ScoreUnits;
   readonly intensities: Readonly<Partial<Record<IntensityDimension, IntensityLevel>>>;
   readonly notes: readonly FlavourNote[];
   readonly buyAgain: boolean | undefined;
@@ -58,7 +60,7 @@ export class ItemBuilder {
 
   /** Adds one counted cup with its weight `L / n` (from `weightOf`). */
   add(cup: CountedCup, weight: number): void {
-    for (const criterion of CRITERIA) this.#criteria.get(criterion)?.add(weight, cup.halfPoints[criterion]);
+    for (const criterion of CRITERIA) this.#criteria.get(criterion)?.add(weight, cup.units[criterion]);
     this.#raters.add(cup.userId);
     for (const dimension of INTENSITY_DIMENSIONS) {
       const level = cup.intensities[dimension];
@@ -143,6 +145,7 @@ export class ItemBuilder {
       ...(method === undefined ? {} : { method }),
       run_day: runDay,
       weight_denominator: WEIGHT_DENOMINATOR,
+      score_units_per_bean: SCORE_UNITS_PER_BEAN,
       raters: this.#raters.size,
       criteria,
       intensities,

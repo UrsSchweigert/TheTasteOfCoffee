@@ -100,7 +100,7 @@ export class AggregateRepository {
   }
 }
 
-/** One listed bean: its id and its all-methods overall mean in tenths of a point. */
+/** One listed bean: its id and its all-methods overall mean in tenths of a bean. */
 export interface RankedBean {
   readonly bean_id: string;
   readonly overall_tenths: number;

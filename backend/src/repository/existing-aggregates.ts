@@ -4,9 +4,10 @@
 // answers are counts and a write plan (which items to put, which keys to
 // delete). The one function that returns aggregate data is `readAggregate`.
 import { ageInDays, needsStampRefresh } from '../aggregation/age.ts';
-import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, FoundAggregateItem, RankingItem, TopItem } from '../aggregation/rebuild/types.ts';
 import { AGGREGATE_ITEM_TYPE, RANKING_ITEM_TYPE, RankingBody, TopBody, canonical, parseAggregateBody, topBodyOf } from './aggregate-schemas.ts';
 import type { RankingBodyValue, TopBodyValue } from './aggregate-schemas.ts';
+import { SCORE_UNITS_PER_BEAN } from '../aggregation/config.ts';
 import { InvalidValuesError } from './errors.ts';
 import { PREFIX, aggregateAllKey, aggregateMethodKey, aggregateTopKey, parseBeanPk, rankingKey } from './keys.ts';
 import type { Key } from './keys.ts';
@@ -31,18 +32,18 @@ interface Found<T> {
 export const keyText = (key: Key): string => `${key.pk}\u0000${key.sk}`;
 
 /** The aggregate item without the stamp: what "changed" compares. */
-function withoutStamp(item: AggregateItem | RankingBodyValue | TopBodyValue): string {
+function withoutStamp(item: FoundAggregateItem | RankingBodyValue | TopBodyValue): string {
   return canonical({ ...item, run_day: undefined });
 }
 
 export class ExistingAggregates {
-  readonly #aggregates: ReadonlyMap<string, Found<AggregateItem>>;
+  readonly #aggregates: ReadonlyMap<string, Found<FoundAggregateItem>>;
   readonly #rankings: ReadonlyMap<string, Found<RankingBodyValue>>;
   readonly #tops: ReadonlyMap<string, Found<TopBodyValue>>;
 
   /** Built by `scanForRebuild` only. */
   public constructor(
-    aggregates: ReadonlyMap<string, Found<AggregateItem>>,
+    aggregates: ReadonlyMap<string, Found<FoundAggregateItem>>,
     rankings: ReadonlyMap<string, Found<RankingBodyValue>>,
     tops: ReadonlyMap<string, Found<TopBodyValue>> = new Map(),
   ) {
@@ -92,6 +93,7 @@ export class ExistingAggregates {
       if (item.run_day !== runDay) throw new InvalidValuesError('an aggregate item is not stamped with the run day');
       const body = parseAggregateBody(item);
       if (body === undefined) throw new InvalidValuesError('an aggregate item does not match its schema');
+      if (body.score_units_per_bean !== SCORE_UNITS_PER_BEAN) throw new InvalidValuesError('an aggregate item does not carry the score unit');
       const key = item.kind === 'all' ? aggregateAllKey(item.bean_id) : aggregateMethodKey(item.bean_id, requireMethod(item));
       const text = keyText(key);
       if (wanted.has(text)) throw new InvalidValuesError('the same aggregate item twice');

@@ -122,7 +122,7 @@ const bagDoseExceeded: Rule = {
   },
 };
 
-/** 7. A user with at least STRAIGHT_LINING_MIN_BREWS brews left whose scores are all one and the same value: all of them. */
+/** 7. A user with at least STRAIGHT_LINING_MIN_BREWS brews left whose converted scores are all one and the same value: all of them. */
 const straightLining: Rule = {
   reason: 'straight_lining',
   rejects: (live) => {

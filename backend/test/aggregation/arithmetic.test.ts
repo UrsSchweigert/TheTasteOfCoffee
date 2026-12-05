@@ -4,14 +4,14 @@ import {
   WeightedAccumulator,
   addWeight,
   integerSquareRoot,
-  meanPointsTenths,
+  meanBeanTenths,
   safeAdd,
   safeMul,
-  spreadPointsTenths,
-  varianceHalfPointsSquared,
+  spreadBeanTenths,
+  varianceScoreUnitsSquared,
   weightOf,
 } from '../../src/aggregation/arithmetic.ts';
-import { DAILY_CAP, MAX_EXACT_CUPS, MAX_HALF_POINTS, MAX_SUM_OF_SQUARES_PER_CUP, MAX_SUM_PER_CUP, MIN_HALF_POINTS, WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
+import { DAILY_CAP, MAX_EXACT_CUPS, MAX_SCORE_UNITS, MAX_SUM_OF_SQUARES_PER_CUP, MAX_SUM_PER_CUP, MIN_SCORE_UNITS, WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
 
 const MAX = Number.MAX_SAFE_INTEGER;
 
@@ -49,9 +49,9 @@ describe('safeAdd and safeMul', () => {
 });
 
 describe('WeightedAccumulator', () => {
-  it('one cup of 20 half-points alone in its group adds the per-cup bounds 50,400 and 1,008,000', () => {
+  it('one cup of 20 quarter beans alone in its group adds the per-cup bounds 50,400 and 1,008,000', () => {
     const acc = new WeightedAccumulator();
-    acc.add(weightOf(1), MAX_HALF_POINTS);
+    acc.add(weightOf(1), MAX_SCORE_UNITS);
     expect(acc.totals).toEqual({ weightedCount: 2520, sum: 50_400, sumOfSquares: 1_008_000 });
     expect(acc.totals.sum).toBe(MAX_SUM_PER_CUP);
     expect(acc.totals.sumOfSquares).toBe(MAX_SUM_OF_SQUARES_PER_CUP);
@@ -63,10 +63,10 @@ describe('WeightedAccumulator', () => {
     expect(acc.totals).toEqual({ weightedCount: 2520, sum: 840 * 32, sumOfSquares: 840 * (16 + 64 + 400) });
   });
 
-  it('the stated test size (200 users x 10 cups of 20 half-points) stays exact with room to spare', () => {
+  it('the stated test size (200 users x 10 cups of 20 quarter beans) stays exact with room to spare', () => {
     const acc = new WeightedAccumulator();
     for (let user = 0; user < 200; user += 1) {
-      for (let cup = 0; cup < DAILY_CAP; cup += 1) acc.add(weightOf(DAILY_CAP), MAX_HALF_POINTS);
+      for (let cup = 0; cup < DAILY_CAP; cup += 1) acc.add(weightOf(DAILY_CAP), MAX_SCORE_UNITS);
     }
     expect(acc.totals.weightedCount).toBe(200 * WEIGHT_DENOMINATOR);
     expect(acc.totals.sum).toBe(200 * MAX_SUM_PER_CUP);
@@ -78,19 +78,19 @@ describe('WeightedAccumulator', () => {
     const room = MAX - MAX_EXACT_CUPS * MAX_SUM_OF_SQUARES_PER_CUP;
     expect(room).toBeLessThan(MAX_SUM_OF_SQUARES_PER_CUP);
     const acc = new WeightedAccumulator({ weightedCount: 0, sum: 0, sumOfSquares: MAX_EXACT_CUPS * MAX_SUM_OF_SQUARES_PER_CUP });
-    expect(() => { acc.add(weightOf(1), MAX_HALF_POINTS); }).toThrow(AggregationArithmeticError);
+    expect(() => { acc.add(weightOf(1), MAX_SCORE_UNITS); }).toThrow(AggregationArithmeticError);
   });
 
   it('a forced overflow of the sum fails closed and leaves the totals untouched', () => {
     const start = { weightedCount: 10, sum: MAX - 5, sumOfSquares: 10 };
     const acc = new WeightedAccumulator(start);
-    expect(() => { acc.add(weightOf(1), MIN_HALF_POINTS); }).toThrow(AggregationArithmeticError);
+    expect(() => { acc.add(weightOf(1), MIN_SCORE_UNITS); }).toThrow(AggregationArithmeticError);
     expect(acc.totals).toEqual(start);
   });
 
   it('a forced overflow of the weighted count fails closed', () => {
     const acc = new WeightedAccumulator({ weightedCount: MAX - 1, sum: 0, sumOfSquares: 0 });
-    expect(() => { acc.add(weightOf(1), MIN_HALF_POINTS); }).toThrow(AggregationArithmeticError);
+    expect(() => { acc.add(weightOf(1), MIN_SCORE_UNITS); }).toThrow(AggregationArithmeticError);
   });
 
   it('merge fails closed on overflow too', () => {
@@ -102,7 +102,7 @@ describe('WeightedAccumulator', () => {
     expect(() => new WeightedAccumulator({ weightedCount: 0, sum: MAX + 2, sumOfSquares: 0 })).toThrow(AggregationArithmeticError);
   });
 
-  it.each([0, 1, 21, 4.5, Number.NaN])('refuses the score %s (half-points are integers 2 to 20)', (hp) => {
+  it.each([0, 1, 2, 3, 21, 4.5, Number.NaN])('refuses the score %s (quarter beans are integers 4 to 20)', (hp) => {
     expect(() => { new WeightedAccumulator().add(weightOf(1), hp); }).toThrow(AggregationArithmeticError);
   });
 
@@ -134,7 +134,7 @@ describe('order does not matter', () => {
     const next = random(20261127);
     const cups: { n: number; hp: number }[] = [];
     for (let i = 0; i < 300; i += 1) {
-      cups.push({ n: 1 + Math.floor(next() * DAILY_CAP), hp: MIN_HALF_POINTS + Math.floor(next() * (MAX_HALF_POINTS - MIN_HALF_POINTS + 1)) });
+      cups.push({ n: 1 + Math.floor(next() * DAILY_CAP), hp: MIN_SCORE_UNITS + Math.floor(next() * (MAX_SCORE_UNITS - MIN_SCORE_UNITS + 1)) });
     }
     const total = (list: typeof cups): unknown => {
       const acc = new WeightedAccumulator();
@@ -202,37 +202,38 @@ function totalsOf(cups: readonly { n: number; hp: number }[]): { weightedCount: 
   return acc.totals;
 }
 
-describe('mean and spread from integers', () => {
-  it('two single-cup votes of 5 and 10 points: mean 7.5, spread 2.5 (exact)', () => {
+describe('mean and spread in beans from integers', () => {
+  it('two single-cup votes of 2.5 and 5 beans: mean 3.75, spread 1.25, each rounded half up to a tenth', () => {
     const totals = totalsOf([{ n: 1, hp: 10 }, { n: 1, hp: 20 }]);
-    expect(varianceHalfPointsSquared(totals)).toEqual({ numerator: 5040n * 1_260_000n - 75_600n ** 2n, denominator: 5040n ** 2n });
-    expect(meanPointsTenths(totals)).toBe(75);
-    expect(spreadPointsTenths(totals)).toBe(25);
+    expect(varianceScoreUnitsSquared(totals)).toEqual({ numerator: 5040n * 1_260_000n - 75_600n ** 2n, denominator: 5040n ** 2n });
+    expect(meanBeanTenths(totals)).toBe(38);
+    expect(spreadBeanTenths(totals)).toBe(13);
   });
 
   it('identical scores have spread exactly 0, not a float residue', () => {
-    expect(spreadPointsTenths(totalsOf(Array.from({ length: 7 }, () => ({ n: 1, hp: 17 }))))).toBe(0);
-    expect(meanPointsTenths(totalsOf([{ n: 1, hp: 17 }]))).toBe(85);
+    expect(spreadBeanTenths(totalsOf(Array.from({ length: 7 }, () => ({ n: 1, hp: 17 }))))).toBe(0);
+    // 17 quarter beans = 4.25 beans = 42.5 tenths, half up.
+    expect(meanBeanTenths(totalsOf([{ n: 1, hp: 17 }]))).toBe(43);
   });
 
-  it('rounds the exact tie half up: 2 and 3 half-points at equal weight give mean 12.5 tenths, so 13', () => {
-    // mean 2.5 hp = 1.25 points = 12.5 tenths exactly
-    expect(meanPointsTenths(totalsOf([{ n: 1, hp: 2 }, { n: 1, hp: 3 }]))).toBe(13);
-    // spread: sd 0.5 hp = 0.25 points = 2.5 tenths exactly, rounds to 3
-    expect(spreadPointsTenths(totalsOf([{ n: 1, hp: 2 }, { n: 1, hp: 3 }]))).toBe(3);
+  it('rounds the exact tie half up: 4 and 6 quarter beans at equal weight give mean 12.5 tenths, so 13', () => {
+    const totals = totalsOf([{ n: 1, hp: 4 }, { n: 1, hp: 6 }]);
+    expect(meanBeanTenths(totals)).toBe(13);
+    // spread: sd 1 unit = 0.25 beans = 2.5 tenths exactly, rounds to 3
+    expect(spreadBeanTenths(totals)).toBe(3);
   });
 
   it('rounds half up only at the end', () => {
-    // 2, 2, 3 half-points: mean 7/3 hp = 1.1667 points -> 12 tenths; spread 0.2357 points -> 2 tenths.
-    const totals = totalsOf([{ n: 1, hp: 2 }, { n: 1, hp: 2 }, { n: 1, hp: 3 }]);
-    expect(meanPointsTenths(totals)).toBe(12);
-    expect(spreadPointsTenths(totals)).toBe(2);
-    // 3 and 4 half-points: mean 1.75 points -> 17.5 tenths rounds up to 18.
-    expect(meanPointsTenths(totalsOf([{ n: 1, hp: 3 }, { n: 1, hp: 4 }]))).toBe(18);
+    // 4, 4, 6 units: mean 14/3 units = 1.1667 beans -> 12 tenths; spread 0.2357 beans -> 2 tenths.
+    const totals = totalsOf([{ n: 1, hp: 4 }, { n: 1, hp: 4 }, { n: 1, hp: 6 }]);
+    expect(meanBeanTenths(totals)).toBe(12);
+    expect(spreadBeanTenths(totals)).toBe(2);
+    // 6 and 8 units: mean 1.75 beans -> 17.5 tenths rounds up to 18.
+    expect(meanBeanTenths(totalsOf([{ n: 1, hp: 6 }, { n: 1, hp: 8 }]))).toBe(18);
   });
 
   it('stays exact where W x SS passes 2^53 (the float form would cancel)', () => {
-    // 5,000 votes of 10 half-points and 5,000 of 20: mean 15, spread 5 half-points = 2.5 points.
+    // 5,000 votes of 10 quarter beans and 5,000 of 20: mean 15 units = 3.75 beans, spread 5 units = 1.25 beans.
     const acc = new WeightedAccumulator();
     for (let i = 0; i < 5000; i += 1) {
       acc.add(weightOf(1), 10);
@@ -241,9 +242,9 @@ describe('mean and spread from integers', () => {
     const totals = acc.totals;
     expect(BigInt(totals.weightedCount) * BigInt(totals.sumOfSquares)).toBeGreaterThan(2n ** 53n);
     expect(Number.isSafeInteger(totals.weightedCount * totals.sumOfSquares)).toBe(false);
-    expect(meanPointsTenths(totals)).toBe(75);
-    expect(spreadPointsTenths(totals)).toBe(25);
-    expect(varianceHalfPointsSquared(totals).numerator * 1n).toBe(25n * BigInt(totals.weightedCount) ** 2n);
+    expect(meanBeanTenths(totals)).toBe(38);
+    expect(spreadBeanTenths(totals)).toBe(13);
+    expect(varianceScoreUnitsSquared(totals).numerator * 1n).toBe(25n * BigInt(totals.weightedCount) ** 2n);
   });
 
   it('a hand-picked set whose float mean differs in the last digits has an exact rational mean', () => {
@@ -251,12 +252,12 @@ describe('mean and spread from integers', () => {
     const totals = totalsOf([{ n: 3, hp: 7 }, { n: 3, hp: 7 }, { n: 3, hp: 8 }, { n: 1, hp: 9 }]);
     expect(totals.weightedCount).toBe(5040);
     expect(totals.sum).toBe(840 * 22 + 2520 * 9);
-    expect(varianceHalfPointsSquared(totals).denominator).toBe(5040n ** 2n);
+    expect(varianceScoreUnitsSquared(totals).denominator).toBe(5040n ** 2n);
   });
 
   it('refuses totals with no weight or unsafe values', () => {
-    expect(() => meanPointsTenths({ weightedCount: 0, sum: 0, sumOfSquares: 0 })).toThrow(AggregationArithmeticError);
-    expect(() => spreadPointsTenths({ weightedCount: 1, sum: MAX + 2, sumOfSquares: 1 })).toThrow(AggregationArithmeticError);
-    expect(() => varianceHalfPointsSquared({ weightedCount: 1, sum: 5, sumOfSquares: 1 })).toThrow(AggregationArithmeticError);
+    expect(() => meanBeanTenths({ weightedCount: 0, sum: 0, sumOfSquares: 0 })).toThrow(AggregationArithmeticError);
+    expect(() => spreadBeanTenths({ weightedCount: 1, sum: MAX + 2, sumOfSquares: 1 })).toThrow(AggregationArithmeticError);
+    expect(() => varianceScoreUnitsSquared({ weightedCount: 1, sum: 5, sumOfSquares: 1 })).toThrow(AggregationArithmeticError);
   });
 });

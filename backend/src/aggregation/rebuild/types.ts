@@ -44,6 +44,8 @@ export interface AggregateItem {
   readonly method?: Method;
   readonly run_day: string;
   readonly weight_denominator: number;
+  /** The unit of `sum` and `sum_of_squares`: quarter beans (4 per bean). */
+  readonly score_units_per_bean: number;
   readonly raters: number;
   readonly criteria: Readonly<Record<Criterion, CriterionTotals>>;
   readonly intensities: Readonly<Partial<Record<IntensityDimension, Readonly<Partial<Record<IntensityLevel, number>>>>>>;
@@ -58,10 +60,13 @@ export interface AggregateItem {
   };
 }
 
+/** An aggregate item as found in the table: one written before M2-T134 has no unit (its sums are half points of the 1 to 10 scale). */
+export type FoundAggregateItem = Omit<AggregateItem, 'score_units_per_bean'> & { readonly score_units_per_bean?: number };
+
 /**
  * `AGG#TOP#<method>` of one bean (ADR 0047): bucket counts of the top-scoring
  * quarter of cups of a method, nothing else. `bean_id` and `method` name the key
- * and are not stored attributes. `cut_overall` (half-points) is for tests and
+ * and are not stored attributes. `cut_overall` (quarter beans) is for tests and
  * logs and is never served.
  */
 export interface TopItem {
@@ -119,7 +124,7 @@ export interface RebuildResult {
   readonly counts: RebuildCounts;
 }
 
-/** The input is not what a decoded scan gives (a repeated bean, an undecodable timestamp, a score off the half-point grid). The run must fail. */
+/** The input is not what a decoded scan gives (a repeated bean, an undecodable timestamp, a score off its version's grid). The run must fail. */
 export class RebuildInputError extends Error {
   constructor(message: string) {
     super(message);

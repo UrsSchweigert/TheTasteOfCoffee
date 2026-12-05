@@ -2,7 +2,7 @@
 // are integers (L / n), sums are integers, and every addition is checked: an
 // unsafe integer fails the whole run instead of losing precision. Mean and
 // spread are computed from integers in BigInt, rounded only at the end.
-import { DAILY_CAP, MAX_HALF_POINTS, MIN_HALF_POINTS, WEIGHT_DENOMINATOR } from './config.ts';
+import { DAILY_CAP, MAX_SCORE_UNITS, MIN_SCORE_UNITS, SCORE_UNITS_PER_BEAN, WEIGHT_DENOMINATOR } from './config.ts';
 
 /** A sum left the safe integer range, or an input was not an integer in range. The run must fail and write nothing. */
 export class AggregationArithmeticError extends Error {
@@ -45,13 +45,13 @@ export function weightOf(n: number): number {
 export interface WeightedTotals {
   /** Sum of the weights of the counted cups. */
   readonly weightedCount: number;
-  /** Sum of weight x half-points. */
+  /** Sum of weight x quarter beans (the units of score.ts). */
   readonly sum: number;
-  /** Sum of weight x half-points squared. */
+  /** Sum of weight x quarter beans squared. */
   readonly sumOfSquares: number;
 }
 
-/** Adds weighted half-point scores and asserts every sum is a safe integer after each addition. */
+/** Adds weighted scores in quarter beans and asserts every sum is a safe integer after each addition. */
 export class WeightedAccumulator {
   #weightedCount: number;
   #sum: number;
@@ -63,12 +63,12 @@ export class WeightedAccumulator {
     this.#sumOfSquares = assertSafe(initial?.sumOfSquares ?? 0, 'sum of squares');
   }
 
-  /** One counted cup: `weight` from `weightOf(n)`, `halfPoints` an integer from 2 to 20. */
-  add(weight: number, halfPoints: number): void {
+  /** One counted cup: `weight` from `weightOf(n)`, `units` an integer from 4 to 20 quarter beans. */
+  add(weight: number, units: number): void {
     assertWeight(weight);
-    if (!Number.isInteger(halfPoints) || halfPoints < MIN_HALF_POINTS || halfPoints > MAX_HALF_POINTS) throw new AggregationArithmeticError('score is outside the half-point range');
-    const weighted = safeMul(weight, halfPoints, 'weighted score');
-    const weightedSquare = safeMul(weighted, halfPoints, 'weighted square');
+    if (!Number.isInteger(units) || units < MIN_SCORE_UNITS || units > MAX_SCORE_UNITS) throw new AggregationArithmeticError('score is outside the unit range');
+    const weighted = safeMul(weight, units, 'weighted score');
+    const weightedSquare = safeMul(weighted, units, 'weighted square');
     this.merge({ weightedCount: weight, sum: weighted, sumOfSquares: weightedSquare });
   }
 
@@ -124,25 +124,27 @@ function assertWeight(weight: number): void {
   }
 }
 
-/** Variance in half-points squared as the exact fraction `(W x SS - S^2) / W^2`. Never negative. */
-export function varianceHalfPointsSquared(totals: WeightedTotals): { numerator: bigint; denominator: bigint } {
+/** Variance in quarter beans squared as the exact fraction `(W x SS - S^2) / W^2`. Never negative. */
+export function varianceScoreUnitsSquared(totals: WeightedTotals): { numerator: bigint; denominator: bigint } {
   const { w, s, ss } = checkTotals(totals);
   const numerator = w * ss - s * s;
   if (numerator < 0n) throw new AggregationArithmeticError('sum of squares is below the square of the sum');
   return { numerator, denominator: w * w };
 }
 
-/** Mean in points (0 to 10 scale) in tenths of a point, `S / (2W)` x 10 rounded half up. Exact integer arithmetic. */
-export function meanPointsTenths(totals: WeightedTotals): number {
+/** Mean in beans (the latest scale, 1 to 5) in tenths of a bean, `S / (4W)` x 10 rounded half up. Exact integer arithmetic. */
+export function meanBeanTenths(totals: WeightedTotals): number {
   const { w, s } = checkTotals(totals);
-  return Number((10n * s + w) / (2n * w));
+  const unit = BigInt(SCORE_UNITS_PER_BEAN);
+  // floor(10 S / (unit W) + 1/2)
+  return Number((20n * s + unit * w) / (2n * unit * w));
 }
 
-/** Spread in points (standard deviation on the 0 to 10 scale) in tenths of a point, rounded half up at the end only. */
-export function spreadPointsTenths(totals: WeightedTotals): number {
-  const { numerator, denominator } = varianceHalfPointsSquared(totals);
-  // tenths = round(10 x sqrt(var) / 2) = round(sqrt(25 x var)); r = the largest integer
-  // with (2r - 1)^2 x den <= 100 x num, which is r = (isqrt(floor(100 x num / den)) + 1) / 2.
-  const root = integerSquareRoot((100n * numerator) / denominator);
+/** Spread in beans (standard deviation on the 1 to 5 scale) in tenths of a bean, rounded half up at the end only. */
+export function spreadBeanTenths(totals: WeightedTotals): number {
+  const { numerator, denominator } = varianceScoreUnitsSquared(totals);
+  const unit = BigInt(SCORE_UNITS_PER_BEAN);
+  // x = 10 x sqrt(var) / unit; round(x) = (floor(2x) + 1) / 2 with floor(2x) = isqrt(floor(400 x num / (unit^2 x den))).
+  const root = integerSquareRoot((400n * numerator) / (unit * unit * denominator));
   return Number((root + 1n) >> 1n);
 }

@@ -391,7 +391,7 @@ describe('readAggregate', () => {
     if (read.kind !== 'served') return;
     expect(read.aggregate.raters).toBe(5);
     expect(read.aggregate.run_day).toBe(RUN_DAY);
-    expect(read.aggregate.criteria.overall).toEqual({ mean_tenths: 80, spread_tenths: 0 });
+    expect(read.aggregate.criteria.overall).toEqual({ mean_tenths: 40, spread_tenths: 0 });
   });
 
   it('gives "not enough raters" for a bean with no item, the same as for one below the threshold', async () => {
@@ -400,16 +400,16 @@ describe('readAggregate', () => {
     expect(await repo.readAggregate(BEAN, 'espresso')).toEqual({ kind: 'not_enough_raters' });
   });
 
-  it('computes mean and spread exactly from the integers: four cups of 8.0 and one of 10.0', async () => {
-    // Half-points 16, 16, 16, 16, 20, one vote each (2520): W = 12600, S = 211680, SS = 3588480.
+  it('computes mean and spread exactly from the integers: four cups of 4 beans and one of 5', async () => {
+    // Quarter beans 16, 16, 16, 16, 20, one vote each (2520): W = 12600, S = 211680, SS = 3588480.
     const W = 2520 * 5;
     const totals = { weighted_count: W, sum: 2520 * 84, sum_of_squares: 2520 * (4 * 256 + 400) };
     const criteria = Object.fromEntries(['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall'].map((c) => [c, totals])) as unknown as AggregateItem['criteria'];
     const { repo } = withItem(aggItem({ over: { criteria } }));
     const read = await repo.readAggregate(BEAN);
     if (read.kind !== 'served') throw new Error('expected served');
-    // Mean 8.4 points; variance 2.56 half-points squared, so 1.6 half-points = 0.8 points.
-    expect(read.aggregate.criteria.aroma).toEqual({ mean_tenths: 84, spread_tenths: 8 });
+    // Mean 16.8 units = 4.2 beans; variance 2.56 units squared, so 1.6 units = 0.4 beans.
+    expect(read.aggregate.criteria.aroma).toEqual({ mean_tenths: 42, spread_tenths: 4 });
   });
 
   it('never returns a raw sum, a sum of squares or a weighted count', async () => {

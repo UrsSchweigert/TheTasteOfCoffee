@@ -19,7 +19,7 @@
 // run that repairs it.
 import { ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, ScanCommandInput } from '@aws-sdk/lib-dynamodb';
-import type { AggregateItem, RebuildBrew, RebuildShelfEntry } from '../aggregation/rebuild/types.ts';
+import type { FoundAggregateItem, RebuildBrew, RebuildShelfEntry } from '../aggregation/rebuild/types.ts';
 import { isCognitoSub } from '../auth/user-id.ts';
 import type { Bean } from '../generated/contract.ts';
 import { decodeStoredAggregate, decodeStoredRanking, decodeStoredTop } from './aggregate-schemas.ts';
@@ -74,7 +74,7 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
   const shelfEntries: RebuildShelfEntry[] = [];
   const beans: Bean[] = [];
   const consentByUser = new Map<string, boolean>();
-  const aggregates = new Map<string, { key: Key; body: AggregateItem | undefined }>();
+  const aggregates = new Map<string, { key: Key; body: FoundAggregateItem | undefined }>();
   const rankings = new Map<string, { key: Key; body: RankingBodyValue | undefined }>();
   const tops = new Map<string, { key: Key; body: TopBodyValue | undefined }>();
   let itemsScanned = 0;

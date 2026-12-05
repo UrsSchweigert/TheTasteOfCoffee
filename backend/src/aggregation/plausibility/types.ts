@@ -1,7 +1,7 @@
 // Inputs and outputs of the plausibility judge (ADR 0035 point 4, M3-T4). Plain
 // data, no I/O types: the rebuild core maps stored items to these.
-import type { Scores } from '../../generated/contract.ts';
 import type { ReasonId } from '../../generated/aggregation.ts';
+import type { ScoreUnits } from '../score.ts';
 
 /** One brew as the rules see it. */
 export interface PlausibilityBrew {
@@ -12,8 +12,8 @@ export interface PlausibilityBrew {
   readonly brewedAtMs: number;
   /** `dose_dg`, decigrams, when the brew has one. */
   readonly doseDg?: number | undefined;
-  /** The rating's eight scores in points (1 to 10 in half steps). Absent means the brew is unrated. */
-  readonly scores?: Scores | undefined;
+  /** The rating's eight scores converted to quarter beans (score.ts), so brews of different scales compare. Absent means the brew is unrated. */
+  readonly scores?: ScoreUnits | undefined;
 }
 
 /** The shelf entry a brew belongs to (looked up by user and id). */

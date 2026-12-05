@@ -3,7 +3,7 @@
 // No I/O, no clock (the run time is a parameter), no randomness, no reading of
 // contracts/reference (ADR 0034). Same input in any order gives the same output.
 //
-// Steps: decode at one boundary (timestamps, half-points, bag grams), judge
+// Steps: decode at one boundary (timestamps, scores converted to quarter beans, bag grams), judge
 // every brew (M3-T4), weigh the counted cups (L / n per group, exact integers),
 // add them to the bean and bean-and-method items, then rank.
 import { REASON_IDS, type ReasonId } from '../../generated/aggregation.ts';
@@ -11,14 +11,15 @@ import { ORIGIN_COUNTRY, BAG_SIZE_GRAMS } from '../../generated/vocabulary-facts
 import { OriginSchema, TimestampSchema } from '../../generated/contract.ts';
 import type { Bean, Brew, Method, PriceBand, ShelfEntry } from '../../generated/contract.ts';
 import { utcDay } from '../age.ts';
-import { MIN_RATERS, HALF_POINTS_PER_POINT, MAX_HALF_POINTS, MIN_HALF_POINTS, TOP_MIN_METHOD_RATERS } from '../config.ts';
+import { MIN_RATERS, TOP_MIN_METHOD_RATERS } from '../config.ts';
 import { weightOf } from '../arithmetic.ts';
+import { scoreUnitsOf, type ScoreUnits } from '../score.ts';
 import { judgeBrews } from '../plausibility/judge.ts';
 import type { PlausibilityBrew, PlausibilityShelfEntry } from '../plausibility/types.ts';
 import { bucketsOf } from './buckets.ts';
-import { CRITERIA, INTENSITY_DIMENSIONS, ItemBuilder, type CountedCup } from './item-builder.ts';
+import { INTENSITY_DIMENSIONS, ItemBuilder, type CountedCup } from './item-builder.ts';
 import { topGroupOf, type WeightedCup } from './top.ts';
-import { RebuildInputError, type AggregateItem, type Criterion, type RankFacet, type RankingItem, type RebuildInput, type RebuildResult, type TopItem } from './types.ts';
+import { RebuildInputError, type AggregateItem, type RankFacet, type RankingItem, type RebuildInput, type RebuildResult, type TopItem } from './types.ts';
 
 const SEPARATOR = '\u0000';
 const key = (...parts: readonly string[]): string => parts.join(SEPARATOR);
@@ -41,19 +42,6 @@ function decodeTimestamp(value: string): number {
   return ms;
 }
 
-/** The eight scores as integer half-points; the only place where points become half-points. */
-function decodeHalfPoints(brew: Brew): Record<Criterion, number> | undefined {
-  const scores = brew.values.rating?.scores;
-  if (!scores) return undefined;
-  const result = {} as Record<Criterion, number>;
-  for (const criterion of CRITERIA) {
-    const halfPoints = scores[criterion] * HALF_POINTS_PER_POINT;
-    if (!Number.isInteger(halfPoints) || halfPoints < MIN_HALF_POINTS || halfPoints > MAX_HALF_POINTS) throw new RebuildInputError('a score is off the half-point grid');
-    result[criterion] = halfPoints;
-  }
-  return result;
-}
-
 /** The bag size in grams from the shelf entry's own vocabulary version; unknown means not judged by rule 6. */
 function bagGramsOf(entry: ShelfEntry): number | undefined {
   const { vocabulary_version: version, bag_size: size } = entry.values;
@@ -64,7 +52,8 @@ interface Decoded {
   readonly userId: string;
   readonly brew: Brew;
   readonly brewedAtMs: number;
-  readonly halfPoints: Record<Criterion, number> | undefined;
+  /** The scores converted to quarter beans: what the rules judge and the sums add. The stored brew keeps its own. */
+  readonly units: ScoreUnits | undefined;
 }
 
 // ---- ranking ----
@@ -138,7 +127,8 @@ export function rebuild(input: RebuildInput): RebuildResult {
     userId,
     brew,
     brewedAtMs: decodeTimestamp(brew.values.brewed_at),
-    halfPoints: decodeHalfPoints(brew),
+    // Converting first checks every score against the scale of the brew's own version.
+    units: brew.values.rating === undefined ? undefined : scoreUnitsOf(brew.values.rating.scores, brew.values.vocabulary_version),
   }));
 
   const usersSeen = new Set(decoded.map((d) => d.userId)).size;
@@ -154,13 +144,13 @@ export function rebuild(input: RebuildInput): RebuildResult {
       bagGrams: bagGramsOf(entry),
     };
   });
-  const plausibilityBrews: PlausibilityBrew[] = decoded.map(({ userId, brew, brewedAtMs }) => ({
+  const plausibilityBrews: PlausibilityBrew[] = decoded.map(({ userId, brew, brewedAtMs, units }) => ({
     userId,
     brewId: brew.brew_id,
     shelfEntryId: brew.values.shelf_entry_id,
     brewedAtMs,
     doseDg: brew.values.parameters.dose_dg,
-    scores: brew.values.rating?.scores,
+    scores: units,
   }));
 
   const { verdicts, orphanBrews } = judgeBrews(plausibilityBrews, plausibilityEntries, input.consentByUser, input.runTimeMs);
@@ -176,8 +166,8 @@ export function rebuild(input: RebuildInput): RebuildResult {
   for (const item of decoded) {
     if (verdictOf.get(key(item.userId, item.brew.brew_id)) !== 'counted') continue;
     const entry = shelfByKey.get(key(item.userId, item.brew.values.shelf_entry_id));
-    const { halfPoints } = item;
-    if (!entry || !halfPoints) throw new RebuildInputError('a counted brew has no shelf entry or no scores');
+    const { units } = item;
+    if (!entry || !units) throw new RebuildInputError('a counted brew has no shelf entry or no scores');
     const { rating, parameters } = item.brew.values;
     cups.push({
       userId: item.userId,
@@ -185,7 +175,7 @@ export function rebuild(input: RebuildInput): RebuildResult {
       method: parameters.method,
       day: utcDay(item.brewedAtMs),
       priceBand: entry.values.price_band,
-      halfPoints,
+      units,
       intensities: Object.fromEntries(INTENSITY_DIMENSIONS.flatMap((d) => (rating?.intensities?.[d] === undefined ? [] : [[d, rating.intensities[d]]]))),
       notes: rating?.flavour_notes ?? [],
       buyAgain: rating?.buy_again,

@@ -24,6 +24,8 @@ export interface BrewOptions {
   readonly method?: Method;
   readonly parameters?: Partial<BrewParameters> | undefined;
   readonly rating?: Rating | null;
+  /** The brew's `vocabulary_version`, which names the scale of its scores. Default 3. */
+  readonly version?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
 export function brew(o: BrewOptions): RebuildBrew {
@@ -33,7 +35,7 @@ export function brew(o: BrewOptions): RebuildBrew {
     brew: {
       brew_id: o.id,
       values: {
-        vocabulary_version: 3,
+        vocabulary_version: o.version ?? 3,
         shelf_entry_id: o.entry ?? 'e1',
         brewed_at: new Date(o.at).toISOString(),
         parameters: { method: o.method ?? 'v60', ...o.parameters },

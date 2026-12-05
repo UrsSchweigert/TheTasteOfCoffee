@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BACKEND_DIR } from '../../scripts/codegen/paths.ts';
 import { DAILY_CAP, MIN_RATERS, WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
-import { meanPointsTenths, spreadPointsTenths, varianceHalfPointsSquared } from '../../src/aggregation/arithmetic.ts';
+import { meanBeanTenths, spreadBeanTenths, varianceScoreUnitsSquared } from '../../src/aggregation/arithmetic.ts';
 import { rebuild } from '../../src/aggregation/rebuild/rebuild.ts';
 import { RebuildInputError, type AggregateItem, type RebuildInput } from '../../src/aggregation/rebuild/types.ts';
 import { REASON_IDS } from '../../src/generated/aggregation.ts';
@@ -32,7 +32,7 @@ describe('weights (ADR 0035 point 3)', () => {
   it('3 cups of one bean on one day weigh L/3 each and the day totals exactly one vote', () => {
     const result = rebuild(day(3, [8]));
     const item = find(result.aggregates, 'bean1');
-    // 3 cups, n = 3, weight 2520 / 3 = 840 each; overall = 8 points = 16 half-points.
+    // 3 cups, n = 3, weight 2520 / 3 = 840 each; overall = 8 points = 16 quarter beans.
     expect(item.criteria.overall).toEqual({ weighted_count: 3 * 840, sum: 3 * 840 * 16, sum_of_squares: 3 * 840 * 256 });
     expect(item.criteria.overall.weighted_count).toBe(L);
     expect(item.raters).toBe(1);
@@ -103,16 +103,16 @@ describe('weights (ADR 0035 point 3)', () => {
 
 describe('exactness', () => {
   it('a set whose naive float mean differs in the last digits gives exact integer sums and the exact rational mean', () => {
-    // One user, 3 cups, n = 3: scores 7.5, 8, 6.5 = 15, 16, 13 half-points. Naive: (15 + 16 + 13) / 3 weighted by 1/3 drifts.
+    // One user, 3 cups, n = 3: scores 7.5, 8, 6.5 = 15, 16, 13 quarter beans. Naive: (15 + 16 + 13) / 3 weighted by 1/3 drifts.
     const result = rebuild(day(3, [7.5, 8, 6.5]));
     const { overall } = find(result.aggregates, 'bean1').criteria;
     expect(overall.sum).toBe(840 * (15 + 16 + 13));
     expect(overall.sum).toBe(36_960);
     expect(Number.isSafeInteger(overall.sum_of_squares)).toBe(true);
     expect(overall.sum_of_squares).toBe(840 * (225 + 256 + 169));
-    // mean = 36,960 / 2,520 = 44 / 3 half-points exactly (14.666...), i.e. 7.333... points.
+    // mean = 36,960 / 2,520 = 44 / 3 quarter beans exactly (14.666...), i.e. 3.666... beans.
     expect(BigInt(overall.sum) * 3n).toBe(44n * BigInt(overall.weighted_count));
-    expect(meanPointsTenths({ weightedCount: overall.weighted_count, sum: overall.sum, sumOfSquares: overall.sum_of_squares })).toBe(73);
+    expect(meanBeanTenths({ weightedCount: overall.weighted_count, sum: overall.sum, sumOfSquares: overall.sum_of_squares })).toBe(37);
     // Naive floating-point weights 1/3 do not give the exact fraction.
     const naive = (15 / 3 + 16 / 3 + 13 / 3) / (3 / 3);
     expect(naive * 3).not.toBe(44);
@@ -128,9 +128,9 @@ describe('exactness', () => {
     const W = 7n * BigInt(L);
     const S = BigInt(L) * h.reduce((a, b) => a + b, 0n);
     const SS = BigInt(L) * h.reduce((a, b) => a + b * b, 0n);
-    expect(varianceHalfPointsSquared(totals)).toEqual({ numerator: W * SS - S * S, denominator: W * W });
-    const sd = Math.sqrt(Number(W * SS - S * S) / Number(W * W)) / 2;
-    expect(spreadPointsTenths(totals)).toBe(Math.round(sd * 10));
+    expect(varianceScoreUnitsSquared(totals)).toEqual({ numerator: W * SS - S * S, denominator: W * W });
+    const sd = Math.sqrt(Number(W * SS - S * S) / Number(W * W)) / 4;
+    expect(spreadBeanTenths(totals)).toBe(Math.round(sd * 10));
   });
 });
 

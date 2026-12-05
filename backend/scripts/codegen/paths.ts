@@ -48,7 +48,7 @@ export function generateAggregationFromContract(): string {
   return generateAggregationFromDir(AGGREGATION_DIR);
 }
 
-/** Generated source for the bag size grams and origin countries of the published vocabulary (M3-T5), as on disk now. */
+/** Generated source for the bag size grams, origin countries and score scales of the published vocabulary (M3-T5), as on disk now. */
 export function generateVocabularyFactsFromContract(): string {
   return generateVocabularyFactsSource(readVocabularyDir(VOCABULARY_DIR));
 }
