@@ -3923,7 +3923,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - No API change. Stands alone (contract).
 
 ### M7-T20 Contract: pick-flow routes and a bean from a catalogue coffee
-- status: in-progress (2026-12-05: written, contract 0.19.0 with the four read routes, `catalogue_coffee_id` on `POST /beans`, the `checkPickFlowRequests` lint, generated files and the iOS client methods; local checks run; waits for the reviewer and the `ios` job. Follow-ups: T22 and T25 empty the contract-only lists in `backend/test/api/router.test.ts` and `infra/test/api.test.ts`; until T23 the server answers 404 to a `POST /beans` with `catalogue_coffee_id` and writes nothing, no client sends it)
+- status: done (2026-12-05: contract 0.19.0 with the four read routes, `catalogue_coffee_id` on `POST /beans`, the `checkPickFlowRequests` lint, generated files and the iOS client methods; reviewer approved; the full local check with all UI tests passed. Follow-ups: T22 and T25 empty the contract-only lists in `backend/test/api/router.test.ts` and `infra/test/api.test.ts`; until T23 the server answers 404 to a `POST /beans` with `catalogue_coffee_id` and writes nothing, no client sends it)
 - owner: contract-keeper
 - depends: M7-T3, M7-T19
 - implements: ADR 0053 point 7; docs/04 F1 step 4 (the M7 note)
