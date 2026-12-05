@@ -126,8 +126,9 @@ enum UITestKit {
     }
 
     /// The drag of the scroll helpers (M2-T113): in the right margin, x about 0.945 of the window, outside every
-    /// slider. On iOS 27 a drag that starts on a slider moves the slider and does not scroll the form, so a swipe from
-    /// the window's centre was intermittent on the rating form. Top and bottom 0.7 and 0.3 of the height, like a swipe.
+    /// control. On iOS 27 a drag that started on a control of the rating form moved it and did not scroll the form, so a
+    /// swipe from the window's centre was intermittent there; the rows of beans (M2-T140) end before the margin too.
+    /// Top and bottom 0.7 and 0.3 of the height, like a swipe.
     @MainActor
     private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity) {
         let window = app.windows.firstMatch
