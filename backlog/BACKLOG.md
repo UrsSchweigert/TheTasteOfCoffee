@@ -2175,7 +2175,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, same branch as M2-T143): built. `bagTypeHierarchy()` (`Theme/BagTypeScale.swift`) gives a form or list the bag screen's text style (`.subheadline`) and section titles (`.title3`). Applied to the rating, photo viewer (its bag and bean name is now the largest text, `.title`), brew form, recipe list, the two reference recipe screens pushed from it, both choose lists (another bean from the bag screen, another bag from the brew form) and the describe screen. The other screens' headers are unchanged (statistics, settings, export, paywall, account deletion, lookup result). The navigation bar titles are the system's and did not change. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T156 iOS: the shelf bag looks like the real package
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T129
 - implements: owner request, 2026-12-04.
@@ -2187,6 +2187,7 @@ Planning notes (planned 2026-11-25):
   - Contrast, VoiceOver and scrolling speed hold. Whether a changed Open Food Facts picture is covered by its licence (CC BY-SA) and the Sources page is added to the lawyer item (#37).
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
 - note (2026-12-05): the owner saw samples (six Open Food Facts pictures) and chose **colour and label** right away. With a photo label the name and score move to a cream strip under it (owner: yes). The bag screen background is not striped: it keeps the package's colours where they are on the package (owner, 2026-12-05); which rendering is chosen from a second sample. Known from the samples: the automatic poor-result check missed a cut-off brand name; the foreground mask may not work in the simulator; compute once per photo off the main thread, cache, and delete with the bag and the account.
+- note (2026-12-05): background chosen (owner): the **soft blur** (sample A): the package alone on a coarse grid stretched to the screen (top stays top, left stays left), blurred, and only as dark as the cream text needs (at least 4.5 : 1 everywhere). On the device; the fal.ai samples are not used.
 
 ### M2-T157 iOS: "Details" instead of "Mehr" in the bag's menu (German)
 - status: done (2026-12-04: merged in #341; the owner confirmed "Details" on the phone, issue #310)
