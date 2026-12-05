@@ -27,7 +27,13 @@ enum PackageColours {
         }
         let sorted = samples.sorted { $0.luma < $1.luma }
         let clusters = 5
-        var centres = (0..<clusters).map { sorted[(sorted.count - 1) * (2 * $0 + 1) / (2 * clusters)] }
+        let lastIndex: Int = sorted.count - 1
+        var centres: [PackageRGB] = (0..<clusters).map { (cluster: Int) -> PackageRGB in
+            // The middle of the cluster's part of the samples, ordered by brightness.
+            let odd: Int = 2 * cluster + 1
+            let position: Int = lastIndex * odd / (2 * clusters)
+            return sorted[position]
+        }
         var groups = [[PackageRGB]](repeating: [], count: clusters)
         for _ in 0..<12 {
             groups = [[PackageRGB]](repeating: [], count: clusters)
@@ -65,8 +71,11 @@ enum PackageColours {
             return nil
         }
         func weight(_ entry: Share) -> Double {
-            let distance = entry.colour.distance(main)
-            return distance * distance * (0.3 + entry.colour.chroma) * entry.share.squareRoot()
+            let distance: Double = entry.colour.distance(main)
+            let squared: Double = distance * distance
+            let colourful: Double = 0.3 + entry.colour.chroma
+            let visible: Double = entry.share.squareRoot()
+            return squared * colourful * visible
         }
         let other = palette.dropFirst().filter { $0.share > 0.06 }.max { weight($0) < weight($1) }
         return other?.colour ?? main.scaled(0.7)
@@ -86,8 +95,12 @@ enum PackageColours {
         }
         // The art's typical brightness, from the plain body above the label.
         var lumas: [Double] = []
-        for y in (pixels.height * 60 / 340)..<(pixels.height * 115 / 340) {
-            for x in (pixels.width * 40 / 250)..<(pixels.width * 210 / 250) {
+        let top: Int = pixels.height * 60 / 340
+        let bottom: Int = pixels.height * 115 / 340
+        let left: Int = pixels.width * 40 / 250
+        let right: Int = pixels.width * 210 / 250
+        for y in top..<bottom {
+            for x in left..<right {
                 let (colour, alpha) = pixels.colour(x, y)
                 if alpha > 0.9 {
                     lumas.append(colour.luma)
@@ -102,10 +115,11 @@ enum PackageColours {
         // Never pure black or pure white, so the folds stay visible.
         var target = main
         if target.luma < 0.09 {
-            let lift = 0.09 - target.luma
-            target = PackageRGB(r: target.r + lift, g: target.g + lift, b: target.b + lift)
+            let lift: Double = 0.09 - target.luma
+            target = target.added(lift)
         } else if target.luma > 0.86 {
-            target = target.scaled(0.86 / target.luma)
+            let factor: Double = 0.86 / target.luma
+            target = target.scaled(factor)
         }
         let black = usesBlackArt(for: main)
         for y in 0..<pixels.height {
@@ -117,10 +131,13 @@ enum PackageColours {
                 let result: PackageRGB
                 if black {
                     // Dark art: its highlights are added, not multiplied up.
-                    let delta = (colour.luma - middle) * 0.9
-                    result = PackageRGB(r: target.r + delta, g: target.g + delta, b: target.b + delta)
+                    let difference: Double = colour.luma - middle
+                    let delta: Double = difference * 0.9
+                    result = target.added(delta)
                 } else {
-                    result = target.scaled(pow(colour.luma / middle, 1.6))
+                    let ratio: Double = colour.luma / middle
+                    let factor: Double = pow(ratio, 1.6)
+                    result = target.scaled(factor)
                 }
                 pixels.set(x, y, result, alpha: alpha)
             }

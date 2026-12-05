@@ -11,7 +11,8 @@ enum BagLookSource {
         switch source {
         case .own:
             let digest = SHA256.hash(data: ownData ?? Data())
-            return "own:" + digest.map { String(format: "%02x", $0) }.joined()
+            let hex: String = digest.map { byte in String(format: "%02x", byte) }.joined()
+            return "own:\(hex)"
         case .catalogue(let id):
             return "catalogue:\(id.rawValue)"
         }

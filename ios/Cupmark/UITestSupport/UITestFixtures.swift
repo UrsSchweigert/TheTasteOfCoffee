@@ -103,8 +103,10 @@ enum UITestFixtures {
     private static let packageVision = PackageVision(
         mask: { image in
             var mask = PixelImage(width: image.width, height: image.height)
-            let package = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-                .insetBy(dx: CGFloat(image.width) * 0.1, dy: CGFloat(image.height) * 0.08)
+            let marginX: CGFloat = CGFloat(image.width) * 0.1
+            let marginY: CGFloat = CGFloat(image.height) * 0.08
+            let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            let package = whole.insetBy(dx: marginX, dy: marginY)
             for y in 0..<image.height {
                 for x in 0..<image.width {
                     let white: Double = package.contains(CGPoint(x: x, y: y)) ? 1 : 0

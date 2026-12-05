@@ -8,12 +8,31 @@ struct PackageRGB: Codable, Equatable, Sendable {
     var g: Double
     var b: Double
 
-    var luma: Double { 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    var luma: Double { PackageRGB.weighted(r, g, b) }
     var chroma: Double { max(r, g, b) - min(r, g, b) }
 
     /// WCAG relative luminance.
     var relativeLuminance: Double {
-        0.2126 * PackageRGB.linear(r) + 0.7152 * PackageRGB.linear(g) + 0.0722 * PackageRGB.linear(b)
+        let red: Double = PackageRGB.linear(r)
+        let green: Double = PackageRGB.linear(g)
+        let blue: Double = PackageRGB.linear(b)
+        return PackageRGB.weighted(red, green, blue)
+    }
+
+    /// The Rec. 709 weighted sum of three channels.
+    static func weighted(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+        let first: Double = 0.2126 * red
+        let second: Double = 0.7152 * green
+        let third: Double = 0.0722 * blue
+        return first + second + third
+    }
+
+    /// `amount` added to each channel, without clamping.
+    func added(_ amount: Double) -> PackageRGB {
+        let red: Double = r + amount
+        let green: Double = g + amount
+        let blue: Double = b + amount
+        return PackageRGB(r: red, g: green, b: blue)
     }
 
     func scaled(_ factor: Double) -> PackageRGB {
@@ -21,31 +40,52 @@ struct PackageRGB: Codable, Equatable, Sendable {
     }
 
     func distance(_ other: PackageRGB) -> Double {
-        let red = r - other.r, green = g - other.g, blue = b - other.b
-        return (2 * red * red + 4 * green * green + 3 * blue * blue).squareRoot() / 3
+        let red: Double = r - other.r
+        let green: Double = g - other.g
+        let blue: Double = b - other.b
+        let first: Double = 2 * red * red
+        let second: Double = 4 * green * green
+        let third: Double = 3 * blue * blue
+        let sum: Double = first + second + third
+        return sum.squareRoot() / 3
     }
 
     static func linear(_ value: Double) -> Double {
-        value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        if value <= 0.04045 {
+            return value / 12.92
+        }
+        let base: Double = (value + 0.055) / 1.055
+        return pow(base, 2.4)
     }
 
     static func encoded(_ value: Double) -> Double {
-        let clamped = min(1, max(0, value))
-        return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * pow(clamped, 1 / 2.4) - 0.055
+        let clamped: Double = min(1, max(0, value))
+        if clamped <= 0.0031308 {
+            return clamped * 12.92
+        }
+        let exponent: Double = 1 / 2.4
+        let raised: Double = pow(clamped, exponent)
+        return 1.055 * raised - 0.055
     }
 
     /// The WCAG contrast of two relative luminances.
     static func contrast(_ first: Double, _ second: Double) -> Double {
-        (max(first, second) + 0.05) / (min(first, second) + 0.05)
+        let lighter: Double = max(first, second) + 0.05
+        let darker: Double = min(first, second) + 0.05
+        return lighter / darker
     }
 
     static func mean(_ colours: [PackageRGB]) -> PackageRGB {
+        var red: Double = 0
+        var green: Double = 0
+        var blue: Double = 0
+        for colour in colours {
+            red += colour.r
+            green += colour.g
+            blue += colour.b
+        }
         let count = Double(max(colours.count, 1))
-        return PackageRGB(
-            r: colours.reduce(0) { $0 + $1.r } / count,
-            g: colours.reduce(0) { $0 + $1.g } / count,
-            b: colours.reduce(0) { $0 + $1.b } / count
-        )
+        return PackageRGB(r: red / count, g: green / count, b: blue / count)
     }
 }
 
@@ -101,14 +141,11 @@ struct PixelImage: Sendable {
         guard alpha > 0 else {
             return (PackageRGB(r: 0, g: 0, b: 0), 0)
         }
-        return (
-            PackageRGB(
-                r: min(1, Double(bytes[index]) / 255 / alpha),
-                g: min(1, Double(bytes[index + 1]) / 255 / alpha),
-                b: min(1, Double(bytes[index + 2]) / 255 / alpha)
-            ),
-            alpha
-        )
+        func channel(_ offset: Int) -> Double {
+            let premultiplied: Double = Double(bytes[index + offset]) / 255
+            return min(1, premultiplied / alpha)
+        }
+        return (PackageRGB(r: channel(0), g: channel(1), b: channel(2)), alpha)
     }
 
     /// The first channel, for a one-channel mask drawn into RGBA.

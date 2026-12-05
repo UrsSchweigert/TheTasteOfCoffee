@@ -22,13 +22,24 @@ enum BagLookFixtures {
         background: PackageRGB = PackageRGB(r: 1, g: 1, b: 1)
     ) -> CGImage? {
         var picture = PixelImage(width: width, height: height)
-        let inside = CGRect(x: rect.minX * CGFloat(width), y: rect.minY * CGFloat(height), width: rect.width * CGFloat(width), height: rect.height * CGFloat(height))
+        let across = CGFloat(width)
+        let tall = CGFloat(height)
+        let originX: CGFloat = rect.minX * across
+        let originY: CGFloat = rect.minY * tall
+        let insideWidth: CGFloat = rect.width * across
+        let insideHeight: CGFloat = rect.height * tall
+        let inside = CGRect(x: originX, y: originY, width: insideWidth, height: insideHeight)
         for y in 0..<height {
             for x in 0..<width {
                 var value = background
                 if inside.contains(CGPoint(x: x, y: y)) {
-                    let down = (CGFloat(y) - inside.minY) / inside.height
-                    value = (down > 0.4 && down < 0.65 ? band : nil) ?? colour
+                    let below: CGFloat = CGFloat(y) - inside.minY
+                    let down: CGFloat = below / inside.height
+                    let isBand: Bool = down > 0.4 && down < 0.65
+                    value = colour
+                    if isBand, let band {
+                        value = band
+                    }
                 }
                 picture.set(x, y, value)
             }
@@ -174,7 +185,11 @@ final class BagLookPictureTests: XCTestCase {
     func testTheWindowHoldsTheLargeWordsWhereItCan() {
         let core = CGRect(x: 0, y: 0, width: 1, height: 1)
         let brand = CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.05)
-        let small = (0..<8).map { CGRect(x: 0.1, y: 0.6 + CGFloat($0) * 0.04, width: 0.8, height: 0.03) }
+        let small: [CGRect] = (0..<8).map { (index: Int) -> CGRect in
+            let step: CGFloat = CGFloat(index) * 0.04
+            let y: CGFloat = 0.6 + step
+            return CGRect(x: 0.1, y: y, width: 0.8, height: 0.03)
+        }
         let window = PackageFront.window(in: core, around: [brand] + small, keeping: [brand], aspect: 2.5)
         XCTAssertTrue(window.insetBy(dx: -0.001, dy: -0.001).contains(brand), "\(window)")
     }
@@ -271,7 +286,9 @@ final class BagLookPictureTests: XCTestCase {
                         brightest = max(brightest, pixels.colour(x, y).0.relativeLuminance)
                     }
                 }
-                let ratio = (cream.relativeLuminance + 0.05) / (brightest + 0.05)
+                let lighter: Double = cream.relativeLuminance + 0.05
+                let darker: Double = brightest + 0.05
+                let ratio: Double = lighter / darker
                 XCTAssertGreaterThanOrEqual(ratio, 4.5, "colour \(colour), band \(band)")
             }
         }
@@ -357,7 +374,10 @@ final class BagLookPictureTests: XCTestCase {
         for screen in [layout, HomeSceneLayout(width: 335, screenHeight: 667)] {
             let size = screen.stripNameSize(scaled: 40)
             XCTAssertLessThanOrEqual(size, HomeSceneLayout.stripNameLargestSize)
-            XCTAssertLessThanOrEqual(2 * size * HomeSceneLayout.stripNameLineHeightFactor, screen.photoStripHeight + 0.001)
+            let lineHeight: CGFloat = size * HomeSceneLayout.stripNameLineHeightFactor
+            let twoLines: CGFloat = 2 * lineHeight
+            let room: CGFloat = screen.photoStripHeight + 0.001
+            XCTAssertLessThanOrEqual(twoLines, room)
         }
     }
 }

@@ -58,7 +58,11 @@ enum Theme {
 
     /// `cream`'s own components, for the work on a bag's photo (M2-T156): the bag screen's background is made only as
     /// dark as cream text needs. A test checks them against the colour set.
-    static let creamComponents = PackageRGB(r: 243.0 / 255, g: 227.0 / 255, b: 200.0 / 255)
+    static let creamComponents = PackageRGB(r: creamShare(243), g: creamShare(227), b: creamShare(200))
+
+    private static func creamShare(_ byte: Double) -> Double {
+        byte / 255
+    }
 
     /// A colour taken from the photo of a bag's package (M2-T156), for the shelf bag's label. A graphic, never text.
     static func packageColour(_ colour: PackageRGB) -> Color {

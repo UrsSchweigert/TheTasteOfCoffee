@@ -58,9 +58,13 @@ enum PackageBackdrop {
             var next = cells
             for y in 0..<h {
                 for x in 0..<w where cells[y * w + x] == nil {
-                    let near = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-                        .filter { $0.0 >= 0 && $0.0 < w && $0.1 >= 0 && $0.1 < h }
-                        .compactMap { cells[$0.1 * w + $0.0] }
+                    let around: [(x: Int, y: Int)] = [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    var near: [PackageRGB] = []
+                    for cell in around where cell.x >= 0 && cell.x < w && cell.y >= 0 && cell.y < h {
+                        if let colour = cells[cell.y * w + cell.x] {
+                            near.append(colour)
+                        }
+                    }
                     if !near.isEmpty {
                         next[y * w + x] = PackageRGB.mean(near)
                     }
@@ -78,9 +82,11 @@ enum PackageBackdrop {
     }
 
     private static func blurred(_ small: CGImage) -> PixelImage? {
+        let scaleX: CGFloat = CGFloat(width) / CGFloat(small.width)
+        let scaleY: CGFloat = CGFloat(height) / CGFloat(small.height)
         let up = CIImage(cgImage: small)
             .samplingLinear()
-            .transformed(by: CGAffineTransform(scaleX: CGFloat(width) / CGFloat(small.width), y: CGFloat(height) / CGFloat(small.height)))
+            .transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
         let filter = CIFilter.gaussianBlur()
         filter.inputImage = up.clampedToExtent()
         filter.radius = blurRadius
@@ -97,7 +103,8 @@ enum PackageBackdrop {
     /// areas. The hue is kept (the channels are scaled together in linear light). The result is checked: nil when a
     /// pixel would still leave cream text below `requiredContrast`.
     static func toned(_ picture: PixelImage, cream: PackageRGB) -> CGImage? {
-        let limit = (cream.relativeLuminance + 0.05) / aimedContrast - 0.05
+        let creamLight: Double = cream.relativeLuminance + 0.05
+        let limit: Double = creamLight / aimedContrast - 0.05
         var linear: [(Double, Double, Double)] = []
         linear.reserveCapacity(picture.width * picture.height)
         for y in 0..<picture.height {
@@ -105,29 +112,35 @@ enum PackageBackdrop {
                 let colour = picture.colour(x, y).0
                 let grey = colour.luma
                 func saturated(_ value: Double) -> Double {
-                    PackageRGB.linear(min(1, max(0, grey + (value - grey) * 1.2)))
+                    let difference: Double = value - grey
+                    let stronger: Double = grey + difference * 1.2
+                    return PackageRGB.linear(min(1, max(0, stronger)))
                 }
                 linear.append((saturated(colour.r), saturated(colour.g), saturated(colour.b)))
             }
         }
         func luminance(_ c: (Double, Double, Double)) -> Double {
-            0.2126 * c.0 + 0.7152 * c.1 + 0.0722 * c.2
+            PackageRGB.weighted(c.0, c.1, c.2)
         }
         let sorted = linear.map(luminance).sorted()
         guard let brightest = sorted.last else {
             return nil
         }
-        let high = max(sorted[sorted.count * 97 / 100], 0.001)
-        let gain = high < limit ? min(2.5, limit / high) : 1
-        let top = max(brightest * gain, limit)
-        let knee = limit * 0.45
+        let highIndex: Int = sorted.count * 97 / 100
+        let high: Double = max(sorted[highIndex], 0.001)
+        let gain: Double = high < limit ? min(2.5, limit / high) : 1
+        let top: Double = max(brightest * gain, limit)
+        let knee: Double = limit * 0.45
         var result = PixelImage(width: picture.width, height: picture.height)
         for (index, value) in linear.enumerated() {
             let before = luminance(value)
             let lifted = before * gain
             var target = lifted
             if lifted > knee && top > limit {
-                target = knee + (limit - knee) * pow((lifted - knee) / (top - knee), 0.7)
+                let over: Double = (lifted - knee) / (top - knee)
+                let squeezed: Double = pow(over, 0.7)
+                let room: Double = limit - knee
+                target = knee + room * squeezed
             }
             target = min(target, limit)
             let factor = before > 0 ? target / before : 0

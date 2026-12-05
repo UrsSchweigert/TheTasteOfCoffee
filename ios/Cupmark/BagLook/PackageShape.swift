@@ -71,11 +71,15 @@ struct PackageShape: Sendable {
         }
         var (x0, x1, y0, y1) = box
         while x1 - x0 > 10 && y1 - y0 > 10 {
-            let borders = [
-                Double((y0...y1).filter { isInside(x0, $0) }.count) / Double(y1 - y0 + 1),
-                Double((y0...y1).filter { isInside(x1, $0) }.count) / Double(y1 - y0 + 1),
-                Double((x0...x1).filter { isInside($0, y0) }.count) / Double(x1 - x0 + 1),
-                Double((x0...x1).filter { isInside($0, y1) }.count) / Double(x1 - x0 + 1)
+            func packageShare(_ range: ClosedRange<Int>, _ isPackage: (Int) -> Bool) -> Double {
+                let found: Int = range.filter(isPackage).count
+                return Double(found) / Double(range.count)
+            }
+            let borders: [Double] = [
+                packageShare(y0...y1) { isInside(x0, $0) },
+                packageShare(y0...y1) { isInside(x1, $0) },
+                packageShare(x0...x1) { isInside($0, y0) },
+                packageShare(x0...x1) { isInside($0, y1) }
             ]
             guard let lowest = borders.min(), lowest < share, let worst = borders.firstIndex(of: lowest) else {
                 break
@@ -88,8 +92,16 @@ struct PackageShape: Sendable {
             }
         }
         let grid = CGFloat(PackageShape.grid)
-        let rect = CGRect(x: CGFloat(x0) / grid, y: CGFloat(y0) / grid, width: CGFloat(x1 - x0 + 1) / grid, height: CGFloat(y1 - y0 + 1) / grid)
-        let kept = Double((x1 - x0 + 1) * (y1 - y0 + 1)) / Double((box.x1 - box.x0 + 1) * (box.y1 - box.y0 + 1))
+        let columns: Int = x1 - x0 + 1
+        let rows: Int = y1 - y0 + 1
+        let boxColumns: Int = box.x1 - box.x0 + 1
+        let boxRows: Int = box.y1 - box.y0 + 1
+        let originX: CGFloat = CGFloat(x0) / grid
+        let originY: CGFloat = CGFloat(y0) / grid
+        let width: CGFloat = CGFloat(columns) / grid
+        let height: CGFloat = CGFloat(rows) / grid
+        let rect = CGRect(x: originX, y: originY, width: width, height: height)
+        let kept: Double = Double(columns * rows) / Double(boxColumns * boxRows)
         return (rect, kept)
     }
 }
@@ -97,12 +109,13 @@ struct PackageShape: Sendable {
 extension CGImage {
     /// The part of the image inside `rect`, given as fractions with the origin at the top left.
     func cropping(toFractions rect: CGRect) -> CGImage? {
-        let pixels = CGRect(
-            x: rect.minX * CGFloat(width),
-            y: rect.minY * CGFloat(height),
-            width: rect.width * CGFloat(width),
-            height: rect.height * CGFloat(height)
-        ).integral
+        let across = CGFloat(width)
+        let down = CGFloat(height)
+        let x: CGFloat = rect.minX * across
+        let y: CGFloat = rect.minY * down
+        let wide: CGFloat = rect.width * across
+        let high: CGFloat = rect.height * down
+        let pixels = CGRect(x: x, y: y, width: wide, height: high).integral
         return cropping(to: pixels)
     }
 }

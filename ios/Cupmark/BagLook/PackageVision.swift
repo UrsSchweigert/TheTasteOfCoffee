@@ -39,7 +39,10 @@ struct PackageQuad: Equatable, Sendable {
         var sum = 0.0
         for index in corners.indices {
             let next = corners[(index + 1) % corners.count]
-            sum += Double(corners[index].x * next.y - next.x * corners[index].y)
+            let corner = corners[index]
+            let forward: CGFloat = corner.x * next.y
+            let backward: CGFloat = next.x * corner.y
+            sum += Double(forward - backward)
         }
         return abs(sum) / 2
     }
@@ -110,7 +113,9 @@ struct PackageVision: Sendable {
             var score = 0.0
             for y in 0..<100 {
                 for x in 0..<100 where small.level(x, y) > 127 {
-                    score += 1.2 - hypot(Double(x - 50), Double(y - 50)) / 71
+                    let fromCentre: Double = hypot(Double(x - 50), Double(y - 50))
+                    let farness: Double = fromCentre / 71
+                    score += 1.2 - farness
                 }
             }
             if score > (best?.score ?? 0) {

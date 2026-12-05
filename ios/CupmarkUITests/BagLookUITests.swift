@@ -26,7 +26,9 @@ final class BagLookUITests: XCTestCase {
     /// The colour at a place of a picture, as fractions of it from the top left.
     private func colour(of image: UIImage, x: CGFloat, y: CGFloat) throws -> (red: Int, green: Int, blue: Int) {
         let source = try XCTUnwrap(image.cgImage)
-        let point = CGRect(x: CGFloat(source.width) * x, y: CGFloat(source.height) * y, width: 1, height: 1).integral
+        let left: CGFloat = CGFloat(source.width) * x
+        let top: CGFloat = CGFloat(source.height) * y
+        let point = CGRect(x: left, y: top, width: 1, height: 1).integral
         let dot = try XCTUnwrap(source.cropping(to: point))
         var bytes = [UInt8](repeating: 0, count: 4)
         let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
@@ -71,7 +73,11 @@ final class BagLookUITests: XCTestCase {
         // The cream strip under the photo label, at its left edge, where no letter is.
         let picture = first.screenshot().image
         let strip = try colour(of: picture, x: 0.25, y: 0.895)
-        XCTAssertTrue(strip.red > 220 && strip.green > 200 && strip.blue > 170, "no cream strip: \(strip)")
+        let redEnough: Bool = strip.red > 220
+        let greenEnough: Bool = strip.green > 200
+        let blueEnough: Bool = strip.blue > 170
+        let isCream: Bool = redEnough && greenEnough && blueEnough
+        XCTAssertTrue(isCream, "no cream strip: \(strip)")
         // The photo above it is the package's front, not cream.
         let front = try colour(of: picture, x: 0.3, y: 0.3)
         XCTAssertLessThan(front.green, 160, "no photo on the label: \(front)")
@@ -89,10 +95,12 @@ final class BagLookUITests: XCTestCase {
     @MainActor
     func testTheShelfLooksAlikeInGermanAtTheLargestTextSize() throws {
         let app = XCUIApplication()
-        app.launchArguments = [
+        var arguments: [String] = [
             UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument, "-AppleLanguages", "(de)",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
-        ] + BagLookUITests.lookArguments
+        ]
+        arguments.append(contentsOf: BagLookUITests.lookArguments)
+        app.launchArguments = arguments
         app.launch()
         let first = tiles(app).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")

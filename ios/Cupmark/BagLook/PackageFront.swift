@@ -37,14 +37,14 @@ enum PackageFront {
     /// The package runs over a border of the photo when at least this share of that border is package.
     static let cutOffContact = 0.1
     /// A large word this close to any border of the photo (a share of the photo) may be cut off.
-    static let textMargin = 0.012
+    static let textMargin: CGFloat = 0.012
     /// Where the package runs over a border, the words keep at least this far from it: a brand half out of the photo
     /// may be read only in part, or not at all.
-    static let cutOffMargin = 0.08
+    static let cutOffMargin: CGFloat = 0.08
     static let minimumKept = 0.6
     static let minimumTextLines = 2
     /// A line at least this share of the tallest line's height is a large word (a brand, a name).
-    static let largeTextShare = 0.6
+    static let largeTextShare: CGFloat = 0.6
     /// The least width of the cut, in pixels of the photo.
     static let minimumWidth = 180
 
@@ -78,13 +78,18 @@ enum PackageFront {
         let imageWidth = CGFloat(straight.image.width), imageHeight = CGFloat(straight.image.height)
         // Level lines only: an upright strip of letters at the side would pass for the tallest word.
         let lines = found.map(\.boundingBox).filter { line in
-            outline.contains(CGPoint(x: line.midX, y: line.midY)) && line.width * imageWidth > line.height * imageHeight * 1.5
+            let across: CGFloat = line.width * imageWidth
+            let upright: CGFloat = line.height * imageHeight
+            let leastAcross: CGFloat = upright * 1.5
+            return outline.contains(CGPoint(x: line.midX, y: line.midY)) && across > leastAcross
         }
         guard lines.count >= minimumTextLines, let tallest = lines.map(\.height).max() else {
             return .rejected(.noText)
         }
-        let large = lines.filter { $0.height >= tallest * largeTextShare }
-        let window = window(in: inset, around: lines, keeping: large, aspect: aspect * imageHeight / imageWidth)
+        let leastLarge: CGFloat = tallest * largeTextShare
+        let large = lines.filter { $0.height >= leastLarge }
+        let fractionAspect: CGFloat = aspect * imageHeight / imageWidth
+        let window = window(in: inset, around: lines, keeping: large, aspect: fractionAspect)
         // A little room, since a word's box and the cut are both measured coarsely.
         let allowed = window.insetBy(dx: -0.01, dy: -0.005)
         guard large.allSatisfy({ allowed.contains($0) }) else {
@@ -107,7 +112,8 @@ enum PackageFront {
         guard let tallest = lines.map(\.height).max() else {
             return false
         }
-        let large = lines.filter { $0.height >= tallest * largeTextShare }
+        let leastLarge: CGFloat = tallest * largeTextShare
+        let large = lines.filter { $0.height >= leastLarge }
         let inner = CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: textMargin, dy: textMargin)
         if !large.allSatisfy({ inner.contains($0) }) {
             return true
@@ -115,13 +121,16 @@ enum PackageFront {
         if contact.top >= cutOffContact, lines.contains(where: { $0.minY < cutOffMargin }) {
             return true
         }
-        if contact.bottom >= cutOffContact, large.contains(where: { $0.maxY > 1 - cutOffMargin }) {
+        let farEnd: CGFloat = 1 - cutOffMargin
+        let sideMargin: CGFloat = cutOffMargin / 2
+        let farSide: CGFloat = 1 - sideMargin
+        if contact.bottom >= cutOffContact, large.contains(where: { $0.maxY > farEnd }) {
             return true
         }
-        if contact.left >= cutOffContact, large.contains(where: { $0.minX < cutOffMargin / 2 }) {
+        if contact.left >= cutOffContact, large.contains(where: { $0.minX < sideMargin }) {
             return true
         }
-        return contact.right >= cutOffContact && large.contains { $0.maxX > 1 - cutOffMargin / 2 }
+        return contact.right >= cutOffContact && large.contains { $0.maxX > farSide }
     }
 
     /// The largest window of the wanted shape inside `core`, slid up or down to where the words are, and so that it
@@ -181,7 +190,10 @@ enum PackageFront {
             CGPoint(x: fraction.x * width, y: (1 - fraction.y) * height)
         }
         // Only a quadrilateral about the size of the package, not a sticker on it or the table under it.
-        if let quad = vision.documentQuad(image), quad.area > shape.area * 0.7, quad.area < min(shape.area * 1.25, 0.9) {
+        let smallestFront: Double = shape.area * 0.7
+        let roomAround: Double = shape.area * 1.25
+        let largestFront: Double = min(roomAround, 0.9)
+        if let quad = vision.documentQuad(image), quad.area > smallestFront, quad.area < largestFront {
             func corrected(_ input: CIImage) -> CIImage? {
                 let filter = CIFilter.perspectiveCorrection()
                 filter.inputImage = input
@@ -219,13 +231,14 @@ enum PackageFront {
 
     /// The tilt of the printed lines in radians (anticlockwise), their median weighted by length; 0 without lines.
     static func tilt(of words: [PackageQuad], width: CGFloat, height: CGFloat) -> CGFloat {
+        let steepest: CGFloat = CGFloat.pi / 9
         let angles = words
             .map { line -> (angle: CGFloat, length: CGFloat) in
                 let dx = (line.bottomRight.x - line.bottomLeft.x) * width
                 let dy = (line.bottomLeft.y - line.bottomRight.y) * height
                 return (atan2(dy, dx), hypot(dx, dy))
             }
-            .filter { abs($0.angle) < 20 * .pi / 180 }
+            .filter { abs($0.angle) < steepest }
             .sorted { $0.angle < $1.angle }
         let total = angles.reduce(0) { $0 + $1.length }
         var run: CGFloat = 0

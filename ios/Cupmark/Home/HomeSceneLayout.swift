@@ -222,7 +222,10 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The name on the strip: a little smaller than on a plain label, as the strip is low, and never so large that its
     /// two lines are higher than the strip (on a small phone at the large text sizes the name would be cut).
     func stripNameSize(scaled: CGFloat) -> CGFloat {
-        min(scaled * 0.8, Self.stripNameLargestSize, photoStripHeight / (2 * Self.stripNameLineHeightFactor))
+        let smaller: CGFloat = scaled * 0.8
+        let twoLines: CGFloat = 2 * Self.stripNameLineHeightFactor
+        let fitting: CGFloat = photoStripHeight / twoLines
+        return min(smaller, Self.stripNameLargestSize, fitting)
     }
 
     static let stripNameLineHeightFactor: CGFloat = 1.25
