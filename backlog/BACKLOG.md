@@ -2186,7 +2186,7 @@ Planning notes (planned 2026-11-25):
   - A first step shows the owner samples from real photos (colour only, colour and label) before the shelf changes.
   - Contrast, VoiceOver and scrolling speed hold. Whether a changed Open Food Facts picture is covered by its licence (CC BY-SA) and the Sources page is added to the lawyer item (#37).
   - Mac: the local check and the `ios` job; the owner checks it on the phone.
-- note (2026-12-05): the owner saw samples (six Open Food Facts pictures) and chose **colour and label** right away. As in the samples, unless the owner says otherwise: with a photo label the name and score move to a cream strip under it, and the bag screen background is a pattern of stripes in the package colours. Known from the samples: the automatic poor-result check missed a cut-off brand name; the foreground mask may not work in the simulator; compute once per photo off the main thread, cache, and delete with the bag and the account.
+- note (2026-12-05): the owner saw samples (six Open Food Facts pictures) and chose **colour and label** right away. With a photo label the name and score move to a cream strip under it (owner: yes). As in the samples, unless the owner says otherwise, the bag screen background is a pattern of stripes in the package colours. Known from the samples: the automatic poor-result check missed a cut-off brand name; the foreground mask may not work in the simulator; compute once per photo off the main thread, cache, and delete with the bag and the account.
 
 ### M2-T157 iOS: "Details" instead of "Mehr" in the bag's menu (German)
 - status: done (2026-12-04: merged in #341; the owner confirmed "Details" on the phone, issue #310)
