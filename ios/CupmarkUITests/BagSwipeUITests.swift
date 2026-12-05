@@ -115,15 +115,20 @@ final class BagSwipeUITests: XCTestCase {
 
         UITestKit.scrollToTop(app, until: name, swipes: 12)
         XCTAssertTrue(name.isHittable)
-        // Let the list stop moving first: a drag into a list still settling from the scroll is taken as a scroll
-        // (seen once in six runs).
         Thread.sleep(forTimeInterval: 1)
+        // The tile tapped is not always the first bag (seen once in six runs: the last bag opened, with nothing after
+        // it), so the swipe goes to whichever side has a bag, and back the other way.
         drag(name, x: -160)
+        var way: CGFloat = -160
+        if !waitForName(first, is: false, in: app) {
+            way = 160
+            drag(name, x: way)
+        }
         XCTAssertTrue(waitForName(first, is: false, in: app), "the swipe did not turn after a change")
         XCTAssertFalse(app.staticTexts["bag-swipe-unsaved-text"].exists, "no hint about unsaved changes")
         keepScreenshot(app, "bag-swipe-after-change")
 
-        drag(name, x: 160)
+        drag(name, x: -way)
         XCTAssertTrue(waitForName(first, in: app), "the swipe back did not show the changed bag")
         XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open again")
         let again = app.switches["shelf-entry-roast-known"]
