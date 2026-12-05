@@ -4,7 +4,7 @@ import os
 
 private let bagLabelPhotoLogger = Logger(subsystem: "Cupmark", category: "LabelPhoto")
 
-/// The bags' own label photos (M2-T129): which bag has one, and when it goes. The files are `BagLabelPhotoStore`'s;
+/// The bags' own photos (M2-T129, M2-T166): which bag has one, and when it goes. The files are `BagLabelPhotoStore`'s;
 /// no record in the store lists them (the schema is unchanged), the bag's local id is the file name.
 ///
 /// A photo goes with its bag on every path that takes the bag off the device, and when the bag is put on another bean
@@ -18,8 +18,9 @@ private let bagLabelPhotoLogger = Logger(subsystem: "Cupmark", category: "LabelP
 /// - account deletion and "Remove Data of Other Accounts" delete the whole label photo folder of the account
 ///   (`LabelPhotoFolders`).
 extension AccountStore {
-    /// Posted on the main actor after a bag's own photo was written (M2-T129), with the store as its object. A removal
-    /// follows a save, which posts `didSaveNotification`.
+    /// Posted on the main actor after a bag's own photo was written (M2-T129) or removed on its own (M2-T166), with
+    /// the store as its object. A removal that goes with the bag or its coffee follows a save instead, which posts
+    /// `didSaveNotification`.
     static let bagLabelPhotoDidChangeNotification = Notification.Name("app.cupmark.AccountStore.bagLabelPhotoDidChange")
 
     /// The own label photo of the bag with `entryLocalID`, nil when it has none (also for every bag added before
@@ -75,9 +76,10 @@ extension AccountStore {
     }
 }
 
-/// Keeps the label photo the person took while adding a bag as that bag's own photo (M2-T129): encoded to the bag
-/// size and written off the main actor, for each bag that is still on the device afterwards. Nothing is sent: the
-/// upload of the photo (M2-T24, M2-T25) is separate and unchanged.
+/// Keeps a photo as a bag's own photo: the label photo the person took while adding a bag (M2-T129), or one taken
+/// or removed on the stored bag's screen (M2-T166). Encoded to the bag size and written off the main actor, for each
+/// bag that is still on the device afterwards. Nothing here is sent, queued or put in the outbox: the upload of the
+/// label photo of the add flow (M2-T24, M2-T25) is separate and unchanged, and a photo from the bag screen has none.
 @MainActor
 enum BagLabelPhotoKeeper {
     /// Writes `jpeg` (the label photo as encoded for the upload) as the own photo of each of `entries`. A bag that is
@@ -115,5 +117,17 @@ enum BagLabelPhotoKeeper {
             NotificationCenter.default.post(name: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
         }
         return kept
+    }
+
+    /// Removes the own photo of the bag `entry` at once (M2-T166), with the pictures made from it. The bag, its coffee
+    /// and the outbox are not touched.
+    static func remove(forShelfEntry entry: UUID, in store: AccountStore) {
+        guard let files = store.bagLabelPhotos else {
+            return
+        }
+        files.remove(entry)
+        store.bagLooks?.remove(entry)
+        store.lookLibrary?.photoChanged(of: entry)
+        NotificationCenter.default.post(name: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
     }
 }

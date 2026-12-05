@@ -116,7 +116,10 @@ enum UITestFixtures {
             return mask.cgImage
         },
         textBoxes: { _ in
-            [
+            if ProcessInfo.processInfo.arguments.contains(UITestBagCamera.noLabelTextArgument) {
+                return []
+            }
+            return [
                 PackageQuad(CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.08)),
                 PackageQuad(CGRect(x: 0.35, y: 0.54, width: 0.3, height: 0.05))
             ]

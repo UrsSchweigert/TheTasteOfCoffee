@@ -63,7 +63,7 @@ final class BeanEntryModel {
     private(set) var rejectedRequest: API.BeanCreate?
     /// The label photo (M2-T23), held in memory as an encoded JPEG. It is not part of
     /// `request`: once the bean is saved, it is handed to `labelPhotoUploads`.
-    let labelPhoto = LabelPhotoDraft()
+    let labelPhoto: LabelPhotoDraft
     /// The label photos of the saved bean (M2-T24): set once the bean is saved, if it is
     /// unverified. The photo of the form is its first one and starts uploading at once.
     private(set) var labelPhotoUploads: LabelPhotoUploadModel?
@@ -101,6 +101,9 @@ final class BeanEntryModel {
         self.describing = describing
         self.picks = picks
         self.photoAccount = labelPhotos
+        // The check of a taken photo (M2-T166), with the store's picture requests (the tests' and UI tests' seam).
+        let vision = offlineStore?.packageVision ?? .live
+        self.labelPhoto = LabelPhotoDraft(check: { jpeg in await BagLabelCheck.run(jpeg, vision: vision) })
         if let photoUploader {
             self.photoUploader = photoUploader
         } else if let labelPhotos {

@@ -4,13 +4,15 @@ import SwiftUI
 /// screen opens. It reads the editor's draft, so it follows a change made in the groups below ("Dates", "Bag and
 /// price") before it is saved. The first row is the link to the bag's brews, which the screen provides, then the bag's
 /// last brew with the recipe it used (M2-T130; a tap opens that brew as the brew list does). The "Status" row says
-/// whether the bag is finished and carries the explanation of the "Finished" button. At the bottom is "Wrong coffee?",
-/// which the screen provides (M2-T148). No row names the coffee: the name at the top of the screen says it.
-struct ShelfEntryInformationSection<Brews: View, WrongCoffee: View>: View {
+/// whether the bag is finished and carries the explanation of the "Finished" button. Below it are the controls of the
+/// bag's own photo (M2-T166) and at the bottom "Wrong coffee?" (M2-T148), both provided by the screen. No row names the coffee: the name at the top of the screen says it.
+struct ShelfEntryInformationSection<Brews: View, Photo: View, WrongCoffee: View>: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @ViewBuilder let brews: Brews
+    /// The own photo's controls (M2-T166, `BagOwnPhotoRows`), which the screen provides; no row without a camera.
+    @ViewBuilder let photo: Photo
     @ViewBuilder let wrongCoffee: WrongCoffee
 
     var body: some View {
@@ -49,6 +51,7 @@ struct ShelfEntryInformationSection<Brews: View, WrongCoffee: View>: View {
                     Text(model.isFinished ? L10n.shelfFinishedHeader : L10n.shelfEntryStatusInUse)
                 }
             }
+            photo
             wrongCoffee
         }
     }

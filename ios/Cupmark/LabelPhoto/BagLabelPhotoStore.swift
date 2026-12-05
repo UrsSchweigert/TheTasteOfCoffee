@@ -16,8 +16,9 @@ enum BagLabelPhotoLimits {
 /// The person's own label photos of their bags (M2-T129), on the device only: one JPEG per shelf entry, named by the
 /// entry's local id (`<UUID>.jpg`), in `Application Support/LabelPhotos/<account id>/Bags/` (`LabelPhotoFolders.bags`).
 ///
-/// - Nothing here is uploaded or synced: the upload of the label photo is the one of M2-T24 and M2-T25, unchanged;
-///   this is a smaller second copy the bag screen shows. It is never shown to anyone else.
+/// - A file is either the smaller second copy of the label photo taken while adding the bag (whose upload is the one
+///   of M2-T24 and M2-T25, unchanged), or a photo taken on the stored bag's screen (M2-T166), which is never uploaded.
+///   Nothing here is uploaded, queued, synced or exported, and it is never shown to anyone else.
 /// - The link to the bag is the file name alone, so the store schema is unchanged: a bag without a file (every bag
 ///   added before M2-T129) simply has no own photo.
 /// - Excluded from the device backup, folder and file, like the rest of `LabelPhotos` (M2-T129 decision: the photo

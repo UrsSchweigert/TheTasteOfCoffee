@@ -203,6 +203,9 @@ final class UITestHarness {
                     .environment(auth)
                     .environment(\.apiClient, client)
                     .environment(\.nearbyServices, nearby)
+                    // The bag screen's camera (M2-T166): the device's answer unless the launch asks otherwise.
+                    .environment(\.bagPhotoCamera, UITestBagCamera.forLaunch())
+                    .environment(\.uiTestBagCapture, UITestBagCamera.forLaunch()?.answer == .available)
                     // Where the app makes the account's provider, not at the top: the screens get it only
                     // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
                     .environment(\.entitlementProviderOverride, launch.entitlementProvider)

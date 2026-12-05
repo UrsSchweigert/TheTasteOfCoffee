@@ -2295,6 +2295,19 @@ Planning notes (planned 2026-11-25):
   - The photo is the bag's own photo on the device (`BagLabelPhotoStore`): never uploaded, queued, synced or exported, excluded from backup, deleted as today. It does not change the coffee.
   - The bag screen's photo, the shelf look (M2-T156) and the background follow at once; after removing, the bag falls back to the catalogue picture or none.
   - At most 3 taps to add a photo from the bag screen (open it, shutter, "Use Photo"). Strings en and de, VoiceOver, tests, small-phone run. Mac: the local check and the `ios` job; the owner checks it on the phone.
+  - Added (owner, 2026-12-05, "can you add instructions or a check on the picture taking screen?"): wherever the bag's photo is taken (describe screen, bag screen; on the camera itself where the existing camera allows it) it says "Get the whole package in, with some space around it." (en and de).
+  - Added: after the shot, an on-device check with the M2-T156 steps (package found, front usable as label). If not, a short non-blocking hint with "Retake"; the photo can be kept and nothing else is blocked (the describe flow's photo is used as before). Off the main actor, no hint when the check cannot run, tests through `PackageVision`, nothing uploaded because of the check.
+- note (2026-12-05, ios-engineer, branch `task/m2-t166-bag-photo-later`): built; ADR 0066. Control in "Information" above "Wrong coffee?"; applies at once. Unit tests and the task's UI tests pass on the Mac (iPhone 18 Pro and the small phone). Not verified: the real camera, the instruction's place on it and the check with real photos (owner's phone); the `ios` job. The website privacy text changed and is not published by this task. On this Mac the iOS 27.2 simulator reports a camera: the instruction was seen on its camera, but it takes no picture there; one icon added to the small-phone test's list of icons beside their control.
+
+### M2-T167 iOS: the name on a bag's photo label strip gets the full width
+- status: todo
+- owner: ios-engineer
+- depends: M2-T156
+- implements: owner, 2026-12-05: on the phone the name was cut to "Kaffee Crema G..." beside the score.
+- acceptance:
+  - On a shelf bag with a photo label, the name has the full width of the strip and up to two lines; the score moves out of its way (above the name, or in a corner of the label).
+  - Checked on the small phone and at large text sizes; what VoiceOver reads is unchanged.
+  - Tests; Mac: the local check and the `ios` job; the owner checks it on the phone.
 
 ### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
 - status: done (2026-12-05: merged in #353; the cause was `new App()` without `outdir`; a test run now uses one temporary folder and removes it; reviewer approved)

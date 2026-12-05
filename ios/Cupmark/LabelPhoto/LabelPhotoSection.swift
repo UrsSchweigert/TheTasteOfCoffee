@@ -10,6 +10,9 @@ import UIKit
 /// (M2-T125): a small preview, compact "Retake Photo" and "Remove Photo" buttons one above the
 /// other, and the icon; at the accessibility text sizes the buttons go below the preview.
 ///
+/// How to take the photo stands under the camera button and on the camera (M2-T166); after a photo no shelf label can
+/// be made from, a hint stands under the attached card. The photo stays attached and is used as before.
+///
 /// Taps for the optional photo: "Photograph the Label", the shutter, "Use Photo" (3).
 struct LabelPhotoSection: View {
     let draft: LabelPhotoDraft
@@ -32,6 +35,7 @@ struct LabelPhotoSection: View {
             .surfaceRow()
             .fullScreenCover(isPresented: $isCapturing) {
                 LabelPhotoCamera(
+                    instruction: L10n.packagePhotoInstruction,
                     onCapture: { capture in
                         isCapturing = false
                         Task {
@@ -55,7 +59,10 @@ struct LabelPhotoSection: View {
                 if availability == .permissionDenied {
                     permissionDenied
                 } else {
-                    captureButton(L10n.labelPhotoTake, icon: Theme.Art.iconScan, identifier: "label-photo-take")
+                    VStack(alignment: .leading, spacing: 6) {
+                        captureButton(L10n.labelPhotoTake, icon: Theme.Art.iconScan, identifier: "label-photo-take")
+                        PackagePhotoInstruction(identifier: "label-photo-instruction")
+                    }
                 }
             }
         case .preparing:
@@ -73,6 +80,12 @@ struct LabelPhotoSection: View {
             withInfo {
                 attached(prepared)
             }
+            if draft.hasNoLabel {
+                VStack(alignment: .leading, spacing: 4) {
+                    NoShelfLabelHint(identifier: "label-photo-no-label")
+                    PackagePhotoInstruction(identifier: "label-photo-instruction")
+                }
+            }
         case .failed:
             Label {
                 VStack(alignment: .leading, spacing: 4) {
@@ -89,7 +102,10 @@ struct LabelPhotoSection: View {
             .accessibilityIdentifier("label-photo-error")
             withInfo {
                 if availability == .available {
-                    captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
+                    VStack(alignment: .leading, spacing: 6) {
+                        captureButton(L10n.labelPhotoRetake, identifier: "label-photo-retake")
+                        PackagePhotoInstruction(identifier: "label-photo-instruction")
+                    }
                 } else {
                     permissionDenied
                 }

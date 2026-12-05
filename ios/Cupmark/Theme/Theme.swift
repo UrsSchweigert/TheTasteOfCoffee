@@ -60,6 +60,16 @@ enum Theme {
     /// dark as cream text needs. A test checks them against the colour set.
     static let creamComponents = PackageRGB(r: creamShare(243), g: creamShare(227), b: creamShare(200))
 
+    /// The note over the system camera (M2-T166): cream on an almost opaque espresso plate, as on the title screen's
+    /// plates, whatever the camera shows behind it. UIKit, since the camera's overlay is.
+    static var cameraNotePlate: UIColor {
+        UIColor(espresso).withAlphaComponent(0.9)
+    }
+
+    static var cameraNoteText: UIColor {
+        UIColor(cream)
+    }
+
     private static func creamShare(_ byte: Double) -> Double {
         byte / 255
     }
