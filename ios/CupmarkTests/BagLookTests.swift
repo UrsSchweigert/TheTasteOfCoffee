@@ -380,6 +380,18 @@ final class BagLookPictureTests: XCTestCase {
             XCTAssertLessThanOrEqual(twoLines, room)
         }
     }
+
+    /// M2-T167: the name on the strip has the strip's full width (it was cut beside the score); the score's plate sits
+    /// in the photo's corner and stays well inside it, on the small phone too.
+    func testTheNameHasTheStripsFullWidthAndTheScoreFitsTheCornerOfThePhoto() {
+        for screen in [HomeSceneLayout(width: 361, screenHeight: 852), HomeSceneLayout(width: 335, screenHeight: 667)] {
+            let expected: CGFloat = screen.photoLabelFrame.width - 2 * HomeSceneLayout.stripNameInset
+            XCTAssertEqual(screen.stripNameWidth, expected, accuracy: 0.001)
+            XCTAssertGreaterThan(screen.stripNameWidth, screen.photoLabelFrame.width * 0.9)
+            let plate: CGFloat = HomeSceneLayout.photoScorePlateHeight(scoreSize: 11) + 2 * HomeSceneLayout.photoScoreInset
+            XCTAssertLessThan(plate, screen.photoSize.height * 0.3, "the plate covers little of the photo")
+        }
+    }
 }
 
 /// The cache of the looks (M2-T156): made once per photo, kept per bag out of the backup, and gone with the bag, a new

@@ -12,8 +12,7 @@
 # ADR 0056: the UI tests (CupmarkUITests) run on the Mac ONLY; CI no longer has a UI step.
 # So a branch that changes ios/Cupmark/ or ios/CupmarkUITests/ runs them here by default
 # (the lighter pull-request suite), and the ios group prints a loud WARNING line when it
-# does not run them. Six UI tests are known red on a clean main on the Mac (iOS 27.2,
-# issue 275); see .claude/skills/next-task/SKILL.md for their names.
+# does not run them.
 #
 # A green run here is NOT the merge gate. The Mac has the newest Xcode and iOS; the gate
 # is the `ci-ok` check of the pull request's head commit (Xcode 16.4, iOS 18.6 on the

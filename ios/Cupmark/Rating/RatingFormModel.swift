@@ -371,9 +371,10 @@ struct SliderMarkers: Equatable, Sendable {
     let own: Double?
     let community: CommunityValue?
 
-    /// A position on the track, 0 to 1, for a value on the scale.
+    /// A position on the track, 0 to 1, for a value on the shown scale (the averages' scale,
+    /// M2-T138; the slider's own while the app rates on it).
     static func fraction(of value: Double) -> Double {
-        let scale = RatingDraft.scale
+        let scale = RatingScale.shownScale
         let span = scale.maximum - scale.minimum
         guard span > 0 else {
             return 0

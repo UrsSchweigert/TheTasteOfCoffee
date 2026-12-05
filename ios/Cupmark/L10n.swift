@@ -109,10 +109,18 @@ enum L10n {
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     static var bagPhotoSaveFirst: LocalizedStringKey { "bag_photo.save_first" }
+    static var bagPhotoSavedAtOnce: LocalizedStringKey { "bag_photo.saved_at_once" }
+    // The bean rating control (M2-T139): an unset row.
+    static func beanRatingNotRated(bundle: Bundle = .main) -> String { String(localized: "bean_rating.not_rated", bundle: bundle) }
     // How to photograph a package, and the note after a photo no shelf label can be made from (M2-T166).
     // Strings, not keys: the camera and the VoiceOver announcement are UIKit.
     static var packagePhotoInstruction: String { String(localized: "package_photo.instruction") }
     static var packagePhotoNoLabel: String { String(localized: "package_photo.no_label") }
+    // The note names the rule the photo missed, where it is known (M2-T167).
+    static var packagePhotoNoLabelFront: String { String(localized: "package_photo.no_label.front") }
+    static var packagePhotoNoLabelAllInView: String { String(localized: "package_photo.no_label.all_in_view") }
+    static var packagePhotoNoLabelSpaceAround: String { String(localized: "package_photo.no_label.space_around") }
+    static var packagePhotoNoLabelReadable: String { String(localized: "package_photo.no_label.readable") }
     static var labelPhotoAttachedAccessibility: LocalizedStringKey { "label_photo.attached.accessibility" }
     static var labelPhotoFailedMessage: LocalizedStringKey { "label_photo.failed.message" }
     static var labelPhotoFailedTitle: LocalizedStringKey { "label_photo.failed.title" }
@@ -807,6 +815,27 @@ enum L10n {
     static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
     static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
     static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
+    // M2-T124: the welcome screen and the explainer video row of Settings.
+    static var welcomeTitle: LocalizedStringKey { "welcome.title" }
+    static var welcomeClose: LocalizedStringKey { "welcome.close" }
+    static var welcomeFirstMonthTitle: LocalizedStringKey { "welcome.first_month.title" }
+    static var welcomeFirstMonthBody: LocalizedStringKey { "welcome.first_month.body" }
+    static var welcomeTrialTitle: LocalizedStringKey { "welcome.trial.title" }
+    static var welcomeTrialBody: LocalizedStringKey { "welcome.trial.body" }
+    static var welcomeAfterTrialTitle: LocalizedStringKey { "welcome.after_trial.title" }
+    static var welcomeAfterTrialBody: LocalizedStringKey { "welcome.after_trial.body" }
+    static var welcomeSubscribedTitle: LocalizedStringKey { "welcome.subscribed.title" }
+    static var welcomeSubscribedBody: LocalizedStringKey { "welcome.subscribed.body" }
+    static var welcomeAfterwardsTitle: LocalizedStringKey { "welcome.afterwards.title" }
+    static var welcomeWaysTitle: LocalizedStringKey { "welcome.ways.title" }
+    static var welcomeFreeTitle: LocalizedStringKey { "welcome.free.title" }
+    static var welcomeFreeBody: LocalizedStringKey { "welcome.free.body" }
+    static var welcomeSubscriptionTitle: LocalizedStringKey { "welcome.subscription.title" }
+    static var welcomeSubscriptionBody: LocalizedStringKey { "welcome.subscription.body" }
+    static var welcomeDoNotShowAgain: LocalizedStringKey { "welcome.do_not_show_again" }
+    static var welcomeDoNotShowAgainHint: LocalizedStringKey { "welcome.do_not_show_again.hint" }
+    static var welcomeWatchVideo: LocalizedStringKey { "welcome.watch_video" }
+    static var welcomeWatchVideoHint: LocalizedStringKey { "welcome.watch_video.hint" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }
     static var settingsSubscriptionStateSubscribed: LocalizedStringKey { "settings.subscription.state.subscribed" }

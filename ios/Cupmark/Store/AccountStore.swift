@@ -58,6 +58,9 @@ final class AccountStore {
     /// unsaved changes. A failed write forgets them, since its changes come back
     /// (`Store/AccountStore+BagLabelPhotos.swift`).
     var bagLabelPhotosToRemove: Set<UUID> = []
+    /// How often each bag's own photo went with a saved change (its coffee changed, or it was removed), counted from
+    /// the store's opening; a photo written meanwhile is not kept (`BagLabelPhotoKeeper`, review of M2-T166).
+    var bagLabelPhotoRemovalCounts: [UUID: Int] = [:]
     /// The cache of the pictures made from the bags' photos (M2-T156, `BagLookStore`), nil for a store that has none.
     /// Without it every bag looks as without a photo.
     let bagLooks: BagLookStore?

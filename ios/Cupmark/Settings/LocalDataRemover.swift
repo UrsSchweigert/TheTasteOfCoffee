@@ -17,20 +17,26 @@ import Foundation
 ///   only.
 /// - The label photo folders and the brew photo folders (M2-T42, ADR 0033) of the other
 ///   accounts go with them (`LabelPhotoFolders`, `BrewPhotoFolders`).
+/// - The held placement events (M4-T28, `PlacementEventBatcher`) are forgotten too: they name no account, and "Remove
+///   local data" removes them (ADR 0043).
 /// - Nothing is sent to the server, and the server's data is not touched.
 struct LocalDataRemover: Sendable {
     let storesDirectory: URL
     let labelPhotos: LabelPhotoFolders
     let brewPhotos: BrewPhotoFolders
+    /// Forgets the held placement events; the app's defaults in the app, a recorder in tests.
+    let forgetPlacementEvents: @Sendable () -> Void
 
     init(
         storesDirectory: URL = StoreLocation.defaultDirectory,
         labelPhotos: LabelPhotoFolders = .standard,
-        brewPhotos: BrewPhotoFolders = .standard
+        brewPhotos: BrewPhotoFolders = .standard,
+        forgetPlacementEvents: @escaping @Sendable () -> Void = { PlacementEventBatcher.forget() }
     ) {
         self.storesDirectory = storesDirectory
         self.labelPhotos = labelPhotos
         self.brewPhotos = brewPhotos
+        self.forgetPlacementEvents = forgetPlacementEvents
     }
 
     /// The file stems (hex digits) of the other accounts' stores, sorted.
@@ -51,7 +57,8 @@ struct LocalDataRemover: Sendable {
     }
 
     /// Deletes the stores of the other accounts (with their `-wal` and `-shm` files), their
-    /// label photo folders and their brew photo folders, and returns how many stores went.
+    /// label photo folders and their brew photo folders, forgets the held placement events, and returns how many
+    /// stores went.
     /// Every file is tried; the first failure is thrown at the end.
     @discardableResult
     func removeOtherAccounts(keeping account: AccountID) throws -> Int {
@@ -70,6 +77,7 @@ struct LocalDataRemover: Sendable {
             }
         }
         labelPhotos.removeFolders(exceptOf: account)
+        forgetPlacementEvents()
         do {
             try brewPhotos.removeFolders(exceptOf: account)
         } catch {

@@ -617,7 +617,7 @@ struct RatingScoreRow: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: L10n.ratingMarkerOwnSpoken(
-                    AccessibilityValue.ofScale(mean, maximum: RatingDraft.scale.maximum, locale: locale)
+                    AccessibilityValue.ofScale(mean, maximum: RatingScale.shownScale.maximum, locale: locale)
                 )))
                 .accessibilityIdentifier(markerIdentifier)
             }

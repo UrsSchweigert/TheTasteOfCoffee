@@ -46,10 +46,17 @@ struct BagOwnPhotoRows: View {
         } else {
             VStack(alignment: .leading, spacing: 2) {
                 if model.hasNoLabel {
-                    NoShelfLabelHint(identifier: "bag-photo-no-label")
+                    NoShelfLabelHint(rule: model.noLabelRule, identifier: "bag-photo-no-label")
                 }
                 captureButton
                 PackagePhotoInstruction(identifier: "bag-photo-instruction")
+                // The photo is kept as soon as it is taken; "Save" is not needed for it (M2-T167).
+                Text(L10n.bagPhotoSavedAtOnce)
+                    .font(.footnote)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("bag-photo-saved-at-once")
                 if isCoffeeUnsaved {
                     Text(L10n.bagPhotoSaveFirst)
                         .font(.footnote)
@@ -217,13 +224,16 @@ struct PackagePhotoInstruction: View {
 }
 
 /// No shelf label can be made from the photo just taken (M2-T166). A note only: the photo stays, and the screen's
-/// "Retake Photo" beside it takes another one. VoiceOver is told when it appears.
+/// "Retake Photo" beside it takes another one. It names the rule the photo missed where the check knows it (M2-T167).
+/// VoiceOver is told once, by the model, when the answer arrives (`NoShelfLabelNote.announce`), not each time the row
+/// scrolls back into view.
 struct NoShelfLabelHint: View {
+    let rule: BagLabelCheck.Rule?
     let identifier: String
 
     var body: some View {
         Label {
-            Text(verbatim: L10n.packagePhotoNoLabel)
+            Text(verbatim: NoShelfLabelNote.text(rule))
                 .font(.footnote)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -234,9 +244,32 @@ struct NoShelfLabelHint: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
-        .onAppear {
-            AccessibilityNotification.Announcement(L10n.packagePhotoNoLabel).post()
+    }
+}
+
+/// The text of the note after a photo no shelf label can be made from (M2-T167): the rule it missed, or the general
+/// note where the reason is not known.
+enum NoShelfLabelNote {
+    static func text(_ rule: BagLabelCheck.Rule?) -> String {
+        guard let rule else {
+            return L10n.packagePhotoNoLabel
         }
+        switch rule {
+        case .front:
+            return L10n.packagePhotoNoLabelFront
+        case .allInView:
+            return L10n.packagePhotoNoLabelAllInView
+        case .spaceAround:
+            return L10n.packagePhotoNoLabelSpaceAround
+        case .readable:
+            return L10n.packagePhotoNoLabelReadable
+        }
+    }
+
+    /// Tells VoiceOver the note once.
+    @MainActor
+    static func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 

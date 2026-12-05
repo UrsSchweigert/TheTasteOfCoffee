@@ -16,6 +16,8 @@
 	<string>$(CUPMARK_PRIVACY_URL)</string>
 	<key>CupmarkTermsURL</key>
 	<string>$(CUPMARK_TERMS_URL)</string>
+	<key>CupmarkExplainerVideoURL</key>
+	<string>$(CUPMARK_EXPLAINER_VIDEO_URL)</string>
 	<key>CupmarkStage</key>
 	<string>$(CUPMARK_STAGE)</string>
 	<key>UIUserInterfaceStyle</key>

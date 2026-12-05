@@ -297,7 +297,7 @@ struct CoffeeAverageRowView: View {
 
     /// "7.5 of 10", then the community's value when there is one.
     private var spokenValue: String {
-        let own = RatingFormat.spokenScore(row.mean, locale: locale)
+        let own = RatingFormat.spokenShownScore(row.mean, locale: locale)
         guard let community = row.community else {
             return own
         }

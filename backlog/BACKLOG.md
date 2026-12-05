@@ -2274,7 +2274,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): points of issue #286: (1) the second info icon of a reference recipe is now "More about Estimated Numbers" / "Mehr zu geschätzten Zahlen"; (2) the Reduce Motion "cross-fade" wording no longer applies (M2-T131: the page changes at once, as the README says); (3) the closed `form-picks` group no longer applies (M2-T117 removed the group); (4) noted: header length is checked only at the default text size (26 characters, `LocalizationTests`), and at the accessibility sizes headers may stack on two lines (M2-T86); (5) UI test of the full swap added; (6) positive roast-scale check added on `BeanDetailView`, with a Debug-only UI-test screen `bean-detail`; (7) `forgetCachedEntitlement()` is its own named call; (8) comment on what `checkExplanations` skips; (9) stale comment fixed; (10) addendum to ADR 0039; (11) the account deletion text is for the owner's information only, nothing to do; (12) issue #276 is still open: close it, and #286, with the merge.
 
 ### M2-T164 iOS: the StoreKit renewal and refund test that sometimes fails
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the cause of the StoreKit test was not found, the note says what was ruled out, #281 stays open; #275 closed)
 - owner: ios-engineer
 - depends: none
 - implements: issue #281; replaces "the six red UI tests" (issue #275), which passed in the full run of 2026-12-04 on the Mac (127 UI tests, 0 failures), so nothing was left to fix there.
@@ -2284,6 +2284,11 @@ Planning notes (planned 2026-11-25):
   - Mac: the local check and the `ios` job.
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause NOT found, task not done. The failures on record (runner iOS 18.6 once, Mac three times or more) are all the first wait after `forceRenewalOfSubscription`: no renewal reached the store within 60 s. Did not reproduce on iOS 27.2: 8 repetitions in one process, one full unit run after a fresh install and the prime (1613 tests, 0 failures), 40 repetitions each in a new process. In every good run the renewal had reached the API when the call returned. So not ruled out: whether StoreKitTest made the transaction at all in a failing run, or made it and `Transaction.updates` did not deliver it. The test now says which on a timeout (session transactions, posts, owed ids, in the failure message only; nothing skipped, no longer allowance). Next: read that message at the next failure; keep issue #281 open. Not done here: removing the known-red list from `.claude/skills/next-task/SKILL.md` (and the same sentence in the header of `scripts/local-check.sh`) and closing #275: the lead does it.
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): the known-red list is removed from the next-task skill (it now says no UI test is known red) and the sentence from the header of `scripts/local-check.sh` (its tests pass); #275 is not closed here (the lead's). The cause of the slow renewal is still NOT found; no skip, no longer allowance, the test is unchanged and stays Mac-only. Ruled out, with evidence:
+  - StoreKitTest not making the renewal: a failure with the diagnosis of M2-T159 is on record (a Mac run of 2026-12-05, `session ["0:1", "1:1"], posted 1, recorded 1, owed []`): the session had made the purchase and the renewal, both purchased, and the store had neither posted nor kept an owed id for the renewal. So the transaction existed and `Transaction.updates` did not hand it to the test's listener within 60 s.
+  - Another listener taking the update: the unit-test host makes no StoreKit listener (`CupmarkApp.isUnitTestHost`), and a throwaway probe (12 rounds, run twice, not committed) showed that `Transaction.updates` hands a forced renewal to every live listener (two at once, each got it, every round, within seconds) and nothing to a cancelled one, so the listeners that earlier tests of the class leave behind cannot take it.
+  - Not reproduced on iOS 27.2 here (the probe's 24 renewals all arrived; the earlier 40 and more runs of M2-T159 passed).
+  - Left: a late or lost delivery of `Transaction.updates` inside StoreKitTest itself, seen on the runner's iOS 18.6 once and on the Mac a few times. The app does not depend on it: a renewal missed by the listener is sent by the next launch's pass (`currentEntitlements`). Next: if it fails again, the message already says whether the session made the transaction; keep #281 open.
 
 ### M2-T166 iOS: take or replace a bag's photo after the bag is saved
 - status: done (2026-12-05: reviewer approved; the full local check with all UI tests passed; the owner's check on the phone is open, issue #310. Not shown by any test: a real capture)
@@ -2302,7 +2307,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-05, review of M2-T166, minor, not done): a coffee change saved or pulled while a retaken photo is still being written can leave the old package photo on the bag (short window; `BagLabelPhotoKeeper.keep` does not compare the coffee); VoiceOver repeats the "no shelf label" note when its row scrolls back into view; the extra label photos on the saved-bean screen open the camera without the instruction.
 
 ### M2-T167 iOS: the name on a bag's photo label strip gets the full width
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the owner's phone check is open, #310)
 - owner: ios-engineer
 - depends: M2-T156
 - implements: owner, 2026-12-05: on the phone the name was cut to "Kaffee Crema G..." beside the score.
@@ -2314,6 +2319,7 @@ Planning notes (planned 2026-11-25):
     - The camera instruction of a package photo (and the same line on the bag screen and the describe screen) names the rules for a shelf label: front of the package, all of it in view, some space around it, words sharp and readable. It covers no camera control, in German and English.
     - The note after a photo that gives no label says which rule failed, from the existing rejection reasons; where no reason is known the general text stays. The photo is kept as before.
     - Under the photo button of the bag screen a line says that the photo is saved at once (the owner expected the greyed "Save" to save it).
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): built. The name on a photo label has the strip's full width (two lines, centred); the score moved to a small cream plate in the photo's top-right corner, so it never takes the name's room. VoiceOver reads as before. The camera instruction (describe screen, bag screen and the extra label photo of the upload section, which lacked it) now names the four rules: front of the package, all of it in view, some space around it, words sharp and readable. The "no label" note says which rule failed where the check knows (no text: front; cut off: all in view; too small or too large in the frame: readable or space around); otherwise the general text stays; the photo is kept as before. A line under the bag screen's photo button says the photo is saved at once. Review findings of M2-T166: a coffee change while a photo was being written no longer keeps the photo on the new coffee (a per-bag removal mark is taken before the write and checked after it; ids are not compared, since sync merges beans); VoiceOver announces the note once when the check answers, not again on every appearance; the extra label-photo camera has the instruction. Decisions in ADR 0066, addendum M2-T167. Run on the Mac (iPhone 18 Pro, iOS 27.2): BagOwnPhotoTests, LabelPhotoDraftTests, BagLookPictureTests pass; UI tests BagOwnPhoto (5), BagLook (2) pass, and the German large-text BagOwnPhoto test on the small phone. Not shown by any test: a real capture (the simulator has no camera). Owner, on the phone: the strip and score plate on the shelf, the instruction's place on the camera, the rule notes with real photos.
 
 ### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
 - status: done (2026-12-05: merged in #353; the cause was `new App()` without `outdir`; a test run now uses one temporary folder and removes it; reviewer approved)
@@ -2449,7 +2455,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, lead): the owner chose the app icon for the top row (not the amber bean): `IconAppBean` is a 256 pt copy of the app icon. The `ios` job runs unit tests only (ADR 0056), so the swipe and the menu are not tested on iOS 18.6 or 26: the owner's phone is the test, and records its iOS version.
 
 ### M2-T124 iOS: a welcome screen that explains the first month and what comes after, with a link to the explainer video
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; the video address is still to come, the owner's look is open, #310)
 - owner: ios-engineer
 - depends: M2-T122
 - implements: owner request, 2026-12-03.
@@ -2461,6 +2467,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Tests: unit tests for when it shows (first time, unticked, ticked, another account, trial running and over, subscribed); UI tests for the screen, the tick and the Settings row; small-phone run; strings en and de.
   - Release gate: the subscription offer is not shipped before M4-T24 to T26 (#276); this screen follows the same gate for its subscription wording.
   - Mac: the local check and the `ios` job.
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): built (`ios/Cupmark/Welcome/`). A sheet over the title screen, once per app start or sign-in (a new title screen each time), after onboarding, until "Do not show again" is set; never over a brew, the scanner, a pushed screen or another sheet, and the pending-bean confirmation waits until it is closed. The app has no deep links, so none can be covered. Kept per account on the device as the account id's hash (one defaults key), kept at sign-out, forgotten when the account is deleted. Text: the first month (everything included) and the two ways (free: logging, rating, photos, own statistics, export; subscription, monthly or yearly: community averages, rankings, private notes), in the paywall's words, with its coverage sentence, no price; "View plans" opens the paywall. Before the server's first answer the month is described, not said to run; after it, or subscribed, it is never said to run, and a subscribed person sees no "View plans". "Watch how it works" (welcome and a Settings row) opens the video in the browser; its address is the new build setting `CUPMARK_EXPLAINER_VIDEO_URL` (Info.plist `CupmarkExplainerVideoURL`), empty in Dev and Prod, so both are hidden (decided: hidden, not a placeholder page; a script test keeps it empty until the owner gives the address). The release gate of #276 is a release step for the whole subscription offer; this screen adds no switch of its own. Tests: `WelcomeTests` (13: first time, unticked, ticked, another account, switched off, account deletion, trial running and over, subscribed, not known yet, strings en and de without a price, the hidden video); UI tests `WelcomeUITests` (6: trial screen with View plans and the video, the tick kept across a relaunch, after the trial and subscribed, none without the launch argument, the Settings row with and without a video, German XXXL), on the large and the small phone. Decisions in ADR 0039, addendum M2-T124; docs/04 F4. Owner: the wording on the phone; the video address when it exists.
 
 ### M2-T125 iOS: describe screen fine tuning (smaller photo card, reference without a heading, no icon on the Origin row)
 - status: done (2026-12-04: merged, tests green, confirmed by the owner's phone checks, #225 or #310)
@@ -2643,7 +2650,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Must be done before M2-T140 is merged. Prod is not touched.
 
 ### M2-T137 iOS: ratings keep their own scale in the store and the outbox
-- status: in-progress (2026-12-05: built on `task/m2-t137-rating-scale-store`; waits for review and the `ios` job)
+- status: done (2026-12-05: merged in #359 after the reviewer's approval, the full local check with all UI tests, and `ci-ok`)
 - owner: ios-engineer
 - depends: M2-T132
 - implements: M2-T126; ADR 0057 (old ratings not rewritten, converted on reading); docs/04 F3 and Non-functional (offline); ADR 0025.
@@ -2665,7 +2672,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - For M2-T140: the frozen schemas' `vocabularyVersion` default is `Vocabulary.version`, so it changes from 5 to 6 with the switch; earlier vocabulary bumps did the same without trouble, but the switch should open a store written by this build in its tests.
 
 ### M2-T138 iOS: every shown number is converted to the app's rating scale
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green)
 - owner: ios-engineer
 - depends: M2-T137
 - implements: M2-T126; ADR 0057; docs/04 F3 (Personal statistics, My brews of this coffee, Averages in context); ADR 0050 (taste reference).
@@ -2675,10 +2682,11 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Bars have the target scale's maximum, and VoiceOver says "of 5" there (one decimal, device locale). Bars and numbers stay as they are; no new bean pictures in averages.
   - The published cupping numbers (the taste reference card and the bands on the average bars) are converted from the reference file's `vocabulary_version` by the same function (a median of 7.6 shows 3.8); `contracts/reference/` is not edited; the texts still call them cupping reference, never community; sweetness still has none.
   - Community values are never converted by the app (the server sends them on its scale).
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): built. Nothing visible changes while the app bundles v5. Every shown or averaged stored score is read through `StoredBrew.shownRating` (the T137 conversion, per brew, to `RatingScale.shownVersion`, a task-local that is the bundled version in the app and is set to 6 in tests); a brew of a newer version than the target counts in no number. Bars divide by the shown scale's maximum and VoiceOver says "of" that maximum (`RatingFormat.shownScore`, `spokenShownScore`). The taste reference's numbers are converted from the reference file's `vocabulary_version` by the same function; `contracts/reference/` is not edited. Community values are not converted. A script test fails on a direct read of a stored score outside the conversion and the editing code. `ShownScaleTests` (12) cover mixed v5 and v6 brews with 6 injected: statistics (taste profile, per method, best method and bean, thresholds and ties), My brews of this coffee and its method breakdown, the rating screen's average, Overall at the top of the coffee, the brew list, the title screen and shelf score, the bag screen, the bag choice and the photo viewer, and the reference (7.6 shows 3.8). Decisions in ADR 0057, addendum M2-T138 and M2-T139. Run on the Mac (Xcode 27.2, iPhone 18 Pro, iOS 27.2) on the batch's last commit: unit tests 1751 run, 5 skipped, 0 failures; script tests (`ios-scripts`) 148 of 148.
   - Unit tests pass. Mac: the local check and the `ios` job.
 
 ### M2-T139 iOS: the bean rating control
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; not used by a screen until M2-T140; VoiceOver double tap on the row to be checked on a device then)
 - owner: ios-engineer
 - depends: M2-T132
 - implements: M2-T126; ADR 0057; the proposal, "Proposed input" and "Indicators"; docs/04 Input model and Accessibility.
@@ -2690,6 +2698,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - VoiceOver: one adjustable element per row, labelled by the criterion, value "3.5 of 5" or "not rated", swipe up and down by one half step, first swipe on an unset row gives a value as the slider does today.
   - Optional inputs for the own average (thin marker) and the community mean (ring) are drawn at their exact position and never change the value; with Reduce Motion nothing animates. Colour is not the only difference between the two (colour check passes).
   - No text input; strings en and de. Mac: the local check and the `ios` job.
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): built, used by no screen yet (`Rating/BeanRatingControl.swift`; a UI-test screen `bean-rating` shows it). The scale comes from `Vocabulary.scoreScales` (v6), never typed. Taps follow the rule above; a drag across the row sets the value in half steps. A vertical drag scrolls the screen: from iOS 18 a SwiftUI drag inside a scroll view kept it from scrolling (the UI test found it), so there the row uses a UIKit pan that begins only when the finger moves more sideways than vertically; iOS 17 keeps the SwiftUI drag. Each bean is a 44 by 44 point target and the row keeps its width at every text size. VoiceOver: one adjustable element, labelled by the criterion, valued "3.5 of 5" or "Not rated"; swipe up and down move half a step, and the first swipe on an unset row starts from the middle as the slider does. Own average is a thin upright bar, the community mean a ring (shape and colour differ); nothing animates with Reduce Motion. Tests: `BeanRatingControlTests` (7: tap rule for every bean, bounds, drag, VoiceOver steps, fill and markers, texts en and de); UI tests `BeanRatingUITests` (3: taps, drag and vertical scroll, 44-point targets and German XXXL, also on the small phone) and an accessibility audit entry. XCUITest cannot drive VoiceOver's adjustable swipes on iOS, so those are unit tests only. Owner, later on the phone (with M2-T140): how the taps and the drag feel.
 
 ### M2-T140 iOS: switch to vocabulary v6 and rate with beans
 - status: todo
@@ -2697,6 +2706,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - depends: M2-T136, M2-T137, M2-T138, M2-T139
 - implements: M2-T126; ADR 0057; docs/04 Input model, F3 and F4.
 - note: stands alone. Decided here: when an older rating is opened or copied ("use last rating"), each converted value is rounded to the half step, halves up (3.75 gives 4, 3.25 gives 3.5); it is stored only if the person changes and saves.
+- note (review of the M2-T167 batch, 2026-12-05): "Start from the last rating" (`RatingFormModel.latestEarlierRating` and `offeredRating`, `ios/Cupmark/Rating/RatingFormModel.swift` about lines 149, 168 and 176) copies the stored rating of another brew into the draft as it is, on that brew's scale. At the switch to v6 it must be converted (and rounded as decided above) to the draft's scale before it is offered; a test with a v5 rating offered to a v6 draft.
 - acceptance:
   - The pin of T132 is removed; the app bundles v6; both generators' `--check` pass; new brews, ratings, shelf entries and recipes say `vocabulary_version` 6.
   - The rating screen uses the bean control for all eight criteria, with the same rules as today: save only when all eight are set; intensities, notes and buy again unchanged; the header score shows on the 1 to 5 scale.
@@ -3398,7 +3408,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the `ios` job.
 
 ### M4-T28 iOS: placement event batching
-- status: todo
+- status: done (2026-12-05: reviewer approved; full local run with all UI tests: unit tests passed, 147 of 148 UI tests passed, the one failure passed on rerun (#360); merged once ci-ok is green; sends nothing until the consent text of M4-T29)
 - owner: ios-engineer
 - depends: M4-T16
 - implements: ADR 0043 (placement counters)
@@ -3408,6 +3418,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Consent: the batcher sends nothing until the consent text of T29 has been accepted (a state of the onboarding consent, tested).
   - No placement surface is built here (see "Proposed additions"); the batcher is tested with a fake client and a fake clock.
   - Mac: the `ios` job.
+- note (2026-12-05, ios-engineer, branch `task/m2-t167-bag-photo-followups`): built (`ios/Cupmark/Placement/PlacementEventBatcher.swift`), not wired into the app (no placement surface yet). Events are a placement id (the contract's pattern) and a vocabulary event id; the UTC day of each stays on the device and is never sent. One per placement, event and day; one batch of at most 20, oldest first, at most one try per UTC day on the next foreground (`sendIfDue`); a failed batch is kept for the next day; older than 7 days dropped; at most 140 held. Consent: decided that nothing is recorded either, not only nothing sent, before the M4-T29 line is accepted, and a declined or withdrawn consent drops what is held; until M4-T29 stores the choice the app's answer is "not asked" (`PlacementCountingConsent.app`), so this build never records or sends. One defaults key (`placementEventsHeld`), forgotten by "Remove local data" and account deletion. An event sent and accepted today is remembered until the UTC day changes, so recording it again that day does not count it twice (review). Tests: `PlacementEventBatcherTests` (12, fake client and clock). Decisions in ADR 0043, addendum M4-T28; docs/04 F4. M4-T29 wires the consent; the first placement surface wires `record` and the foreground send.
 
 ### M4-T29 Texts: privacy policy, consent, companion page, terms and the privacy manifest
 - status: todo

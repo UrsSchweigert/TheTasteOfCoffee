@@ -11,7 +11,10 @@ import Foundation
 ///   ADR 0033), which only the device ever had;
 /// - the cached catalogue images and any export file, which are not the account's alone but
 ///   were loaded with its token;
-/// - the cached entitlement (`ServerEntitlementProvider`, M4-T18), the account's paid state.
+/// - the cached entitlement (`ServerEntitlementProvider`, M4-T18), the account's paid state;
+/// - the account's "Do not show again" of the welcome (`WelcomeSetting`, M2-T124);
+/// - the held placement events (`PlacementEventBatcher`, M4-T28), which name no account but were to be sent with its
+///   token.
 ///
 /// The private notes (M4-T19, ADR 0044) are in the store, so they go with its files.
 ///
@@ -25,6 +28,10 @@ struct AccountLocalData: Sendable {
     let exports: ExportFileStore
     /// Forgets the cached entitlement; the app's defaults in the app, a recorder in tests.
     let forgetEntitlement: @Sendable () -> Void
+    /// Where the welcome's "Do not show again" is kept (M2-T124).
+    let welcome: WelcomeSetting
+    /// Forgets the held placement events (M4-T28); the app's defaults in the app, a recorder in tests.
+    let forgetPlacementEvents: @Sendable () -> Void
 
     init(
         storesDirectory: URL = StoreLocation.defaultDirectory,
@@ -32,7 +39,9 @@ struct AccountLocalData: Sendable {
         brewPhotos: BrewPhotoFolders = .standard,
         catalogueImages: URL? = CatalogueImageCache.standardDirectory,
         exports: ExportFileStore = ExportFileStore(),
-        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() }
+        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
+        welcome: WelcomeSetting = .standard,
+        forgetPlacementEvents: @escaping @Sendable () -> Void = { PlacementEventBatcher.forget() }
     ) {
         self.storesDirectory = storesDirectory
         self.labelPhotos = labelPhotos
@@ -40,6 +49,8 @@ struct AccountLocalData: Sendable {
         self.catalogueImages = catalogueImages
         self.exports = exports
         self.forgetEntitlement = forgetEntitlement
+        self.welcome = welcome
+        self.forgetPlacementEvents = forgetPlacementEvents
     }
 
     /// The suffixes of a store's files after `<stem>.store`.
@@ -53,11 +64,13 @@ struct AccountLocalData: Sendable {
         }
     }
 
-    /// Deletes the store files, the label photo folder and the brew photo folder of `account`.
+    /// Deletes the store files, the label photo folder and the brew photo folder of `account`, and forgets its welcome
+    /// choice.
     /// Every file is tried; the first failure is thrown at the end. Nothing else is touched:
     /// other accounts' stores and folders stay.
     func remove(_ account: AccountID) throws {
         var firstError: (any Error)?
+        welcome.setHidden(false, for: account)
         for url in try storeFiles(of: account) {
             do {
                 try AccountLocalData.removeIfPresent(url)
@@ -81,7 +94,7 @@ struct AccountLocalData: Sendable {
     }
 
     /// Deletes the cached catalogue images and every export file, and forgets the cached
-    /// entitlement. Failures are ignored: the files are caches the system may also purge, and
+    /// entitlement and the held placement events. Failures are ignored: the files are caches the system may also purge, and
     /// none of it holds the account's own data.
     func removeCaches() {
         if let catalogueImages {
@@ -89,6 +102,7 @@ struct AccountLocalData: Sendable {
         }
         exports.removeAll()
         forgetEntitlement()
+        forgetPlacementEvents()
     }
 
     /// Removes `url`; a file or folder that is not there is not an error.

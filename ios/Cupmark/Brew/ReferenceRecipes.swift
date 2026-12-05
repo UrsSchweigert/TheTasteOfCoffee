@@ -50,6 +50,19 @@ struct ReferenceSpread: Equatable, Sendable {
     let p90: Double
 }
 
+extension ReferenceSpread {
+    /// The spread of cupping scores made on the scale of vocabulary `from`, on the scale of `to`, each number by
+    /// `RatingScale.convert` (M2-T138). Nil when a number cannot be converted.
+    func converted(from: Int, to: Int) -> ReferenceSpread? {
+        guard let low = RatingScale.convert(p10, from: from, to: to),
+              let middle = RatingScale.convert(median, from: from, to: to),
+              let high = RatingScale.convert(p90, from: from, to: to) else {
+            return nil
+        }
+        return ReferenceSpread(p10: low, median: middle, p90: high)
+    }
+}
+
 /// What is typical for a method among its reference recipes (`typical_ranges`): read-only
 /// numbers for the paid Explore screens (M4). They describe published recipes, not what people
 /// rate highly, are computed from published values only, and are always shown with the label

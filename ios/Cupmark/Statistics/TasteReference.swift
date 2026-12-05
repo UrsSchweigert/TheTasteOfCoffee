@@ -129,6 +129,8 @@ struct TasteReferenceMatch: Equatable, Sendable {
     /// True when the bag has no species and the arabica reference is shown instead (most coffee is arabica,
     /// M2-T97). The card says so in words; it goes away once a species is set.
     let assumedArabica: Bool
+    /// The `vocabulary_version` of the reference file: the scale its numbers are on (M2-T138).
+    var referenceVersion: Int = Vocabulary.version
 
     /// The scale bar is drawn only when the bag's roast level is known and on the scale.
     var showsRoastScale: Bool {
@@ -145,9 +147,11 @@ struct TasteReferenceMatch: Equatable, Sendable {
         }
     }
 
-    /// The reference range of one criterion, nil for sweetness and any criterion without one.
+    /// The reference range of one criterion, nil for sweetness and any criterion without one. Converted from the
+    /// file's `vocabulary_version` to the shown scale by the one conversion (`RatingScale.convert`, M2-T138): a median
+    /// of 7.6 shows 3.8 on a scale of 1 to 5. The file is not changed; the numbers stay cupping scores.
     func range(for criterion: Vocabulary.Criterion) -> ReferenceSpread? {
-        group.ranges[criterion]
+        group.ranges[criterion].flatMap { spread in spread.converted(from: referenceVersion, to: RatingScale.shownVersion) }
     }
 
     /// Robusta has one species-level group (28 coffees): it is named the standard robusta
@@ -181,6 +185,8 @@ struct TasteReferenceSet: Equatable, Sendable {
     let roastScale: [TasteRoastScaleLevel]
     /// How many entries of the file were left out because an id or a number was not usable.
     let skippedEntries: Int
+    /// The file's `vocabulary_version`: the scale of its numbers (M2-T138).
+    var vocabularyVersion: Int = Vocabulary.version
 
     static let empty = TasteReferenceSet(groups: [], byRoast: [:], speciesOverrides: [:], roastScale: [], skippedEntries: 0)
 
@@ -212,7 +218,8 @@ struct TasteReferenceSet: Equatable, Sendable {
             roastLevel: query.roastLevel,
             roastScale: roastScale,
             tendencies: tendencies,
-            assumedArabica: assumed
+            assumedArabica: assumed,
+            referenceVersion: vocabularyVersion
         )
     }
 
@@ -332,7 +339,10 @@ struct TasteReferenceSet: Equatable, Sendable {
                 skipped += 1
             }
         }
-        return TasteReferenceSet(groups: groups, byRoast: byRoast, speciesOverrides: overrides, roastScale: scale, skippedEntries: skipped)
+        return TasteReferenceSet(
+            groups: groups, byRoast: byRoast, speciesOverrides: overrides, roastScale: scale, skippedEntries: skipped,
+            vocabularyVersion: file.vocabularyVersion
+        )
     }
 
     /// The tendencies of one roast or species: an entry flagged `roast_independent` is not a

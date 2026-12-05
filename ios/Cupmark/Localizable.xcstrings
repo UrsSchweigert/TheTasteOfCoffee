@@ -937,6 +937,24 @@
         }
       }
     },
+    "bag_photo.saved_at_once" : {
+      "comment" : "Bag screen, under the photo button: a photo taken or removed there is kept at once, without Save (M2-T167).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto, das du hier aufnimmst oder entfernst, wird sofort gespeichert. Du musst nicht auf „Speichern“ tippen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A photo you take or remove here is saved at once. You do not need to tap Save."
+          }
+        }
+      }
+    },
     "bean.attribute.origin" : {
       "comment" : "Label of the bean's origin.",
       "extractionState" : "manual",
@@ -1491,6 +1509,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Describe the Coffee"
+          }
+        }
+      }
+    },
+    "bean_rating.not_rated" : {
+      "comment" : "The bean rating control (M2-T139) for a criterion without a score; shown and read by VoiceOver as its value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not rated"
           }
         }
       }
@@ -5366,19 +5402,19 @@
       }
     },
     "package_photo.instruction" : {
-      "comment" : "How to photograph a package, under the camera button and on the camera (M2-T166).",
+      "comment" : "How to photograph a package, under the camera button and on the camera (M2-T166); names the four rules of a shelf label (M2-T167).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nimm die ganze Packung auf, mit etwas Platz drum herum."
+            "value" : "Fotografiere die Vorderseite der Packung: ganz im Bild, mit etwas Platz drum herum, die Schrift scharf und lesbar."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get the whole package in, with some space around it."
+            "value" : "Photograph the front of the package: all of it in view, with some space around it, and the words sharp and readable."
           }
         }
       }
@@ -5397,6 +5433,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No label for your shelf can be made from this photo. Keep it, or retake it."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.all_in_view" : {
+      "comment" : "After a photo no shelf label can be made from because part of the package is cut off (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Ein Teil der Packung ist abgeschnitten. Behalte das Foto oder nimm es neu auf, mit der ganzen Packung im Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: part of the package is cut off. Keep the photo, or retake it with all of the package in view."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.front" : {
+      "comment" : "After a photo no shelf label can be made from because it shows no words: not the front (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Dieses Foto zeigt nicht die Vorderseite der Packung. Behalte es oder nimm die Vorderseite neu auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: this photo does not show the front of the package. Keep it, or retake it with the front."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.readable" : {
+      "comment" : "After a photo no shelf label can be made from because the package is too small to read (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Die Packung ist zu klein, um ihre Schrift zu lesen. Behalte das Foto oder nimm es näher auf, mit scharfer, lesbarer Schrift."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: the package is too small to read its words. Keep the photo, or retake it closer, with the words sharp and readable."
+          }
+        }
+      }
+    },
+    "package_photo.no_label.space_around" : {
+      "comment" : "After a photo no shelf label can be made from because the package fills it (M2-T167). The photo is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Etikett für dein Regal: Die Packung füllt das ganze Foto. Behalte es oder nimm es neu auf, mit etwas Platz um die Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No label for your shelf: the package fills the photo. Keep it, or retake it with some space around the package."
           }
         }
       }
@@ -13713,6 +13821,366 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choose a Coffee"
+          }
+        }
+      }
+    },
+    "welcome.title" : {
+      "comment" : "Welcome screen (M2-T124). Navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei Cupmark"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to Cupmark"
+          }
+        }
+      }
+    },
+    "welcome.close" : {
+      "comment" : "Welcome screen (M2-T124). Closes the welcome.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "welcome.first_month.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading while it is not known yet whether the first month runs: describes it, does not say it runs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der erste Monat: alles inklusive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first month: everything included"
+          }
+        }
+      }
+    },
+    "welcome.first_month.body" : {
+      "comment" : "Welcome screen (M2-T124). The first month described (ADR 0039: 30 days from when the profile was created). Same promises as the paywall; no price.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im ersten Monat nach dem Anlegen deines Profils ist alles inklusive: die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen, dazu alles, was kostenlos bleibt. Es wird nichts abgebucht, solange du kein Abo abschließt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the first month after you create your profile, everything is included: the community averages for coffees, the rankings and private notes, as well as everything that stays free. Nothing is charged unless you subscribe."
+          }
+        }
+      }
+    },
+    "welcome.trial.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading while the first month (the trial) runs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erster Monat: alles inklusive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first month: everything included"
+          }
+        }
+      }
+    },
+    "welcome.trial.body" : {
+      "comment" : "Welcome screen (M2-T124). While the first month runs. Same promises as the paywall; no price.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erster Monat läuft. Bis er endet, ist alles inklusive: die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen, dazu alles, was kostenlos bleibt. Es wird nichts abgebucht, solange du kein Abo abschließt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first month is running. Until it ends, everything is included: the community averages for coffees, the rankings and private notes, as well as everything that stays free. Nothing is charged unless you subscribe."
+          }
+        }
+      }
+    },
+    "welcome.after_trial.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading for a person whose first month is over or not running.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erster Monat läuft nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first month is not running"
+          }
+        }
+      }
+    },
+    "welcome.after_trial.body" : {
+      "comment" : "Welcome screen (M2-T124). For a person whose first month is over or not running: never says it runs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein eigenes Erfassen bleibt kostenlos. Community-Daten und private Notizen brauchen ein Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own logging stays free. Community data and private notes need a subscription."
+          }
+        }
+      }
+    },
+    "welcome.subscribed.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading for a subscribed person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast ein Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have a subscription"
+          }
+        }
+      }
+    },
+    "welcome.subscribed.body" : {
+      "comment" : "Welcome screen (M2-T124). For a subscribed person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dir stehen die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen offen, dazu alles, was kostenlos bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The community averages for coffees, the rankings and private notes are open to you, as well as everything that stays free."
+          }
+        }
+      }
+    },
+    "welcome.afterwards.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading of the two ways to go on, while the first month runs or is not known yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem ersten Monat zwei Wege"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After the first month, two ways to go on"
+          }
+        }
+      }
+    },
+    "welcome.ways.title" : {
+      "comment" : "Welcome screen (M2-T124). Heading of the two ways to use the app, after the first month or when subscribed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Wege, Cupmark zu nutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two ways to use Cupmark"
+          }
+        }
+      }
+    },
+    "welcome.free.title" : {
+      "comment" : "Welcome screen (M2-T124). The free way.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostenlos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        }
+      }
+    },
+    "welcome.free.body" : {
+      "comment" : "Welcome screen (M2-T124). What the free way includes; the same list as the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging, rating, photos, your own statistics and the export."
+          }
+        }
+      }
+    },
+    "welcome.subscription.title" : {
+      "comment" : "Welcome screen (M2-T124). The paid way. No price: prices come from StoreKit on the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo, monatlich oder jährlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription, monthly or yearly"
+          }
+        }
+      }
+    },
+    "welcome.subscription.body" : {
+      "comment" : "Welcome screen (M2-T124). What the subscription adds; the same list as the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles, was kostenlos ist, dazu die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything that is free, plus the community averages for coffees, the rankings and private notes."
+          }
+        }
+      }
+    },
+    "welcome.do_not_show_again" : {
+      "comment" : "Welcome screen (M2-T124). Switch: the welcome no longer appears at app start for this account on this iPhone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not show again"
+          }
+        }
+      }
+    },
+    "welcome.do_not_show_again.hint" : {
+      "comment" : "Welcome screen (M2-T124). VoiceOver hint of that switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn eingeschaltet, erscheint dieser Bildschirm für dieses Konto auf diesem iPhone nicht mehr beim Start."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When on, this screen no longer appears at app start for this account on this iPhone."
+          }
+        }
+      }
+    },
+    "welcome.watch_video" : {
+      "comment" : "Link to the explainer video, on the welcome screen and as a row in Settings (M2-T124).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen, wie es funktioniert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch how it works"
+          }
+        }
+      }
+    },
+    "welcome.watch_video.hint" : {
+      "comment" : "VoiceOver hint of that link (M2-T124).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Video im Browser."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the video in the browser."
           }
         }
       }

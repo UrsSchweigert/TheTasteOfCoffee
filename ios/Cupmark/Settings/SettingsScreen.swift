@@ -28,6 +28,8 @@ struct SettingsScreen: View {
     @Environment(AuthModel.self) private var auth: AuthModel?
     /// The StoreKit purchase layer (M4-T21); nil in a build without a stage configuration.
     @Environment(\.subscriptionStore) private var subscriptions
+    /// The explainer video (M2-T124); nil until the owner has published it.
+    @Environment(\.explainerVideoURL) private var explainerVideoURL
 
     /// `account` is the signed-in account; without it the export and local data sections are
     /// left out and the consent still works. `backup` and `folders` are the device's brew photo
@@ -60,6 +62,7 @@ struct SettingsScreen: View {
             notesSection
             feedbackSection
             exportSection
+            explainerVideoSection
             sourcesSection
             localDataSection
             accountSection
@@ -286,6 +289,18 @@ struct SettingsScreen: View {
             .accessibilityIdentifier("settings-export")
         }
         .cardRow()
+    }
+
+    /// "Watch how it works" (M2-T124): the explainer video in the browser, the same link as on the welcome. Only while
+    /// there is a video (`ExplainerVideoLink`).
+    @ViewBuilder
+    private var explainerVideoSection: some View {
+        if let explainerVideoURL {
+            Section {
+                ExplainerVideoButton(url: explainerVideoURL, identifier: "settings-explainer-video")
+            }
+            .cardRow()
+        }
     }
 
     /// Where the catalogue's data and pictures come from (M2-T146): one row that pushes the Sources page.

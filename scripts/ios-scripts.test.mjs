@@ -1006,6 +1006,8 @@ const STAGE_SETTINGS = {
 const LEGAL_SETTINGS = {
   CupmarkTermsURL: 'CUPMARK_TERMS_URL',
   CupmarkPrivacyURL: 'CUPMARK_PRIVACY_URL',
+  // M2-T124: the explainer video, empty until the owner has published it.
+  CupmarkExplainerVideoURL: 'CUPMARK_EXPLAINER_VIDEO_URL',
 };
 
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
@@ -1018,6 +1020,8 @@ test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, wit
     }
     assert.equal(settings.CUPMARK_TERMS_URL, 'https://www.derschweigert.de/cupmark', `${file}: terms address`);
     assert.equal(settings.CUPMARK_PRIVACY_URL, 'https://www.derschweigert.de/cupmark', `${file}: privacy address`);
+    // M2-T124: no video yet, so no link to a page that does not exist; set it when the owner has published one.
+    assert.equal(settings.CUPMARK_EXPLAINER_VIDEO_URL, '', `${file}: explainer video address`);
     assert.equal(settings.CUPMARK_STAGE, stage);
     assert.equal(settings.CUPMARK_HOSTED_DOMAIN, `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`);
     assert.equal(settings.CUPMARK_REDIRECT_URL, 'cupmark://auth');
@@ -1727,7 +1731,7 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   assert.doesNotMatch(averages, /(>=|<=)\s*\d|fractionLength\(/, "no threshold or decimal count of its own in the averages");
   const section = masked('ios/Cupmark/Statistics/CoffeeAveragesSection.swift');
   assert.match(section, /StatisticsRules\.meanStyle\(\)/, 'one decimal from StatisticsRules');
-  assert.match(section, /RatingFormat\.spokenScore\(/, 'VoiceOver reads "x of 10" through the existing formatting');
+  assert.match(section, /RatingFormat\.spokenShownScore\(/, 'VoiceOver reads "x of 10" (the shown scale, M2-T138) through the existing formatting');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
   assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: model\.averages/, 'the shelf entry screen shows the section');
 });
@@ -2186,7 +2190,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 18);
+  assert.equal(app.length, 19);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.
@@ -2244,6 +2248,12 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Subscription', 'SubscriptionStore.swift'),
     // M4-T22: the day of the trial end the user chose "Stay free" at, never the account (reason CA92.1).
     join('Subscription', 'TrialChoice.swift'),
+    // M2-T124: the accounts that set "Do not show again" on the welcome, as their AccountID hash (reason CA92.1).
+    join('Welcome', 'WelcomeModel.swift'),
+    // M4-T28: the held placement events (placement id, event id, UTC day) and the day of the last try (reason CA92.1).
+    join('Placement', 'PlacementEventBatcher.swift'),
+    // M2-T124: the welcome's throwaway suite of the UI tests (test support).
+    join('UITestSupport', 'UITestWelcome.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -2818,6 +2828,10 @@ const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|p
 
 // Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
 const SCREEN_STRUCTS = {
+  // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
+  'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
+  // M2-T124: the welcome sheet over the title screen.
+  'Welcome/WelcomeScreen.swift': ['WelcomeScreen'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
   'Auth/SignInView.swift': ['SignInView'],
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
@@ -3518,4 +3532,45 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   const rating = readFileSync(join(repoRoot, 'ios/Cupmark/Store/RatingScale.swift'), 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(rating, /Vocabulary\.scoreScales\[version\]/);
   assert.doesNotMatch(rating, /\b(10|5)(\.0)?\b/, 'RatingScale.swift types no scale bound');
+});
+
+// M2-T138 (ADR 0057): every shown number is on the app's rating scale. A stored rating is read for a
+// screen or a calculation only through `StoredBrew.shownRating` (`RatingScale.convert` per brew,
+// before averaging). The raw `rating` is read by the editing code (Rating/), the sync (Sync/) and
+// the store's own encoding and checks; elsewhere only whether a brew is rated (`rating != nil`).
+test('stored scores are shown only through the conversion (M2-T138)', () => {
+  const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true })
+    .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+  const allowed = [
+    'ios/Cupmark/Generated/',
+    'ios/Cupmark/Rating/',
+    'ios/Cupmark/Sync/',
+    'ios/Cupmark/Store/StoredValues.swift',
+    'ios/Cupmark/Store/RatingScale.swift',
+  ];
+  const direct = [];
+  for (const file of walk('ios/Cupmark')) {
+    if (allowed.some((prefix) => file.startsWith(prefix))) continue;
+    readFileSync(join(repoRoot, file), 'utf8').split('\n').forEach((raw, index) => {
+      const text = raw.replace(/\/\/.*$/, '');
+      if (/\bcase\s/.test(text)) return;
+      // `.rating` as a member read, not `.ratingData`, not a call or case `.rating(...)`, not a presence check.
+      if (/\.rating\b(?![\w(])(?!\s*[!=]=\s*nil)/.test(text)) direct.push(`${file}:${index + 1}`);
+    });
+  }
+  assert.deepEqual(direct, [], 'read the rating through shownRating');
+  const sources = iosCupmarkSources();
+  assert.match(sources['Statistics/StatisticsModel.swift'], /rating: brew\.shownRating/);
+  assert.match(sources['Brew/BrewListModel.swift'], /brew\.shownRating\?\.score\(for: \.overall\)/);
+  assert.match(sources['BrewPhoto/BrewPhotoViewerModel.swift'], /brew\.shownRating\?\.score\(for: \.overall\)/);
+  assert.match(sources['Store/RatingScale.swift'], /rating\?\.converted\(from: vocabularyVersion, to: RatingScale\.shownVersion\)/);
+  // The cupping reference is converted from its file's version by the same function; the file is not edited.
+  assert.match(sources['Statistics/TasteReference.swift'], /\.converted\(from: referenceVersion, to: RatingScale\.shownVersion\)/);
+  assert.match(sources['Brew/ReferenceRecipes.swift'], /RatingScale\.convert\(median, from: from, to: to\)/);
+  // Bars end at the shown scale's top.
+  assert.match(sources['Statistics/CoffeeAverages.swift'], /value \/ RatingScale\.shownScale\.maximum/);
+  // Community values come on the server's scale and are never converted by the app.
+  for (const rel of Object.keys(sources).filter((name) => name.startsWith('Community/'))) {
+    assert.doesNotMatch(stripSwiftComments(sources[rel]), /RatingScale\.convert|\.converted\(/, `${rel} converts nothing`);
+  }
 });

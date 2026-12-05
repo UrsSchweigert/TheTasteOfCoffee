@@ -49,6 +49,7 @@ class AccessibilityUITestCase: XCTestCase {
         case recipes
         case statistics
         case settings
+        case beanRating = "bean-rating"
     }
 
     override func setUpWithError() throws {
@@ -174,6 +175,12 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     @MainActor
     func testSettingsPassTheAudit() throws {
         try auditAtBothSizes(.settings) { app in app.switches["settings-consent"] }
+    }
+
+    /// The bean rating control (M2-T139) on its own screen: its hit regions and clipping at both sizes.
+    @MainActor
+    func testTheBeanRatingControlPassesTheAudit() throws {
+        try auditAtBothSizes(.beanRating) { app in app.otherElements["bean-rating"] }
     }
 
     /// Launches `screen` at each size, waits for `ready`, runs `prepare` and audits.
@@ -344,6 +351,12 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testRecipesAppear() throws {
         appears(.recipes) { app in app.buttons["recipe-row"].firstMatch }
+    }
+
+    /// The launch of the bean rating control's audit (M2-T139).
+    @MainActor
+    func testTheBeanRatingControlAppears() throws {
+        appears(.beanRating) { app in app.otherElements["bean-rating"] }
     }
 
     // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings

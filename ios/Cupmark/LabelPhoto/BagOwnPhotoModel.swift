@@ -25,6 +25,8 @@ final class BagOwnPhotoModel {
     private(set) var activity: Activity = .idle
     /// True when no shelf label can be made from the photo just taken here (`BagLabelCheck`). The photo is kept.
     private(set) var hasNoLabel = false
+    /// The rule the photo missed, where the check knows it (M2-T167): the note names it.
+    private(set) var noLabelRule: BagLabelCheck.Rule?
     /// The camera is open.
     var isCapturing = false
     /// The question before the photo is removed is up.
@@ -32,17 +34,21 @@ final class BagOwnPhotoModel {
 
     @ObservationIgnored private let store: AccountStore
     @ObservationIgnored private let prepare: LabelPhotoDraft.Prepare
+    /// Tells VoiceOver once, when the check's answer arrives (M2-T167: not each time the note scrolls into view).
+    @ObservationIgnored private let announce: @MainActor (String) -> Void
     /// Raised by every capture and removal, so a check that finishes later says nothing about another photo.
     @ObservationIgnored private var generation = 0
 
     init(
         entryLocalID: UUID,
         store: AccountStore,
-        prepare: @escaping LabelPhotoDraft.Prepare = { try await PreparedLabelPhoto.prepare($0) }
+        prepare: @escaping LabelPhotoDraft.Prepare = { try await PreparedLabelPhoto.prepare($0) },
+        announce: @escaping @MainActor (String) -> Void = NoShelfLabelNote.announce
     ) {
         self.entryLocalID = entryLocalID
         self.store = store
         self.prepare = prepare
+        self.announce = announce
         reload()
     }
 
@@ -56,7 +62,7 @@ final class BagOwnPhotoModel {
     func reload() {
         hasPhoto = store.bagLabelPhotoFile(ofShelfEntry: entryLocalID) != nil
         if !hasPhoto, hasNoLabel {
-            hasNoLabel = false
+            clearNoLabel()
         }
     }
 
@@ -68,7 +74,10 @@ final class BagOwnPhotoModel {
         generation += 1
         let current = generation
         activity = .preparing
-        hasNoLabel = false
+        clearNoLabel()
+        // The coffee the photo is of: if the bag is put on another coffee while the photo is prepared or written (the
+        // person's save, or a pull), the photo is not kept (review of M2-T166).
+        let mark = store.bagLabelPhotoRemovalMark(ofShelfEntries: [entryLocalID])
         let jpeg: Data
         do {
             jpeg = try await prepare(capture).photo.data
@@ -77,7 +86,7 @@ final class BagOwnPhotoModel {
             reload()
             return
         }
-        let kept = await BagLabelPhotoKeeper.keep(jpeg, forShelfEntries: [entryLocalID], in: store)
+        let kept = await BagLabelPhotoKeeper.keep(jpeg, forShelfEntries: [entryLocalID], mark: mark, in: store)
         activity = kept.contains(entryLocalID) ? .idle : .failed
         reload()
         guard activity == .idle else {
@@ -88,7 +97,12 @@ final class BagOwnPhotoModel {
         guard current == generation else {
             return
         }
-        hasNoLabel = result == .noLabel && hasPhoto
+        guard result.isNoLabel, hasPhoto else {
+            return
+        }
+        hasNoLabel = true
+        noLabelRule = result.missedRule
+        announce(NoShelfLabelNote.text(noLabelRule))
     }
 
     /// Removes the bag's own photo; the bag falls back to the catalogue picture or none.
@@ -98,8 +112,13 @@ final class BagOwnPhotoModel {
         }
         generation += 1
         activity = .idle
-        hasNoLabel = false
+        clearNoLabel()
         BagLabelPhotoKeeper.remove(forShelfEntry: entryLocalID, in: store)
         reload()
+    }
+
+    private func clearNoLabel() {
+        hasNoLabel = false
+        noLabelRule = nil
     }
 }

@@ -26,13 +26,13 @@ struct CoffeeAverageRow: Equatable, Sendable, Identifiable {
 
     var id: Vocabulary.Criterion { criterion }
 
-    /// The length of the bar, 0 to 1: the mean as a share of the top of the scale.
+    /// The length of the bar, 0 to 1: the mean as a share of the top of the shown scale (M2-T138).
     var barFraction: Double {
         Self.barFraction(of: mean)
     }
 
     static func barFraction(of value: Double) -> Double {
-        min(1, max(0, value / Vocabulary.Ranges.scale.maximum))
+        min(1, max(0, value / RatingScale.shownScale.maximum))
     }
 }
 
@@ -132,11 +132,11 @@ extension StatisticsRules {
         community: [Vocabulary.Criterion: CommunityValue] = [:]
     ) -> CoffeeAverages {
         let rated = brews.filter { brew in
-            brew.shelfEntryID == shelfEntry && !brew.isRemoved && brew.rating != nil
+            brew.shelfEntryID == shelfEntry && !brew.isRemoved && brew.shownRating != nil
                 && (excluded == nil || brew.id != excluded)
         }
         let methods = Vocabulary.Method.allCases.compactMap { method -> CoffeeMethodAverages? in
-            let ratings = rated.filter { brew in brew.method == method }.compactMap { brew in brew.rating }
+            let ratings = rated.filter { brew in brew.method == method }.compactMap { brew in brew.shownRating }
             guard ratings.count >= minimumRatedBrews else {
                 return nil
             }
@@ -144,7 +144,7 @@ extension StatisticsRules {
         }
         return CoffeeAverages(
             ratedBrews: rated.count,
-            rows: rows(of: rated.compactMap { brew in brew.rating }, community: community),
+            rows: rows(of: rated.compactMap { brew in brew.shownRating }, community: community),
             methods: methods
         )
     }
@@ -205,7 +205,7 @@ extension StatisticsRules {
         let known = Set(bags.map(\.entryID))
         for brew in brews where !brew.isRemoved {
             guard let entryID = brew.shelfEntryID, known.contains(entryID),
-                let score = brew.rating?.score(for: .overall)
+                let score = brew.shownRating?.score(for: .overall)
             else {
                 continue
             }

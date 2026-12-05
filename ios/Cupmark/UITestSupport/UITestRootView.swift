@@ -136,6 +136,8 @@ final class UITestHarness {
     private let nearby: NearbyServices
     /// The stand-in for StoreKit (M4-T22): fixture plans, no purchase.
     private let subscriptions = UITestSubscriptionStore()
+    /// The welcome's setting of the launch, made once (a reset empties the suite only at the start) (M2-T124).
+    private let welcomeSetting = UITestWelcome.setting()
 
     init(launch: UITestLaunch, vocabulary: VocabularyLoadState) {
         self.launch = launch
@@ -165,7 +167,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -210,12 +212,15 @@ final class UITestHarness {
                     // through the app's own injection, so a pushed screen that misses it fails a UI test (M4-T22).
                     .environment(\.entitlementProviderOverride, launch.entitlementProvider)
                     .environment(\.subscriptionStore, subscriptions)
+                    // The welcome only for the UI tests that ask for it (M2-T124).
+                    .environment(\.welcomeSetting, welcomeSetting)
+                    .environment(\.explainerVideoURL, UITestWelcome.videoURL())
                     .environment(sync)
                     .syncHost(sync, auth: auth)
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
@@ -228,6 +233,8 @@ final class UITestHarness {
                     .environment(\.subscriptionStore, subscriptions)
                     // The system photo picker cannot be driven here: a fixture photo stands in (M2-T42b).
                     .environment(\.uiTestBrewPhotoPicker, UITestBrewPhotoPicker())
+                    // The explainer video row of Settings, when the launch gives an address (M2-T124).
+                    .environment(\.explainerVideoURL, UITestWelcome.videoURL())
             } else {
                 RootView(state: vocabulary, stage: .notConfigured(.missing(.stage)))
             }
@@ -331,6 +338,8 @@ final class UITestHarness {
                     )
                 }
             }
+        case .beanRating:
+            UITestBeanRatingScreen(vocabulary: vocabulary, language: language)
         case .signIn, .notConfigured, .onboarding, .shelf:
             EmptyView()
         }

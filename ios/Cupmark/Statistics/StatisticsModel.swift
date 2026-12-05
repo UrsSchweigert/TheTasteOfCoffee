@@ -2,13 +2,14 @@ import Foundation
 import Observation
 
 extension StatisticsBrew {
-    /// The plain values of a stored brew. Reads only; changes nothing.
+    /// The plain values of a stored brew, its rating on the shown scale (M2-T138). Reads only;
+    /// changes nothing.
     init(_ brew: StoredBrew, bean: StatisticsBean?) {
         self.init(
             brewedAt: brew.brewedAt,
             method: brew.method,
             bean: bean,
-            rating: brew.rating,
+            rating: brew.shownRating,
             isRemoved: brew.syncState == .pendingDelete,
             shelfEntryID: brew.shelfEntry?.localID,
             id: brew.localID

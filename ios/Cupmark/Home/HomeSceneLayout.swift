@@ -231,6 +231,23 @@ struct HomeSceneLayout: Equatable, Sendable {
     static let stripNameLineHeightFactor: CGFloat = 1.25
 
     static let stripNameLargestSize: CGFloat = 11
+
+    /// The room at each side of the name on the strip.
+    static let stripNameInset: CGFloat = 2
+
+    /// The name has the whole width of the strip (M2-T167: beside the score it was cut to "Kaffee Crema G...");
+    /// the score sits in the top trailing corner of the photo instead.
+    var stripNameWidth: CGFloat { photoLabelFrame.width - 2 * Self.stripNameInset }
+
+    /// The score's small cream plate in the photo's top trailing corner: its distance from the photo's edges and the
+    /// room around the number.
+    static let photoScoreInset: CGFloat = 2
+    static let photoScorePadding = CGSize(width: 3, height: 0)
+
+    /// The plate's height for a score drawn at `scoreSize` points: it must stay well inside the photo.
+    static func photoScorePlateHeight(scoreSize: CGFloat) -> CGFloat {
+        scoreSize * stripNameLineHeightFactor + 2 * photoScorePadding.height
+    }
 }
 
 /// Which of the three bag pictures a bag on the shelf wears. Taken from the shelf entry's id, so a

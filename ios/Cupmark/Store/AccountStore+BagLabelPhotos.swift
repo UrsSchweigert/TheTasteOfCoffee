@@ -45,6 +45,7 @@ extension AccountStore {
             bagLabelPhotos?.remove(entry)
             // The pictures made from the bag's photo (M2-T156) go with it.
             bagLooks?.remove(entry)
+            bagLabelPhotoRemovalCounts[entry, default: 0] += 1
         }
     }
 
@@ -55,6 +56,16 @@ extension AccountStore {
             predicate: #Predicate<StoredShelfEntry> { entry in entry.syncStateRaw != removed }
         ))
         return Set(entries.map(\.localID))
+    }
+
+    /// A mark of the photo removals of `entries` that went with saved changes (a coffee change saved or pulled, the
+    /// bag removed). A photo taken before the mark changed is of the old package and is not kept.
+    func bagLabelPhotoRemovalMark(ofShelfEntries entries: [UUID]) -> [UUID: Int] {
+        var mark: [UUID: Int] = [:]
+        for entry in entries {
+            mark[entry] = bagLabelPhotoRemovalCounts[entry, default: 0]
+        }
+        return mark
     }
 
     /// Deletes the photos of bags that are gone or removed, and temporary files an ended app left (at every store
@@ -83,13 +94,23 @@ extension AccountStore {
 @MainActor
 enum BagLabelPhotoKeeper {
     /// Writes `jpeg` (the label photo as encoded for the upload) as the own photo of each of `entries`. A bag that is
-    /// gone or removed by the time the file is written loses it again at once. Returns the bags that have the photo.
-    /// A failure is logged with a fixed message and leaves the bag without one (the bag screen falls back).
+    /// gone or removed by the time the file is written loses it again at once, and so does a bag whose photo went with
+    /// a saved change since `mark` (`bagLabelPhotoRemovalMark` when the photo was taken; nil takes it now): a coffee
+    /// change saved or pulled meanwhile would otherwise keep the old package's photo (review of M2-T166). Every coffee
+    /// change stages the photo's removal, so the mark sees it; a bean merged by sync is the same coffee and does not
+    /// count. Returns the bags that have the photo. A failure is logged with a fixed message and leaves the bag without one (the bag
+    /// screen falls back).
     @discardableResult
-    static func keep(_ jpeg: Data, forShelfEntries entries: [UUID], in store: AccountStore) async -> Set<UUID> {
+    static func keep(
+        _ jpeg: Data,
+        forShelfEntries entries: [UUID],
+        mark: [UUID: Int]? = nil,
+        in store: AccountStore
+    ) async -> Set<UUID> {
         guard let files = store.bagLabelPhotos, !entries.isEmpty else {
             return []
         }
+        let before = mark ?? store.bagLabelPhotoRemovalMark(ofShelfEntries: entries)
         let written = await Task.detached(priority: .utility) { () -> Set<UUID> in
             var written = Set<UUID>()
             for entry in entries {
@@ -104,16 +125,18 @@ enum BagLabelPhotoKeeper {
         }.value
         // The bag may have been removed while the file was written: then the photo goes with it now.
         let live = (try? store.liveShelfEntryIDs()) ?? written
-        for entry in written where !live.contains(entry) {
+        let after = store.bagLabelPhotoRemovalMark(ofShelfEntries: Array(written))
+        let kept = written.intersection(live).filter { entry in before[entry, default: 0] == after[entry, default: 0] }
+        for entry in written where !kept.contains(entry) {
             files.remove(entry)
         }
-        let kept = written.intersection(live)
         // Another photo: the pictures made from the one before (M2-T156) go.
         for entry in kept {
             store.bagLooks?.remove(entry)
             store.lookLibrary?.photoChanged(of: entry)
         }
-        if !kept.isEmpty {
+        // Also after a file was written and removed again: a screen that read it meanwhile reads again.
+        if !written.isEmpty {
             NotificationCenter.default.post(name: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
         }
         return kept
