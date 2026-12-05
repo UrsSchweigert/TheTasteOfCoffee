@@ -2588,7 +2588,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-05, backend-engineer, same branch as M2-T133): built. The rebuild sums quarter beans, `AGG#ALL` and `AGG#METHOD#` carry `score_units_per_bean` 4, `readAggregate` gives mean and spread on 1 to 5 in tenths, and an item without the unit is "not available" (below 5 raters it stays "not enough raters", as with a stale item) and is rewritten by the next run. `AGG#TOP#` items carry no unit in the contract, so their read is not gated; they hold recipe buckets only and serve no score. No contract, infra or resource change. Waits for review and CI. Gate 1 of M2-T126 ends when this is merged.
 
 ### M2-T135 Contract: tighten the community score bounds to beans
-- status: in-progress
+- status: done (2026-12-05: API 0.21.0; reviewer approved; contracts, backend, infra and script tests passed)
 - owner: contract-keeper
 - depends: M2-T134
 - implements: M2-T126; ADR 0057 ("spread is halved too"); docs/04 F4.
