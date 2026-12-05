@@ -10,7 +10,7 @@
 import { HISTOGRAM_PARAMETERS, HISTOGRAM_PARAMETER_IDS, REASON_IDS, type HistogramParameterId, type ReasonId } from '../../../src/generated/aggregation.ts';
 import { OriginSchema } from '../../../src/generated/contract.ts';
 import type { Bean, Brew, FlavourNote, IntensityLevel, Method, PriceBand, ShelfEntry } from '../../../src/generated/contract.ts';
-import { BAG_SIZE_GRAMS, ORIGIN_COUNTRY } from '../../../src/generated/vocabulary-facts.ts';
+import { BAG_SIZE_GRAMS, ORIGIN_COUNTRY, SCORE_SCALES } from '../../../src/generated/vocabulary-facts.ts';
 import {
   BAG_DOSE_MARGIN_PERCENT,
   BURST_COUNT,
@@ -132,6 +132,16 @@ function compareRows(a: Row, b: Row): number {
 
 const same = (a: readonly unknown[]): boolean => a.every((x) => x === a[0]);
 
+/** The oracle's own conversion (contracts/README.md): max(newer minimum, score x newer maximum / older maximum), as a rational in beans. */
+export function converted(score: number, version: number): Rat {
+  const latest = SCORE_SCALES[Math.max(...Object.keys(SCORE_SCALES).map(Number))];
+  const older = SCORE_SCALES[version];
+  if (!latest || !older) throw new Error('a version without a scale');
+  const value = mul(toRat(score), rat(BigInt(latest.maximum), BigInt(older.maximum)));
+  const floor = rat(BigInt(latest.minimum));
+  return compareRat(value, floor) < 0 ? floor : value;
+}
+
 // ---- the plausibility rules, in the order of ADR 0035 point 4, as plain loops ----
 
 type Rule = (live: readonly Row[], input: RebuildInput) => Row[];
@@ -182,7 +192,14 @@ const RULE_LIST: readonly (readonly [ReasonId, Rule])[] = [
       for (const user of new Set(live.map((row) => row.user))) {
         const mine = live.filter((row) => row.user === user);
         if (mine.length < STRAIGHT_LINING_MIN_BREWS) continue;
-        const values = mine.flatMap((row) => CRITERIA.map((c) => row.brew.values.rating?.scores[c]));
+        const values = mine.flatMap((row) =>
+          CRITERIA.map((c) => {
+            const score = row.brew.values.rating?.scores[c];
+            if (score === undefined) return undefined;
+            const beans = converted(score, row.brew.values.vocabulary_version);
+            return `${String(beans.n)}/${String(beans.d)}`;
+          }),
+        );
         if (same(values)) rejected.push(...mine);
       }
       return rejected;

@@ -3,6 +3,8 @@
 // (M3-T15); changing one is a code change here and a deploy, not a new ADR.
 // Nothing else under src/aggregation/ may write these numbers (a test greps for it).
 
+import { SCORE_SCALES } from '../generated/vocabulary-facts.ts';
+
 /** `L = lcm(1..10)`. A cup in a group of n counted cups weighs `L / n`; a group weighs exactly L (one vote). */
 export const WEIGHT_DENOMINATOR = 2520;
 
@@ -32,6 +34,16 @@ export const PERCENT_DENOMINATOR = 100;
 
 /** Rule 7: a user needs at least this many rated brews to be judged for straight-lining. */
 export const STRAIGHT_LINING_MIN_BREWS = 10;
+
+/**
+ * The latest published vocabulary version: every score is converted to its scale
+ * (contracts/README.md, "Converting scores between versions"). The scale numbers
+ * come from contracts/ through the generated file; none is typed here.
+ */
+export const LATEST_SCORE_VERSION = Math.max(...Object.keys(SCORE_SCALES).map(Number));
+
+/** Unit fact, not a threshold: converted scores are integer quarter beans, this many per point of the latest scale (contracts/README.md, `score_units_per_bean`). */
+export const SCORE_UNITS_PER_BEAN = 4;
 
 /** Scores are integer half-points: 1 to 10 in half steps, so 2 to 20. */
 export const MIN_HALF_POINTS = 2;

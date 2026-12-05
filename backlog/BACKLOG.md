@@ -2560,7 +2560,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-05, contract-keeper, branch `task/m2-t132-vocabulary-v6`): v6 published and locked; API 0.20.0; lint takes the union for `criteria.scale` only (`UNION_RANGES`); conversion rule in `contracts/README.md`, cases in `contracts/conversion/score_cases.json`; app pinned to v5 (`APP_VOCABULARY_VERSION`); ADR 0057 addendum. Backend: only generated files and tests. `API.swift` changed in doc comments, the contract version and nothing else (`swiftc -parse` with Xcode 27.2; no app build or simulator run here, the `ios` job decides). For later tasks: the CI `ios` job's path list does not hold `contracts/conversion/`, so once the iOS tests read the cases file (M2-T138), add it there. The pull request body says that gate 1 of M2-T126 starts with the merge: nothing is deployed from `main` to dev until M2-T134 is merged.
 
 ### M2-T133 Backend: one score conversion by vocabulary version, used by the plausibility rules
-- status: todo
+- status: in-progress
 - owner: backend-engineer
 - depends: M2-T132
 - implements: M2-T126; ADR 0057; ADR 0035 point 4 (plausibility); docs/05, Aggregation pipeline.
@@ -2570,6 +2570,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Straight-lining compares converted values: tests for 10 brews mixing v5 all-8 and v6 all-4 (rejected), the same with one differing value (counted), and raw-equal but converted-different values, v5 all-4 with v6 all-4 (counted). All other rules and their order are unchanged.
   - The export is unchanged: a test pins that a v5 and a v6 brew export their stored scores and their own `vocabulary_version`, and that no route that returns a brew converts or rewrites its rating.
   - `npm test` and `cdk synth` pass.
+- note (2026-12-05, backend-engineer, branch `task/m2-t133-beans-rebuild`, one batch with M2-T134): built. The scales are generated into `SCORE_SCALES` (`generated/vocabulary-facts.ts`); `backend/src/aggregation/score.ts` converts a rating to integer quarter beans by the brew's version; the plausibility rules judge the converted values; the export and the brew routes are unchanged and pinned by `test/api/score-export.test.ts`. Waits for review and CI. Gate 1 of M2-T126 still holds until M2-T134 is merged.
 
 ### M2-T134 Backend: the nightly rebuild and the community reads work in beans
 - status: todo

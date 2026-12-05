@@ -1,8 +1,9 @@
-// Writes the source of src/generated/vocabulary-facts.ts: two facts the nightly
+// Writes the source of src/generated/vocabulary-facts.ts: facts the nightly
 // rebuild needs from the published vocabulary versions and that the API binding
 // (generated/vocabulary.ts) does not carry: the grams of each bag size
-// (contracts/vocabulary/v<N>/shelf.json) and the country each origin rolls up to
-// (bean.json). Written once here so no number or id list is hard-coded in the
+// (contracts/vocabulary/v<N>/shelf.json), the country each origin rolls up to
+// (bean.json) and the scale of the scores (criteria.json). Written once here so
+// no number or id list is hard-coded in the
 // backend (CLAUDE.md, invariant 2). Only published versions are read, each under
 // its own version number: a shelf entry or bean is resolved against the version it
 // names (an unknown version, id or origin gives `undefined`, never a guess).
@@ -69,6 +70,34 @@ function originCountries(version: VersionFiles): Record<string, string> {
   return result;
 }
 
+interface ScoreScale {
+  readonly minimum: number;
+  readonly maximum: number;
+  readonly multipleOf: number;
+}
+
+/** The `scale` of the criteria of one version (criteria.json): what a score of that version may be. */
+function scoreScale(version: VersionFiles): ScoreScale {
+  const where = `v${String(version.version)}/criteria.json`;
+  const { criteria } = version.files;
+  const scale = isObject(criteria) ? criteria.scale : undefined;
+  if (!isObject(scale)) fail(`${where}: no scale`);
+  const { minimum, maximum, multipleOf } = scale;
+  if (typeof minimum !== 'number' || typeof maximum !== 'number' || typeof multipleOf !== 'number' || !(minimum > 0 && maximum > minimum && multipleOf > 0)) {
+    fail(`${where}: scale needs a positive minimum, a larger maximum and a positive multipleOf`);
+  }
+  return { minimum, maximum, multipleOf };
+}
+
+function emitScales(out: string[], scales: ReadonlyMap<number, ScoreScale>): void {
+  out.push('/** The scale of the eight scores, per vocabulary version (criteria.json). A version that is not here has no known scale. */');
+  out.push('export const SCORE_SCALES: Readonly<Record<number, { readonly minimum: number; readonly maximum: number; readonly multipleOf: number }>> = {');
+  for (const [version, { minimum, maximum, multipleOf }] of scales) {
+    out.push(`  ${String(version)}: { minimum: ${String(minimum)}, maximum: ${String(maximum)}, multipleOf: ${String(multipleOf)} },`);
+  }
+  out.push('};');
+}
+
 function emitMap(out: string[], name: string, doc: string, type: string, perVersion: ReadonlyMap<number, Record<string, string | number>>): void {
   out.push(doc);
   out.push(`export const ${name}: Readonly<Record<number, Readonly<Record<string, ${type}>>>> = {`);
@@ -85,7 +114,9 @@ export function generateVocabularyFactsSource(versions: readonly VersionFiles[])
   const published = versions.filter((v) => isPublished(v));
   const grams = new Map<number, Record<string, string | number>>();
   const countries = new Map<number, Record<string, string | number>>();
+  const scales = new Map<number, ScoreScale>();
   for (const version of published) {
+    scales.set(version.version, scoreScale(version));
     grams.set(version.version, bagSizes(version));
     countries.set(version.version, originCountries(version));
   }
@@ -96,6 +127,8 @@ export function generateVocabularyFactsSource(versions: readonly VersionFiles[])
   emitMap(out, 'BAG_SIZE_GRAMS', '/** Grams of each bag size id, per vocabulary version (shelf.json). An id or version that is not here has no known size. */', 'number', grams);
   out.push('');
   emitMap(out, 'ORIGIN_COUNTRY', '/** The country each origin id ranks under, per vocabulary version (bean.json): a country maps to itself, a region to its country. blend, other and unknown are not here. */', 'string', countries);
+  out.push('');
+  emitScales(out, scales);
   out.push('');
   return out.join('\n');
 }

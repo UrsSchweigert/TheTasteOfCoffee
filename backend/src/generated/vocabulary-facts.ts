@@ -315,3 +315,13 @@ export const ORIGIN_COUNTRY: Readonly<Record<number, Readonly<Record<string, str
     australia: 'australia',
   },
 };
+
+/** The scale of the eight scores, per vocabulary version (criteria.json). A version that is not here has no known scale. */
+export const SCORE_SCALES: Readonly<Record<number, { readonly minimum: number; readonly maximum: number; readonly multipleOf: number }>> = {
+  1: { minimum: 1, maximum: 10, multipleOf: 0.5 },
+  2: { minimum: 1, maximum: 10, multipleOf: 0.5 },
+  3: { minimum: 1, maximum: 10, multipleOf: 0.5 },
+  4: { minimum: 1, maximum: 10, multipleOf: 0.5 },
+  5: { minimum: 1, maximum: 10, multipleOf: 0.5 },
+  6: { minimum: 1, maximum: 5, multipleOf: 0.5 },
+};
