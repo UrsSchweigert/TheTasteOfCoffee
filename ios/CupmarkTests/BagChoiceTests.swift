@@ -134,11 +134,11 @@ final class BagChoiceTests: XCTestCase {
 
         XCTAssertTrue(editor.isFinished)
         XCTAssertTrue(entries[0].finished, "written to the store, not held in the draft")
-        XCTAssertFalse(editor.hasChanges, "the draft is untouched")
+        XCTAssertTrue(editor.draft.finished, "the screen shows the stored value")
         XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["update"])
     }
 
-    func testASaveOfAnotherFieldDoesNotWriteAnOldFinishedValueBack() throws {
+    func testAChangeOfAnotherFieldDoesNotWriteAnOldFinishedValueBack() throws {
         let (store, entries) = try shelf(1)
         let now = try now()
         let editor = ShelfEntryEditorModel(mode: .edit(entries[0].localID), store: store, now: { now }, calendar: try calendar())
@@ -147,20 +147,16 @@ final class BagChoiceTests: XCTestCase {
         editor.refresh()
         XCTAssertTrue(editor.isFinished, "the editor reads the stored flag again")
 
-        editor.draft.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
-        XCTAssertNotNil(editor.save())
-        XCTAssertTrue(entries[0].finished, "saving another edit keeps the flag")
+        editor.setBagSize(try StoreFixtures.last(Vocabulary.BagSize.self))
+        XCTAssertTrue(entries[0].finished, "another edit keeps the flag")
         // And the other way: put back on the shelf by the switch, then another edit.
         editor.setFinished(false)
-        editor.draft.priceBand = try StoreFixtures.first(Vocabulary.PriceBand.self)
-        XCTAssertNotNil(editor.save())
+        editor.setPriceBand(try StoreFixtures.first(Vocabulary.PriceBand.self))
         XCTAssertFalse(entries[0].finished)
-        // The switch on, then a save of another field: the flag stays on and the draft is not dirty.
+        // The switch on, then another field: the flag stays on.
         editor.setFinished(true)
-        XCTAssertFalse(editor.hasChanges)
-        editor.draft.bagSize = try StoreFixtures.first(Vocabulary.BagSize.self)
-        XCTAssertNotNil(editor.save())
-        XCTAssertTrue(entries[0].finished, "the draft did not write an old false back")
+        editor.setBagSize(try StoreFixtures.first(Vocabulary.BagSize.self))
+        XCTAssertTrue(entries[0].finished, "no old false written back")
         XCTAssertEqual(try store.outboxOperations().count, 1, "still one queued update")
     }
 

@@ -72,9 +72,9 @@ struct ShelfEntryBagSection: View {
 
     var body: some View {
         CollapsibleFormSection(title: L10n.shelfEntryBagHeader, identifier: "form-bag") {
-            OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: $model.draft.bagSize, vocabulary: vocabulary, language: language)
+            OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: bagSize, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-bag-size")
-            OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: $model.draft.priceBand, vocabulary: vocabulary, language: language)
+            OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: priceBand, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-price-band")
         } footer: {
             if model.isAdding, showsOfflineNote {
@@ -82,5 +82,20 @@ struct ShelfEntryBagSection: View {
                     .sectionNotePlate()
             }
         }
+    }
+
+    /// On a stored bag each pick is written at once (M2-T168).
+    private var bagSize: Binding<Vocabulary.BagSize?> {
+        Binding(
+            get: { model.draft.bagSize },
+            set: { size in model.setBagSize(size) }
+        )
+    }
+
+    private var priceBand: Binding<Vocabulary.PriceBand?> {
+        Binding(
+            get: { model.draft.priceBand },
+            set: { band in model.setPriceBand(band) }
+        )
     }
 }

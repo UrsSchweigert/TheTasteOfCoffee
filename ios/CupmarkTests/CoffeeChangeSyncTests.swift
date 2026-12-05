@@ -104,12 +104,11 @@ final class CoffeeChangeSyncTests: XCTestCase {
         return Bag(entry: entry, brew: brew, other: other)
     }
 
-    /// "Wrong coffee?", a coffee of the device, Save: what the bag screen does.
+    /// "Wrong coffee?", a coffee of the device: what the bag screen does. Written as it is chosen (M2-T168).
     private func chooseOtherCoffee(_ bag: Bag, in store: AccountStore) throws {
         let editor = ShelfEntryEditorModel(mode: .edit(bag.entry.localID), store: store)
         XCTAssertEqual(editor.coffeeChangeMoves(), CoffeeChangeMoves(brews: 1, ratings: 1))
         editor.chooseBean(ShelfBeanChoice(id: bag.other.localID, summary: ShelfBeanSummary(bag.other)))
-        XCTAssertNotNil(editor.save())
         XCTAssertNil(editor.failure)
     }
 

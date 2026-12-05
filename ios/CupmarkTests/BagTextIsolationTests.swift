@@ -84,7 +84,6 @@ final class BagTextIsolationTests: XCTestCase {
         XCTAssertTrue(stored.saveOwnTexts(name: "\(marker) two", maker: makerMarker))
         XCTAssertTrue(try store.outboxOperations().isEmpty, "a name queues nothing")
         XCTAssertEqual(entry.syncState, .synced)
-        XCTAssertFalse(stored.hasChanges, "the name is not part of the draft")
 
         // An edit of the bag itself sends its values and nothing of the name.
         entry.bagSizeID = try StoreFixtures.first(Vocabulary.BagSize.self).rawValue

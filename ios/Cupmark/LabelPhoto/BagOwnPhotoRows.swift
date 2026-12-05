@@ -10,8 +10,6 @@ import UIKit
 /// Taps to add a photo from the bag screen: "Add Photo", the shutter, "Use Photo" (3).
 struct BagOwnPhotoRows: View {
     let model: BagOwnPhotoModel
-    /// True while another coffee is chosen and not saved: the camera button is off, and a line says why.
-    let isCoffeeUnsaved: Bool
     /// Opens the camera.
     let capture: @MainActor () -> Void
     @Environment(\.openURL) private var openURL
@@ -50,20 +48,6 @@ struct BagOwnPhotoRows: View {
                 }
                 captureButton
                 PackagePhotoInstruction(identifier: "bag-photo-instruction")
-                // The photo is kept as soon as it is taken; "Save" is not needed for it (M2-T167).
-                Text(L10n.bagPhotoSavedAtOnce)
-                    .font(.footnote)
-                    .secondaryText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("bag-photo-saved-at-once")
-                if isCoffeeUnsaved {
-                    Text(L10n.bagPhotoSaveFirst)
-                        .font(.footnote)
-                        .secondaryText()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("bag-photo-save-first")
-                }
             }
         }
     }
@@ -72,14 +56,13 @@ struct BagOwnPhotoRows: View {
         Button {
             capture()
         } label: {
-            actionLabel(model.hasPhoto ? L10n.labelPhotoRetake : L10n.bagPhotoAdd, colour: isCoffeeUnsaved ? Theme.textSecondary : Theme.textPrimary) {
+            actionLabel(model.hasPhoto ? L10n.labelPhotoRetake : L10n.bagPhotoAdd, colour: Theme.textPrimary) {
                 Image(systemName: "camera")
-                    .foregroundStyle(isCoffeeUnsaved ? Theme.textSecondary : Theme.accent)
+                    .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)
             }
         }
         .ownTapInSharedRow()
-        .disabled(isCoffeeUnsaved)
         .accessibilityIdentifier(model.hasPhoto ? "bag-photo-retake" : "bag-photo-add")
     }
 

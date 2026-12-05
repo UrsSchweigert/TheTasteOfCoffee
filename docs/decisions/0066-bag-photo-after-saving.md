@@ -34,3 +34,7 @@ From the owner's phone check of #358 and the review of M2-T166:
 - **VoiceOver reads the note once**, when the check's answer arrives (the model posts it), not each time the row scrolls back into view.
 - **A line under the bag screen's photo button** says that the photo is saved at once and "Save" is not needed.
 - **A coffee change during the write wins.** Every coffee change (saved by the person or pulled) stages the photo's removal; the store counts those removals per bag, and a photo whose bag had one since the photo was taken is removed again when it is written. A bean merged by sync is the same coffee and does not count.
+
+## Addendum M2-T168 (2026-12-05)
+
+ADR 0068: a stored bag writes every change at once, so the camera button is never off for an unsaved coffee and the line under it about "Save" is gone. The rest stands.

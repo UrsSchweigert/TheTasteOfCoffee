@@ -58,9 +58,9 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(model.bean.name, bean.openFoodFacts?.name)
         XCTAssertTrue(model.canSave)
         model.setHasRoastDate(true)
-        model.draft.roastDate = try StoreFixtures.day("2026-11-10")
-        model.draft.bagSize = try StoreFixtures.first(Vocabulary.BagSize.self)
-        model.draft.priceBand = try StoreFixtures.last(Vocabulary.PriceBand.self)
+        model.setRoastDate(try XCTUnwrap(ShelfDates.date(of: try StoreFixtures.day("2026-11-10"), calendar: try calendar())))
+        model.setBagSize(try StoreFixtures.first(Vocabulary.BagSize.self))
+        model.setPriceBand(try StoreFixtures.last(Vocabulary.PriceBand.self))
         XCTAssertEqual(model.daysSinceRoast, 15)
 
         let localID = try XCTUnwrap(model.save())
@@ -120,10 +120,9 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(try store.shelfEntries().map(\.localID), [entry.localID])
         XCTAssertEqual(try queue(store), [])
 
-        // The dates, the bag and the price change as before: a plain update.
-        model.draft.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
-        XCTAssertTrue(model.canSave)
-        XCTAssertNotNil(model.save())
+        // The dates, the bag and the price change as before: a plain update, written at once (M2-T168).
+        model.setBagSize(try StoreFixtures.last(Vocabulary.BagSize.self))
+        XCTAssertFalse(model.canSave, "a stored bag has no Save")
         XCTAssertEqual(entry.bagSize, try StoreFixtures.last(Vocabulary.BagSize.self))
         XCTAssertEqual(entry.bean?.serverID, StoreFixtures.beanID)
         XCTAssertEqual(try queue(store), ["update shelf_entry"])
@@ -193,8 +192,7 @@ final class ShelfModelTests: XCTestCase {
         let model = try editor(.edit(entry.localID), store)
 
         model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
-        XCTAssertTrue(model.canSave)
-        XCTAssertEqual(model.save(), entry.localID)
+        XCTAssertFalse(model.canSave, "written as it is chosen (M2-T168)")
 
         XCTAssertNil(model.failure)
         XCTAssertEqual(entry.bean?.localID, other.localID)
@@ -320,20 +318,20 @@ final class ShelfModelTests: XCTestCase {
         let other = StoredBean(try pickedBean(otherBeanID))
         try store.addBean(other, syncState: .synced)
         let model = try editor(.edit(entry.localID), store)
-        XCTAssertFalse(model.canSave, "nothing changed yet")
+        XCTAssertFalse(model.canSave, "a stored bag has no Save")
         XCTAssertEqual(Set(model.beanChoices().map(\.id)), Set([entry.bean?.localID, other.localID].compactMap { $0 }))
 
+        // Each change is written as it is made (M2-T168); the second rides on the first's queued operation.
         model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        XCTAssertEqual(entry.bean?.localID, other.localID)
         model.setHasRoastDate(false)
-        XCTAssertTrue(model.canSave)
-        XCTAssertNotNil(model.save())
+        XCTAssertNil(model.save(), "nothing to save")
 
         XCTAssertEqual(entry.bean?.localID, other.localID)
         XCTAssertNil(entry.roastDate)
         XCTAssertEqual(entry.syncState, .pendingUpdate)
         XCTAssertEqual(try entry.apiInput(), model.draft.input(beanID: otherBeanID))
         XCTAssertEqual(try queue(store), ["change_bean shelf_entry"])
-        XCTAssertFalse(model.canSave, "saved")
     }
 
     func testRemovingAnEntryWithoutBrewsHidesItAndQueuesTheDelete() throws {

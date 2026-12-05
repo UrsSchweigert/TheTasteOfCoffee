@@ -7,9 +7,9 @@ import SwiftUI
 /// - Each row shows the value in use: the bag's own, else the bean's (the operator's, then the picked
 ///   one). A row holding the bag's own value says so in words ("Your value for this bag", with the
 ///   bean's value beside it) and offers "Use the bean's value", which removes it.
-/// - Editable with brews or without: only the bean change and the removal are locked by brews (D14,
-///   ADR 0012). The values change only this bag, never the shared bean or the brews, and are saved
-///   with "Save" like the dates.
+/// - Editable with brews or without: only the removal is locked by brews (ADR 0012, ADR 0064). The
+///   values change only this bag, never the shared bean or the brews. On a stored bag each pick is
+///   written at once, like the dates (M2-T168); while adding they are saved with the bag.
 /// - Picking the bean's own value, or "Not set", removes the bag's value: the override cannot say
 ///   "unset although the bean has a value" (ADR 0052).
 struct ShelfEntryCharacteristicsSection: View {
