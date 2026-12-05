@@ -308,7 +308,8 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(model.averages.ratedBrews, 1, "the unrated brew and the other bag's brew do not count")
         XCTAssertTrue(model.averages.isSingleBrew)
         XCTAssertEqual(model.averages.rows.map(\.criterion), Vocabulary.Criterion.allCases)
-        XCTAssertEqual(model.averages.rows.first?.mean, 5)
+        let firstScore = RatingValues(try StoreFixtures.rating()).score(for: try StoreFixtures.first(Vocabulary.Criterion.self))
+        XCTAssertEqual(model.averages.rows.first?.mean, firstScore, "the one rated brew's own score")
     }
 
     // MARK: - Editing and removing without brews

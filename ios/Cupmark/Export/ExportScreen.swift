@@ -34,6 +34,11 @@ struct ExportScreen: View {
                 }
             } header: {
                 ThemeBeanFormHeader(title: L10n.exportTitle, hidesTitleFromVoiceOver: true, info: InfoSpec(L10n.exportFooter, identifier: "info-export-footer"))
+            } footer: {
+                // Ratings keep the scale they were made with (M2-T140, ADR 0057): the file holds them as stored.
+                Text(L10n.exportScaleNote)
+                    .sectionNotePlate()
+                    .accessibilityIdentifier("export-scale-note")
             }
             .cardRow()
             switch model.state {

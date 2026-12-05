@@ -180,7 +180,7 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     /// The bean rating control (M2-T139) on its own screen: its hit regions and clipping at both sizes.
     @MainActor
     func testTheBeanRatingControlPassesTheAudit() throws {
-        try auditAtBothSizes(.beanRating) { app in app.otherElements["bean-rating"] }
+        try auditAtBothSizes(.beanRating) { app in app.descendants(matching: .any)["bean-rating"] }
     }
 
     /// Launches `screen` at each size, waits for `ready`, runs `prepare` and audits.
@@ -356,7 +356,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     /// The launch of the bean rating control's audit (M2-T139).
     @MainActor
     func testTheBeanRatingControlAppears() throws {
-        appears(.beanRating) { app in app.otherElements["bean-rating"] }
+        appears(.beanRating) { app in app.descendants(matching: .any)["bean-rating"] }
     }
 
     // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings
@@ -467,60 +467,84 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
 
     // MARK: - VoiceOver label, value and adjusting
 
-    /// A score reads "<criterion>, <score> of 10" and moves along its scale (the slider is the
-    /// adjustable element VoiceOver swipes up and down on). M2-T76: the rating slider's marker test
-    /// (AveragesInContextUITests.testTheMarkerAppearsOnlyAfterTheSliderWasMovedAndKeepsTheValue) reads the
-    /// same slider of the same screen and runs here, on the same launch: the label and the unset value, no
-    /// marker yet, the first move shows the marker, the value is on its scale, the next moves change the
-    /// value and not the marker.
+    /// A score reads "<criterion>, <score> of 5" and moves along its scale (M2-T140: a row of beans, the adjustable
+    /// element VoiceOver swipes up and down on; the swipes themselves are unit tests, `BeanRatingControlTests`). M2-T76:
+    /// the rating's marker test (AveragesInContextUITests) reads the same row of the same screen and runs here, on the
+    /// same launch: the label and the unset value, no marker yet, the first tap on a bean shows the marker, the value is
+    /// on its scale, the next taps change the value and not the marker.
     @MainActor
     func testARatingScoreHasALabelAndAValueOnItsScale() throws {
         let app = launch(.rating, size: .standard)
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.waitForExistence(timeout: 10), "the rating has no slider")
-        XCTAssertTrue(UITestKit.scrollToMiddle(slider, in: app, band: 0.15...0.8), "the first slider did not scroll into view")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-score-")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the rating has no row of beans")
+        XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8), "the first row of beans did not scroll into view")
         let markers = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-marker-"))
-        XCTAssertFalse(slider.label.isEmpty, "the score has no VoiceOver label")
+        XCTAssertFalse(row.label.isEmpty, "the score has no VoiceOver label")
         // Nothing is marked before a score is set, so the average cannot anchor the rating.
-        XCTAssertEqual(slider.value as? String, "Not set", "an unrated brew's score is not set")
-        XCTAssertEqual(markers.count, 0, "a marker is shown before the slider was moved")
+        XCTAssertEqual(row.value as? String, "Not rated", "an unrated brew's score is not set")
+        XCTAssertEqual(markers.count, 0, "a marker is shown before a bean was tapped")
+        XCTAssertGreaterThanOrEqual(row.frame.width, 5 * 44, "five beans of 44 points")
 
-        // Move the slider with the accessibility adjustment, with retries at other positions
-        // (the first can be swallowed by a scroll in progress).
+        // Tap the fourth bean, with retries (the first can be swallowed by a scroll in progress).
         var marker = markers.firstMatch
-        for position in [0.8, 0.3, 0.9] where !marker.exists {
-            slider.adjust(toNormalizedSliderPosition: position)
+        for _ in 0..<3 where !marker.exists {
+            Self.tap(bean: 4, of: row)
             _ = marker.waitForExistence(timeout: 5)
             marker = markers.firstMatch
         }
         if !marker.exists {
-            attachTree(app, "missing: the marker after moving the slider")
+            attachTree(app, "missing: the marker after a tap on a bean")
         }
-        XCTAssertTrue(marker.exists, "no marker after the slider was moved")
+        XCTAssertTrue(marker.exists, "no marker after a bean was tapped")
 
-        // Read as "Your average for this coffee, 7.5 of 10", beside the slider's own value.
+        // Read as "Your average for this coffee, 3.5 of 5", beside the row's own value.
         let spoken = marker.label
         XCTAssertNotNil(
-            spoken.range(of: #"^Your average for this coffee, \d+(\.\d)? of \d+$"#, options: .regularExpression),
+            spoken.range(of: #"^Your average for this coffee, \d+(\.\d)? of 5$"#, options: .regularExpression),
             "the marker is read as '\(spoken)'"
         )
-        let value = try XCTUnwrap(slider.value as? String, "the score has no VoiceOver value")
-        XCTAssertTrue(value.hasSuffix(" of 10"), "the score's value is not on its scale: \(value)")
-        XCTAssertNotNil(value.range(of: #"^\d+(\.\d)? of \d+$"#, options: .regularExpression), "the slider's value is '\(value)'")
+        let value = try XCTUnwrap(row.value as? String, "the score has no VoiceOver value")
+        XCTAssertEqual(value, "4.0 of 5", "the fourth bean")
 
-        slider.adjust(toNormalizedSliderPosition: 0.1)
-        let lower = try XCTUnwrap(slider.value as? String)
-        XCTAssertTrue(lower.hasSuffix(" of 10"), lower)
-        XCTAssertNotEqual(lower, value, "moving the score did not change its value")
+        Self.tap(bean: 2, of: row)
+        XCTAssertEqual(row.value as? String, "2.0 of 5", "a tap on another bean")
+        Self.tap(bean: 2, of: row)
+        XCTAssertEqual(row.value as? String, "1.5 of 5", "a second tap gives the half")
 
-        // The marker is a fixed average: moving the slider again changes the value, not the marker.
-        slider.adjust(toNormalizedSliderPosition: 0.2)
-        let moved = try XCTUnwrap(slider.value as? String)
-        XCTAssertNotEqual(moved, value, "the slider no longer moves")
+        // The marker is a fixed average: the taps change the value, not the marker.
         XCTAssertEqual(markers.firstMatch.label, spoken, "the marker followed the score")
-        XCTAssertEqual(markers.count, 1, "only the moved slider has a marker")
-        XCTAssertFalse(slider.label.isEmpty, "the slider lost its label after it was moved")
+        XCTAssertEqual(markers.count, 1, "only the row that was set has a marker")
+        XCTAssertFalse(row.label.isEmpty, "the row lost its label after it was set")
+
+        // The first tap on an unset row sets the bean under the finger.
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-score-"))
+        for (index, bean) in [(1, 2), (2, 3), (3, 5)] {
+            let other = rows.element(boundBy: index)
+            XCTAssertTrue(UITestKit.scrollToMiddle(other, in: app, band: 0.15...0.8), "row \(index) did not scroll into view")
+            XCTAssertEqual(other.value as? String, "Not rated", "row \(index) starts unset")
+            Self.tap(bean: bean, of: other)
+            XCTAssertEqual(other.value as? String, "\(bean).0 of 5", "the first tap on row \(index)")
+        }
+    }
+
+    /// Taps the middle of bean `bean` (1 is the first) of a row of five beans.
+    @MainActor
+    static func tap(bean: Int, of row: XCUIElement) {
+        let x = (Double(bean) - 0.5) / 5
+        beans(of: row).coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+    }
+
+    /// The beans themselves. In a Form row the element of an unset row has the frame of the whole cell (title,
+    /// question and beans, 370 by 128 points on an iPhone 18 Pro), and a tap at a fraction of it misses the bean it
+    /// means; the beans are its first child of 44 points height (the frame the row has once it is set).
+    @MainActor
+    static func beans(of row: XCUIElement) -> XCUIElement {
+        guard row.frame.height > 60 else {
+            return row
+        }
+        let inner = row.children(matching: .other).firstMatch
+        return inner.exists ? inner : row
     }
 
     /// A stepper reads its field and its value with the unit, and its increment sets it.

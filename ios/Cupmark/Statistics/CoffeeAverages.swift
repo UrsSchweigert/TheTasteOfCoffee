@@ -121,7 +121,7 @@ extension StatisticsRules {
     ///   not know counts in the totals only;
     /// - means are not rounded here, `meanStyle()` rounds them when shown;
     /// - `excluding` (M2-T48) leaves one brew out, the brew being rated, so the markers on its
-    ///   sliders show the mean of the others; nil leaves none out;
+    ///   bean rows show the mean of the others; nil leaves none out;
     /// - `community` (M4) is attached to the matching rows; the app passes none yet.
     ///
     /// Pure: reads nothing else.

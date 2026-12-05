@@ -17,8 +17,6 @@ import {
   checkProject,
   describeVocabulary,
   generateSwift,
-  APP_VOCABULARY_VERSION,
-  appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
   publishedScoreScales,
@@ -118,7 +116,7 @@ test('generateSwift uses the renamed case for parents and children too', () => {
 });
 
 test('no generated case of the real vocabulary is none or some', () => {
-  const version = appVocabularyVersion();
+  const version = latestPublishedVersion();
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.doesNotMatch(swift, /^\s*case `?(none|some)`?\b/m);
   assert.doesNotMatch(swift, /\.(none|some)\b/);
@@ -155,8 +153,8 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 });
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
-  const version = appVocabularyVersion();
-  assert.equal(version, 5);
+  const version = latestPublishedVersion();
+  assert.equal(version, 6);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -232,7 +230,7 @@ test('generateSwift output changes when an id is added (the drift check can see 
 });
 
 test('the committed Vocabulary.swift matches the latest published vocabulary', () => {
-  const version = appVocabularyVersion();
+  const version = latestPublishedVersion();
   const brewFields = brewParameterFields(loadOpenApi());
   const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales() });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
@@ -404,30 +402,31 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
-// M2-T132: v6 is published, the app stays on v5 until M2-T140 raises the pin.
-test('the app vocabulary is pinned to v5: the types, the bundled folder and --check follow the pin, not the latest version', () => {
-  assert.equal(APP_VOCABULARY_VERSION, 5);
-  assert.equal(appVocabularyVersion(), 5);
+// M2-T140: the pin of M2-T132 is gone; the app bundles the latest published version (v6, beans) again.
+test('the app bundles the latest published vocabulary (v6): the types, the bundled folder and --check agree', () => {
   assert.equal(latestPublishedVersion(), 6);
-  assert.match(readFileSync(GENERATED_FILE, 'utf8'), /static let version = 5\n/);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v5\/\./);
+  const source = readFileSync(GENERATED_FILE, 'utf8');
+  assert.match(source, /static let version = 6\n/);
+  assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
   const project = readFileSync(PROJECT_FILE, 'utf8');
-  assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
-  // A folder reference moved to the latest version disagrees with the pin.
-  const moved = project.replace('path = ../contracts/vocabulary/v5;', 'path = ../contracts/vocabulary/v6;');
-  assert.notEqual(moved, project);
-  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v6')));
-  assert.throws(() => appVocabularyVersion(undefined, 99), /v99 is not a published version/);
-  // Both checks, as CI runs them.
+  assert.deepEqual(checkProject(project, 6), []);
+  // A folder reference left on v5 disagrees with the generated version.
+  const behind = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v5;');
+  assert.notEqual(behind, project);
+  assert.ok(checkProject(behind, 6).some((p) => p.includes('bundles vocabulary v5')));
+  // No pin is left in the generators.
   for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
+    assert.doesNotMatch(readFileSync(join(repoRoot, 'scripts', script), 'utf8'), /APP_VOCABULARY_VERSION|appVocabularyVersion/, script);
+    // Both checks, as CI runs them.
     const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${script}: ${run.stderr}`);
-    assert.match(run.stdout, /vocabulary v5/, script);
+    assert.match(run.stdout, /vocabulary v6/, script);
   }
 });
 
 test('checkProject requires folder references to the generated version and i18n', () => {
-  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), appVocabularyVersion()), []);
+  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), latestPublishedVersion()), []);
   const ref = (path) => `{isa = PBXFileReference; lastKnownFileType = folder; name = x; path = ${path}; sourceTree = SOURCE_ROOT; };`;
   const both = `${ref('../contracts/vocabulary/v1')}\n${ref('../contracts/i18n')}`;
   assert.deepEqual(checkProject(both, 1), []);
@@ -834,14 +833,14 @@ test('generate-ios-api: shapes it cannot represent fail instead of being dropped
 
 test('generate-ios-api: the output is deterministic', () => {
   assert.equal(generateFixture(), generateFixture());
-  const version = appVocabularyVersion();
+  const version = latestPublishedVersion();
   const real = () => generateApiSwift({ doc: loadOpenApi(), vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) });
   assert.equal(real(), real());
 });
 
 /** The real contract, generated once for the structural tests below. */
 const realApi = () => {
-  const version = appVocabularyVersion();
+  const version = latestPublishedVersion();
   const doc = loadOpenApi();
   return { doc, swift: generateApiSwift({ doc, vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) }), api: describeApi(doc, loadVocabulary(version)) };
 };
@@ -1522,7 +1521,10 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
   assert.match(screen, /ForEach\(Vocabulary\.Criterion\.allCases\)/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityDimension\.allCases\)/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityLevel\.allCases\)/);
-  assert.match(screen, /Slider\(\s*value: \$value,\s*in: bounds,\s*step: RatingDraft\.scale\.multipleOf/s);
+  // M2-T140: one row of beans per criterion on the draft's scale, no slider.
+  assert.match(screen, /BeanRatingControl\(/);
+  assert.match(screen, /rules: BeanRatingRules\(scale: RatingDraft\.scale\)/);
+  assert.doesNotMatch(screen, /\bSlider\(/, 'the rating has no slider (M2-T140)');
   assert.match(screen, /vocabulary\.question\(namespace: Vocabulary\.Criterion\.namespace/, 'each criterion shows its question from contracts/i18n');
   const lists = read('ios/Cupmark/Rating/FlavourNoteLists.swift');
   assert.match(lists, /ForEach\(Vocabulary\.FlavourCategory\.allCases\)/);
@@ -1747,7 +1749,11 @@ test('averages in context: one function with an exclusion, the marker only after
   assert.match(model, /StatisticsRules\.coffeeAverages\([\s\S]*excluding: brewLocalID/, 'the rating model uses the one function and leaves the brew out');
   assert.match(model, /func markers\(for criterion[^)]*\)[^{]*\{\s*guard draft\.score\(for: criterion\) != nil/, 'no marker before the score is set');
   const screen = masked('ios/Cupmark/Rating/RatingScreen.swift');
-  assert.match(screen, /SliderMarkerTrack\(markers: markers\)[\s\S]*allowsHitTesting\(false\)[\s\S]*accessibilityHidden\(true\)/, 'the overlay takes no touch and is hidden from VoiceOver');
+  // M2-T140: the markers are drawn on the row of beans, take no touch and are hidden from VoiceOver.
+  assert.match(screen, /ownAverage: markers\?\.own,\s*communityMean: markers\?\.community\?\.mean/);
+  const control = masked('ios/Cupmark/Rating/BeanRatingControl.swift');
+  assert.match(control, /markers\s*\.allowsHitTesting\(false\)/, 'the markers take no touch');
+  assert.match(control, /ZStack[\s\S]*Capsule\(\)[\s\S]*Circle\(\)[\s\S]*\.accessibilityHidden\(true\)/, 'the markers are hidden from VoiceOver');
   assert.match(screen, /Theme\.averageMarker/, 'the marker has its own Theme colour');
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Rating/RatingScreen.swift'), 'utf8'), /"rating-marker-/, 'the marker label has an identifier');
   for (const file of ['ios/Cupmark/Rating/RatingScreen.swift', 'ios/Cupmark/Rating/RatingFormModel.swift', 'ios/Cupmark/Brew/BrewListScreen.swift', 'ios/Cupmark/Brew/BrewListModel.swift', 'ios/Cupmark/Statistics/CoffeeAveragesSection.swift']) {
@@ -1999,9 +2005,13 @@ test('the app bundles the reference recipes and they are made for the vocabulary
     const files = target.buildPhases.map((id) => objects[id]).filter((o) => o.isa === 'PBXResourcesBuildPhase').flatMap((o) => o.files.map((id) => objects[id].fileRef));
     assert.ok(!files.includes(ref[0]), `${name} does not carry its own copy`);
   }
-  // The set is on the vocabulary the Swift types are generated from; a newer vocabulary needs a regenerated set.
+  // The set is on a published vocabulary no newer than the one the Swift types are generated from (the decoder
+  // refuses a newer one). It stays on v5 after the switch to v6 (M2-T140): v6 changed only the score scale, which a
+  // recipe does not hold, so every id and range of the set is the same in both.
   const set = JSON.parse(readFileSync(new URL('../contracts/reference/recipes.v1.json', import.meta.url), 'utf8'));
-  assert.equal(set.vocabulary_version, appVocabularyVersion());
+  assert.ok(set.vocabulary_version <= latestPublishedVersion());
+  assert.equal(set.vocabulary_version, 5);
+  assert.match(readFileSync(new URL('../ios/Cupmark/Brew/ReferenceRecipes.swift', import.meta.url), 'utf8'), /file\.vocabularyVersion <= Vocabulary\.version/);
   const decoder = readFileSync(new URL('../ios/Cupmark/Brew/ReferenceRecipes.swift', import.meta.url), 'utf8');
   assert.match(decoder, /static let resourceName = "recipes\.v1"/);
   assert.match(decoder, new RegExp(`static let formatVersion = ${set.version}\\b`));
@@ -2018,8 +2028,11 @@ test('the app bundles the taste reference, made for the vocabulary the app is ge
   const app = Object.values(objects).find((o) => o.isa === 'PBXNativeTarget' && o.name === 'Cupmark');
   const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
   assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
+  // Its numbers are on the scale of its own `vocabulary_version` (5, 1 to 10) and are converted to the app's scale
+  // when read (M2-T138), so it need not follow the app's version (v6 since M2-T140); never a newer one.
   const set = JSON.parse(readFileSync(new URL('../contracts/reference/taste.v1.json', import.meta.url), 'utf8'));
-  assert.equal(set.vocabulary_version, appVocabularyVersion());
+  assert.ok(set.vocabulary_version <= latestPublishedVersion());
+  assert.equal(set.vocabulary_version, 5);
   const decoder = readFileSync(new URL('../ios/Cupmark/Statistics/TasteReference.swift', import.meta.url), 'utf8');
   assert.match(decoder, /static let resourceName = "taste\.v1"/);
   assert.match(decoder, new RegExp(`static let formatVersion = ${set.format_version}\\b`));
@@ -2495,7 +2508,7 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   }
 });
 
-test('layout rules at accessibility text sizes: the summary card stacks and wraps, a slider keeps 44 points (M2-T56b; static, the hosting test would be fragile)', () => {
+test('layout rules at accessibility text sizes: the summary card stacks and wraps, a bean keeps 44 points (M2-T56b, M2-T140; static, the hosting test would be fragile)', () => {
   const read = (file) => readFileSync(join(repoRoot, 'ios/Cupmark', file), 'utf8');
   const averages = read('Statistics/CoffeeAveragesSection.swift');
   const summary = averages.slice(averages.indexOf('struct CoffeeSummaryRow'), averages.indexOf('struct CoffeeAverageRowView'));
@@ -2508,9 +2521,13 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
   assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
   assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
+  // M2-T140: the rating's scores are rows of beans; each bean is a 44-point target and the row keeps that width.
   const rating = read('Rating/RatingScreen.swift');
-  const slider = rating.slice(rating.indexOf('Slider('), rating.indexOf('.accessibilityIdentifier(sliderIdentifier)'));
-  assert.match(slider, /\.frame\(minHeight: 44\)/, 'the slider keeps a 44-point target');
+  assert.match(rating, /RatingBeanRow\(/);
+  const control = read('Rating/BeanRatingControl.swift');
+  assert.match(control, /static let beanTarget: CGFloat = 44/, 'a bean is a 44-point target');
+  assert.match(control, /\.frame\(width: Self\.beanTarget, height: Self\.beanTarget\)/, 'every bean has the target');
+  assert.match(control, /\.frame\(width: rowWidth, height: Self\.beanTarget\)/, 'the row keeps its width at every text size');
 });
 
 test('the chip and the glyph header blocks: decorative pictures without touches, a chip target of 44 points', () => {

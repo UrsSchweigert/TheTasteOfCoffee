@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 @testable import Cupmark
 
@@ -89,7 +91,26 @@ final class BeanRatingControlTests: XCTestCase {
         XCTAssertEqual(rules.bean(atFraction: 1), 5)
     }
 
-    /// The first swipe on an unset row gives a value as the rating slider does: from the middle, one step.
+    /// The first swipe on an unset row gives a value from the middle of the scale, one step up or down.
+    /// A touch off the row sets nothing (M2-T140 review): in a Form the cell passes a tap beside the beans, on the
+    /// title or on the question to the row's gesture, and a drag can start there too.
+    func testATouchOffTheRowFindsNoBean() throws {
+        let rules = try rules
+        let width = 220.0
+        let height = 44.0
+        // On the row, edges included.
+        XCTAssertEqual(rules.bean(atX: 0, y: 0, width: width, height: height), 1)
+        XCTAssertEqual(rules.bean(atX: 154, y: 22, width: width, height: height), 4)
+        XCTAssertEqual(rules.bean(atX: width, y: height, width: width, height: height), 5)
+        // Right of the beans (where a tap set 5), left of them, on the title and question above, below the row.
+        for (x, y) in [(239.0, 22.0), (width + 0.5, 22.0), (-0.5, 22.0), (-20.0, 22.0), (40.0, -40.0), (40.0, -0.5), (40.0, height + 0.5), (300.0, -60.0)] {
+            XCTAssertNil(rules.bean(atX: x, y: y, width: width, height: height), "a tap at \(x), \(y)")
+            XCTAssertFalse(rules.isOnRow(x: x, y: y, width: width, height: height), "a drag starting at \(x), \(y)")
+        }
+        XCTAssertTrue(rules.isOnRow(x: 110, y: 22, width: width, height: height))
+        XCTAssertFalse(rules.isOnRow(x: 0, y: 0, width: 0, height: height), "a row without width")
+    }
+
     func testVoiceOverMovesByOneHalfStep() throws {
         let rules = try rules
         XCTAssertEqual(rules.adjusted(nil, up: true), 3.5)
@@ -115,5 +136,136 @@ final class BeanRatingControlTests: XCTestCase {
         XCTAssertEqual(BeanRatingText.spoken(3.5, rules: rules, locale: Locale(identifier: "de_DE"), bundle: german), "3,5 von 5")
         XCTAssertEqual(BeanRatingText.spoken(nil, rules: rules, locale: Locale(identifier: "en_US"), bundle: english), "Not rated")
         XCTAssertEqual(BeanRatingText.spoken(nil, rules: rules, locale: Locale(identifier: "de_DE"), bundle: german), "Nicht bewertet")
+    }
+
+    // MARK: - VoiceOver on a real row (M2-T140)
+
+    /// Records what the row sets through its binding. Only the main actor uses it.
+    private final class Recorder: @unchecked Sendable {
+        var value: Double?
+        var sets = 0
+    }
+
+    /// The accessibility element with `identifier` under `root`, as UIKit gives it to VoiceOver: through each
+    /// object's `accessibilityElements` (or its indexed elements) and the subviews of a view.
+    @MainActor
+    private func element(_ identifier: String, under root: NSObject, depth: Int = 0) -> NSObject? {
+        // SwiftUI's elements answer `accessibilityIdentifier` without declaring the protocol to Swift.
+        let selector = NSSelectorFromString("accessibilityIdentifier")
+        if root.isAccessibilityElement, root.responds(to: selector), root.value(forKey: "accessibilityIdentifier") as? String == identifier {
+            return root
+        }
+        guard depth < 40 else {
+            return nil
+        }
+        var children: [NSObject] = []
+        if let elements = root.accessibilityElements {
+            children += elements.compactMap { item in item as? NSObject }
+        } else {
+            let count = root.accessibilityElementCount()
+            if count != NSNotFound, count > 0 {
+                for index in 0..<count {
+                    if let child = root.accessibilityElement(at: index) as? NSObject {
+                        children.append(child)
+                    }
+                }
+            }
+        }
+        if let view = root as? UIView {
+            children += view.subviews
+        }
+        for child in children {
+            if let found = element(identifier, under: child, depth: depth + 1) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    /// SwiftUI builds its accessibility elements only while an assistive technology or UI automation is on. A UI test
+    /// turns automation on for the app it drives; a unit test turns it on for its own process, as UI automation does,
+    /// through libAccessibility (test code only, never in the app).
+    /// Returns false when the switch is not there (another iOS version may not have it).
+    @MainActor
+    @discardableResult
+    private static func setAccessibilityAutomation(_ enabled: Bool) -> Bool {
+        guard let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW),
+              let symbol = dlsym(library, "_AXSSetAutomationEnabled") else {
+            return false
+        }
+        typealias SetEnabled = @convention(c) (Int32) -> Void
+        unsafeBitCast(symbol, to: SetEnabled.self)(enabled ? 1 : 0)
+        return true
+    }
+
+    /// Hosts one row in a window and returns its accessibility element.
+    @MainActor
+    private func hostedRow(_ recorder: Recorder) throws -> (window: UIWindow, row: NSObject) {
+        let binding = Binding<Double?>(
+            get: { recorder.value },
+            set: { value in
+                recorder.value = value
+                recorder.sets += 1
+            }
+        )
+        let control = BeanRatingControl(title: "Aroma", rules: try rules, value: binding, identifier: "bean-row-under-test", question: "How good does it smell?")
+        guard Self.setAccessibilityAutomation(true) else {
+            throw XCTSkip("libAccessibility has no _AXSSetAutomationEnabled on this iOS, so SwiftUI builds no accessibility tree in a unit test")
+        }
+        let host = UIHostingController(rootView: control)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        var row: NSObject?
+        for _ in 0..<20 where row == nil {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            row = element("bean-row-under-test", under: host.view)
+        }
+        guard let row else {
+            throw XCTSkip("SwiftUI built no accessibility element for the row on this iOS (private automation switch), so the double tap cannot be checked here")
+        }
+        return (window, row)
+    }
+
+    /// A VoiceOver double tap on the row sets nothing (M2-T140). VoiceOver activates an element with
+    /// `accessibilityActivate()`; when the element does not handle it (returns false), VoiceOver sends a touch at the
+    /// element's activation point instead. Without the row's own empty default action SwiftUI did not handle it, and
+    /// the touch at the activation point, the middle of the row, was a tap on the third bean (checked by removing the
+    /// action: `accessibilityActivate()` then returns false with the point in the middle). With it the activation is
+    /// handled and sets nothing. Swipes up and down still set the value, and the row reads its label and hint.
+    @MainActor
+    func testAVoiceOverDoubleTapOnTheRowSetsNothing() throws {
+        let rules = try rules
+        let recorder = Recorder()
+        defer {
+            Self.setAccessibilityAutomation(false)
+        }
+        let hosted = try hostedRow(recorder)
+        let row = hosted.row
+        XCTAssertEqual(row.accessibilityLabel, "Aroma")
+        XCTAssertEqual(row.accessibilityHint, "How good does it smell?")
+        XCTAssertTrue(row.accessibilityTraits.contains(.adjustable))
+        XCTAssertFalse(row.accessibilityTraits.contains(.button), "read as adjustable, not as a button: \(row.accessibilityTraits.rawValue)")
+        // Where VoiceOver would touch if the activation were not handled: the middle of the row, the third bean.
+        let frame = row.accessibilityFrame
+        let fraction = Double((row.accessibilityActivationPoint.x - frame.minX) / max(frame.width, 1))
+        XCTAssertEqual(rules.tapped(bean: rules.bean(atFraction: fraction), current: nil), 3, "the touch it replaces")
+
+        XCTAssertTrue(row.accessibilityActivate(), "the double tap is handled by the row, so VoiceOver sends no touch")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(recorder.sets, 0, "a double tap set a value")
+        XCTAssertNil(recorder.value)
+
+        row.accessibilityIncrement()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(recorder.value, rules.adjusted(nil, up: true), "a swipe up still sets the value")
+        XCTAssertEqual(recorder.sets, 1)
+
+        XCTAssertTrue(row.accessibilityActivate())
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        XCTAssertEqual(recorder.sets, 1, "a double tap on a set row changes nothing either")
+        XCTAssertEqual(recorder.value, rules.adjusted(nil, up: true))
+        withExtendedLifetime(hosted.window) {}
     }
 }

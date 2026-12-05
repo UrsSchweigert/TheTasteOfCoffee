@@ -40,7 +40,7 @@ struct BeanSummaryView: View {
     }
 }
 
-/// The bag's and the product's mean overall score as text lines (M2-T49): "Overall 7.4, rated
+/// The bag's and the product's mean overall score as text lines (M2-T49): "Overall 3.7, rated
 /// brews 3" and, with more than one bag of the bean, "All bags 7.1, rated brews 5". A line
 /// that has no rated brew behind it is not drawn (no zeros). The lines wrap at every Dynamic
 /// Type size; the number is formatted in the device locale with one decimal.
@@ -67,7 +67,7 @@ struct ShelfAverageLines: View {
         }
     }
 
-    /// "Overall 7.4, rated brews 3" (the wording of the summary row of a coffee's screen).
+    /// "Overall 3.7, rated brews 3" (the wording of the summary row of a coffee's screen).
     static func bagText(_ average: OverallAverage, locale: Locale) -> String {
         L10n.coffeeSummaryOverall(mean: mean(average, locale: locale), brews: count(average, locale: locale))
     }

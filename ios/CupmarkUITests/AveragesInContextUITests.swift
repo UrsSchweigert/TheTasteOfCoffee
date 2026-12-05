@@ -1,6 +1,6 @@
 import XCTest
 
-/// Averages in context (M2-T48): the marker on a rating slider after it was moved, the summary
+/// Averages in context (M2-T48): the marker on a rating's row of beans after it was set, the summary
 /// row at the top of a coffee's screen, and the averages on the brew list rows. The app is
 /// started with the Debug-only launch argument (`UITestLaunch`) on the `rating` and `shelf`
 /// screens; the fixture store's first bag holds three rated brews and one unrated brew (the
@@ -47,8 +47,8 @@ final class AveragesInContextUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
     }
 
-    // The rating slider's marker test moved into AccessibilityVoiceOverTests.testARatingScoreHasALabelAndAValueOnItsScale
-    // (M2-T76), which launches the same screen and reads the same slider; the rating screen's delete flow moved into
+    // The rating's marker test moved into AccessibilityVoiceOverTests.testARatingScoreHasALabelAndAValueOnItsScale
+    // (M2-T76), which launches the same screen and reads the same row of beans; the rating screen's delete flow moved into
     // AccessibilityVoiceOverTests.testBackFromARatingShowsTheBrewList.
 
     // MARK: - The coffee's screen

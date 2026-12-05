@@ -34,9 +34,9 @@ enum Theme {
     /// Error and failure text and its icon. The system red is 3.0 to 3.4:1 on cream; the
     /// destructive button role keeps the system red.
     static let errorText = Color("ErrorText")
-    /// The marker of the user's average on a rating slider, and its number (M2-T48). Teal, so
-    /// it differs in hue from the espresso thumb and track; the marker is also a diamond, not
-    /// a circle. Drawn beside the track, on the row.
+    /// The marker of the user's average on a rating criterion's row of beans, and its number (M2-T48). Teal, so
+    /// it differs in hue from the espresso beans; the marker is also a thin upright bar, not the
+    /// community's ring. Drawn on the row of beans (M2-T140).
     static let averageMarker = Color("AverageMarker")
     /// Cream (`#F3E3C8`, the same in light and dark mode): text and icons on the dark marble art
     /// of the title screen and on the calm dark pill, and the title bar's text. The marble is dark in

@@ -37,11 +37,14 @@ enum StoreFixtures {
         return calendar
     }
 
-    /// One score for every criterion of the bundled vocabulary, 5.0, 5.5, 6.0, ...
+    /// One score for every criterion of the bundled vocabulary, on its scale: the minimum, then
+    /// one step more for each criterion (1.0, 1.5, 2.0, ... on the bean scale of v6), never above
+    /// the maximum.
     static func scores() throws -> API.Scores {
+        let scale = Vocabulary.Ranges.scale
         var values: [String: Double] = [:]
         for (index, criterion) in Vocabulary.Criterion.allCases.enumerated() {
-            values[criterion.rawValue] = 5 + Double(index % 10) * 0.5
+            values[criterion.rawValue] = min(scale.maximum, scale.minimum + Double(index) * scale.multipleOf)
         }
         return try JSONDecoder().decode(API.Scores.self, from: JSONEncoder().encode(values))
     }

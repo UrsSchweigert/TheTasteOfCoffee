@@ -170,7 +170,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
             let score = element("viewer-detail-score", in: app)
             _ = scrollToMiddle(score, in: app)
             requireExists(score, "step 1: the overall score", in: app, timeout: 5)
-            XCTAssertTrue((score.value as? String ?? "").hasSuffix(" of 10"), "step 1: the score is read on its scale: \(score.value as? String ?? "none")")
+            XCTAssertTrue((score.value as? String ?? "").hasSuffix(" of 5"), "step 1: the score is read on its scale: \(score.value as? String ?? "none")")
 
             // The links and delete have labels.
             XCTAssertTrue(element("viewer-link-brew", in: app).exists || scrollToMiddle(element("viewer-link-brew", in: app), in: app), "step 1: the brew link is not in view")

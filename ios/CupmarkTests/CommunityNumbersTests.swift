@@ -3,24 +3,24 @@ import XCTest
 
 /// The community numbers next to the user's own (M4-T23, ADR 0046): what each answer of
 /// `GET /beans/{bean_id}/community` lets a screen show, the row model that carries it, the
-/// session cache, and the marker rule of the rating sliders. Every number in these tests is a
-/// number the server's body holds; the app computes none.
+/// session cache, and the marker rule of the rating's bean rows. Every number in these tests is a
+/// number the server's body holds, on the bean scale (1 to 5, M2-T140); the app computes none.
 @MainActor
 final class CommunityNumbersTests: XCTestCase {
     private let beanID = "01JD00000000000000000000B1"
 
     // MARK: - Bodies
 
-    private func criteria(overall: Double = 7.4) -> API.CommunityCriteria {
-        let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 1.0) }
+    private func criteria(overall: Double = 3.7, aroma: Double = 3.5) -> API.CommunityCriteria {
+        let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 0.5) }
         return API.CommunityCriteria(
-            aroma: stats(7.0), flavour: stats(7.2), aftertaste: stats(6.8), acidity: stats(7.6),
-            body: stats(7.1), sweetness: stats(7.3), balance: stats(7.5), overall: stats(overall)
+            aroma: stats(aroma), flavour: stats(3.6), aftertaste: stats(3.4), acidity: stats(3.8),
+            body: stats(3.6), sweetness: stats(3.7), balance: stats(3.8), overall: stats(overall)
         )
     }
 
     private func okBody(raters: Int = 12) -> API.Community {
-        API.Community(status: .ok, verified: true, overall: 7.4, raters: raters, criteria: criteria())
+        API.Community(status: .ok, verified: true, overall: 3.7, raters: raters, criteria: criteria())
     }
 
     private let entitled = Entitlement(state: .subscribed)
@@ -32,34 +32,34 @@ final class CommunityNumbersTests: XCTestCase {
         for entitlement in [entitled, trial] {
             let state = CommunityState.state(from: okBody(), entitlement: entitlement)
             XCTAssertEqual(Set(state.values.keys), Set(Vocabulary.Criterion.allCases))
-            XCTAssertEqual(state.values[.overall], CommunityValue(mean: 7.4, raters: 12))
-            XCTAssertEqual(state.values[.aroma], CommunityValue(mean: 7.0, raters: 12))
+            XCTAssertEqual(state.values[.overall], CommunityValue(mean: 3.7, raters: 12))
+            XCTAssertEqual(state.values[.aroma], CommunityValue(mean: 3.5, raters: 12))
         }
     }
 
     func testAFreeUserSeesTheOverallOnlyEvenIfABodyHeldMore() {
         for entitlement: Entitlement? in [.free, Entitlement(state: .expired), nil] {
             let state = CommunityState.state(from: okBody(), entitlement: entitlement)
-            XCTAssertEqual(state.values, [.overall: CommunityValue(mean: 7.4, raters: 12)])
+            XCTAssertEqual(state.values, [.overall: CommunityValue(mean: 3.7, raters: 12)])
         }
     }
 
     func testTheGiveToGetAnswerShowsTheOverallForAFreeAndForAnEntitledUser() {
-        let body = API.Community(status: .overallOnly, verified: true, overall: 7.4, raters: 12)
+        let body = API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 12)
         for entitlement: Entitlement? in [.free, entitled] {
             XCTAssertEqual(
                 CommunityState.state(from: body, entitlement: entitlement),
-                .numbers(CommunityNumbers(values: [.overall: CommunityValue(mean: 7.4, raters: 12)], verified: true))
+                .numbers(CommunityNumbers(values: [.overall: CommunityValue(mean: 3.7, raters: 12)], verified: true))
             )
         }
     }
 
     func testAWithheldPartIsSimplyAbsent() {
         // Withheld criteria: the body has no criteria object, only the overall.
-        let withoutCriteria = API.Community(status: .ok, verified: false, overall: 6.5, raters: 9)
-        XCTAssertEqual(CommunityState.state(from: withoutCriteria, entitlement: entitled).values, [.overall: CommunityValue(mean: 6.5, raters: 9)])
+        let withoutCriteria = API.Community(status: .ok, verified: false, overall: 3.2, raters: 9)
+        XCTAssertEqual(CommunityState.state(from: withoutCriteria, entitlement: entitled).values, [.overall: CommunityValue(mean: 3.2, raters: 9)])
         // Nothing usable: no rater count, or no mean at all.
-        XCTAssertEqual(CommunityState.state(from: API.Community(status: .ok, overall: 7, criteria: criteria()), entitlement: entitled), .hidden)
+        XCTAssertEqual(CommunityState.state(from: API.Community(status: .ok, overall: 3.5, criteria: criteria()), entitlement: entitled), .hidden)
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .ok, raters: 8), entitlement: entitled), .hidden)
     }
 
@@ -76,8 +76,30 @@ final class CommunityNumbersTests: XCTestCase {
 
     func testStaleNumbersAndAMeanOffTheScaleShowNothing() {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .notAvailable), entitlement: entitled), .hidden)
-        let offScale = API.Community(status: .overallOnly, overall: 11, raters: 12)
+        let offScale = API.Community(status: .overallOnly, overall: 5.5, raters: 12)
         XCTAssertEqual(CommunityState.state(from: offScale, entitlement: entitled), .hidden)
+        let belowScale = API.Community(status: .overallOnly, overall: 0.5, raters: 12)
+        XCTAssertEqual(CommunityState.state(from: belowScale, entitlement: entitled), .hidden)
+    }
+
+    /// M2-T140: a community answer is taken only on the bean scale, 1 to 5. An answer of a server
+    /// before the bean rebuild (means on 1 to 10) shows nothing at all, not the means that happen
+    /// to lie under 5 and would be read as beans.
+    func testAnAnswerWithAnyMeanOffTheBeanScaleShowsNoNumberAtAll() {
+        XCTAssertEqual(RatingDraft.scale.minimum, 1)
+        XCTAssertEqual(RatingDraft.scale.maximum, 5)
+        for entitlement: Entitlement? in [entitled, .free] {
+            let tenPoint = API.Community(status: .ok, verified: true, overall: 7.4, raters: 12, criteria: criteria(overall: 7.4))
+            XCTAssertEqual(CommunityState.state(from: tenPoint, entitlement: entitlement), .hidden)
+            XCTAssertTrue(CommunityState.state(from: tenPoint, entitlement: entitlement).values.isEmpty)
+        }
+        // One criterion on the old scale is enough for the whole answer to be refused.
+        let oneOff = API.Community(status: .ok, verified: true, overall: 3.7, raters: 12, criteria: criteria(aroma: 7.0))
+        XCTAssertEqual(CommunityState.state(from: oneOff, entitlement: entitled), .hidden)
+        // The edges of the scale are on it.
+        let edges = API.Community(status: .ok, verified: true, overall: 5, raters: 12, criteria: criteria(overall: 5, aroma: 1))
+        XCTAssertEqual(CommunityState.state(from: edges, entitlement: entitled).values[.aroma], CommunityValue(mean: 1, raters: 12))
+        XCTAssertEqual(CommunityState.state(from: edges, entitlement: entitled).values[.overall], CommunityValue(mean: 5, raters: 12))
     }
 
     func testAForbiddenReadIsTheLockedStateAndEveryOtherFailureShowsNothing() {
@@ -97,8 +119,8 @@ final class CommunityNumbersTests: XCTestCase {
         CoffeeAverages(
             ratedBrews: 3,
             rows: [
-                CoffeeAverageRow(criterion: .aroma, mean: 7.5, scoredBrews: 3, community: nil),
-                CoffeeAverageRow(criterion: .overall, mean: 8, scoredBrews: 3, community: nil)
+                CoffeeAverageRow(criterion: .aroma, mean: 3.8, scoredBrews: 3, community: nil),
+                CoffeeAverageRow(criterion: .overall, mean: 4, scoredBrews: 3, community: nil)
             ],
             methods: []
         )
@@ -115,17 +137,17 @@ final class CommunityNumbersTests: XCTestCase {
     func testAnEntitledReadFillsEveryRowItHasAndAFreeReadTheOverallRowOnly() {
         let full = CommunityState.state(from: okBody(), entitlement: entitled)
         let rows = averages().withCommunity(full.values).rows
-        XCTAssertEqual(rows.map(\.community), [CommunityValue(mean: 7.0, raters: 12), CommunityValue(mean: 7.4, raters: 12)])
-        XCTAssertEqual(rows.map(\.mean), [7.5, 8], "the user's own values are untouched")
+        XCTAssertEqual(rows.map(\.community), [CommunityValue(mean: 3.5, raters: 12), CommunityValue(mean: 3.7, raters: 12)])
+        XCTAssertEqual(rows.map(\.mean), [3.8, 4], "the user's own values are untouched")
 
         let free = CommunityState.state(from: okBody(), entitlement: .free)
-        XCTAssertEqual(averages().withCommunity(free.values).rows.map(\.community), [nil, CommunityValue(mean: 7.4, raters: 12)])
+        XCTAssertEqual(averages().withCommunity(free.values).rows.map(\.community), [nil, CommunityValue(mean: 3.7, raters: 12)])
     }
 
     func testTheMethodBreakdownKeepsTheUsersOwnNumbersOnly() {
         let method = CoffeeMethodAverages(method: Vocabulary.Method.allCases[0], ratedBrews: 3, rows: averages().rows)
         let withMethod = CoffeeAverages(ratedBrews: 3, rows: averages().rows, methods: [method])
-        let merged = withMethod.withCommunity([.overall: CommunityValue(mean: 7.4, raters: 12)])
+        let merged = withMethod.withCommunity([.overall: CommunityValue(mean: 3.7, raters: 12)])
         XCTAssertEqual(merged.methods, [method])
     }
 
@@ -138,14 +160,14 @@ final class CommunityNumbersTests: XCTestCase {
     }
 
     func testTheCommunityValueReadsWithItsOwnVoiceOverText() throws {
-        let value = CommunityValue(mean: 7.4, raters: 12)
+        let value = CommunityValue(mean: 3.7, raters: 12)
         XCTAssertEqual(
             CommunitySpoken.text(value, locale: Locale(identifier: "en_US"), bundle: try bundle(.en)),
-            "Community average 7.4 of 10, from 12 raters"
+            "Community average 3.7 of 5, from 12 raters"
         )
         XCTAssertEqual(
             CommunitySpoken.text(value, locale: Locale(identifier: "de_DE"), bundle: try bundle(.de)),
-            "Community-Durchschnitt 7,4 von 10, bei 12 Bewertenden"
+            "Community-Durchschnitt 3,7 von 5, bei 12 Bewertenden"
         )
     }
 
@@ -185,13 +207,13 @@ final class CommunityNumbersTests: XCTestCase {
         let back = await loader.state(forBean: beanID, entitlement: entitled)
         XCTAssertEqual(offline, .hidden)
         XCTAssertEqual(forbidden, .locked)
-        XCTAssertEqual(back.values[.overall]?.mean, 7.4)
+        XCTAssertEqual(back.values[.overall]?.mean, 3.7)
         let calls = await reader.calls
         XCTAssertEqual(calls.count, 3)
     }
 
     func testABoughtSubscriptionReadsAgainInsteadOfShowingTheFreeUsersAnswer() async {
-        let overall = API.Community(status: .overallOnly, verified: true, overall: 7.4, raters: 12)
+        let overall = API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 12)
         let reader = FakeReader([.success(overall), .success(okBody())])
         let loader = CommunityLoader(reader: reader)
         let free = await loader.state(forBean: beanID, entitlement: .free)
@@ -256,9 +278,9 @@ final class CommunityNumbersTests: XCTestCase {
         XCTAssertEqual(UserDefaults.standard.dictionaryRepresentation().keys.sorted(), before)
     }
 
-    // MARK: - The rating sliders
+    // MARK: - The rating's bean rows
 
-    func testTheSecondMarkerAppearsOnlyAfterTheSliderIsSetAndOnlyForTheCriteriaTheServerReturned() throws {
+    func testTheSecondMarkerAppearsOnlyAfterTheScoreIsSetAndOnlyForTheCriteriaTheServerReturned() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
@@ -267,10 +289,10 @@ final class CommunityNumbersTests: XCTestCase {
 
         // A free user's answer holds the overall only.
         model.setCommunityValues(CommunityState.state(from: okBody(), entitlement: .free).values)
-        XCTAssertNil(model.markers(for: .overall), "hidden until the user set the slider")
-        model.beginSliding(.overall)
-        model.beginSliding(.aroma)
-        XCTAssertEqual(model.markers(for: .overall)?.community, CommunityValue(mean: 7.4, raters: 12))
+        XCTAssertNil(model.markers(for: .overall), "hidden until the user set the score")
+        model.setScore(3, for: .overall)
+        model.setScore(3, for: .aroma)
+        XCTAssertEqual(model.markers(for: .overall)?.community, CommunityValue(mean: 3.7, raters: 12))
         XCTAssertNil(model.markers(for: .aroma), "no value for a criterion the server withheld")
 
         // Not enough ratings: no marker at all.

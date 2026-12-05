@@ -36,7 +36,7 @@ final class NoteEditorUITests: XCTestCase {
     private func reach(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let target = element(identifier, in: app)
         // The screen is up when its toolbar is: the form is lazy and builds the row only near the window, so waiting
-        // for the row itself (below the sliders) timed out for a row that scrolling would have brought (M2-T113).
+        // for the row itself (below the rows of beans) timed out for a row that scrolling would have brought (M2-T113).
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "the rating screen did not appear")
         XCTAssertTrue(UITestKit.scrollUntilHittable(target, in: app, attempts: 25), "\(identifier) is not on screen after scrolling")
         return target
@@ -122,7 +122,7 @@ final class NoteEditorUITests: XCTestCase {
 
     /// In the logging flow (the rating straight after a brew, `.afterBrew`) the locked state is plain text: it is not a
     /// button and tapping it opens nothing (docs/08: never a paywall in the logging flow, M4-T22). The real rating
-    /// screen, started scrolled to its note row (`rating-at-note`): dragging there past the sliders ran out of drags on
+    /// screen, started scrolled to its note row (`rating-at-note`): dragging there past the rows of beans ran out of drags on
     /// iOS 18.6 and 27.2.
     @MainActor
     func testWithoutASubscriptionTheRatingAfterABrewShowsPlainTextAndNoPaywall() throws {
@@ -147,7 +147,7 @@ final class NoteEditorUITests: XCTestCase {
     /// paywall (M4-T22); there is still no editor. With the access of the logging flow (`.afterBrew`) the same row stays
     /// plain text and opens nothing. The rating's note row is shown on its own here, with the access the rating gives it
     /// in each mode (`RatingScreen.Mode.paywallAccess`, unit-tested in `PaywallTests`): on the rating it sits below the
-    /// sliders, where drags land on a slider (iOS 27) and reaching it took up to the whole scroll budget.
+    /// rows of beans, where drags could land on a control and reaching it took up to the whole scroll budget.
     @MainActor
     func testWithoutASubscriptionTheUpgradeEntryOpensThePaywallOutsideTheLoggingFlow() throws {
         for state in ["free", "expired"] {
