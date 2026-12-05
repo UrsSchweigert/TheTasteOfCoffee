@@ -353,7 +353,12 @@ final class BagLookPictureTests: XCTestCase {
         let name = CGRect(origin: layout.labelOrigin, size: layout.labelSize)
         let cream = layout.colourLabelFrame.inset(by: UIEdgeInsets(top: layout.colourBandTop, left: 0, bottom: layout.colourBandBottom, right: 0))
         XCTAssertTrue(cream.insetBy(dx: -0.5, dy: -0.5).contains(name))
-        XCTAssertLessThanOrEqual(HomeSceneLayout.stripNameSize(scaled: 40), HomeSceneLayout.stripNameLargestSize)
+        // Two lines of the name fit the strip at every text size, on the small phone too.
+        for screen in [layout, HomeSceneLayout(width: 335, screenHeight: 667)] {
+            let size = screen.stripNameSize(scaled: 40)
+            XCTAssertLessThanOrEqual(size, HomeSceneLayout.stripNameLargestSize)
+            XCTAssertLessThanOrEqual(2 * size * HomeSceneLayout.stripNameLineHeightFactor, screen.photoStripHeight + 0.001)
+        }
     }
 }
 

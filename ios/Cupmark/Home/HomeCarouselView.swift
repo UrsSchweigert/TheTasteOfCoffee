@@ -829,7 +829,7 @@ struct HomeCarouselView: View {
                 .clipped()
             HStack(spacing: 2) {
                 Text(verbatim: title)
-                    .font(.system(size: HomeSceneLayout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
+                    .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
                     .foregroundStyle(Theme.espresso)
                     .multilineTextAlignment(score == nil ? .center : .leading)
                     .lineLimit(2)

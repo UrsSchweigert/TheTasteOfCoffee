@@ -219,10 +219,13 @@ struct HomeSceneLayout: Equatable, Sendable {
     var colourBandTop: CGFloat { CGFloat(Scene.colourBandTop) * artScale }
     var colourBandBottom: CGFloat { CGFloat(Scene.colourBandBottom) * artScale }
 
-    /// The name on the strip: a little smaller than on a plain label, as the strip is low.
-    static func stripNameSize(scaled: CGFloat) -> CGFloat {
-        min(scaled * 0.8, stripNameLargestSize)
+    /// The name on the strip: a little smaller than on a plain label, as the strip is low, and never so large that its
+    /// two lines are higher than the strip (on a small phone at the large text sizes the name would be cut).
+    func stripNameSize(scaled: CGFloat) -> CGFloat {
+        min(scaled * 0.8, Self.stripNameLargestSize, photoStripHeight / (2 * Self.stripNameLineHeightFactor))
     }
+
+    static let stripNameLineHeightFactor: CGFloat = 1.25
 
     static let stripNameLargestSize: CGFloat = 11
 }
