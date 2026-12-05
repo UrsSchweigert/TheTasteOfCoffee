@@ -2132,7 +2132,7 @@ Planning notes (planned 2026-11-25):
   - Dev stage deployed and checked; not inside the no-deploy window between the merges of M2-T132 and M2-T134. Prod is not touched.
 
 ### M2-T152 iOS: change the product of a bag with brews
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #349 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: M2-T148, M2-T151
 - implements: owner decision, 2026-12-04.
@@ -2214,7 +2214,7 @@ Planning notes (planned 2026-11-25):
 ---
 
 ### M2-T159 iOS: the whole bag screen follows the finger when turning to another bag
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #348 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: M2-T144, M2-T158
 - implements: the owner's device check, 2026-12-04 (issue #310): after a title swipe the rest of the screen just changes. The owner chose "the whole screen follows" over "the rest slides in afterwards".
@@ -2226,7 +2226,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): built as the full version, not the fallback (`BagScreen`, `BagTurnMotion` in `Shelf/BagPaging.swift`; ios/README.md "The bag screen follows the finger"). The whole screen under the navigation bar follows the finger, with the neighbouring bag's screen beside it; the marble stays still and each screen carries its own tint; the same screen stays after the turn. The swipe still starts on the title area; with unsaved changes the whole screen gives and springs back. Simulator recording (iPhone 18 Pro, iOS 27.2): the neighbour was complete while held and nothing changed after the finish. No stutter seen on the simulator; only the phone can tell. Not tried on a screen: Reduce Motion, VoiceOver, a bag with a package photo or community numbers during a drag (both load as the neighbour is built and could arrive late). No tap count changed. Waits for review, the local check and the owner's look on the phone.
 
 ### M2-T160 iOS: a somewhat stronger bag colour behind the bag screen
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #348 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: M2-T145
 - implements: the owner's device check, 2026-12-04 (issue #310): the colour can be a bit stronger.
@@ -2236,7 +2236,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): kraft 0.16 to 0.26, black 0.35 to 0.50, cream 0.12 to 0.20. Lowest cream-on-plate contrast over the tint: kraft 8.7:1, black 11.2:1, cream 8.2:1 (needs 4.5:1). Reduce Transparency and Increase Contrast still drop the layer. Waits for the owner's look on the phone.
 
 ### M2-T161 iOS: the shelf arrows dim when they cannot be used
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #348 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: none
 - implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
@@ -2247,7 +2247,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): an arrow that cannot be used is drawn at 0.4 (`HomeSceneLayout.arrowOpacity`), seen on the simulator; it stays disabled for VoiceOver. A disabled control is exempt from the contrast minimum; enabled arrows are unchanged. Unit test. Waits for the local check and the `ios` job.
 
 ### M2-T162 iOS: info popovers are not cut off on the smallest phone
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #348 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: none
 - implements: the handover of 2026-12-04 (issue #342), small follow-up; owner, 2026-12-04.
@@ -2258,7 +2258,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause: a popover takes its height from the text at the overlay's ideal width (340), wider than the popover on the small phone, so it came out too low (110 to 195 points for the Settings texts) and cut them. The ideal width is now 280 for every info icon (also on large phones). UI test on the SE class in German at XXXL (`testTheInfoPopoversShowTheirWholeTextInGermanAtALargeTextSize`, the six Settings icons): failed on four before, passes now. The accessibility sizes use the scrolling sheet as before and have no new test. Waits for the local check and the `ios` job.
 
 ### M2-T163 iOS: follow-ups of the UI batch review (accessibility, tests, docs)
-- status: needs-mac-verification
+- status: done (2026-12-05: merged in #348 with the full local check; the owner tested the build and said everything looks good, issue #310)
 - owner: ios-engineer
 - depends: none
 - implements: issue #286; owner, 2026-12-04.
