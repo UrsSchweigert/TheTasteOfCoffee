@@ -353,6 +353,12 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         appears(.recipes) { app in app.buttons["recipe-row"].firstMatch }
     }
 
+    /// The launch of the bean rating control's audit (M2-T139).
+    @MainActor
+    func testTheBeanRatingControlAppears() throws {
+        appears(.beanRating) { app in app.otherElements["bean-rating"] }
+    }
+
     // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings
     // (M2-T76): that test opens both screens through the app's own navigation, and it runs on every pull request.
     // The launch-argument screens .settings and .statistics are still audited (AccessibilityAuditTests) and still

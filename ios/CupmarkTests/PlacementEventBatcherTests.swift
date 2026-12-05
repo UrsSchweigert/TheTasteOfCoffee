@@ -75,6 +75,30 @@ final class PlacementEventBatcherTests: XCTestCase {
         XCTAssertEqual(batcher.held.events.count, 4, "a new day counts again")
     }
 
+    /// Sent and accepted today, the same placement and event is not held again until the UTC day changes.
+    func testAnEventSentTodayIsNotCountedAgainTheSameDay() async {
+        let batcher = makeBatcher()
+        batcher.record(.shown, placement: id(1))
+        let sent = await batcher.sendIfDue()
+        XCTAssertTrue(sent)
+        batcher.record(.shown, placement: id(1))
+        XCTAssertTrue(batcher.held.events.isEmpty, "already counted today")
+        XCTAssertTrue(makeBatcher().held.events.isEmpty)
+        makeBatcher().record(.shown, placement: id(1))
+        XCTAssertTrue(makeBatcher().held.events.isEmpty, "also after a restart the same day")
+        batcher.record(.tapped, placement: id(1))
+        XCTAssertEqual(batcher.held.events.count, 1, "another event of the same placement counts")
+
+        clock.advance(days: 1)
+        let next = makeBatcher()
+        next.record(.shown, placement: id(1))
+        XCTAssertEqual(next.held.events.map(\.event), [.tapped, .shown], "a new day counts again")
+        XCTAssertTrue(next.held.sentToday.isEmpty, "yesterday's sent keys are dropped")
+        let sentNextDay = await next.sendIfDue()
+        XCTAssertTrue(sentNextDay)
+        XCTAssertEqual(client.requests.map(\.items.count), [1, 2])
+    }
+
     func testOneBatchOfAtMostTwentyAtMostOnceADay() async {
         let batcher = makeBatcher()
         for n in 0..<25 {

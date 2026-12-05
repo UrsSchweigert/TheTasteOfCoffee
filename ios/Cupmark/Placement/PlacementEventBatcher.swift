@@ -58,6 +58,18 @@ final class PlacementEventBatcher {
     struct Held: Codable, Equatable, Sendable {
         var events: [HeldPlacementEvent] = []
         var lastTryDay: String?
+        /// The events already sent and accepted today, kept until the UTC day changes, so the same placement and
+        /// event on the same day is not held and counted a second time.
+        var sentToday: [HeldPlacementEvent] = []
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            events = try container.decodeIfPresent([HeldPlacementEvent].self, forKey: .events) ?? []
+            lastTryDay = try container.decodeIfPresent(String.self, forKey: .lastTryDay)
+            sentToday = try container.decodeIfPresent([HeldPlacementEvent].self, forKey: .sentToday) ?? []
+        }
     }
 
     private let client: any PlacementEventSending
@@ -84,7 +96,7 @@ final class PlacementEventBatcher {
         held = PlacementEventBatcher.load(from: defaults)
     }
 
-    /// Keeps one event, unless the consent is not accepted or the same placement and event are held for today.
+    /// Keeps one event, unless the consent is not accepted or the same placement and event are held or were sent today.
     func record(_ event: Vocabulary.PlacementEvent, placement: API.PlacementId) {
         guard consent() == .accepted else {
             dropAllUnlessAccepted()
@@ -95,7 +107,9 @@ final class PlacementEventBatcher {
         }
         let today = PlacementEventBatcher.utcDay(of: now())
         let item = HeldPlacementEvent(placementID: placement, event: event, day: today)
-        guard !held.events.contains(item) else {
+        trim(today: today)
+        guard !held.events.contains(item), !held.sentToday.contains(item) else {
+            save()
             return
         }
         held.events.append(item)
@@ -133,6 +147,7 @@ final class PlacementEventBatcher {
             return false
         }
         held.events.removeAll { item in batch.contains(item) }
+        held.sentToday.append(contentsOf: batch.filter { item in item.day == today })
         save()
         return true
     }
@@ -182,6 +197,7 @@ final class PlacementEventBatcher {
 
     /// Drops events older than the age limit (and any whose day does not read), then the oldest above the hold limit.
     private func trim(today: String) {
+        held.sentToday.removeAll { item in item.day != today }
         held.events.removeAll { item in
             guard let age = PlacementEventBatcher.days(from: item.day, to: today) else {
                 return true
