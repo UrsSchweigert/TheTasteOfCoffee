@@ -2285,6 +2285,18 @@ Planning notes (planned 2026-11-25):
 - note: one batch with M2-T159 to M2-T164 (owner, 2026-12-04).
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause NOT found, task not done. The failures on record (runner iOS 18.6 once, Mac three times or more) are all the first wait after `forceRenewalOfSubscription`: no renewal reached the store within 60 s. Did not reproduce on iOS 27.2: 8 repetitions in one process, one full unit run after a fresh install and the prime (1613 tests, 0 failures), 40 repetitions each in a new process. In every good run the renewal had reached the API when the call returned. So not ruled out: whether StoreKitTest made the transaction at all in a failing run, or made it and `Transaction.updates` did not deliver it. The test now says which on a timeout (session transactions, posts, owed ids, in the failure message only; nothing skipped, no longer allowance). Next: read that message at the next failure; keep issue #281 open. Not done here: removing the known-red list from `.claude/skills/next-task/SKILL.md` (and the same sentence in the header of `scripts/local-check.sh`) and closing #275: the lead does it.
 
+### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
+- status: todo
+- owner: infra-engineer
+- depends: none
+- implements: found on 2026-12-05 on the Mac: every run of the infra tests leaves `cdk.out*` folders in the system temporary folder (about 15,000 folders, 76 GB).
+- acceptance:
+  - The cause is confirmed and named in the task note. Suspected, not yet confirmed: `new App(...)` without an `outdir`, which makes the CDK create a temporary folder that nothing removes (`infra/test/helpers.ts`, also `infra/test/nightly.test.ts` and the apps built through `buildApp` in `testApp`).
+  - A full `npm test` in `infra/` leaves nothing behind in the system temporary folder, also when a test fails. A check shows it (the test run uses a temporary folder of its own that is removed at the end, or the folders are counted before and after).
+  - `cdk synth` of the app and the deploy scripts write where they did before; no assertion is dropped or weakened.
+  - `npm test` in `infra/` and `cdk synth` pass.
+  - The folders already on the Mac are not deleted by this task; the note says how the owner can remove them.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
