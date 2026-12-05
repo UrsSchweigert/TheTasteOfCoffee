@@ -197,6 +197,35 @@ final class APIClient: Sendable {
         _ = try await send(.completeLabelPhoto, path: ["photo_id": photoID])
     }
 
+    // MARK: - Pick flow (free, ADR 0053 point 7)
+
+    /// `GET /roaster_countries`. Status `notAvailable` when the server holds no imported roasters.
+    func listRoasterCountries() async throws -> API.RoasterCountryList {
+        let data = try await send(.listRoasterCountries)
+        return try decode(API.RoasterCountryList.self, from: data)
+    }
+
+    /// `GET /roasters?country_id=<id>`, one page. The filter is the server's country id.
+    func listRoasters(countryID: ResourceID, cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.RoasterPage {
+        var query = [URLQueryItem(name: "country_id", value: countryID.rawValue)]
+        query.append(contentsOf: try pageQuery(cursor: cursor, limit: limit))
+        let data = try await send(.listRoasters, query: query)
+        return try decode(API.RoasterPage.self, from: data)
+    }
+
+    /// `GET /roasters/{roaster_id}/coffees`, one page. `notFound` for an unknown roaster.
+    func listRoasterCoffees(_ roasterID: ResourceID, cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.CatalogueCoffeePage {
+        let query = try pageQuery(cursor: cursor, limit: limit)
+        let data = try await send(.listRoasterCoffees, path: ["roaster_id": roasterID], query: query)
+        return try decode(API.CatalogueCoffeePage.self, from: data)
+    }
+
+    /// `GET /catalogue_coffees/{catalogue_coffee_id}`. `beanId` is set when a bean exists.
+    func getCatalogueCoffee(_ catalogueCoffeeID: ResourceID) async throws -> API.CatalogueCoffeeDetail {
+        let data = try await send(.getCatalogueCoffee, path: ["catalogue_coffee_id": catalogueCoffeeID])
+        return try decode(API.CatalogueCoffeeDetail.self, from: data)
+    }
+
     // MARK: - Shelf
 
     /// `GET /shelf`, one page.

@@ -36,7 +36,13 @@ interface ContractOperation {
 /**
  * Contract-first operations that no handler serves yet (CLAUDE.md). Empty since M4-T17: every operation of the contract has a route. A new contract-only operation is listed here until its backend and infra tasks are done.
  */
-const CONTRACT_ONLY: string[] = [];
+// The pick-flow reads are in the contract since M7-T20; M7-T25 adds their routes and empties this list.
+const CONTRACT_ONLY: string[] = [
+  'GET /roaster_countries',
+  'GET /roasters',
+  'GET /roasters/{roaster_id}/coffees',
+  'GET /catalogue_coffees/{catalogue_coffee_id}',
+];
 
 function contractOperations(): ContractOperation[] {
   const file = fileURLToPath(new URL('../../contracts/openapi.yaml', import.meta.url));

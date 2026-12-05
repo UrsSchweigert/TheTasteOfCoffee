@@ -2095,6 +2095,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "open_food_facts_confirmed": {},
       "attributes": {
         "ref": "BeanAttributes"
+      },
+      "catalogue_coffee_id": {
+        "ref": "Id"
       }
     }
   },
@@ -2150,6 +2153,111 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "CountryCode": {},
   "CoffeeDbUrl": {},
   "RoasterLinkSource": {},
+  "PickListStatus": {},
+  "RoasterCountry": {
+    "properties": {
+      "country_id": {
+        "ref": "Id"
+      },
+      "label": {},
+      "country_code": {
+        "ref": "CountryCode"
+      }
+    }
+  },
+  "RoasterCountryList": {
+    "properties": {
+      "status": {
+        "ref": "PickListStatus"
+      },
+      "items": {
+        "items": {
+          "ref": "RoasterCountry"
+        }
+      }
+    }
+  },
+  "RoasterSummary": {
+    "properties": {
+      "roaster_id": {
+        "ref": "Id"
+      },
+      "name": {},
+      "city": {},
+      "coffeedb_url": {
+        "ref": "CoffeeDbUrl"
+      }
+    }
+  },
+  "RoasterPage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "RoasterSummary"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  },
+  "CatalogueCoffee": {
+    "properties": {
+      "catalogue_coffee_id": {
+        "ref": "Id"
+      },
+      "name": {},
+      "available": {},
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "prefill_attributes": {
+        "ref": "BeanAttributes"
+      },
+      "image_id": {
+        "ref": "Id"
+      },
+      "coffeedb_url": {
+        "ref": "CoffeeDbUrl"
+      }
+    }
+  },
+  "CatalogueCoffeeDetail": {
+    "properties": {
+      "catalogue_coffee_id": {
+        "ref": "Id"
+      },
+      "name": {},
+      "available": {},
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "prefill_attributes": {
+        "ref": "BeanAttributes"
+      },
+      "image_id": {
+        "ref": "Id"
+      },
+      "coffeedb_url": {
+        "ref": "CoffeeDbUrl"
+      },
+      "bean_id": {
+        "ref": "Id"
+      }
+    }
+  },
+  "CatalogueCoffeePage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "CatalogueCoffee"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  },
   "OpenFoodFactsProduct": {
     "properties": {
       "name": {},

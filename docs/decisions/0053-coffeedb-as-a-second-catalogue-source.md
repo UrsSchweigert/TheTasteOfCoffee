@@ -418,3 +418,12 @@ Total AWS without translation: under about 0.20 EUR a month, plus under 1 EUR on
 ## Open item added 2026-12-04
 
 CoffeeDB's API description, fetched on 2026-12-04, says lists stop at the first 1,000 results, that copying the catalogue is not allowed, and that cursor paging is by agreement only. This disagrees with the reading in point 1 that a local copy is encouraged. No import is built or run until CoffeeDB has agreed in writing (issue #242).
+
+## Addendum, 2026-12-05: contract choices of the pick flow (M7-T20, contract-keeper)
+
+- `GET /roaster_countries` carries `status` (`x-api-enum: pick_list_status`: `ok`, `not_available`), which is how point 12's "not available" reaches the pick flow. The other pick routes answer an empty page (an unknown `country_id`) or 404 (an unknown roaster or coffee).
+- The country list is one answer without paging (at most 300 items).
+- `GET /catalogue_coffees/{id}` also answers an archived coffee that is still stored, with `available: false`. `bean_id` is left out for a rejected bean.
+- `POST /beans` answers 404 for an unknown `catalogue_coffee_id`.
+- "Requests take ids only" allows the paging cursor beside `Id`, vocabulary ids, barcodes and dates.
+- Nothing here builds on CoffeeDB data; the contract's examples and test fixtures are made up (ADR 0061).

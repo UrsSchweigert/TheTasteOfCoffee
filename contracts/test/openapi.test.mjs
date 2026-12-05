@@ -16,6 +16,7 @@ import {
   checkCsvExport,
   checkFeedbackText,
   checkOpenApi,
+  checkPickFlowRequests,
   checkResponseOnlyFields,
   checkStructure,
   csvExportColumns,
@@ -94,6 +95,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'GET /beans/{bean_id}/community', 'GET /rankings',
     'GET /beans/{bean_id}/recipes/top',
     'POST /feedback', 'POST /placement_events',
+    'GET /roaster_countries', 'GET /roasters', 'GET /roasters/{roaster_id}/coffees', 'GET /catalogue_coffees/{catalogue_coffee_id}',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -1938,7 +1940,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.18.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.19.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2115,6 +2117,81 @@ test('0.17.0: looks_like_coffee is optional', () => {
 
 // ---- 0.18.0: a shelf entry's bean may change with brews (M2-T149, ADR 0064) ----
 
-test('0.18.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.18.0');
+// ---- 0.19.0: the pick flow and a bean from a catalogue coffee (M7-T20, ADR 0053 point 7) ----
+
+test('0.19.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.19.0');
+});
+
+const PICK_READS = {
+  '/roaster_countries': { schema: 'RoasterCountryList', codes: ['200', '400', '401', '429'], query: [] },
+  '/roasters': { schema: 'RoasterPage', codes: ['200', '400', '401', '429'], query: ['country_id', 'cursor', 'limit'] },
+  '/roasters/{roaster_id}/coffees': { schema: 'CatalogueCoffeePage', codes: ['200', '400', '401', '404', '429'], query: ['cursor', 'limit'] },
+  '/catalogue_coffees/{catalogue_coffee_id}': { schema: 'CatalogueCoffeeDetail', codes: ['200', '400', '401', '404', '429'], query: [] },
+};
+const COFFEE_FIELDS = ['catalogue_coffee_id', 'name', 'available', 'vocabulary_version', 'prefill_attributes', 'image_id', 'coffeedb_url'];
+const paramsOf = (op) => (op.parameters ?? []).map((p) => (p.$ref ? doc.components.parameters[p.$ref.split('/').pop()] : p));
+
+test('pick-flow read routes: free token routes with their codes, answers and query', () => {
+  for (const [route, expected] of Object.entries(PICK_READS)) {
+    assert.deepEqual(Object.keys(doc.paths[route]), ['get'], route);
+    const op = doc.paths[route].get;
+    assert.equal(op.security, undefined, route);
+    assert.deepEqual(Object.keys(op.responses).sort(), expected.codes, `${route}: free, so no 403`);
+    assert.equal(op.responses['200'].content['application/json'].schema.$ref, `#/components/schemas/${expected.schema}`);
+    assert.deepEqual(paramsOf(op).filter((p) => p.in === 'query').map((p) => p.name), expected.query, route);
+  }
+  const [country] = paramsOf(doc.paths['/roasters'].get);
+  assert.deepEqual({ required: country.required, schema: country.schema }, { required: true, schema: { $ref: '#/components/schemas/Id' } });
+});
+
+test('pick-flow records: ids, coffeedb text, no counts; the coffee detail is the list item plus bean_id', () => {
+  const s = schemas(doc);
+  assert.deepEqual(Object.keys(s.RoasterCountry.properties), ['country_id', 'label', 'country_code']);
+  assert.deepEqual(s.RoasterCountry.required, ['country_id', 'label', 'country_code']);
+  assert.deepEqual(Object.keys(s.RoasterCountryList.properties), ['status', 'items']);
+  assert.deepEqual(Object.keys(s.RoasterSummary.properties), ['roaster_id', 'name', 'city', 'coffeedb_url']);
+  assert.deepEqual(Object.keys(s.CatalogueCoffee.properties), COFFEE_FIELDS);
+  assert.deepEqual(Object.keys(s.CatalogueCoffeeDetail.properties), [...COFFEE_FIELDS, 'bean_id']);
+  assert.deepEqual(s.CatalogueCoffeeDetail.required, s.CatalogueCoffee.required);
+  for (const field of COFFEE_FIELDS) {
+    const { description: a, ...item } = s.CatalogueCoffee.properties[field];
+    const { description: b, ...detail } = s.CatalogueCoffeeDetail.properties[field];
+    assert.deepEqual(detail, item, field);
+  }
+  assert.equal(s.CatalogueCoffee.properties.prefill_attributes.$ref, '#/components/schemas/BeanAttributes');
+  for (const [name, field] of [['RoasterCountry', 'label'], ['RoasterSummary', 'name'], ['RoasterSummary', 'city'], ['CatalogueCoffee', 'name'], ['CatalogueCoffeeDetail', 'name']]) {
+    assert.equal(s[name].properties[field]['x-free-text-from'], 'coffeedb', `${name}.${field}`);
+    assert.equal(s[name].properties[field].readOnly, true, `${name}.${field}`);
+  }
+});
+
+test('POST /beans: an optional catalogue_coffee_id that excludes a barcode; the 409 has no body', () => {
+  const validate = compileComponentSchemas(doc);
+  const base = { vocabulary_version: 5, attributes: { process: 'washed' } };
+  const coffee = { ...base, catalogue_coffee_id: ID };
+  assert.deepEqual(validate('BeanCreate', coffee), []);
+  assert.notDeepEqual(validate('BeanCreate', { ...coffee, barcode: '4006381333931' }), []);
+  assert.notDeepEqual(validate('BeanCreate', { ...coffee, open_food_facts_confirmed: true }), []);
+  assert.notDeepEqual(validate('BeanCreate', { ...base, catalogue_coffee_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }), []);
+  const op = doc.paths['/beans'].post;
+  assert.deepEqual(Object.keys(op.responses).sort(), ['201', '400', '401', '404', '409', '429']);
+  assert.equal(op.responses['409'].content, undefined);
+});
+
+test('pick-flow requests take ids only: a country code or another pattern string fails', () => {
+  assert.deepEqual(checkPickFlowRequests(doc), []);
+  const message = 'takes a string that is not an Id, a vocabulary id, a barcode or a date';
+  const parameter = (schema) => broken((d) => { d.paths['/roasters'].get.parameters[0] = { name: 'country', in: 'query', required: true, schema }; });
+  assertProblem(checkPickFlowRequests(parameter({ type: 'string', pattern: '^[a-z]{2}$' })), `GET /roasters ${message}`);
+  assertProblem(checkPickFlowRequests(parameter({ $ref: '#/components/schemas/CountryCode' })), `GET /roasters ${message}`);
+  assertProblem(checkPickFlowRequests(parameter({ type: 'string', enum: ['de', 'ch'] })), `GET /roasters ${message}`);
+  assertProblem(checkPickFlowRequests(parameter({ type: 'array', maxItems: 2, items: { type: 'string', pattern: '^[a-z]{2}$' } })), message);
+  assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).BeanCreate.properties.region = { type: 'string', pattern: '^[a-z]{2}$' }; })), `POST /beans ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).BeanAttributes.properties.region = { $ref: '#/components/schemas/CountryCode' }; })), `POST /beans ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { d.components.parameters.RoasterIdPath.schema = { type: 'string', pattern: '^[a-z-]{1,40}$' }; })), `GET /roasters/{roaster_id}/coffees ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).Id.pattern = '^[a-z]{2}$'; })), 'components.schemas.Id must keep its shape');
+  assertProblem(checkPickFlowRequests(broken((d) => { delete d.paths['/roaster_countries']; })), 'GET /roaster_countries: missing');
+  // The whole lint carries the check.
+  assertProblem(checkOpenApi(parameter({ type: 'string', pattern: '^[a-z]{2}$' }), context), message);
 });

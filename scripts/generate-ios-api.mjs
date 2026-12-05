@@ -71,6 +71,16 @@ export const EXCLUSIVE_GROUPS = [
   },
 ];
 
+/**
+ * `not: { required }` pairs that stay two optional Swift properties: only the
+ * server refuses both together (400). Every entry must match a `not` of the
+ * contract.
+ */
+export const SERVER_CHECKED_EXCLUSIONS = [
+  // A bean is created from a barcode or from a catalogue coffee (M7-T20).
+  { schema: 'BeanCreate', properties: ['barcode', 'catalogue_coffee_id'] },
+];
+
 /** The components that become hand-written support structs, by their format. */
 export const DATE_COMPONENTS = { date: 'CalendarDate', 'date-time': 'Timestamp' };
 
@@ -337,7 +347,7 @@ function docLines(text, indent) {
 }
 
 /** Describes one object component as a Swift struct. */
-function describeStruct(doc, name, kinds, lists, groups) {
+function describeStruct(doc, name, kinds, lists, groups, serverChecked) {
   const schema = doc.components.schemas[name];
   const where = `components.schemas.${name}`;
   if (schema.additionalProperties !== false) throw new Error(`${where}: objects must have additionalProperties: false`);
@@ -346,7 +356,17 @@ function describeStruct(doc, name, kinds, lists, groups) {
   for (const key of required) if (!Object.hasOwn(properties, key)) throw new Error(`${where}: required ${key} is not a property`);
 
   const group = groups.find((g) => g.schema === name);
-  if (schema.not !== undefined || group !== undefined) {
+  const unchecked = serverChecked.find((e) => e.schema === name);
+  if (unchecked !== undefined) {
+    const keys = Object.keys(schema.not ?? {});
+    const notRequired = schema.not?.required;
+    if (group !== undefined || keys.length !== 1 || keys[0] !== 'required' || !Array.isArray(notRequired) || !sameSet(notRequired, unchecked.properties)) {
+      throw new Error(`${where}: SERVER_CHECKED_EXCLUSIONS expects not: { required: [${unchecked.properties.join(', ')}] }`);
+    }
+    for (const key of notRequired) {
+      if (!Object.hasOwn(properties, key) || required.includes(key)) throw new Error(`${where}: exclusive ${key} must be an optional property`);
+    }
+  } else if (schema.not !== undefined || group !== undefined) {
     const notRequired = schema.not?.required;
     const keys = Object.keys(schema.not ?? {});
     if (group === undefined) throw new Error(`${where}: \`not\` is supported only for the pairs in EXCLUSIVE_GROUPS`);
@@ -422,7 +442,11 @@ function describeStruct(doc, name, kinds, lists, groups) {
 }
 
 /** Everything the Swift file needs, from the contract and the bundled vocabulary. */
-export function describeApi(doc, vocabularyFiles, { excluded = EXCLUDED_OPERATIONS, groups = EXCLUSIVE_GROUPS } = {}) {
+export function describeApi(
+  doc,
+  vocabularyFiles,
+  { excluded = EXCLUDED_OPERATIONS, groups = EXCLUSIVE_GROUPS, serverChecked = SERVER_CHECKED_EXCLUSIONS } = {},
+) {
   const operations = describeOperations(doc, excluded);
   const roots = operations.flatMap((op) => [op.requestSchema, op.responseSchema, ...op.parameterSchemas]).filter(Boolean);
   const names = reachableSchemas(doc, roots);
@@ -432,7 +456,10 @@ export function describeApi(doc, vocabularyFiles, { excluded = EXCLUDED_OPERATIO
     if (!names.includes(group.schema)) throw new Error(`EXCLUSIVE_GROUPS names ${group.schema}, which no generated type uses`);
     if (SUPPORT_TYPES.has(group.type) || kinds.has(group.type)) throw new Error(`EXCLUSIVE_GROUPS type ${group.type} clashes`);
   }
-  const structs = names.filter((n) => kinds.get(n).kind === 'struct').map((n) => describeStruct(doc, n, kinds, lists, groups));
+  for (const entry of serverChecked) {
+    if (!names.includes(entry.schema)) throw new Error(`SERVER_CHECKED_EXCLUSIONS names ${entry.schema}, which no generated type uses`);
+  }
+  const structs = names.filter((n) => kinds.get(n).kind === 'struct').map((n) => describeStruct(doc, n, kinds, lists, groups, serverChecked));
   const aliases = names
     .filter((n) => kinds.get(n).kind === 'alias')
     .map((n) => ({ name: n, base: kinds.get(n).base, schema: doc.components.schemas[n] }));

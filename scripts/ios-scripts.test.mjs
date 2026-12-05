@@ -664,7 +664,7 @@ const apiFixture = () => ({
     },
   },
 });
-const apiOptions = { excluded: { getHealth: 'not called' }, groups: [] };
+const apiOptions = { excluded: { getHealth: 'not called' }, groups: [], serverChecked: [] };
 const generateFixture = (doc = apiFixture(), options = apiOptions) =>
   generateApiSwift({ doc, vocabularyVersion: 9, vocabularyFiles: fixture(), options });
 
@@ -744,6 +744,19 @@ test('generate-ios-api: properties that exclude each other become one enum', () 
   assert.throws(() => generateFixture(apiFixture(), { ...apiOptions, groups }), /EXCLUSIVE_GROUPS expects/);
 });
 
+test('generate-ios-api: a server-checked exclusion keeps two optional properties', () => {
+  const doc = apiFixture();
+  doc.components.schemas.Thing.properties.temp_c = { type: 'integer' };
+  doc.components.schemas.Thing.properties.temp_special = { type: 'integer' };
+  doc.components.schemas.Thing.not = { required: ['temp_c', 'temp_special'] };
+  const serverChecked = [{ schema: 'Thing', properties: ['temp_c', 'temp_special'] }];
+  const swift = generateFixture(doc, { ...apiOptions, serverChecked });
+  assert.match(swift, /var tempC: Int\?$/m);
+  assert.match(swift, /var tempSpecial: Int\?$/m);
+  assert.throws(() => generateFixture(apiFixture(), { ...apiOptions, serverChecked }), /SERVER_CHECKED_EXCLUSIONS expects/);
+  assert.throws(() => generateFixture(doc, { ...apiOptions, serverChecked: [{ schema: 'Gone', properties: [] }] }), /EXCLUSIVE_GROUPS|SERVER_CHECKED_EXCLUSIONS/);
+});
+
 test('generate-ios-api: shapes it cannot represent fail instead of being dropped', () => {
   const cases = [
     [(d) => { d.components.schemas.Thing.properties.x = { oneOf: [{ type: 'integer' }] }; }, /keyword oneOf is not supported/],
@@ -788,14 +801,14 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
   assert.deepEqual(Object.keys(EXCLUDED_OPERATIONS), ['getHealth', 'postAppleNotification']);
   const structs = api.structs.map((s) => s.name).sort();
   assert.deepEqual(structs, [
-    'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'Community',
+    'Bean', 'BeanAttributes', 'BeanCreate', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'CriterionStats',
     'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
-    'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
+    'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['RoasterLinkSource', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');

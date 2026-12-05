@@ -31,7 +31,13 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
  * Each leaves this list in the task that implements it. Empty since M4-T10.
  */
-const CONTRACT_ONLY_PATHS: string[] = [];
+// The pick-flow reads are in the contract since M7-T20; M7-T22 serves them and empties this list.
+const CONTRACT_ONLY_PATHS: string[] = [
+  '/roaster_countries',
+  '/roasters',
+  '/roasters/{roaster_id}/coffees',
+  '/catalogue_coffees/{catalogue_coffee_id}',
+];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {

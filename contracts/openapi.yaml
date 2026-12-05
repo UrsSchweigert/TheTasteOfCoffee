@@ -2,14 +2,15 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.18.0
+  version: 0.19.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
     contracts/vocabulary, a server-generated id, a digit-only barcode or an
     ISO date. There are two kinds of text. One is response-only: the product name and
     brand the server fetched from Open Food Facts, and the roaster's name, city
-    and website the server imported from CoffeeDB, each length-limited and marked
+    and website, the roaster countries' names and the catalogue coffees' names the
+    server imported from CoffeeDB, each length-limited and marked
     x-free-text-from with its source (ADR 0005, ADR 0053). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
     x-free-text: feedback; no route returns it to any user. The one place it comes back is the
@@ -23,7 +24,9 @@ info:
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
     token except GET /health (ADR 0007) and POST /apple/notifications (ADR
-    0046). The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
+    0046). The pick-flow routes (M7-T20, ADR 0053 point 7) read the server's own
+    CoffeeDB import: roaster countries, roasters, a roaster's coffees and one
+    catalogue coffee. The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
@@ -94,7 +97,7 @@ paths:
   /beans:
     post:
       operationId: createBean
-      summary: Create an unverified catalogue entry from pick lists or a confirmed Open Food Facts hit.
+      summary: Create an unverified catalogue entry from pick lists, a confirmed Open Food Facts hit or a picked catalogue coffee.
       requestBody:
         required: true
         content:
@@ -112,12 +115,17 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The server holds no catalogue coffee with catalogue_coffee_id.
         '409':
           description: >-
             The barcode already points to a bean (look it up instead), or
             open_food_facts_confirmed is set but the server holds no Open Food
             Facts hit for the barcode (look it up with GET
-            /barcodes/{barcode}/open_food_facts first).
+            /barcodes/{barcode}/open_food_facts first), or the catalogue coffee
+            already has a bean. There is no body, so the answer names nothing:
+            for a catalogue coffee, read GET
+            /catalogue_coffees/{catalogue_coffee_id} again and use its bean_id.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -342,6 +350,120 @@ paths:
             Throttled. The server may also count new uploads against a daily
             per-caller cap; over that cap it answers 429 as well.
 
+  /roaster_countries:
+    get:
+      operationId: listRoasterCountries
+      summary: The countries that have roasters (pick flow, ADR 0053 points 3 and 7).
+      description: >-
+        Free. The countries of the server's imported roasters, without counts,
+        in one answer (no paging); the app sorts them for its locale. status
+        not_available, with no items, when the server holds no imported
+        roasters (none imported yet, or the imported data was removed, ADR 0053
+        point 12); the app then hides the pick flow. Each record is shown with
+        the credit "Data by coffeeDB".
+      responses:
+        '200':
+          description: The roaster countries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoasterCountryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /roasters:
+    get:
+      operationId: listRoasters
+      summary: The roasters of one country, A to Z (pick flow, ADR 0053 point 7).
+      description: >-
+        Free. The imported roasters of the country, sorted by the server from A
+        to Z by a locale-independent normalised name with a stable tie-break,
+        and paged with the cursor. The filter is the server's country_id from
+        GET /roaster_countries, never a country code (ADR 0053 points 2 and
+        3). A country_id with no roasters answers an empty page.
+      parameters:
+        - name: country_id
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of roasters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoasterPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /roasters/{roaster_id}/coffees:
+    get:
+      operationId: listRoasterCoffees
+      summary: The coffees of one roaster (pick flow, ADR 0053 point 7).
+      description: >-
+        Free. The roaster's imported coffees, sorted by the server from A to Z
+        by a locale-independent normalised name with a stable tie-break, and
+        paged with the cursor. Coffees the roaster no longer offers are listed
+        with available false; archived coffees are left out. A roaster without
+        coffees answers an empty page.
+      parameters:
+        - $ref: '#/components/parameters/RoasterIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of the roaster's coffees.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueCoffeePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The server holds no roaster with this id.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /catalogue_coffees/{catalogue_coffee_id}:
+    get:
+      operationId: getCatalogueCoffee
+      summary: Read one catalogue coffee and the bean made from it, if any (ADR 0053 point 7).
+      description: >-
+        Free. The fields of one item of the roaster's coffee list, plus bean_id
+        when a bean already exists for this coffee. After a 409 of POST /beans
+        the app reads this again and uses bean_id. An archived coffee the
+        server still holds is answered here, with available false.
+      parameters:
+        - $ref: '#/components/parameters/CatalogueCoffeeIdPath'
+      responses:
+        '200':
+          description: The catalogue coffee.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueCoffeeDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The server holds no catalogue coffee with this id.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /catalogue_images/{image_id}:
     get:
       operationId: getCatalogueImage
@@ -351,7 +473,10 @@ paths:
         image once from Open Food Facts, strips all metadata (D12) and stores
         it in the photo bucket under catalogue/<image_id>.jpg. The image_id
         in OpenFoodFactsProduct names that copy. This route returns its
-        bytes, so the app never contacts Open Food Facts. Catalogue images are
+        bytes, so the app never contacts Open Food Facts. The image_id of a
+        catalogue coffee (ADR 0053 point 7) names a copy made the same way from
+        CoffeeDB's image mirror, and is served here too, so the app never
+        loads an image from CoffeeDB either. Catalogue images are
         shared catalogue data, readable by every signed-in user and tied to
         no user, so account deletion does not remove them (D10).
       parameters:
@@ -1255,6 +1380,18 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Id'
+    RoasterIdPath:
+      name: roaster_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    CatalogueCoffeeIdPath:
+      name: catalogue_coffee_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
     ImageIdPath:
       name: image_id
       in: path
@@ -1678,6 +1815,10 @@ components:
         barcode. The client never sends Open Food Facts text: the server
         copies name, brand and image id from its own cached lookup
         (ADR 0005), so this body holds only ids, a barcode and a boolean.
+        catalogue_coffee_id creates the bean from a coffee of the pick flow
+        (ADR 0053 point 7): attributes are the values the user confirmed, no
+        CoffeeDB text is copied into the bean, and it cannot be combined with
+        a barcode (so not with open_food_facts_confirmed either).
       type: object
       additionalProperties: false
       required: [vocabulary_version, attributes]
@@ -1690,6 +1831,11 @@ components:
           type: boolean
         attributes:
           $ref: '#/components/schemas/BeanAttributes'
+        catalogue_coffee_id:
+          description: The server's id of a catalogue coffee, from the pick flow. One bean per catalogue coffee.
+          $ref: '#/components/schemas/Id'
+      not:
+        required: [barcode, catalogue_coffee_id]
       dependentRequired:
         open_food_facts_confirmed: [barcode]
 
@@ -1813,6 +1959,185 @@ components:
       type: string
       enum: [operator, catalogue]
       x-api-enum: roaster_link_source
+
+    # ---- Pick flow: roaster countries, roasters, catalogue coffees (M7-T20, ADR 0053 point 7) ----
+
+    PickListStatus:
+      description: ok, or not_available when the server holds no imported roasters.
+      type: string
+      enum: [ok, not_available]
+      x-api-enum: pick_list_status
+
+    RoasterCountry:
+      description: >-
+        A country that has imported roasters. Not a vocabulary list: it is data
+        that changes with the import (ADR 0053 point 3).
+      type: object
+      additionalProperties: false
+      required: [country_id, label, country_code]
+      properties:
+        country_id:
+          description: >-
+            The server-generated id of the roaster country, kept for life. This
+            id, never a country code, is what a request names.
+          $ref: '#/components/schemas/Id'
+        label:
+          description: >-
+            CoffeeDB's English name of the country. The app shows the system's
+            localised region name from country_code and falls back to this.
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        country_code:
+          description: The country code, for the device's localised region name only.
+          $ref: '#/components/schemas/CountryCode'
+
+    RoasterCountryList:
+      type: object
+      additionalProperties: false
+      required: [status, items]
+      properties:
+        status:
+          $ref: '#/components/schemas/PickListStatus'
+        items:
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/RoasterCountry'
+
+    RoasterSummary:
+      description: >-
+        One roaster of the pick flow. name and city are untrusted CoffeeDB
+        text, cleaned and cut by the server, shown as plain text only and never
+        logged. Show it with the per-record credit "Data by coffeeDB", linked
+        to coffeedb_url.
+      type: object
+      additionalProperties: false
+      required: [roaster_id, name, coffeedb_url]
+      properties:
+        roaster_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The roaster's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 120
+          readOnly: true
+          x-free-text-from: coffeedb
+        city:
+          description: The roaster's city as CoffeeDB has it. Left out when CoffeeDB has none.
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
+
+    RoasterPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RoasterSummary'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CatalogueCoffee:
+      description: >-
+        A coffee of the server's CoffeeDB import, as an item of a roaster's
+        list. name is untrusted CoffeeDB text, cleaned and cut by the server,
+        shown as plain text only and never logged. Show it with the roaster
+        named and the per-record credit "Data by coffeeDB", linked to
+        coffeedb_url.
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
+      properties:
+        catalogue_coffee_id:
+          description: The server's own id of the coffee, never CoffeeDB's.
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The coffee's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: coffeedb
+        available:
+          description: False when the roaster no longer offers the coffee.
+          type: boolean
+        vocabulary_version:
+          description: The vocabulary version the ids in prefill_attributes belong to.
+          $ref: '#/components/schemas/VocabularyVersion'
+        prefill_attributes:
+          description: >-
+            What the confirm screen starts with, mapped to vocabulary ids by
+            the server (contracts/mappings/coffeedb). A value that does not map
+            is left out, so this may be empty. Every field stays editable.
+          $ref: '#/components/schemas/BeanAttributes'
+        image_id:
+          description: >-
+            The server's stored copy of the coffee's image, for GET
+            /catalogue_images/{image_id}. Left out when there is no copy.
+          $ref: '#/components/schemas/Id'
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
+
+    CatalogueCoffeeDetail:
+      description: The fields of CatalogueCoffee, plus bean_id.
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
+      properties:
+        catalogue_coffee_id:
+          description: The server's own id of the coffee, never CoffeeDB's.
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The coffee's name as CoffeeDB has it.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: coffeedb
+        available:
+          description: False when the roaster no longer offers the coffee.
+          type: boolean
+        vocabulary_version:
+          description: The vocabulary version the ids in prefill_attributes belong to.
+          $ref: '#/components/schemas/VocabularyVersion'
+        prefill_attributes:
+          description: What the confirm screen starts with, as in CatalogueCoffee.
+          $ref: '#/components/schemas/BeanAttributes'
+        image_id:
+          description: >-
+            The server's stored copy of the coffee's image, for GET
+            /catalogue_images/{image_id}. Left out when there is no copy.
+          $ref: '#/components/schemas/Id'
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
+        bean_id:
+          description: The bean made from this coffee. Left out when there is none, or it was rejected.
+          $ref: '#/components/schemas/Id'
+
+    CatalogueCoffeePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CatalogueCoffee'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
 
     OpenFoodFactsProduct:
       description: >-
