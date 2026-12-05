@@ -2186,7 +2186,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 18);
+  assert.equal(app.length, 19);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.
@@ -2818,6 +2818,8 @@ const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|p
 
 // Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
 const SCREEN_STRUCTS = {
+  // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
+  'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
   'Auth/SignInView.swift': ['SignInView'],
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],

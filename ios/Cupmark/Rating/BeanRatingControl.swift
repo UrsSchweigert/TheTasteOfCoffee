@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // The bean rating control (M2-T139, ADR 0057, docs/design/bean-rating-proposal.md "Proposed input" and
 // "Indicators"): five beans per criterion, in half-bean steps, for vocabulary v6. A component of its own; no screen
@@ -143,15 +144,9 @@ struct BeanRatingControl: View {
             set(rules.tapped(bean: bean, current: value))
         }
         // Sideways only: a drag that is mostly vertical is left to the scroll view around the row.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: Self.dragStart, coordinateSpace: .local)
-                .onChanged { drag in
-                    guard abs(drag.translation.width) > abs(drag.translation.height) else {
-                        return
-                    }
-                    set(rules.value(atFraction: Double(drag.location.x / rowWidth)))
-                }
-        )
+        .modifier(BeanRowDrag(dragStart: Self.dragStart) { x in
+            set(rules.value(atFraction: Double(x / rowWidth)))
+        })
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
@@ -206,6 +201,70 @@ struct BeanRatingControl: View {
     /// "3.5 of 5", or "Not rated".
     private var spokenValue: String {
         BeanRatingText.spoken(value, rules: rules, locale: locale)
+    }
+}
+
+/// The drag across the row, sideways only. From iOS 18 a SwiftUI drag inside a scroll view keeps the scroll view from
+/// scrolling even when it is simultaneous (found by the UI test), so there a UIKit pan is used that begins only when
+/// the finger moves more sideways than up or down; a vertical drag is then the scroll view's. iOS 17 keeps the SwiftUI
+/// drag, which leaves the scroll view alone there.
+private struct BeanRowDrag: ViewModifier {
+    let dragStart: CGFloat
+    let onMove: @MainActor (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.gesture(SidewaysPan(onMove: onMove))
+        } else {
+            content.simultaneousGesture(
+                DragGesture(minimumDistance: dragStart, coordinateSpace: .local)
+                    .onChanged { drag in
+                        guard abs(drag.translation.width) > abs(drag.translation.height) else {
+                            return
+                        }
+                        onMove(drag.location.x)
+                    }
+            )
+        }
+    }
+}
+
+/// A pan that begins only when it moves more sideways than vertically, and reports the finger's place on the row.
+@available(iOS 18.0, *)
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let onMove: @MainActor (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed:
+            onMove(context.converter.localLocation.x)
+        default:
+            break
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else {
+                return true
+            }
+            let velocity = pan.velocity(in: pan.view)
+            let moved = pan.translation(in: pan.view)
+            let sideways = abs(velocity.x) + abs(moved.x)
+            let upright = abs(velocity.y) + abs(moved.y)
+            return sideways > upright
+        }
     }
 }
 
