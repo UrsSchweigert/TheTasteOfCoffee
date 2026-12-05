@@ -2604,6 +2604,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - depends: M2-T133, M2-T134, M2-T135
 - implements: M2-T126; the proposal, "Compatibility" (backend first, dev, one step); CLAUDE.md invariants 6 and 9.
+- order (owner, 2026-12-05, a working assumption): the deploy waits until the app tasks before the switch are done (T137, T138, T139), and T136 and T140 then run back to back. Until the switch is in the owner's build, wrong-scale community numbers are acceptable. App batches meanwhile: T137 on its own; then T138, T139, T167, M2-T164, M2-T124 and M4-T28 together.
 - acceptance:
   - `cdk diff` of the dev stage shows only `cupmark-` code and configuration changes, no new, replaced or deleted table, bucket or other resource; it is recorded in the task note. Anything else stops the task.
   - `cdk deploy` of the dev stage succeeds; the nightly rebuild function is then invoked once and its log shows a successful run (counts only, no user data read or copied).
