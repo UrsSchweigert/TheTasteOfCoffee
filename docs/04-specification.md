@@ -20,7 +20,8 @@ The app and the website use one word for each thing (M2-T148).
 | --- | --- |
 | Camera scan | Barcode (EAN-13, UPC-A), optional label photo |
 | Single or multi pick list | Method, milk, origin, species, process, variety, flavour notes, equipment |
-| Slider or segmented scale | Rating criteria, roast level |
+| Row of five beans (tap a bean, tap again for a half, or drag across; VoiceOver swipes up and down by a half) | Rating criteria (ADR 0057) |
+| Segmented scale | Roast level |
 | Stepper or wheel | Dose, water, temperature, grind setting |
 | Timer | Brew time |
 | Date picker | Roast date, purchase date |
@@ -28,7 +29,7 @@ The app and the website use one word for each thing (M2-T148).
 
 Consequences: there is no username, no display name, no bean nickname, no comment and no support form in the app. Identity comes from Sign in with Apple. Support runs through a mailto link outside the app.
 
-The machine-readable lists live in `contracts/vocabulary/v<N>/` (latest published: v6; the app bundles v5 until M2-T140). They are the single source of truth for the app, the API and the tests.
+The machine-readable lists live in `contracts/vocabulary/v<N>/` (latest published: v6, which the app bundles since M2-T140). They are the single source of truth for the app, the API and the tests.
 
 ## F1 Scan and catalogue
 
@@ -72,7 +73,7 @@ A brew can have up to 6 photos, taken with the camera or picked from the photo l
 
 ## F3 Rating
 
-Each brew is scored on eight criteria, 1 to 10 in half steps up to vocabulary v5. From v6 the scale is five beans, 1 to 5 in half steps (ADR 0057): the API accepts it, the app switches with M2-T140, and a stored rating keeps its own scale (`contracts/README.md`, "Converting scores between versions"). They follow the attribute set used in professional cupping, reduced to what a home drinker can judge.
+Each brew is scored on eight criteria with five beans, 1 to 5 in half steps (vocabulary v6, ADR 0057): a tap on a bean gives its whole value, a second tap on it the half below (a second tap on the first bean keeps 1), and a drag across the row sets the value too; VoiceOver reads each row as "Aroma, 3.5 of 5" with the question as its hint, swipes up and down move by a half, and a double tap sets nothing. Save is possible once all eight are set. Up to vocabulary v5 the scale was 1 to 10 in half steps, and a stored rating keeps its own scale (`contracts/README.md`, "Converting scores between versions"): it is never rewritten, and it is shown and averaged converted (8 of 10 is 4 beans; 7.5 is 3.75 in an average). A rating of the 1 to 10 scale opens on the bean scale, each score converted and rounded to the half step with halves up (7.5 gives 4, 6.5 gives 3.5); leaving it, or saving it unchanged, stores and sends nothing, and only a change and Save store all eight on the bean scale with version 6. "Start from the last rating" offers an older rating the same way (M2-T140). The criteria follow the attribute set used in professional cupping, reduced to what a home drinker can judge.
 
 | Criterion | Question shown to the user |
 | --- | --- |
@@ -113,7 +114,7 @@ The shelf entry screen (one bag) shows "My brews of this coffee" (M2-T44, ADR 00
 
 - the mean of each rating criterion, in vocabulary order, over the rated, not removed brews of this shelf entry (not of other bags of the same bean), with the mean overall score and the number of rated brews; ratings made with an older vocabulary version count;
 - a breakdown by method for each method with at least 2 rated brews of this entry;
-- one decimal in the device locale, each value with a simple bar; VoiceOver reads "Aroma, 7.5 of 10";
+- one decimal in the device locale, each value with a simple bar; VoiceOver reads "Aroma, 3.8 of 5" (ratings of the 1 to 10 scale are converted per brew before the mean, ADR 0057);
 - no rated brew: "Rate a brew to see your averages here", no zeros; exactly one rated brew: its values, labelled as one brew, not as an average;
 - the community mean and number of raters for the bean will sit next to each value (M4, paid rules apply); until then nothing is shown there.
 
@@ -121,9 +122,9 @@ The shelf entry screen (one bag) shows "My brews of this coffee" (M2-T44, ADR 00
 
 The same numbers appear where the user looks at them, without scrolling to the section above:
 
-- **Rating sliders:** under each slider a marker and its number show the mean of the user's other rated brews of this shelf entry ("Your average for this coffee 7.5"), but only after the user has set that slider in this rating, so the average does not anchor the score. The brew being rated is left out. A brew opened with a rating shows its markers at once. The marker never changes the slider; VoiceOver reads it as "Your average for this coffee, 7.5 of 10". A second marker for the community's mean is reserved for M4 and hidden until it exists.
-- **Top of the coffee's screen:** "Overall 7.4, rated brews 3" at the very top, under the bag's name; a tap opens and scrolls to the section above. Shown with at least one rated brew.
-- **Brew list:** each rated brew shows its own overall score and the coffee's average ("avg 7.4"); unrated brews show neither, and one rated brew shows no average.
+- **Rating beans:** on each row of beans a thin upright marker and, under the row, its number show the mean of the user's other rated brews of this shelf entry ("Your average for this coffee 3.8"), but only after the user has set that criterion in this rating, so the average does not anchor the score. The brew being rated is left out. A brew opened with a rating shows its markers at once. The marker never changes the value; VoiceOver reads it as "Your average for this coffee, 3.8 of 5". With the paid rules and 5 raters or more, a ring marks the community's mean on the same row, with its number under it ("This coffee, all raters: 3.6 (raters: 12)", VoiceOver "Community average 3.6 of 5, from 12 raters"); it too appears only once the criterion is set. A community answer is used only when every mean in it lies on the bean scale, 1 to 5.
+- **Top of the coffee's screen:** "Overall 3.7, rated brews 3" at the very top, under the bag's name; a tap opens and scrolls to the section above. Shown with at least one rated brew.
+- **Brew list:** each rated brew shows its own overall score and the coffee's average ("avg 3.7"); unrated brews show neither, and one rated brew shows no average.
 
 ## F4 Explore (paid)
 
