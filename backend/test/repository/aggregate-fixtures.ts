@@ -95,7 +95,7 @@ export async function runNight(repo: AggregateRepository, runMs: number = RUN_MS
 
 const CRITERIA = ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall'] as const;
 
-/** A consistent synthetic item: every score 8.0 points (16 half-points), no spread, one vote of 2520 per rater. */
+/** A consistent synthetic item: every score 4 beans (16 quarter beans), no spread, one vote of 2520 per rater. */
 export function aggItem(o: { bean?: string; method?: AggregateItem['method']; raters?: number; runDay?: string; over?: Partial<AggregateItem> } = {}): AggregateItem {
   const raters = o.raters ?? 5;
   const w = 2520 * raters;
@@ -106,6 +106,7 @@ export function aggItem(o: { bean?: string; method?: AggregateItem['method']; ra
     ...(o.method === undefined ? {} : { method: o.method }),
     run_day: o.runDay ?? RUN_DAY,
     weight_denominator: 2520,
+    score_units_per_bean: 4,
     raters,
     criteria,
     intensities: {},

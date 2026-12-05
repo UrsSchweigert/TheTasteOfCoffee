@@ -105,7 +105,7 @@ describe('the entitlement (paid only, no give-to-get)', () => {
     w.agg(bean(1), 5, RUN_DAY, 17);
     const response = await w.get();
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 8.5 }] });
+    expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3 }] });
   });
 
   it('a bad query is 400 before the entitlement, and an entitled call is not affected by the caller having no data of their own', async () => {
@@ -125,7 +125,7 @@ describe.each(FACETS)('facet $name: 4 and 5 raters', ({ query, facet }) => {
     // bean(3): no aggregate item at all
     const response = await w.get(query);
     expect(response.status).toBe(200);
-    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 8 }] });
+    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4 }] });
   });
 
   it('an empty facet is an ok page with no items', async () => {
@@ -234,9 +234,9 @@ describe('order and numbers', () => {
     w.agg(bean(3), 7, RUN_DAY, 19);
     const response = await w.get('method=v60');
     expect(page(response).items).toEqual([
-      { bean_id: bean(3), overall: 9.5 },
-      { bean_id: bean(1), overall: 8.5 },
-      { bean_id: bean(2), overall: 7.5 },
+      { bean_id: bean(3), overall: 4.8 },
+      { bean_id: bean(1), overall: 4.3 },
+      { bean_id: bean(2), overall: 3.8 },
     ]);
     // Only these two fields, and no count of raters or other number.
     for (const item of page(response).items) expect(Object.keys(item).sort()).toEqual(['bean_id', 'overall']);
@@ -370,7 +370,7 @@ describe('stale items', () => {
     w.list({ kind: 'all' }, [bean(1), bean(2)]);
     w.agg(bean(1), 5, day(-MAX_AGE_DAYS - 1));
     w.agg(bean(2));
-    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 8 }] });
+    expect(page(await w.get())).toEqual({ status: 'ok', items: [{ bean_id: bean(2), overall: 4 }] });
   });
 });
 

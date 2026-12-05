@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { HISTOGRAM_PARAMETER_IDS } from '../generated/aggregation.ts';
 import { CalendarDateSchema, FlavourNoteSchema, IdSchema, IntensitiesSchema, IntensityLevelSchema, MethodSchema, ScoresSchema } from '../generated/contract.ts';
 import { BUCKET_IDS } from '../aggregation/rebuild/buckets.ts';
-import type { AggregateItem, TopItem } from '../aggregation/rebuild/types.ts';
+import type { FoundAggregateItem, TopItem } from '../aggregation/rebuild/types.ts';
 
 /** `type` attribute of the two stored item kinds, as ITEM_TYPE does for the others. */
 export const AGGREGATE_ITEM_TYPE = 'AGGREGATE';
@@ -27,6 +27,8 @@ export const AggregateBody = z
     method: MethodSchema.optional(),
     run_day: CalendarDateSchema,
     weight_denominator: Count,
+    // Absent on an item written before M2-T134: it decodes, so the rebuild can replace it, and is never served.
+    score_units_per_bean: Count.optional(),
     raters: Count,
     criteria: z.record(Criterion, CriterionTotals),
     intensities: z.partialRecord(Dimension, z.partialRecord(IntensityLevelSchema, Count)),
@@ -88,16 +90,16 @@ function withoutKeyAttributes(item: Record<string, unknown>): Record<string, unk
   return rest;
 }
 
-/** Parses an aggregate body; the result has no `method` key at all when the item has none (exactOptionalPropertyTypes). */
-export function parseAggregateBody(value: unknown): AggregateItem | undefined {
+/** Parses an aggregate body; the result has no `method` or `score_units_per_bean` key at all when the item has none (exactOptionalPropertyTypes). */
+export function parseAggregateBody(value: unknown): FoundAggregateItem | undefined {
   const parsed = AggregateBody.safeParse(value);
   if (!parsed.success) return undefined;
-  const { method, ...rest } = parsed.data;
-  return method === undefined ? rest : { ...rest, method };
+  const { method, score_units_per_bean: units, ...rest } = parsed.data;
+  return { ...rest, ...(method === undefined ? {} : { method }), ...(units === undefined ? {} : { score_units_per_bean: units }) };
 }
 
 /** The aggregate a stored item holds, split from its key and type attributes, or undefined if it does not decode. */
-export function decodeStoredAggregate(item: unknown): { readonly pk: string; readonly sk: string; readonly body: AggregateItem } | undefined {
+export function decodeStoredAggregate(item: unknown): { readonly pk: string; readonly sk: string; readonly body: FoundAggregateItem } | undefined {
   const parsed = StoredAggregate.safeParse(item);
   if (!parsed.success) return undefined;
   const { pk, sk } = parsed.data;

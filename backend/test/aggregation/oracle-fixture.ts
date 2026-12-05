@@ -3,10 +3,12 @@
 // expected number below is derived in the comments from the brews listed here;
 // none of them is the output of the code under test.
 //
-// Conventions. h = a score in half-points = 2 x points. L = 2520. A cup in a
+// Conventions. Every brew is of vocabulary v3 (scale 1 to 10) and counts on the
+// beans scale (1 to 5) in quarter beans: h = 4 x max(1, points / 2), which is
+// 2 x points from 2 points up and 4 below (ADR 0057). L = 2520. A cup in a
 // group of n counted cups weighs w = L / n. For an item: V = sum of w (weighted
 // count), P = sum of w x h, Q = sum of w x h^2. Every brew is built with
-// `rated(o)`, so its eight scores are, in half-points: aroma h - 2, acidity h - 1
+// `rated(o)`, so its eight scores are, in quarter beans: aroma h - 2, acidity h - 1
 // and the other six h (flavour, aftertaste, body, sweetness, balance, overall)
 // where h = 2 x o. Hence, for an item with totals (V, P, Q):
 //   six criteria:  weighted count V, sum P,         sum of squares Q
@@ -144,11 +146,23 @@ function criteriaOf(V: number, P: number, Q: number): Record<Criterion, Criterio
   };
 }
 
+function flooredCriteria(criteria: Record<Criterion, CriterionTotals>, floored: Spec['floored']): Record<Criterion, CriterionTotals> {
+  if (floored === undefined) return criteria;
+  const raised = (totals: CriterionTotals, [sum, squares]: readonly [number, number]): CriterionTotals => ({
+    weighted_count: totals.weighted_count,
+    sum: totals.sum + sum,
+    sum_of_squares: totals.sum_of_squares + squares,
+  });
+  return { ...criteria, aroma: raised(criteria.aroma, floored.aroma), acidity: raised(criteria.acidity, floored.acidity) };
+}
+
 interface Spec {
   readonly bean: string;
   readonly method?: Method;
   readonly raters: number;
   readonly totals: readonly [V: number, P: number, Q: number];
+  /** What the floor of 1 bean adds to the formulas of criteriaOf: [sum, sum of squares]. */
+  readonly floored?: { readonly aroma: readonly [number, number]; readonly acidity: readonly [number, number] };
   readonly parts?: Partial<Pick<AggregateItem, 'intensities' | 'notes' | 'buy_again' | 'histograms' | 'raters_by_part'>>;
 }
 
@@ -160,8 +174,9 @@ function expectedItem(spec: Spec): AggregateItem {
     ...(spec.method === undefined ? {} : { method: spec.method }),
     run_day: RUN_DAY,
     weight_denominator: 2520,
+    score_units_per_bean: 4,
     raters: spec.raters,
-    criteria: criteriaOf(V, P, Q),
+    criteria: flooredCriteria(criteriaOf(V, P, Q), spec.floored),
     intensities: spec.parts?.intensities ?? {},
     notes: spec.parts?.notes ?? {},
     buy_again: spec.parts?.buy_again ?? { yes: 0, no: 0 },
@@ -170,7 +185,7 @@ function expectedItem(spec: Spec): AggregateItem {
   };
 }
 
-// Counted cups (30 of the 39 brews). h = half-points. The weight of a cup is 2520 / n, n = counted cups of its group.
+// Counted cups (30 of the 39 brews). h = quarter beans. The weight of a cup is 2520 / n, n = counted cups of its group.
 //
 // BEAN A, bean level, groups (user, bean, UTC day):
 //   u1, 20th: b01 (o 5, h 10), b02 (o 4, h 8), b03 (o 10, h 20); n = 3, w = 840.
@@ -239,6 +254,11 @@ function expectedItem(spec: Spec): AggregateItem {
 //   u2 to u5: o 7, h 14, n = 1: P = 35,280, Q = 493,920 each.
 //   V = 3 x 840 + 4 x 2,520 = 12,600.  P = 36,960 + 141,120 = 178,080.  Q = 685,440 + 1,975,680 = 2,661,120.  Raters 5.
 //   Only one method: the v60 item equals the bean item (u1's method group is the same three cups).
+//   The floor of 1 bean: b34 is rated(2), so its aroma is 1 point and its acidity 1.5 points, both below 2: they count as
+//   h = 4, not h - 2 = 2 and h - 1 = 3. With w = 840: aroma sum + 840 x 2 = 1,680, squares + 840 x (16 - 4) = 10,080;
+//   acidity sum + 840 x 1 = 840, squares + 840 x (16 - 9) = 5,880.
+
+const FLOORED_D = { aroma: [1680, 10_080], acidity: [840, 5880] } as const;
 
 export const expectedAggregates: readonly AggregateItem[] = [
   expectedItem({
@@ -309,8 +329,8 @@ export const expectedAggregates: readonly AggregateItem[] = [
   expectedItem({ bean: 'beanC', raters: 4, totals: [10_080, 141_120, 2_056_320] }),
   expectedItem({ bean: 'beanC', method: 'espresso', raters: 1, totals: [2520, 40_320, 665_280] }),
   expectedItem({ bean: 'beanC', method: 'v60', raters: 3, totals: [7560, 100_800, 1_391_040] }),
-  expectedItem({ bean: 'beanD', raters: 5, totals: [12_600, 178_080, 2_661_120] }),
-  expectedItem({ bean: 'beanD', method: 'v60', raters: 5, totals: [12_600, 178_080, 2_661_120] }),
+  expectedItem({ bean: 'beanD', raters: 5, totals: [12_600, 178_080, 2_661_120], floored: FLOORED_D }),
+  expectedItem({ bean: 'beanD', method: 'v60', raters: 5, totals: [12_600, 178_080, 2_661_120], floored: FLOORED_D }),
 ];
 
 function histogramsOf(input: Partial<Record<HistogramParameterId, Record<string, number>>>): Partial<Record<HistogramParameterId, Record<string, number>>> {
@@ -319,7 +339,7 @@ function histogramsOf(input: Partial<Record<HistogramParameterId, Record<string,
 
 // Rankings. Only beans with at least 5 distinct raters IN THAT FACET, best mean of `overall` first (exact fractions, ties by bean id).
 //
-//   all:   A 273,840 / 17,640 = 15.52 (half-points),  B 189,000 / 12,600 = 15.00,  D 178,080 / 12,600 = 14.13.  C has 4 raters: not listed.
+//   all:   A 273,840 / 17,640 = 15.52 (quarter beans),  B 189,000 / 12,600 = 15.00,  D 178,080 / 12,600 = 14.13.  C has 4 raters: not listed.
 //          Cross-check A against B: 273,840 x 12,600 = 3,450,384,000 > 189,000 x 17,640 = 3,333,960,000.   -> [A, B, D]
 //   method v60:  A 224,280 / 15,120 = 14.83,  B 15.00,  D 14.13.  C has 3 v60 raters: not listed.            -> [B, A, D]
 //          (A leads at bean level but trails B in v60, because u1's two v60 cups weigh 1,260 each at the method level.

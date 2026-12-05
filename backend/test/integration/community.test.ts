@@ -88,10 +88,10 @@ describe.skipIf(!local.reachable)('GET /beans/{bean_id}/community on DynamoDB Lo
     await put(storedAggregate(aggItem({ bean: beanId, raters: 5 })));
     await put(storedAggregate(aggItem({ bean: beanId, method: 'v60', raters: 5 })));
     await put(storedAggregate(aggItem({ bean: beanId, method: 'espresso', raters: 4 })));
-    expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 200, body: { status: 'overall_only', verified: false, overall: 8, raters: 5 } });
+    expect(await call('GET', path, { sub: CAROL_SUB })).toEqual({ status: 200, body: { status: 'overall_only', verified: false, overall: 4, raters: 5 } });
     const full = await call('GET', path, { sub: DAVE_SUB });
     expect(full.status).toBe(200);
-    expect(full.body).toMatchObject({ status: 'ok', verified: false, overall: 8, raters: 5, methods: [{ method: 'v60', overall: 8 }] });
+    expect(full.body).toMatchObject({ status: 'ok', verified: false, overall: 4, raters: 5, methods: [{ method: 'v60', overall: 4 }] });
 
     // Removing the rated brew locks again.
     expect((await call('DELETE', `/brews/${rated.brew_id}`, { sub: CAROL_SUB })).status).toBe(204);

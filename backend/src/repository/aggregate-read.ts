@@ -7,7 +7,9 @@
 // 2. no item, or fewer than MIN_RATERS distinct raters: "not enough raters", and
 //    nothing else (no count, no sum, no run day). An absent bean and a bean
 //    below the threshold look the same;
-// 3. an item older than MAX_AGE_DAYS by the rule of age.ts: "not available";
+// 3. an item older than MAX_AGE_DAYS by the rule of age.ts, or one without
+//    `score_units_per_bean` (written before the sums were in quarter beans,
+//    M2-T134; never converted by guess): "not available";
 // 4. otherwise only derived figures: rounded mean and spread per criterion and
 //    shares in whole percent. Never a raw sum, a sum of squares or a weighted
 //    count. Each optional part whose own distinct-rater count is below
@@ -15,10 +17,10 @@
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { isServable, utcDay } from '../aggregation/age.ts';
-import { meanPointsTenths, spreadPointsTenths } from '../aggregation/arithmetic.ts';
-import { MIN_RATERS, WEIGHT_DENOMINATOR } from '../aggregation/config.ts';
+import { meanBeanTenths, spreadBeanTenths } from '../aggregation/arithmetic.ts';
+import { MIN_RATERS, SCORE_UNITS_PER_BEAN, WEIGHT_DENOMINATOR } from '../aggregation/config.ts';
 import { CRITERIA, INTENSITY_DIMENSIONS } from '../aggregation/rebuild/item-builder.ts';
-import type { AggregateItem, Criterion, IntensityDimension } from '../aggregation/rebuild/types.ts';
+import type { Criterion, FoundAggregateItem, IntensityDimension } from '../aggregation/rebuild/types.ts';
 import type { HistogramParameterId } from '../generated/aggregation.ts';
 import { HISTOGRAM_PARAMETER_IDS, HISTOGRAM_PARAMETERS } from '../generated/aggregation.ts';
 import type { FlavourNote, IntensityLevel, Method } from '../generated/contract.ts';
@@ -27,7 +29,7 @@ import { CorruptItemError } from './errors.ts';
 import { aggregateAllKey, aggregateMethodKey, aggregateTopKey, parseAggregateSortKey, parseBeanPk } from './keys.ts';
 import { AggregationArithmeticError } from '../aggregation/arithmetic.ts';
 
-/** Mean and spread of one criterion on the 0 to 10 scale, in tenths of a point (`75` is 7.5). */
+/** Mean and spread of one criterion on the 1 to 5 scale (beans), in tenths of a bean (`38` is 3.8). */
 export interface CriterionFigures {
   readonly mean_tenths: number;
   readonly spread_tenths: number;
@@ -53,7 +55,7 @@ export interface ServedAggregate {
 export type AggregateRead =
   /** No item, or fewer than MIN_RATERS distinct raters. Carries nothing. */
   | { readonly kind: 'not_enough_raters' }
-  /** The item is older than MAX_AGE_DAYS (or stamped in the future). Carries nothing. */
+  /** The item is older than MAX_AGE_DAYS (or stamped in the future), or has no score unit. Carries nothing. */
   | { readonly kind: 'not_available' }
   | { readonly kind: 'served'; readonly aggregate: ServedAggregate };
 
@@ -68,14 +70,15 @@ function sumOf(values: readonly number[]): number {
 }
 
 /** Derives what may be served from a decoded item. Pure. */
-function serveFrom(item: AggregateItem): ServedAggregate {
+function serveFrom(item: FoundAggregateItem): ServedAggregate {
   if (item.weight_denominator !== WEIGHT_DENOMINATOR) throw new CorruptItemError('a stored aggregate has another weight denominator');
+  if (item.score_units_per_bean !== SCORE_UNITS_PER_BEAN) throw new CorruptItemError('a stored aggregate has another score unit');
   const criteria = {} as Record<Criterion, CriterionFigures>;
   for (const criterion of CRITERIA) {
     const totals = item.criteria[criterion];
     const asTotals = { weightedCount: totals.weighted_count, sum: totals.sum, sumOfSquares: totals.sum_of_squares };
     try {
-      criteria[criterion] = { mean_tenths: meanPointsTenths(asTotals), spread_tenths: spreadPointsTenths(asTotals) };
+      criteria[criterion] = { mean_tenths: meanBeanTenths(asTotals), spread_tenths: spreadBeanTenths(asTotals) };
     } catch (error) {
       if (error instanceof AggregationArithmeticError) throw new CorruptItemError('a stored aggregate has inconsistent totals', { cause: error });
       throw error;
@@ -146,7 +149,7 @@ export async function readAggregate(client: DynamoDBDocumentClient, table: strin
   const item = decoded.body;
   // The threshold comes first: below it the answer carries nothing, not even the age.
   if (item.raters < MIN_RATERS) return { kind: 'not_enough_raters' };
-  if (!isServable(item.run_day, utcDay(now.getTime()))) return { kind: 'not_available' };
+  if (item.score_units_per_bean === undefined || !isServable(item.run_day, utcDay(now.getTime()))) return { kind: 'not_available' };
   return { kind: 'served', aggregate: serveFrom(item) };
 }
 

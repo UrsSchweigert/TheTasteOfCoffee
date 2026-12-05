@@ -12,7 +12,7 @@
 import { ScoresSchema } from '../generated/contract.ts';
 import type { Scores } from '../generated/contract.ts';
 import { SCORE_SCALES } from '../generated/vocabulary-facts.ts';
-import { LATEST_SCORE_VERSION, SCORE_UNITS_PER_BEAN } from './config.ts';
+import { LATEST_SCORE_SCALE, SCORE_UNITS_PER_BEAN } from './config.ts';
 import { RebuildInputError } from './rebuild/types.ts';
 
 /** The eight scores of one rating in integer quarter beans. */
@@ -29,15 +29,14 @@ function scaleOf(version: number): (typeof SCORE_SCALES)[number] {
 /** One score of `version` in integer quarter beans of the latest scale. */
 export function toScoreUnits(score: number, version: number): number {
   const from = scaleOf(version);
-  const latest = scaleOf(LATEST_SCORE_VERSION);
   // `%` is exact here: every step of a published scale is a power of two.
   if (!(score >= from.minimum && score <= from.maximum && score % from.multipleOf === 0)) {
     throw new RebuildInputError('a score is off the grid or range of its vocabulary version');
   }
   // Multiplied before the one division, so a whole result is exact.
-  const units = (score * latest.maximum * SCORE_UNITS_PER_BEAN) / from.maximum;
+  const units = (score * LATEST_SCORE_SCALE.maximum * SCORE_UNITS_PER_BEAN) / from.maximum;
   if (!Number.isInteger(units)) throw new RebuildInputError('a converted score is not a whole number of units');
-  return Math.max(latest.minimum * SCORE_UNITS_PER_BEAN, units);
+  return Math.max(LATEST_SCORE_SCALE.minimum * SCORE_UNITS_PER_BEAN, units);
 }
 
 /** The eight scores of a rating, converted by the brew's own `vocabulary_version`. */

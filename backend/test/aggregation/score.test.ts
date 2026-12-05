@@ -132,8 +132,8 @@ describe('no scale number is typed in backend/src/', () => {
 
   /** A name about scores, scales or half points given a number: an assignment, a property or a comparison. */
   const typed = /\b(\w*(?:score|scale|half_?points?|(?:min|max)(?:imum)?_?beans?|beans?_?(?:min|max))\w*)\s*(?:=|:|[<>]=?|[=!]==)\s*-?\d/gi;
-  /** Not scale numbers: the unit of the stored sums, and (until M2-T134) the half-point sums of the rebuild. */
-  const ALLOWED = new Set(['SCORE_UNITS_PER_BEAN', 'MIN_HALF_POINTS', 'MAX_HALF_POINTS', 'HALF_POINTS_PER_POINT']);
+  /** Not a scale number: the unit of the stored sums (contracts/README.md). */
+  const ALLOWED = new Set(['SCORE_UNITS_PER_BEAN']);
 
   it('finds the source files and would see a typed scale', () => {
     expect(files.length).toBeGreaterThan(40);

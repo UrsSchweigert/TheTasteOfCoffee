@@ -18,8 +18,10 @@ describe('rebuild configuration (ADR 0035)', () => {
     expect(config.BURST_COUNT).toBe(5);
     expect(config.BAG_DOSE_MARGIN_PERCENT).toBe(110);
     expect(config.STRAIGHT_LINING_MIN_BREWS).toBe(10);
-    expect(config.MIN_HALF_POINTS).toBe(2);
-    expect(config.MAX_HALF_POINTS).toBe(20);
+    expect(config.SCORE_UNITS_PER_BEAN).toBe(4);
+    expect(config.LATEST_SCORE_SCALE).toEqual({ minimum: 1, maximum: 5, multipleOf: 0.5 });
+    expect(config.MIN_SCORE_UNITS).toBe(4);
+    expect(config.MAX_SCORE_UNITS).toBe(20);
     expect(config.MAX_AGE_DAYS).toBe(3);
     expect(config.REFRESH_AFTER_DAYS).toBe(2);
   });
@@ -41,8 +43,8 @@ describe('rebuild configuration (ADR 0035)', () => {
     expect((config.MAX_EXACT_CUPS + 1) * config.MAX_SUM_OF_SQUARES_PER_CUP).toBeGreaterThan(Number.MAX_SAFE_INTEGER);
   });
 
-  it('the test size (200 users x 10 cups x 20 half-points x L) is far below the bound', () => {
-    const sum = 200 * config.DAILY_CAP * config.MAX_HALF_POINTS * config.WEIGHT_DENOMINATOR;
+  it('the test size (200 users x 10 cups x 20 quarter beans x L) is far below the bound', () => {
+    const sum = 200 * config.DAILY_CAP * config.MAX_SCORE_UNITS * config.WEIGHT_DENOMINATOR;
     expect(sum).toBe(100_800_000);
     expect(Number.isSafeInteger(sum)).toBe(true);
   });

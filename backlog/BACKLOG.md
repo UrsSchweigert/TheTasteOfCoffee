@@ -2573,7 +2573,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-05, backend-engineer, branch `task/m2-t133-beans-rebuild`, one batch with M2-T134): built. The scales are generated into `SCORE_SCALES` (`generated/vocabulary-facts.ts`); `backend/src/aggregation/score.ts` converts a rating to integer quarter beans by the brew's version; the plausibility rules judge the converted values; the export and the brew routes are unchanged and pinned by `test/api/score-export.test.ts`. Waits for review and CI. Gate 1 of M2-T126 still holds until M2-T134 is merged.
 
 ### M2-T134 Backend: the nightly rebuild and the community reads work in beans
-- status: todo
+- status: in-progress
 - owner: backend-engineer
 - depends: M2-T133
 - implements: M2-T126; ADR 0057; ADR 0035 points 6 to 10 and 14; ADR 0047 (top group); docs/04 F4; CLAUDE.md invariant 4.
@@ -2585,6 +2585,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
   - Rankings and the top-quarter group order by the converted `overall`; a test with mixed versions pins the order and that ties are not split.
   - The community, rankings and give-to-get route tests expect means of at most 5. docs/05 (data model and aggregation pipeline) says quarter beans instead of half points; ADR 0035 gets a one-line pointer to the ADR 0057 addendum.
   - `npm test` in `backend/` and `infra/` and `cdk synth` pass. No new resource.
+- note (2026-12-05, backend-engineer, same branch as M2-T133): built. The rebuild sums quarter beans, `AGG#ALL` and `AGG#METHOD#` carry `score_units_per_bean` 4, `readAggregate` gives mean and spread on 1 to 5 in tenths, and an item without the unit is "not available" (below 5 raters it stays "not enough raters", as with a stale item) and is rewritten by the next run. `AGG#TOP#` items carry no unit in the contract, so their read is not gated; they hold recipe buckets only and serve no score. No contract, infra or resource change. Waits for review and CI. Gate 1 of M2-T126 ends when this is merged.
 
 ### M2-T135 Contract: tighten the community score bounds to beans
 - status: todo

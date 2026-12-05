@@ -15,7 +15,7 @@ import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 import { AggregateRepository, aggregateAllKey, userPk } from '../../src/repository/index.ts';
 import type { BeanRecord } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
-import { BEAN, OTHER_BEAN, RUN_DAY, aggItem, storedAggregate, ulid } from '../repository/aggregate-fixtures.ts';
+import { BEAN, BREWED_MS, OTHER_BEAN, RUN_DAY, aggItem, brewItem, profileItem, runNight, shelfItem, storedAggregate, sub, ulid } from '../repository/aggregate-fixtures.ts';
 import { FakeTable } from '../repository/fake-table.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BOB_SUB, brewBody, harness, shelfBody, withField } from './helpers.ts';
@@ -155,7 +155,7 @@ describe('the exact key set of each status (invariant 4: no field leaks below th
     w.put(withParts(7, { buyAgain: 7, notes: 7, acidity: 7, body: 7, bitterness: 7 }));
     w.put(aggItem({ method: 'v60', raters: 7 }));
     const response = await w.get();
-    expect(response.body).toEqual({ status: 'overall_only', verified: true, overall: 8, raters: 7 });
+    expect(response.body).toEqual({ status: 'overall_only', verified: true, overall: 4, raters: 7 });
     expect(sortedKeys(response.body)).toEqual(['overall', 'raters', 'status', 'verified']);
   });
 
@@ -198,7 +198,7 @@ describe('boundaries at 4 and 5 raters', () => {
       expect(body).toEqual({ status: 'not_enough_ratings' });
     } else {
       expect(body.raters).toBe(5);
-      expect(body.overall).toBe(8);
+      expect(body.overall).toBe(4);
     }
   });
 
@@ -236,7 +236,7 @@ describe('boundaries at 4 and 5 raters', () => {
     w.put(aggItem({ method: 'espresso', raters: 4 }));
     w.put(aggItem({ method: 'aeropress', raters: 1 }));
     const body = community(await w.get());
-    expect(body.methods).toEqual([{ method: 'v60', overall: 8 }]);
+    expect(body.methods).toEqual([{ method: 'v60', overall: 4 }]);
   });
 
   it('methods: absent when no method has 5 raters; never read for overall_only', async () => {
@@ -283,7 +283,7 @@ describe('MAX_AGE_DAYS', () => {
     w.put(aggItem({ raters: 9 }));
     w.put(aggItem({ method: 'v60', raters: 9, runDay: dayBefore(MAX_AGE_DAYS + 1) }));
     w.put(aggItem({ method: 'chemex', raters: 9, runDay: dayBefore(MAX_AGE_DAYS) }));
-    expect(community(await w.get()).methods).toEqual([{ method: 'chemex', overall: 8 }]);
+    expect(community(await w.get()).methods).toEqual([{ method: 'chemex', overall: 4 }]);
   });
 });
 
@@ -291,14 +291,14 @@ describe('what is served: rounded means and spreads, shares and note ids', () =>
   it('rounds means and spreads to one decimal and shares to whole percent; never a sum or a count of cups', async () => {
     const w = world();
     w.entitle('trial');
-    // Overall half-point scores 15, 15, 16, one vote each: mean 7.67 -> 7.7, spread 0.236 -> 0.2.
+    // Overall scores of 15, 15 and 16 quarter beans, one vote each: mean 3.83 beans -> 3.8, spread 0.118 -> 0.1.
     const base = withParts(6, { buyAgain: 6, notes: 6, acidity: 6, body: 6, bitterness: 6 });
     const unit = 2520;
     w.put({ ...base, criteria: { ...base.criteria, overall: { weighted_count: 3 * unit, sum: 46 * unit, sum_of_squares: 706 * unit } } });
     const body = community(await w.get());
-    expect(body.overall).toBe(7.7);
-    expect(body.criteria?.overall).toEqual({ mean: 7.7, spread: 0.2 });
-    expect(body.criteria?.aroma).toEqual({ mean: 8, spread: 0 });
+    expect(body.overall).toBe(3.8);
+    expect(body.criteria?.overall).toEqual({ mean: 3.8, spread: 0.1 });
+    expect(body.criteria?.aroma).toEqual({ mean: 4, spread: 0 });
     expect(body.buy_again_share).toBe(0.67);
     expect(body.intensities).toEqual({
       acidity: { low: 0.33, medium: 0, high: 0.67 },
@@ -329,20 +329,20 @@ describe('what is served: rounded means and spreads, shares and note ids', () =>
     const w = world();
     w.entitle('subscribed');
     w.put(aggItem({ raters: 30 }));
-    const withOverall = (method: Method, halfPoints: number): AggregateItem => {
+    const withOverall = (method: Method, units: number): AggregateItem => {
       const item = aggItem({ method, raters: 5 });
       const weight = 5 * 2520;
-      return { ...item, criteria: { ...item.criteria, overall: { weighted_count: weight, sum: weight * halfPoints, sum_of_squares: weight * halfPoints * halfPoints } } };
+      return { ...item, criteria: { ...item.criteria, overall: { weighted_count: weight, sum: weight * units, sum_of_squares: weight * units * units } } };
     };
     w.put(withOverall('chemex', 14));
     w.put(withOverall('espresso', 18));
     w.put(withOverall('v60', 14));
     w.put(withOverall('aeropress', 17));
     expect(community(await w.get()).methods).toEqual([
-      { method: 'espresso', overall: 9 },
-      { method: 'aeropress', overall: 8.5 },
-      { method: 'v60', overall: 7 },
-      { method: 'chemex', overall: 7 },
+      { method: 'espresso', overall: 4.5 },
+      { method: 'aeropress', overall: 4.3 },
+      { method: 'v60', overall: 3.5 },
+      { method: 'chemex', overall: 3.5 },
     ]);
   });
 });
@@ -485,7 +485,7 @@ describe('verified and unverified beans (ADR 0046 point 3b)', () => {
       w.put(aggItem({ raters: 5 }));
       const body = community(await w.get());
       expect(body.verified).toBe(verified);
-      expect(body.overall).toBe(8);
+      expect(body.overall).toBe(4);
     }
   });
 });
@@ -614,6 +614,62 @@ describe('one read path (ADR 0035 point 10)', () => {
 
   it('the body is never built from a stored item directly: every number passes the contract schema with raters of at least 5', () => {
     expect(code).toMatch(/CommunitySchema\.safeParse/);
-    expect(CommunitySchema.safeParse({ status: 'ok', verified: true, overall: 8, raters: 4, criteria: undefined }).success).toBe(false);
+    expect(CommunitySchema.safeParse({ status: 'ok', verified: true, overall: 4, raters: 4, criteria: undefined }).success).toBe(false);
+  });
+});
+
+describe('beans, from brews of both scales through the nightly rebuild (M2-T134)', () => {
+  /** `n` other users with consent and one rated brew of BEAN each, stored on the scale of `version`. */
+  function raters(w: World, first: number, n: number, version: 5 | 6, score: number): void {
+    for (let user = first; user < first + n; user += 1) {
+      const item = brewItem(sub(user), ulid(2000 + user), ulid(1000 + user), BEAN, BREWED_MS);
+      const values = item.values as { rating: { scores: Record<string, number> } };
+      const all = Object.fromEntries(Object.keys(values.rating.scores).map((criterion) => [criterion, score]));
+      w.table.put(profileItem(sub(user), true));
+      w.table.put(shelfItem(sub(user), ulid(1000 + user), BEAN));
+      w.table.put({ ...item, values: { ...values, vocabulary_version: version, rating: { ...values.rating, scores: all } } });
+    }
+  }
+  const night = (w: World): Promise<unknown> => runNight(new AggregateRepository({ client: w.table.client, tableName: 'cupmark-test-main', sleep: () => Promise.resolve() }), NOW.getTime());
+
+  it('4 raters give nothing, 5 give means of at most 5, for the full view and for give-to-get', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.entitle('free', BOB_SUB);
+    await w.brew(await w.shelf(BEAN, BOB_SUB), true, BOB_SUB);
+    raters(w, 1, 2, 5, 10);
+    raters(w, 3, 2, 6, 4);
+    await night(w);
+    expect((await w.get()).body).toEqual({ status: 'not_enough_ratings' });
+    expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'not_enough_ratings' });
+
+    raters(w, 5, 1, 5, 9);
+    await night(w);
+    // v5 10, 10, 9 are 5, 5, 4.5 beans; v6 4, 4: mean 22.5 / 5 = 4.5.
+    const full = community(await w.get());
+    expect(full).toMatchObject({ status: 'ok', overall: 4.5, raters: 5, methods: [{ method: 'v60', overall: 4.5 }] });
+    for (const figures of Object.values(full.criteria ?? {})) {
+      expect(figures.mean).toBe(4.5);
+      expect(figures.spread).toBe(0.4);
+    }
+    expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'overall_only', verified: true, overall: 4.5, raters: 5 });
+  });
+
+  it('an item without the score unit is not available, in the full view, for give-to-get and per method', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.entitle('free', BOB_SUB);
+    await w.brew(await w.shelf(BEAN, BOB_SUB), true, BOB_SUB);
+    const old = storedAggregate(aggItem({ raters: 9 }));
+    delete old.score_units_per_bean;
+    w.table.put(old);
+    expect((await w.get()).body).toEqual({ status: 'not_available' });
+    expect((await w.get({ sub: BOB_SUB })).body).toEqual({ status: 'not_available' });
+
+    w.put(aggItem({ raters: 9 }));
+    const oldMethod = storedAggregate(aggItem({ raters: 9, method: 'v60' }));
+    delete oldMethod.score_units_per_bean;
+    w.table.put(oldMethod);
+    expect(community(await w.get()).methods).toBeUndefined();
   });
 });

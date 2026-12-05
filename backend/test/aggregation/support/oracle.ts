@@ -20,6 +20,7 @@ import {
   FUTURE_SKEW_MS,
   MIN_RATERS,
   PERCENT_DENOMINATOR,
+  SCORE_UNITS_PER_BEAN,
   STRAIGHT_LINING_MIN_BREWS,
   TOP_MAX_SHARE_PERCENT,
   TOP_MIN_METHOD_RATERS,
@@ -233,7 +234,8 @@ interface Cup {
   readonly method: Method;
   readonly day: string;
   readonly band: PriceBand | undefined;
-  readonly half: Readonly<Record<Criterion, number>>;
+  /** The scores in quarter beans, from the oracle's own conversion. */
+  readonly units: Readonly<Record<Criterion, number>>;
 }
 
 class Item {
@@ -257,7 +259,7 @@ class Item {
     this.raters.add(cup.user);
     this.votes = add(this.votes, weight);
     for (const c of CRITERIA) {
-      const h = rat(BigInt(cup.half[c]));
+      const h = rat(BigInt(cup.units[c]));
       this.sum[c] = add(this.sum[c], mul(weight, h));
       this.squares[c] = add(this.squares[c], mul(weight, mul(h, h)));
     }
@@ -322,6 +324,7 @@ class Item {
       ...(method === undefined ? {} : { method }),
       run_day: runDay,
       weight_denominator: WEIGHT_DENOMINATOR,
+      score_units_per_bean: SCORE_UNITS_PER_BEAN,
       raters: this.raters.size,
       criteria,
       intensities,
@@ -416,8 +419,14 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
   const cups: Cup[] = live.map((row) => {
     const scores = row.brew.values.rating?.scores;
     if (!scores || !row.entry) throw new Error('a counted brew without scores or shelf entry');
-    const half = Object.fromEntries(CRITERIA.map((c) => [c, scores[c] * 2])) as Record<Criterion, number>;
-    return { row, user: row.user, bean: row.entry.values.bean_id, method: row.brew.values.parameters.method, day: row.day, band: row.entry.values.price_band, half };
+    const units = Object.fromEntries(
+      CRITERIA.map((c) => {
+        const quarter = mul(converted(scores[c], row.brew.values.vocabulary_version), rat(BigInt(SCORE_UNITS_PER_BEAN)));
+        if (quarter.d !== 1n) throw new Error('a converted score is not a whole number of quarter beans');
+        return [c, Number(quarter.n)];
+      }),
+    ) as Record<Criterion, number>;
+    return { row, user: row.user, bean: row.entry.values.bean_id, method: row.brew.values.parameters.method, day: row.day, band: row.entry.values.price_band, units };
   });
   for (const cup of cups) verdicts.set(verdictKey(cup.user, cup.row.brew.brew_id), 'counted');
 
@@ -464,8 +473,8 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
     const mine = cups.filter((c) => c.bean === bean && c.method === method);
     const weighted = mine.map((c) => ({ c, w: rat(1n, BigInt(mine.filter((o) => methodGroup(o) === methodGroup(c)).length)) }));
     const whole = weighted.reduce((total, { w }) => add(total, w), ZERO);
-    const weightAtOrAbove = (score: number): Rat => weighted.filter(({ c }) => c.half.overall >= score).reduce((total, { w }) => add(total, w), ZERO);
-    const scores = [...new Set(weighted.map(({ c }) => c.half.overall))].sort((a, b) => b - a);
+    const weightAtOrAbove = (score: number): Rat => weighted.filter(({ c }) => c.units.overall >= score).reduce((total, { w }) => add(total, w), ZERO);
+    const scores = [...new Set(weighted.map(({ c }) => c.units.overall))].sort((a, b) => b - a);
     const cut = scores.find((score) => compareRat(mul(weightAtOrAbove(score), rat(100n)), mul(whole, rat(BigInt(TOP_QUARTER_PERCENT)))) >= 0);
     if (cut === undefined) throw new Error('no cut score');
     if (compareRat(mul(weightAtOrAbove(cut), rat(100n)), mul(whole, rat(BigInt(TOP_MAX_SHARE_PERCENT)))) > 0) {
@@ -474,7 +483,7 @@ export function analyse(input: RebuildInput, options: OracleOptions = {}): Oracl
     }
     // One vote per user in the group: a user whose weights add up to more than one vote has each cup scaled by 1 / total,
     // and each scaled cup is rounded down to whole 1/L units (floor of w x L), then added.
-    const inGroup = weighted.filter(({ c }) => c.half.overall >= cut);
+    const inGroup = weighted.filter(({ c }) => c.units.overall >= cut);
     const totalVotes = (user: string): Rat => inGroup.filter(({ c }) => c.user === user).reduce((total, { w }) => add(total, w), ZERO);
     const bucketUnits = new Map<string, number>();
     const bucketUsers = new Map<string, Set<string>>();
