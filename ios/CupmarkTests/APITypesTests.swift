@@ -322,6 +322,14 @@ final class APITypesTests: XCTestCase {
         all.append(feedback)
         all.append(placementItem)
         all.append(placementBatch)
+        all.append(createFromCoffee)
+        all.append(roasterCountry)
+        all.append(roasterCountries)
+        all.append(roasterSummary)
+        all.append(roasterPage)
+        all.append(coffee)
+        all.append(coffeePage)
+        all.append(coffeeDetail)
         return all
     }
 
