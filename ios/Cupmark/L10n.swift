@@ -662,11 +662,11 @@ enum L10n {
     static func referenceTendencyAccessibility(dimension: String) -> String { String(localized: "reference_card.tendency_accessibility \(dimension)") }
     /// Two adjacent levels: "Medium to High".
     static func referenceTendencySpan(from: String, to: String) -> String { String(localized: "reference_card.tendency_span \(from) \(to)") }
-    /// A range beside a criterion: "7.0 to 8.0".
+    /// A range beside a criterion: "3.5 to 4.0".
     static func referenceBandRange(low: String, high: String) -> String { String(localized: "reference_band.range \(low) \(high)") }
-    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 7.0 to 8.0".
+    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 3.5 to 4.0".
     static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
-    /// The spoken range of a criterion: "reference range 7.0 to 8.0".
+    /// The spoken range of a criterion: "reference range 3.5 to 4.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }

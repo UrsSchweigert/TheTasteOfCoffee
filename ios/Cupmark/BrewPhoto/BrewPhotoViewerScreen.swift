@@ -241,8 +241,8 @@ struct BrewPhotoViewerScreen: View {
 }
 
 /// One key detail: its name and its value, side by side, one under the other at accessibility
-/// text sizes. VoiceOver reads it as one element, "Dose, 18.0 g" (a score as "Overall, 7.5 of
-/// 10").
+/// text sizes. VoiceOver reads it as one element, "Dose, 18.0 g" (a score as "Overall, 3.5 of
+/// 5").
 private struct BrewPhotoViewerDetailRow: View {
     let detail: BrewPhotoViewerDetail
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

@@ -248,6 +248,18 @@ final class BeanRatingSwitchTests: XCTestCase {
         let criteria: [Criterion]
     }
 
+    /// A new shelf entry (made as `ShelfEntryEditorModel` makes one) and a new recipe (saved from a brew's parameters)
+    /// carry version 6, and so does the recipe's queued body.
+    func testANewShelfEntryAndANewRecipeCarryVersion6() throws {
+        let entry = StoredShelfEntry(purchaseDate: try XCTUnwrap(API.CalendarDate("2026-12-01")))
+        XCTAssertEqual(entry.vocabularyVersion, beanVersion)
+
+        let store = try AccountStore.inMemory()
+        let recipe = try store.saveRecipe(try StoreFixtures.parameters())
+        XCTAssertEqual(recipe.vocabularyVersion, beanVersion)
+        XCTAssertEqual(try recipe.apiInput().vocabularyVersion, beanVersion)
+    }
+
     /// `RatingValues.apiRating` checks that all eight criteria are scored against the bundled criteria (v6). That is
     /// right for a pending rating of v1 to v5 too: every published version has the same eight criteria, which this
     /// test reads from contracts/vocabulary. A pending rating of each version passes with its own scale and fails

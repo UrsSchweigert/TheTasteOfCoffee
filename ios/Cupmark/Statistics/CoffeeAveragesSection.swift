@@ -214,7 +214,7 @@ struct CoffeeSummaryRow: View {
 /// One criterion: its label and value, a bar, and the community value when there is one.
 /// VoiceOver reads the label and value as one element, "Aroma, 3.5 of 5"
 /// (`RatingFormat.spokenScore`), and the reference band, when there is one, as the next element,
-/// "Aroma, reference range 7.0 to 8.0".
+/// "Aroma, reference range 3.5 to 4.0".
 ///
 /// The reference band (M2-T92, ADR 0050) is the range graders gave coffees like this one, drawn on
 /// the same track as the user's own bar. A row with a community value shows that and no band

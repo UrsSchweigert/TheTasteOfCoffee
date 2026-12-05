@@ -13,12 +13,12 @@ import SwiftUI
 
 /// The numbers of a range as text, in the device's decimals.
 enum ReferenceText {
-    /// "7.0 to 8.0".
+    /// "3.5 to 4.0".
     static func range(_ spread: ReferenceSpread, locale: Locale) -> String {
         L10n.referenceBandRange(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
     }
 
-    /// "reference range 7.0 to 8.0", what VoiceOver reads after the user's own value.
+    /// "reference range 3.5 to 4.0", what VoiceOver reads after the user's own value.
     static func spoken(_ spread: ReferenceSpread, locale: Locale, assumed: Bool = false) -> String {
         if assumed {
             return L10n.referenceBandSpokenAssumed(low: number(spread.p10, locale: locale), high: number(spread.p90, locale: locale))
@@ -299,8 +299,8 @@ struct TasteReferenceUnavailableNote: View {
     }
 }
 
-/// One criterion's range on the confirm screen: its label, "7.0 to 8.0" and the track with the band
-/// and the median tick. One element for VoiceOver, "Aroma, reference range 7.0 to 8.0".
+/// One criterion's range on the confirm screen: its label, "3.5 to 4.0" and the track with the band
+/// and the median tick. One element for VoiceOver, "Aroma, reference range 3.5 to 4.0".
 struct ReferenceRangeRow: View {
     let criterion: Vocabulary.Criterion
     let label: String
