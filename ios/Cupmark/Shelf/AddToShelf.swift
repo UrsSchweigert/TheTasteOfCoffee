@@ -4,8 +4,11 @@ import SwiftUI
 /// happens once an entry was saved (the shelf closes the flow).
 struct ShelfAddContext {
     let store: AccountStore
-    /// Called with the new entry's local id once the bag was saved: from a sheet after it has closed, from the one
-    /// confirm screen (M2-T101) right after the write.
+    /// The stored bag that "Scan or describe another coffee" puts on what this flow saves (M2-T152, ADR 0064 point
+    /// 11): the flow's Save changes that bag's coffee instead of adding a bag. Nil adds a bag.
+    var replacing: UUID? = nil
+    /// Called with the entry's local id once the bag was saved (the new bag's, or the replaced bag's own): from a
+    /// sheet after it has closed, from the one confirm screen (M2-T101) right after the write.
     let onSaved: @MainActor (UUID) -> Void
 }
 
@@ -70,6 +73,7 @@ struct AddToShelfBar: View {
                     mode: mode,
                     vocabulary: vocabulary,
                     language: language,
+                    replacing: context.replacing,
                     onFinished: { localID in
                         savedID = localID
                     }

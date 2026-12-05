@@ -82,7 +82,7 @@ final class ShelfAttributeOverrideTests: XCTestCase {
 
     // MARK: - The editor: editable with brews, the bean change and the removal still locked
 
-    func testWithABrewTheCharacteristicsAreEditableAndOnlyTheBeanChangeAndTheRemovalStayLocked() throws {
+    func testWithABrewTheCharacteristicsAreEditableOnlyTheRemovalStaysLockedAndAnotherCoffeeKeepsThem() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(to: entry, in: store)
@@ -95,7 +95,7 @@ final class ShelfAttributeOverrideTests: XCTestCase {
 
         XCTAssertEqual(model.brewCount, 1)
         XCTAssertEqual(model.lockReason, .hasBrews)
-        XCTAssertFalse(model.canChangeBean)
+        XCTAssertTrue(model.canChangeBean, "ADR 0064")
         XCTAssertFalse(model.canDelete)
         XCTAssertTrue(model.canEditAttributes, "the characteristics are not locked by brews")
         XCTAssertEqual(model.attributeID(for: .roastLevel), try StoreFixtures.first(Vocabulary.RoastLevel.self).rawValue, "the bean's value in use")
@@ -116,13 +116,19 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         XCTAssertEqual(bean.syncState, .synced)
         XCTAssertEqual(entry.liveBrewCount, 1)
 
-        // The bean change and the removal are still refused.
-        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
-        XCTAssertEqual(model.beanLocalID, bean.localID, "the choice is ignored")
+        // The removal is still refused.
         XCTAssertFalse(model.delete())
         XCTAssertEqual(try store.shelfEntries().map(\.localID), [entry.localID])
-        XCTAssertEqual(entry.bean?.localID, bean.localID)
-        XCTAssertEqual(try queue(store), ["update shelf_entry"])
+
+        // Another coffee (ADR 0064 point 11): the bag keeps its own characteristics, and the update not sent yet
+        // becomes the change of coffee, still one operation.
+        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        XCTAssertNotNil(model.save())
+        XCTAssertEqual(entry.bean?.localID, other.localID)
+        XCTAssertEqual(entry.attributeOverrideIDs, BeanAttributeIDs(roastLevel: darkest.rawValue))
+        XCTAssertEqual(try entry.apiInput().attributeOverrides?.roastLevel, darkest)
+        XCTAssertEqual(entry.liveBrewCount, 1)
+        XCTAssertEqual(try queue(store), ["change_bean shelf_entry"])
     }
 
     func testWithoutBrewsTheCharacteristicsAreEditableToo() throws {

@@ -99,11 +99,11 @@ final class BagCharacteristicsUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
-        // Brews lock the coffee change and the removal only (why: `BagScreenUITests`, M2-T147). "Wrong coffee?" is the
-        // last row of "Information" (M2-T148), so the list builds it only once it is near.
+        // Brews lock the removal only (why: `BagScreenUITests`, M2-T147); since ADR 0064 the coffee can change.
+        // "Wrong coffee?" is the last row of "Information" (M2-T148), so the list builds it only once it is near.
         let change = element("shelf-entry-change-bean", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Wrong coffee? is in reach")
-        XCTAssertTrue(UITestKit.isOff(change), "the coffee change is locked")
+        XCTAssertFalse(UITestKit.isOff(change), "the coffee change is open with brews (ADR 0064)")
 
         // The characteristics are open (M2-T118); the roast swatches show the bean's level.
         XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")

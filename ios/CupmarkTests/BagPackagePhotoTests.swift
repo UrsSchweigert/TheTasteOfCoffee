@@ -373,12 +373,20 @@ final class BagPackagePhotoTests: XCTestCase {
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
     }
 
-    func testRemovingTheBagReplacedByAnotherBeanRemovesItsPhoto() throws {
+    /// "Scan or describe another coffee" puts the same bag on the new coffee (M2-T152): the old package's photo goes.
+    func testABagPutOnAScannedCoffeeLosesItsPhoto() throws {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)
+        let scanned = API.Bean(
+            beanId: id(904), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
+            openFoodFactsMatch: false, openFoodFacts: nil,
+            pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
+        )
 
-        XCTAssertTrue(ShelfEntryEditorModel.removeReplacedBag(entry.localID, in: store))
+        let flow = ShelfEntryEditorModel(mode: .add(scanned), store: store, replacing: entry.localID)
+        XCTAssertEqual(flow.save(), entry.localID)
 
+        XCTAssertEqual(entry.bean?.serverID, id(904))
         XCTAssertTrue(bags.entries().isEmpty)
     }
 

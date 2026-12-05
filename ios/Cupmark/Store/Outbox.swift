@@ -51,14 +51,27 @@ enum OutboxAction: String, CaseIterable, Sendable {
     /// to describe it with pick lists and a label photo, or to skip that (docs/04 F1 step 4,
     /// M2-T25). Never sent: either answer turns it into a `create`. Its dependants wait.
     case awaitDescription = "await_description"
+    /// The update of a shelf entry that puts it on another coffee (M2-T152, ADR 0064 point 9). Sent as the same
+    /// `PUT /shelf/{shelf_entry_id}` as `update`, but without reading the server's coffee first: this operation is the
+    /// change. A plain `update` of a shelf entry first takes the server's `bean_id`, so an edit made on a device that
+    /// has not pulled a change made elsewhere does not put the bag back on its old coffee. A new raw value, not a new
+    /// stored property: the store schema does not change, and a build that does not know it parks it
+    /// (`unknownOperation`).
+    case changeBean = "change_bean"
 
     /// Whether the operation brings its item to the server for the first time: a create, or
     /// the look-up of a pending bean that ends in one.
     var createsItem: Bool {
         switch self {
         case .create, .lookUp, .awaitConfirmation, .awaitDescription: return true
-        case .update, .delete: return false
+        case .update, .changeBean, .delete: return false
         }
+    }
+
+    /// Whether the operation sends the item's current values as a `PUT`: a plain update, or a shelf entry's change
+    /// of coffee (M2-T152).
+    var isReplace: Bool {
+        self == .update || self == .changeBean
     }
 
     /// Whether this is the operation of a scanned bean that is not settled yet: a look-up or a
@@ -66,7 +79,7 @@ enum OutboxAction: String, CaseIterable, Sendable {
     var isPendingScan: Bool {
         switch self {
         case .lookUp, .awaitConfirmation, .awaitDescription: return true
-        case .create, .update, .delete: return false
+        case .create, .update, .changeBean, .delete: return false
         }
     }
 }
@@ -92,7 +105,8 @@ enum OutboxParkReason: String, CaseIterable, Sendable {
 enum SyncIssue: String, CaseIterable, Sendable {
     /// The item could not be sent and stays on this device only (a parked operation).
     case rejected = "rejected"
-    /// A bean change of a shelf entry with brews was refused (409, D14) and undone.
+    /// A bean change of a shelf entry with brews was refused (409, D14) and undone. Since ADR 0064 the server
+    /// accepts the change; the app keeps the revert for a server without it (point 18).
     case beanChangeReverted = "bean_change_reverted"
     /// A shelf entry delete was refused because brews still reference it (409), so the entry
     /// is back.
@@ -283,7 +297,7 @@ extension AccountStore {
             return
         }
         let carried = operations.contains { operation in
-            (operation.action == .create || operation.action == .update) && !operation.sentWithoutAnswer
+            (operation.action == .create || operation.action?.isReplace == true) && !operation.sentWithoutAnswer
         }
         if !carried {
             try enqueue(.update, resource, localID: item.localID)

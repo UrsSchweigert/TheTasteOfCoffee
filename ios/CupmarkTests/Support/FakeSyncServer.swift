@@ -45,9 +45,17 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// Open Food Facts products by 13-digit barcode, as the server's cache holds them (M2-T25).
     private var openFoodFacts: [String: API.OpenFoodFactsProduct] = [:]
     private var override: Override?
+    /// A server before ADR 0064 (M2-T150): `PUT /shelf/{id}` answers 409 when the coffee would change while brews
+    /// reference the entry. The app keeps its revert for such a server (ADR 0064 point 18).
+    private var locksBeanWithBrews = false
 
     func setOverride(_ override: Override?) {
         lock.withLock { self.override = override }
+    }
+
+    /// Makes the fake answer like a server without ADR 0064 (the 409 of D14).
+    func setLocksBeanWithBrews(_ locks: Bool) {
+        lock.withLock { locksBeanWithBrews = locks }
     }
 
     /// A new server-style id: a ULID of 26 Crockford base32 characters.
@@ -176,8 +184,12 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 404)
                 }
                 let hasBrews = brews.values.contains { brew in brew.shelfEntryId == parts[1] }
-                if hasBrews, old.beanId != values.beanId {
+                if locksBeanWithBrews, hasBrews, old.beanId != values.beanId {
                     return StubResponse(status: 409)
+                }
+                // ADR 0064 point 5: a new coffee the catalogue does not have is 404, as on a create.
+                if old.beanId != values.beanId, beans[values.beanId] == nil {
+                    return StubResponse(status: 404)
                 }
                 shelf[parts[1]] = values
                 return try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values))

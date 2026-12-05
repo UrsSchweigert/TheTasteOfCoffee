@@ -28,7 +28,7 @@ struct LookupScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 if bag == nil, let shelf {
-                    bag = ShelfEntryEditorModel(mode: .addConfirming, store: shelf.store)
+                    bag = ShelfEntryEditorModel(mode: .addConfirming, store: shelf.store, replacing: shelf.replacing)
                 }
                 // Not `.task`: leaving the screen must not cancel a lookup or a confirmation
                 // the server may already be acting on. The model ignores a second start.
@@ -64,6 +64,7 @@ struct LookupScreen: View {
                     vocabulary: vocabulary,
                     language: language,
                     isEmbedded: true,
+                    replacing: shelf.replacing,
                     onFinished: { localID in
                         if let localID {
                             shelf.onSaved(localID)

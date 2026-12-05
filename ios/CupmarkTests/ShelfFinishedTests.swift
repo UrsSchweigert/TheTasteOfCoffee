@@ -201,7 +201,8 @@ final class ShelfFinishedTests: XCTestCase {
         XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
         var result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["PUT /shelf/\(id(902))"])
+        // A plain update reads the server's coffee first (ADR 0064 point 9, M2-T152).
+        XCTAssertEqual(harness.server.log, ["GET /shelf/\(id(902))", "PUT /shelf/\(id(902))"])
         XCTAssertEqual(try sentFinished(harness.server.requests.last), false)
         XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, false, "stored as sent: false, not absent")
         XCTAssertEqual(entry.syncState, .synced)
@@ -223,7 +224,7 @@ final class ShelfFinishedTests: XCTestCase {
         XCTAssertEqual(try sentFinished(harness.server.requests.last), false)
         XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, false)
         XCTAssertFalse(entry.finished)
-        XCTAssertEqual(harness.server.log.count, 3, "one PUT per sync")
+        XCTAssertEqual(harness.server.log.filter { line in line.hasPrefix("PUT") }.count, 3, "one PUT per sync")
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
 
         // A pull afterwards changes nothing.
@@ -314,7 +315,8 @@ final class ShelfFinishedTests: XCTestCase {
         harness.clock.advance(60)
         let second = await harness.engine.drain()
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(harness.server.log.filter { line in line.hasPrefix("PUT") }, ["PUT /shelf/\(id(902))", "PUT /shelf/\(id(902))"])
+        // Offline the read before the PUT failed, so the only PUT is the one that went through.
+        XCTAssertEqual(harness.server.log.filter { line in line.hasPrefix("PUT") }, ["PUT /shelf/\(id(902))"])
         XCTAssertEqual(harness.server.backend.shelfEntries[id(902)]?.finished, true)
         XCTAssertEqual(entry.syncState, .synced)
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
@@ -563,10 +565,11 @@ final class ShelfFinishedTests: XCTestCase {
 
     // MARK: - Conflict rules unchanged (ADR 0025)
 
-    /// A 409 on the PUT (the bean may not change while brews name the entry) reverts only the
-    /// bean; the PUT that follows still carries `finished: true`.
+    /// A 409 on the PUT (a server without ADR 0064: the bean may not change while brews name the
+    /// entry) reverts only the bean; the PUT that follows still carries `finished: true`.
     func testA409OnThePutRevertsTheBeanAndKeepsFinished() async throws {
         let harness = try makeHarness()
+        harness.server.backend.setLocksBeanWithBrews(true)
         let entry = try syncedShelfEntry(harness)
         let oldBean = try XCTUnwrap(entry.bean)
         // A brew made on another device names the entry, so its bean may not change (D14).
@@ -578,10 +581,10 @@ final class ShelfFinishedTests: XCTestCase {
         try harness.store.addBean(otherBean, syncState: .synced)
 
         try harness.store.write {
-            entry.bean = otherBean
+            try harness.store.changeCoffee(of: entry, to: otherBean)
             try harness.store.setFinished(true, for: entry)
         }
-        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+        XCTAssertEqual(try queue(harness.store), ["change_bean shelf_entry"])
 
         let result = await harness.engine.drain()
 

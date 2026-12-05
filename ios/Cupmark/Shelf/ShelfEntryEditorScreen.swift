@@ -12,8 +12,9 @@ import SwiftUI
 /// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
-/// - A stored entry also offers another coffee and removal. Both are off while brews on the device reference the
-///   entry (D14, ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button.
+/// - A stored entry also offers another coffee and removal. The removal is off while brews on the device reference the
+///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. Another
+///   coffee works with brews too (ADR 0064, M2-T152): an alert first says how many brews and ratings move, with Cancel.
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
@@ -33,9 +34,10 @@ struct ShelfEntryEditorScreen: View {
     private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
-    /// A tap on a greyed-out button shows why it is off (M2-T147): the removal, "Wrong coffee?".
+    /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State private var explainingDelete = false
-    @State private var explainingBeanChange = false
+    /// "Wrong coffee?" on a bag with brews asks first, naming what moves (ADR 0064 point 16).
+    @State private var coffeeChange: CoffeeChangeMoves?
     /// A swipe to another bag was refused because of unsaved changes (M2-T144).
     @State private var explainingSwipe = false
     @State private var swipeClock = ShelfDragClock()
@@ -56,8 +58,8 @@ struct ShelfEntryEditorScreen: View {
     @State private var repeats: BrewStartModel?
     /// "My brews of this coffee" starts closed (M2-T110); the summary row at the top opens it.
     @State private var averagesGroup = SectionCollapse()
-    /// "Wrong coffee?" on a stored bag without brews (M2-T110): the shelf removes this bag once the
-    /// replacement is saved, and opens the scan flow. Nil where the screen has no shelf behind it.
+    /// "Scan or describe another coffee" (M2-T110): the shelf opens the scan flow, whose Save puts THIS bag on the new
+    /// coffee (M2-T152). Nil where the screen has no shelf behind it.
     private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
     /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
     @State private var community = CommunityModel()
@@ -71,10 +73,11 @@ struct ShelfEntryEditorScreen: View {
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
+        replacing: UUID? = nil,
         onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
-        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
+        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store, replacing: replacing))
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
@@ -220,6 +223,16 @@ struct ShelfEntryEditorScreen: View {
             } label: {
                 Text(L10n.shelfEntryDelete)
             }
+        }
+        .alert(L10n.shelfEntryChangeCoffeeConfirmTitle, isPresented: isConfirmingCoffeeChange, presenting: coffeeChange) { _ in
+            Button(L10n.commonCancel, role: .cancel) {}
+            Button {
+                isChoosingBean = true
+            } label: {
+                Text(L10n.shelfEntryChangeCoffeeConfirmContinue)
+            }
+        } message: { moves in
+            Text(verbatim: L10n.shelfEntryChangeCoffeeConfirmMessage(brews: moves.brews.formatted(), ratings: moves.ratings.formatted()))
         }
         .navigationDestination(isPresented: $isChoosingBean) {
             ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language, onChooseDifferentBean: onChooseDifferentBean)
@@ -450,8 +463,7 @@ struct ShelfEntryEditorScreen: View {
         .surfaceRow()
     }
 
-    /// The accessibility value of the removal and of "Wrong coffee?": empty while they can be used, else that
-    /// they are off and why (M2-T147).
+    /// The accessibility value of the removal: empty while it can be used, else that it is off and why (M2-T147).
     private var offValue: Text {
         model.lockReason == nil ? Text(verbatim: String()) : L10n.buttonOffValue(L10n.shelfEntryLockedReason)
     }
@@ -469,14 +481,18 @@ struct ShelfEntryEditorScreen: View {
         return captions
     }
 
-    /// "Wrong coffee?" at the bottom of "Information" (M2-T148): puts the bag on another coffee. While the bag has
-    /// brews it is off (D14) like every greyed-out button of this screen: a tap says why (M2-T147), with no info icon.
+    /// "Wrong coffee?" at the bottom of "Information" (M2-T148): puts the bag on another coffee, with brews or without
+    /// (ADR 0064, M2-T152). With brews an alert first says how many brews and ratings move (Cancel changes nothing);
+    /// without, the choice opens at once.
     private var wrongCoffeeButton: some View {
         Button {
-            if model.canChangeBean {
-                isChoosingBean = true
+            guard model.canChangeBean else {
+                return
+            }
+            if let moves = model.coffeeChangeMoves(), moves.brews > 0 {
+                coffeeChange = moves
             } else {
-                explainingBeanChange = true
+                isChoosingBean = true
             }
         } label: {
             Text(L10n.shelfEntryActionChangeBean)
@@ -489,11 +505,21 @@ struct ShelfEntryEditorScreen: View {
         }
         .buttonStyle(.borderless)
         .minimumTapTarget()
-        .disabled(!model.canChangeBean && model.lockReason == nil)
-        .offReason(isShowing: $explainingBeanChange, text: L10n.shelfEntryLockedReason, identifier: "shelf-entry-change-bean-reason")
+        .disabled(!model.canChangeBean)
         .accessibilityHint(Text(L10n.shelfEntryChangeBean))
-        .accessibilityValue(offValue)
         .accessibilityIdentifier("shelf-entry-change-bean")
+    }
+
+    /// The alert of a coffee change with brews is up.
+    private var isConfirmingCoffeeChange: Binding<Bool> {
+        Binding(
+            get: { coffeeChange != nil },
+            set: { isShown in
+                if !isShown {
+                    coffeeChange = nil
+                }
+            }
+        )
     }
 
     /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack
@@ -585,8 +611,8 @@ struct ShelfEntryEditorScreen: View {
     }
 }
 
-/// The beans on the device, to put a stored entry on another bean. Only reachable while the
-/// entry has no brews (D14).
+/// The coffees on the device, to put a stored entry on another one, with brews or without (ADR 0064); and "Scan or
+/// describe another coffee", which puts the same bag on what the scan flow saves (M2-T152).
 struct ShelfBeanChoiceList: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
@@ -600,7 +626,7 @@ struct ShelfBeanChoiceList: View {
         List {
             if let onChooseDifferentBean, case .edit(let entryID) = model.mode {
                 // The beans on the device are only those already known; a new one comes from the scanner, or from
-                // its "Describe the bean instead" with the pick lists. The old bag goes once the new one is saved.
+                // its "Describe the bean instead" with the pick lists. Its Save puts this bag on it (M2-T152).
                 Section {
                     Button {
                         onChooseDifferentBean(entryID)
@@ -653,6 +679,7 @@ struct ShelfBeanChoiceList: View {
             }
             .tint(Theme.textPrimary)
             .accessibilityAddTraits(choice.id == model.beanLocalID ? .isSelected : [])
+            .accessibilityIdentifier("shelf-entry-bean-choice")
             .surfaceRow()
         }
     }

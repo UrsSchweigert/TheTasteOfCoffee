@@ -396,7 +396,9 @@ final class ShelfOrderTests: XCTestCase {
         var result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log.sorted(), ["PUT /shelf/\(e[0].serverID ?? "")", "PUT /shelf/\(e[1].serverID ?? "")"].sorted())
+        // Each plain update reads the server's coffee first (ADR 0064 point 9, M2-T152).
+        XCTAssertEqual(harness.server.log.filter { line in line.hasPrefix("PUT") }.sorted(), ["PUT /shelf/\(e[0].serverID ?? "")", "PUT /shelf/\(e[1].serverID ?? "")"].sorted())
+        XCTAssertEqual(harness.server.log.filter { line in line.hasPrefix("GET") }.count, 2)
         XCTAssertEqual(harness.server.backend.shelfEntries[e[1].serverID ?? ""]?.position, 0)
         XCTAssertEqual(harness.server.backend.shelfEntries[e[0].serverID ?? ""]?.position, 1)
 

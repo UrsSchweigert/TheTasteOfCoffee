@@ -93,7 +93,9 @@ final class BagTextIsolationTests: XCTestCase {
         XCTAssertEqual(second, .idle)
 
         XCTAssertEqual(Array(server.log.prefix(2)), ["POST /beans", "POST /shelf"])
-        XCTAssertEqual(server.log.count, 3)
+        // The plain edit reads the server's coffee first (ADR 0064 point 9, M2-T152).
+        XCTAssertEqual(server.log.count, 4)
+        XCTAssertTrue(server.log[2].hasPrefix("GET /shelf/"))
         XCTAssertTrue(server.log.last?.hasPrefix("PUT /shelf/") ?? false)
         for request in server.requests {
             let body = String(decoding: request.body ?? Data(), as: UTF8.self)

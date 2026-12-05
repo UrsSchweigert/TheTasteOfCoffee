@@ -1134,7 +1134,7 @@ final class FailedWriteTests: XCTestCase {
         // Tried again, it is written.
         XCTAssertNotNil(editor.save())
         XCTAssertEqual(entry.bean?.localID, other.localID)
-        XCTAssertEqual(try queue(store), ["create recipe", "update shelf_entry"])
+        XCTAssertEqual(try queue(store), ["create recipe", "change_bean shelf_entry"])
     }
 
     func testAFailedShelfEntryRemovalLeavesTheEntryAsItWas() throws {
@@ -1192,6 +1192,53 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertEqual(try queue(store), ["await_confirmation bean", "create shelf_entry"])
         try unrelatedSave(store)
         XCTAssertEqual(try savedQueue(store), ["await_confirmation bean", "create shelf_entry", "create recipe"])
+    }
+
+    /// M2-T152: a failed change of coffee of a bag with brews leaves the bag, its brews and the queue as they were,
+    /// also the update not sent yet that the change would have turned into `change_bean`.
+    func testAFailedCoffeeChangeWithBrewsLeavesTheBagTheBrewsAndTheUnsentUpdate() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        try store.setFinished(true, for: entry)
+        XCTAssertEqual(try queue(store), ["update shelf_entry"])
+        let first = try XCTUnwrap(entry.bean)
+        let other = try otherBean(in: store)
+        failSaves(store)
+
+        XCTAssertThrowsError(try store.changeCoffee(of: entry, to: other))
+
+        store.willSave = nil
+        XCTAssertEqual(entry.bean?.localID, first.localID)
+        XCTAssertEqual(brew.shelfEntry?.localID, entry.localID)
+        XCTAssertTrue(other.shelfEntries.isEmpty)
+        XCTAssertEqual(try queue(store), ["update shelf_entry"], "the update is not left as a change of coffee")
+        XCTAssertFalse(store.context.hasChanges)
+
+        try unrelatedSave(store)
+        XCTAssertEqual(entry.bean?.localID, first.localID)
+        XCTAssertEqual(try savedQueue(store), ["update shelf_entry", "create recipe"])
+        XCTAssertEqual(try saved(StoredShelfEntry.self, in: store) { entries in entries.first?.bean?.serverID }, StoreFixtures.beanID)
+    }
+
+    func testAFailedCoffeeChangeThroughTheScanFlowAddsNoBagAndChangesNothing() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let before = try entry.apiInput()
+        let flow = ShelfEntryEditorModel(mode: .addScanned(try scanned), store: store, replacing: entry.localID)
+        failSaves(store)
+
+        XCTAssertNil(flow.save())
+
+        store.willSave = nil
+        XCTAssertEqual(flow.failure, .saveFailed)
+        XCTAssertEqual(try entry.apiInput(), before)
+        XCTAssertEqual(try store.shelfEntries().map(\.localID), [entry.localID])
+        XCTAssertNil(try store.bean(barcode: FailedWriteTests.barcode), "no pending bean is left behind")
+        XCTAssertEqual(try queue(store), [])
+        try unrelatedSave(store)
+        XCTAssertEqual(try savedQueue(store), ["create recipe"])
     }
 
     func testMovingTheLastShelfEntryOffAPendingBeanDropsTheBean() throws {

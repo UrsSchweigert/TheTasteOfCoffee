@@ -277,7 +277,7 @@ final class AccountStore {
             // Updates that have not been sent are dropped; one that may be on its way stays
             // and goes out before the delete.
             for operation in try outboxOperations(for: item.localID)
-            where operation.parked || (operation.action == .update && !operation.sentWithoutAnswer) {
+            where operation.parked || (operation.action?.isReplace == true && !operation.sentWithoutAnswer) {
                 context.delete(operation)
             }
             item.syncState = .pendingDelete
