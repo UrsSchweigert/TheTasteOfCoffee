@@ -3,6 +3,7 @@
 - Date: 2026-12-04
 - Status: accepted
 - Decided by: owner
+- 2026-12-05: [ADR 0067](0067-coffeedb-direct-lookup-behind-a-switch.md) replaces the parts of the addenda below that plan an import or a stored copy.
 
 ## Context
 The owner's own coffee database (ADR 0060) overlaps with the CoffeeDB plan (ADR 0053, M7). Review: `docs/design/m7-review-2026-12-04.md`.

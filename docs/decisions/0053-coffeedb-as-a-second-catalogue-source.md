@@ -2,6 +2,7 @@
 
 - Status: accepted (owner, 2026-12-01: the lead's proposal, its order and its scope). Open items at the end: the written CoffeeDB answer on issue #242 and the owner's acceptance of the credits. The tasks that depend on them stay `blocked` (backlog M7).
 - Date: 2026-12-01
+- 2026-12-05: [ADR 0067](0067-coffeedb-direct-lookup-behind-a-switch.md) replaces the stored-copy parts (import, refresh, purge and anything that needs the whole catalogue) with direct lookup behind a switch.
 - Decided by: owner (to integrate CoffeeDB, the order of the three parts, the free-tier extras, idea D only as an experiment, the "on sale" list only later). Agent (lead, ADR 0014) for the design below and the location recommendation. Both add no fixed monthly fee. The owner also decided (2026-12-01, #242) that the static reference descriptions are translated into German once by the lead's agents at development time (point 9). At about 18:40 the owner decided (superseding a split of about 18:30) that roaster descriptions, which are stable, are translated by Claude into reviewed data files, and that coffee (lot) descriptions are translated with Amazon Translate at import time, **with the cost approved** (point 9a). The one item that could still add cloud cost is left to the owner: a paid geocoder (Amazon Location) as the last fallback.
 
 ## Context
