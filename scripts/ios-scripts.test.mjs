@@ -2250,6 +2250,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Subscription', 'TrialChoice.swift'),
     // M2-T124: the accounts that set "Do not show again" on the welcome, as their AccountID hash (reason CA92.1).
     join('Welcome', 'WelcomeModel.swift'),
+    // M4-T28: the held placement events (placement id, event id, UTC day) and the day of the last try (reason CA92.1).
+    join('Placement', 'PlacementEventBatcher.swift'),
     // M2-T124: the welcome's throwaway suite of the UI tests (test support).
     join('UITestSupport', 'UITestWelcome.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
