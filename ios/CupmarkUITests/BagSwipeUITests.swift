@@ -12,8 +12,10 @@ final class BagSwipeUITests: XCTestCase {
     @MainActor
     private func openFirstBag() -> XCUIApplication {
         let app = UITestKit.launch(screen: "shelf")
-        let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the shelf has no bag")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
+        // The left-most tile is the first bag; `firstMatch` sometimes gave the one on the right.
+        let tile = tiles.allElementsBoundByIndex.min { lhs, rhs in lhs.frame.minX < rhs.frame.minX } ?? tiles.firstMatch
         XCTAssertTrue(UITestKit.openBag(fromTile: tile, in: app), "the bag's menu did not open")
         XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag did not open")
         return app
@@ -116,19 +118,12 @@ final class BagSwipeUITests: XCTestCase {
         UITestKit.scrollToTop(app, until: name, swipes: 12)
         XCTAssertTrue(name.isHittable)
         Thread.sleep(forTimeInterval: 1)
-        // The tile tapped is not always the first bag (seen once in six runs: the last bag opened, with nothing after
-        // it), so the swipe goes to whichever side has a bag, and back the other way.
         drag(name, x: -160)
-        var way: CGFloat = -160
-        if !waitForName(first, is: false, in: app) {
-            way = 160
-            drag(name, x: way)
-        }
         XCTAssertTrue(waitForName(first, is: false, in: app), "the swipe did not turn after a change")
         XCTAssertFalse(app.staticTexts["bag-swipe-unsaved-text"].exists, "no hint about unsaved changes")
         keepScreenshot(app, "bag-swipe-after-change")
 
-        drag(name, x: -way)
+        drag(name, x: 160)
         XCTAssertTrue(waitForName(first, in: app), "the swipe back did not show the changed bag")
         XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open again")
         let again = app.switches["shelf-entry-roast-known"]
