@@ -377,9 +377,13 @@ export const BeanCreateSchema = z.strictObject({
   barcode: BarcodeSchema.optional(),
   open_food_facts_confirmed: z.boolean().optional(),
   attributes: BeanAttributesSchema,
+  catalogue_coffee_id: IdSchema.optional(),
 }).superRefine((value, ctx) => {
   if (isPresent(value, 'open_food_facts_confirmed') && !isPresent(value, 'barcode')) {
     ctx.addIssue({ code: 'custom', message: 'open_food_facts_confirmed requires barcode', path: ['barcode'] });
+  }
+  if (isPresent(value, 'barcode') && isPresent(value, 'catalogue_coffee_id')) {
+    ctx.addIssue({ code: 'custom', message: 'barcode, catalogue_coffee_id exclude each other', path: [] });
   }
 });
 export type BeanCreate = z.infer<typeof BeanCreateSchema>;
@@ -435,6 +439,65 @@ export const BeanSchema = z.strictObject({
   roaster: RoasterSchema.optional(),
 });
 export type Bean = z.infer<typeof BeanSchema>;
+
+export const PickListStatusSchema = z.enum(['ok', 'not_available']);
+export type PickListStatus = z.infer<typeof PickListStatusSchema>;
+
+export const RoasterCountrySchema = z.strictObject({
+  country_id: IdSchema,
+  label: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' }),
+  country_code: CountryCodeSchema,
+});
+export type RoasterCountry = z.infer<typeof RoasterCountrySchema>;
+
+export const RoasterCountryListSchema = z.strictObject({
+  status: PickListStatusSchema,
+  items: z.array(RoasterCountrySchema).max(300),
+});
+export type RoasterCountryList = z.infer<typeof RoasterCountryListSchema>;
+
+export const RoasterSummarySchema = z.strictObject({
+  roaster_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }),
+  city: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' }).optional(),
+  coffeedb_url: CoffeeDbUrlSchema,
+});
+export type RoasterSummary = z.infer<typeof RoasterSummarySchema>;
+
+export const RoasterPageSchema = z.strictObject({
+  items: z.array(RoasterSummarySchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type RoasterPage = z.infer<typeof RoasterPageSchema>;
+
+export const CatalogueCoffeeSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }),
+  available: z.boolean(),
+  vocabulary_version: VocabularyVersionSchema,
+  prefill_attributes: BeanAttributesSchema,
+  image_id: IdSchema.optional(),
+  coffeedb_url: CoffeeDbUrlSchema,
+});
+export type CatalogueCoffee = z.infer<typeof CatalogueCoffeeSchema>;
+
+export const CatalogueCoffeeDetailSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }),
+  available: z.boolean(),
+  vocabulary_version: VocabularyVersionSchema,
+  prefill_attributes: BeanAttributesSchema,
+  image_id: IdSchema.optional(),
+  coffeedb_url: CoffeeDbUrlSchema,
+  bean_id: IdSchema.optional(),
+});
+export type CatalogueCoffeeDetail = z.infer<typeof CatalogueCoffeeDetailSchema>;
+
+export const CatalogueCoffeePageSchema = z.strictObject({
+  items: z.array(CatalogueCoffeeSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type CatalogueCoffeePage = z.infer<typeof CatalogueCoffeePageSchema>;
 
 export const LabelPhotoUploadFieldsSchema = z.strictObject({
   key: z.string().regex(new RegExp('^uploads/[0-9A-HJKMNP-TV-Z]{26}\\.jpg$', 'u')).refine((value) => codePointLength(value) <= 38, { error: 'Too long' }),
@@ -802,6 +865,14 @@ export const componentSchemas = {
   CountryCode: CountryCodeSchema,
   CoffeeDbUrl: CoffeeDbUrlSchema,
   RoasterLinkSource: RoasterLinkSourceSchema,
+  PickListStatus: PickListStatusSchema,
+  RoasterCountry: RoasterCountrySchema,
+  RoasterCountryList: RoasterCountryListSchema,
+  RoasterSummary: RoasterSummarySchema,
+  RoasterPage: RoasterPageSchema,
+  CatalogueCoffee: CatalogueCoffeeSchema,
+  CatalogueCoffeeDetail: CatalogueCoffeeDetailSchema,
+  CatalogueCoffeePage: CatalogueCoffeePageSchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
   LooksLikeCoffee: LooksLikeCoffeeSchema,
   LabelPhotoUpload: LabelPhotoUploadSchema,

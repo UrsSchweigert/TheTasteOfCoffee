@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { BeanCreateSchema } from '../generated/contract.ts';
 import type { Bean, BeanCreate, OpenFoodFactsProduct } from '../generated/contract.ts';
-import { InvalidKeyError, OpenFoodFactsHitMissingError, canonicalBarcode } from '../repository/index.ts';
+import { InvalidKeyError, ItemNotFoundError, OpenFoodFactsHitMissingError, canonicalBarcode } from '../repository/index.ts';
 import type { BeanRecord, Repository } from '../repository/index.ts';
 import { parseBody } from './http.ts';
 import type { ApiEvent } from './http.ts';
@@ -79,8 +79,13 @@ export async function getBean(store: Pick<CatalogueStore, 'getBean'>, beanId: st
  * overwritten, so the copy cannot go stale between the read and the write.
  * `false` is the same as leaving it out. A barcode that already points to a
  * bean is BarcodeTakenError (409), from the repository's transaction.
+ *
+ * A `catalogue_coffee_id` is ItemNotFoundError (404), with nothing written:
+ * the server holds no catalogue coffee yet.
  */
 export async function createBean(store: CatalogueStore, input: BeanCreate, caller: UserId): Promise<Bean> {
+  // M7-T23 replaces this with the real catalogue coffee lookup.
+  if (input.catalogue_coffee_id !== undefined) throw new ItemNotFoundError('no such catalogue coffee');
   const barcode = input.barcode === undefined ? undefined : canonicalBarcode(input.barcode);
   let openFoodFacts: OpenFoodFactsProduct | undefined;
   if (input.open_food_facts_confirmed === true) {

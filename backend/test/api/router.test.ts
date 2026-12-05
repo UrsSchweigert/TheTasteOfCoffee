@@ -9,6 +9,7 @@ import { BeanSchema, BrewPageSchema, BrewSchema, RecipePageSchema, RecipeSchema,
 import { WriteConflictError, encodeCursor } from '../../src/repository/index.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
 import { verifiedUserId } from '../events.ts';
+import { validBeanCreateFromCatalogueCoffee } from '../fixtures.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BEAN, BOB_SUB, beanBody, brewBody, harness, recipeBody, shelfBody, testSigner } from './helpers.ts';
 import type { Harness } from './helpers.ts';
@@ -31,7 +32,13 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
  * Each leaves this list in the task that implements it. Empty since M4-T10.
  */
-const CONTRACT_ONLY_PATHS: string[] = [];
+// The pick-flow reads are in the contract since M7-T20; M7-T22 serves them and empties this list.
+const CONTRACT_ONLY_PATHS: string[] = [
+  '/roaster_countries',
+  '/roasters',
+  '/roasters/{roaster_id}/coffees',
+  '/catalogue_coffees/{catalogue_coffee_id}',
+];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {
@@ -286,6 +293,18 @@ describe('changing the bean of a shelf entry (ADR 0064)', () => {
     const before = h.store.snapshot(verifiedUserId(ALICE_SUB));
     expect((await h.call('PUT', `/shelf/${shelf}`, { json: shelfBody({ bean_id: ID }) })).status).toBe(404);
     expect(h.store.snapshot(verifiedUserId(ALICE_SUB))).toEqual(before);
+  });
+});
+
+describe('a bean from a catalogue coffee (M7-T20)', () => {
+  it('POST /beans with a catalogue_coffee_id is 404 with no body, and no bean is created', async () => {
+    const h = harness();
+    const response = await h.call('POST', '/beans', { json: validBeanCreateFromCatalogueCoffee() });
+    expect(response.status).toBe(404);
+    expect(response.result.body).toBeUndefined();
+    expect(h.store.calls).not.toContain('createBean');
+    expect(h.store.catalogue.size).toBe(0);
+    expect(h.logs.at(-1)).toMatchObject({ operation: 'createBean', status: 404, error: 'ItemNotFoundError' });
   });
 });
 

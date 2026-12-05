@@ -15,6 +15,7 @@ import {
 import {
   validBean,
   validBeanCreate,
+  validBeanCreateFromCatalogueCoffee,
   validBrewInput,
   validBrewPage,
   validProfile,
@@ -184,6 +185,16 @@ describe('Open Food Facts text (ADR 0005)', () => {
   });
   it('is never accepted in a request', () => {
     expect(BeanCreateSchema.safeParse({ ...validBeanCreate(), open_food_facts: { name: 'Ethiopia Guji' } }).success).toBe(false);
+  });
+});
+
+describe('BeanCreate from a catalogue coffee (ADR 0053 point 7, contract 0.19.0)', () => {
+  it('takes a catalogue coffee id, never together with a barcode', () => {
+    const create = validBeanCreateFromCatalogueCoffee();
+    expect(BeanCreateSchema.safeParse(create).success).toBe(true);
+    expect(BeanCreateSchema.safeParse({ ...create, barcode: '4006381333931' }).success).toBe(false);
+    expect(BeanCreateSchema.safeParse({ ...create, open_food_facts_confirmed: true }).success).toBe(false);
+    expect(BeanCreateSchema.safeParse({ ...create, catalogue_coffee_id: 'example-coffee' }).success).toBe(false);
   });
 });
 

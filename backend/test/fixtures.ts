@@ -78,6 +78,43 @@ export function validRoaster(): Record<string, unknown> {
   };
 }
 
+/** A POST /beans body from the pick flow: no barcode (ADR 0053 point 7, contract 0.19.0). */
+export function validBeanCreateFromCatalogueCoffee(): Record<string, unknown> {
+  return { vocabulary_version: 5, catalogue_coffee_id: OTHER_ULID, attributes: { process: 'washed' } };
+}
+
+/** The pick-flow answers, every field set. All text is made up (ADR 0061: no CoffeeDB data here). */
+export function validRoasterCountryList(): Record<string, unknown> {
+  return { status: 'ok', items: [{ country_id: ULID, label: 'Example country', country_code: 'de' }] };
+}
+
+export function validRoasterPage(): Record<string, unknown> {
+  return {
+    items: [{ roaster_id: ULID, name: 'Example roaster', city: 'Köln', coffeedb_url: 'https://coffeedb.pro/roasters/example-roaster' }],
+    next_cursor: 'abc_-1',
+  };
+}
+
+function exampleCatalogueCoffee(): Record<string, unknown> {
+  return {
+    catalogue_coffee_id: ULID,
+    name: 'Example <i>coffee</i>',
+    available: true,
+    vocabulary_version: 5,
+    prefill_attributes: { process: 'washed' },
+    image_id: OTHER_ULID,
+    coffeedb_url: 'https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000',
+  };
+}
+
+export function validCatalogueCoffeePage(): Record<string, unknown> {
+  return { items: [exampleCatalogueCoffee()], next_cursor: 'abc_-1' };
+}
+
+export function validCatalogueCoffeeDetail(): Record<string, unknown> {
+  return { ...exampleCatalogueCoffee(), bean_id: ULID };
+}
+
 export function validHealthStatus(): Record<string, unknown> {
   return { status: 'ok' };
 }

@@ -157,6 +157,42 @@ final class APITypesTests: XCTestCase {
             openFoodFactsConfirmed: true,
             attributes: attributes
         )
+        // A barcode and a catalogue coffee exclude each other, so a second request holds the coffee.
+        let createFromCoffee = API.BeanCreate(
+            vocabularyVersion: Vocabulary.version,
+            attributes: attributes,
+            catalogueCoffeeId: id(9)
+        )
+        let roasterCountry = API.RoasterCountry(countryId: id(8), label: "Example country", countryCode: "de")
+        let roasterCountries = API.RoasterCountryList(status: .ok, items: [roasterCountry])
+        let roasterSummary = API.RoasterSummary(
+            roasterId: id(7),
+            name: "Example roaster",
+            city: "Example city",
+            coffeedbUrl: "https://coffeedb.pro/roasters/example-roaster"
+        )
+        let roasterPage = API.RoasterPage(items: [roasterSummary], nextCursor: "page_6")
+        let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        let coffee = API.CatalogueCoffee(
+            catalogueCoffeeId: id(9),
+            name: "Example coffee",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: attributes,
+            imageId: id(1),
+            coffeedbUrl: coffeeUrl
+        )
+        let coffeePage = API.CatalogueCoffeePage(items: [coffee], nextCursor: "page_7")
+        let coffeeDetail = API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: id(9),
+            name: "Example coffee",
+            available: false,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: attributes,
+            imageId: id(1),
+            coffeedbUrl: coffeeUrl,
+            beanId: id(2)
+        )
         let fields = API.LabelPhotoUploadFields(
             key: "uploads/\(id(3)).jpg",
             bucket: "cupmark-test-photos",
@@ -286,6 +322,14 @@ final class APITypesTests: XCTestCase {
         all.append(feedback)
         all.append(placementItem)
         all.append(placementBatch)
+        all.append(createFromCoffee)
+        all.append(roasterCountry)
+        all.append(roasterCountries)
+        all.append(roasterSummary)
+        all.append(roasterPage)
+        all.append(coffee)
+        all.append(coffeePage)
+        all.append(coffeeDetail)
         return all
     }
 
@@ -364,6 +408,8 @@ final class APITypesTests: XCTestCase {
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
+            API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
+            API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {

@@ -171,6 +171,18 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .createLabelPhotoUpload, method: "POST", path: "/beans/\(b)/label_photos", query: [:], requestBody: nil, response: try encoded(upload)) { client in
                 _ = try await client.createLabelPhotoUpload(beanID: beanID)
             },
+            Route(endpoint: .listRoasterCountries, method: "GET", path: "/roaster_countries", query: [:], requestBody: nil, response: try encoded(API.RoasterCountryList(status: .notAvailable, items: []))) { client in
+                _ = try await client.listRoasterCountries()
+            },
+            Route(endpoint: .listRoasters, method: "GET", path: "/roasters", query: ["country_id": b, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RoasterPage(items: []))) { client in
+                _ = try await client.listRoasters(countryID: beanID, cursor: "abc_-1", limit: 20)
+            },
+            Route(endpoint: .listRoasterCoffees, method: "GET", path: "/roasters/\(b)/coffees", query: ["cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.CatalogueCoffeePage(items: []))) { client in
+                _ = try await client.listRoasterCoffees(beanID, cursor: "abc_-1", limit: 20)
+            },
+            Route(endpoint: .getCatalogueCoffee, method: "GET", path: "/catalogue_coffees/\(b)", query: [:], requestBody: nil, response: try encoded(API.CatalogueCoffeeDetail(catalogueCoffeeId: b, name: "Example coffee", available: true, vocabularyVersion: Vocabulary.version, prefillAttributes: attributes, coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"))) { client in
+                _ = try await client.getCatalogueCoffee(beanID)
+            },
             Route(endpoint: .getCatalogueImage, method: "GET", path: "/catalogue_images/\(imageID.rawValue)", query: [:], requestBody: nil, response: jpeg) { client in
                 _ = try await client.catalogueImage(imageID)
             },
@@ -319,11 +331,13 @@ final class APIClientTests: XCTestCase {
                 XCTAssertNil(request.header("Content-Type"), name)
             }
             // Invariant 3: the only query parameters are the page's cursor and limit, for the
-            // rankings one vocabulary-id filter, and for the top recipes the method id (never a user id).
+            // rankings one vocabulary-id filter, for the top recipes the method id, and for the roasters
+            // the server's country id (never a user id).
             let allowedQuery: Set<String>
             switch route.endpoint {
             case .listRankings: allowedQuery = ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
             case .getBeanTopRecipes: allowedQuery = ["method"]
+            case .listRoasters: allowedQuery = ["country_id", "cursor", "limit"]
             default: allowedQuery = ["cursor", "limit"]
             }
             XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)

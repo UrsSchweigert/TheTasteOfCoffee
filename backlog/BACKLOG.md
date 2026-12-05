@@ -3923,7 +3923,7 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
   - No API change. Stands alone (contract).
 
 ### M7-T20 Contract: pick-flow routes and a bean from a catalogue coffee
-- status: todo
+- status: done (2026-12-05: contract 0.19.0 with the four read routes, `catalogue_coffee_id` on `POST /beans`, the `checkPickFlowRequests` lint, generated files and the iOS client methods; reviewer approved; the full local check with all UI tests passed. Follow-ups: T22 and T25 empty the contract-only lists in `backend/test/api/router.test.ts` and `infra/test/api.test.ts`; until T23 the server answers 404 to a `POST /beans` with `catalogue_coffee_id` and writes nothing, no client sends it)
 - owner: contract-keeper
 - depends: M7-T3, M7-T19
 - implements: ADR 0053 point 7; docs/04 F1 step 4 (the M7 note)
@@ -3969,11 +3969,12 @@ Pull-request batches (at most 3, contract, store and sync tasks alone): {T3}; {T
 - implements: ADR 0053 point 7; ADR 0005 pattern
 - acceptance:
   - `POST /beans` with `catalogue_coffee_id` creates, in one transaction:
-    - an unverified bean with the request's `picked_attributes` (the user's confirmed values);
+    - an unverified bean with the request's `attributes` as its `picked_attributes` (the user's confirmed values);
     - `roaster_link` with `link_source: catalogue`;
     - the catalogue coffee reference;
     - a pointer `CATCOFFEE#<catalogue_coffee_id>` / `BEAN` to the bean. It holds our ids only, is not under `CDB#`, and survives a purge.
   - A second create for the same coffee is 409.
+  - Rejecting such a bean frees the coffee's pointer, as rejecting a barcode bean frees its barcode pointer (`#review` in the repository), so the client does not get 409 for a coffee that has no `bean_id` (test).
   - No CoffeeDB text is copied into the bean (test).
   - The user id comes from the token. A body with a barcode and a catalogue coffee is 400.
   - Stands alone (bean store).

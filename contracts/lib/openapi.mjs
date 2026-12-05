@@ -132,6 +132,8 @@ export const API_ENUMS = {
   // Whether a scanned product looks like coffee (M2-T111), from Open Food Facts category tags.
   looks_like_coffee: ['yes', 'no', 'unknown'],
   ranking_status: ['ok', 'not_available'],
+  // Whether the server holds imported roasters to pick from (ADR 0053 points 7 and 12).
+  pick_list_status: ['ok', 'not_available'],
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
 };
 
@@ -565,6 +567,86 @@ export function findRequestFreeText(doc) {
     }
   }
   return [...problems];
+}
+
+/** The routes of the pick flow and the bean create it ends in (M7-T20, ADR 0053 point 7). */
+export const PICK_FLOW_ROUTES = [
+  { method: 'get', route: '/roaster_countries' },
+  { method: 'get', route: '/roasters' },
+  { method: 'get', route: '/roasters/{roaster_id}/coffees' },
+  { method: 'get', route: '/catalogue_coffees/{catalogue_coffee_id}' },
+  { method: 'post', route: '/beans' },
+];
+
+/**
+ * The only string components besides vocabulary enums that a request of those
+ * routes may use, each with the shape it must keep: a server id, a barcode, an
+ * ISO date and the paging cursor (opaque, and refused unless the server signed it).
+ */
+export const PICK_FLOW_REQUEST_SCHEMAS = {
+  Id: { pattern: '^[0-9A-HJKMNP-TV-Z]{26}$' },
+  Barcode: { pattern: '^[0-9]{12,13}$' },
+  Cursor: { pattern: '^[A-Za-z0-9_-]{1,512}$' },
+  CalendarDate: { format: 'date' },
+};
+
+/**
+ * Requests of the pick-flow routes take ids only. Fails if a parameter or the
+ * body of one of PICK_FLOW_ROUTES holds a string that is not a `$ref` to one
+ * of PICK_FLOW_REQUEST_SCHEMAS, a vocabulary id (`x-vocabulary` with `enum`)
+ * or an inline `format: date`. So a country code or any other pattern string
+ * fails. Also fails if a route is missing or a named component changed shape.
+ */
+export function checkPickFlowRequests(doc) {
+  const problems = [];
+  for (const [name, expected] of Object.entries(PICK_FLOW_REQUEST_SCHEMAS)) {
+    const schema = doc?.components?.schemas?.[name];
+    if (schema?.type !== 'string' || Object.entries(expected).some(([key, value]) => schema[key] !== value)) {
+      problems.push(`components.schemas.${name} must keep its shape ${JSON.stringify(expected)} (pick-flow requests rely on it)`);
+    }
+  }
+  const allowedRefs = new Set(Object.keys(PICK_FLOW_REQUEST_SCHEMAS).map((name) => SCHEMAS_PREFIX + name));
+
+  const walk = (schema, where, label, open) => {
+    if (!isMap(schema)) return;
+    if (typeof schema.$ref === 'string') {
+      if (allowedRefs.has(schema.$ref) || open.has(schema.$ref)) return;
+      const target = resolveRef(doc, schema.$ref);
+      walk(target, [schema.$ref], label, new Set([...open, schema.$ref]));
+      return;
+    }
+    const isString = schema.type === 'string' || 'pattern' in schema || 'enum' in schema;
+    const isVocabulary = typeof schema['x-vocabulary'] === 'string' && Array.isArray(schema.enum);
+    if (isString && !isVocabulary && schema.format !== 'date') {
+      problems.push(`${pointerOf(where)}: ${label} takes a string that is not an Id, a vocabulary id, a barcode or a date`);
+    }
+    for (const [name, child] of Object.entries(isMap(schema.properties) ? schema.properties : {})) walk(child, [...where, 'properties', name], label, open);
+    if (schema.items !== undefined) walk(schema.items, [...where, 'items'], label, open);
+    if (isMap(schema.additionalProperties)) walk(schema.additionalProperties, [...where, 'additionalProperties'], label, open);
+    for (const key of ['oneOf', 'anyOf', 'allOf']) {
+      if (Array.isArray(schema[key])) schema[key].forEach((child, i) => walk(child, [...where, key, i], label, open));
+    }
+  };
+  const deref = (node) => (isMap(node) && typeof node.$ref === 'string' ? resolveRef(doc, node.$ref) : node);
+
+  for (const { method, route } of PICK_FLOW_ROUTES) {
+    const label = `${method.toUpperCase()} ${route}`;
+    const item = doc?.paths?.[route];
+    const op = item?.[method];
+    if (!isMap(op)) {
+      problems.push(`${label}: missing`);
+      continue;
+    }
+    for (const raw of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
+      const param = deref(raw);
+      if (!isMap(param?.schema)) problems.push(`${label}: the parameter ${param?.name} needs a schema`);
+      else walk(param.schema, ['paths', route, method, 'parameters', param.name], label, new Set());
+    }
+    for (const [mediaType, media] of Object.entries(deref(op.requestBody)?.content ?? {})) {
+      walk(media?.schema, ['paths', route, method, 'requestBody', 'content', mediaType, 'schema'], label, new Set());
+    }
+  }
+  return problems;
 }
 
 /**
@@ -1544,6 +1626,7 @@ export function checkOpenApi(doc, context) {
     ...lintSchemas(doc),
     ...findRequestFreeText(doc),
     ...checkResponseOnlyFields(doc),
+    ...checkPickFlowRequests(doc),
     ...checkFeedbackText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),

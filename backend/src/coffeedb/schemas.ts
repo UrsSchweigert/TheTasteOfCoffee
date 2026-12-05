@@ -23,7 +23,7 @@ import { NAME_MAX_CODE_POINTS, cleanText } from '../openfoodfacts/text.ts';
 export const ROASTER_NAME_MAX_CODE_POINTS = 120;
 export const ROASTER_CITY_MAX_CODE_POINTS = 100;
 export const ROASTER_WEBSITE_MAX_CODE_POINTS = 200;
-/** No lot field is in the contract yet (M7-T20); the same limit as a catalogue name. */
+/** maxLength of CatalogueCoffee.name in contracts/openapi.yaml, the same limit as a catalogue name. */
 export const LOT_NAME_MAX_CODE_POINTS = NAME_MAX_CODE_POINTS;
 export const TASTING_NOTE_MAX_CODE_POINTS = 100;
 export const MAX_TASTING_NOTES = 30;
