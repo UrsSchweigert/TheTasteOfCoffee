@@ -165,7 +165,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -215,7 +215,7 @@ final class UITestHarness {
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings:
+        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
@@ -331,6 +331,8 @@ final class UITestHarness {
                     )
                 }
             }
+        case .beanRating:
+            UITestBeanRatingScreen(vocabulary: vocabulary, language: language)
         case .signIn, .notConfigured, .onboarding, .shelf:
             EmptyView()
         }

@@ -110,6 +110,8 @@ enum L10n {
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     static var bagPhotoSaveFirst: LocalizedStringKey { "bag_photo.save_first" }
     static var bagPhotoSavedAtOnce: LocalizedStringKey { "bag_photo.saved_at_once" }
+    // The bean rating control (M2-T139): an unset row.
+    static func beanRatingNotRated(bundle: Bundle = .main) -> String { String(localized: "bean_rating.not_rated", bundle: bundle) }
     // How to photograph a package, and the note after a photo no shelf label can be made from (M2-T166).
     // Strings, not keys: the camera and the VoiceOver announcement are UIKit.
     static var packagePhotoInstruction: String { String(localized: "package_photo.instruction") }

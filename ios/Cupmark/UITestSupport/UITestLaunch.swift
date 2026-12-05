@@ -79,6 +79,8 @@ struct UITestLaunch: Equatable, Sendable {
         case statistics
         /// Settings.
         case settings
+        /// The bean rating control on its own (M2-T139), in a screen that scrolls: no screen uses it before M2-T140.
+        case beanRating = "bean-rating"
     }
 
     let screen: Screen

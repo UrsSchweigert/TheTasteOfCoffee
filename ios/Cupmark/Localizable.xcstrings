@@ -1513,6 +1513,24 @@
         }
       }
     },
+    "bean_rating.not_rated" : {
+      "comment" : "The bean rating control (M2-T139) for a criterion without a score; shown and read by VoiceOver as its value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not rated"
+          }
+        }
+      }
+    },
     "brew.cancel" : {
       "comment" : "Closes the brew form without saving.",
       "extractionState" : "manual",
