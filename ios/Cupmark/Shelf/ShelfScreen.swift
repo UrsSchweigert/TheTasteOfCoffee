@@ -140,6 +140,11 @@ struct ShelfScreen: View {
     @State private var nearby: NearbyModel
     /// The trial banner's state (M4-T22, M4-T44); loaded here, on the list, because the banner itself is empty until it is.
     @State private var trialBanner = TrialBannerModel()
+    /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
+    /// app start and per sign-in (a sign-in makes a new title screen).
+    @State private var welcome: WelcomeModel?
+    @State private var isWelcoming = false
+    @Environment(\.welcomeSetting) private var welcomeSetting
     @Environment(\.entitlementProvider) private var entitlementProvider
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
@@ -455,6 +460,14 @@ struct ShelfScreen: View {
                 NotConfiguredView()
             }
         }
+        // The welcome first; the confirmation of pending beans waits until it is closed.
+        .sheet(isPresented: $isWelcoming, onDismiss: {
+            askForConfirmationIfDue()
+        }) {
+            if let welcome {
+                WelcomeScreen(model: welcome)
+            }
+        }
         .sheet(isPresented: $isConfirmingBeans, onDismiss: {
             model.reload()
         }) {
@@ -465,6 +478,7 @@ struct ShelfScreen: View {
         .onAppear {
             isOnScreen = true
             reloadHome()
+            offerWelcomeIfDue()
             askForConfirmationIfDue()
             nearby.screenAppeared()
         }
@@ -488,6 +502,8 @@ struct ShelfScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
                 await trialBanner.reload(from: entitlementProvider)
+                // The welcome's first month follows the server's answer, also while it is open.
+                await welcome?.reload(from: entitlementProvider)
             }
         }
         .onChange(of: isScanning) { _, scanning in
@@ -685,12 +701,31 @@ struct ShelfScreen: View {
         return (id, row.bean.title(vocabulary: vocabulary, language: language))
     }
 
+    /// Opens the welcome (M2-T124) once per app start or sign-in, until "Do not show again" is set for the account. Only
+    /// on the bare title screen, as the confirmation below: never over a brew, the scanner, a pushed screen or another
+    /// sheet. The title screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
+    private func offerWelcomeIfDue() {
+        guard isOnScreen, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing,
+              let account = sync?.account else {
+            return
+        }
+        let model = welcome ?? WelcomeModel(account: account, setting: welcomeSetting)
+        welcome = model
+        guard model.offerIfDue() else {
+            return
+        }
+        isWelcoming = true
+        Task {
+            await model.reload(from: entitlementProvider)
+        }
+    }
+
     /// Opens the confirmation of pending beans' Open Food Facts hits once per opening of the
     /// app, if there are any (M2-T25).
     private func askForConfirmationIfDue() {
         // Only on the bare shelf: not over its own brew sheet, and not while any pushed screen
         // (and whatever sheet that screen shows) covers it.
-        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing else {
+        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, !isWelcoming, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing else {
             return
         }
         pendingBeans.reload()

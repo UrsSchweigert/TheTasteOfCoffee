@@ -815,6 +815,27 @@ enum L10n {
     static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
     static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
     static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
+    // M2-T124: the welcome screen and the explainer video row of Settings.
+    static var welcomeTitle: LocalizedStringKey { "welcome.title" }
+    static var welcomeClose: LocalizedStringKey { "welcome.close" }
+    static var welcomeFirstMonthTitle: LocalizedStringKey { "welcome.first_month.title" }
+    static var welcomeFirstMonthBody: LocalizedStringKey { "welcome.first_month.body" }
+    static var welcomeTrialTitle: LocalizedStringKey { "welcome.trial.title" }
+    static var welcomeTrialBody: LocalizedStringKey { "welcome.trial.body" }
+    static var welcomeAfterTrialTitle: LocalizedStringKey { "welcome.after_trial.title" }
+    static var welcomeAfterTrialBody: LocalizedStringKey { "welcome.after_trial.body" }
+    static var welcomeSubscribedTitle: LocalizedStringKey { "welcome.subscribed.title" }
+    static var welcomeSubscribedBody: LocalizedStringKey { "welcome.subscribed.body" }
+    static var welcomeAfterwardsTitle: LocalizedStringKey { "welcome.afterwards.title" }
+    static var welcomeWaysTitle: LocalizedStringKey { "welcome.ways.title" }
+    static var welcomeFreeTitle: LocalizedStringKey { "welcome.free.title" }
+    static var welcomeFreeBody: LocalizedStringKey { "welcome.free.body" }
+    static var welcomeSubscriptionTitle: LocalizedStringKey { "welcome.subscription.title" }
+    static var welcomeSubscriptionBody: LocalizedStringKey { "welcome.subscription.body" }
+    static var welcomeDoNotShowAgain: LocalizedStringKey { "welcome.do_not_show_again" }
+    static var welcomeDoNotShowAgainHint: LocalizedStringKey { "welcome.do_not_show_again.hint" }
+    static var welcomeWatchVideo: LocalizedStringKey { "welcome.watch_video" }
+    static var welcomeWatchVideoHint: LocalizedStringKey { "welcome.watch_video.hint" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
     static var settingsSubscriptionStateTrial: LocalizedStringKey { "settings.subscription.state.trial" }
     static var settingsSubscriptionStateSubscribed: LocalizedStringKey { "settings.subscription.state.subscribed" }

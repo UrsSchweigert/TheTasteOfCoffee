@@ -1006,6 +1006,8 @@ const STAGE_SETTINGS = {
 const LEGAL_SETTINGS = {
   CupmarkTermsURL: 'CUPMARK_TERMS_URL',
   CupmarkPrivacyURL: 'CUPMARK_PRIVACY_URL',
+  // M2-T124: the explainer video, empty until the owner has published it.
+  CupmarkExplainerVideoURL: 'CUPMARK_EXPLAINER_VIDEO_URL',
 };
 
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
@@ -1018,6 +1020,8 @@ test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, wit
     }
     assert.equal(settings.CUPMARK_TERMS_URL, 'https://www.derschweigert.de/cupmark', `${file}: terms address`);
     assert.equal(settings.CUPMARK_PRIVACY_URL, 'https://www.derschweigert.de/cupmark', `${file}: privacy address`);
+    // M2-T124: no video yet, so no link to a page that does not exist; set it when the owner has published one.
+    assert.equal(settings.CUPMARK_EXPLAINER_VIDEO_URL, '', `${file}: explainer video address`);
     assert.equal(settings.CUPMARK_STAGE, stage);
     assert.equal(settings.CUPMARK_HOSTED_DOMAIN, `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`);
     assert.equal(settings.CUPMARK_REDIRECT_URL, 'cupmark://auth');
@@ -2244,6 +2248,10 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Subscription', 'SubscriptionStore.swift'),
     // M4-T22: the day of the trial end the user chose "Stay free" at, never the account (reason CA92.1).
     join('Subscription', 'TrialChoice.swift'),
+    // M2-T124: the accounts that set "Do not show again" on the welcome, as their AccountID hash (reason CA92.1).
+    join('Welcome', 'WelcomeModel.swift'),
+    // M2-T124: the welcome's throwaway suite of the UI tests (test support).
+    join('UITestSupport', 'UITestWelcome.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -2820,6 +2828,8 @@ const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|p
 const SCREEN_STRUCTS = {
   // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
+  // M2-T124: the welcome sheet over the title screen.
+  'Welcome/WelcomeScreen.swift': ['WelcomeScreen'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
   'Auth/SignInView.swift': ['SignInView'],
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],

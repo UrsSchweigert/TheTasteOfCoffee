@@ -24,3 +24,8 @@ CUPMARK_SIGN_OUT_URL = cupmark:/$()/signout
 // both rows (2026-12-02). An https address, or empty (the paywall then shows the rows without a link).
 CUPMARK_TERMS_URL = https:/$()/www.derschweigert.de/cupmark
 CUPMARK_PRIVACY_URL = https:/$()/www.derschweigert.de/cupmark
+
+// The explainer video of the welcome screen and Settings (M2-T124, ExplainerVideoLink): an https address,
+// or empty. Empty until the owner has published the video: the link and the Settings row are then hidden,
+// so they never point to a page that does not exist.
+CUPMARK_EXPLAINER_VIDEO_URL =
