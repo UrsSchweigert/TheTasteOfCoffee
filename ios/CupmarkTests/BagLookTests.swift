@@ -1,0 +1,573 @@
+import SwiftUI
+import XCTest
+@testable import Cupmark
+
+/// Made-up photos and a stand-in for the system's picture requests (M2-T156): the foreground mask may not work in a
+/// simulator, so every test gives the mask and the places of the words itself.
+enum BagLookFixtures {
+    static let package = CGRect(x: 0.1, y: 0.08, width: 0.8, height: 0.84)
+    static let words = [CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.08), CGRect(x: 0.35, y: 0.54, width: 0.3, height: 0.05)]
+    static let blue = PackageRGB(r: 0.08, g: 0.2, b: 0.45)
+    static let red = PackageRGB(r: 0.8, g: 0.15, b: 0.1)
+
+    struct RequestFailed: Error {}
+
+    /// `background` everywhere, `colour` inside `rect` (fractions, origin top left), `band` in its middle fifth.
+    static func image(
+        width: Int = 600,
+        height: Int = 800,
+        rect: CGRect = BagLookFixtures.package,
+        colour: PackageRGB = BagLookFixtures.blue,
+        band: PackageRGB? = BagLookFixtures.red,
+        background: PackageRGB = PackageRGB(r: 1, g: 1, b: 1)
+    ) -> CGImage? {
+        var picture = PixelImage(width: width, height: height)
+        let inside = CGRect(x: rect.minX * CGFloat(width), y: rect.minY * CGFloat(height), width: rect.width * CGFloat(width), height: rect.height * CGFloat(height))
+        for y in 0..<height {
+            for x in 0..<width {
+                var value = background
+                if inside.contains(CGPoint(x: x, y: y)) {
+                    let down = (CGFloat(y) - inside.minY) / inside.height
+                    value = (down > 0.4 && down < 0.65 ? band : nil) ?? colour
+                }
+                picture.set(x, y, value)
+            }
+        }
+        return picture.cgImage
+    }
+
+    static func mask(width: Int = 600, height: Int = 800, rect: CGRect = BagLookFixtures.package) -> CGImage? {
+        image(width: width, height: height, rect: rect, colour: PackageRGB(r: 1, g: 1, b: 1), band: nil, background: PackageRGB(r: 0, g: 0, b: 0))
+    }
+
+    static func jpeg(colour: PackageRGB = BagLookFixtures.blue) throws -> Data {
+        let picture = try XCTUnwrap(image(colour: colour))
+        return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
+    }
+
+    static func vision(
+        maskRect: CGRect? = BagLookFixtures.package,
+        words: [CGRect] = BagLookFixtures.words,
+        maskFails: Bool = false,
+        textFails: Bool = false,
+        onMask: @escaping @Sendable () -> Void = {}
+    ) -> PackageVision {
+        PackageVision(
+            mask: { image in
+                onMask()
+                if maskFails {
+                    throw RequestFailed()
+                }
+                return maskRect.flatMap { rect in BagLookFixtures.mask(width: image.width, height: image.height, rect: rect) }
+            },
+            textBoxes: { _ in
+                if textFails {
+                    throw RequestFailed()
+                }
+                return words.map { PackageQuad($0) }
+            },
+            documentQuad: { _ in nil }
+        )
+    }
+
+    /// A plain picture of the art's size, in place of the bag art.
+    static func art() -> CGImage? {
+        image(width: 250, height: 340, rect: CGRect(x: 0.1, y: 0.05, width: 0.8, height: 0.9), colour: PackageRGB(r: 0.9, g: 0.85, b: 0.7), band: nil)
+    }
+
+    static func maker(_ vision: PackageVision) -> BagLookMaker {
+        let art = BagLookFixtures.art()
+        return BagLookMaker(vision: vision, art: { _ in art }, cream: Theme.creamComponents, labelAspect: HomeSceneLayout.photoLabelAspect)
+    }
+}
+
+/// How often something was asked, from any thread.
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    func add() {
+        lock.lock()
+        defer { lock.unlock() }
+        count += 1
+    }
+}
+
+/// The picture work of the bag that looks like its package (M2-T156): colours, the front and when there is none, the
+/// background's contrast and the maker.
+final class BagLookPictureTests: XCTestCase {
+    private func front(
+        maskRect: CGRect = BagLookFixtures.package,
+        words: [CGRect] = BagLookFixtures.words,
+        textFails: Bool = false,
+        size: (Int, Int) = (600, 800)
+    ) throws -> PackageFront.Result {
+        let image = try XCTUnwrap(BagLookFixtures.image(width: size.0, height: size.1, rect: maskRect))
+        let mask = try XCTUnwrap(BagLookFixtures.mask(width: size.0, height: size.1, rect: maskRect))
+        let shape = try XCTUnwrap(PackageShape(mask: mask))
+        return PackageFront.make(
+            image: image,
+            mask: mask,
+            shape: shape,
+            vision: BagLookFixtures.vision(maskRect: maskRect, words: words, textFails: textFails),
+            aspect: HomeSceneLayout.photoLabelAspect
+        )
+    }
+
+    private func rejection(_ result: PackageFront.Result) -> PackageFront.Rejection? {
+        if case .rejected(let why) = result {
+            return why
+        }
+        return nil
+    }
+
+    func testAWholePackageWithItsWordsGivesALabelOfTheLabelsShape() throws {
+        guard case .label(let label) = try front() else {
+            return XCTFail("no label for a clean photo")
+        }
+        XCTAssertEqual(CGFloat(label.width) / CGFloat(label.height), HomeSceneLayout.photoLabelAspect, accuracy: 0.02)
+        XCTAssertLessThanOrEqual(label.width, PackageFront.labelPixelWidth)
+    }
+
+    func testAPackageThatRunsOverTheTopWithAWordNearItGivesNoLabel() throws {
+        // The shop shelf photo of the samples: the brand is half out of the photo and not at its very border.
+        let clipped = CGRect(x: 0.1, y: 0, width: 0.8, height: 0.9)
+        let brand = CGRect(x: 0.25, y: 0.04, width: 0.5, height: 0.07)
+        XCTAssertEqual(rejection(try front(maskRect: clipped, words: BagLookFixtures.words + [brand])), .cutOff)
+    }
+
+    func testAPackageThatRunsOverTheFootKeepsItsLabelWhenTheWordsAreAwayFromIt() throws {
+        let clipped = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.9)
+        guard case .label = try front(maskRect: clipped) else {
+            return XCTFail("a bag standing past the photo's foot is not cut where it matters")
+        }
+    }
+
+    func testALargeWordAtThePhotosBorderGivesNoLabel() throws {
+        let words = BagLookFixtures.words + [CGRect(x: 0.2, y: 0.002, width: 0.5, height: 0.06)]
+        XCTAssertEqual(rejection(try front(words: words)), .cutOff)
+    }
+
+    func testWhichBordersCountAsCutOff() {
+        let middle = CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.08)
+        func isCutOff(_ extra: CGRect, _ contact: PackageShape.Contact) -> Bool {
+            PackageFront.isCutOff([middle, extra], contact: contact)
+        }
+        let smallNearTop = CGRect(x: 0.4, y: 0.05, width: 0.2, height: 0.02)
+        XCTAssertTrue(isCutOff(smallNearTop, PackageShape.Contact(top: 0.5)), "over the top, any word near it")
+        XCTAssertFalse(isCutOff(smallNearTop, PackageShape.Contact()), "a package inside the photo")
+        let smallAtFoot = CGRect(x: 0.4, y: 0.97, width: 0.2, height: 0.025)
+        XCTAssertFalse(isCutOff(smallAtFoot, PackageShape.Contact(bottom: 0.8)), "small print at the foot")
+        let largeNearFoot = CGRect(x: 0.2, y: 0.87, width: 0.6, height: 0.08)
+        XCTAssertTrue(isCutOff(largeNearFoot, PackageShape.Contact(bottom: 0.8)))
+        let largeNearLeft = CGRect(x: 0.02, y: 0.6, width: 0.4, height: 0.08)
+        XCTAssertTrue(isCutOff(largeNearLeft, PackageShape.Contact(left: 0.3)))
+        XCTAssertFalse(isCutOff(largeNearLeft, PackageShape.Contact(right: 0.3)))
+    }
+
+    func testTheWindowHoldsTheLargeWordsWhereItCan() {
+        let core = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let brand = CGRect(x: 0.2, y: 0.2, width: 0.6, height: 0.05)
+        let small = (0..<8).map { CGRect(x: 0.1, y: 0.6 + CGFloat($0) * 0.04, width: 0.8, height: 0.03) }
+        let window = PackageFront.window(in: core, around: [brand] + small, keeping: [brand], aspect: 2.5)
+        XCTAssertTrue(window.insetBy(dx: -0.001, dy: -0.001).contains(brand), "\(window)")
+    }
+
+    func testALargeWordTheCutWouldLoseGivesNoLabel() throws {
+        // A brand near the top and a name near the bottom: the label's shape cannot hold both.
+        let words = [CGRect(x: 0.2, y: 0.1, width: 0.6, height: 0.08), CGRect(x: 0.2, y: 0.82, width: 0.6, height: 0.08)]
+        XCTAssertEqual(rejection(try front(words: words)), .wordsCut)
+    }
+
+    func testSmallPrintMayBeCut() throws {
+        let words = BagLookFixtures.words + [CGRect(x: 0.2, y: 0.88, width: 0.3, height: 0.015)]
+        guard case .label = try front(words: words) else {
+            return XCTFail("small print outside the cut must not refuse the label")
+        }
+    }
+
+    func testWithoutTextOrWhenTheTextRequestFailsThereIsNoLabel() throws {
+        XCTAssertEqual(rejection(try front(words: [])), .noText)
+        XCTAssertEqual(rejection(try front(words: [BagLookFixtures.words[0]])), .noText)
+        XCTAssertEqual(rejection(try front(textFails: true)), .failed)
+    }
+
+    func testATinyPackageOrOneThatFillsThePhotoGivesNoLabel() throws {
+        XCTAssertEqual(rejection(try front(maskRect: CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2))), .size)
+        XCTAssertEqual(rejection(try front(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))), .size)
+    }
+
+    func testTooFewPixelsGiveNoLabel() throws {
+        XCTAssertEqual(rejection(try front(size: (150, 200))), .resolution)
+    }
+
+    func testTheWindowSlidesToTheWordsAndStaysInTheCore() {
+        let core = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8)
+        let top = PackageFront.window(in: core, around: [CGRect(x: 0.2, y: 0.12, width: 0.6, height: 0.1)], aspect: 1.6)
+        XCTAssertEqual(top.minY, core.minY, accuracy: 0.0001)
+        XCTAssertEqual(top.width / top.height, 1.6, accuracy: 0.0001)
+        let bottom = PackageFront.window(in: core, around: [CGRect(x: 0.2, y: 0.8, width: 0.6, height: 0.1)], aspect: 1.6)
+        XCTAssertEqual(bottom.maxY, core.maxY, accuracy: 0.0001)
+    }
+
+    func testTheTiltIsTheLengthWeightedMedianOfTheLines() {
+        let level = PackageQuad(CGRect(x: 0.1, y: 0.2, width: 0.2, height: 0.05))
+        // The right end higher than the left: turned anticlockwise.
+        let rising = PackageQuad(
+            topLeft: CGPoint(x: 0.1, y: 0.5), topRight: CGPoint(x: 0.9, y: 0.43),
+            bottomLeft: CGPoint(x: 0.1, y: 0.57), bottomRight: CGPoint(x: 0.9, y: 0.5)
+        )
+        XCTAssertEqual(PackageFront.tilt(of: [level, rising], width: 100, height: 100), atan2(7, 80), accuracy: 0.0001)
+        XCTAssertEqual(PackageFront.tilt(of: [], width: 100, height: 100), 0)
+    }
+
+    func testTheMainAndSecondColoursAreThePackagesAndNotTheTables() throws {
+        let image = try XCTUnwrap(BagLookFixtures.image())
+        let mask = try XCTUnwrap(BagLookFixtures.mask())
+
+        let palette = PackageColours.palette(of: image, mask: mask)
+        let main = try XCTUnwrap(palette.first?.colour)
+        XCTAssertLessThan(main.distance(BagLookFixtures.blue), 0.05)
+        let accent = try XCTUnwrap(PackageColours.accent(of: palette))
+        XCTAssertLessThan(accent.distance(BagLookFixtures.red), 0.08)
+        XCTAssertTrue(PackageColours.usesBlackArt(for: main))
+    }
+
+    func testTheBagArtTakesThePackagesColourAndKeepsItsOutline() throws {
+        let art = try XCTUnwrap(BagLookFixtures.art())
+        let tinted = try XCTUnwrap(PackageColours.tinted(art: art, main: BagLookFixtures.red))
+        XCTAssertEqual(tinted.width, art.width)
+        XCTAssertEqual(tinted.height, art.height)
+        let pixels = try XCTUnwrap(PixelImage(tinted, width: 250, height: 340))
+        XCTAssertLessThan(pixels.colour(125, 100).0.distance(BagLookFixtures.red), 0.06)
+    }
+
+    // MARK: - The background
+
+    func testCreamTextKeepsAtLeastFourPointFiveOnEveryBackground() throws {
+        let cream = Theme.creamComponents
+        let colours: [PackageRGB] = [
+            PackageRGB(r: 1, g: 1, b: 1), PackageRGB(r: 0, g: 0, b: 0), cream, PackageRGB(r: 1, g: 1, b: 0),
+            PackageRGB(r: 0, g: 1, b: 0), PackageRGB(r: 1, g: 0, b: 0), PackageRGB(r: 0.5, g: 0.5, b: 0.5), BagLookFixtures.blue
+        ]
+        for colour in colours {
+            for band in [colour, PackageRGB(r: 1, g: 1, b: 1)] {
+                let image = try XCTUnwrap(BagLookFixtures.image(colour: colour, band: band))
+                let mask = try XCTUnwrap(BagLookFixtures.mask())
+                let shape = try XCTUnwrap(PackageShape(mask: mask))
+                let backdrop = try XCTUnwrap(PackageBackdrop.make(image: image, mask: mask, shape: shape, cream: cream))
+                XCTAssertEqual(backdrop.width, PackageBackdrop.width)
+                XCTAssertEqual(backdrop.height, PackageBackdrop.height)
+                let pixels = try XCTUnwrap(PixelImage(backdrop, width: backdrop.width, height: backdrop.height))
+                var brightest = 0.0
+                for y in 0..<pixels.height {
+                    for x in 0..<pixels.width {
+                        brightest = max(brightest, pixels.colour(x, y).0.relativeLuminance)
+                    }
+                }
+                let ratio = (cream.relativeLuminance + 0.05) / (brightest + 0.05)
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "colour \(colour), band \(band)")
+            }
+        }
+    }
+
+    func testTheBackgroundKeepsTheColoursWhereTheyAreOnThePackage() throws {
+        // Red on the upper half, blue on the lower.
+        var picture = PixelImage(width: 600, height: 800)
+        for y in 0..<800 {
+            for x in 0..<600 {
+                picture.set(x, y, y < 400 ? BagLookFixtures.red : BagLookFixtures.blue)
+            }
+        }
+        let image = try XCTUnwrap(picture.cgImage)
+        let mask = try XCTUnwrap(BagLookFixtures.mask())
+        let shape = try XCTUnwrap(PackageShape(mask: mask))
+        let backdrop = try XCTUnwrap(PackageBackdrop.make(image: image, mask: mask, shape: shape, cream: Theme.creamComponents))
+        let pixels = try XCTUnwrap(PixelImage(backdrop, width: backdrop.width, height: backdrop.height))
+
+        let top = pixels.colour(80, 40).0, bottom = pixels.colour(80, 320).0
+        XCTAssertGreaterThan(top.r, top.b)
+        XCTAssertGreaterThan(bottom.b, bottom.r)
+    }
+
+    @MainActor
+    func testTheCreamNumbersAreTheCreamColourSet() throws {
+        let resolved = Theme.cream.resolve(in: EnvironmentValues())
+        XCTAssertEqual(Double(resolved.red), Theme.creamComponents.r, accuracy: 0.005)
+        XCTAssertEqual(Double(resolved.green), Theme.creamComponents.g, accuracy: 0.005)
+        XCTAssertEqual(Double(resolved.blue), Theme.creamComponents.b, accuracy: 0.005)
+    }
+
+    // MARK: - The maker
+
+    func testAGoodPhotoGivesColourLabelAndBackground() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        XCTAssertNotNil(record.bag)
+        XCTAssertNotNil(record.label)
+        XCTAssertNotNil(record.accent)
+        XCTAssertNotNil(record.backdrop)
+        let look = try XCTUnwrap(BagLook(record))
+        XCTAssertNotNil(look.label)
+    }
+
+    func testAPhotoWithoutAGoodFrontGivesColoursOnly() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision(words: [])).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        XCTAssertNotNil(record.bag)
+        XCTAssertNil(record.label)
+        XCTAssertNotNil(record.backdrop)
+    }
+
+    func testNoPackageGivesNoLookAndThatIsKept() throws {
+        for vision in [
+            BagLookFixtures.vision(maskRect: nil),
+            BagLookFixtures.vision(maskRect: CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)),
+            BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))
+        ] {
+            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.jpeg(), source: "a"))
+            XCTAssertEqual(record, BagLookRecord(source: "a"))
+            XCTAssertNil(BagLook(record))
+        }
+    }
+
+    func testAFailedMaskRequestOrUnreadableBytesKeepNothing() throws {
+        XCTAssertNil(BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        XCTAssertNil(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: Data("no picture".utf8), source: "a"))
+    }
+
+    // MARK: - On the shelf
+
+    func testTheLabelsStayOnTheBagAndHaveTheShapeTheFrontIsCutTo() {
+        let layout = HomeSceneLayout(width: 361, screenHeight: 852)
+        let bag = CGRect(x: 0, y: 0, width: layout.bagWidth, height: layout.bagHeight)
+        XCTAssertTrue(bag.contains(layout.photoLabelFrame))
+        XCTAssertTrue(bag.contains(layout.colourLabelFrame))
+        XCTAssertEqual(layout.photoSize.width / layout.photoSize.height, HomeSceneLayout.photoLabelAspect, accuracy: 0.001)
+        XCTAssertEqual(layout.photoSize.height + layout.photoStripHeight, layout.photoLabelFrame.height, accuracy: 0.001)
+        // The name and score of the plain label stay on the cream, clear of the bands.
+        let name = CGRect(origin: layout.labelOrigin, size: layout.labelSize)
+        let cream = layout.colourLabelFrame.inset(by: UIEdgeInsets(top: layout.colourBandTop, left: 0, bottom: layout.colourBandBottom, right: 0))
+        XCTAssertTrue(cream.insetBy(dx: -0.5, dy: -0.5).contains(name))
+        XCTAssertLessThanOrEqual(HomeSceneLayout.stripNameSize(scaled: 40), HomeSceneLayout.stripNameLargestSize)
+    }
+}
+
+/// The cache of the looks (M2-T156): made once per photo, kept per bag out of the backup, and gone with the bag, a new
+/// photo, a store that closes and the account. It is no part of sync.
+@MainActor
+final class BagLookLibraryTests: XCTestCase {
+    private let root = LabelPhotoFixtures.temporaryDirectory()
+    private var servers: [AnyObject] = []
+    private let masks = Counter()
+
+    private var folders: LabelPhotoFolders {
+        LabelPhotoFolders(root: root)
+    }
+
+    private var bags: BagLabelPhotoStore {
+        folders.bags(for: LabelPhotoFixtures.account)
+    }
+
+    private var looks: BagLookStore {
+        folders.looks(for: LabelPhotoFixtures.account)
+    }
+
+    override func tearDown() {
+        servers = []
+        try? FileManager.default.removeItem(at: root)
+        super.tearDown()
+    }
+
+    private func makeStore(maskFails: Bool = false) throws -> AccountStore {
+        let store = try AccountStore.inMemory(bagLabelPhotos: bags, bagLooks: looks)
+        let counter = masks
+        store.packageVision = BagLookFixtures.vision(maskFails: maskFails, onMask: { counter.add() })
+        return store
+    }
+
+    private func bagWithOwnPhoto(in store: AccountStore) throws -> StoredShelfEntry {
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        try bags.write(labelPhoto: try BagLookFixtures.jpeg(), for: entry.localID)
+        return entry
+    }
+
+    private func refresh(_ library: BagLookLibrary, _ entry: UUID, client: APIClient? = nil) async {
+        library.refresh([entry], client: client)
+        await library.waitUntilIdle()
+    }
+
+    private func isKept(_ entry: UUID) -> Bool {
+        FileManager.default.fileExists(atPath: looks.url(of: entry).path(percentEncoded: false))
+    }
+
+    func testALookIsMadeOnceKeptAndReadAgain() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let operations = try store.outboxOperations().count
+
+        let library = store.bagLookLibrary
+        await refresh(library, entry.localID)
+        await refresh(library, entry.localID)
+
+        XCTAssertNotNil(library.look(of: entry.localID)?.label)
+        XCTAssertEqual(masks.value, 1)
+        XCTAssertTrue(isKept(entry.localID))
+        XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("own:") == true)
+        let excluded = try looks.directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        XCTAssertEqual(excluded, true)
+        // Nothing of it is queued to be sent.
+        XCTAssertEqual(try store.outboxOperations().count, operations)
+
+        // As at the next start of the app: read from the cache.
+        let again = BagLookLibrary(store: store, files: looks, maker: .app(vision: store.packageVision))
+        await refresh(again, entry.localID)
+        XCTAssertNotNil(again.look(of: entry.localID))
+        XCTAssertEqual(masks.value, 1)
+    }
+
+    func testAnotherPhotoUnderTheSameNameIsWorkedOnAgain() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        await refresh(store.bagLookLibrary, entry.localID)
+        let first = try XCTUnwrap(looks.record(of: entry.localID)?.source)
+
+        try bags.write(labelPhoto: try BagLookFixtures.jpeg(colour: BagLookFixtures.red), for: entry.localID)
+        await refresh(store.bagLookLibrary, entry.localID)
+
+        XCTAssertEqual(masks.value, 2)
+        XCTAssertNotEqual(looks.record(of: entry.localID)?.source, first)
+    }
+
+    func testAPhotoWrittenByTheKeeperDropsTheOldPictures() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        await refresh(store.bagLookLibrary, entry.localID)
+
+        await BagLabelPhotoKeeper.keep(try BagLookFixtures.jpeg(colour: BagLookFixtures.red), forShelfEntries: [entry.localID], in: store)
+
+        XCTAssertFalse(isKept(entry.localID))
+        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
+    }
+
+    func testAFailedRequestKeepsNothingAndTheBagLooksAsAlways() async throws {
+        let store = try makeStore(maskFails: true)
+        let entry = try bagWithOwnPhoto(in: store)
+
+        await refresh(store.bagLookLibrary, entry.localID)
+
+        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    func testRemovingTheBagRemovesItsPictures() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let id = entry.localID
+        await refresh(store.bagLookLibrary, id)
+        XCTAssertTrue(isKept(id))
+
+        try store.markDeleted(entry)
+        XCTAssertFalse(isKept(id))
+
+        await refresh(store.bagLookLibrary, id)
+        XCTAssertNil(store.bagLookLibrary.look(of: id))
+        XCTAssertFalse(isKept(id))
+    }
+
+    func testTheSweepDeletesThePicturesOfBagsThatAreGone() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        await refresh(store.bagLookLibrary, entry.localID)
+        let gone = UUID()
+        looks.write(BagLookRecord(source: "own:gone"), for: gone)
+
+        store.sweepBagLabelPhotos()
+
+        XCTAssertTrue(isKept(entry.localID))
+        XCTAssertFalse(isKept(gone))
+    }
+
+    func testAClosedStoreMakesAndKeepsNothing() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+
+        library.refresh([entry.localID], client: nil)
+        library.stop()
+        await library.waitUntilIdle()
+        await refresh(library, entry.localID)
+
+        XCTAssertNil(library.look(of: entry.localID))
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    func testABagWithoutAnOwnPhotoUsesTheCataloguePictureOnce() async throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        let requests = Counter()
+        let server = try StubServer { _ in
+            requests.add()
+            return StubResponse(status: 200, body: picture)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+
+        await refresh(store.bagLookLibrary, entry.localID, client: client)
+        await refresh(store.bagLookLibrary, entry.localID, client: client)
+
+        XCTAssertNotNil(store.bagLookLibrary.look(of: entry.localID))
+        XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("catalogue:") == true)
+        XCTAssertEqual(requests.value, 1)
+    }
+
+    func testACataloguePictureThatCannotBeLoadedIsTriedAgainLater() async throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+
+        await refresh(store.bagLookLibrary, entry.localID)
+
+        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    func testASignOutKeepsThePicturesAndAccountDeletionAndRemovingOtherAccountsDeleteThem() throws {
+        let mine = LabelPhotoFixtures.account
+        let theirs = LabelPhotoFixtures.otherAccount
+        let entry = UUID()
+        let record = BagLookRecord(source: "own:a")
+        folders.looks(for: mine).write(record, for: entry)
+        folders.looks(for: theirs).write(record, for: entry)
+
+        folders.close(mine, keepingQueued: [])
+        folders.signedIn(as: theirs)
+        XCTAssertEqual(folders.looks(for: mine).record(of: entry), record)
+
+        folders.removeFolders(exceptOf: theirs)
+        XCTAssertNil(folders.looks(for: mine).record(of: entry))
+        XCTAssertNotNil(folders.looks(for: theirs).record(of: entry))
+
+        let local = AccountLocalData(
+            storesDirectory: root.appending(path: "Stores", directoryHint: .isDirectory),
+            labelPhotos: folders,
+            brewPhotos: BrewPhotoFolders(root: root.appending(path: "BrewPhotos", directoryHint: .isDirectory)),
+            catalogueImages: nil,
+            forgetEntitlement: {}
+        )
+        try local.remove(theirs)
+        XCTAssertNil(folders.looks(for: theirs).record(of: entry))
+    }
+
+    func testAResultOfAnOlderVersionIsNotUsed() {
+        let entry = UUID()
+        var record = BagLookRecord(source: "own:a")
+        record.version = BagLookRecord.currentVersion - 1
+        looks.write(record, for: entry)
+        XCTAssertNil(looks.record(of: entry))
+    }
+}

@@ -58,13 +58,26 @@ final class AccountStore {
     /// unsaved changes. A failed write forgets them, since its changes come back
     /// (`Store/AccountStore+BagLabelPhotos.swift`).
     var bagLabelPhotosToRemove: Set<UUID> = []
+    /// The cache of the pictures made from the bags' photos (M2-T156, `BagLookStore`), nil for a store that has none.
+    /// Without it every bag looks as without a photo.
+    let bagLooks: BagLookStore?
+    /// What the picture work asks of the system; tests and UI tests put a stand-in here before the first use.
+    var packageVision = PackageVision.live
+    /// Made at the first use (`bagLookLibrary`).
+    var lookLibrary: BagLookLibrary?
 
-    init(container: ModelContainer, brewPhotoFiles: BrewPhotoFileStore? = nil, bagLabelPhotos: BagLabelPhotoStore? = nil) {
+    init(
+        container: ModelContainer,
+        brewPhotoFiles: BrewPhotoFileStore? = nil,
+        bagLabelPhotos: BagLabelPhotoStore? = nil,
+        bagLooks: BagLookStore? = nil
+    ) {
         self.container = container
         self.context = ModelContext(container)
         self.context.autosaveEnabled = false
         self.brewPhotoFiles = brewPhotoFiles
         self.bagLabelPhotos = bagLabelPhotos
+        self.bagLooks = bagLooks
     }
 
     // MARK: - Containers
@@ -97,13 +110,18 @@ final class AccountStore {
         let photoFiles = accountID.map { id in brewPhotos.files(for: id) }
         // The bags' own label photos (M2-T129) are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
-        return AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos)
+        let looks = accountID.map { id in labelPhotos.looks(for: id) }
+        return AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
     }
 
     /// A store that lives in memory only, for tests and previews. Each call is a new, empty
     /// store. Its brew photos go to `brewPhotoFiles`; without one no photo can be added. The
     /// same for the bags' own label photos (`bagLabelPhotos`, M2-T129).
-    static func inMemory(brewPhotoFiles: BrewPhotoFileStore? = nil, bagLabelPhotos: BagLabelPhotoStore? = nil) throws -> AccountStore {
+    static func inMemory(
+        brewPhotoFiles: BrewPhotoFileStore? = nil,
+        bagLabelPhotos: BagLabelPhotoStore? = nil,
+        bagLooks: BagLookStore? = nil
+    ) throws -> AccountStore {
         let configuration = ModelConfiguration(
             UUID().uuidString,
             schema: schema,
@@ -113,7 +131,7 @@ final class AccountStore {
             cloudKitDatabase: .none
         )
         let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
-        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos)
+        return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks)
     }
 
     // MARK: - Writes

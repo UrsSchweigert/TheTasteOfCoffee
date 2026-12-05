@@ -187,6 +187,44 @@ struct HomeSceneLayout: Equatable, Sendable {
     var labelSize: CGSize {
         CGSize(width: bagWidth * CGFloat(Scene.labelWidth), height: bagHeight * CGFloat(Scene.labelHeight))
     }
+
+    // MARK: - A bag that looks like its package (M2-T156)
+
+    /// Points per pixel of the bag art, as drawn.
+    private var artScale: CGFloat { bagWidth / CGFloat(Scene.bagWidth) }
+
+    private func artRect(_ pixels: (x: Double, y: Double, width: Double, height: Double)) -> CGRect {
+        CGRect(
+            x: CGFloat(pixels.x) * artScale,
+            y: CGFloat(pixels.y) * artScale,
+            width: CGFloat(pixels.width) * artScale,
+            height: CGFloat(pixels.height) * artScale
+        )
+    }
+
+    /// The label with the package's front, from the bag's top leading corner, the strip included.
+    var photoLabelFrame: CGRect { artRect(Scene.photoLabel) }
+    var photoStripHeight: CGFloat { CGFloat(Scene.photoStripHeight) * artScale }
+    /// The part of the label the photo fills.
+    var photoSize: CGSize {
+        CGSize(width: photoLabelFrame.width, height: photoLabelFrame.height - photoStripHeight)
+    }
+
+    /// The shape of that part, width over height: the front is cut to it.
+    static var photoLabelAspect: CGFloat {
+        CGFloat(Scene.photoLabel.width / (Scene.photoLabel.height - Scene.photoStripHeight))
+    }
+
+    var colourLabelFrame: CGRect { artRect(Scene.colourLabel) }
+    var colourBandTop: CGFloat { CGFloat(Scene.colourBandTop) * artScale }
+    var colourBandBottom: CGFloat { CGFloat(Scene.colourBandBottom) * artScale }
+
+    /// The name on the strip: a little smaller than on a plain label, as the strip is low.
+    static func stripNameSize(scaled: CGFloat) -> CGFloat {
+        min(scaled * 0.8, stripNameLargestSize)
+    }
+
+    static let stripNameLargestSize: CGFloat = 11
 }
 
 /// Which of the three bag pictures a bag on the shelf wears. Taken from the shelf entry's id, so a
