@@ -2286,7 +2286,7 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-04, ios-engineer, branch `task/m2-t159-bag-screen-batch`): cause NOT found, task not done. The failures on record (runner iOS 18.6 once, Mac three times or more) are all the first wait after `forceRenewalOfSubscription`: no renewal reached the store within 60 s. Did not reproduce on iOS 27.2: 8 repetitions in one process, one full unit run after a fresh install and the prime (1613 tests, 0 failures), 40 repetitions each in a new process. In every good run the renewal had reached the API when the call returned. So not ruled out: whether StoreKitTest made the transaction at all in a failing run, or made it and `Transaction.updates` did not deliver it. The test now says which on a timeout (session transactions, posts, owed ids, in the failure message only; nothing skipped, no longer allowance). Next: read that message at the next failure; keep issue #281 open. Not done here: removing the known-red list from `.claude/skills/next-task/SKILL.md` (and the same sentence in the header of `scripts/local-check.sh`) and closing #275: the lead does it.
 
 ### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
-- status: todo
+- status: done (2026-12-05: merged in #353; the cause was `new App()` without `outdir`; a test run now uses one temporary folder and removes it; reviewer approved)
 - owner: infra-engineer
 - depends: none
 - implements: found on 2026-12-05 on the Mac: every run of the infra tests leaves `cdk.out*` folders in the system temporary folder (about 15,000 folders, 76 GB).
@@ -2543,7 +2543,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-03, ios-engineer, branch `task/m2-t131-shelf-slide`): why it faded: each tile was swapped between the real button and an empty placeholder in the same moment the row moved, so the old tiles faded where they stood and the new ones faded in where they ended up; nothing moved. Now both pages are put in place first, then slide together by one shelf width (the pages stand a shelf width apart), and the old page is taken away after the slide. Swipe and arrows use the same path. With Reduce Motion the page changes at once: no slide, and no longer the short cross-fade of M2-T108. A first version still jumped on most page changes; the move is now animated explicitly. Simulator recordings (iOS 27.2) of the final animation code, driven by a temporary timer that was removed again: 19 of 19 changes slid, and with Reduce Motion 11 of 11 changed in one frame. Still open: the `ios` job and the owner's check on the phone (iOS 26.7.3), which has not been tried.
 
 ### M2-T132 Contract: vocabulary v6 (scale 1 to 5), conversion cases, API version 6
-- status: in-progress (2026-12-05: built and tested on the Mac; waits for the reviewer and the `ios` job on the pull request)
+- status: done (2026-12-05: contract-keeper built, reviewer approved; contracts, backend and script tests passed; ci-ok with the `ios` job is the merge gate. Gate 1: no dev deploy from `main` from this merge)
 - owner: contract-keeper
 - depends: none
 - implements: M2-T126; ADR 0057; `docs/design/bean-rating-proposal.md`, "Converting old ratings"; docs/04 Input model and F3; CLAUDE.md invariants 1, 2 and "contract first".
