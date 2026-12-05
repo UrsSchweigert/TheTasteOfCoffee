@@ -92,6 +92,9 @@ final class ShelfEntryEditorModel {
         case hasBrews
         /// The local store could not save; nothing was changed.
         case saveFailed
+        /// A change of a stored bag whose stored purchase date cannot be read springs back until a purchase date is
+        /// picked (M2-T168): without one the bag's values cannot be written.
+        case needsPurchaseDate
     }
 
     let mode: Mode
@@ -291,20 +294,30 @@ final class ShelfEntryEditorModel {
     /// own value, so the bean's is used again (the override cannot say "unset although the bean
     /// has a value", ADR 0052). While adding it goes into the draft; on a stored bag it is written
     /// at once (M2-T168), the other fields' own values (also ids of a newer vocabulary) as stored.
+    /// "Not set" (nil) on a field whose own value is an id of a newer vocabulary changes nothing: the
+    /// picker shows that value as "Not set", so the tap is no choice, and the value is kept as the bag
+    /// size and price band keep theirs (only another value, or "Use the bean's value", replaces it).
     /// Ignored while the characteristics cannot be edited.
     func setAttribute(_ id: String?, for field: BeanAttributeField) {
+        setOwnAttribute(id, for: field, keepingUnknown: true)
+    }
+
+    /// "Use the bean's value": removes the bag's own value of `field`, also one of a newer vocabulary.
+    func useBeanValue(for field: BeanAttributeField) {
+        setOwnAttribute(nil, for: field, keepingUnknown: false)
+    }
+
+    private func setOwnAttribute(_ id: String?, for field: BeanAttributeField, keepingUnknown: Bool) {
         guard canEditAttributes else {
             return
         }
         let ownID = (id == nil || id == beanAttributeID(for: field)) ? nil : id
         change { draft in
+            if id == nil, keepingUnknown, draft.attributeOverrides.holdsUnknownID(of: field) {
+                return
+            }
             draft.attributeOverrides.setID(ownID, for: field)
         }
-    }
-
-    /// "Use the bean's value": removes the bag's own value of `field`.
-    func useBeanValue(for field: BeanAttributeField) {
-        setAttribute(nil, for: field)
     }
 
     var isAdding: Bool {
@@ -468,10 +481,11 @@ final class ShelfEntryEditorModel {
     func setHasRoastDate(_ hasRoastDate: Bool) {
         let today = now()
         let calendar = calendar
-        if !hasRoastDate, let current = draft.roastDate {
+        // Only on a stored bag, where the switch writes at once; while adding it works as before.
+        if !isAdding, !hasRoastDate, let current = draft.roastDate {
             switchedOffRoastDate = current
         }
-        let remembered = switchedOffRoastDate
+        let remembered = isAdding ? nil : switchedOffRoastDate
         change { draft in
             if hasRoastDate, draft.roastDate == nil, let remembered {
                 draft.roastDate = remembered
@@ -545,9 +559,7 @@ final class ShelfEntryEditorModel {
             }
             if let chosen = try store.bean(localID: choice.id) {
                 try store.changeCoffee(of: entry, to: chosen)
-                if failure == .saveFailed {
-                    failure = nil
-                }
+                clearChangeFailure()
             } else {
                 failure = .notFound
             }
@@ -713,8 +725,13 @@ final class ShelfEntryEditorModel {
             let stored = ShelfEntryDraft(entry)
             var changed = stored
             edit(&changed)
-            // A bag whose stored purchase date cannot be read takes nothing else until one is picked.
-            guard changed != stored, changed.isComplete else {
+            guard changed != stored else {
+                take(entry)
+                return
+            }
+            // A bag whose stored purchase date cannot be read takes nothing else until one is picked, and says so.
+            guard changed.isComplete else {
+                failure = .needsPurchaseDate
                 take(entry)
                 return
             }
@@ -722,14 +739,19 @@ final class ShelfEntryEditorModel {
                 changed.apply(to: entry)
                 try store.markUpdated(entry)
             }
-            if failure == .saveFailed {
-                failure = nil
-            }
+            clearChangeFailure()
             take(entry)
         } catch {
             // The write already put back what it changed (`AccountStore.write`).
             failure = .saveFailed
             refresh()
+        }
+    }
+
+    /// Clears a message of an earlier change once a change is written.
+    private func clearChangeFailure() {
+        if failure == .saveFailed || failure == .needsPurchaseDate {
+            failure = nil
         }
     }
 

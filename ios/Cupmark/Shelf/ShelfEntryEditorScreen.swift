@@ -672,6 +672,7 @@ struct ShelfEntryEditorScreen: View {
         case .notFound: L10n.shelfEntryNotFound
         case .hasBrews: L10n.shelfEntryLockedReason
         case .saveFailed: L10n.shelfEntrySaveFailed
+        case .needsPurchaseDate: L10n.shelfEntryNeedsPurchaseDate
         }
     }
 }

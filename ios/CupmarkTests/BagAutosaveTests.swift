@@ -362,6 +362,89 @@ final class BagAutosaveTests: XCTestCase {
         XCTAssertEqual(entry.vocabularyVersion, Vocabulary.version + 1)
     }
 
+    /// Review of M2-T168: a characteristic of a newer vocabulary shows as "Not set" in every characteristic control
+    /// (pick lists, the navigation-link pickers, the roast swatches). A tap on that "Not set" is no choice: it writes
+    /// nothing and the value stays, here and on the server. Another value, or "Use the bean's value", replaces it.
+    func testANewerCharacteristicIsKeptWhenItsNotSetIsTapped() throws {
+        let harness = try makeHarness()
+        let entry = try syncedBag(harness)
+        let unknown = BeanAttributeIDs(
+            process: "process_from_the_future",
+            roastLevel: "roast_level_from_the_future",
+            origin: "origin_from_the_future",
+            species: "species_from_the_future",
+            variety: "variety_from_the_future"
+        )
+        entry.attributeOverrideIDs = unknown
+        entry.vocabularyVersion = Vocabulary.version + 1
+        try harness.store.save()
+        let counter = SaveCounter(harness.store)
+        let model = try editor(entry, harness.store)
+
+        for field in BeanAttributeField.allCases {
+            XCTAssertTrue(model.isOwnAttribute(field), "\(field) holds the bag's own value")
+            XCTAssertTrue(entry.attributeOverrideIDs.holdsUnknownID(of: field))
+            // What the control hands back for the "Not set" it shows.
+            model.setAttribute(nil, for: field)
+        }
+
+        XCTAssertEqual(counter.count, 0, "nothing written")
+        XCTAssertEqual(try queue(harness.store), [])
+        XCTAssertEqual(entry.attributeOverrideIDs, unknown)
+        XCTAssertEqual(entry.vocabularyVersion, Vocabulary.version + 1)
+        XCTAssertNil(model.failure)
+
+        // Another value replaces it, and only that field's.
+        let process = try StoreFixtures.last(Vocabulary.Process.self)
+        model.setAttribute(process.rawValue, for: .process)
+        XCTAssertEqual(entry.attributeOverrideIDs.process, process.rawValue)
+        XCTAssertEqual(entry.attributeOverrideIDs.origin, "origin_from_the_future")
+        XCTAssertEqual(entry.attributeOverrideIDs.roastLevel, "roast_level_from_the_future")
+        XCTAssertEqual(entry.vocabularyVersion, Vocabulary.version + 1, "the version stays while an unknown id stays")
+        // "Use the bean's value" removes one on purpose.
+        model.useBeanValue(for: .origin)
+        XCTAssertNil(entry.attributeOverrideIDs.origin)
+        XCTAssertEqual(entry.attributeOverrideIDs.species, "species_from_the_future")
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+    }
+
+    func testWhileAddingTheRoastDateSwitchWorksAsBefore() throws {
+        let store = try AccountStore.inMemory()
+        let model = ShelfEntryEditorModel(mode: .add(try StoreFixtures.bean()), store: store, now: { Date() }, calendar: try calendar())
+        model.setHasRoastDate(true)
+        XCTAssertEqual(model.draft.roastDate, model.draft.purchaseDate, "the purchase date to start with")
+        model.setRoastDate(try date("2026-11-10"))
+        model.setHasRoastDate(false)
+        model.setHasRoastDate(true)
+
+        XCTAssertEqual(model.draft.roastDate, model.draft.purchaseDate, "no remembered roast date while adding")
+        XCTAssertTrue(try store.shelfEntries().isEmpty)
+    }
+
+    /// A bag whose stored purchase date cannot be read: a change springs back and the screen says why; once a
+    /// purchase date is picked, changes are written.
+    func testABagWithoutAReadablePurchaseDateSaysWhyAChangeSpringsBack() throws {
+        let harness = try makeHarness()
+        let entry = try syncedBag(harness)
+        entry.purchaseDateRaw = "not a date"
+        try harness.store.save()
+        let model = try editor(entry, harness.store)
+        let size = try StoreFixtures.last(Vocabulary.BagSize.self)
+
+        model.setBagSize(size)
+
+        XCTAssertEqual(model.failure, .needsPurchaseDate)
+        XCTAssertNotEqual(entry.bagSize, size)
+        XCTAssertEqual(model.draft.bagSize, entry.bagSize, "the screen shows the stored value")
+        XCTAssertEqual(try queue(harness.store), [])
+
+        model.setPurchaseDate(try date("2026-11-20"))
+        XCTAssertNil(model.failure, "the message goes once a change is written")
+        model.setBagSize(size)
+        XCTAssertEqual(entry.bagSize, size)
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+    }
+
     // MARK: - The add flow keeps its Save
 
     func testAddingABagCreatesNothingBeforeSave() throws {

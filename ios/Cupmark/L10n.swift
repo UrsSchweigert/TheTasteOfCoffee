@@ -206,6 +206,7 @@ enum L10n {
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var shelfEntryNotFound: LocalizedStringKey { "shelf.entry.not_found" }
     static var shelfEntrySaveFailed: LocalizedStringKey { "shelf.entry.save_failed" }
+    static var shelfEntryNeedsPurchaseDate: LocalizedStringKey { "shelf.entry.needs_purchase_date" }
     static var shelfEntryOfflineNote: LocalizedStringKey { "shelf.entry.offline_note" }
     // The bag's own bean characteristics (M2-T104, ADR 0052).
     static var shelfEntryAttributesHeader: LocalizedStringKey { "shelf.entry.attributes.header" }
