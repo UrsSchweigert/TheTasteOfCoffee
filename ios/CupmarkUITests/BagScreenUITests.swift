@@ -122,7 +122,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(status.exists && change.exists, "the end of Information is above the card")
         XCTAssertEqual(change.label, "Wrong coffee?")
         XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
-        XCTAssertTrue(UITestKit.isOff(change), "off with brews")
+        XCTAssertFalse(UITestKit.isOff(change), "it works with brews (ADR 0064)")
         XCTAssertFalse(app.buttons["shelf-entry-bean-locked-reason"].exists, "no info icon of its own")
         XCTAssertLessThanOrEqual(status.frame.maxY, change.frame.minY + 1, "it is at the bottom of Information")
         XCTAssertLessThanOrEqual(change.frame.maxY, card.frame.minY + 1, "the card is under Information")
