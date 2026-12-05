@@ -1174,14 +1174,41 @@ function lookupValue(files, dotted) {
   return node;
 }
 
-/** A vocabulary value that must be the same in every published version. */
+/**
+ * Ranges that may differ between published versions (ADR 0057 addendum): only
+ * the rating scale. The API bounds are then the widest over all published
+ * versions, and the `vocabulary_version` a request sends decides what it may
+ * hold (ADR 0004). The step must still be the same. Every other range that
+ * differs fails the lint until a decision says how the API carries it; a test
+ * pins this list.
+ */
+export const UNION_RANGES = ['criteria.scale'];
+
+/** The widest bounds over `ranges`, or undefined if they are not all ranges with the same step. */
+function widestRange(ranges) {
+  const [first] = ranges;
+  const isRange = (r) => isMap(r) && ['minimum', 'maximum', 'multipleOf'].every((k) => typeof r[k] === 'number');
+  if (!ranges.every((r) => isRange(r) && r.multipleOf === first.multipleOf)) return undefined;
+  return {
+    minimum: Math.min(...ranges.map((r) => r.minimum)),
+    maximum: Math.max(...ranges.map((r) => r.maximum)),
+    multipleOf: first.multipleOf,
+  };
+}
+
+/** A vocabulary value that must be the same in every published version (but see UNION_RANGES). */
 function valueAcrossVersions(context, dotted) {
   // A file that exists from a version on (FILES_SINCE) is compared from then on.
   const since = FILES_SINCE[dotted.split('.')[0]] ?? 1;
   const values = context.published.filter(({ version }) => version >= since).map(({ files }) => lookupValue(files, dotted));
   if (values.length === 0 || values.some((v) => v === undefined)) return { missing: true };
   const first = JSON.stringify(values[0]);
-  return { value: values[0], differs: values.some((v) => JSON.stringify(v) !== first) };
+  const differs = values.some((v) => JSON.stringify(v) !== first);
+  if (differs && UNION_RANGES.includes(dotted)) {
+    const union = widestRange(values);
+    if (union !== undefined) return { value: union, differs: false };
+  }
+  return { value: values[0], differs };
 }
 
 const round = (x) => Math.round(x * 1e9) / 1e9;
@@ -1191,7 +1218,8 @@ const round = (x) => Math.round(x * 1e9) / 1e9;
  * - every enum carries `x-vocabulary: <namespace>` and equals that list
  *   (ids and order), or `x-i18n-languages` and equals the i18n languages;
  * - `x-vocabulary-range: <file>.<path>` makes the bounds and step equal the
- *   vocabulary range, times `x-vocabulary-scale` for scaled integers;
+ *   vocabulary range, times `x-vocabulary-scale` for scaled integers (for a
+ *   range of UNION_RANGES: the widest bounds over all published versions);
  * - `x-vocabulary-keys: <namespace>` makes the property names equal a list;
  * - `x-vocabulary-max-items: <file>.<path>` makes maxItems equal a value;
  * - `x-vocabulary-version` is an integer from 1 to the latest published

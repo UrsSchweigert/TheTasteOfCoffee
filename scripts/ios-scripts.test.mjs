@@ -17,6 +17,8 @@ import {
   checkProject,
   describeVocabulary,
   generateSwift,
+  APP_VOCABULARY_VERSION,
+  appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
   lowerCamel,
@@ -115,7 +117,7 @@ test('generateSwift uses the renamed case for parents and children too', () => {
 });
 
 test('no generated case of the real vocabulary is none or some', () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.doesNotMatch(swift, /^\s*case `?(none|some)`?\b/m);
   assert.doesNotMatch(swift, /\.(none|some)\b/);
@@ -152,7 +154,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 });
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   assert.equal(version, 5);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
@@ -229,7 +231,7 @@ test('generateSwift output changes when an id is added (the drift check can see 
 });
 
 test('the committed Vocabulary.swift matches the latest published vocabulary', () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const brewFields = brewParameterFields(loadOpenApi());
   const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
@@ -370,8 +372,30 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
+// M2-T132: v6 is published, the app stays on v5 until M2-T140 raises the pin.
+test('the app vocabulary is pinned to v5: the types, the bundled folder and --check follow the pin, not the latest version', () => {
+  assert.equal(APP_VOCABULARY_VERSION, 5);
+  assert.equal(appVocabularyVersion(), 5);
+  assert.equal(latestPublishedVersion(), 6);
+  assert.match(readFileSync(GENERATED_FILE, 'utf8'), /static let version = 5\n/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v5\/\./);
+  const project = readFileSync(PROJECT_FILE, 'utf8');
+  assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
+  // A folder reference moved to the latest version disagrees with the pin.
+  const moved = project.replace('path = ../contracts/vocabulary/v5;', 'path = ../contracts/vocabulary/v6;');
+  assert.notEqual(moved, project);
+  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v6')));
+  assert.throws(() => appVocabularyVersion(undefined, 99), /v99 is not a published version/);
+  // Both checks, as CI runs them.
+  for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
+    const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
+    assert.equal(run.status, 0, `${script}: ${run.stderr}`);
+    assert.match(run.stdout, /vocabulary v5/, script);
+  }
+});
+
 test('checkProject requires folder references to the generated version and i18n', () => {
-  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), latestPublishedVersion()), []);
+  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), appVocabularyVersion()), []);
   const ref = (path) => `{isa = PBXFileReference; lastKnownFileType = folder; name = x; path = ${path}; sourceTree = SOURCE_ROOT; };`;
   const both = `${ref('../contracts/vocabulary/v1')}\n${ref('../contracts/i18n')}`;
   assert.deepEqual(checkProject(both, 1), []);
@@ -778,14 +802,14 @@ test('generate-ios-api: shapes it cannot represent fail instead of being dropped
 
 test('generate-ios-api: the output is deterministic', () => {
   assert.equal(generateFixture(), generateFixture());
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const real = () => generateApiSwift({ doc: loadOpenApi(), vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) });
   assert.equal(real(), real());
 });
 
 /** The real contract, generated once for the structural tests below. */
 const realApi = () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const doc = loadOpenApi();
   return { doc, swift: generateApiSwift({ doc, vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) }), api: describeApi(doc, loadVocabulary(version)) };
 };
@@ -1941,7 +1965,7 @@ test('the app bundles the reference recipes and they are made for the vocabulary
   }
   // The set is on the vocabulary the Swift types are generated from; a newer vocabulary needs a regenerated set.
   const set = JSON.parse(readFileSync(new URL('../contracts/reference/recipes.v1.json', import.meta.url), 'utf8'));
-  assert.equal(set.vocabulary_version, latestPublishedVersion());
+  assert.equal(set.vocabulary_version, appVocabularyVersion());
   const decoder = readFileSync(new URL('../ios/Cupmark/Brew/ReferenceRecipes.swift', import.meta.url), 'utf8');
   assert.match(decoder, /static let resourceName = "recipes\.v1"/);
   assert.match(decoder, new RegExp(`static let formatVersion = ${set.version}\\b`));
@@ -1959,7 +1983,7 @@ test('the app bundles the taste reference, made for the vocabulary the app is ge
   const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
   assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
   const set = JSON.parse(readFileSync(new URL('../contracts/reference/taste.v1.json', import.meta.url), 'utf8'));
-  assert.equal(set.vocabulary_version, latestPublishedVersion());
+  assert.equal(set.vocabulary_version, appVocabularyVersion());
   const decoder = readFileSync(new URL('../ios/Cupmark/Statistics/TasteReference.swift', import.meta.url), 'utf8');
   assert.match(decoder, /static let resourceName = "taste\.v1"/);
   assert.match(decoder, new RegExp(`static let formatVersion = ${set.format_version}\\b`));

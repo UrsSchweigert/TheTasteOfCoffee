@@ -92,6 +92,44 @@ describe('scores: eight criteria, 1 to 10 in half steps', () => {
   });
 });
 
+/** A brew of `version` whose eight scores are all `score`. */
+function withScores(version: number, score: unknown): Record<string, unknown> {
+  const scores = Object.fromEntries((publishedVocabularies[1]?.lists.criteria ?? []).map((criterion) => [criterion, score]));
+  return withField(withField(brewBody(shelfId), 'vocabulary_version', version), 'rating.scores', scores);
+}
+
+describe('scores: the scale is the one of the vocabulary_version sent (M2-T132, ADR 0057)', () => {
+  it.each([
+    [6, [1, 1.5, 5], [0.5, 5.5, 8, 4.25, 10]],
+    [5, [1, 1.5, 5, 5.5, 7.5, 8, 10], [0.5, 10.5, 7.25]],
+  ])('version %i accepts %j and rejects %j', async (version, good, bad) => {
+    for (const score of good) expect(await brewStatus(withScores(version, score)), `all ${String(score)}`).toBe(201);
+    for (const score of bad) expect(await brewStatus(withScores(version, score)), `all ${String(score)}`).toBe(400);
+    // One criterion off the scale is enough, whichever it is.
+    for (const criterion of publishedVocabularies[1]?.lists.criteria ?? []) {
+      for (const score of bad) {
+        const body = withField(withScores(version, good[0]), `rating.scores.${criterion}`, score);
+        expect(await brewStatus(body), `${criterion}=${String(score)}`).toBe(400);
+      }
+    }
+  });
+
+  it('version 7 is rejected, whatever the scores', async () => {
+    for (const score of [1, 4, 8]) expect(await brewStatus(withScores(7, score)), String(score)).toBe(400);
+  });
+
+  it('a replace is checked the same way, and the stored scores come back unconverted', async () => {
+    const created = await h.call('POST', '/brews', { json: withScores(5, 7.5) });
+    const { brew_id: brewId, values } = BrewSchema.parse(created.body);
+    expect(values.rating?.scores.overall).toBe(7.5);
+    const put = (body: Record<string, unknown>) => h.call('PUT', `/brews/${brewId}`, { json: body });
+    expect((await put(withScores(6, 7.5))).status).toBe(400);
+    const replaced = await put(withScores(6, 4.5));
+    expect(replaced.status).toBe(200);
+    expect(BrewSchema.parse(replaced.body).values.rating?.scores.overall).toBe(4.5);
+  });
+});
+
 describe('intensities, flavour notes, buy again', () => {
   it('intensities are low, medium or high, for acidity, body and bitterness only', async () => {
     for (const level of ['low', 'medium', 'high']) expect(await brewWith('rating.intensities.bitterness', level)).toBe(201);
@@ -184,7 +222,7 @@ describe('unknown properties are rejected at every level', () => {
 });
 
 describe('the vocabulary version', () => {
-  it.each([[0], [6], [7], [-1], [1.5], ['1'], ['2'], [null]])('rejects vocabulary_version %j', async (version) => {
+  it.each([[0], [7], [8], [-1], [1.5], ['1'], ['2'], [null]])('rejects vocabulary_version %j', async (version) => {
     expect(await brewWith('vocabulary_version', version)).toBe(400);
     expect((await h.call('POST', '/shelf', { json: shelfBody({ vocabulary_version: version }) })).status).toBe(400);
     expect((await h.call('POST', '/recipes', { json: { ...recipeBody(), vocabulary_version: version } })).status).toBe(400);
@@ -194,16 +232,18 @@ describe('the vocabulary version', () => {
     expect(await brewWith('vocabulary_version', undefined)).toBe(400);
   });
 
-  it('accepts the published versions 1, 2, 3, 4 and 5 on every route', async () => {
-    for (const version of [1, 2, 3, 4, 5]) {
-      expect(await brewWith('vocabulary_version', version), `brew v${String(version)}`).toBe(201);
+  it('accepts the published versions 1 to 6 on every route', async () => {
+    for (const version of [1, 2, 3, 4, 5, 6]) {
+      // The brew's scores are on the 1 to 10 scale of v1 to v5; v6 is 1 to 5 (M2-T132).
+      const body = version < 6 ? brewBody(shelfId) : withScores(version, 4);
+      expect(await brewStatus(withField(body, 'vocabulary_version', version)), `brew v${String(version)}`).toBe(201);
       expect((await h.call('POST', '/shelf', { json: shelfBody({ vocabulary_version: version }) })).status).toBe(201);
       expect((await h.call('POST', '/recipes', { json: { ...recipeBody(), vocabulary_version: version } })).status).toBe(201);
     }
   });
 
-  it('loads exactly the published versions, v1 to v5', () => {
-    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5']);
+  it('loads exactly the published versions, v1 to v6', () => {
+    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6']);
   });
 });
 
