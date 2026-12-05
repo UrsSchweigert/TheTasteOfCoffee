@@ -2310,6 +2310,10 @@ Planning notes (planned 2026-11-25):
   - On a shelf bag with a photo label, the name has the full width of the strip and up to two lines; the score moves out of its way (above the name, or in a corner of the label).
   - Checked on the small phone and at large text sizes; what VoiceOver reads is unchanged.
   - Tests; Mac: the local check and the `ios` job; the owner checks it on the phone.
+  - Added by the lead from the owner's phone check of #358 (2026-12-05, issue #310), in this task so the batch stays at six:
+    - The camera instruction of a package photo (and the same line on the bag screen and the describe screen) names the rules for a shelf label: front of the package, all of it in view, some space around it, words sharp and readable. It covers no camera control, in German and English.
+    - The note after a photo that gives no label says which rule failed, from the existing rejection reasons; where no reason is known the general text stays. The photo is kept as before.
+    - Under the photo button of the bag screen a line says that the photo is saved at once (the owner expected the greyed "Save" to save it).
 
 ### M2-T165 Infra tests: leave no cdk.out folder in the system temporary folder
 - status: done (2026-12-05: merged in #353; the cause was `new App()` without `outdir`; a test run now uses one temporary folder and removes it; reviewer approved)
