@@ -55,9 +55,15 @@ import type { ApiResult } from './http.ts';
 /** The kept record's reads and the rename (M7-T13). */
 export type KeptCoffeeStore = Pick<CoffeeDbStore, 'readKeptCoffee' | 'renameKeptCoffee'>;
 
-/** What the API needs of CoffeeDB: the lookup service and the kept records. Absent means "not set up": as the switch off. */
+/**
+ * What the API needs of CoffeeDB: the lookup service and the kept records.
+ * No lookup means "not set up": as the switch off (bean reads answer the kept
+ * name). No dependencies at all: the same for the pick flow, and a bean read
+ * answers the bean as stored (200, without catalogue_coffee, as the kept
+ * record cannot be read).
+ */
 export interface CoffeeDbDependencies {
-  readonly lookup: CoffeeDbLookup;
+  readonly lookup?: CoffeeDbLookup;
   readonly kept: KeptCoffeeStore;
 }
 
@@ -174,8 +180,9 @@ export function compareCoffees(a: CatalogueCoffee, b: CatalogueCoffee): number {
 /** GET /roaster_countries. Off or not set up: `not_available` with no items, and no source call. */
 export async function listRoasterCountries(coffeeDb: CoffeeDbDependencies | undefined, user: UserId): Promise<PickFlowOutcome> {
   const notAvailable = (): PickFlowOutcome => answer(200, RoasterCountryListSchema, { status: 'not_available', items: [] });
-  if (coffeeDb === undefined) return notAvailable();
-  const found = await coffeeDb.lookup.roasterCountries(user);
+  const lookup = coffeeDb?.lookup;
+  if (lookup === undefined) return notAvailable();
+  const found = await lookup.roasterCountries(user);
   switch (found.kind) {
     case 'not_available':
       return notAvailable();
@@ -208,8 +215,9 @@ export async function listRoasters(coffeeDb: CoffeeDbDependencies | undefined, s
   const plan = planPage(signer, list, user, query);
   if (!isPlan(plan)) return plan;
   const emptyPage = (): PickFlowOutcome => answer(200, RoasterPageSchema, { items: [] });
-  if (coffeeDb === undefined) return emptyPage();
-  const found = await coffeeDb.lookup.roastersOfCountry(user, countryId.data, plan);
+  const lookup = coffeeDb?.lookup;
+  if (lookup === undefined) return emptyPage();
+  const found = await lookup.roastersOfCountry(user, countryId.data, plan);
   switch (found.kind) {
     case 'not_available':
     case 'not_found':
@@ -236,8 +244,9 @@ export async function listRoasterCoffees(
   const list: CursorList = `coffees#${roasterId}`;
   const plan = planPage(signer, list, user, query);
   if (!isPlan(plan)) return plan;
-  if (coffeeDb === undefined) return NOT_FOUND;
-  const found = await coffeeDb.lookup.coffeesOfRoaster(user, roasterId, plan);
+  const lookup = coffeeDb?.lookup;
+  if (lookup === undefined) return NOT_FOUND;
+  const found = await lookup.coffeesOfRoaster(user, roasterId, plan);
   switch (found.kind) {
     case 'not_available':
     case 'not_found':
@@ -259,8 +268,9 @@ export async function getCatalogueCoffee(
   user: UserId,
   catalogueCoffeeId: string,
 ): Promise<PickFlowOutcome> {
-  if (coffeeDb === undefined) return NOT_FOUND;
-  const found = await coffeeDb.lookup.coffee(user, catalogueCoffeeId);
+  const lookup = coffeeDb?.lookup;
+  if (lookup === undefined) return NOT_FOUND;
+  const found = await lookup.coffee(user, catalogueCoffeeId);
   switch (found.kind) {
     case 'not_available':
     case 'not_found':
@@ -294,9 +304,10 @@ export async function createBeanFromCatalogueCoffee(
   caller: UserId,
   now: Date,
 ): Promise<Bean> {
-  if (coffeeDb === undefined) throw new ItemNotFoundError('no such catalogue coffee');
+  const lookup = coffeeDb?.lookup;
+  if (coffeeDb === undefined || lookup === undefined) throw new ItemNotFoundError('no such catalogue coffee');
   const id = input.catalogue_coffee_id;
-  const found = await coffeeDb.lookup.coffee(caller, id);
+  const found = await lookup.coffee(caller, id);
   if (found.kind === 'not_reachable') throw new CoffeeDbNotReachableError('CoffeeDB could not be asked');
   if (found.kind === 'caller_cap') throw new CoffeeDbCallerCapError('the caller cap is used up');
   if (found.kind !== 'ok') throw new ItemNotFoundError('no such catalogue coffee');
@@ -356,16 +367,22 @@ function roasterOf(roaster: LookupRoaster): Roaster | undefined {
  * `known` is the coffee a create just looked up (no second lookup, and its
  * name is the kept one). The kept record of a bean from a catalogue coffee is
  * written with the bean, so a missing one is CorruptItemError (500) when the
- * lookup cannot name the coffee either.
+ * lookup cannot name the coffee either. Without a lookup (not set up) the
+ * kept name is answered, as with lookups off; without any CoffeeDB
+ * dependency the bean is answered as stored.
  */
 export async function withCatalogueCoffee(record: BeanRecord, coffeeDb: CoffeeDbDependencies | undefined, user: UserId, known?: LookupCoffee): Promise<Bean> {
   const ref = record.catalogueCoffee;
-  if (ref === undefined) return record.bean;
-  if (coffeeDb === undefined) throw new CorruptItemError('a bean from a catalogue coffee needs the CoffeeDB dependencies');
+  if (ref === undefined || coffeeDb === undefined) return record.bean;
   const id = ref.catalogueCoffeeId;
+  const lookup = coffeeDb.lookup;
   const [kept, found] = await Promise.all([
     known === undefined ? coffeeDb.kept.readKeptCoffee(id) : Promise.resolve(undefined),
-    known === undefined ? quietly(() => coffeeDb.lookup.coffee(user, id)) : Promise.resolve<LookupResult<LookupCoffee>>({ kind: 'ok', value: known }),
+    known !== undefined
+      ? Promise.resolve<LookupResult<LookupCoffee>>({ kind: 'ok', value: known })
+      : lookup === undefined
+        ? Promise.resolve<LookupResult<LookupCoffee>>({ kind: 'not_available' })
+        : quietly(() => lookup.coffee(user, id)),
   ]);
   const coffee = found?.kind === 'ok' && found.value.catalogueCoffeeId === id ? found.value : undefined;
 
@@ -390,7 +407,7 @@ export async function withCatalogueCoffee(record: BeanRecord, coffeeDb: CoffeeDb
 
   // The roaster only from a lookup that answered for the coffee: never from the kept record.
   const roasterId = coffee === undefined ? undefined : (ref.roasterId ?? coffee.roasterId);
-  const roasterFound = roasterId === undefined ? undefined : await quietly(() => coffeeDb.lookup.roaster(user, roasterId));
+  const roasterFound = roasterId === undefined || lookup === undefined ? undefined : await quietly(() => lookup.roaster(user, roasterId));
   const roaster = roasterFound?.kind === 'ok' ? roasterOf(roasterFound.value) : undefined;
   return { ...record.bean, catalogue_coffee: checked.data, ...(roaster === undefined ? {} : { roaster }) };
 }

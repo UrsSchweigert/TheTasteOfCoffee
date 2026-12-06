@@ -30,7 +30,15 @@
 // caller's day counts the request once. A country whose probe fails is left
 // out until the list is built again; when a 429 stops the build, or more than
 // a quarter of the probes fail or are not made in time, nothing is cached and
-// the answer is not_reachable.
+// the answer is not_reachable. Only one build runs at a time (a claim in the
+// table, held at most COUNTRIES_BUILD_HOLD_MS): a caller that finds a build
+// running answers not_reachable with no call. A failed build is remembered
+// for COUNTRIES_BUILD_RETRY_MS, in which no build starts and callers answer
+// not_reachable, so neither parallel callers nor retries can spend more than
+// one build's calls (ADR bound: a quarter of one hour's budget).
+//
+// The way back of a listing is written before the page is cached, so a page
+// is never served from the cache with ids that cannot be followed.
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import type { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
@@ -58,8 +66,12 @@ export const DEFAULT_PAUSE_MS = 60_000;
 export const MAX_PAUSE_MS = 24 * 60 * 60 * 1000;
 /** Probes sent together, each group reserved at once. */
 export const PROBE_GROUP_SIZE = 20;
-/** No probe group is started later than this after the countries build began (the API function has 10 s). */
-export const COUNTRIES_BUILD_MS = 6_000;
+/** No probe group is started later than this after the request began (the API function has 10 s, a probe at most 3 s). */
+export const COUNTRIES_BUILD_MS = 5_000;
+/** How long a claim of the countries build holds at most (it is released when the build ends; this covers a function that died mid-build). */
+export const COUNTRIES_BUILD_HOLD_MS = 60_000;
+/** How long a failed countries build is remembered: no new build, and not_reachable, until then. */
+export const COUNTRIES_BUILD_RETRY_MS = 5 * 60_000;
 
 export type LookupResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -151,6 +163,9 @@ export type LookupStore = Pick<
   | 'writeRefs'
   | 'reserve'
   | 'pauseUntil'
+  | 'claimCountriesBuild'
+  | 'releaseCountriesBuild'
+  | 'failCountriesBuild'
 >;
 
 /** The source calls, as named in the log. */
@@ -318,8 +333,8 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     return result.kind === 'ok' ? { kind: 'ok', value: result.value } : NOT_FOUND;
   }
 
-  async function buildCountries(user: UserId): Promise<LookupResult<readonly CoffeeDbCountry[]>> {
-    const started = now();
+  /** The build itself; `started` is when the request began, so the probes stop in time for the function's timeout. */
+  async function buildCountries(user: UserId, started: number): Promise<LookupResult<readonly CoffeeDbCountry[]>> {
     const listed = await fetchOne(user, 'countries', (source) => source.countries());
     if (listed.kind === 'caller_cap') return CALLER_CAP;
     if (listed.kind !== 'ok') return NOT_REACHABLE;
@@ -358,11 +373,29 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
 
   return {
     async roasterCountries(user) {
+      const started = now();
       if (!(await available())) return NOT_AVAILABLE;
       const cached = await store.readCountries();
       if (cached !== undefined) return fromCache(cached, (countries) => countries.map(countryOf));
-      const built = await buildCountries(user);
-      return built.kind === 'ok' ? { kind: 'ok', value: built.value.map(countryOf) } : built;
+      const claim = await store.claimCountriesBuild(COUNTRIES_BUILD_HOLD_MS);
+      if (claim.kind === 'busy') return NOT_REACHABLE;
+      let failed = false;
+      try {
+        // A build that ended between the read above and the claim has cached the list.
+        const again = await store.readCountries();
+        if (again !== undefined) return fromCache(again, (countries) => countries.map(countryOf));
+        const built = await buildCountries(user, started);
+        failed = built.kind === 'not_reachable';
+        return built.kind === 'ok' ? { kind: 'ok', value: built.value.map(countryOf) } : built;
+      } finally {
+        // A failed release leaves the claim to expire (at most COUNTRIES_BUILD_HOLD_MS); it never changes the answer.
+        try {
+          if (failed) await store.failCountriesBuild(claim.buildId, COUNTRIES_BUILD_RETRY_MS);
+          else await store.releaseCountriesBuild(claim.buildId);
+        } catch {
+          // Nothing to do: the claim expires.
+        }
+      }
     },
 
     async roastersOfCountry(user, id, position) {
@@ -379,11 +412,12 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
         return NOT_FOUND;
       }
       if (fetched.kind !== 'ok') return fetched;
-      await store.writeRoasterPage(code, position, { kind: 'ok', value: fetched.value }, fetchedAt);
+      // The way back first: a page is cached only when its ids can be followed.
       await store.writeRefs(
         fetched.value.items.map((roaster): CoffeeDbRef => ({ kind: 'roaster', roasterId: roasterId(roaster.slug), slug: roaster.slug })),
         fetchedAt,
       );
+      await store.writeRoasterPage(code, position, { kind: 'ok', value: fetched.value }, fetchedAt);
       return { kind: 'ok', value: pageOf(fetched.value, roasterSummaryOf) };
     },
 
@@ -404,11 +438,11 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       if (fetched.kind !== 'ok') return fetched;
       // The path names the roaster: its slug goes with every coffee of the page.
       const page = { items: fetched.value.items.map((coffee) => ({ ...coffee, roasterSlug: slug })), hasMore: fetched.value.hasMore };
-      await store.writeRoasterCoffees(id, position, { kind: 'ok', value: page }, fetchedAt);
       await store.writeRefs(
         page.items.map((coffee): CoffeeDbRef => ({ kind: 'coffee', catalogueCoffeeId: catalogueCoffeeId(coffee.id), coffeeId: coffee.id, roasterSlug: slug })),
         fetchedAt,
       );
+      await store.writeRoasterCoffees(id, position, { kind: 'ok', value: page }, fetchedAt);
       return { kind: 'ok', value: pageOf(page, coffeeOf) };
     },
 
@@ -427,10 +461,10 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       }
       if (fetched.kind !== 'ok') return fetched;
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? known.roasterSlug };
-      await store.writeCoffee(id, { kind: 'ok', value: coffee }, fetchedAt);
-      // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13).
+      // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13). Written before the coffee is cached.
       const slug = coffee.roasterSlug;
       if (slug !== undefined) await store.writeRefs([{ kind: 'roaster', roasterId: roasterId(slug), slug }], fetchedAt);
+      await store.writeCoffee(id, { kind: 'ok', value: coffee }, fetchedAt);
       return { kind: 'ok', value: coffeeOf(coffee) };
     },
 

@@ -39,6 +39,7 @@ const ROASTER = roasterId(ROASTER_SLUG);
 /** Every CoffeeDB key builder of keys.ts with valid arguments. A new builder fails the completeness test until it is listed here. */
 const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbCountriesKey: () => keys.coffeeDbCountriesKey(),
+  coffeeDbCountriesBuildKey: () => keys.coffeeDbCountriesBuildKey(),
   coffeeDbRoasterPageKey: () => keys.coffeeDbRoasterPageKey('de', 0, 50),
   coffeeDbRoasterKey: () => keys.coffeeDbRoasterKey(ROASTER),
   coffeeDbRoasterRefKey: () => keys.coffeeDbRoasterRefKey(ROASTER),

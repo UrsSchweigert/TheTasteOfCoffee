@@ -3920,7 +3920,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Tests: confirmation replay and expiry refused; an app-pool token refused; a bean created after the link inherits it (with T13).
 
 ### M7-T13 Backend: the kept coffee name and the roaster on bean reads
-- status: in-progress (2026-12-06: built on branch task/m7-t73-coffeedb-lookup with T22 and T23: `withCatalogueCoffee` in `backend/src/api/catalogue-coffees.ts` on all three bean reads; the kept name and its rename in `repository/coffeedb-store.ts`; a lookup that throws counts as no answer; docs/05 Data model updated; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T23
 - implements: ADR 0067 points 3, 4 and 6; ADR 0053 points 3 and 6 (response-only text, `link_source: catalogue`)
@@ -4063,7 +4063,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - `info.version` gets the next minor; backend and Swift types regenerate; `contracts/README.md` follows; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T73 Backend: the CoffeeDB lookup calls
-- status: in-progress (2026-12-06: built on branch task/m7-t73-coffeedb-lookup with T75 and T74: the six calls of the addendum only, the import calls removed; backend tests, lint and DynamoDB Local pass; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T5, M7-T71
 - implements: ADR 0067 points 1 and 2
@@ -4074,7 +4074,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Made-up fixtures only. Tests with a fake fetch: each call, 404, 429, 403, timeout, oversized and malformed bodies; the key never in a log or error.
 
 ### M7-T74 Backend: the switch, the 24-hour cache and the request limits
-- status: in-progress (2026-12-06: built with T73 and T75: `backend/src/coffeedb/lookup.ts` (the only client caller), `switch.ts`, `repository/coffeedb-store.ts`; switch, 24 h cache, way back, hour budget, caller cap and pause; docs/05 Data model updated; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T73
 - implements: ADR 0067 points 2, 4 and 6; ADR 0053 point 4; ADR 0013
@@ -4088,7 +4088,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - A structural test fails if a CoffeeDB item key does not start with `CDB#`. The nightly rebuild still skips them (test). docs/05 Data model updated.
 
 ### M7-T75 Backend: our ids for CoffeeDB records
-- status: in-progress (2026-12-06: built with T73 and T74: `backend/src/coffeedb/ids.ts` (derived ids, country way back, coffeedb_url) and the `REF` items of the store; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T71
 - implements: ADR 0053 point 2; ADR 0067 points 2 and 3
@@ -4114,7 +4114,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Tests: mapping, an unmapped id, a reconcile drop, quota stop mid-walk.
 
 ### M7-T22 Backend: pick-flow read routes (free)
-- status: in-progress (2026-12-06: built on branch task/m7-t73-coffeedb-lookup with T23 and T13: the four routes in `backend/src/api/catalogue-coffees.ts`, the mapping tables generated into `src/generated/coffeedb-mappings.ts` (`check:generated`), `src/coffeedb/prefill.ts`; cursor = signed source offset, limit shortened to the source's 1,000; `CONTRACT_ONLY_PATHS` emptied; README and docs/05 updated; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T19, M7-T72, M7-T74, M7-T75
 - implements: ADR 0067 points 1, 2, 4, 5 and 6; ADR 0053 points 5 and 7
@@ -4130,7 +4130,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` is emptied. `backend/README.md` and docs/05 updated.
 
 ### M7-T23 Backend: create a bean from a catalogue coffee
-- status: in-progress (2026-12-06: built on branch task/m7-t73-coffeedb-lookup with T22 and T13: `createBeanFromCatalogueCoffee`, `Repository.createBean` with the `CATCOFFEE#` pointer and the kept record (`keptCoffeeItem`) in one transaction, `CatalogueCoffeeTakenError` 409, the reject frees the pointer; unit tests and DynamoDB Local; awaiting review)
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T22, M7-T72
 - implements: ADR 0067 points 3 and 4; ADR 0053 point 7; ADR 0005 pattern

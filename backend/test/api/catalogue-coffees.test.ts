@@ -84,7 +84,8 @@ interface Setup {
   readonly state: { switchOn: boolean; switchReads: number; respond: Respond };
 }
 
-function setup(options: { readonly limits?: CoffeeDbLimits; readonly wired?: boolean } = {}): Setup {
+/** `wired`: true (default) the lookup and the kept records; 'kept' the kept records only (no lookup set up); false none. */
+function setup(options: { readonly limits?: CoffeeDbLimits; readonly wired?: boolean | 'kept' } = {}): Setup {
   const table = new ConditionTable();
   const clock = { now: T0 };
   const calls: URL[] = [];
@@ -113,7 +114,9 @@ function setup(options: { readonly limits?: CoffeeDbLimits; readonly wired?: boo
   store.keptSink = (item) => {
     table.put(item);
   };
-  const h = harness({ store, ...(options.wired === false ? {} : { coffeeDb: { lookup, kept: coffeeStore } }), now: () => new Date(clock.now) });
+  const wired = options.wired ?? true;
+  const coffeeDb = wired === false ? {} : wired === 'kept' ? { coffeeDb: { kept: coffeeStore } } : { coffeeDb: { lookup, kept: coffeeStore } };
+  const h = harness({ store, ...coffeeDb, now: () => new Date(clock.now) });
   return { h, store, table, coffeeStore, calls, lookupLogs, clock, state };
 }
 
@@ -196,8 +199,9 @@ describe('off or not set up (M7-T22, M7-T23): no source call, nothing written', 
       s.state.switchOn = false;
     }],
     ['no CoffeeDB dependencies', (): void => undefined],
+    ['the kept records but no lookup', (): void => undefined],
   ])('%s: not_available, an empty page, 404 for the coffee reads and the create', async (name, off) => {
-    const s = setup(name === 'no CoffeeDB dependencies' ? { wired: false } : {});
+    const s = setup(name === 'no CoffeeDB dependencies' ? { wired: false } : name === 'the kept records but no lookup' ? { wired: 'kept' } : {});
     off(s);
     const countries = await s.h.call('GET', '/roaster_countries');
     expect(countries.status).toBe(200);
@@ -635,6 +639,33 @@ describe('bean reads with a catalogue coffee (M7-T13)', () => {
     const barcode = BeanSchema.parse((await s.h.call('POST', '/beans', { json: beanBody({ barcode: '4006381333931' }) })).body);
     expect((await s.h.call('GET', '/barcodes/4006381333931')).body).toStrictEqual(barcode);
     expect({ gets: s.table.gets, switchReads: s.state.switchReads, calls: s.calls.length }).toStrictEqual(before);
+  });
+
+  it('no lookup set up (the kept records only): 200 with the kept name and no roaster, as lookups off', async () => {
+    const s = setup();
+    const bean = await savedBean(s);
+    const calls = s.calls.length;
+    const h = harness({ store: s.store, coffeeDb: { kept: s.coffeeStore } });
+    const response = await h.call('GET', `/beans/${bean}`);
+    expect(response.status).toBe(200);
+    const body = BeanSchema.parse(response.body);
+    expect(body.catalogue_coffee).toStrictEqual({ catalogue_coffee_id: COFFEE, name: 'Zebra Lot', coffeedb_url: `https://coffeedb.pro/coffees/${COFFEE_ID}` });
+    expect(body).not.toHaveProperty('roaster');
+    expect(s.calls).toHaveLength(calls);
+  });
+
+  it('no CoffeeDB dependencies at all: 200 with the bean as stored, never 500', async () => {
+    const s = setup();
+    const bean = await savedBean(s);
+    const calls = s.calls.length;
+    const h = harness({ store: s.store });
+    const response = await h.call('GET', `/beans/${bean}`);
+    expect(response.status).toBe(200);
+    const body = BeanSchema.parse(response.body);
+    expect(body.bean_id).toBe(bean);
+    expect(body).not.toHaveProperty('roaster');
+    expect(body).not.toHaveProperty('catalogue_coffee');
+    expect(s.calls).toHaveLength(calls);
   });
 
   it('a lookup that throws (a table failure) does not fail the read', async () => {

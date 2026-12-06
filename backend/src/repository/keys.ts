@@ -422,7 +422,7 @@ export function catalogueCoffeeBeanKey(catalogueCoffeeId: string): Key {
 // these. No user id is part of any of them. The nightly rebuild skips them by
 // prefix.
 
-const COFFEEDB_SK = { meta: 'META', ref: 'REF', kept: 'KEPT', list: 'LIST', pause: 'PAUSE' } as const;
+const COFFEEDB_SK = { meta: 'META', ref: 'REF', kept: 'KEPT', list: 'LIST', build: 'BUILD', pause: 'PAUSE' } as const;
 const COUNTRY_CODE = /^[a-z]{2}$/;
 /** The largest page position the source takes (client.ts, LIST_RESULT_LIMIT). */
 const MAX_LIST_RESULTS = 1000;
@@ -443,6 +443,15 @@ function pagePart(offset: number, limit: number): string {
 /** `CDB#COUNTRIES` / `LIST`: the cached countries that have roasters (24 h). */
 export function coffeeDbCountriesKey(): Key {
   return { pk: `${PREFIX.coffeeDb}COUNTRIES`, sk: COFFEEDB_SK.list };
+}
+
+/**
+ * `CDB#COUNTRIES` / `BUILD`: the one build of the countries list that may run
+ * (about 60 s), or a failed build remembered for a few minutes; TTL. Only one
+ * build at a time, and none right after one failed.
+ */
+export function coffeeDbCountriesBuildKey(): Key {
+  return { pk: `${PREFIX.coffeeDb}COUNTRIES`, sk: COFFEEDB_SK.build };
 }
 
 /** `CDB#COUNTRY#<code>` / `ROASTERS#<offset>#<limit>`: one cached page of a country's roasters. */

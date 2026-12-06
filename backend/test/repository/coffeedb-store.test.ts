@@ -1,6 +1,8 @@
 // The table side of the CoffeeDB lookup (M7-T74, M7-T75) against the in-memory
 // condition table. test/integration/coffeedb-store.test.ts runs the conditions
 // against DynamoDB Local. All records are made up.
+import { BatchWriteCommand } from '@aws-sdk/lib-dynamodb';
+import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { catalogueCoffeeId, roasterId } from '../../src/coffeedb/ids.ts';
 import type { CoffeeDbCoffee, CoffeeDbRoaster } from '../../src/coffeedb/schemas.ts';
@@ -8,10 +10,12 @@ import {
   COFFEEDB_BUDGET_TTL_SECONDS,
   COFFEEDB_CACHE_TTL_SECONDS,
   COFFEEDB_NOT_FOUND_TTL_SECONDS,
+  COFFEEDB_BATCH_ATTEMPTS,
   COFFEEDB_REF_TTL_SECONDS,
   CoffeeDbStore,
 } from '../../src/repository/coffeedb-store.ts';
-import { AccountDeletedError } from '../../src/repository/errors.ts';
+import { AccountDeletedError, CoffeeDbWriteIncompleteError } from '../../src/repository/errors.ts';
+import { Repository } from '../../src/repository/index.ts';
 import { coffeeDbCoffeeKeptKey, tombstoneKey } from '../../src/repository/keys.ts';
 import { COFFEE_ID, OTHER_COFFEE_ID, ROASTER_SLUG } from '../coffeedb/fixtures.ts';
 import { verifiedUserId } from '../events.ts';
@@ -238,5 +242,88 @@ describe('limits', () => {
     table.put({ ...tombstoneKey(ALICE), expires_at: T0 / 1000 + 3600 });
     await expect(store.reserve(ALICE, 1, LIMITS)).rejects.toBeInstanceOf(AccountDeletedError);
     expect(table.keys('CDB#')).toEqual([]);
+  });
+});
+
+describe('unprocessed way-back items', () => {
+  /** A table that leaves the first `leftFor` batch writes wholly unprocessed. */
+  function flaky(leftFor: number): { client: DynamoDBDocumentClient; table: ConditionTable; batches: () => number } {
+    const table = new ConditionTable();
+    let batches = 0;
+    const send = (command: unknown): Promise<unknown> => {
+      if (command instanceof BatchWriteCommand) {
+        batches += 1;
+        if (batches <= leftFor) return Promise.resolve({ UnprocessedItems: command.input.RequestItems });
+      }
+      return table.client.send(command as BatchWriteCommand);
+    };
+    return { client: { send } as unknown as DynamoDBDocumentClient, table, batches: () => batches };
+  }
+  const refs = [{ kind: 'roaster' as const, roasterId: ROASTER_OUR_ID, slug: ROASTER_SLUG }];
+
+  it('are sent again after a short, growing wait, and then written', async () => {
+    const { client, table, batches } = flaky(COFFEEDB_BATCH_ATTEMPTS - 1);
+    const waits: number[] = [];
+    const store = new CoffeeDbStore({ client, tableName: 't', sleep: (ms) => { waits.push(ms); return Promise.resolve(); } });
+    await store.writeRefs(refs, new Date(T0));
+    expect(batches()).toBe(COFFEEDB_BATCH_ATTEMPTS);
+    expect(waits).toEqual([25, 50]);
+    expect(table.get(`CDB#ROASTER#${ROASTER_OUR_ID}`, 'REF')).toBeDefined();
+  });
+
+  it('still left after the last attempt: the write fails, with no endless loop', async () => {
+    const { client, batches } = flaky(Number.MAX_SAFE_INTEGER);
+    const store = new CoffeeDbStore({ client, tableName: 't', sleep: () => Promise.resolve() });
+    await expect(store.writeRefs(refs, new Date(T0))).rejects.toBeInstanceOf(CoffeeDbWriteIncompleteError);
+    expect(batches()).toBe(COFFEEDB_BATCH_ATTEMPTS);
+  });
+});
+
+describe('the one build of the countries list', () => {
+  it('one claim at a time; released after a good build; a claim expires after its hold', async () => {
+    const { table, store, clock } = setup();
+    const first = await store.claimCountriesBuild(60_000);
+    expect(first.kind).toBe('claimed');
+    expect(await store.claimCountriesBuild(60_000)).toStrictEqual({ kind: 'busy' });
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toMatchObject({ type: 'CDB_BUILD', source: 'coffeedb', state: 'building', until_ms: T0 + 60_000, expires_at: T0 / 1000 + 120 });
+    if (first.kind !== 'claimed') throw new Error('unreachable');
+    await store.releaseCountriesBuild(first.buildId);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toBeUndefined();
+    const second = await store.claimCountriesBuild(60_000);
+    expect(second.kind).toBe('claimed');
+    clock.now += 59_999;
+    expect((await store.claimCountriesBuild(60_000)).kind).toBe('busy');
+    clock.now += 1;
+    expect((await store.claimCountriesBuild(60_000)).kind).toBe('claimed');
+  });
+
+  it('a failed build is remembered for its hold; a stale build cannot release or fail a newer claim', async () => {
+    const { table, store, clock } = setup();
+    const first = await store.claimCountriesBuild(60_000);
+    if (first.kind !== 'claimed') throw new Error('unreachable');
+    await store.failCountriesBuild(first.buildId, 300_000);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toMatchObject({ state: 'failed', build_id: first.buildId, until_ms: T0 + 300_000 });
+    clock.now += 299_999;
+    expect((await store.claimCountriesBuild(60_000)).kind).toBe('busy');
+    clock.now += 1;
+    const newer = await store.claimCountriesBuild(60_000);
+    if (newer.kind !== 'claimed') throw new Error('unreachable');
+    await store.releaseCountriesBuild(first.buildId);
+    await store.failCountriesBuild(first.buildId, 300_000);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toMatchObject({ state: 'building', build_id: newer.buildId });
+  });
+});
+
+describe('account deletion', () => {
+  it('removes the caller day counter with the account partition; the shared budget and other callers stay', async () => {
+    const { table, store } = setup();
+    expect(await store.reserve(ALICE, 1, LIMITS)).toBe('reserved');
+    expect(await store.reserve(BOB, 1, LIMITS)).toBe('reserved');
+    expect(table.get(`USER#${ALICE.value}`, 'CDB_LOOKUPS#2026-12-06')?.lookups).toBe(1);
+    const repository = new Repository({ client: table.client, tableName: 'cupmark-test-main', sleep: () => Promise.resolve() });
+    await repository.deleteUserPartition(ALICE);
+    expect(table.keys(`USER#${ALICE.value}`)).toEqual([]);
+    expect(table.get(`USER#${BOB.value}`, 'CDB_LOOKUPS#2026-12-06')?.lookups).toBe(1);
+    expect(table.get('CDB#LIMIT', 'HOUR#2026-12-06T10')?.calls).toBe(2);
   });
 });

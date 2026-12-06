@@ -22,19 +22,25 @@
 //   in the caller's partition so account deletion removes it). One transaction
 //   reserves a call against all three with conditional updates, so parallel
 //   calls cannot overshoot; nothing is counted when any of them refuses.
+// - The build of the countries list (`CDB#COUNTRIES` / `BUILD`): claimed with
+//   a condition that no live claim exists, so only one build runs at a time;
+//   released after a good build, kept as "failed" for a few minutes after a
+//   failed one, so neither parallel callers nor retries start more builds.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
 import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG } from '../coffeedb/schemas.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
-import { AccountDeletedError, InvalidValuesError, WriteConflictError } from './errors.ts';
+import { newUlid } from '../ids/ulid.ts';
+import { AccountDeletedError, CoffeeDbWriteIncompleteError, InvalidValuesError, WriteConflictError } from './errors.ts';
 import {
   coffeeDbCoffeeKeptKey,
   coffeeDbCoffeeKey,
   coffeeDbCoffeeRefKey,
+  coffeeDbCountriesBuildKey,
   coffeeDbCountriesKey,
   coffeeDbHourBudgetKey,
   coffeeDbLookupCounterKey,
@@ -58,12 +64,13 @@ export const COFFEEDB_REF_TTL_SECONDS = 24 * 60 * 60;
 export const COFFEEDB_BUDGET_TTL_SECONDS = 2 * 60 * 60;
 /** The caller's day counter lives this long from the start of its UTC day. */
 export const COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
-/** Items per BatchWriteItem, and how often unprocessed way-back items are sent again. */
+/** Items per BatchWriteItem; how often unprocessed way-back items are sent in all, and the wait before the first resend (doubled each time). */
 const BATCH_SIZE = 25;
-const BATCH_ATTEMPTS = 3;
+export const COFFEEDB_BATCH_ATTEMPTS = 3;
+const BATCH_BACKOFF_MS = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -104,6 +111,9 @@ export interface CoffeeDbLimits {
 }
 
 export type Reservation = 'reserved' | 'caller_cap' | 'budget' | 'paused';
+
+/** The claim of the one build of the countries list: this caller builds (with the id to release it by), or another build runs or one just failed. */
+export type CountriesBuildClaim = { readonly kind: 'claimed'; readonly buildId: string } | { readonly kind: 'busy' };
 
 /**
  * The kept record of a saved coffee (M7-T23; ADR 0067 point 3 and the
@@ -159,6 +169,8 @@ export interface CoffeeDbStoreOptions {
   readonly tableName: string;
   /** Clock, for tests. */
   readonly now?: () => Date;
+  /** The wait before an unprocessed way-back batch is sent again; for tests. */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 // ---- stored shapes: only the parsed fields ----
@@ -259,6 +271,10 @@ function checked(pattern: RegExp, value: string): string {
   return value;
 }
 
+function checkHold(ms: number): void {
+  if (!Number.isSafeInteger(ms) || ms < 1) throw new InvalidValuesError('invalid build hold');
+}
+
 function checkLimit(value: number, what: string): void {
   if (!Number.isSafeInteger(value) || value < 0) throw new InvalidValuesError(`invalid ${what}`);
 }
@@ -267,12 +283,14 @@ export class CoffeeDbStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
   readonly #now: () => Date;
+  readonly #sleep: (ms: number) => Promise<void>;
 
   public constructor(options: CoffeeDbStoreOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
     this.#client = options.client;
     this.#table = options.tableName;
     this.#now = options.now ?? (() => new Date());
+    this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   // ---- cache ----
@@ -283,6 +301,70 @@ export class CoffeeDbStore {
 
   public async writeCountries(countries: readonly CoffeeDbCountry[], fetchedAt: Date): Promise<void> {
     await this.#putCache(coffeeDbCountriesKey(), { kind: 'ok', value: countries }, fetchedAt);
+  }
+
+  // ---- the one build of the countries list ----
+
+  /**
+   * Claims the build for `holdMs`, on the condition that no claim and no
+   * failed build is in force (compared with the clock, as the TTL delete comes
+   * later). Busy when one is: the caller then makes no call.
+   */
+  public async claimCountriesBuild(holdMs: number): Promise<CountriesBuildClaim> {
+    checkHold(holdMs);
+    const nowMs = this.#now().getTime();
+    const buildId = newUlid(nowMs);
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: this.#buildItem(buildId, 'building', nowMs + holdMs),
+          ConditionExpression: 'attribute_not_exists(pk) OR until_ms <= :now',
+          ExpressionAttributeValues: { ':now': nowMs },
+        }),
+      );
+      return { kind: 'claimed', buildId };
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return { kind: 'busy' };
+      throw error;
+    }
+  }
+
+  /** Ends a good build: removes the claim, if it is still this build's. */
+  public async releaseCountriesBuild(buildId: string): Promise<void> {
+    try {
+      await this.#client.send(
+        new DeleteCommand({
+          TableName: this.#table,
+          Key: coffeeDbCountriesBuildKey(),
+          ConditionExpression: 'build_id = :id',
+          ExpressionAttributeValues: { ':id': buildId },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
+  }
+
+  /** Ends a failed build: remembered for `holdMs`, so no build starts in that time. A claim another build has taken meanwhile is left alone. */
+  public async failCountriesBuild(buildId: string, holdMs: number): Promise<void> {
+    checkHold(holdMs);
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: this.#buildItem(buildId, 'failed', this.#now().getTime() + holdMs),
+          ConditionExpression: 'attribute_not_exists(pk) OR build_id = :id',
+          ExpressionAttributeValues: { ':id': buildId },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
+  }
+
+  #buildItem(buildId: string, state: 'building' | 'failed', untilMs: number): Record<string, unknown> {
+    return { ...coffeeDbCountriesBuildKey(), type: ITEM.build, source: SOURCE, state, build_id: buildId, until_ms: untilMs, expires_at: Math.ceil(untilMs / 1000) + 60 };
   }
 
   public async readRoasterPage(countryCode: string, position: PagePosition): Promise<CachedLookup<CachedPage<CoffeeDbRoaster>> | undefined> {
@@ -375,9 +457,10 @@ export class CoffeeDbStore {
   /**
    * Writes the way back of every listed record, `expires_at` 24 h after
    * `listedAt`. Ids only. Unconditional puts: the same record gives the same
-   * item, so writing it twice, also in parallel, is safe. An item DynamoDB
-   * leaves unprocessed after BATCH_ATTEMPTS is left out: its id then answers
-   * "not found" and the app lists again (the contract's 404).
+   * item, so writing it twice, also in parallel, is safe. Items DynamoDB
+   * leaves unprocessed are sent again after a short wait (25 ms, then 50 ms);
+   * any still left after COFFEEDB_BATCH_ATTEMPTS throw
+   * CoffeeDbWriteIncompleteError, so the lookup caches nothing for the page.
    */
   public async writeRefs(refs: readonly CoffeeDbRef[], listedAt: Date): Promise<void> {
     const expiresAt = toEpochSeconds(listedAt) + COFFEEDB_REF_TTL_SECONDS;
@@ -403,7 +486,9 @@ export class CoffeeDbStore {
 
   async #writeBatch(items: readonly Record<string, unknown>[]): Promise<void> {
     let requests = items.map((Item) => ({ PutRequest: { Item } }));
-    for (let attempt = 1; attempt <= BATCH_ATTEMPTS && requests.length > 0; attempt += 1) {
+    for (let attempt = 1; requests.length > 0; attempt += 1) {
+      if (attempt > COFFEEDB_BATCH_ATTEMPTS) throw new CoffeeDbWriteIncompleteError('way-back items left unprocessed');
+      if (attempt > 1) await this.#sleep(BATCH_BACKOFF_MS * 2 ** (attempt - 2));
       const result = await this.#client.send(new BatchWriteCommand({ RequestItems: { [this.#table]: requests } }));
       const left = result.UnprocessedItems?.[this.#table] ?? [];
       requests = left.flatMap((request) => (request.PutRequest?.Item === undefined ? [] : [{ PutRequest: { Item: request.PutRequest.Item } }]));

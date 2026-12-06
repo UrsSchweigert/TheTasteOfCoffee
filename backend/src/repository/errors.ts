@@ -106,3 +106,8 @@ export class DeletionIncompleteError extends RepositoryError {
 export class AggregateWriteIncompleteError extends RepositoryError {
   public override readonly name = 'AggregateWriteIncompleteError';
 }
+
+/** The way-back items of a CoffeeDB listing were still unprocessed after the retries (API: 500; nothing was cached, the next request lists again). */
+export class CoffeeDbWriteIncompleteError extends RepositoryError {
+  public override readonly name = 'CoffeeDbWriteIncompleteError';
+}

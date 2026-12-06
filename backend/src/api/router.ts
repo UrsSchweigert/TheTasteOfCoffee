@@ -154,7 +154,8 @@ export interface ApiDependencies {
   /**
    * The CoffeeDB lookup and the kept records (M7-T22, M7-T23, M7-T13). Absent:
    * as lookups off (the pick flow answers not_available, an empty page or 404);
-   * a bean read of a bean from a catalogue coffee then answers 500.
+   * a bean read of a bean from a catalogue coffee then answers 200 with the
+   * bean as stored. With the kept records but no lookup: the kept name.
    */
   readonly coffeeDb?: CoffeeDbDependencies;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */

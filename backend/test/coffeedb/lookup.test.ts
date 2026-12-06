@@ -7,8 +7,17 @@ import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
 import type { Fetch } from '../../src/coffeedb/client.ts';
 import { catalogueCoffeeId, countryId, roasterId } from '../../src/coffeedb/ids.ts';
-import { COUNTRIES_BUILD_MS, DEFAULT_LIMITS, KEY_RETRY_MS, PROBE_GROUP_SIZE, coffeeDbLookupFromEnvironment, createCoffeeDbLookup } from '../../src/coffeedb/lookup.ts';
-import type { CoffeeDbLookup, LookupLogLine } from '../../src/coffeedb/lookup.ts';
+import {
+  COUNTRIES_BUILD_HOLD_MS,
+  COUNTRIES_BUILD_MS,
+  COUNTRIES_BUILD_RETRY_MS,
+  DEFAULT_LIMITS,
+  KEY_RETRY_MS,
+  PROBE_GROUP_SIZE,
+  coffeeDbLookupFromEnvironment,
+  createCoffeeDbLookup,
+} from '../../src/coffeedb/lookup.ts';
+import type { CoffeeDbLookup, LookupLogLine, LookupStore } from '../../src/coffeedb/lookup.ts';
 import { coffeeDbSwitch } from '../../src/coffeedb/switch.ts';
 import type { CoffeeDbLimits } from '../../src/repository/coffeedb-store.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
@@ -57,7 +66,7 @@ interface Setup {
   readonly calls: URL[];
   readonly logs: LookupLogLine[];
   readonly clock: { now: number };
-  readonly state: { switchOn: boolean; keyReads: number; switchReads: number; keyFails: boolean; respond: Respond };
+  readonly state: { switchOn: boolean; keyReads: number; switchReads: number; keyFails: boolean; respond: Respond; switchTakesMs: number };
   readonly store: CoffeeDbStore;
 }
 
@@ -65,6 +74,8 @@ interface SetupOptions {
   readonly limits?: CoffeeDbLimits;
   readonly timeoutMs?: number;
   readonly respond?: Respond;
+  /** The store the lookup sees; default the CoffeeDB store itself. */
+  readonly wrapStore?: (store: CoffeeDbStore) => LookupStore;
 }
 
 function setup(options: SetupOptions = {}): Setup {
@@ -72,7 +83,7 @@ function setup(options: SetupOptions = {}): Setup {
   const clock = { now: T0 };
   const calls: URL[] = [];
   const logs: LookupLogLine[] = [];
-  const state = { switchOn: true, keyReads: 0, switchReads: 0, keyFails: false, respond: options.respond ?? source };
+  const state = { switchOn: true, keyReads: 0, switchReads: 0, keyFails: false, respond: options.respond ?? source, switchTakesMs: 0 };
   const store = new CoffeeDbStore({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(clock.now) });
   const fetch: Fetch = async (input) => {
     const url = new URL(input);
@@ -80,9 +91,10 @@ function setup(options: SetupOptions = {}): Setup {
     return state.respond(url);
   };
   const lookup = createCoffeeDbLookup({
-    store,
+    store: options.wrapStore === undefined ? store : options.wrapStore(store),
     switchOn: () => {
       state.switchReads += 1;
+      clock.now += state.switchTakesMs;
       return Promise.resolve(state.switchOn);
     },
     apiKey: () => {
@@ -96,6 +108,29 @@ function setup(options: SetupOptions = {}): Setup {
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
   });
   return { lookup, table, calls, logs, clock, state, store };
+}
+
+/** The store's methods as the lookup sees them, with some replaced. */
+function delegate(store: CoffeeDbStore, overrides: Partial<LookupStore> = {}): LookupStore {
+  return {
+    readCountries: () => store.readCountries(),
+    writeCountries: (countries, at) => store.writeCountries(countries, at),
+    readRoasterPage: (code, position) => store.readRoasterPage(code, position),
+    writeRoasterPage: (code, position, result, at) => store.writeRoasterPage(code, position, result, at),
+    readRoaster: (id) => store.readRoaster(id),
+    writeRoaster: (id, result, at) => store.writeRoaster(id, result, at),
+    readRoasterCoffees: (id, position) => store.readRoasterCoffees(id, position),
+    writeRoasterCoffees: (id, position, result, at) => store.writeRoasterCoffees(id, position, result, at),
+    readCoffee: (id) => store.readCoffee(id),
+    writeCoffee: (id, result, at) => store.writeCoffee(id, result, at),
+    writeRefs: (refs, at) => store.writeRefs(refs, at),
+    reserve: (user, calls, limits) => store.reserve(user, calls, limits),
+    pauseUntil: (until) => store.pauseUntil(until),
+    claimCountriesBuild: (hold) => store.claimCountriesBuild(hold),
+    releaseCountriesBuild: (id) => store.releaseCountriesBuild(id),
+    failCountriesBuild: (id, hold) => store.failCountriesBuild(id, hold),
+    ...overrides,
+  };
 }
 
 /** Every lookup once, for the tests that hold for all of them. */
@@ -384,6 +419,28 @@ describe('the way back (M7-T75)', () => {
   });
 });
 
+describe('the way back is written before the page is cached', () => {
+  it.each<[string, (lookup: CoffeeDbLookup) => Promise<unknown>, string]>([
+    ['a roaster page', (l) => l.roastersOfCountry(ALICE, DE, FIRST), 'CDB#COUNTRY#de'],
+    ['a coffee page', (l) => l.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST), `CDB#ROASTER#${ROASTER_OUR_ID}`],
+    ['a coffee', (l) => l.coffee(ALICE, COFFEE_OUR_ID), `CDB#COFFEE#${COFFEE_OUR_ID}`],
+  ])('%s: a failed way-back write caches nothing, and the next request asks again', async (_name, run, pk) => {
+    let refsFail = false;
+    const { lookup, calls, store, table } = setup({
+      wrapStore: (inner) => delegate(inner, { writeRefs: (refs, at) => (refsFail ? Promise.reject(new Error('refs failed')) : inner.writeRefs(refs, at)) }),
+    });
+    await listed(store);
+    const metaBefore = table.keys(pk).filter((key) => !key.endsWith('| REF') && !key.endsWith('| KEPT'));
+    refsFail = true;
+    await expect(run(lookup)).rejects.toThrow('refs failed');
+    expect(table.keys(pk).filter((key) => !key.endsWith('| REF') && !key.endsWith('| KEPT'))).toEqual(metaBefore);
+    refsFail = false;
+    const before = calls.length;
+    await run(lookup);
+    expect(calls).toHaveLength(before + 1);
+  });
+});
+
 describe('only what was asked is fetched', () => {
   it('one page of roasters is one call with that position, and more pages are not fetched', async () => {
     const { lookup, calls } = setup();
@@ -550,9 +607,122 @@ describe('the countries that have roasters', () => {
     expect(table.get('CDB#COUNTRIES', 'LIST')).toBeUndefined();
   });
 
+  it('the build time counts from the start of the request: a slow start leaves no time for probes', async () => {
+    const { lookup, calls, state, table } = setup();
+    state.switchTakesMs = COUNTRIES_BUILD_MS;
+    expect(await lookup.roasterCountries(ALICE)).toStrictEqual({ kind: 'not_reachable' });
+    expect(calls.map((url) => url.pathname.replace('/api/v1', ''))).toEqual(['/countries']);
+    expect(table.get('CDB#COUNTRIES', 'LIST')).toBeUndefined();
+  });
+
   it('a failed countries call is not_reachable', async () => {
     const { lookup } = setup({ respond: () => json({}, 404) });
     expect(await lookup.roasterCountries(ALICE)).toStrictEqual({ kind: 'not_reachable' });
+  });
+});
+
+describe('only one countries build at a time, and none right after a failed one', () => {
+  const countries = (count: number): Response =>
+    page(Array.from({ length: count }, (_, n) => countryRecord({ iso_code: `${'abcdefghijklmnopqrstuvwxyz'.charAt(Math.floor(n / 26))}${'abcdefghijklmnopqrstuvwxyz'.charAt(n % 26)}`, name: `Land ${String(n)}` })));
+  const probesFail: Respond = (url) => (url.pathname.endsWith('/countries') ? countries(8) : json({}, 503));
+  const USERS = Array.from({ length: 8 }, (_, n) => verifiedUserId(`3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f6071${String(n)}`));
+
+  it('parallel callers on a cold cache: one builds, the others are not_reachable with no call, and the claim is released', async () => {
+    const { lookup, calls, table } = setup();
+    const results = await Promise.all(USERS.map((user) => lookup.roasterCountries(user)));
+    expect(results.filter((result) => result.kind === 'ok')).toHaveLength(1);
+    expect(results.filter((result) => result.kind === 'not_reachable')).toHaveLength(USERS.length - 1);
+    expect(calls).toHaveLength(4);
+    expect(table.get('CDB#LIMIT', 'HOUR#2026-12-06T10')?.calls).toBe(4);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toBeUndefined();
+    // Afterwards everybody reads the cache.
+    expect((await Promise.all(USERS.map((user) => lookup.roasterCountries(user)))).every((result) => result.kind === 'ok')).toBe(true);
+    expect(calls).toHaveLength(4);
+  });
+
+  it('parallel callers with about 200 countries spend one build, within a quarter of the hour budget', async () => {
+    const { lookup, table } = setup({
+      respond: (url) => (url.pathname.endsWith('/countries') ? countries(199) : page([{ id: '00000000-0000-4000-8000-0000000000a1' }])),
+    });
+    await Promise.all(USERS.map((user) => lookup.roasterCountries(user)));
+    const spent = Number(table.get('CDB#LIMIT', 'HOUR#2026-12-06T10')?.calls);
+    expect(spent).toBe(200);
+    expect(spent).toBeLessThanOrEqual(DEFAULT_LIMITS.hourlyBudget / 4);
+  });
+
+  it('a failed build is remembered: retries in the window make no call; after it, one new build', async () => {
+    const { lookup, calls, clock, state, table } = setup({ respond: probesFail });
+    expect(await lookup.roasterCountries(ALICE)).toStrictEqual({ kind: 'not_reachable' });
+    const spent = calls.length;
+    expect(spent).toBe(9);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toMatchObject({ state: 'failed', until_ms: T0 + COUNTRIES_BUILD_RETRY_MS });
+    for (let retry = 0; retry < 10; retry += 1) {
+      expect(await lookup.roasterCountries(retry % 2 === 0 ? ALICE : BOB)).toStrictEqual({ kind: 'not_reachable' });
+      clock.now += (COUNTRIES_BUILD_RETRY_MS - 1) / 10;
+    }
+    expect(calls).toHaveLength(spent);
+    clock.now = T0 + COUNTRIES_BUILD_RETRY_MS;
+    state.respond = source;
+    expect((await lookup.roasterCountries(BOB)).kind).toBe('ok');
+    expect(calls).toHaveLength(spent + 4);
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toBeUndefined();
+  });
+
+  it('retries against a failing source spend at most one build per window', async () => {
+    const { lookup, calls, clock } = setup({ respond: probesFail });
+    // An hour of retries every 10 s: 12 windows of 5 minutes, one build of 9 calls each.
+    for (let at = 0; at < HOUR; at += 10_000) {
+      clock.now = T0 + at;
+      await lookup.roasterCountries(ALICE);
+    }
+    expect(calls.length).toBeLessThanOrEqual(9 * Math.ceil(HOUR / COUNTRIES_BUILD_RETRY_MS));
+  });
+
+  it('a running build (or one whose function died) holds others off until its claim expires', async () => {
+    const { lookup, calls, clock, table } = setup();
+    table.put({ pk: 'CDB#COUNTRIES', sk: 'BUILD', type: 'CDB_BUILD', source: 'coffeedb', state: 'building', build_id: 'X', until_ms: T0 + COUNTRIES_BUILD_HOLD_MS, expires_at: T0 / 1000 + 120 });
+    expect(await lookup.roasterCountries(ALICE)).toStrictEqual({ kind: 'not_reachable' });
+    expect(calls).toEqual([]);
+    clock.now = T0 + COUNTRIES_BUILD_HOLD_MS;
+    expect((await lookup.roasterCountries(ALICE)).kind).toBe('ok');
+  });
+
+  it('the caller cap releases the claim, so another caller can build at once', async () => {
+    const { lookup, calls, table } = setup();
+    const day = '2026-12-06';
+    table.put({ pk: `USER#${ALICE.value}`, sk: `CDB_LOOKUPS#${day}`, type: 'CDB_LOOKUPS', lookups: DEFAULT_LIMITS.userDailyCap, expires_at: T0 / 1000 + 7200 });
+    expect(await lookup.roasterCountries(ALICE)).toStrictEqual({ kind: 'caller_cap' });
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toBeUndefined();
+    expect((await lookup.roasterCountries(BOB)).kind).toBe('ok');
+    expect(calls).toHaveLength(4);
+  });
+
+  it('a table failure during the build releases the claim and is thrown', async () => {
+    const { lookup, table } = setup();
+    table.beforeTransaction = () => {
+      throw new Error('table down');
+    };
+    await expect(lookup.roasterCountries(ALICE)).rejects.toThrow('table down');
+    expect(table.get('CDB#COUNTRIES', 'BUILD')).toBeUndefined();
+  });
+
+  it('a build that ended between the cache read and the claim is not repeated', async () => {
+    let built = false;
+    const { lookup, calls } = setup({
+      wrapStore: (store) =>
+        delegate(store, {
+          readCountries: () => (built ? store.readCountries() : Promise.resolve(undefined)),
+          claimCountriesBuild: async (hold) => {
+            // Another function cached the list just now.
+            await store.writeCountries([{ code: 'de', name: 'Exampleland' }], new Date(T0));
+            built = true;
+            return store.claimCountriesBuild(hold);
+          },
+        }),
+    });
+    const result = await lookup.roasterCountries(ALICE);
+    expect(result.kind === 'ok' ? result.value.map((country) => country.countryCode) : []).toEqual(['de']);
+    expect(calls).toEqual([]);
   });
 });
 
