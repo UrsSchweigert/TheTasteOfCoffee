@@ -68,6 +68,9 @@ final class AccountStore {
     var packageVision = PackageVision.live
     /// Made at the first use (`bagLookLibrary`).
     var lookLibrary: BagLookLibrary?
+    /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
+    /// of a bean and the pick lists. It ends with this store.
+    let catalogueSession = CatalogueSession()
 
     init(
         container: ModelContainer,
@@ -86,7 +89,7 @@ final class AccountStore {
     // MARK: - Containers
 
     /// The schema of the current version.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV9.self) }
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV10.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through

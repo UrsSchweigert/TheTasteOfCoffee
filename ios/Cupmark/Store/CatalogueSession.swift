@@ -1,0 +1,143 @@
+import Foundation
+
+/// CoffeeDB text held for the session only (M7-T26, ADR 0067 points 2 and 3).
+///
+/// What CoffeeDB lets the app keep of a saved coffee (its id, its name and the credit link) is
+/// kept with the cached bean in the store (`StoredBean.catalogueCoffee`). Everything else that
+/// comes from CoffeeDB through our API is held here, in memory, and never written to disk:
+/// - the roaster of a bean (`Bean.roaster`), joined by the server at read time;
+/// - the pick lists of the pick flow (M7-T27): the countries, a country's roaster pages, a
+///   roaster's coffee pages, and the coffee read before the confirm screen.
+///
+/// One per `AccountStore`, so it ends with the store: at sign-out, at a change of account and
+/// when the app ends. An answer is used for at most `maximumAge` (CoffeeDB's terms allow caching
+/// for 24 hours), then it reads as absent and the screen asks again. Untrusted text: shown as plain
+/// text only, never logged. Use it from the store's actor (the main actor in the app), like the
+/// store.
+final class CatalogueSession {
+    /// How long a held answer is used: the 24 hours CoffeeDB's terms allow for caching.
+    static let maximumAge: TimeInterval = 24 * 60 * 60
+
+    private struct Held<Value> {
+        let value: Value
+        let heldAt: Date
+    }
+
+    /// One page of a list: the list's owner (a country id or a roaster id) and the page's cursor,
+    /// nil for the first page.
+    private struct PageKey: Hashable {
+        let owner: String
+        let cursor: String?
+    }
+
+    private let now: () -> Date
+    /// By bean id: the roaster of the server's last answer for the bean, nil when that answer had
+    /// none (no catalogue coffee, the lookup switched off or not reachable).
+    private var roasters: [String: Held<API.Roaster?>] = [:]
+    private var countries: Held<API.RoasterCountryList>?
+    private var roasterPages: [PageKey: Held<API.RoasterPage>] = [:]
+    private var coffeePages: [PageKey: Held<API.CatalogueCoffeePage>] = [:]
+    private var coffees: [String: Held<API.CatalogueCoffeeDetail>] = [:]
+
+    init(now: @escaping () -> Date = { Date() }) {
+        self.now = now
+    }
+
+    // MARK: - The roaster of a bean
+
+    /// Takes the session-only part of a bean the server answered: its roaster, or that it has
+    /// none right now. Every answer replaces the one before, so a roaster that is gone (the switch
+    /// turned off) is gone here too.
+    func take(_ bean: API.Bean) {
+        roasters[bean.beanId] = Held(value: bean.roaster, heldAt: now())
+    }
+
+    /// The roaster of the bean with this server id, as the server last answered it in this
+    /// session; nil without an answer, with an answer that had none, or once it is too old.
+    func roaster(ofBean beanID: String) -> API.Roaster? {
+        guard let held = fresh(roasters[beanID]) else {
+            return nil
+        }
+        return held.value
+    }
+
+    /// Whether the server answered for this bean in this session, recently enough
+    /// (`maximumAge`). The pull asks for a bean from a catalogue coffee once per session
+    /// (`Puller`), not on every pull.
+    func hasAnswer(forBean beanID: String) -> Bool {
+        fresh(roasters[beanID]) != nil
+    }
+
+    // MARK: - The pick lists (M7-T27)
+
+    /// `GET /roaster_countries`, as last answered.
+    var roasterCountries: API.RoasterCountryList? {
+        fresh(countries)?.value
+    }
+
+    func hold(_ list: API.RoasterCountryList) {
+        countries = Held(value: list, heldAt: now())
+    }
+
+    /// One page of `GET /roasters?country_id=`, as last answered; `cursor` nil for the first page.
+    func roasterPage(country countryID: String, cursor: String?) -> API.RoasterPage? {
+        fresh(roasterPages[PageKey(owner: countryID, cursor: cursor)])?.value
+    }
+
+    func hold(_ page: API.RoasterPage, country countryID: String, cursor: String?) {
+        roasterPages[PageKey(owner: countryID, cursor: cursor)] = Held(value: page, heldAt: now())
+    }
+
+    /// One page of `GET /roasters/{roaster_id}/coffees`, as last answered.
+    func coffeePage(roaster roasterID: String, cursor: String?) -> API.CatalogueCoffeePage? {
+        fresh(coffeePages[PageKey(owner: roasterID, cursor: cursor)])?.value
+    }
+
+    func hold(_ page: API.CatalogueCoffeePage, roaster roasterID: String, cursor: String?) {
+        coffeePages[PageKey(owner: roasterID, cursor: cursor)] = Held(value: page, heldAt: now())
+    }
+
+    /// `GET /catalogue_coffees/{catalogue_coffee_id}`, as last answered.
+    func coffee(_ catalogueCoffeeID: String) -> API.CatalogueCoffeeDetail? {
+        fresh(coffees[catalogueCoffeeID])?.value
+    }
+
+    func hold(_ coffee: API.CatalogueCoffeeDetail) {
+        coffees[coffee.catalogueCoffeeId] = Held(value: coffee, heldAt: now())
+    }
+
+    /// Drops the pick lists, for example when the lookup turned unavailable mid-flow. The roasters
+    /// of beans stay.
+    func dropPickLists() {
+        countries = nil
+        roasterPages = [:]
+        coffeePages = [:]
+        coffees = [:]
+    }
+
+    /// Drops everything held.
+    func removeAll() {
+        roasters = [:]
+        dropPickLists()
+    }
+
+    // MARK: - Age
+
+    private func fresh<Value>(_ held: Held<Value>?) -> Held<Value>? {
+        guard let held else {
+            return nil
+        }
+        let age = now().timeIntervalSince(held.heldAt)
+        return age < CatalogueSession.maximumAge ? held : nil
+    }
+}
+
+extension API.Bean {
+    /// The bean without what is held for the session only (`roaster`), as the store keeps it. The
+    /// pull compares a cached bean with this, so a roaster in the answer does not count as a change.
+    var storedPart: API.Bean {
+        var copy = self
+        copy.roaster = nil
+        return copy
+    }
+}

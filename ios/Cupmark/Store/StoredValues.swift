@@ -176,11 +176,21 @@ extension StoredBean {
         apply(bean)
     }
 
-    /// A bean picked from lists (or confirmed from Open Food Facts) on the device.
-    convenience init(_ create: API.BeanCreate) {
+    /// A bean picked from lists (or confirmed from Open Food Facts) on the device. A body with
+    /// `catalogue_coffee_id` (the pick flow, M7-T26) keeps that id; `catalogueCoffee` gives the
+    /// coffee's name and credit link, as the pick flow read them, for the screens until the server
+    /// answers. A catalogue coffee other than the body's is ignored.
+    convenience init(_ create: API.BeanCreate, catalogueCoffee: API.BeanCatalogueCoffee? = nil) {
         self.init(vocabularyVersion: create.vocabularyVersion, barcode: create.barcode)
         openFoodFactsConfirmed = create.openFoodFactsConfirmed ?? false
         pickedAttributeIDs = BeanAttributeIDs(create.attributes)
+        if let coffeeID = create.catalogueCoffeeId {
+            if let catalogueCoffee, catalogueCoffee.catalogueCoffeeId == coffeeID {
+                self.catalogueCoffee = catalogueCoffee
+            } else {
+                catalogueCoffeeID = coffeeID
+            }
+        }
     }
 
     /// Takes every value of the server's bean, including its id.
@@ -196,6 +206,31 @@ extension StoredBean {
         openFoodFactsImageID = bean.openFoodFacts?.imageId
         pickedAttributeIDs = BeanAttributeIDs(bean.pickedAttributes)
         operatorAttributeIDs = BeanAttributeIDs(bean.operatorAttributes)
+        // `roaster` is not stored: it is held for the session only (`CatalogueSession`, M7-T26).
+        catalogueCoffee = bean.catalogueCoffee
+    }
+
+    /// The catalogue coffee the bean was created from (`catalogue_coffee`, version 10, M7-T26,
+    /// ADR 0067 point 3), nil for every other bean. A bean made on the device from a picked coffee
+    /// that has only the id (no name or link was given) reads as nil here; `catalogueCoffeeID`
+    /// still says what its create sends. Setting nil clears all three columns.
+    var catalogueCoffee: API.BeanCatalogueCoffee? {
+        get {
+            guard let catalogueCoffeeID, let catalogueCoffeeName, let catalogueCoffeeURL else {
+                return nil
+            }
+            return API.BeanCatalogueCoffee(catalogueCoffeeId: catalogueCoffeeID, name: catalogueCoffeeName, coffeedbUrl: catalogueCoffeeURL)
+        }
+        set {
+            catalogueCoffeeID = newValue?.catalogueCoffeeId
+            catalogueCoffeeName = newValue?.name
+            catalogueCoffeeURL = newValue?.coffeedbUrl
+        }
+    }
+
+    /// Whether the bean was (or is to be) created from a catalogue coffee of the pick flow.
+    var isFromCatalogueCoffee: Bool {
+        catalogueCoffeeID != nil
     }
 
     var pickedAttributeIDs: BeanAttributeIDs {
@@ -257,18 +292,26 @@ extension StoredBean {
                 ? API.OpenFoodFactsProduct(name: openFoodFactsName, brand: openFoodFactsBrand, imageId: openFoodFactsImageID)
                 : nil,
             pickedAttributes: try pickedAttributeIDs.apiAttributes(),
-            operatorAttributes: try operatorAttributeIDs.apiAttributes()
+            operatorAttributes: try operatorAttributeIDs.apiAttributes(),
+            catalogueCoffee: catalogueCoffee
         )
     }
 
     /// The `POST /beans` body for a bean made on the device. No Open Food Facts text is in it
-    /// (ADR 0005).
+    /// (ADR 0005), and no CoffeeDB text: a bean from a picked coffee sends only the coffee's id
+    /// (`catalogue_coffee_id`, M7-T26), and never with a barcode or an Open Food Facts
+    /// confirmation, which the contract does not allow with it (such a bean is never made with
+    /// either; should one be, they are left out rather than refused by the server).
     func apiCreate() throws -> API.BeanCreate {
-        API.BeanCreate(
+        let attributes = try pickedAttributeIDs.apiAttributes()
+        if let catalogueCoffeeID {
+            return API.BeanCreate(vocabularyVersion: vocabularyVersion, attributes: attributes, catalogueCoffeeId: catalogueCoffeeID)
+        }
+        return API.BeanCreate(
             vocabularyVersion: vocabularyVersion,
             barcode: barcode,
             openFoodFactsConfirmed: openFoodFactsConfirmed ? true : nil,
-            attributes: try pickedAttributeIDs.apiAttributes()
+            attributes: attributes
         )
     }
 }

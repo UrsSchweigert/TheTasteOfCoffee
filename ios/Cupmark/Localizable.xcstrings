@@ -9541,6 +9541,42 @@
         }
       }
     },
+    "sync_issues.catalogue_coffee_not_found.message" : {
+      "comment" : "Sync issue: a coffee picked by its roaster could not be looked up when it was to be added on the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee ließ sich nicht nachschlagen, deshalb ist er nur auf diesem iPhone. Versuche es später noch einmal oder verwirf ihn."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee could not be looked up, so it is on this iPhone only. Try again later, or discard it."
+          }
+        }
+      }
+    },
+    "sync_issues.catalogue_coffee_not_found.title" : {
+      "comment" : "Sync issue: a coffee picked by its roaster could not be looked up when it was to be added on the server.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee nicht gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee not found"
+          }
+        }
+      }
+    },
     "sync_issues.delete_restored.message" : {
       "comment" : "Sync issue: a bag was not removed because brews on the server reference it.",
       "extractionState" : "manual",

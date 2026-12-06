@@ -609,6 +609,73 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertEqual(try reopened.outboxOperations().count, 1)
     }
 
+    /// A store written by version 9 opens with version 10 (M7-T26, ADR 0067) through the
+    /// lightweight stage: every item and the outbox stay, no bean has a catalogue coffee, and one
+    /// given then is still there after the store opens again.
+    func testAVersion9StoreOpensWithVersion10AndNoBeanHasACatalogueCoffee() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let beanID = UUID()
+        let pendingBeanID = UUID()
+        let entryID = UUID()
+        let brewID = UUID()
+        let methodID = try StoreFixtures.first(Vocabulary.Method.self).rawValue
+        let processID = try StoreFixtures.first(Vocabulary.Process.self).rawValue
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV9.self), account: account) { context in
+            let bean = CupmarkSchemaV7.StoredBean(localID: beanID, serverID: StoreFixtures.beanID, barcode: "4006381333931")
+            bean.syncStateRaw = SyncState.synced.rawValue
+            bean.openFoodFactsName = "Bohne"
+            context.insert(bean)
+            // A bean described on the device whose create is still queued.
+            let pending = CupmarkSchemaV7.StoredBean(localID: pendingBeanID)
+            pending.pickedProcessID = processID
+            context.insert(pending)
+            let entry = CupmarkSchemaV7.StoredShelfEntry(localID: entryID, serverID: StoreFixtures.shelfEntryID, purchaseDate: try StoreFixtures.day("2026-11-20"))
+            entry.syncStateRaw = SyncState.synced.rawValue
+            context.insert(entry)
+            entry.bean = bean
+            let brew = CupmarkSchemaV7.StoredBrew(localID: brewID, brewedAtMilliseconds: 5_000, methodID: methodID)
+            context.insert(brew)
+            brew.shelfEntry = entry
+            context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "bean", actionRaw: "create", localID: pendingBeanID))
+            context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 2, resourceRaw: "brew", actionRaw: "create", localID: brewID))
+        }
+
+        let coffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: FakeSyncBackend.id(801),
+            name: "Made-up Washed Lot",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-000000000801"
+        )
+        do {
+            let store = try AccountStore.open(for: account, in: folder)
+
+            let bean = try XCTUnwrap(store.bean(localID: beanID))
+            XCTAssertEqual(bean.serverID, StoreFixtures.beanID)
+            XCTAssertEqual(bean.openFoodFactsName, "Bohne")
+            XCTAssertNil(bean.catalogueCoffee)
+            XCTAssertNil(bean.catalogueCoffeeID)
+            XCTAssertFalse(bean.isFromCatalogueCoffee)
+            XCTAssertEqual(bean.shelfEntries.map(\.localID), [entryID])
+            let pending = try XCTUnwrap(store.bean(localID: pendingBeanID))
+            XCTAssertNil(pending.catalogueCoffeeID)
+            XCTAssertEqual(try pending.apiCreate().attributes.process?.rawValue, processID)
+            XCTAssertNil(try pending.apiCreate().catalogueCoffeeId, "an old pending bean is created as before")
+            XCTAssertEqual(try store.brew(localID: brewID)?.shelfEntry?.localID, entryID)
+            XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1, 2])
+            XCTAssertTrue(try store.catalogueBeansAwaitingCreate().isEmpty)
+
+            try store.write {
+                bean.catalogueCoffee = coffee
+                try store.save()
+            }
+        }
+
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try reopened.bean(localID: beanID)?.catalogueCoffee, coffee)
+        XCTAssertEqual(try reopened.bean(catalogueCoffeeID: coffee.catalogueCoffeeId)?.localID, beanID)
+        XCTAssertEqual(try reopened.outboxOperations().count, 2)
+    }
+
     func testAVersion2StoreOpensAgainWithItsQueuedPhotos() throws {
         let folder = directory
         let account = AccountID(subject: AuthFixtures.subject)

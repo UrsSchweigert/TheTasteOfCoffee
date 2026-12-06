@@ -99,6 +99,10 @@ enum OutboxParkReason: String, CaseIterable, Sendable {
     case unexpectedResponse = "unexpected_response"
     /// The stored operation names an unknown resource or action.
     case unknownOperation = "unknown_operation"
+    /// The create of a bean from a catalogue coffee was answered 404 (M7-T26): the lookup is
+    /// switched off or not set up, or the server no longer knows the coffee. The bean stays on this
+    /// device only until the user tries again or discards it.
+    case catalogueCoffeeNotFound = "catalogue_coffee_not_found"
 }
 
 /// What the user is told about an item after a sync. Stored on the item as `syncIssueRaw`.
@@ -146,7 +150,9 @@ extension AccountStore {
     ///   sequences are: a shelf entry made earlier and later moved to a bean scanned offline must
     ///   not go before that bean. That operation is returned instead.
     /// - A bean whose look-up waits (for its next attempt, or for the user's answer) is skipped
-    ///   with everything that needs it; everything else keeps its order.
+    ///   with everything that needs it; everything else keeps its order. So is a bean from a
+    ///   catalogue coffee whose create waits for its next attempt (M7-T26): CoffeeDB being down or
+    ///   over a limit holds up that bean only (ADR 0067 point 6).
     /// - A delete never waits: an item the server never had is removed locally by the engine.
     /// - `skipping` lists sequences the caller already deferred in this pass (the engine's
     ///   drain), treated as waiting, so a deferred operation is never picked twice in a row.
@@ -156,7 +162,7 @@ extension AccountStore {
             sortBy: [SortDescriptor(\OutboxOperation.sequence)]
         )
         let candidates = try context.fetch(descriptor)
-        let queue = OutboxDependencies(operations: candidates, now: now)
+        let queue = OutboxDependencies(operations: candidates, now: now, catalogueBeans: try catalogueBeansAwaitingCreate())
         for operation in candidates {
             if let next = try resolve(operation, in: queue, depth: 0), !skipping.contains(next.sequence) {
                 return next
@@ -209,14 +215,17 @@ extension AccountStore {
     }
 
     /// The local ids of the beans whose look-up waits at `now`: for the user's answer, or until
-    /// its `nextAttemptAt` (M2-T25).
-    static func waitingBeanIDs(in operations: [OutboxOperation], at now: Date) -> Set<UUID> {
+    /// its `nextAttemptAt` (M2-T25). Also the beans in `catalogueBeans` (from a catalogue coffee,
+    /// with no server id yet) whose create waits until its `nextAttemptAt` (M7-T26).
+    static func waitingBeanIDs(in operations: [OutboxOperation], at now: Date, catalogueBeans: Set<UUID> = []) -> Set<UUID> {
         var waiting = Set<UUID>()
         for operation in operations where !operation.parked && operation.resource == .bean {
             switch operation.action {
             case .awaitConfirmation?, .awaitDescription?:
                 waiting.insert(operation.localID)
             case .lookUp? where operation.nextAttemptAt > now:
+                waiting.insert(operation.localID)
+            case .create? where operation.nextAttemptAt > now && catalogueBeans.contains(operation.localID):
                 waiting.insert(operation.localID)
             default:
                 break
@@ -225,17 +234,37 @@ extension AccountStore {
         return waiting
     }
 
-    /// The earliest moment after `now` at which a waiting bean look-up may be tried again, nil
-    /// when none waits for a moment. The engine rests no longer than that.
+    /// The local ids of the beans from a catalogue coffee that the server does not have yet
+    /// (M7-T26): a create of theirs that waits for its next attempt does not hold the queue.
+    func catalogueBeansAwaitingCreate() throws -> Set<UUID> {
+        let descriptor = FetchDescriptor<StoredBean>(
+            predicate: #Predicate<StoredBean> { bean in bean.catalogueCoffeeID != nil && bean.serverID == nil }
+        )
+        return Set(try context.fetch(descriptor).map(\.localID))
+    }
+
+    /// The earliest moment after `now` at which a waiting bean look-up, or a waiting create of a
+    /// bean from a catalogue coffee (M7-T26), may be tried again, nil when none waits for a moment.
+    /// The engine rests no longer than that.
     func nextLookUpAttempt(after now: Date) throws -> Date? {
         let lookUpRaw = OutboxAction.lookUp.rawValue
+        let createRaw = OutboxAction.create.rawValue
         let beanRaw = OutboxResource.bean.rawValue
         let descriptor = FetchDescriptor<OutboxOperation>(
             predicate: #Predicate<OutboxOperation> { operation in
-                operation.parked == false && operation.actionRaw == lookUpRaw && operation.resourceRaw == beanRaw
+                operation.parked == false && operation.resourceRaw == beanRaw
             }
         )
-        return try context.fetch(descriptor).map(\.nextAttemptAt).filter { date in date > now }.min()
+        let catalogueBeans = try catalogueBeansAwaitingCreate()
+        var dates: [Date] = []
+        for operation in try context.fetch(descriptor) where operation.nextAttemptAt > now {
+            let isLookUp = operation.actionRaw == lookUpRaw
+            let isCatalogueCreate = operation.actionRaw == createRaw && catalogueBeans.contains(operation.localID)
+            if isLookUp || isCatalogueCreate {
+                dates.append(operation.nextAttemptAt)
+            }
+        }
+        return dates.min()
     }
 
     /// The operation with this sequence number, if it is still queued.
@@ -378,7 +407,7 @@ struct OutboxDependencies {
     let entryCreates: [UUID: OutboxOperation]
     let waitingBeans: Set<UUID>
 
-    init(operations: [OutboxOperation], now: Date) {
+    init(operations: [OutboxOperation], now: Date, catalogueBeans: Set<UUID> = []) {
         var beans: [UUID: OutboxOperation] = [:]
         var entries: [UUID: OutboxOperation] = [:]
         for operation in operations where !operation.parked && operation.action?.createsItem == true {
@@ -397,6 +426,6 @@ struct OutboxDependencies {
         }
         beanCreates = beans
         entryCreates = entries
-        waitingBeans = AccountStore.waitingBeanIDs(in: operations, at: now)
+        waitingBeans = AccountStore.waitingBeanIDs(in: operations, at: now, catalogueBeans: catalogueBeans)
     }
 }

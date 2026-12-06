@@ -537,6 +537,23 @@ final class SyncEngine {
 
     /// `POST /beans`. A 409 for a barcode the catalogue already has adopts that bean: the
     /// usual answer to a retried create whose first answer was lost.
+    ///
+    /// A bean from a catalogue coffee (`catalogue_coffee_id`, M7-T26, ADR 0067) follows the same
+    /// rules with the coffee in place of the barcode, and two of its own:
+    /// - 409: the coffee already has a bean (another person picked it, or this create's first
+    ///   answer was lost). `GET /catalogue_coffees/{id}` names it, and `GET /beans/{bean_id}` gives
+    ///   it, adopted like a barcode's (`adoptBean`). Without a `bean_id` (that bean was rejected)
+    ///   the create is parked as `rejected`.
+    /// - 404 (the lookup is switched off or not set up, or the server no longer knows the coffee):
+    ///   parked as `catalogueCoffeeNotFound`, on the sync issues screen, where it can be tried
+    ///   again or discarded. What names the bean is parked in turn when it comes (`missing_reference`);
+    ///   nothing else waits for it.
+    /// - A retryable failure (CoffeeDB down or over its limits is 503 or 429; also no network or
+    ///   another 5xx), of the create or of the reads after a 409, backs off with the usual delay
+    ///   (ADR 0025) but does not hold the queue: only the operations that need this bean wait
+    ///   (`AccountStore.nextOutboxOperation(at:)`), as for a waiting look-up (ADR 0067 point 6).
+    ///   A retried create after an answer that never came is safe: the server answers 409 and the
+    ///   bean is adopted.
     private func createBean(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let bean = try store.bean(localID: localID) else {
             return try drop(sequence)
@@ -554,9 +571,14 @@ final class SyncEngine {
             return try park(sequence, .notSendable, resource: .bean, localID: localID)
         }
         let barcode = bean.barcode.flatMap { code in LookupBarcode(code) }
+        let catalogueCoffeeID = body.catalogueCoffeeId
 
         try markSending(sequence)
-        switch await call({ try await self.client.createBean(body) }) {
+        let answer = await call({ try await self.client.createBean(body) })
+        if let catalogueCoffeeID {
+            return try await createdCatalogueBean(answer, catalogueCoffeeID, sequence, localID)
+        }
+        switch answer {
         case .value(let server):
             return try adoptBean(server, sequence, localID)
         case .cancelled:
@@ -580,9 +602,80 @@ final class SyncEngine {
         }
     }
 
+    /// The answer to `POST /beans` for a bean from a catalogue coffee (M7-T26; see `createBean`).
+    private func createdCatalogueBean(
+        _ answer: Answer<API.Bean>,
+        _ catalogueCoffeeID: API.Id,
+        _ sequence: Int,
+        _ localID: UUID
+    ) async throws -> Outcome {
+        switch answer {
+        case .value(let server):
+            return try adoptBean(server, sequence, localID)
+        case .cancelled:
+            return .cancelled
+        case .failed(.conflict):
+            // The server wrote nothing; the coffee's bean is read instead.
+            if let operation = try store.outboxOperation(sequence: sequence) {
+                operation.sentWithoutAnswer = false
+                try store.save()
+            }
+            return try await adoptCatalogueCoffeeBean(catalogueCoffeeID, sequence, localID)
+        case .failed(.notFound):
+            return try park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
+        case .failed(let error):
+            return try catalogueFailure(error, sequence, localID)
+        }
+    }
+
+    /// After a 409 for a catalogue coffee: `GET /catalogue_coffees/{id}` names the coffee's bean,
+    /// `GET /beans/{bean_id}` reads it, and it is adopted as a barcode's bean is.
+    private func adoptCatalogueCoffeeBean(_ catalogueCoffeeID: API.Id, _ sequence: Int, _ localID: UUID) async throws -> Outcome {
+        guard let coffeeID = ResourceID(catalogueCoffeeID) else {
+            return try park(sequence, .notSendable, resource: .bean, localID: localID)
+        }
+        let beanID: ResourceID
+        switch await call({ try await self.client.getCatalogueCoffee(coffeeID) }) {
+        case .value(let coffee):
+            guard let id = coffee.beanId.flatMap({ value in ResourceID(value) }) else {
+                // The coffee's bean was rejected: no bean to use, and none can be made.
+                return try park(sequence, .rejected, resource: .bean, localID: localID)
+            }
+            beanID = id
+        case .cancelled:
+            return .cancelled
+        case .failed(.notFound):
+            return try park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
+        case .failed(let error):
+            return try catalogueFailure(error, sequence, localID, answersTheWrite: false)
+        }
+        switch await call({ try await self.client.getBean(beanID) }) {
+        case .value(let server):
+            return try adoptBean(server, sequence, localID)
+        case .cancelled:
+            return .cancelled
+        case .failed(.notFound):
+            return try park(sequence, .rejected, resource: .bean, localID: localID)
+        case .failed(let error):
+            return try catalogueFailure(error, sequence, localID, answersTheWrite: false)
+        }
+    }
+
+    /// A failure on the way to a bean from a catalogue coffee: as `failure`, but a retry waits
+    /// for its next attempt without holding the queue (`createBean`).
+    private func catalogueFailure(_ error: APIError, _ sequence: Int, _ localID: UUID, answersTheWrite: Bool = true) throws -> Outcome {
+        let outcome = try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: answersTheWrite)
+        guard case .retry = outcome else {
+            return outcome
+        }
+        return try deferLookUp(sequence, by: backoffDelay(sequence))
+    }
+
     /// Takes the server's bean. If another local bean already stands for it, the shelf
     /// entries move to that one and this copy goes, so one server bean has one local bean.
+    /// Its roaster is held for the session only (M7-T26).
     private func adoptBean(_ server: API.Bean, _ sequence: Int, _ localID: UUID) throws -> Outcome {
+        store.catalogueSession.take(server)
         guard let bean = try store.bean(localID: localID) else {
             return try drop(sequence)
         }
@@ -740,7 +833,8 @@ final class SyncEngine {
         return backoff.delay(afterAttempt: max(1, attempts), jitter: jitter())
     }
 
-    /// The look-up waits `seconds` without holding the queue.
+    /// The look-up (or the create of a bean from a catalogue coffee, M7-T26) waits `seconds`
+    /// without holding the queue.
     private func deferLookUp(_ sequence: Int, by seconds: TimeInterval) throws -> Outcome {
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.nextAttemptAt = now().addingTimeInterval(seconds)
@@ -844,6 +938,7 @@ final class SyncEngine {
             }
             switch await call({ try await self.client.getBean(beanID) }) {
             case .value(let fetched):
+                store.catalogueSession.take(fetched)
                 if let cached = try store.bean(serverID: fetched.beanId) {
                     bean = cached
                 } else {
@@ -962,6 +1057,7 @@ final class SyncEngine {
             }
             switch await call({ try await self.client.getBean(beanID) }) {
             case .value(let fetched):
+                store.catalogueSession.take(fetched)
                 bean = try store.bean(serverID: fetched.beanId)
                 if bean == nil {
                     let copy = StoredBean(fetched)
