@@ -3408,8 +3408,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T13, M4-T25, M2-T47
 - implements: docs/04-specification.md F4 (Top recipes); ADR 0034 point 8; ADR 0047
 - acceptance:
-  - The bean page's recipe section shows the community ranges (T13) for the parameters the server returned, labelled "Community, from N raters".
-  - Reference ranges per method come from the bundled `typical_ranges` of `contracts/reference/recipes.v1.json` and are shown labelled "reference" (published recipes, never community data, never counted as raters), for paid users on the method breakdown and the recipe section; a method without ranges (cold brew has none, ADR 0034) shows nothing.
+  - The bean page's recipe section shows the community ranges (T13) for the parameters the server returned, labelled "Community, top quarter", with the footer "at least 5 raters" (the contract serves no rater count, ADR 0047 addendum; changed from "Community, from N raters", accepted by the lead 2026-12-06).
+  - Reference ranges per method come from the bundled `typical_ranges` of `contracts/reference/recipes.v1.json` and are shown labelled "reference" (published recipes, never community data, never counted as raters), for paid users in the recipe section directly under the method breakdown (its methods are the breakdown's; accepted by the lead 2026-12-06); a method without ranges (cold brew has none, ADR 0034) shows nothing.
   - When both exist for the same method and bean, both are shown with their own labels and never merged; a unit test over the display model.
   - Free users do not see reference ranges here (they keep the M2-T47 starting points); the paywall entry is shown.
   - Mac: the `ios` job.
@@ -4926,3 +4926,25 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The test passes 20 runs in a row on the Mac (`-test-iterations 20`). No other test is weakened.
   - Mac: the `ios` job and the UI run.
 - note (2026-12-06, ios-engineer, branch `task/m7-t16-catalogue-on-screens`): cause, in the app (a real gesture problem, not the test's start point). From iOS 18 a SwiftUI drag inside a scroll view keeps the scroll view from scrolling once it has begun, even when it is a `simultaneousGesture` (the finding of M2-T140 for the bean rows). The shelf scene's page swipe was such a drag with a 15-point minimum: when the first move of a vertical swipe already passes 15 points, the drag begins and the list does not scroll. A probe on iPhone 18 Pro (iOS 27.2), vertical drags of 220 points from a bag: at 300 and the default speed 16 of 16 scrolled; at 1,500 points a second, `.fast` and 5,000, 0 of 24 scrolled (every quick flick from the shelf was lost, on a phone too). The test's default-speed swipe sits near that edge, so it failed only under load (full runs); unchanged it passed 20 of 20 alone. Fix: `Home/ShelfPageSwipe.swift`, on iOS 18 a UIKit pan (`UIGestureRecognizerRepresentable`, the pattern of `BeanRatingControl`) that begins only when the finger moves clearly sideways (the shelf's own `HomeShelfSwipe.horizontalDominance`), feeding the same handlers (follow, release, spring back on cancel); iOS 17 keeps the SwiftUI drag. The pan starts its translation at zero when it begins, so the first move decides the direction. After the fix the probe scrolled 40 of 40 at every speed. The test is stronger, not weaker: the vertical swipe from a bag and from the scan tile is now made at the default speed and as a quick flick (`.fast`). Results: `testAVerticalSwipeThatStartsOnTheSceneStillScrollsTheList` 20 of 20 with `-test-iterations 20`; `testASwipeTurnsOnePageAndNeverOpensABagItsMenuOrTheScanner` (page turns, short drags spring back, flick, pull past the last page, arrows, a tap after swipes) passed 5 of 5 (`-test-iterations 5`) and the class once more alongside. Follow-up for the lead: the bag screen's title swipe (`Shelf/BagPaging.swift`, M2-T144) uses the same SwiftUI drag and likely loses quick vertical flicks too (not changed here). Owner, on the phone: on the title screen, flick up quickly from a bag on the shelf (the list scrolls); swipe sideways (the page turns, the row follows the finger); a tap still opens the menu.
+
+### M2-T171 iOS: the bag screen title swipe keeps quick vertical flicks
+- status: todo
+- owner: ios-engineer
+- depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
+- implements: review of M2-T170 (2026-12-06); stands alone
+- acceptance:
+  - The title area's swipe of the bag screen (`BagPaging.swift`, M2-T144) uses the same SwiftUI drag the shelf scene used before M2-T170, so from iOS 18 a quick vertical flick that starts there can begin the drag and the screen does not scroll. Apply the same fix: from iOS 18 a UIKit pan that begins only by the horizontal-dominance rule (`HomeShelfSwipe.panBegins`) and marks the drag horizontal at its start (`ShelfDragClock.begin`); iOS 17 keeps the simultaneous drag.
+  - A UI test flicks quickly (1,500 points a second and faster) and slowly from the title area: the screen scrolls, and a sideways swipe still moves to the neighbouring bag. Passes 20 runs in a row (`-test-iterations 20`). No other test is weakened.
+  - The script guard pins the design, as the M2-T78 guard does for the shelf.
+  - Mac: the `ios` job and the UI run.
+
+### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
+- status: todo
+- owner: ios-engineer
+- depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
+- implements: review of M7-T16 and M7-T27 (2026-12-06); store and sync, stands alone (not batched with other tasks)
+- acceptance:
+  - The pull no longer reads each catalogue coffee's bean once per session; the read when a saved coffee is shown replaces it (one way to refresh, fewer requests that can reach CoffeeDB).
+  - Sync stays idempotent and survives app termination; the existing outbox and pull tests pass, and a test shows a pull makes no catalogue read.
+  - The privacy wording (site/index.html, site/de/index.html, `sources.coffeedb.data` en and de) may then drop or narrow the "when the app refreshes a coffee you saved" sentence; if changed, a line in docs/design/privacy-lawyer-checklist.md for issue #37.
+  - Mac: the `ios` job.
