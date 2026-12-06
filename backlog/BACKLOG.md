@@ -4063,7 +4063,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - `info.version` gets the next minor; backend and Swift types regenerate; `contracts/README.md` follows; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T73 Backend: the CoffeeDB lookup calls
-- status: todo
+- status: in-progress (2026-12-06: built on branch task/m7-t73-coffeedb-lookup with T75 and T74: the six calls of the addendum only, the import calls removed; backend tests, lint and DynamoDB Local pass; awaiting review)
 - owner: backend-engineer
 - depends: M7-T5, M7-T71
 - implements: ADR 0067 points 1 and 2
@@ -4074,7 +4074,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Made-up fixtures only. Tests with a fake fetch: each call, 404, 429, 403, timeout, oversized and malformed bodies; the key never in a log or error.
 
 ### M7-T74 Backend: the switch, the 24-hour cache and the request limits
-- status: todo
+- status: in-progress (2026-12-06: built with T73 and T75: `backend/src/coffeedb/lookup.ts` (the only client caller), `switch.ts`, `repository/coffeedb-store.ts`; switch, 24 h cache, way back, hour budget, caller cap and pause; docs/05 Data model updated; awaiting review)
 - owner: backend-engineer
 - depends: M7-T73
 - implements: ADR 0067 points 2, 4 and 6; ADR 0053 point 4; ADR 0013
@@ -4088,7 +4088,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - A structural test fails if a CoffeeDB item key does not start with `CDB#`. The nightly rebuild still skips them (test). docs/05 Data model updated.
 
 ### M7-T75 Backend: our ids for CoffeeDB records
-- status: todo
+- status: in-progress (2026-12-06: built with T73 and T74: `backend/src/coffeedb/ids.ts` (derived ids, country way back, coffeedb_url) and the `REF` items of the store; awaiting review)
 - owner: backend-engineer
 - depends: M7-T71
 - implements: ADR 0053 point 2; ADR 0067 points 2 and 3

@@ -1,6 +1,6 @@
-// The typed failures of the CoffeeDB client (M7-T5, ADR 0053 points 1 and 4).
-// The import logs a class name only (M7-T7), so every message is fixed text:
-// no key, no URL, nothing from a response and no `cause`.
+// The typed failures of the CoffeeDB client (M7-T5, M7-T73; ADR 0053 point 4,
+// ADR 0067). The lookup logs a fixed outcome word only, and every message is
+// fixed text: no key, no URL, nothing from a response and no `cause`.
 
 /** Why the key could not be used. */
 export type CoffeeDbConfigurationReason = 'parameter_name' | 'unreadable' | 'not_secure_string' | 'malformed_key';
@@ -32,14 +32,12 @@ export type CoffeeDbFailureReason =
   | 'redirect'
   | 'unauthorized'
   | 'forbidden'
-  /** The plan does not allow a cursor walk. */
-  | 'bulk_export_not_allowed'
   | 'status'
   | 'content_type'
   | 'too_large'
   | 'malformed';
 
-/** Any other call that gave no usable page. */
+/** Any other call that gave no usable answer. */
 export class CoffeeDbRequestError extends Error {
   public override readonly name = 'CoffeeDbRequestError';
   public readonly reason: CoffeeDbFailureReason;

@@ -1,0 +1,130 @@
+// Structural tests of the CoffeeDB lookup (M7-T73, M7-T74; ADR 0053 point 2,
+// ADR 0067), checked on the source text and on the key builders, so a new
+// caller of the client or a CoffeeDB key outside `CDB#` fails before it ships.
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { catalogueCoffeeId, roasterId } from '../../src/coffeedb/ids.ts';
+import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
+import * as keys from '../../src/repository/keys.ts';
+import type { Key } from '../../src/repository/keys.ts';
+import { verifiedUserId } from '../events.ts';
+import { AggregateRepository, InvalidKeyError } from '../../src/repository/index.ts';
+import { seedCrowd } from '../repository/aggregate-fixtures.ts';
+import { FakeTable } from '../repository/fake-table.ts';
+import { COFFEE_ID, ROASTER_SLUG } from './fixtures.ts';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.ts'))
+    .map((name) => join(dir, name))
+    .sort();
+}
+
+const rel = (file: string): string => relative(SRC, file).split(sep).join('/');
+const read = (file: string): string => readFileSync(file, 'utf8');
+/** The text without comments, so documentation may name the prefix. */
+const code = (file: string): string =>
+  read(file)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
+const COFFEE = catalogueCoffeeId(COFFEE_ID);
+const ROASTER = roasterId(ROASTER_SLUG);
+
+/** Every CoffeeDB key builder of keys.ts with valid arguments. A new builder fails the completeness test until it is listed here. */
+const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
+  coffeeDbCountriesKey: () => keys.coffeeDbCountriesKey(),
+  coffeeDbRoasterPageKey: () => keys.coffeeDbRoasterPageKey('de', 0, 50),
+  coffeeDbRoasterKey: () => keys.coffeeDbRoasterKey(ROASTER),
+  coffeeDbRoasterRefKey: () => keys.coffeeDbRoasterRefKey(ROASTER),
+  coffeeDbRoasterCoffeesKey: () => keys.coffeeDbRoasterCoffeesKey(ROASTER, 200, 200),
+  coffeeDbCoffeeKey: () => keys.coffeeDbCoffeeKey(COFFEE),
+  coffeeDbCoffeeRefKey: () => keys.coffeeDbCoffeeRefKey(COFFEE),
+  coffeeDbCoffeeKeptKey: () => keys.coffeeDbCoffeeKeptKey(COFFEE),
+  coffeeDbHourBudgetKey: () => keys.coffeeDbHourBudgetKey(new Date('2026-12-06T10:20:30Z')),
+  coffeeDbPauseKey: () => keys.coffeeDbPauseKey(),
+};
+/** The one CoffeeDB-named builder outside `CDB#`: the caller's day counter, in the caller's own partition (a count, nothing from CoffeeDB). */
+const USER_PARTITION_BUILDERS = new Set(['coffeeDbLookupCounterKey']);
+
+describe('CoffeeDB keys', () => {
+  it('every CoffeeDB key builder is listed here', () => {
+    const named = Object.keys(keys).filter((name) => /^coffeeDb\w*Key$/.test(name));
+    expect(named.sort()).toEqual([...Object.keys(COFFEEDB_BUILDERS), ...USER_PARTITION_BUILDERS].sort());
+  });
+
+  it.each(Object.entries(COFFEEDB_BUILDERS))('%s starts with CDB#', (_name, build) => {
+    expect(build().pk.startsWith('CDB#')).toBe(true);
+    expect(keys.PREFIX.coffeeDb).toBe('CDB#');
+  });
+
+  it('the caller day counter is in the caller partition', () => {
+    expect(keys.coffeeDbLookupCounterKey(ALICE, '2026-12-06')).toStrictEqual({ pk: `USER#${ALICE.value}`, sk: 'CDB_LOOKUPS#2026-12-06' });
+  });
+
+  it.each<[string, () => Key]>([
+    ['an upper-case country', () => keys.coffeeDbRoasterPageKey('DE', 0, 50)],
+    ['a page past the source limit', () => keys.coffeeDbRoasterPageKey('de', 990, 20)],
+    ['a roaster id that is no Id', () => keys.coffeeDbRoasterKey(ROASTER_SLUG)],
+    ['a coffee id that is the source UUID', () => keys.coffeeDbCoffeeKey(COFFEE_ID)],
+  ])('refuses %s', (_name, build) => {
+    expect(build).toThrow(InvalidKeyError);
+  });
+
+  it('every item the store writes has a key from these builders (no other prefix)', () => {
+    // The store builds its keys only through keys.ts: checked on the text.
+    const store = code(join(SRC, 'repository', 'coffeedb-store.ts'));
+    expect(store).not.toMatch(/['`]CDB#/);
+    expect(store).not.toMatch(/pk:\s*['`]/);
+    expect(CoffeeDbStore).toBeDefined();
+  });
+});
+
+describe('who may touch CoffeeDB', () => {
+  const all = sourceFiles(SRC);
+
+  it('only lookup.ts calls the client', () => {
+    const importers = all.filter((file) => rel(file) !== 'coffeedb/client.ts' && /from '\.{1,2}\/(?:coffeedb\/)?client\.ts'/.test(code(file)) && rel(file).startsWith('coffeedb/'));
+    const outside = all.filter((file) => !rel(file).startsWith('coffeedb/') && /from '[^']*coffeedb\/client\.ts'/.test(code(file)));
+    expect(importers.map(rel)).toEqual(['coffeedb/lookup.ts']);
+    expect(outside.map(rel)).toEqual([]);
+    // createCoffeeDbClient is named nowhere else.
+    expect(all.filter((file) => code(file).includes('createCoffeeDbClient')).map(rel).sort()).toEqual(['coffeedb/client.ts', 'coffeedb/lookup.ts']);
+  });
+
+  it('only keys.ts spells the CDB# prefix, and only the store and keys.ts use the CoffeeDB key builders', () => {
+    expect(all.filter((file) => code(file).includes('CDB#')).map(rel)).toEqual(['repository/keys.ts']);
+    const users = all.filter((file) => /\bcoffeeDb\w*Key\b/.test(code(file))).map(rel);
+    expect(users.sort()).toEqual(['repository/coffeedb-store.ts', 'repository/keys.ts']);
+  });
+
+  it('only the store writes CoffeeDB items, and only lookup.ts uses the store', () => {
+    expect(all.filter((file) => /CoffeeDbStore\b/.test(code(file))).map(rel).sort()).toEqual(['coffeedb/lookup.ts', 'repository/coffeedb-store.ts']);
+  });
+});
+
+describe('the nightly rebuild', () => {
+  it('skips every CoffeeDB item by prefix', async () => {
+    const plain = new FakeTable();
+    seedCrowd(plain, 6, { brewsEach: 2 });
+    const withCoffeeDb = new FakeTable();
+    seedCrowd(withCoffeeDb, 6, { brewsEach: 2 });
+    for (const build of Object.values(COFFEEDB_BUILDERS)) {
+      withCoffeeDb.put({ ...build(), type: 'CDB_CACHE', source: 'coffeedb', result: 'ok', value: { anything: 'made up' }, expires_at: 1 });
+    }
+    withCoffeeDb.put({ ...keys.coffeeDbLookupCounterKey(ALICE, '2026-12-06'), type: 'CDB_LOOKUPS', lookups: 3, expires_at: 1 });
+    const repo = (table: FakeTable): AggregateRepository => new AggregateRepository({ client: table.client, tableName: 't', sleep: () => Promise.resolve() });
+    const [before, after] = await Promise.all([repo(plain).scanForRebuild(), repo(withCoffeeDb).scanForRebuild()]);
+    expect(after.itemsScanned).toBe(before.itemsScanned + Object.keys(COFFEEDB_BUILDERS).length + 1);
+    expect(after.brews).toStrictEqual(before.brews);
+    expect(after.shelfEntries).toStrictEqual(before.shelfEntries);
+    expect(after.beans).toStrictEqual(before.beans);
+    expect(after.consentByUser).toStrictEqual(before.consentByUser);
+    expect(after.existing.aggregateCount + after.existing.rankingCount).toBe(0);
+  });
+});

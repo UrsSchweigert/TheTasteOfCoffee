@@ -1,0 +1,462 @@
+// The table side of the CoffeeDB lookup (M7-T74, M7-T75; ADR 0067 and its
+// addendum of 2026-12-06, ADR 0053 point 2). Only the lookup service
+// (src/coffeedb/lookup.ts) uses it.
+//
+// Items (docs/05, Data model):
+// - Cache items, under `CDB#`, with `source: coffeedb`, the fetch time and
+//   `expires_at`: at most 24 h after the fetch for an answer, at most 1 h for
+//   a source 404. They hold only the parsed fields (src/coffeedb/schemas.ts).
+//   A read compares `expires_at` with the clock, because the TTL delete comes
+//   later: an expired item is never served. Overwritten by the next fetch.
+// - The way back (`REF`) from our id to the source's slug or UUID: ids only,
+//   with `expires_at` 24 h after the record was last listed. Writing the same
+//   record twice, also in parallel, writes the same ids.
+// - The kept record (`KEPT`, written by M7-T23 when a bean is made from a
+//   coffee) is read here for its ids only: `coffee_id` and `roaster_slug`.
+// - The limits: the shared budget of source calls per UTC clock hour
+//   (`CDB#LIMIT` / `HOUR#...`), the pause after a 429 (`CDB#LIMIT` / `PAUSE`)
+//   and the caller's lookups per UTC day (`USER#<sub>` / `CDB_LOOKUPS#<day>`,
+//   in the caller's partition so account deletion removes it). One transaction
+//   reserves a call against all three with conditional updates, so parallel
+//   calls cannot overshoot; nothing is counted when any of them refuses.
+import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
+import { BatchWriteCommand, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
+import { z } from 'zod';
+import { UserId } from '../auth/user-id.ts';
+import { COFFEEDB_UUID, COUNTRY_CODE, ROASTER_SLUG } from '../coffeedb/schemas.ts';
+import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
+import { AccountDeletedError, InvalidValuesError, WriteConflictError } from './errors.ts';
+import {
+  coffeeDbCoffeeKeptKey,
+  coffeeDbCoffeeKey,
+  coffeeDbCoffeeRefKey,
+  coffeeDbCountriesKey,
+  coffeeDbHourBudgetKey,
+  coffeeDbLookupCounterKey,
+  coffeeDbPauseKey,
+  coffeeDbRoasterCoffeesKey,
+  coffeeDbRoasterKey,
+  coffeeDbRoasterPageKey,
+  coffeeDbRoasterRefKey,
+  tombstoneKey,
+  utcOf,
+} from './keys.ts';
+import type { Key } from './keys.ts';
+
+/** An answer is cached for at most this long (CoffeeDB's terms; ADR 0067 point 2). */
+export const COFFEEDB_CACHE_TTL_SECONDS = 24 * 60 * 60;
+/** A source 404 is cached for at most this long. */
+export const COFFEEDB_NOT_FOUND_TTL_SECONDS = 60 * 60;
+/** The way back from our id is kept this long after the record was last listed. */
+export const COFFEEDB_REF_TTL_SECONDS = 24 * 60 * 60;
+/** The hour's budget item lives this long from the start of its hour. */
+export const COFFEEDB_BUDGET_TTL_SECONDS = 2 * 60 * 60;
+/** The caller's day counter lives this long from the start of its UTC day. */
+export const COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
+/** Items per BatchWriteItem, and how often unprocessed way-back items are sent again. */
+const BATCH_SIZE = 25;
+const BATCH_ATTEMPTS = 3;
+
+const SOURCE = 'coffeedb';
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
+
+export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
+
+export interface CachedPage<T> {
+  readonly items: readonly T[];
+  readonly hasMore: boolean;
+}
+
+export interface PagePosition {
+  readonly offset: number;
+  readonly limit: number;
+}
+
+/** What the table knows about a coffee: the cache, and the way back to the source. */
+export interface StoredCoffee {
+  readonly cache: CachedLookup<CoffeeDbCoffee> | undefined;
+  /** From a live `REF` or the `KEPT` record; undefined when the id is unknown or expired. */
+  readonly source: { readonly coffeeId: string; readonly roasterSlug: string | undefined } | undefined;
+}
+
+/** What the table knows about a roaster, or one page of its coffees. */
+export interface StoredRoaster<T> {
+  readonly cache: CachedLookup<T> | undefined;
+  /** From a live `REF`; undefined when the id is unknown or expired. */
+  readonly slug: string | undefined;
+}
+
+/** A way back to write, keyed by our id. */
+export type CoffeeDbRef =
+  | { readonly kind: 'roaster'; readonly roasterId: string; readonly slug: string }
+  | { readonly kind: 'coffee'; readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string | undefined };
+
+export interface CoffeeDbLimits {
+  /** Source calls per UTC clock hour for the stage. */
+  readonly hourlyBudget: number;
+  /** Lookups per caller and UTC day. */
+  readonly userDailyCap: number;
+}
+
+export type Reservation = 'reserved' | 'caller_cap' | 'budget' | 'paused';
+
+export interface CoffeeDbStoreOptions {
+  readonly client: DynamoDBDocumentClient;
+  readonly tableName: string;
+  /** Clock, for tests. */
+  readonly now?: () => Date;
+}
+
+// ---- stored shapes: only the parsed fields ----
+
+const optionalText = z.string().min(1).optional();
+const countryValue = z.array(z.object({ code: z.string().regex(COUNTRY_CODE), name: z.string().min(1) }).strict());
+// Absent fields are left out of the stored map; the transforms give them back as `undefined`.
+const roasterValue = z
+  .object({
+    slug: z.string().regex(ROASTER_SLUG),
+    name: z.string().min(1),
+    city: optionalText,
+    countryCode: z.string().regex(COUNTRY_CODE).optional(),
+    website: optionalText,
+  })
+  .strict()
+  .transform((r): CoffeeDbRoaster => ({ slug: r.slug, name: r.name, city: r.city, countryCode: r.countryCode, website: r.website }));
+const coffeeValue = z
+  .object({
+    id: z.string().regex(COFFEEDB_UUID),
+    roasterSlug: z.string().regex(ROASTER_SLUG).optional(),
+    name: z.string().min(1),
+    available: z.boolean(),
+    archived: z.boolean(),
+    countryCode: z.string().regex(COUNTRY_CODE).optional(),
+    varietyId: optionalText,
+    processId: optionalText,
+    roastLevel: optionalText,
+  })
+  .strict()
+  .transform(
+    (c): CoffeeDbCoffee => ({
+      id: c.id,
+      roasterSlug: c.roasterSlug,
+      name: c.name,
+      available: c.available,
+      archived: c.archived,
+      countryCode: c.countryCode,
+      varietyId: c.varietyId,
+      processId: c.processId,
+      roastLevel: c.roastLevel,
+    }),
+  );
+const roasterPageValue = z.object({ items: z.array(roasterValue), hasMore: z.boolean() }).strict();
+const coffeePageValue = z.object({ items: z.array(coffeeValue), hasMore: z.boolean() }).strict();
+
+const epochSeconds = z.number().int().nonnegative();
+const cacheItem = z.object({
+  type: z.literal(ITEM.cache),
+  source: z.literal(SOURCE),
+  expires_at: epochSeconds,
+  result: z.enum(['ok', 'not_found']),
+  value: z.unknown().optional(),
+});
+const roasterRefItem = z.object({ type: z.literal(ITEM.ref), expires_at: epochSeconds, slug: z.string().regex(ROASTER_SLUG) });
+const coffeeRefItem = z.object({
+  type: z.literal(ITEM.ref),
+  expires_at: epochSeconds,
+  coffee_id: z.string().regex(COFFEEDB_UUID),
+  roaster_slug: z.string().regex(ROASTER_SLUG).optional(),
+});
+/** The ids of a kept record (M7-T23); its other attributes are that task's. No `expires_at`: kept for good. */
+const keptItem = z.object({ coffee_id: z.string().regex(COFFEEDB_UUID), roaster_slug: z.string().regex(ROASTER_SLUG).optional() });
+
+/** The record as stored: JSON has no `undefined`, so absent fields are left out. */
+function plain(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value)) as unknown;
+}
+
+function toEpochSeconds(date: Date): number {
+  return Math.floor(date.getTime() / 1000);
+}
+
+/** The cancelled items of a transaction by index; undefined if it was not a cancellation. */
+function cancelledAt(error: unknown): Set<number> | undefined {
+  if (!(error instanceof TransactionCanceledException)) return undefined;
+  const reasons = error.CancellationReasons ?? [];
+  const failed = new Set(reasons.flatMap((reason, index) => (reason.Code === 'ConditionalCheckFailed' ? [index] : [])));
+  if (failed.size === 0 && reasons.some((reason) => reason.Code === 'TransactionConflict')) {
+    throw new WriteConflictError('a concurrent transaction wrote the same item', { cause: error });
+  }
+  return failed;
+}
+
+/** A source identifier of the right form; the value is never echoed. */
+function checked(pattern: RegExp, value: string): string {
+  if (!pattern.test(value)) throw new InvalidValuesError('invalid CoffeeDB source id');
+  return value;
+}
+
+function checkLimit(value: number, what: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) throw new InvalidValuesError(`invalid ${what}`);
+}
+
+export class CoffeeDbStore {
+  readonly #client: DynamoDBDocumentClient;
+  readonly #table: string;
+  readonly #now: () => Date;
+
+  public constructor(options: CoffeeDbStoreOptions) {
+    if (options.tableName === '') throw new InvalidValuesError('a table name is required');
+    this.#client = options.client;
+    this.#table = options.tableName;
+    this.#now = options.now ?? (() => new Date());
+  }
+
+  // ---- cache ----
+
+  public async readCountries(): Promise<CachedLookup<readonly CoffeeDbCountry[]> | undefined> {
+    return this.#cacheOf(await this.#get(coffeeDbCountriesKey()), countryValue);
+  }
+
+  public async writeCountries(countries: readonly CoffeeDbCountry[], fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbCountriesKey(), { kind: 'ok', value: countries }, fetchedAt);
+  }
+
+  public async readRoasterPage(countryCode: string, position: PagePosition): Promise<CachedLookup<CachedPage<CoffeeDbRoaster>> | undefined> {
+    return this.#cacheOf(await this.#get(coffeeDbRoasterPageKey(countryCode, position.offset, position.limit)), roasterPageValue);
+  }
+
+  public async writeRoasterPage(countryCode: string, position: PagePosition, result: CachedLookup<CachedPage<CoffeeDbRoaster>>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbRoasterPageKey(countryCode, position.offset, position.limit), result, fetchedAt);
+  }
+
+  /** The cached roaster and the way back to its slug, in two reads made together. */
+  public async readRoaster(roasterId: string): Promise<StoredRoaster<CoffeeDbRoaster>> {
+    const [cache, ref] = await Promise.all([this.#get(coffeeDbRoasterKey(roasterId)), this.#get(coffeeDbRoasterRefKey(roasterId))]);
+    return { cache: this.#cacheOf(cache, roasterValue), slug: this.#roasterSlugOf(ref) };
+  }
+
+  public async writeRoaster(roasterId: string, result: CachedLookup<CoffeeDbRoaster>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbRoasterKey(roasterId), result, fetchedAt);
+  }
+
+  /** One cached page of the roaster's coffees and the way back to its slug, in two reads made together. */
+  public async readRoasterCoffees(roasterId: string, position: PagePosition): Promise<StoredRoaster<CachedPage<CoffeeDbCoffee>>> {
+    const [cache, ref] = await Promise.all([
+      this.#get(coffeeDbRoasterCoffeesKey(roasterId, position.offset, position.limit)),
+      this.#get(coffeeDbRoasterRefKey(roasterId)),
+    ]);
+    return { cache: this.#cacheOf(cache, coffeePageValue), slug: this.#roasterSlugOf(ref) };
+  }
+
+  public async writeRoasterCoffees(roasterId: string, position: PagePosition, result: CachedLookup<CachedPage<CoffeeDbCoffee>>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbRoasterCoffeesKey(roasterId, position.offset, position.limit), result, fetchedAt);
+  }
+
+  /** The cached coffee and the way back to the source (a live `REF`, else the `KEPT` record), in three reads made together. */
+  public async readCoffee(catalogueCoffeeId: string): Promise<StoredCoffee> {
+    const [cache, ref, kept] = await Promise.all([
+      this.#get(coffeeDbCoffeeKey(catalogueCoffeeId)),
+      this.#get(coffeeDbCoffeeRefKey(catalogueCoffeeId)),
+      this.#get(coffeeDbCoffeeKeptKey(catalogueCoffeeId)),
+    ]);
+    const live = coffeeRefItem.safeParse(ref);
+    if (live.success && this.#fresh(live.data.expires_at)) {
+      return { cache: this.#cacheOf(cache, coffeeValue), source: { coffeeId: live.data.coffee_id, roasterSlug: live.data.roaster_slug } };
+    }
+    const keptRecord = keptItem.safeParse(kept);
+    return {
+      cache: this.#cacheOf(cache, coffeeValue),
+      source: keptRecord.success ? { coffeeId: keptRecord.data.coffee_id, roasterSlug: keptRecord.data.roaster_slug } : undefined,
+    };
+  }
+
+  public async writeCoffee(catalogueCoffeeId: string, result: CachedLookup<CoffeeDbCoffee>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbCoffeeKey(catalogueCoffeeId), result, fetchedAt);
+  }
+
+  // ---- the way back ----
+
+  /**
+   * Writes the way back of every listed record, `expires_at` 24 h after
+   * `listedAt`. Ids only. Unconditional puts: the same record gives the same
+   * item, so writing it twice, also in parallel, is safe. An item DynamoDB
+   * leaves unprocessed after BATCH_ATTEMPTS is left out: its id then answers
+   * "not found" and the app lists again (the contract's 404).
+   */
+  public async writeRefs(refs: readonly CoffeeDbRef[], listedAt: Date): Promise<void> {
+    const expiresAt = toEpochSeconds(listedAt) + COFFEEDB_REF_TTL_SECONDS;
+    const base = { type: ITEM.ref, source: SOURCE, listed_at: utcOf(listedAt, 'listing time'), expires_at: expiresAt };
+    const unique = new Map<string, Record<string, unknown>>();
+    for (const ref of refs) {
+      const item =
+        ref.kind === 'roaster'
+          ? { ...coffeeDbRoasterRefKey(ref.roasterId), ...base, slug: checked(ROASTER_SLUG, ref.slug) }
+          : {
+              ...coffeeDbCoffeeRefKey(ref.catalogueCoffeeId),
+              ...base,
+              coffee_id: checked(COFFEEDB_UUID, ref.coffeeId),
+              ...(ref.roasterSlug === undefined ? {} : { roaster_slug: checked(ROASTER_SLUG, ref.roasterSlug) }),
+            };
+      unique.set(`${item.pk}\u0000${item.sk}`, item);
+    }
+    const items = [...unique.values()];
+    const batches: Record<string, unknown>[][] = [];
+    for (let start = 0; start < items.length; start += BATCH_SIZE) batches.push(items.slice(start, start + BATCH_SIZE));
+    await Promise.all(batches.map((batch) => this.#writeBatch(batch)));
+  }
+
+  async #writeBatch(items: readonly Record<string, unknown>[]): Promise<void> {
+    let requests = items.map((Item) => ({ PutRequest: { Item } }));
+    for (let attempt = 1; attempt <= BATCH_ATTEMPTS && requests.length > 0; attempt += 1) {
+      const result = await this.#client.send(new BatchWriteCommand({ RequestItems: { [this.#table]: requests } }));
+      const left = result.UnprocessedItems?.[this.#table] ?? [];
+      requests = left.flatMap((request) => (request.PutRequest?.Item === undefined ? [] : [{ PutRequest: { Item: request.PutRequest.Item } }]));
+    }
+  }
+
+  // ---- limits ----
+
+  /**
+   * Reserves `calls` source calls, in one transaction: the shared budget of
+   * the current UTC hour (`ADD calls n` if it stays within the budget), the
+   * pause (none in force), and, when a caller is given, the caller's lookups
+   * of the UTC day (`ADD lookups 1` below the cap) and the account tombstone.
+   * Nothing is counted unless all hold. A deleted account throws
+   * AccountDeletedError. The order of the answers when several refuse:
+   * the caller's cap, then the pause, then the budget.
+   */
+  public async reserve(user: UserId | undefined, calls: number, limits: CoffeeDbLimits): Promise<Reservation> {
+    checkLimit(limits.hourlyBudget, 'hourly budget');
+    checkLimit(limits.userDailyCap, 'daily cap');
+    if (!Number.isSafeInteger(calls) || calls < 1) throw new InvalidValuesError('invalid number of calls');
+    if (user !== undefined && !UserId.is(user)) throw new InvalidValuesError('a UserId is required');
+    if (user !== undefined && limits.userDailyCap === 0) return 'caller_cap';
+    if (calls > limits.hourlyBudget) return 'budget';
+    const now = this.#now();
+    const nowSeconds = toEpochSeconds(now);
+    const hourStart = new Date(`${utcOf(now).slice(0, 13)}:00:00.000Z`);
+    const day = utcOf(now).slice(0, 10);
+    type Items = NonNullable<TransactWriteCommandInput['TransactItems']>;
+    const items: Items = [
+      {
+        Update: {
+          TableName: this.#table,
+          Key: coffeeDbHourBudgetKey(now),
+          UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #calls :n',
+          ConditionExpression: 'attribute_not_exists(#calls) OR #calls <= :room',
+          ExpressionAttributeNames: { '#type': 'type', '#calls': 'calls' },
+          ExpressionAttributeValues: {
+            ':type': ITEM.budget,
+            ':expires': toEpochSeconds(hourStart) + COFFEEDB_BUDGET_TTL_SECONDS,
+            ':n': calls,
+            ':room': limits.hourlyBudget - calls,
+          },
+        },
+      },
+      {
+        ConditionCheck: {
+          TableName: this.#table,
+          Key: coffeeDbPauseKey(),
+          ConditionExpression: 'attribute_not_exists(pk) OR until_ms <= :now',
+          ExpressionAttributeValues: { ':now': now.getTime() },
+        },
+      },
+    ];
+    if (user !== undefined) {
+      items.push(
+        {
+          Update: {
+            TableName: this.#table,
+            Key: coffeeDbLookupCounterKey(user, day),
+            UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #count :one',
+            ConditionExpression: 'attribute_not_exists(#count) OR #count < :cap',
+            ExpressionAttributeNames: { '#type': 'type', '#count': 'lookups' },
+            ExpressionAttributeValues: {
+              ':type': ITEM.lookups,
+              ':expires': toEpochSeconds(new Date(`${day}T00:00:00.000Z`)) + COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS,
+              ':one': 1,
+              ':cap': limits.userDailyCap,
+            },
+          },
+        },
+        {
+          ConditionCheck: {
+            TableName: this.#table,
+            Key: tombstoneKey(user),
+            ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
+            ExpressionAttributeValues: { ':now': nowSeconds },
+          },
+        },
+      );
+    }
+    try {
+      await this.#client.send(new TransactWriteCommand({ TransactItems: items }));
+      return 'reserved';
+    } catch (error) {
+      const failed = cancelledAt(error);
+      if (failed === undefined) throw error;
+      if (failed.has(3)) throw new AccountDeletedError('the account is deleted', { cause: error });
+      if (failed.has(2)) return 'caller_cap';
+      if (failed.has(1)) return 'paused';
+      if (failed.has(0)) return 'budget';
+      throw error;
+    }
+  }
+
+  /** Starts or extends the pause after a 429, until `untilMs`; a pause that already lasts longer is kept. */
+  public async pauseUntil(untilMs: number): Promise<void> {
+    if (!Number.isSafeInteger(untilMs) || untilMs < 0) throw new InvalidValuesError('invalid pause');
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: { ...coffeeDbPauseKey(), type: ITEM.pause, until_ms: untilMs, expires_at: Math.ceil(untilMs / 1000) + 60 },
+          ConditionExpression: 'attribute_not_exists(pk) OR until_ms < :until',
+          ExpressionAttributeValues: { ':until': untilMs },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
+  }
+
+  // ---- plumbing ----
+
+  async #get(key: Key): Promise<Record<string, unknown> | undefined> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: key }));
+    return result.Item;
+  }
+
+  #fresh(expiresAt: number): boolean {
+    return expiresAt > toEpochSeconds(this.#now());
+  }
+
+  /** A cache item that is live and decodes; anything else (none, expired, corrupt) is a miss. */
+  #cacheOf<T>(item: Record<string, unknown> | undefined, value: z.ZodType<T>): CachedLookup<T> | undefined {
+    const parsed = cacheItem.safeParse(item);
+    if (!parsed.success || !this.#fresh(parsed.data.expires_at)) return undefined;
+    if (parsed.data.result === 'not_found') return { kind: 'not_found' };
+    const decoded = value.safeParse(parsed.data.value);
+    return decoded.success ? { kind: 'ok', value: decoded.data } : undefined;
+  }
+
+  #roasterSlugOf(item: Record<string, unknown> | undefined): string | undefined {
+    const parsed = roasterRefItem.safeParse(item);
+    return parsed.success && this.#fresh(parsed.data.expires_at) ? parsed.data.slug : undefined;
+  }
+
+  async #putCache(key: Key, result: CachedLookup<unknown>, fetchedAt: Date): Promise<void> {
+    const ttl = result.kind === 'ok' ? COFFEEDB_CACHE_TTL_SECONDS : COFFEEDB_NOT_FOUND_TTL_SECONDS;
+    const item = {
+      ...key,
+      type: ITEM.cache,
+      source: SOURCE,
+      fetched_at: utcOf(fetchedAt, 'fetch time'),
+      expires_at: toEpochSeconds(fetchedAt) + ttl,
+      result: result.kind,
+      ...(result.kind === 'ok' ? { value: plain(result.value) } : {}),
+    };
+    await this.#client.send(new PutCommand({ TableName: this.#table, Item: item }));
+  }
+}
