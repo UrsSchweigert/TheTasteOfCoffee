@@ -5383,7 +5383,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job.
 
 ### M7-T79 iOS: shorter text for the CoffeeDB part of the Sources page
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse (ADR 0070 plan, 2026-12-06; the same Sources page as M7-T88's GeoNames credit, built before it)
 - depends: M7-T17

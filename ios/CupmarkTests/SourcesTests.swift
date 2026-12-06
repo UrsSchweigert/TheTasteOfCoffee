@@ -31,11 +31,14 @@ final class SourcesTests: XCTestCase {
             let data = bundle.localizedString(forKey: "sources.coffeedb.data", value: nil, table: nil)
             XCTAssertNotEqual(data, "sources.coffeedb.data", language)
             XCTAssertTrue(data.contains("CoffeeDB"), language)
-            // When the server asks CoffeeDB matches the code (review of M7-T27): no "only when you pick", and how long
-            // answers are kept.
+            // Short (M7-T79): two sentences at most. The longer account of when the server asks CoffeeDB is on the
+            // privacy page; this text states only what is true of every moment: ids and a country, nothing about the
+            // person, answers kept for at most 24 hours.
             XCTAssertTrue(data.contains("24"), language)
+            let sentences = data.split(separator: ".").filter { part in !part.trimmingCharacters(in: .whitespaces).isEmpty }
+            XCTAssertLessThanOrEqual(sentences.count, 2, "\(language): \(data)")
+            XCTAssertLessThan(data.count, 200, language)
             XCTAssertFalse(data.contains("only when you pick") || data.contains("dort nur, wenn"), language)
-            XCTAssertTrue(data.contains("add flow") || data.contains("Hinzufügen"), language)
         }
     }
 }

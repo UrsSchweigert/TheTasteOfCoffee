@@ -14204,19 +14204,19 @@
       }
     },
     "sources.coffeedb.data" : {
-      "comment" : "Sources page: what comes from CoffeeDB, when our server asks it and what it is sent (M7-T17, ADR 0067). The same statements as the privacy text of the companion page.",
+      "comment" : "Sources page: what comes from CoffeeDB, in two short sentences (M7-T17, shortened by M7-T79; ADR 0067). The longer account of when our server asks it stays on the privacy page, and this text must not contradict it.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Namen von Kaffees und Röstereien, die ohne Barcode ausgewählt werden, können von CoffeeDB stammen, einem Verzeichnis von Specialty-Röstereien. Unser Server fragt dort, wenn Sie das Hinzufügen öffnen, wenn Sie so einen Kaffee auswählen und wenn die App einen solchen Kaffee anzeigt oder auffrischt, auch in Explore; er sendet nur Kennungen und das gewählte Land, nichts über Sie, und behält Antworten höchstens 24 Stunden. Ein gespeicherter Kaffee behält seinen Namen. Jeder Eintrag nennt „Data by coffeeDB“; ein Link öffnet die Seite von CoffeeDB oder der Rösterei in Safari erst, wenn Sie ihn antippen."
+            "value" : "Namen von Kaffees und Röstereien können von CoffeeDB stammen. Unser Server fragt dort nur Kennungen und ein Land ab, nichts über Sie, und behält Antworten höchstens 24 Stunden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Names of coffees and roasters picked without a barcode can come from CoffeeDB, a catalogue of specialty roasters. Our server asks it when you open the add flow, when you pick a coffee that way, and when the app shows or refreshes one that came from it, also in Explore; it sends only ids and the country you chose, nothing about you, and keeps answers for at most 24 hours. A coffee you saved keeps its name. Each record says \"Data by coffeeDB\"; a link opens the page of CoffeeDB or of the roaster in Safari only when you tap it."
+            "value" : "Coffee and roaster names can come from CoffeeDB. Our server asks it only for ids and a country, nothing about you, and keeps answers for up to 24 hours."
           }
         }
       }
