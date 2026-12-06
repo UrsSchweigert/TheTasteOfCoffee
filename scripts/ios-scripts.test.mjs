@@ -2057,6 +2057,27 @@ test('the app bundles the taste reference, made for the vocabulary the app is ge
   }
 });
 
+// M7-T87: the city table is the contracts file itself, referenced by the project (no second copy), and read off the main thread.
+test('the app bundles the city table from contracts/reference and its loader reads no network', () => {
+  const objects = xcodeProject.parsePbxproj(projectText()).objects;
+  const ref = Object.entries(objects).find(([, o]) => o.isa === 'PBXFileReference' && o.path === '../contracts/reference/cities.v1.tsv');
+  assert.ok(ref, 'a file reference to contracts/reference/cities.v1.tsv');
+  assert.equal(ref[1].sourceTree, 'SOURCE_ROOT');
+  assert.equal(ref[1].name, 'cities.v1.tsv', 'bundled by its name, at the top of the bundle');
+  assert.ok(existsSync(new URL('../contracts/reference/cities.v1.tsv', import.meta.url)));
+  const app = Object.values(objects).find((o) => o.isa === 'PBXNativeTarget' && o.name === 'Cupmark');
+  const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
+  assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
+  assert.ok(!existsSync(new URL('../ios/Cupmark/cities.v1.tsv', import.meta.url)), 'no second hand-edited copy');
+  const table = readFileSync(new URL('../ios/Cupmark/Nearby/CityTable.swift', import.meta.url), 'utf8');
+  assert.match(table, /static let resourceName = "cities\.v1"/);
+  assert.match(table, /Task\.detached/, 'read off the main thread');
+  for (const name of ['CityTable', 'RoasterCityMatcher']) {
+    const source = readFileSync(new URL(`../ios/Cupmark/Nearby/${name}.swift`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /URLSession|URLRequest|APIClient|CoreLocation|TextField|TextEditor|SecureField|searchable/, name);
+  }
+});
+
 test('the starting points read no network and take no typed text', () => {
   for (const name of ['ReferenceRecipes', 'StartingPointModel', 'StartingPointViews']) {
     const source = readFileSync(new URL(`../ios/Cupmark/Brew/${name}.swift`, import.meta.url), 'utf8');

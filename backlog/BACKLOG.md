@@ -4896,7 +4896,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Tests: `CatalogueBrowseTests`; UI test `CatalogueBrowseUITests.testBrowseACountryARoasterAndItsOfferedCoffees` with made-up fixtures. Strings en and de; VoiceOver reads "Roaster, <name>, <city>". docs/04 F1 says the pick flow lists offered coffees only.
 
 ### M7-T87 iOS: the city table and the roaster-city matcher (pure)
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T83

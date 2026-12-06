@@ -6,6 +6,9 @@ enum NearbyRules {
     /// At most this many tiles in a strip (MapKit returns about 25 at most).
     static let maximumPlaces = 25
 
+    /// The radius of "Roasters near me" (ADR 0070): 100 km. Pinned by a test to `km_100` of `roaster_radii` in the vocabulary.
+    static let roasterListRadiusMeters = 100_000
+
     /// Mean earth radius in metres (haversine).
     private static let earthRadius = 6_371_000.0
 
