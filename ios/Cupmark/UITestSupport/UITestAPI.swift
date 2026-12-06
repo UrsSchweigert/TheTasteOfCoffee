@@ -14,7 +14,8 @@ import Foundation
 /// - `POST /feedback` answers 204 (M4-T27); with `UITestFixtures.feedbackLimitArgument` it answers 429 with
 ///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
 /// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
-///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403).
+///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403); the described bean's route
+///   (M4-T24) answers the same with `verified: false`.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
@@ -83,7 +84,12 @@ enum UITestAPI {
         }
         if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
-            return mode.answer
+            return mode.answer(verified: true)
+        }
+        // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`.
+        if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
+           let mode = UITestCommunityMode.ofProcess {
+            return mode.answer(verified: false)
         }
         if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
             // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.
@@ -162,7 +168,8 @@ enum UITestCommunityMode: String, Sendable {
         return UITestCommunityMode(rawValue: arguments[index + 1])
     }
 
-    var answer: (status: Int, body: Data) {
+    /// The answer for a bean; `verified` is the server's flag of that bean.
+    func answer(verified: Bool) -> (status: Int, body: Data) {
         let encoder = JSONEncoder()
         switch self {
         case .forbidden:
@@ -170,14 +177,14 @@ enum UITestCommunityMode: String, Sendable {
         case .notEnough:
             return (200, (try? encoder.encode(API.Community(status: .notEnoughRatings))) ?? Data())
         case .overallOnly:
-            return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 12))) ?? Data())
+            return (200, (try? encoder.encode(API.Community(status: .overallOnly, verified: verified, overall: 3.7, raters: 12))) ?? Data())
         case .full:
             let stats = { (mean: Double) in API.CriterionStats(mean: mean, spread: 0.6) }
             let criteria = API.CommunityCriteria(
                 aroma: stats(3.5), flavour: stats(3.6), aftertaste: stats(3.4), acidity: stats(3.8),
                 body: stats(3.6), sweetness: stats(3.7), balance: stats(3.8), overall: stats(3.7)
             )
-            return (200, (try? encoder.encode(API.Community(status: .ok, verified: true, overall: 3.7, raters: 12, criteria: criteria))) ?? Data())
+            return (200, (try? encoder.encode(API.Community(status: .ok, verified: verified, overall: 3.7, raters: 12, criteria: criteria))) ?? Data())
         }
     }
 }

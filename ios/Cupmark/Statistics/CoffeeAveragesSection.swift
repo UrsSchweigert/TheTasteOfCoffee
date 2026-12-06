@@ -33,6 +33,7 @@ struct CoffeeAveragesSection: View {
     static let anchor = "coffee-averages-section"
 
     @State private var choice: CoffeeAveragesChoice = .all
+    @Environment(\.locale) private var locale
 
     var body: some View {
         summarySection
@@ -52,6 +53,9 @@ struct CoffeeAveragesSection: View {
                 Text(L10n.coffeeAveragesEmpty)
                     .secondaryText()
                     .accessibilityIdentifier("coffee-averages-empty")
+                // Before the first rated brew the bean's community numbers stand on their own (M4-T24).
+                communityRows
+                communityLine
             } else {
                 if averages.choices.count > 1 {
                     methodChips
@@ -73,7 +77,37 @@ struct CoffeeAveragesSection: View {
                 ForEach(shown.rows) { row in
                     CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
                 }
+                if community.isUnverified {
+                    CommunityUnverifiedLabel()
+                }
                 communityLine
+            }
+        }
+    }
+
+    /// The bean's community numbers while the bag has no rated brew (M4-T24): the number of raters once, then one row
+    /// per criterion the server returned, in vocabulary order, each with the community's ring on its track. Nothing
+    /// without numbers.
+    @ViewBuilder
+    private var communityRows: some View {
+        let values = community.values
+        if let overall = community.overall {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: L10n.communityRowsCaption(overall.raters.formatted(.number.locale(locale))))
+                    .font(.footnote)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                if community.isUnverified {
+                    CommunityUnverifiedLabel()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("coffee-averages-community-caption")
+            ForEach(Vocabulary.Criterion.allCases) { criterion in
+                if let value = values[criterion] {
+                    CommunityAverageRowView(criterion: criterion, label: label(criterion), value: value)
+                }
             }
         }
     }
@@ -277,13 +311,13 @@ struct CoffeeAverageRowView: View {
     @ViewBuilder
     private var bar: some View {
         if let band {
-            AverageBar(fraction: row.barFraction, reference: band)
+            AverageBar(fraction: row.barFraction, reference: band, community: row.community?.mean)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: label))
                 .accessibilityValue(Text(verbatim: ReferenceText.spoken(band, locale: locale, assumed: referenceAssumed)))
                 .accessibilityIdentifier("coffee-average-band-\(row.criterion.rawValue)")
         } else {
-            AverageBar(fraction: row.barFraction)
+            AverageBar(fraction: row.barFraction, community: row.community?.mean)
                 .accessibilityHidden(true)
         }
     }
@@ -315,6 +349,9 @@ struct AverageBar: View {
     /// 0 to 1, or nil for no own bar.
     let fraction: Double?
     var reference: ReferenceSpread? = nil
+    /// The bean's community mean (M4-T24), drawn as a ring on the track, the shape of the community's marker on the
+    /// rating's bean rows; nil for none.
+    var community: Double? = nil
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -347,6 +384,28 @@ struct AverageBar: View {
                     tick(reference)
                 }
             }
+            .overlay {
+                if let community {
+                    ring(community)
+                }
+            }
+    }
+
+    /// The community's ring, 12 points, its centre at the mean, kept inside the track.
+    private func ring(_ mean: Double) -> some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let side: CGFloat = 12
+            let centre = width * CoffeeAverageRow.barFraction(of: mean)
+            let start = min(max(0, centre - side / 2), max(0, width - side))
+            Circle()
+                .strokeBorder(Theme.textPrimary, lineWidth: 2)
+                .background(Circle().fill(Theme.surface))
+                .frame(width: side, height: side)
+                .padding(.leading, start)
+                .frame(width: width, height: proxy.size.height, alignment: .leading)
+        }
+        .allowsHitTesting(false)
     }
 
     private var isStrong: Bool {

@@ -3591,3 +3591,14 @@ test('stored scores are shown only through the conversion (M2-T138)', () => {
     assert.doesNotMatch(stripSwiftComments(sources[rel]), /RatingScale\.convert|\.converted\(/, `${rel} converts nothing`);
   }
 });
+
+test('community and Explore data stay off the store and the outbox (M4-T24, M4-T25)', () => {
+  const sources = iosCupmarkSources();
+  const files = Object.keys(sources).filter((name) => name.startsWith('Community/') || name.startsWith('Explore/'));
+  assert.ok(files.length > 0, 'the community sources are found');
+  for (const rel of files) {
+    const code = stripSwiftComments(sources[rel]);
+    // No store, no SwiftData, no outbox, no defaults and no file: the numbers live in memory for the session only.
+    assert.doesNotMatch(code, /AccountStore|ModelContext|import SwiftData|@Model\b|Outbox|UserDefaults|FileManager/, `${rel} stores nothing`);
+  }
+});

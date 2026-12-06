@@ -154,6 +154,9 @@ struct OpenFoodFactsConfirmView: View {
     var looksLikeCoffee: Bool? = nil
     /// Leaves the flow without adding anything; nil hides "Don't add this bag".
     var onCancel: (@MainActor () -> Void)? = nil
+    /// The community line of a coffee the catalogue does not have yet (M4-T24): no request, see `CommunityState.withoutCatalogueBean`.
+    @State private var community = CommunityModel()
+    @Environment(\.entitlementProvider) private var entitlementProvider
 
     var body: some View {
         Form {
@@ -248,6 +251,8 @@ struct OpenFoodFactsConfirmView: View {
             // A bag with no species gets the arabica reference, labelled as assumed; a species with no reference
             // gets one line saying so (M2-T97). Its roast scale is left out: the swatches above are the one place
             // the roast level is shown and set (M2-T110).
+            // The community (M4-T24, ADR 0046 point 3c): the coffee is not in the catalogue yet, so it has no raters.
+            CommunityConfirmSection(state: community.state)
             TasteReferenceSection(query: TasteReferenceQuery(attributes: picks), vocabulary: vocabulary, language: language, speciesCanBeSet: true, collapsible: true)
             if let bag {
                 ShelfEntryDatesSection(model: bag, showsDaysSinceRoast: true)
@@ -279,6 +284,9 @@ struct OpenFoodFactsConfirmView: View {
         // The bag is made when the lookup screen appears, which may be after this view.
         .onChange(of: bag == nil) {
             bag?.setConfirmingProduct(name: product.name, brand: product.brand)
+        }
+        .task {
+            await community.loadWithoutCatalogueBean(provider: entitlementProvider)
         }
         .marbleScreen()
         .safeAreaInset(edge: .bottom) {

@@ -14238,6 +14238,78 @@
           }
         }
       }
+    },
+    "community.heading" : {
+      "comment" : "Heading of the community line on the confirm screen of a bag (M4-T24): what all raters of the coffee gave it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "community.not_verified" : {
+      "comment" : "Label next to community numbers of a coffee a user added and the operator has not checked yet (ADR 0046 point 3b, M4-T24).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verifiziert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not verified"
+          }
+        }
+      }
+    },
+    "community.not_verified_spoken %@" : {
+      "comment" : "VoiceOver reading of a community value of a coffee that is not verified (M4-T24); %1$@ is the community value as read, for example Community average 3.6 of 5, from 12 raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, nicht verifiziert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, not verified"
+          }
+        }
+      }
+    },
+    "community.rows_caption %@" : {
+      "comment" : "Above the community's rows in My brews of this coffee before the user's first rated brew (M4-T24); %1$@ is the number of raters the server sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee, alle Bewertenden (Bewertende: %1$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee, all raters (raters: %1$@)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

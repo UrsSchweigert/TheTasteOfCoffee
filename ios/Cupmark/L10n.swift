@@ -399,6 +399,13 @@ enum L10n {
     static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
     /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
+    /// The community before the user rated (M4-T24): the confirm screen's heading, the "Not verified" label of a coffee
+    /// a user added (ADR 0046), its VoiceOver form ("Community average 3.6 of 5, from 12 raters, not verified") and the
+    /// caption above the community rows of a bag without a rated brew.
+    static var communityHeading: LocalizedStringKey { "community.heading" }
+    static var communityNotVerified: LocalizedStringKey { "community.not_verified" }
+    static func communityNotVerifiedSpoken(_ text: String, bundle: Bundle = .main) -> String { String(localized: "community.not_verified_spoken \(text)", bundle: bundle) }
+    static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }
