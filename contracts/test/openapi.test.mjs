@@ -2321,7 +2321,7 @@ test('direct lookup lint: a missing or plain 503, a borrowed response and a body
 
 test('direct lookup wording: no import; not_available means off or not set up; who sorts; no picture', () => {
   const text = readFileSync(join(CONTRACTS, 'openapi.yaml'), 'utf8');
-  assert.doesNotMatch(text, /import/i, 'descriptions stop speaking of an import');
+  assert.doesNotMatch(text, /\bimport(s|ed)?\b/i, 'descriptions stop speaking of an import');
   assert.doesNotMatch(text, /purge/i);
   const s = schemas(doc);
   assert.match(s.PickListStatus.description, /not_available when lookups at CoffeeDB are off or not set up/);

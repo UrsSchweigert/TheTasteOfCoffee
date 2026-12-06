@@ -1502,7 +1502,7 @@ components:
     # ---- Identifiers and plain values ----
 
     Id:
-      description: Server-generated ULID (Crockford base32, upper case).
+      description: Server-generated id, a ULID (Crockford base32, upper case), or for CoffeeDB records an id derived by the server in the same form.
       type: string
       pattern: '^[0-9A-HJKMNP-TV-Z]{26}$'
 

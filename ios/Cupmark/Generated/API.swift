@@ -414,8 +414,8 @@ enum API {
 
     // MARK: - Plain values
 
-    /// `Id` (pattern ^[0-9A-HJKMNP-TV-Z]{26}$). Server-generated ULID (Crockford base32, upper
-    /// case).
+    /// `Id` (pattern ^[0-9A-HJKMNP-TV-Z]{26}$). Server-generated id, a ULID (Crockford base32,
+    /// upper case), or for CoffeeDB records an id derived by the server in the same form.
     typealias Id = String
 
     /// `Barcode` (pattern ^[0-9]{12,13}$). EAN-13 (13 digits) or UPC-A (12 digits). The server
