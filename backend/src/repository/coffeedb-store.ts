@@ -11,8 +11,11 @@
 // - The way back (`REF`) from our id to the source's slug or UUID: ids only,
 //   with `expires_at` 24 h after the record was last listed. Writing the same
 //   record twice, also in parallel, writes the same ids.
-// - The kept record (`KEPT`, written by M7-T23 when a bean is made from a
-//   coffee) is read here for its ids only: `coffee_id` and `roaster_slug`.
+// - The kept record (`KEPT`) of a saved coffee: built here (keptCoffeeItem)
+//   and written by the bean store in the transaction that makes the bean
+//   (M7-T23); the lookup reads its ids (`coffee_id`, `roaster_slug`) as the
+//   way back, the bean reads (M7-T13) its name, and a lookup with a new name
+//   renames it. No TTL, no user id.
 // - The limits: the shared budget of source calls per UTC clock hour
 //   (`CDB#LIMIT` / `HOUR#...`), the pause after a 429 (`CDB#LIMIT` / `PAUSE`)
 //   and the caller's lookups per UTC day (`USER#<sub>` / `CDB_LOOKUPS#<day>`,
@@ -20,11 +23,12 @@
 //   reserves a call against all three with conditional updates, so parallel
 //   calls cannot overshoot; nothing is counted when any of them refuses.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
-import { COFFEEDB_UUID, COUNTRY_CODE, ROASTER_SLUG } from '../coffeedb/schemas.ts';
+import { IdSchema } from '../generated/contract.ts';
+import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG } from '../coffeedb/schemas.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
 import { AccountDeletedError, InvalidValuesError, WriteConflictError } from './errors.ts';
 import {
@@ -59,7 +63,7 @@ const BATCH_SIZE = 25;
 const BATCH_ATTEMPTS = 3;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -100,6 +104,55 @@ export interface CoffeeDbLimits {
 }
 
 export type Reservation = 'reserved' | 'caller_cap' | 'budget' | 'paused';
+
+/**
+ * The kept record of a saved coffee (M7-T23; ADR 0067 point 3 and the
+ * addendum): our ids, CoffeeDB's id of the coffee, the roaster's slug (an
+ * identifier, for the way back) and the coffee's name. Not the roaster's name,
+ * not CoffeeDB's roaster UUID, no user id, nothing else from CoffeeDB.
+ */
+export interface KeptCoffee {
+  readonly catalogueCoffeeId: string;
+  /** CoffeeDB's UUID of the coffee. Never part of a response. */
+  readonly coffeeId: string;
+  /** Our id of the roaster (derived from the slug), if CoffeeDB named one. */
+  readonly roasterId: string | undefined;
+  /** The roaster's slug at CoffeeDB. Never part of a response. */
+  readonly roasterSlug: string | undefined;
+  /** The coffee's name as CoffeeDB had it at the last lookup (cleaned; never logged). */
+  readonly name: string;
+}
+
+/** The attribute names of a kept record: a test pins that nothing else is written. */
+export const KEPT_COFFEE_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'catalogue_coffee_id', 'coffee_id', 'roaster_id', 'roaster_slug', 'name', 'kept_at'] as const;
+
+function keptName(name: string): string {
+  const length = Array.from(name).length;
+  if (length < 1 || length > COFFEE_NAME_MAX_CODE_POINTS) throw new InvalidValuesError('invalid kept coffee name');
+  return name;
+}
+
+/**
+ * The kept record as an item, without `expires_at` (kept for good). The bean
+ * store writes it in the transaction that creates the bean (M7-T23), so the
+ * bean, the pointer and this record exist together or not at all; only this
+ * module knows its key and attributes.
+ */
+export function keptCoffeeItem(kept: KeptCoffee, keptAt: Date): Record<string, unknown> {
+  if (!IdSchema.safeParse(kept.catalogueCoffeeId).success) throw new InvalidValuesError('invalid catalogue coffee id');
+  if (kept.roasterId !== undefined && !IdSchema.safeParse(kept.roasterId).success) throw new InvalidValuesError('invalid roaster id');
+  return {
+    ...coffeeDbCoffeeKeptKey(kept.catalogueCoffeeId),
+    type: ITEM.kept,
+    source: SOURCE,
+    catalogue_coffee_id: kept.catalogueCoffeeId,
+    coffee_id: checked(COFFEEDB_UUID, kept.coffeeId),
+    ...(kept.roasterId === undefined ? {} : { roaster_id: kept.roasterId }),
+    ...(kept.roasterSlug === undefined ? {} : { roaster_slug: checked(ROASTER_SLUG, kept.roasterSlug) }),
+    name: keptName(kept.name),
+    kept_at: utcOf(keptAt, 'kept time'),
+  };
+}
 
 export interface CoffeeDbStoreOptions {
   readonly client: DynamoDBDocumentClient;
@@ -169,6 +222,16 @@ const coffeeRefItem = z.object({
 });
 /** The ids of a kept record (M7-T23); its other attributes are that task's. No `expires_at`: kept for good. */
 const keptItem = z.object({ coffee_id: z.string().regex(COFFEEDB_UUID), roaster_slug: z.string().regex(ROASTER_SLUG).optional() });
+/** The whole kept record, as keptCoffeeItem writes it. */
+const keptRecordItem = z.object({
+  type: z.literal(ITEM.kept),
+  source: z.literal(SOURCE),
+  catalogue_coffee_id: IdSchema,
+  coffee_id: z.string().regex(COFFEEDB_UUID),
+  roaster_id: IdSchema.optional(),
+  roaster_slug: z.string().regex(ROASTER_SLUG).optional(),
+  name: z.string().min(1),
+});
 
 /** The record as stored: JSON has no `undefined`, so absent fields are left out. */
 function plain(value: unknown): unknown {
@@ -273,6 +336,38 @@ export class CoffeeDbStore {
 
   public async writeCoffee(catalogueCoffeeId: string, result: CachedLookup<CoffeeDbCoffee>, fetchedAt: Date): Promise<void> {
     await this.#putCache(coffeeDbCoffeeKey(catalogueCoffeeId), result, fetchedAt);
+  }
+
+  // ---- the kept record of a saved coffee (M7-T23, M7-T13) ----
+
+  /** The kept record, or undefined when the coffee was never saved (or the item does not decode). */
+  public async readKeptCoffee(catalogueCoffeeId: string): Promise<KeptCoffee | undefined> {
+    const parsed = keptRecordItem.safeParse(await this.#get(coffeeDbCoffeeKeptKey(catalogueCoffeeId)));
+    if (!parsed.success || parsed.data.catalogue_coffee_id !== catalogueCoffeeId) return undefined;
+    const item = parsed.data;
+    return { catalogueCoffeeId, coffeeId: item.coffee_id, roasterId: item.roaster_id, roasterSlug: item.roaster_slug, name: item.name };
+  }
+
+  /**
+   * Sets the kept name to the one a lookup just returned (M7-T13: the kept name
+   * follows CoffeeDB). Only an existing record of the same coffee is changed;
+   * a record that is gone or names another coffee is left alone.
+   */
+  public async renameKeptCoffee(kept: KeptCoffee, name: string): Promise<void> {
+    try {
+      await this.#client.send(
+        new UpdateCommand({
+          TableName: this.#table,
+          Key: coffeeDbCoffeeKeptKey(kept.catalogueCoffeeId),
+          UpdateExpression: 'SET #name = :name',
+          ConditionExpression: 'attribute_exists(pk) AND coffee_id = :coffee',
+          ExpressionAttributeNames: { '#name': 'name' },
+          ExpressionAttributeValues: { ':name': keptName(name), ':coffee': checked(COFFEEDB_UUID, kept.coffeeId) },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
   }
 
   // ---- the way back ----

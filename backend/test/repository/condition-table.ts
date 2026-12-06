@@ -1,13 +1,13 @@
 // An in-memory DynamoDB document client that evaluates condition expressions, for the
 // subscription tests (M4-T10) and the CoffeeDB lookup store (M7-T74): GetItem, PutItem
 // (with a condition), Query (one partition, optional begins_with on the sort key),
-// DeleteItem, BatchWriteItem (deletes and puts) and TransactWriteItems (Put, Update,
-// ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
+// DeleteItem, UpdateItem (with a condition), BatchWriteItem (deletes and puts) and
+// TransactWriteItems (Put, Update, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
 // and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists,
 // = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
 // Anything else throws, so a test notices a new expression shape.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Doc = Record<string, unknown>;
@@ -203,6 +203,18 @@ export class ConditionTable {
         throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
       }
       this.items.set(id(item as { pk: string; sk: string }), structuredClone(item));
+      return {};
+    }
+    if (command instanceof UpdateCommand) {
+      const key = command.input.Key as { pk: string; sk: string };
+      const existing = this.items.get(id(key));
+      const condition = command.input.ConditionExpression;
+      const names = command.input.ExpressionAttributeNames;
+      const values = command.input.ExpressionAttributeValues;
+      if (condition !== undefined && !evaluate(condition, existing, names, values)) {
+        throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
+      }
+      this.items.set(id(key), applyUpdate(String(command.input.UpdateExpression), existing ?? { ...key }, names, values));
       return {};
     }
     if (command instanceof DeleteCommand) {

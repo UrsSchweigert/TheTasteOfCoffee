@@ -46,6 +46,9 @@ import { COFFEEDB_SWITCH_PARAMETER_ENV, coffeeDbSwitch } from './switch.ts';
 
 export type { PagePosition } from '../repository/coffeedb-store.ts';
 
+/** A PagePosition's bounds (the source's): `limit` at most MAX_PAGE_LIMIT, `offset + limit` at most MAX_LIST_POSITION. For callers that map their own cursor (M7-T22). */
+export const MAX_PAGE_LIMIT = PAGE_LIMIT;
+export const MAX_LIST_POSITION = LIST_RESULT_LIMIT;
 /** The limits of the addendum: 800 source calls per UTC clock hour per stage, 100 lookups per caller and UTC day. */
 export const DEFAULT_LIMITS: CoffeeDbLimits = { hourlyBudget: 800, userDailyCap: 100 };
 /** A failed key read is remembered this long before the key is read again (as ADR 0013). */

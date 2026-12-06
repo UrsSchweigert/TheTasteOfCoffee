@@ -50,6 +50,7 @@ import {
   PlacementIdSchema,
   ProfileInputSchema,
   RecipeInputSchema,
+  RoasterLinkSourceSchema,
   ShelfEntryInputSchema,
   SubscriptionSchema,
   TimestampSchema,
@@ -79,6 +80,7 @@ import {
   BarcodeTakenError,
   BeanNotFoundError,
   BeanNotUnverifiedError,
+  CatalogueCoffeeTakenError,
   CorruptItemError,
   DeletionIncompleteError,
   InvalidKeyError,
@@ -97,6 +99,7 @@ import {
   barcodeKey,
   beanMetaKey,
   canonicalBarcode,
+  catalogueCoffeeBeanKey,
   brewKey,
   beanLabelPhotoKey,
   labelPhotoCountKey,
@@ -153,11 +156,21 @@ export interface Page<T> {
 
 export type BeanStatus = 'unverified' | 'verified' | 'rejected';
 
+/** The catalogue coffee reference of a bean made from one (M7-T23; ADR 0053 point 6): our ids only. */
+export interface BeanCatalogueCoffeeRef {
+  readonly catalogueCoffeeId: string;
+  /** Our id of the coffee's roaster (`roaster_link`, `link_source: catalogue`); undefined when CoffeeDB named none. */
+  readonly roasterId: string | undefined;
+}
+
 export interface BeanRecord {
+  /** The stored bean. `catalogue_coffee` and `roaster` are joined by the API at read time, never stored here. */
   readonly bean: Bean;
   readonly status: BeanStatus;
   /** Fixed-width UTC (`toISOString()`). */
   readonly createdAt: string;
+  /** Present only for a bean made from a catalogue coffee. */
+  readonly catalogueCoffee?: BeanCatalogueCoffeeRef;
 }
 
 export interface NewBean {
@@ -167,6 +180,13 @@ export interface NewBean {
   /** The Open Food Facts group, copied from the server's cache (M1-T4b). Only with `openFoodFactsMatch`. */
   readonly openFoodFacts?: OpenFoodFactsProduct;
   readonly pickedAttributes: BeanAttributes;
+  /**
+   * A bean from a catalogue coffee (M7-T23). Not with a barcode. `keptRecord`
+   * is the kept `CDB#` item as the CoffeeDB store builds it
+   * (coffeedb-store.ts, keptCoffeeItem); it is written in the same
+   * transaction, unconditionally, and this module never looks inside it.
+   */
+  readonly catalogueCoffee?: BeanCatalogueCoffeeRef & { readonly keptRecord: Readonly<Record<string, unknown>> };
 }
 
 /**
@@ -206,6 +226,7 @@ export const ITEM_TYPE = {
   recipe: 'RECIPE',
   bean: 'BEAN',
   barcode: 'BARCODE',
+  catalogueCoffee: 'CATCOFFEE',
   openFoodFactsCache: 'OFF_CACHE',
   lookupCounter: 'LOOKUPS',
   labelPhotoPending: 'PHOTO_PENDING',
@@ -346,6 +367,10 @@ export const BeanItem = KeyAttributes.extend({
   openFoodFacts: OpenFoodFactsProductSchema.optional(),
   pickedAttributes: BeanAttributesSchema,
   operatorAttributes: BeanAttributesSchema,
+  /** Our id of the catalogue coffee the bean was made from (M7-T23; ADR 0053 point 6). Ids only, no CoffeeDB text. */
+  catalogue_coffee_id: IdSchema.optional(),
+  /** The bean's roaster as our id and how it got here (ADR 0053 point 6). Only `catalogue` is written for now. */
+  roaster_link: z.object({ roaster_id: IdSchema, link_source: RoasterLinkSourceSchema }).optional(),
 });
 const BarcodeItem = KeyAttributes.extend({ beanId: IdSchema });
 /** Epoch seconds, as the table's TTL attribute `expires_at` holds them. */
@@ -462,7 +487,10 @@ export function beanOf(item: BeanItemShape): BeanRecord {
     operator_attributes: item.operatorAttributes,
     ...(item.barcode === undefined ? {} : { barcode: item.barcode }),
   };
-  return { bean, status: item.status, createdAt: item.createdAt };
+  if (item.catalogue_coffee_id === undefined) return { bean, status: item.status, createdAt: item.createdAt };
+  const link = item.roaster_link;
+  const catalogueCoffee = { catalogueCoffeeId: item.catalogue_coffee_id, roasterId: link?.link_source === 'catalogue' ? link.roaster_id : undefined };
+  return { bean, status: item.status, createdAt: item.createdAt, catalogueCoffee };
 }
 
 export class Repository {
@@ -1020,7 +1048,11 @@ export class Repository {
   /**
    * Creates an unverified bean, in the review queue (`gsi1`). With a barcode, the
    * `BARCODE#` pointer is written in the same transaction; a barcode that already
-   * points to a bean fails with BarcodeTakenError and writes nothing.
+   * points to a bean fails with BarcodeTakenError and writes nothing. With a
+   * catalogue coffee (M7-T23) the bean holds `catalogue_coffee_id` and
+   * `roaster_link` (our ids only), and the same transaction writes the
+   * `CATCOFFEE#` pointer (a coffee that already has a bean fails with
+   * CatalogueCoffeeTakenError and writes nothing) and the kept `CDB#` record.
    *
    * `caller`, the signed-in user who submits the bean (POST /beans), is used
    * only for the tombstone check in the same transaction (AccountDeletedError);
@@ -1038,6 +1070,12 @@ export class Repository {
     // The group is the source tag of its text (D5, ODbL): it exists only on a bean from a confirmed hit.
     if (openFoodFacts !== undefined && (!openFoodFactsMatch || barcode === undefined)) {
       throw new InvalidValuesError('Open Food Facts data needs a confirmed match and a barcode');
+    }
+    const catalogueCoffee = input.catalogueCoffee;
+    if (catalogueCoffee !== undefined) {
+      if (barcode !== undefined || openFoodFactsMatch) throw new InvalidValuesError('a catalogue coffee bean has no barcode');
+      validValues(IdSchema, catalogueCoffee.catalogueCoffeeId, 'catalogue coffee id');
+      if (catalogueCoffee.roasterId !== undefined) validValues(IdSchema, catalogueCoffee.roasterId, 'roaster id');
     }
     const now = this.#now();
     const beanId = this.#newId(now);
@@ -1057,6 +1095,8 @@ export class Repository {
       pickedAttributes,
       operatorAttributes: {},
       ...(barcode === undefined ? {} : { barcode }),
+      ...(catalogueCoffee === undefined ? {} : { catalogue_coffee_id: catalogueCoffee.catalogueCoffeeId }),
+      ...(catalogueCoffee?.roasterId === undefined ? {} : { roaster_link: { roaster_id: catalogueCoffee.roasterId, link_source: 'catalogue' as const } }),
     };
     const items: TransactItems = [{ Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } }];
     if (barcode !== undefined) {
@@ -1068,16 +1108,38 @@ export class Repository {
         },
       });
     }
+    if (catalogueCoffee !== undefined) {
+      // One bean per catalogue coffee, like one per barcode; the kept record is written with it (M7-T23).
+      items.push(
+        {
+          Put: {
+            TableName: this.#table,
+            Item: { ...catalogueCoffeeBeanKey(catalogueCoffee.catalogueCoffeeId), type: ITEM_TYPE.catalogueCoffee, beanId, createdAt },
+            ConditionExpression: 'attribute_not_exists(pk)',
+          },
+        },
+        { Put: { TableName: this.#table, Item: { ...catalogueCoffee.keptRecord } } },
+      );
+    }
     try {
       if (caller === undefined) await this.#client.send(new TransactWriteCommand({ TransactItems: items }));
       else await this.#transactAs(caller, items);
     } catch (error) {
       const failed = failedConditions(error);
-      if (failed?.includes(1)) throw new BarcodeTakenError('barcode already points to a bean');
+      if (failed?.includes(1)) {
+        throw catalogueCoffee === undefined ? new BarcodeTakenError('barcode already points to a bean') : new CatalogueCoffeeTakenError('catalogue coffee has a bean');
+      }
       if (failed?.length) throw new ItemExistsError('bean exists');
       throw error;
     }
     return beanOf(item);
+  }
+
+  /** The bean made from a catalogue coffee (M7-T23), or undefined when there is none or it was rejected (the reject frees the pointer). */
+  public async findBeanIdByCatalogueCoffee(catalogueCoffeeId: string): Promise<string | undefined> {
+    const key = catalogueCoffeeBeanKey(catalogueCoffeeId);
+    const item = await this.#get(key);
+    return item === undefined ? undefined : storedItem(BarcodeItem, item, key.pk, 'catalogue coffee pointer').beanId;
   }
 
   public async getBean(beanId: string): Promise<BeanRecord | undefined> {
@@ -1531,8 +1593,11 @@ export class Repository {
 
   /**
    * The operator rejects an unverified bean: it leaves the review queue, and its
-   * `BARCODE#` pointer is deleted in the same transaction (only while it still
-   * names this bean), so the next scan of the barcode can submit a fresh entry.
+   * `BARCODE#` pointer (or, for a bean from a catalogue coffee, its
+   * `CATCOFFEE#` pointer, M7-T23) is deleted in the same transaction (only
+   * while it still names this bean), so the next scan of the barcode, or the
+   * next pick of the coffee, can submit a fresh entry. The kept `CDB#` record
+   * of the coffee stays: it holds no user data, and a new bean rewrites it.
    * The bean's `META` item stays, with status `rejected`, as the operator's
    * record; the API answers 404 for it.
    */
@@ -2078,9 +2143,16 @@ export class Repository {
       ExpressionAttributeValues: values,
     };
 
+    // The pointer a reject frees: the barcode's, or the catalogue coffee's (M7-T23), so a new bean can be made from either.
     const barcode = current.bean.barcode;
-    const freesBarcode = status === 'rejected' && barcode !== undefined && (await this.findBeanIdByBarcode(barcode)) === beanId;
-    if (!freesBarcode) {
+    const coffeeId = current.catalogueCoffee?.catalogueCoffeeId;
+    const pointerKey = barcode !== undefined ? barcodeKey(barcode) : coffeeId !== undefined ? catalogueCoffeeBeanKey(coffeeId) : undefined;
+    const pointsHere = async (): Promise<boolean> =>
+      barcode !== undefined
+        ? (await this.findBeanIdByBarcode(barcode)) === beanId
+        : coffeeId !== undefined && (await this.findBeanIdByCatalogueCoffee(coffeeId)) === beanId;
+    const freesPointer = status === 'rejected' && pointerKey !== undefined && (await pointsHere());
+    if (!freesPointer) {
       try {
         const result = await this.#client.send(new UpdateCommand({ ...update, ReturnValues: 'ALL_NEW' }));
         return beanOf(storedItem(BeanItem, result.Attributes, key.pk, 'bean'));
@@ -2099,7 +2171,7 @@ export class Repository {
             {
               Delete: {
                 TableName: this.#table,
-                Key: barcodeKey(barcode),
+                Key: pointerKey,
                 ConditionExpression: 'beanId = :bean',
                 ExpressionAttributeValues: { ':bean': beanId },
               },
@@ -2112,7 +2184,7 @@ export class Repository {
       const failed = failedConditions(error);
       if (!failed?.length) throw error;
       if (failed.includes(0)) throw await this.#reviewFailure(beanId);
-      throw new WriteConflictError('the barcode pointer changed during the write', { cause: error });
+      throw new WriteConflictError('the pointer changed during the write', { cause: error });
     }
     // A transaction returns no item. Only status, updatedAt and the queue attributes changed.
     return { ...current, status: 'rejected' };

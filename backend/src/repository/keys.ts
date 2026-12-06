@@ -40,6 +40,8 @@ export const PREFIX = {
   recipe: 'RECIPE#',
   bean: 'BEAN#',
   barcode: 'BARCODE#',
+  /** The pointer from a catalogue coffee (our id) to its one bean (M7-T23). Our ids only, nothing from CoffeeDB. */
+  catalogueCoffee: 'CATCOFFEE#',
   aggregate: 'AGG#',
   aggregateMethod: 'AGG#METHOD#',
   aggregateTop: 'AGG#TOP#',
@@ -402,6 +404,15 @@ export function openFoodFactsCacheKey(ean: string): Key {
 
 function barcodePk(ean: string): string {
   return `${PREFIX.barcode}${canonicalBarcode(ean)}`;
+}
+
+/**
+ * `CATCOFFEE#<catalogueCoffeeId>` / `BEAN`: the one bean made from a catalogue
+ * coffee (M7-T23), like the barcode pointer. Our ids only; no user id, nothing
+ * from CoffeeDB, so it is not under `CDB#`.
+ */
+export function catalogueCoffeeBeanKey(catalogueCoffeeId: string): Key {
+  return { pk: `${PREFIX.catalogueCoffee}${id(catalogueCoffeeId, 'catalogue coffee id')}`, sk: SORT_KEY.barcodeTarget };
 }
 
 // ---- CoffeeDB lookups (M7-T74, M7-T75; ADR 0067, ADR 0053 point 2) ----

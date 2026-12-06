@@ -32,7 +32,8 @@ src/repository/        the only module that talks to DynamoDB: key builders, typ
 src/ids/ulid.ts        server-generated ids (ULIDs)
 src/contract/          runtime checks used by the generated schemas (dates, uniqueness)
 src/aggregation/       nightly rebuild: config.ts (every threshold), arithmetic.ts (exact integer sums), age.ts (stamp age)
-src/generated/         generated from contracts/ (contract.ts, vocabulary.ts, export.ts, aggregation.ts); never edit by hand
+src/coffeedb/          the CoffeeDB lookup (M7-T73 to T75): client, ids, switch, key, lookup service, prefill from the mappings (M7-T22)
+src/generated/         generated from contracts/ (contract.ts, vocabulary.ts, export.ts, aggregation.ts, coffeedb-mappings.ts); never edit by hand
 scripts/codegen/       the OpenAPI-to-zod generator
 scripts/               generate, check and build entry points
 test/                  Vitest unit tests; test/integration/ runs against DynamoDB Local
@@ -104,6 +105,20 @@ Decisions (task M1-T4a):
 - **An unverified bean is returned to every signed-in user**: the catalogue is shared, and F1 and ADR 0005 show entries right away while they wait for the operator.
 - **`open_food_facts_confirmed: true`** reads the server's Open Food Facts cache (M1-T4b, below). `false` is the same as leaving it out.
 - **A pointer to a missing bean is 500** (`CorruptItemError`), not 404: a 404 would send the app to the Open Food Facts lookup and then into a 409 it cannot get out of.
+
+### Pick flow and beans from a catalogue coffee (M7-T22, M7-T23, M7-T13)
+
+`src/api/catalogue-coffees.ts`, through the lookup service only (`src/coffeedb/lookup.ts`: the switch, the 24-hour cache, the way back from our ids, the limits; ADR 0067 and its addendum). Free for every signed-in user; the token's subject counts only for the caller's day cap and is never sent to CoffeeDB. Requests carry our ids, a cursor and a limit, nothing else.
+
+| Route | Answers |
+| --- | --- |
+| `GET /roaster_countries` | 200 `{status: ok, items}`: `country_id`, `label` (our English name from `contracts/i18n/en.json` where the country maps to an origin, else CoffeeDB's name) and `country_code`. Off or not set up: 200 `not_available` with no items. 503 when the list must be built and CoffeeDB cannot be asked; 429 the caller's cap. |
+| `GET /roasters?country_id=` | One page in CoffeeDB's A-to-Z order. Our signed cursor (bound to `roasters#<country_id>` and the caller) holds the source offset; `limit` 1 to 100 (default 50) is shortened so that offset + limit stays within the source's 1,000, and no cursor is issued past it. An id that names no country, and every id while off: an empty page. 503 / 429 as above. |
+| `GET /roasters/{roaster_id}/coffees` | One page (cursor bound to `coffees#<roaster_id>`): archived coffees left out, the rest sorted A to Z within the page by a locale-independent normalised name (NFKD, marks removed, lower case), then the name, then the id. `prefill_attributes` and `vocabulary_version` from `contracts/mappings/coffeedb/v1` (generated, `src/coffeedb/prefill.ts`); an unmapped value is left out. No `image_id`. Unknown or expired id, CoffeeDB 404, or off: 404. |
+| `GET /catalogue_coffees/{id}` | The coffee (an archived one too, with `available: false`) and `bean_id` from the `CATCOFFEE#` pointer when a bean exists. 404 / 503 / 429 as above. |
+| `POST /beans` with `catalogue_coffee_id` | The coffee is looked up (cache first), then one transaction writes the unverified bean (`picked_attributes` = the request's `attributes`; `catalogue_coffee_id` and `roaster_link` with `link_source: catalogue`, our ids only), the `CATCOFFEE#` pointer and the kept `CDB#` record. 201 with `catalogue_coffee` and, from the lookup, `roaster`. Off, not set up or unknown: 404; not reachable: 503; the caller's cap: 429; a coffee that has a bean: 409 (`CatalogueCoffeeTakenError`). Nothing is written in any of these. With a barcode: 400 (schema). |
+
+Bean reads (`GET /beans/{bean_id}`, `GET /barcodes/{barcode}`, the answer of `POST /beans`) of a bean from a catalogue coffee carry `catalogue_coffee` always: the name of a lookup within the cache, else the kept name; a lookup with a new name renames the kept record. `roaster` only from a live or cached lookup. Off, CoffeeDB down or 404, the budget spent, the pause or the caller's cap: 200 with the kept name and no `roaster`; a bean read is never 503 or 429, and a lookup that throws counts as no answer. A bean without a catalogue coffee makes no lookup, no switch read and no extra item read. Answers with CoffeeDB text are `Cache-Control: private, no-store`. The lookup's `source` (CoffeeDB's UUID and slug) feeds only the kept record; every answer is built field by field and checked against the contract. CoffeeDB text is never logged (the router logs `CoffeeDbNotReachableError` or `CoffeeDbCallerCapError` as the error name). Rejecting such a bean frees its pointer; the kept record stays (no user data). The CSV export is unchanged.
 
 ### Open Food Facts lookup (M1-T4b)
 
@@ -299,6 +314,8 @@ The contract's `Cursor` is HMAC-signed (`src/api/cursor.ts`): `base64url(HMAC-SH
 | `PHOTO_BUCKET` | The photo bucket's name (`cupmark-<stage>-photos-<account>`), for the catalogue image copies under `catalogue/` (M1-T4c) and the label photos under `uploads/` and `labels/` (M1-T4d). Must start with `cupmark-` (invariant 9). Missing or another name: hits are cached without an image, `GET /catalogue_images/{image_id}` is 404, and both label photo routes are 500. |
 | `DELETION_LOG_BUCKET` | The deletion log bucket (`cupmark-<stage>-deletion-log-<account>`, ADR 0017), checked like `PHOTO_BUCKET` (a `cupmark-` bucket name). Missing or invalid: `DELETE /account` is 500 `DeletionLogNotConfigured` before it changes anything; every other route works. |
 | `USER_POOL_ID` | The stage's Cognito user pool id, `^eu-central-1_[A-Za-z0-9]{1,55}$`. Missing or invalid: `DELETE /account` is 500 `UserPoolNotConfigured` before it changes anything; every other route works. `DELETE /account` also needs `PHOTO_BUCKET` (500 `PhotoBucketNotConfigured` without it). |
+| `COFFEEDB_SWITCH_PARAMETER` | Name of the Parameter Store value `/cupmark/<stage>/coffeedb-enabled` (M7-T74, ADR 0067 point 4). Lookups are on only when it is exactly `on`; missing, unreadable or anything else is off. Re-read at most 60 s later. CDK creates neither CoffeeDB parameter (M7-T25). |
+| `COFFEEDB_KEY_PARAMETER` | Name of the SecureString `/cupmark/<stage>/coffeedb-api-key`; read only while the switch is on. No usable key is off. |
 | `CURSOR_KEY_PARAMETER` | Name of a Parameter Store **SecureString** under `/cupmark/` (for example `/cupmark/<stage>/cursor-key`), holding standard base64 of at least 32 random bytes (for example `openssl rand -base64 32`). Missing, unreadable, not a SecureString or too short: list routes are 500 and no cursor is accepted or issued (fail closed); other routes work. A failed read is retried after 60 s at the earliest. |
 
 **Follow-up for infra (M1-T2, `infra/src/api.ts`):** `OFF_CONTACT` and `OFF_LOOKUP_CAP` are not set by the stack yet, so a deployed lookup answers 503 for every uncached barcode until they are. `PHOTO_BUCKET` is not set yet either (M1-T4c): until it is, no image is copied. The role already has `s3:GetObject` and `s3:PutObject` on `catalogue/*`; without `s3:ListBucket` a missing image reads as `AccessDenied`, which the route also answers as 404. The API function needs outbound HTTPS to `world.openfoodfacts.org` and `images.openfoodfacts.org` (it is not in a VPC, so it has it; no NAT gateway). Its 10 s timeout covers the 3 s lookup, the 2.5 s image download and the 2 s S3 write.

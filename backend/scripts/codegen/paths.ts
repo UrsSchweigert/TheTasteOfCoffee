@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { generateAggregationFromDir } from './aggregation.ts';
 import { generateAuditFromDir } from './audit.ts';
+import { generateCoffeeDbMappingsFromDir } from './coffeedb-mappings.ts';
 import { generateExportSource } from './csv-export.ts';
 import { generateVocabularyFactsSource } from './vocabulary-facts.ts';
 import { readVocabularyDir, generateVocabularySource } from './vocabulary.ts';
@@ -22,6 +23,10 @@ export const AUDIT_DIR = join(BACKEND_DIR, '..', 'contracts', 'audit', 'v1');
 export const GENERATED_AUDIT_FILE = join(BACKEND_DIR, 'src', 'generated', 'audit.ts');
 export const GENERATED_VOCABULARY_FACTS_FILE = join(BACKEND_DIR, 'src', 'generated', 'vocabulary-facts.ts');
 export const GENERATED_EXPORT_FILE = join(BACKEND_DIR, 'src', 'generated', 'export.ts');
+/** The CoffeeDB mapping tables the backend builds against (M7-T22). A new version is a deliberate change here. */
+export const COFFEEDB_MAPPINGS_DIR = join(BACKEND_DIR, '..', 'contracts', 'mappings', 'coffeedb', 'v1');
+export const ENGLISH_LABELS_FILE = join(BACKEND_DIR, '..', 'contracts', 'i18n', 'en.json');
+export const GENERATED_COFFEEDB_MAPPINGS_FILE = join(BACKEND_DIR, 'src', 'generated', 'coffeedb-mappings.ts');
 
 /** Parses YAML as strictly as contracts/lib/openapi.mjs does: duplicate keys throw. */
 export function parseOpenApi(text: string): unknown {
@@ -58,6 +63,11 @@ export function generateAuditFromContract(): string {
   return generateAuditFromDir(AUDIT_DIR);
 }
 
+/** Generated source for the CoffeeDB mapping tables (M7-T22), as on disk now. */
+export function generateCoffeeDbMappingsFromContract(): string {
+  return generateCoffeeDbMappingsFromDir(COFFEEDB_MAPPINGS_DIR, ENGLISH_LABELS_FILE);
+}
+
 /** Every generated file and its fresh source. */
 export function generatedFiles(): { file: string; source: string }[] {
   return [
@@ -67,5 +77,6 @@ export function generatedFiles(): { file: string; source: string }[] {
     { file: GENERATED_AGGREGATION_FILE, source: generateAggregationFromContract() },
     { file: GENERATED_VOCABULARY_FACTS_FILE, source: generateVocabularyFactsFromContract() },
     { file: GENERATED_AUDIT_FILE, source: generateAuditFromContract() },
+    { file: GENERATED_COFFEEDB_MAPPINGS_FILE, source: generateCoffeeDbMappingsFromContract() },
   ];
 }

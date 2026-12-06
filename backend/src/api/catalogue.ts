@@ -10,13 +10,16 @@
 // entry. The caller's user id is never stored on a bean, so the response
 // cannot carry another user's id because the bean holds none. POST /beans
 // passes it to the repository only for the tombstone check of a deleted
-// account (ADR 0017, Addendum).
+// account (ADR 0017, Addendum), and, for a bean from a catalogue coffee
+// (M7-T23), to the CoffeeDB lookup for the caller's day cap.
 import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { BeanCreateSchema } from '../generated/contract.ts';
 import type { Bean, BeanCreate, OpenFoodFactsProduct } from '../generated/contract.ts';
-import { InvalidKeyError, ItemNotFoundError, OpenFoodFactsHitMissingError, canonicalBarcode } from '../repository/index.ts';
+import { InvalidKeyError, OpenFoodFactsHitMissingError, canonicalBarcode } from '../repository/index.ts';
 import type { BeanRecord, Repository } from '../repository/index.ts';
+import { createBeanFromCatalogueCoffee } from './catalogue-coffees.ts';
+import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
 import { parseBody } from './http.ts';
 import type { ApiEvent } from './http.ts';
 
@@ -50,19 +53,24 @@ export function acceptsBeanCreate(input: BeanCreate): boolean {
   return input.barcode === undefined || hasValidCheckDigit(input.barcode);
 }
 
-/** The bean as users see it, or undefined for a rejected one (404). */
-function visible(record: BeanRecord | undefined): Bean | undefined {
-  return record === undefined || record.status === 'rejected' ? undefined : record.bean;
+/** The record as users may see it, or undefined for a rejected one (404). */
+function visible(record: BeanRecord | undefined): BeanRecord | undefined {
+  return record === undefined || record.status === 'rejected' ? undefined : record;
 }
 
-/** GET /barcodes/{barcode}: the bean the canonical EAN-13 points to; undefined is 404. */
-export async function lookupBarcode(store: CatalogueStore, barcode: string): Promise<Bean | undefined> {
+/** GET /barcodes/{barcode}: the record the canonical EAN-13 points to; undefined is 404. The router joins catalogue_coffee (M7-T13). */
+export async function lookupBarcode(store: CatalogueStore, barcode: string): Promise<BeanRecord | undefined> {
   return visible(await store.getBeanByBarcode(canonicalBarcode(barcode)));
 }
 
-/** GET /beans/{bean_id}: the bean; undefined (404) if there is none or it was rejected. */
-export async function getBean(store: Pick<CatalogueStore, 'getBean'>, beanId: string): Promise<Bean | undefined> {
+/** GET /beans/{bean_id}: the record; undefined (404) if there is none or it was rejected. The router joins catalogue_coffee (M7-T13). */
+export async function getBeanRecord(store: Pick<CatalogueStore, 'getBean'>, beanId: string): Promise<BeanRecord | undefined> {
   return visible(await store.getBean(beanId));
+}
+
+/** The bean as stored, for the routes that only need to know it exists (community, top recipes); undefined if there is none or it was rejected. */
+export async function getBean(store: Pick<CatalogueStore, 'getBean'>, beanId: string): Promise<Bean | undefined> {
+  return (await getBeanRecord(store, beanId))?.bean;
 }
 
 /**
@@ -80,12 +88,18 @@ export async function getBean(store: Pick<CatalogueStore, 'getBean'>, beanId: st
  * `false` is the same as leaving it out. A barcode that already points to a
  * bean is BarcodeTakenError (409), from the repository's transaction.
  *
- * A `catalogue_coffee_id` is ItemNotFoundError (404), with nothing written:
- * the server holds no catalogue coffee yet.
+ * With a `catalogue_coffee_id` (never with a barcode: the schema refuses the
+ * pair) the bean is made from that coffee (M7-T23, catalogue-coffees.ts).
  */
-export async function createBean(store: CatalogueStore, input: BeanCreate, caller: UserId): Promise<Bean> {
-  // M7-T23 replaces this with the real catalogue coffee lookup.
-  if (input.catalogue_coffee_id !== undefined) throw new ItemNotFoundError('no such catalogue coffee');
+export async function createBean(
+  store: CatalogueStore,
+  input: BeanCreate,
+  caller: UserId,
+  coffeeDb?: CoffeeDbDependencies,
+  now: Date = new Date(),
+): Promise<Bean> {
+  const catalogueCoffeeId = input.catalogue_coffee_id;
+  if (catalogueCoffeeId !== undefined) return createBeanFromCatalogueCoffee(store, coffeeDb, { ...input, catalogue_coffee_id: catalogueCoffeeId }, caller, now);
   const barcode = input.barcode === undefined ? undefined : canonicalBarcode(input.barcode);
   let openFoodFacts: OpenFoodFactsProduct | undefined;
   if (input.open_food_facts_confirmed === true) {

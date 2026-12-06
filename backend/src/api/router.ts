@@ -52,6 +52,14 @@
 // id, bean id, S3 key, presigned URL, policy, signature, credential or Open
 // Food Facts text.
 //
+// (M7-T22, M7-T23, M7-T13) The pick flow GET /roaster_countries, GET /roasters,
+// GET /roasters/{roaster_id}/coffees and GET /catalogue_coffees/{id}, POST
+// /beans with a catalogue coffee, and `catalogue_coffee` and `roaster` on the
+// bean reads (catalogue-coffees.ts): free for every signed-in user; CoffeeDB
+// not reachable is 503 and the caller's day cap 429 on those routes only, a
+// bean read never fails because of CoffeeDB. Their answers are
+// `Cache-Control: private, no-store`.
+//
 // (M4-T35) Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
@@ -60,7 +68,7 @@ import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
 import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
-import type { ProfileInput } from '../generated/contract.ts';
+import type { Bean, ProfileInput } from '../generated/contract.ts';
 import type { AuditProcess } from '../generated/audit.ts';
 import { payloadDecision } from '../audit/subscription.ts';
 import { auditFailureLine } from '../audit/writer.ts';
@@ -69,6 +77,7 @@ import {
   AccountDeletedError,
   BarcodeTakenError,
   BeanNotFoundError,
+  CatalogueCoffeeTakenError,
   InvalidCursorError,
   InvalidKeyError,
   InvalidValuesError,
@@ -101,14 +110,26 @@ import {
   postSubscriptionTransaction,
 } from './subscription.ts';
 import type { SubscriptionConfig, SubscriptionOutcome, SubscriptionStore } from './subscription.ts';
-import { BarcodeParameterSchema, createBean, getBean, lookupBarcode, parseBeanCreate } from './catalogue.ts';
+import { BarcodeParameterSchema, createBean, getBeanRecord, lookupBarcode, parseBeanCreate } from './catalogue.ts';
+import {
+  CoffeeDbCallerCapError,
+  CoffeeDbNotReachableError,
+  ROASTERS_QUERY,
+  ROASTER_COFFEES_QUERY,
+  getCatalogueCoffee,
+  listRoasterCoffees,
+  listRoasterCountries,
+  listRoasters,
+  withCatalogueCoffee,
+} from './catalogue-coffees.ts';
+import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
 import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
 import { lookupOpenFoodFacts } from './open-food-facts.ts';
 import type { LookupResult, OpenFoodFactsLookupConfig } from './open-food-facts.ts';
 import type { CursorSigner } from './cursor.ts';
-import { empty, hasNoBody, json, parseBody, parseJsonBody, parseLimit, parseQuery } from './http.ts';
+import { empty, hasNoBody, json, parseBody, parseJsonBody, parseLimit, parseQuery, privateJson } from './http.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 import { brewResource, recipeResource, shelfResource } from './resources.ts';
 import type { ApiStore, Resource } from './resources.ts';
@@ -130,6 +151,12 @@ export interface ApiDependencies {
   readonly cursorSigner: () => Promise<CursorSigner | undefined>;
   /** The Open Food Facts client and the daily cap. Absent: the lookup answers from the cache only, else 503. */
   readonly openFoodFacts?: OpenFoodFactsLookupConfig;
+  /**
+   * The CoffeeDB lookup and the kept records (M7-T22, M7-T23, M7-T13). Absent:
+   * as lookups off (the pick flow answers not_available, an empty page or 404);
+   * a bean read of a bean from a catalogue coffee then answers 500.
+   */
+  readonly coffeeDb?: CoffeeDbDependencies;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
@@ -214,10 +241,14 @@ function outcomeOf(error: unknown): Outcome {
   if (
     error instanceof ShelfEntryInUseError ||
     error instanceof BarcodeTakenError ||
+    error instanceof CatalogueCoffeeTakenError ||
     error instanceof OpenFoodFactsHitMissingError
   ) {
     return failed(409, error);
   }
+  // Only POST /beans with a catalogue coffee throws these (M7-T23); a bean read never does.
+  if (error instanceof CoffeeDbNotReachableError) return failed(503, error);
+  if (error instanceof CoffeeDbCallerCapError) return failed(429, error);
   if (error instanceof InvalidCursorError || error instanceof InvalidKeyError || error instanceof InvalidValuesError) {
     return failed(400, error);
   }
@@ -402,6 +433,11 @@ function routesOf<I extends { vocabulary_version: number }, O>(resource: Resourc
   ];
 }
 
+/** A bean answer: `private, no-store` when it carries CoffeeDB text (M7-T13). */
+function beanAnswer(status: number, bean: Bean): ApiResult {
+  return bean.catalogue_coffee === undefined ? json(status, bean) : privateJson(status, bean);
+}
+
 /** The bean catalogue (M1-T4a). Shared, not user-scoped: the caller only has to be signed in. */
 const catalogueRoutes: Route[] = [
   {
@@ -409,11 +445,11 @@ const catalogueRoutes: Route[] = [
     segments: ['', 'barcodes', '{barcode}'],
     parameters: { barcode: BarcodeParameterSchema },
     operation: 'lookupBarcode',
-    handle: async ({ event, params, deps }) => {
+    handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return run(async () => {
         const found = await lookupBarcode(deps.store, params.barcode ?? '');
-        return found === undefined ? empty(404) : json(200, found);
+        return found === undefined ? empty(404) : beanAnswer(200, await withCatalogueCoffee(found, deps.coffeeDb, user));
       });
     },
   },
@@ -449,7 +485,8 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parseBeanCreate(event) : undefined;
       if (input === undefined) return BAD_REQUEST;
-      return run(async () => json(201, await attempt(() => createBean(deps.store, input, user), deps.retryDelayMs ?? jitteredDelay)));
+      const now = (deps.now ?? defaultNow)();
+      return run(async () => beanAnswer(201, await attempt(() => createBean(deps.store, input, user, deps.coffeeDb, now), deps.retryDelayMs ?? jitteredDelay)));
     },
   },
   {
@@ -457,11 +494,11 @@ const catalogueRoutes: Route[] = [
     segments: ['', 'beans', '{bean_id}'],
     parameters: { bean_id: IdSchema },
     operation: 'getBean',
-    handle: async ({ event, params, deps }) => {
+    handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return run(async () => {
-        const found = await getBean(deps.store, params.bean_id ?? '');
-        return found === undefined ? empty(404) : json(200, found);
+        const found = await getBeanRecord(deps.store, params.bean_id ?? '');
+        return found === undefined ? empty(404) : beanAnswer(200, await withCatalogueCoffee(found, deps.coffeeDb, user));
       });
     },
   },
@@ -474,6 +511,67 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return getCatalogueImage(deps.catalogueImages, params.image_id ?? '');
+    },
+  },
+];
+
+async function pickFlowOutcome(operation: () => Promise<PickFlowOutcome>): Promise<Outcome> {
+  try {
+    return await operation();
+  } catch (error) {
+    return outcomeOf(error);
+  }
+}
+
+/** The pick flow (M7-T22; ADR 0067, ADR 0053 point 7). Free, shared: the caller only has to be signed in; the token's subject counts for the day cap. */
+const pickFlowRoutes: Route[] = [
+  {
+    method: 'GET',
+    segments: ['', 'roaster_countries'],
+    parameters: {},
+    operation: 'listRoasterCountries',
+    handle: async ({ event, user, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return pickFlowOutcome(() => listRoasterCountries(deps.coffeeDb, user));
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'roasters'],
+    parameters: {},
+    operation: 'listRoasters',
+    handle: async ({ event, user, deps }) => {
+      const query = parseQuery(event, ROASTERS_QUERY);
+      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
+      // Fail closed: without the key no cursor is accepted or issued.
+      const signer = await deps.cursorSigner();
+      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
+      return pickFlowOutcome(() => listRoasters(deps.coffeeDb, signer, user, query));
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'roasters', '{roaster_id}', 'coffees'],
+    // RoasterIdPath: the contract's `Id`.
+    parameters: { roaster_id: IdSchema },
+    operation: 'listRoasterCoffees',
+    handle: async ({ event, user, params, deps }) => {
+      const query = parseQuery(event, ROASTER_COFFEES_QUERY);
+      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
+      const signer = await deps.cursorSigner();
+      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
+      return pickFlowOutcome(() => listRoasterCoffees(deps.coffeeDb, signer, user, params.roaster_id ?? '', query));
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'catalogue_coffees', '{catalogue_coffee_id}'],
+    // CatalogueCoffeeIdPath: the contract's `Id`.
+    parameters: { catalogue_coffee_id: IdSchema },
+    operation: 'getCatalogueCoffee',
+    handle: async ({ event, user, params, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return pickFlowOutcome(() => getCatalogueCoffee(deps.store, deps.coffeeDb, user, params.catalogue_coffee_id ?? ''));
     },
   },
 ];
@@ -758,6 +856,7 @@ export const ROUTES: readonly Route[] = [
   ...routesOf(brewResource),
   ...routesOf(recipeResource),
   ...catalogueRoutes,
+  ...pickFlowRoutes,
   ...labelPhotoRoutes,
   ...accountRoutes,
   ...communityRoutes,

@@ -103,8 +103,16 @@ describe('who may touch CoffeeDB', () => {
     expect(users.sort()).toEqual(['repository/coffeedb-store.ts', 'repository/keys.ts']);
   });
 
-  it('only the store writes CoffeeDB items, and only lookup.ts uses the store', () => {
-    expect(all.filter((file) => /CoffeeDbStore\b/.test(code(file))).map(rel).sort()).toEqual(['coffeedb/lookup.ts', 'repository/coffeedb-store.ts']);
+  it('only the store writes CoffeeDB items; the lookup, the API module of the kept records and the wiring name it', () => {
+    // api/catalogue-coffees.ts reads and renames the kept record (M7-T13) through the store's own methods; handlers/api.ts builds the store once.
+    expect(all.filter((file) => /CoffeeDbStore\b/.test(code(file))).map(rel).sort()).toEqual([
+      'api/catalogue-coffees.ts',
+      'coffeedb/lookup.ts',
+      'handlers/api.ts',
+      'repository/coffeedb-store.ts',
+    ]);
+    // The kept record that the bean transaction writes is built by the store's module only.
+    expect(all.filter((file) => /\bkeptCoffeeItem\b/.test(code(file))).map(rel).sort()).toEqual(['api/catalogue-coffees.ts', 'repository/coffeedb-store.ts']);
   });
 });
 
