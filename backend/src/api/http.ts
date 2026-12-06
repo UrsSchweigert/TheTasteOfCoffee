@@ -17,6 +17,8 @@ export const MAX_BODY_BYTES = 16 * 1024;
 
 /** `LimitQuery` in contracts/openapi.yaml: integer 1 to 100, default 50. Not generated (parameters are not). */
 export const LIMIT_QUERY = { minimum: 1, maximum: 100, default: 50 } as const;
+/** The contract's `RoasterLimitQuery` (since 0.24.0, ADR 0070 point 3.4): `GET /roasters` only; every other list takes LIMIT_QUERY. */
+export const ROASTER_LIMIT_QUERY = { minimum: 1, maximum: 200, default: 50 } as const;
 
 const NO_STORE = { 'cache-control': 'no-store' } as const;
 
@@ -143,10 +145,14 @@ export function parseQuery(event: ApiEvent, allowed: readonly string[]): Map<str
 
 const LIMIT_TEXT = /^[1-9][0-9]{0,2}$/;
 
-/** `limit` from the query: absent gives the default; anything but a plain integer in range is undefined (400). */
-export function parseLimit(value: string | undefined): number | undefined {
-  if (value === undefined) return LIMIT_QUERY.default;
+/**
+ * `limit` from the query: absent gives the default; anything but a plain
+ * integer in range is undefined (400). The range is the route's own (the
+ * contract's `LimitQuery`, 1 to 100, unless the route passes another).
+ */
+export function parseLimit(value: string | undefined, range: { readonly minimum: number; readonly maximum: number; readonly default: number } = LIMIT_QUERY): number | undefined {
+  if (value === undefined) return range.default;
   if (!LIMIT_TEXT.test(value)) return undefined;
   const limit = Number(value);
-  return limit >= LIMIT_QUERY.minimum && limit <= LIMIT_QUERY.maximum ? limit : undefined;
+  return limit >= range.minimum && limit <= range.maximum ? limit : undefined;
 }

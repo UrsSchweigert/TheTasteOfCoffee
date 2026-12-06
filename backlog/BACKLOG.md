@@ -4817,10 +4817,11 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The version is the next minor after `main` (M8-T1 took 0.23.0); `CHANGELOG` entry; the contract lint, `findAggregateCounters` and `scripts/check-no-free-text.sh` pass. Generated types (backend zod, iOS) regenerated with `check:generated`. Stands alone (contract).
 
 ### M7-T81 Backend: only offered coffees in a roaster's list, pages filled
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-browse
 - depends: M7-T80
+- note: backend-engineer, 2026-12-06 (CoffeeDB offered-count answer, from the published API description at https://www.coffeedb.pro/api/openapi.json, read 2026-12-06): yes. The `Roaster` schema has `coffee_lot_count` and `coffee_lot_available_count` (integers), but both are described as "Single-record endpoint only": `GET /v1/roasters/{slug}`, not the country list. So hiding roasters with nothing on offer would need one call per roaster (or a `fields=` request on the list that the description says does not carry them; the build did not test that against the live service). Nothing is built on it.
 - implements: ADR 0070 points 1.1 to 1.4 and 1.6; ADR 0067 addendum of 2026-12-06 (the `available` filter of the source)
 - acceptance:
   - The source call of a roaster's coffee list sends `available=true` (test with a fake source asserting the query). Anything archived or `available: false` that still arrives is dropped; every listed item has `available: true` (test).
@@ -4832,7 +4833,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - docs/05 Data model (the cache rows) and `backend/README.md` updated.
 
 ### M7-T82 Backend: roaster pages read at fixed offsets of 200 and cut for any limit
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-browse
 - depends: M7-T80
@@ -4845,7 +4846,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - docs/05 Data model updated (the old `ROASTERS#<offset>#<limit>` row replaced).
 
 ### M7-T83 Data: the GeoNames city table for "Roasters near me"
-- status: todo
+- status: done
 - owner: infra-engineer (scripts and data)
 - batch: server-browse
 - depends: none
@@ -4857,6 +4858,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `contracts/reference/README.md` (or the nearest index) lists the file as reference data, not vocabulary; a new GeoNames file becomes `cities.v2`, never an edit.
 
 ### M7-T84 Dev: deploy the offered-only lists and the roaster pages
+- note: backend-engineer, 2026-12-06: after the deploy, a coffee list that is already open with an old numeric cursor may show Try Again until it is reopened (the cursor format is now `<source page offset>-<items served>`).
 - status: todo
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
@@ -4887,6 +4889,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T80, M7-T85
 - implements: ADR 0070 points 1.5, 1.7 and 2.3; docs/04 F1 and F4
 - acceptance:
+  - An empty page that carries `next_cursor` means "read on", not "nothing on offer" (the server's bounded read-on can end short with a cursor).
   - "Browse roasters" opens the pick flow's country and roaster lists (`Catalogue/`, reused, not copied) in a browse mode; a roaster opens a read-only roaster page: name, city, the country (system region name), and its offered coffees, each with name, the mapped origin, process and roast level as vocabulary labels and "Data by coffeeDB" linked to its `coffeedb_url` (Safari only on a tap). Nothing is picked, saved, stored or queued (test over the store and the outbox).
   - Pick flow: the "no longer offered" tag is gone from coffee lists; a roaster with no offered coffee says "This roaster offers no coffees at CoffeeDB right now." with "Describe the coffee instead" (pick flow) or nothing more (browse). A saved bean of a coffee no longer offered keeps its name and credit (existing tests pass).
   - Paging, failures and "Try Again" as in the pick flow; no search field (`check-no-free-text.sh`).
@@ -4901,6 +4904,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - `contracts/reference/cities.v1.*` is bundled like the other reference files; a loader reads it lazily off the main thread, once per session, and an unreadable file means "near me not available" without a crash (test).
   - `Nearby/RoasterCityMatcher.swift` (pure, no CoreLocation, no UI): the normalisation and lookup rules of ADR 0070 point 3.6 (case and diacritics, ß, digits and parentheses dropped, the separator rule both ways, St./Sankt, most people wins, no fuzzy guess), only within the given country. Unit tests over a small fixture table: München/Munich/Muenchen, Nürnberg/Nuremberg, "Berlin-Kreuzberg", "80331 München", "Frankfurt" (most people), "St. Gallen"/"Sankt Gallen", a miss, a city in the wrong country.
+  - The loader parses the `=XX` country sections as described in the header of `cities.v1.tsv`. Lookup has two tiers: name and ASCII name first, alternate names only when that misses; a fixture case where a big city's alternate name equals a smaller place's name (the smaller place wins, test).
   - `NearbyRules` gains the 100 km constant, pinned by a unit test to `km_100` of `roaster_radii` in the bundled vocabulary (invariant 2), and "the countries within 100 km of a position" from the table (test: a Munich point gives DE and AT).
   - Performance: matching 1,000 roasters takes under 200 ms on the simulator (test with a measured bound).
 

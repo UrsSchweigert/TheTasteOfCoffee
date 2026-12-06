@@ -40,10 +40,10 @@ const ROASTER = roasterId(ROASTER_SLUG);
 const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbCountriesKey: () => keys.coffeeDbCountriesKey(),
   coffeeDbCountriesBuildKey: () => keys.coffeeDbCountriesBuildKey(),
-  coffeeDbRoasterPageKey: () => keys.coffeeDbRoasterPageKey('de', 0, 50),
+  coffeeDbRoasterPageKey: () => keys.coffeeDbRoasterPageKey('de', 0),
   coffeeDbRoasterKey: () => keys.coffeeDbRoasterKey(ROASTER),
   coffeeDbRoasterRefKey: () => keys.coffeeDbRoasterRefKey(ROASTER),
-  coffeeDbRoasterCoffeesKey: () => keys.coffeeDbRoasterCoffeesKey(ROASTER, 200, 200),
+  coffeeDbRoasterCoffeesKey: () => keys.coffeeDbRoasterCoffeesKey(ROASTER, 200),
   coffeeDbCoffeeKey: () => keys.coffeeDbCoffeeKey(COFFEE),
   coffeeDbCoffeeRefKey: () => keys.coffeeDbCoffeeRefKey(COFFEE),
   coffeeDbCoffeeKeptKey: () => keys.coffeeDbCoffeeKeptKey(COFFEE),
@@ -69,8 +69,10 @@ describe('CoffeeDB keys', () => {
   });
 
   it.each<[string, () => Key]>([
-    ['an upper-case country', () => keys.coffeeDbRoasterPageKey('DE', 0, 50)],
-    ['a page past the source limit', () => keys.coffeeDbRoasterPageKey('de', 990, 20)],
+    ['an upper-case country', () => keys.coffeeDbRoasterPageKey('DE', 0)],
+    ['a page past the source limit', () => keys.coffeeDbRoasterPageKey('de', 1000)],
+    ['a roaster page at an offset that is no fixed page', () => keys.coffeeDbRoasterPageKey('de', 990)],
+    ['a coffee page at an offset that is no fixed page', () => keys.coffeeDbRoasterCoffeesKey(ROASTER, 50)],
     ['a roaster id that is no Id', () => keys.coffeeDbRoasterKey(ROASTER_SLUG)],
     ['a coffee id that is the source UUID', () => keys.coffeeDbCoffeeKey(COFFEE_ID)],
   ])('refuses %s', (_name, build) => {

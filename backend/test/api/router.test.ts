@@ -3,7 +3,7 @@
 // references (404 and 409), signed cursors, limits, error mapping and logs.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { LIMIT_QUERY } from '../../src/api/http.ts';
+import { LIMIT_QUERY, ROASTER_LIMIT_QUERY } from '../../src/api/http.ts';
 import { PUBLIC_ROUTES, ROUTES } from '../../src/api/router.ts';
 import { BeanSchema, BrewPageSchema, BrewSchema, RecipePageSchema, RecipeSchema, ShelfEntryPageSchema, ShelfEntrySchema } from '../../src/generated/contract.ts';
 import { WriteConflictError, encodeCursor } from '../../src/repository/index.ts';
@@ -495,6 +495,8 @@ describe('lists and signed cursors', () => {
 
   it('limit is an integer from 1 to 100, default 50, exactly as the contract says', async () => {
     expect(contract.components.parameters.LimitQuery?.schema).toEqual({ type: 'integer', ...LIMIT_QUERY });
+    // GET /roasters has its own range since 0.24.0; every other list keeps this one.
+    expect(contract.components.parameters.RoasterLimitQuery?.schema).toEqual({ type: 'integer', ...ROASTER_LIMIT_QUERY });
     const { h } = await filled(3);
     expect((await pageOf(h, 'limit=1')).ids).toHaveLength(1);
     expect((await pageOf(h, 'limit=100')).ids).toHaveLength(3);

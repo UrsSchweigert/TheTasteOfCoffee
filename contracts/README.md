@@ -11,6 +11,7 @@ Everything the app and the backend agree on. Owned by the `contract-keeper` agen
 - `audit/v<N>/audit.json`: the closed lists of the audit records and the admin API (the admin contract binds `audit/v3/audit.json`). Not vocabulary, not the app's API.
 - `aggregation/v<N>/`: the plausibility reason ids and histogram buckets of the nightly aggregates, plus the aggregate item shapes (documented below). Not vocabulary, not API.
 - `mappings/coffeedb/v<N>/`: the tables from CoffeeDB's reference ids and tasting-note words to vocabulary ids (documented below). Not vocabulary, not API.
+- `reference/cities.v1.tsv`: the GeoNames city table for "Roasters near me" (ADR 0070 point 3.5): place name, ASCII name, country, latitude and longitude rounded to 0.01 degrees, population, and Latin-script alternate names for places of 100,000 people or more. Reference data, not vocabulary, not API. Made by `node scripts/geonames/convert.mjs <path-to-cities1000.txt>` (the dump stays outside the repository). Data from GeoNames (geonames.org), CC BY 4.0; the credit is in the file header and on the Sources page. A new GeoNames file becomes `cities.v2.tsv`, never an edit of `v1`.
 - `conversion/score_cases.json`: numbers-only cases of the score conversion between vocabulary versions (see "Converting scores between versions"). Not vocabulary, not API.
 - `lib/`, `test/`, `bin/`, `package.json`: the checks, the lock tool and the API lint (`bin/lint-openapi.mjs` and `bin/lint-admin.mjs`, also run by `scripts/check-no-free-text.sh`). Run `npm ci && npm test` here (Node 22).
 

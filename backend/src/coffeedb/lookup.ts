@@ -42,7 +42,7 @@
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import type { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
-import type { CachedLookup, CachedPage, CoffeeDbLimits, CoffeeDbRef, CoffeeDbStore, PagePosition, Reservation } from '../repository/coffeedb-store.ts';
+import type { CachedLookup, CachedPage, CoffeeDbLimits, CoffeeDbRef, CoffeeDbStore, Reservation } from '../repository/coffeedb-store.ts';
 import { WriteConflictError } from '../repository/errors.ts';
 import { LIST_RESULT_LIMIT, PAGE_LIMIT, createCoffeeDbClient } from './client.ts';
 import type { CoffeeDbClient, CoffeeDbResult, Fetch } from './client.ts';
@@ -52,10 +52,12 @@ import { COFFEEDB_KEY_PARAMETER_ENV, coffeeDbKeyFromParameterStore } from './key
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from './schemas.ts';
 import { COFFEEDB_SWITCH_PARAMETER_ENV, coffeeDbSwitch } from './switch.ts';
 
-export type { PagePosition } from '../repository/coffeedb-store.ts';
-
-/** A PagePosition's bounds (the source's): `limit` at most MAX_PAGE_LIMIT, `offset + limit` at most MAX_LIST_POSITION. For callers that map their own cursor (M7-T22). */
-export const MAX_PAGE_LIMIT = PAGE_LIMIT;
+/**
+ * Lists are read from the source in fixed pages of SOURCE_PAGE at offsets 0,
+ * SOURCE_PAGE, ... up to MAX_LIST_POSITION - SOURCE_PAGE (800), and cached per
+ * page (ADR 0070 points 1.4 and 3.4). The API cuts its own pages from them.
+ */
+export const SOURCE_PAGE = PAGE_LIMIT;
 export const MAX_LIST_POSITION = LIST_RESULT_LIMIT;
 /** The limits of the addendum: 800 source calls per UTC clock hour per stage, 100 lookups per caller and UTC day. */
 export const DEFAULT_LIMITS: CoffeeDbLimits = { hourlyBudget: 800, userDailyCap: 100 };
@@ -131,17 +133,26 @@ export interface LookupCoffee {
 
 /**
  * The user is taken from the token by the caller and used for the day cap
- * only; it is never sent to CoffeeDB. A page position is the source's: `limit`
- * 1 to 200 and `offset + limit` at most 1,000, else RangeError (the caller maps
- * its own cursor and limit to it; M7-T22).
+ * only; it is never sent to CoffeeDB. The two lists are read in fixed source
+ * pages of SOURCE_PAGE (200) at offsets 0 to 800 (anything else is RangeError);
+ * the caller cuts its own pages of any limit from them (M7-T81, M7-T82).
  */
 export interface CoffeeDbLookup {
   /** The countries that have roasters (cached 24 h; built on a cold cache). */
   roasterCountries(user: UserId): Promise<LookupResult<readonly LookupCountry[]>>;
-  /** One page of a country's roasters, A to Z as the source sorts them. not_found for an id that names no country. */
-  roastersOfCountry(user: UserId, countryId: string, position: PagePosition): Promise<LookupResult<LookupPage<LookupRoasterSummary>>>;
-  /** One page of a roaster's coffees, in the source's order (archived ones included; the caller sorts and filters). */
-  coffeesOfRoaster(user: UserId, roasterId: string, position: PagePosition): Promise<LookupResult<LookupPage<LookupCoffee>>>;
+  /**
+   * The source page of 200 roasters of a country at `offset` (0, 200, 400, 600
+   * or 800, else RangeError), A to Z as the source sorts them. not_found for an
+   * id that names no country.
+   */
+  roastersOfCountry(user: UserId, countryId: string, offset: number): Promise<LookupResult<LookupPage<LookupRoasterSummary>>>;
+  /**
+   * The source page of 200 coffees a roaster offers at `offset` (0, 200, 400,
+   * 600 or 800, else RangeError), asked with `available=true`, in the source's
+   * order. The caller drops what still arrives archived or not available, and
+   * sorts.
+   */
+  offeredCoffeesOfRoaster(user: UserId, roasterId: string, offset: number): Promise<LookupResult<LookupPage<LookupCoffee>>>;
   /** One coffee, by our id: known from a listing in the last 24 h or from a kept record. */
   coffee(user: UserId, catalogueCoffeeId: string): Promise<LookupResult<LookupCoffee>>;
   /** One roaster, by our id: known from a listing or a coffee read in the last 24 h. */
@@ -209,9 +220,8 @@ function defaultLog(line: LookupLogLine): void {
   console.log(JSON.stringify(line));
 }
 
-function checkPosition(position: PagePosition): void {
-  const { offset, limit } = position;
-  if (!Number.isInteger(offset) || !Number.isInteger(limit) || offset < 0 || limit < 1 || limit > PAGE_LIMIT || offset + limit > LIST_RESULT_LIMIT) {
+function checkOffset(offset: number): void {
+  if (!Number.isInteger(offset) || offset < 0 || offset % SOURCE_PAGE !== 0 || offset + SOURCE_PAGE > MAX_LIST_POSITION) {
     throw new RangeError('invalid page position');
   }
 }
@@ -398,17 +408,17 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       }
     },
 
-    async roastersOfCountry(user, id, position) {
-      checkPosition(position);
+    async roastersOfCountry(user, id, offset) {
+      checkOffset(offset);
       if (!(await available())) return NOT_AVAILABLE;
       const code = countryCodeOfId(id);
       if (code === undefined) return NOT_FOUND;
-      const cached = await store.readRoasterPage(code, position);
+      const cached = await store.readRoasterPage(code, offset);
       if (cached !== undefined) return fromCache(cached, (page) => pageOf(page, roasterSummaryOf));
       const fetchedAt = new Date(now());
-      const fetched = await fetchOne(user, 'roasters', (source) => source.roastersOfCountry(code, position));
+      const fetched = await fetchOne(user, 'roasters', (source) => source.roastersOfCountry(code, { offset, limit: SOURCE_PAGE }));
       if (fetched.kind === 'not_found') {
-        await store.writeRoasterPage(code, position, NOT_FOUND, fetchedAt);
+        await store.writeRoasterPage(code, offset, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
       if (fetched.kind !== 'ok') return fetched;
@@ -417,22 +427,22 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
         fetched.value.items.map((roaster): CoffeeDbRef => ({ kind: 'roaster', roasterId: roasterId(roaster.slug), slug: roaster.slug })),
         fetchedAt,
       );
-      await store.writeRoasterPage(code, position, { kind: 'ok', value: fetched.value }, fetchedAt);
+      await store.writeRoasterPage(code, offset, { kind: 'ok', value: fetched.value }, fetchedAt);
       return { kind: 'ok', value: pageOf(fetched.value, roasterSummaryOf) };
     },
 
-    async coffeesOfRoaster(user, id, position) {
-      checkPosition(position);
+    async offeredCoffeesOfRoaster(user, id, offset) {
+      checkOffset(offset);
       if (!(await available())) return NOT_AVAILABLE;
       if (!IdSchema.safeParse(id).success) return NOT_FOUND;
-      const stored = await store.readRoasterCoffees(id, position);
+      const stored = await store.readRoasterCoffees(id, offset);
       if (stored.cache !== undefined) return fromCache(stored.cache, (page) => pageOf(page, coffeeOf));
       const slug = stored.slug;
       if (slug === undefined) return NOT_FOUND;
       const fetchedAt = new Date(now());
-      const fetched = await fetchOne(user, 'coffees', (source) => source.coffeesOfRoaster(slug, position));
+      const fetched = await fetchOne(user, 'coffees', (source) => source.coffeesOfRoaster(slug, { offset, limit: SOURCE_PAGE }));
       if (fetched.kind === 'not_found') {
-        await store.writeRoasterCoffees(id, position, NOT_FOUND, fetchedAt);
+        await store.writeRoasterCoffees(id, offset, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
       if (fetched.kind !== 'ok') return fetched;
@@ -442,7 +452,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
         page.items.map((coffee): CoffeeDbRef => ({ kind: 'coffee', catalogueCoffeeId: catalogueCoffeeId(coffee.id), coffeeId: coffee.id, roasterSlug: slug })),
         fetchedAt,
       );
-      await store.writeRoasterCoffees(id, position, { kind: 'ok', value: page }, fetchedAt);
+      await store.writeRoasterCoffees(id, offset, { kind: 'ok', value: page }, fetchedAt);
       return { kind: 'ok', value: pageOf(page, coffeeOf) };
     },
 

@@ -432,12 +432,15 @@ function countryCodePart(code: string): string {
   return code;
 }
 
-/** `<offset>#<limit>`, the offset zero-padded so the pages of one list sort in order. */
-function pagePart(offset: number, limit: number): string {
-  if (!Number.isInteger(offset) || !Number.isInteger(limit) || offset < 0 || limit < 1 || offset + limit > MAX_LIST_RESULTS) {
+/** The size of every cached source page (client.ts, PAGE_LIMIT; ADR 0070 point 3.4): lists are read at offsets 0, 200, 400, 600 and 800 only. */
+const SOURCE_PAGE = 200;
+
+/** `<offset>`, zero-padded so the pages of one list sort in order; only a fixed page offset of 200 within the source's 1,000. */
+function pagePart(offset: number): string {
+  if (!Number.isInteger(offset) || offset < 0 || offset % SOURCE_PAGE !== 0 || offset + SOURCE_PAGE > MAX_LIST_RESULTS) {
     throw new InvalidKeyError('invalid page position');
   }
-  return `${String(offset).padStart(4, '0')}#${String(limit).padStart(3, '0')}`;
+  return String(offset).padStart(4, '0');
 }
 
 /** `CDB#COUNTRIES` / `LIST`: the cached countries that have roasters (24 h). */
@@ -454,9 +457,13 @@ export function coffeeDbCountriesBuildKey(): Key {
   return { pk: `${PREFIX.coffeeDb}COUNTRIES`, sk: COFFEEDB_SK.build };
 }
 
-/** `CDB#COUNTRY#<code>` / `ROASTERS#<offset>#<limit>`: one cached page of a country's roasters. */
-export function coffeeDbRoasterPageKey(countryCode: string, offset: number, limit: number): Key {
-  return { pk: `${PREFIX.coffeeDb}COUNTRY#${countryCodePart(countryCode)}`, sk: `ROASTERS#${pagePart(offset, limit)}` };
+/**
+ * `CDB#COUNTRY#<code>` / `ROASTERS200#<offset>`: one cached source page of 200
+ * of a country's roasters, at offset 0, 200, 400, 600 or 800 (M7-T82). The old
+ * `ROASTERS#<offset>#<limit>` items are never read; they expire by their TTL.
+ */
+export function coffeeDbRoasterPageKey(countryCode: string, offset: number): Key {
+  return { pk: `${PREFIX.coffeeDb}COUNTRY#${countryCodePart(countryCode)}`, sk: `ROASTERS200#${pagePart(offset)}` };
 }
 
 function coffeeDbRoasterPk(roasterId: string): string {
@@ -473,9 +480,15 @@ export function coffeeDbRoasterRefKey(roasterId: string): Key {
   return { pk: coffeeDbRoasterPk(roasterId), sk: COFFEEDB_SK.ref };
 }
 
-/** `CDB#ROASTER#<roasterId>` / `COFFEES#<offset>#<limit>`: one cached page of a roaster's coffees, or a cached source 404. */
-export function coffeeDbRoasterCoffeesKey(roasterId: string, offset: number, limit: number): Key {
-  return { pk: coffeeDbRoasterPk(roasterId), sk: `COFFEES#${pagePart(offset, limit)}` };
+/**
+ * `CDB#ROASTER#<roasterId>` / `OFFERED#<offset>`: one cached source page of 200
+ * of the roaster's offered coffees (read with `available=true`), at offset 0,
+ * 200, 400, 600 or 800, or a cached source 404 (M7-T81). The old
+ * `COFFEES#<offset>#<limit>` items, which may hold coffees no longer offered,
+ * are never read; they expire by their TTL.
+ */
+export function coffeeDbRoasterCoffeesKey(roasterId: string, offset: number): Key {
+  return { pk: coffeeDbRoasterPk(roasterId), sk: `OFFERED#${pagePart(offset)}` };
 }
 
 function coffeeDbCoffeePk(catalogueCoffeeId: string): string {

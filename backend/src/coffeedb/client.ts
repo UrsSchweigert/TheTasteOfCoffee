@@ -99,7 +99,7 @@ export interface CoffeeDbClient {
   hasRoasters(countryCode: string): Promise<CoffeeDbResult<boolean>>;
   /** `GET /v1/roasters?country=xx&order=name`: one page of a country's roasters, A to Z by name. */
   roastersOfCountry(countryCode: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbRoaster>>>;
-  /** `GET /v1/roasters/{slug}/coffee-lots`: one page of a roaster's coffees, in the source's order. */
+  /** `GET /v1/roasters/{slug}/coffee-lots?available=true`: one page of the coffees the roaster offers (ADR 0070 point 1.1), in the source's order. */
   coffeesOfRoaster(roasterSlug: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbCoffee>>>;
   /** `GET /v1/coffee-lots/{id}`: one coffee. */
   coffee(coffeeId: string): Promise<CoffeeDbResult<CoffeeDbCoffee>>;
@@ -297,7 +297,7 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
     },
     coffeesOfRoaster(roasterSlug, position) {
       if (!ROASTER_SLUG.test(roasterSlug) || !isPosition(position)) return invalidRequest();
-      const url = requestUrl(`/roasters/${roasterSlug}/coffee-lots`, { fields: FIELDS.coffeeList, ...page(position) });
+      const url = requestUrl(`/roasters/${roasterSlug}/coffee-lots`, { available: 'true', fields: FIELDS.coffeeList, ...page(position) });
       return get(url, (payload) => pageOf(payload, position.limit, parseCoffee));
     },
     coffee(coffeeId) {

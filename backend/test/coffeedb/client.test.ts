@@ -91,7 +91,7 @@ describe('requests', () => {
       'https://www.coffeedb.pro/api/v1/countries',
       `https://www.coffeedb.pro/api/v1/roasters?country=de&limit=1&fields=${fields(FIELDS.probe)}`,
       `https://www.coffeedb.pro/api/v1/roasters?country=de&order=name&fields=${fields(FIELDS.roasterList)}&limit=50&offset=400`,
-      `https://www.coffeedb.pro/api/v1/roasters/${ROASTER_SLUG}/coffee-lots?fields=${fields(FIELDS.coffeeList)}&limit=200&offset=200`,
+      `https://www.coffeedb.pro/api/v1/roasters/${ROASTER_SLUG}/coffee-lots?available=true&fields=${fields(FIELDS.coffeeList)}&limit=200&offset=200`,
       `https://www.coffeedb.pro/api/v1/coffee-lots/${COFFEE_ID}?fields=${fields(FIELDS.coffee)}`,
       `https://www.coffeedb.pro/api/v1/roasters/${ROASTER_SLUG}?fields=${fields(FIELDS.roaster)}`,
     ]);
@@ -121,7 +121,7 @@ describe('requests', () => {
     expect(Object.keys(call?.init ?? {}).sort()).toEqual(['headers', 'method', 'redirect', 'signal']);
     // Only the parameters of the calls: a country, a slug or id in the path, a page position and the field list.
     const url = new URL(call?.url ?? '');
-    expect([...url.searchParams.keys()].every((key) => ['country', 'order', 'fields', 'limit', 'offset'].includes(key))).toBe(true);
+    expect([...url.searchParams.keys()].every((key) => ['country', 'order', 'available', 'fields', 'limit', 'offset'].includes(key))).toBe(true);
   });
 
   it('has a 3 s deadline and a 2 MiB body limit by default', () => {

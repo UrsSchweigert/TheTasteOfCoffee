@@ -79,11 +79,6 @@ export interface CachedPage<T> {
   readonly hasMore: boolean;
 }
 
-export interface PagePosition {
-  readonly offset: number;
-  readonly limit: number;
-}
-
 /** What the table knows about a coffee: the cache, and the way back to the source. */
 export interface StoredCoffee {
   readonly cache: CachedLookup<CoffeeDbCoffee> | undefined;
@@ -367,12 +362,13 @@ export class CoffeeDbStore {
     return { ...coffeeDbCountriesBuildKey(), type: ITEM.build, source: SOURCE, state, build_id: buildId, until_ms: untilMs, expires_at: Math.ceil(untilMs / 1000) + 60 };
   }
 
-  public async readRoasterPage(countryCode: string, position: PagePosition): Promise<CachedLookup<CachedPage<CoffeeDbRoaster>> | undefined> {
-    return this.#cacheOf(await this.#get(coffeeDbRoasterPageKey(countryCode, position.offset, position.limit)), roasterPageValue);
+  /** One cached source page of 200 roasters; `offset` is 0, 200, 400, 600 or 800. */
+  public async readRoasterPage(countryCode: string, offset: number): Promise<CachedLookup<CachedPage<CoffeeDbRoaster>> | undefined> {
+    return this.#cacheOf(await this.#get(coffeeDbRoasterPageKey(countryCode, offset)), roasterPageValue);
   }
 
-  public async writeRoasterPage(countryCode: string, position: PagePosition, result: CachedLookup<CachedPage<CoffeeDbRoaster>>, fetchedAt: Date): Promise<void> {
-    await this.#putCache(coffeeDbRoasterPageKey(countryCode, position.offset, position.limit), result, fetchedAt);
+  public async writeRoasterPage(countryCode: string, offset: number, result: CachedLookup<CachedPage<CoffeeDbRoaster>>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbRoasterPageKey(countryCode, offset), result, fetchedAt);
   }
 
   /** The cached roaster and the way back to its slug, in two reads made together. */
@@ -385,17 +381,17 @@ export class CoffeeDbStore {
     await this.#putCache(coffeeDbRoasterKey(roasterId), result, fetchedAt);
   }
 
-  /** One cached page of the roaster's coffees and the way back to its slug, in two reads made together. */
-  public async readRoasterCoffees(roasterId: string, position: PagePosition): Promise<StoredRoaster<CachedPage<CoffeeDbCoffee>>> {
+  /** One cached source page of 200 of the roaster's offered coffees (`offset` 0, 200, 400, 600 or 800) and the way back to its slug, in two reads made together. */
+  public async readRoasterCoffees(roasterId: string, offset: number): Promise<StoredRoaster<CachedPage<CoffeeDbCoffee>>> {
     const [cache, ref] = await Promise.all([
-      this.#get(coffeeDbRoasterCoffeesKey(roasterId, position.offset, position.limit)),
+      this.#get(coffeeDbRoasterCoffeesKey(roasterId, offset)),
       this.#get(coffeeDbRoasterRefKey(roasterId)),
     ]);
     return { cache: this.#cacheOf(cache, coffeePageValue), slug: this.#roasterSlugOf(ref) };
   }
 
-  public async writeRoasterCoffees(roasterId: string, position: PagePosition, result: CachedLookup<CachedPage<CoffeeDbCoffee>>, fetchedAt: Date): Promise<void> {
-    await this.#putCache(coffeeDbRoasterCoffeesKey(roasterId, position.offset, position.limit), result, fetchedAt);
+  public async writeRoasterCoffees(roasterId: string, offset: number, result: CachedLookup<CachedPage<CoffeeDbCoffee>>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbRoasterCoffeesKey(roasterId, offset), result, fetchedAt);
   }
 
   /** The cached coffee and the way back to the source (a live `REF`, else the `KEPT` record), in three reads made together. */
