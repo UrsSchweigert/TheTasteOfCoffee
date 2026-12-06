@@ -73,7 +73,11 @@ final class ReferenceRecipesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(raw.count, 100)
         XCTAssertEqual(set.recipes.count, raw.count, "every recipe of the committed set is shown")
         XCTAssertEqual(set.skippedRecipes, 0)
-        XCTAssertEqual(file["vocabulary_version"] as? Int, Vocabulary.version, "a newer vocabulary needs a regenerated set")
+        // Made for v5; the app bundles v6 since M2-T140, which changed only the score scale, a value no recipe holds
+        // (the next test checks every recipe against the bundled ranges and field rules). Never a newer version.
+        let version = try XCTUnwrap(file["vocabulary_version"] as? Int)
+        XCTAssertLessThanOrEqual(version, Vocabulary.version, "a newer vocabulary needs a newer app")
+        XCTAssertEqual(version, 5)
         XCTAssertEqual(Set(set.recipes.map(\.id)), Set(raw.compactMap { $0["id"] as? String }))
         XCTAssertEqual(set.recipes.count, Set(set.recipes.map(\.id)).count, "ids are unique")
     }

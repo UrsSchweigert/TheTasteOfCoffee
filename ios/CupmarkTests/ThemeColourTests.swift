@@ -81,7 +81,7 @@ final class ThemeColourTests: XCTestCase {
         ("ErrorText", "FormBackground"),
         ("ErrorText", "ListBackground"),
         ("ErrorText", "Surface"),
-        // The average marker of the rating sliders (M2-T48).
+        // The average marker of the rating's rows of beans (M2-T48).
         ("AverageMarker", "FormBackground"),
         ("AverageMarker", "ListBackground"),
         ("AverageMarker", "Surface"),

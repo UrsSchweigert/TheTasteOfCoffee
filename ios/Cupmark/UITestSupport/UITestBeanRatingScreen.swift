@@ -1,9 +1,9 @@
 #if DEBUG
 import SwiftUI
 
-/// The bean rating control (M2-T139) on a screen of its own for the UI tests, since no screen of the app uses it
-/// before M2-T140: an unset row, a row with both markers, and room below them so the screen scrolls. The scale is the
-/// newest published one (`Vocabulary.scoreScales`), the bean scale of v6; the markers' values are fixtures.
+/// The bean rating control (M2-T139) on a screen of its own for the UI tests of the control itself (the rating screen
+/// uses it from M2-T140): an unset row, a row with both markers, and room below them so the screen scrolls. The scale
+/// is the newest published one (`Vocabulary.scoreScales`), the bean scale of v6; the markers' values are fixtures.
 struct UITestBeanRatingScreen: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage

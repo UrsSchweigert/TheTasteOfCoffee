@@ -7,7 +7,7 @@ import SwiftUI
 /// catalog with English and German, and that the catalog has no unused key.
 enum L10n {
     static var appTitle: LocalizedStringKey { "app.title" }
-    /// VoiceOver's value of a control on a scale without a unit ("7.5 of 10", M2-T33); both
+    /// VoiceOver's value of a control on a scale without a unit ("3.5 of 5", M2-T33); both
     /// numbers in the device locale. `bundle` is the app bundle; tests pass a language's `.lproj`.
     static func valueOfScale(_ value: String, of maximum: String, bundle: Bundle = .main) -> String { String(localized: "accessibility.value_of_scale \(value) \(maximum)", bundle: bundle) }
     static var rootMethodsHeader: LocalizedStringKey { "root.methods.header" }
@@ -401,7 +401,7 @@ enum L10n {
     /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
-    // the markers on the rating sliders. Placeholders are positional; no plural forms.
+    // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }
     static var coffeeSummaryHint: LocalizedStringKey { "coffee_summary.hint" }
     /// `%1$@` is the mean overall score, `%2$@` the number of rated brews.
@@ -413,10 +413,10 @@ enum L10n {
     static func brewListOverall(_ score: String) -> String { String(localized: "brew_list.overall \(score)") }
     static func brewListAverage(_ mean: String) -> String { String(localized: "brew_list.average \(mean)") }
     static func brewListAverageSpoken(_ mean: String) -> String { String(localized: "brew_list.average_spoken \(mean)") }
-    /// The slider's marker: `%1$@` is the number, or "7.5 of 10" for the spoken one.
+    /// The bean row's own-average marker: `%1$@` is the number, or "3.5 of 5" for the spoken one.
     static func ratingMarkerOwn(_ mean: String) -> String { String(localized: "rating.marker.own \(mean)") }
     static func ratingMarkerOwnSpoken(_ mean: String) -> String { String(localized: "rating.marker.own_spoken \(mean)") }
-    /// VoiceOver for the community's value, "Community average 7.4 of 10, from 12 raters" (M4-T23); `%1$@` is the mean on the scale, `%2$@` the raters.
+    /// VoiceOver for the community's value, "Community average 3.7 of 5, from 12 raters" (M4-T23); `%1$@` is the mean on the scale, `%2$@` the raters.
     static func ratingMarkerCommunitySpoken(_ mean: String, raters: String, bundle: Bundle = .main) -> String { String(localized: "rating.marker.community_spoken \(mean) \(raters)", bundle: bundle) }
     // Recipes and repeats (M2-T27).
     static var brewRepeatLast: LocalizedStringKey { "brew.repeat_last" }
@@ -486,6 +486,8 @@ enum L10n {
     static var exportStart: LocalizedStringKey { "export.start" }
     static var exportPreparing: LocalizedStringKey { "export.preparing" }
     static var exportFooter: LocalizedStringKey { "export.footer" }
+    /// One sentence on the export screen (M2-T140, ADR 0057): older ratings are in the file on their own scale.
+    static var exportScaleNote: LocalizedStringKey { "export.scale_note" }
     static var exportShare: LocalizedStringKey { "export.share" }
     static var exportDone: LocalizedStringKey { "export.done" }
     static var exportPendingChanges: LocalizedStringKey { "export.pending_changes" }
@@ -660,11 +662,11 @@ enum L10n {
     static func referenceTendencyAccessibility(dimension: String) -> String { String(localized: "reference_card.tendency_accessibility \(dimension)") }
     /// Two adjacent levels: "Medium to High".
     static func referenceTendencySpan(from: String, to: String) -> String { String(localized: "reference_card.tendency_span \(from) \(to)") }
-    /// A range beside a criterion: "7.0 to 8.0".
+    /// A range beside a criterion: "3.5 to 4.0".
     static func referenceBandRange(low: String, high: String) -> String { String(localized: "reference_band.range \(low) \(high)") }
-    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 7.0 to 8.0".
+    /// Spoken when the reference is the assumed arabica one: "assumed arabica reference range 3.5 to 4.0".
     static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
-    /// The spoken range of a criterion: "reference range 7.0 to 8.0".
+    /// The spoken range of a criterion: "reference range 3.5 to 4.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }

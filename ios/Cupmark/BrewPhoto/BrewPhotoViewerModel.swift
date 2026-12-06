@@ -13,7 +13,7 @@ struct BrewPhotoViewerDetail: Identifiable, Equatable, Sendable {
     let title: String
     /// "18.5 g", "1:16.2", "94°C", "7.5".
     let value: String
-    /// Like `value`, but for a score "7.5 of 10".
+    /// Like `value`, but for a score "3.5 of 5".
     let spokenValue: String
 
     var id: Field { field }

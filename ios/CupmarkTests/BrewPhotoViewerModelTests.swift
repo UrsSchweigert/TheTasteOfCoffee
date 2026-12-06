@@ -90,7 +90,7 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         XCTAssertEqual(try detail(.temperature, in: model).value, BrewFormat.value(94, of: .temperature, locale: locale(.en)))
         XCTAssertEqual(try detail(.grind, in: model).value, BrewFormat.value(4.5, of: .grind, locale: locale(.en)))
         XCTAssertEqual(try detail(.score, in: model).value, RatingFormat.score(overall, locale: locale(.en)))
-        XCTAssertEqual(try detail(.score, in: model).spokenValue, "\(RatingFormat.score(overall, locale: locale(.en))) of 10")
+        XCTAssertEqual(try detail(.score, in: model).spokenValue, "\(RatingFormat.score(overall, locale: locale(.en))) of 5")
         XCTAssertEqual(try detail(.dose, in: model).spokenValue, try detail(.dose, in: model).value, "only a score is read differently")
     }
 
@@ -104,7 +104,7 @@ final class BrewPhotoViewerModelTests: XCTestCase {
         let doseValue = try detail(.dose, in: model).value
         XCTAssertTrue(doseValue.contains("18,0"), doseValue)
         let scoreSpoken = try detail(.score, in: model).spokenValue
-        XCTAssertTrue(scoreSpoken.contains(" von 10"), scoreSpoken)
+        XCTAssertTrue(scoreSpoken.contains(" von 5"), scoreSpoken)
     }
 
     func testAnUnratedBrewHasNoScoreAndValuesThatAreNotSetAreLeftOut() throws {

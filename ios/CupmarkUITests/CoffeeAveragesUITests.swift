@@ -6,7 +6,7 @@ import XCTest
 /// brews. One test (one launch) opens the bag with brews and reads the dimension rows and the
 /// number of rated brews, goes back, then opens the bag without brews and reads the empty state. Nothing
 /// is typed (invariant 1). The unit tests (`CoffeeAveragesTests`) check the values; this
-/// checks that the section is on the screen, read by VoiceOver as "label, x of 10".
+/// checks that the section is on the screen, read by VoiceOver as "label, x of 5".
 final class CoffeeAveragesUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -122,7 +122,7 @@ final class CoffeeAveragesUITests: XCTestCase {
         checkReferenceBand(app)
 
         // The rows, read by scrolling down through the list (it is lazy): each is one element
-        // with the criterion as its label and "x of 10" as its value.
+        // with the criterion as its label and "x of 5" as its value.
         let rows = app.descendants(matching: .any).matching(identifier: "coffee-average-row")
         var seen: [String: String] = [:]
         var idleSwipes = 0
@@ -154,8 +154,8 @@ final class CoffeeAveragesUITests: XCTestCase {
         // tests check the order and the values against the generated enum.
         XCTAssertGreaterThanOrEqual(seen.count, 8, "one row per criterion: \(seen)")
         for (label, value) in seen {
-            let spoken = value.range(of: #"^\d+(\.\d)? of \d+$"#, options: .regularExpression)
-            XCTAssertNotNil(spoken, "\(label) is read as 'x of 10', not '\(value)'")
+            let spoken = value.range(of: #"^\d+(\.\d)? of 5$"#, options: .regularExpression)
+            XCTAssertNotNil(spoken, "\(label) is read as 'x of 5', not '\(value)'")
         }
     }
 

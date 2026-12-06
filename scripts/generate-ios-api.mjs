@@ -35,7 +35,7 @@ import { API_ENUMS, loadOpenApi, resolveRef } from '../contracts/lib/openapi.mjs
 import { loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import {
   describeVocabulary,
-  appVocabularyVersion,
+  latestPublishedVersion,
   lowerCamel,
   singular,
   swiftCase,
@@ -1028,7 +1028,7 @@ function main() {
   // --file=<path> compares or writes another file than GENERATED_FILE; the script tests use it.
   const fileArgument = process.argv.find((a) => a.startsWith('--file='));
   const file = fileArgument === undefined ? GENERATED_FILE : resolve(fileArgument.slice('--file='.length));
-  const vocabularyVersion = appVocabularyVersion();
+  const vocabularyVersion = latestPublishedVersion();
   const source = generateSwift({ doc: loadOpenApi(), vocabularyVersion, vocabularyFiles: loadVocabulary(vocabularyVersion) });
   const target = relative(root, file);
 

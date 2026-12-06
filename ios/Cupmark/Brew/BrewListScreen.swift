@@ -199,8 +199,8 @@ struct BrewListRowView: View {
     }
 
     /// A rated brew's own overall score and, next to it, the coffee's average overall ("avg
-    /// 7.4", only with two or more rated brews), so a brew is read against the others
-    /// (M2-T48). VoiceOver reads "Overall 8.0, coffee average 7.4".
+    /// 3.7", only with two or more rated brews), so a brew is read against the others
+    /// (M2-T48). VoiceOver reads "Overall 4.0, coffee average 3.7".
     private func scoreLine(_ overall: Double) -> some View {
         HStack(spacing: 12) {
             Text(verbatim: L10n.brewListOverall(RatingFormat.shownScore(overall, locale: locale)))

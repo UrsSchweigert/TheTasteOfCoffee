@@ -112,7 +112,7 @@ final class RatingTests: XCTestCase {
         var values = RatingValues(try StoreFixtures.rating())
         for stored in [Bool?.none, .some(true), .some(false)] {
             values.buyAgain = stored
-            let draft = RatingDraft(values)
+            let draft = RatingDraft(values, madeWith: Vocabulary.version)
             XCTAssertEqual(draft.buyAgain, stored)
             XCTAssertEqual(try draft.apiRating().buyAgain, stored)
         }
@@ -120,17 +120,17 @@ final class RatingTests: XCTestCase {
 
     func testAStoredRatingRoundTripsThroughTheDraft() throws {
         let rating = try StoreFixtures.rating()
-        let draft = RatingDraft(RatingValues(rating))
+        let draft = RatingDraft(RatingValues(rating), madeWith: Vocabulary.version)
         XCTAssertTrue(draft.isComplete)
         XCTAssertEqual(try draft.apiRating(), rating)
-        XCTAssertEqual(RatingDraft(nil), RatingDraft())
+        XCTAssertEqual(RatingDraft(nil, madeWith: Vocabulary.version), RatingDraft())
     }
 
     func testIdsTheBundledVocabularyDoesNotKnowAreLeftOutWhenARatingIsOpened() throws {
         var values = RatingValues(try StoreFixtures.rating())
         values.flavourNotes = (values.flavourNotes ?? []) + ["not_a_note"]
         values.intensities?["not_a_dimension"] = try StoreFixtures.first(Vocabulary.IntensityLevel.self).rawValue
-        let draft = RatingDraft(values)
+        let draft = RatingDraft(values, madeWith: Vocabulary.version)
         XCTAssertEqual(try draft.apiRating(), try StoreFixtures.rating())
     }
 
@@ -147,9 +147,9 @@ final class RatingTests: XCTestCase {
         let criterion = try StoreFixtures.first(Vocabulary.Criterion.self)
         var draft = RatingDraft()
         let cases: [(Double, Double)] = [
-            (7.3, 7.5),
-            (7.2, 7.0),
-            (7.75, 8.0),
+            (3.3, 3.5),
+            (3.2, 3.0),
+            (3.75, 4.0),
             (scale.minimum + scale.multipleOf * 2.4, scale.minimum + scale.multipleOf * 2),
             (scale.maximum + 3, scale.maximum),
             (scale.minimum - 3, scale.minimum),
@@ -167,22 +167,23 @@ final class RatingTests: XCTestCase {
         XCTAssertNil(draft.score(for: criterion))
     }
 
-    func testTheSliderStartsInTheMiddleAndATouchSetsTheScore() throws {
+    /// M2-T140: a criterion starts without a score; its bean row sets one on the scale's half steps.
+    func testACriterionStartsUnsetAndItsBeanRowSetsTheScore() throws {
         let store = try AccountStore.inMemory()
         let brew = try syncedBrew(in: store)
         let model = RatingFormModel(brew: brew.localID, store: store)
         let criterion = try StoreFixtures.first(Vocabulary.Criterion.self)
         XCTAssertNil(model.scoreText(for: criterion))
-        XCTAssertEqual(model.sliderValue(for: criterion), scale.middle, accuracy: 1e-9)
+        XCTAssertNil(model.spokenScoreText(for: criterion))
+        XCTAssertNil(model.draft.score(for: criterion), "nothing is set before the row is used")
 
-        model.beginSliding(criterion)
-        XCTAssertEqual(model.draft.score(for: criterion), scale.middle, "a touch without a move sets the value shown")
-        model.setSliderValue(8.3, for: criterion)
-        XCTAssertEqual(model.draft.score(for: criterion), 8.5)
-        XCTAssertEqual(model.scoreText(for: criterion, locale: Locale(identifier: "en_US")), "8.5")
-        XCTAssertEqual(model.scoreText(for: criterion, locale: Locale(identifier: "de_DE")), "8,5")
-        model.beginSliding(criterion)
-        XCTAssertEqual(model.draft.score(for: criterion), 8.5, "touching a set slider keeps its score")
+        model.setScore(3.3, for: criterion)
+        XCTAssertEqual(model.draft.score(for: criterion), 3.5)
+        XCTAssertEqual(model.scoreText(for: criterion, locale: Locale(identifier: "en_US")), "3.5")
+        XCTAssertEqual(model.scoreText(for: criterion, locale: Locale(identifier: "de_DE")), "3,5")
+        model.setScore(scale.maximum + 2, for: criterion)
+        XCTAssertEqual(model.draft.score(for: criterion), scale.maximum, "never above the top of the scale")
+        XCTAssertTrue(model.hasChanges)
     }
 
     // MARK: - Questions
@@ -236,7 +237,7 @@ final class RatingTests: XCTestCase {
         var values = RatingValues(try StoreFixtures.rating())
         let notes = Vocabulary.FlavourNote.allCases.prefix(RatingDraft.maxFlavourNotes + 2).map(\.rawValue)
         values.flavourNotes = notes + [notes[0]]
-        let draft = RatingDraft(values)
+        let draft = RatingDraft(values, madeWith: Vocabulary.version)
         XCTAssertEqual(draft.flavourNotes.map(\.rawValue), Array(notes.prefix(RatingDraft.maxFlavourNotes)))
     }
 
@@ -260,7 +261,7 @@ final class RatingTests: XCTestCase {
         let criteria = Vocabulary.Criterion.allCases
         let missing = try StoreFixtures.last(Vocabulary.Criterion.self)
         for criterion in criteria where criterion != missing {
-            model.setSliderValue(scale.maximum, for: criterion)
+            model.setScore(scale.maximum, for: criterion)
         }
 
         XCTAssertFalse(model.draft.isComplete)
@@ -283,7 +284,7 @@ final class RatingTests: XCTestCase {
         XCTAssertNil(brew.rating)
         XCTAssertTrue(try queue(store).isEmpty)
 
-        model.setSliderValue(scale.minimum, for: missing)
+        model.setScore(scale.minimum, for: missing)
         XCTAssertNil(model.failure, "the note goes once every criterion has a score")
         XCTAssertTrue(model.canSave)
         XCTAssertTrue(model.save())

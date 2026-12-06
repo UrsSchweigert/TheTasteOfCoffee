@@ -15,16 +15,16 @@ final class AccessibilityValueTests: XCTestCase {
     private let german = Locale(identifier: "de_DE")
 
     func testAScoreReadsOnItsScaleInEnglish() throws {
-        XCTAssertEqual(RatingFormat.spokenScore(7.5, locale: english, bundle: try bundle(.en)), "7.5 of 10")
+        XCTAssertEqual(RatingFormat.spokenScore(3.5, locale: english, bundle: try bundle(.en)), "3.5 of 5")
     }
 
     func testAScoreReadsOnItsScaleInGerman() throws {
-        XCTAssertEqual(RatingFormat.spokenScore(7.5, locale: german, bundle: try bundle(.de)), "7,5 von 10")
+        XCTAssertEqual(RatingFormat.spokenScore(3.5, locale: german, bundle: try bundle(.de)), "3,5 von 5")
     }
 
     func testTheTopOfTheScaleHasOnlyTheDigitsItNeeds() throws {
-        // The score keeps the scale's one decimal ("10.0"); the top of the scale does not.
-        XCTAssertEqual(RatingFormat.spokenScore(RatingDraft.scale.maximum, locale: english, bundle: try bundle(.en)), "10.0 of 10")
+        // The score keeps the scale's one decimal ("5.0"); the top of the scale does not.
+        XCTAssertEqual(RatingFormat.spokenScore(RatingDraft.scale.maximum, locale: english, bundle: try bundle(.en)), "5.0 of 5")
         XCTAssertEqual(AccessibilityValue.ofScale("12", maximum: 40, locale: english, bundle: try bundle(.en)), "12 of 40")
         XCTAssertEqual(AccessibilityValue.ofScale("9,5", maximum: 10.5, locale: german, bundle: try bundle(.de)), "9,5 von 10,5")
     }

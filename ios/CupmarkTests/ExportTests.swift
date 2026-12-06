@@ -77,6 +77,22 @@ final class ExportTests: XCTestCase {
         return (server, client)
     }
 
+    // MARK: - The scale note (M2-T140)
+
+    /// The export entry says, in one sentence, that older ratings are in the file on their own scale. A UI test cannot
+    /// open the export screen: the UI-test launches have no sync engine, so the screen shows "not configured" there.
+    func testTheScaleNoteSaysOlderRatingsKeepTheirScaleInBothLanguages() throws {
+        let app = Bundle(for: AppBundleToken.self)
+        let expected = [
+            "en": "Older ratings are in the file on the scale they were made with.",
+            "de": "Ältere Bewertungen stehen in der Datei auf der Skala, mit der sie gemacht wurden.",
+        ]
+        for (language, sentence) in expected {
+            let bundle = try XCTUnwrap(app.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            XCTAssertEqual(bundle.localizedString(forKey: "export.scale_note", value: "MISSING", table: nil), sentence, language)
+        }
+    }
+
     // MARK: - The request
 
     func testItCallsGetExportWithTheTokenAndNothingElse() async throws {

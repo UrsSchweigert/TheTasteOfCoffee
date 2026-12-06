@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 // The bean rating control (M2-T139, ADR 0057, docs/design/bean-rating-proposal.md "Proposed input" and
-// "Indicators"): five beans per criterion, in half-bean steps, for vocabulary v6. A component of its own; no screen
-// uses it until M2-T140. Nothing is typed (invariant 1): a tap, a drag across the row or a VoiceOver swipe.
+// "Indicators"): five beans per criterion, in half-bean steps, for vocabulary v6. The rating screen uses it for every
+// criterion (M2-T140, `RatingBeanRow`). Nothing is typed (invariant 1): a tap, a drag across the row or a VoiceOver
+// swipe.
 
 /// The rules of the control, pure so they are tested without a view. The scale is passed in from the vocabulary
 /// (`Vocabulary.scoreScales`), never typed: one bean per whole number up to the maximum.
@@ -38,6 +39,21 @@ struct BeanRatingRules: Equatable, Sendable {
         return min(beanCount, Int(position.rounded(.down)) + 1)
     }
 
+    /// Whether a touch at `x`, `y` lies on a row `width` by `height` points (edges included). In a Form the cell passes
+    /// a tap anywhere in it (beside the beans, on the title or the question) to the row's gesture, so a touch off the
+    /// row must set nothing (M2-T140 review: a tap right of the beans set 5 and Save rewrote an older rating).
+    func isOnRow(x: Double, y: Double, width: Double, height: Double) -> Bool {
+        width > 0 && height > 0 && x >= 0 && x <= width && y >= 0 && y <= height
+    }
+
+    /// The bean under a tap at `x`, `y` on a row `width` by `height` points, or nil when the tap is off the row.
+    func bean(atX x: Double, y: Double, width: Double, height: Double) -> Int? {
+        guard isOnRow(x: x, y: y, width: width, height: height) else {
+            return nil
+        }
+        return bean(atFraction: x / width)
+    }
+
     /// The value under `fraction` of the row's width while dragging: the leading half of a bean gives its half, the
     /// trailing half its whole value, in the scale's steps and never outside it.
     func value(atFraction fraction: Double) -> Double {
@@ -46,8 +62,8 @@ struct BeanRatingRules: Equatable, Sendable {
         return clamped(steps * scale.multipleOf)
     }
 
-    /// A VoiceOver swipe up (`up`) or down by one step. An unset row starts where the rating slider starts, the middle
-    /// of the scale, so the first swipe gives the middle plus or minus one step, as the slider does.
+    /// A VoiceOver swipe up (`up`) or down by one step. An unset row starts from the middle of the scale, so the first
+    /// swipe gives the middle plus or minus one step (as the rating's sliders did before M2-T140).
     func adjusted(_ current: Double?, up: Bool) -> Double {
         let start = current ?? scale.middle
         let next = start + (up ? scale.multipleOf : -scale.multipleOf)
@@ -79,7 +95,9 @@ struct BeanRatingRules: Equatable, Sendable {
 ///
 /// Every bean is a 44 by 44 point target, also on the iPhone SE, and the row keeps that width at every text size (only
 /// the title above it wraps), so it never clips. VoiceOver: one adjustable element, labelled by the criterion, valued
-/// "3.5 of 5" or "Not rated"; swipe up and down move by one half step.
+/// "3.5 of 5" or "Not rated", with the question as its hint; swipe up and down move by one half step. A VoiceOver
+/// double tap sets nothing (M2-T140): the row's default action is its own empty one, so it never reaches the tap
+/// gesture, which would read the activation point in the middle of the row as a tap on the third bean.
 struct BeanRatingControl: View {
     let title: String
     let rules: BeanRatingRules
@@ -89,6 +107,8 @@ struct BeanRatingControl: View {
     /// The community's mean, drawn as a ring; nil draws none.
     var communityMean: Double? = nil
     var identifier = "bean-rating"
+    /// The criterion's question, under the title and as VoiceOver's hint; nil shows none.
+    var question: String? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -122,6 +142,13 @@ struct BeanRatingControl: View {
                     .foregroundStyle(value == nil ? Theme.textSecondary : Theme.accent)
             }
             .accessibilityHidden(true)
+            if let question {
+                Text(verbatim: question)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
             beans
         }
     }
@@ -139,18 +166,29 @@ struct BeanRatingControl: View {
                 .allowsHitTesting(false)
         }
         .contentShape(Rectangle())
+        // A tap off the row sets nothing: in a Form the cell passes a tap anywhere in it to this gesture.
         .onTapGesture(coordinateSpace: .local) { location in
-            let bean = rules.bean(atFraction: Double(location.x / rowWidth))
+            guard let bean = rules.bean(atX: Double(location.x), y: Double(location.y), width: Double(rowWidth), height: Double(Self.beanTarget)) else {
+                return
+            }
             set(rules.tapped(bean: bean, current: value))
         }
-        // Sideways only: a drag that is mostly vertical is left to the scroll view around the row.
-        .modifier(BeanRowDrag(dragStart: Self.dragStart) { x in
+        // Sideways only: a drag that is mostly vertical is left to the scroll view around the row. A drag that starts
+        // off the row sets nothing.
+        .modifier(BeanRowDrag(dragStart: Self.dragStart, startsOnRow: startsOnRow) { x in
             set(rules.value(atFraction: Double(x / rowWidth)))
         })
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: value)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(Text(verbatim: spokenValue))
+        .accessibilityHint(hint)
+        // A VoiceOver double tap does nothing: without this default action SwiftUI activates the row through its tap
+        // gesture at the activation point, the middle of the row, which set the third bean. The value is set with the
+        // adjustable action below (BeanRatingControlTests activates the row through UIKit's accessibility to check it).
+        .accessibilityAction {}
+        // The default action adds the button trait; the row is read as adjustable only, as before.
+        .accessibilityRemoveTraits(.isButton)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment:
@@ -198,6 +236,16 @@ struct BeanRatingControl: View {
         return BeanRatingText.number(value, rules: rules, locale: locale)
     }
 
+    /// VoiceOver's hint: the criterion's question, or none.
+    private var hint: Text {
+        Text(verbatim: question ?? String())
+    }
+
+    /// Whether a drag that starts at `point` (in the row's own space) starts on the row.
+    private func startsOnRow(_ point: CGPoint) -> Bool {
+        rules.isOnRow(x: Double(point.x), y: Double(point.y), width: Double(rowWidth), height: Double(Self.beanTarget))
+    }
+
     /// "3.5 of 5", or "Not rated".
     private var spokenValue: String {
         BeanRatingText.spoken(value, rules: rules, locale: locale)
@@ -210,15 +258,19 @@ struct BeanRatingControl: View {
 /// drag, which leaves the scroll view alone there.
 private struct BeanRowDrag: ViewModifier {
     let dragStart: CGFloat
+    let startsOnRow: @MainActor (CGPoint) -> Bool
     let onMove: @MainActor (CGFloat) -> Void
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.gesture(SidewaysPan(onMove: onMove))
+            content.gesture(SidewaysPan(startsOnRow: startsOnRow, onMove: onMove))
         } else {
             content.simultaneousGesture(
                 DragGesture(minimumDistance: dragStart, coordinateSpace: .local)
                     .onChanged { drag in
+                        guard startsOnRow(drag.startLocation) else {
+                            return
+                        }
                         guard abs(drag.translation.width) > abs(drag.translation.height) else {
                             return
                         }
@@ -232,6 +284,7 @@ private struct BeanRowDrag: ViewModifier {
 /// A pan that begins only when it moves more sideways than vertically, and reports the finger's place on the row.
 @available(iOS 18.0, *)
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let startsOnRow: @MainActor (CGPoint) -> Bool
     let onMove: @MainActor (CGFloat) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
@@ -245,16 +298,30 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let location = context.converter.localLocation
         switch recognizer.state {
-        case .began, .changed:
-            onMove(context.converter.localLocation.x)
+        case .began:
+            // Where the finger went down: the pan begins after it has moved, so take the movement back off.
+            let moved = recognizer.translation(in: recognizer.view)
+            let start = CGPoint(x: location.x - moved.x, y: location.y - moved.y)
+            context.coordinator.isOnRow = startsOnRow(start)
+            if context.coordinator.isOnRow {
+                onMove(location.x)
+            }
+        case .changed:
+            if context.coordinator.isOnRow {
+                onMove(location.x)
+            }
         default:
-            break
+            context.coordinator.isOnRow = false
         }
     }
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// Whether the current pan started on the row.
+        var isOnRow = false
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else {
                 return true

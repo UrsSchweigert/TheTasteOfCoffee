@@ -2,7 +2,7 @@ import XCTest
 
 /// The averages on the shelf list (M2-T49). The fixture store has two bags of two different
 /// beans: the first holds three rated brews, the second none. So exactly one row shows the bag
-/// line "Overall 7.4, rated brews 3", and no row shows the product line (that needs two bags of
+/// line "Overall 3.7, rated brews 3", and no row shows the product line (that needs two bags of
 /// one bean; the unit tests in `ShelfAveragesTests` cover it). Nothing is typed (invariant 1).
 final class ShelfAveragesUITests: XCTestCase {
     override func setUpWithError() throws {

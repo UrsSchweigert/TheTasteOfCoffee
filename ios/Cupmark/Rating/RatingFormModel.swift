@@ -8,23 +8,29 @@ import Observation
 ///   it through `AccountStore.rateBrew` in one save, so it works offline: a brew the server
 ///   has goes out as `PUT /brews/{brew_id}`, a brew not sent yet in its own create
 ///   (ADR 0025).
-/// - A brew that already has a rating opens with it. Saving it unchanged writes nothing, so
-///   no update is queued.
+/// - A brew that already has a rating opens with it, on the bundled scale (five beans from
+///   vocabulary v6): a rating made on an older scale is converted for the draft and rounded to
+///   the half step, halves up (`RatingDraft.init(_:madeWith:)`, M2-T140); the stored rating is
+///   not changed. Leaving it, or saving it unchanged, writes nothing and queues nothing; once a
+///   score, intensity, note or buy again is changed, saving stores all eight scores on the
+///   bundled scale with the bundled version (`AccountStore.rateBrew`).
 /// - A brew stored with a newer vocabulary than the bundled one (picked on a newer app) opens
 ///   read-only (`isReadOnly`): the draft keeps only the ids this build knows, so saving it
 ///   could drop flavour notes or intensities it does not know.
 /// - An unrated brew offers an earlier rating (`lastRating`, from `lastRatingSource`), which
 ///   `useLastRating()` copies into the draft. A repeat brew then needs only the changes, not
-///   eight new scores. It is never copied without that tap. The offer is the newest rating of
+///   eight new scores. It is never copied without that tap. The offer is on the draft's scale:
+///   a rating of an older scale is converted and rounded as above (M2-T140), and a brew whose
+///   rating cannot be converted (a newer vocabulary) is not offered. The offer is the newest rating of
 ///   an earlier brew of the same bag; else of the same bean on any bag; else, for a brew
 ///   started as a repeat of the last brew, that brew's rating (ADR 0026, Addendum M2-T27).
 ///   A later brew's rating is never offered.
-/// - Averages in context (M2-T48): `markers(for:)` gives a criterion's slider the mean of the
+/// - Averages in context (M2-T48): `markers(for:)` gives a criterion's bean row the mean of the
 ///   user's OTHER rated, not removed brews of the same shelf entry (this brew is left out,
 ///   `StatisticsRules.coffeeAverages(excluding:)`), and the optional community value (M4). It
 ///   answers nil until the criterion has a score in the draft, so the average does not anchor
 ///   the rating; a brew opened with a rating has its scores at once. The numbers are fixed
-///   when the screen opens (and when the store changes), not when a slider moves.
+///   when the screen opens (and when the store changes), not when a score changes.
 @MainActor
 @Observable
 final class RatingFormModel {
@@ -52,12 +58,16 @@ final class RatingFormModel {
     let brewLocalID: UUID
     let store: AccountStore
     var draft: RatingDraft
+    /// The draft as the screen opened (or as last saved): a draft equal to it is unchanged, so
+    /// saving it writes nothing, also for a rating converted from an older scale (M2-T140).
+    private(set) var openedDraft: RatingDraft
     private(set) var bean: ShelfBeanSummary
     private(set) var method: Vocabulary.Method?
     private(set) var brewedAt: Date?
     /// Whether the brew had a rating when the screen opened.
     private(set) var wasRated: Bool
-    /// The rating offered while the brew has none (see `lastRatingSource`).
+    /// The rating offered while the brew has none (see `lastRatingSource`), on the draft's scale
+    /// (`offerableRating(of:)`).
     private(set) var lastRating: RatingValues?
     /// Where `lastRating` comes from, nil without an offer.
     private(set) var lastRatingSource: RatingSource?
@@ -99,7 +109,9 @@ final class RatingFormModel {
             brewedAt = brew.brewedAt
             let stored = brew.rating
             wasRated = stored != nil
-            draft = RatingDraft(stored)
+            let opened = RatingDraft(stored, madeWith: brew.vocabularyVersion)
+            draft = opened
+            openedDraft = opened
             let readOnly = RatingFormModel.isNewer(brew)
             isReadOnly = readOnly
             let offer = stored == nil && !readOnly
@@ -114,6 +126,7 @@ final class RatingFormModel {
             brewedAt = nil
             wasRated = false
             draft = RatingDraft()
+            openedDraft = RatingDraft()
             lastRating = nil
             lastRatingSource = nil
             failure = .notFound
@@ -136,17 +149,29 @@ final class RatingFormModel {
     }
 
     /// The rating of the newest other brew of the same shelf entry brewed no later than
-    /// `brew`, nil if none of them is rated.
+    /// `brew`, on the draft's scale (`offerableRating(of:)`), nil if none of them has one.
     static func latestEarlierRating(of brew: StoredBrew) -> RatingValues? {
         guard let entry = brew.shelfEntry else {
             return nil
         }
         let earlier = entry.liveBrewsNewestFirst.first { other in
-            other.localID != brew.localID
-                && other.brewedAtMilliseconds <= brew.brewedAtMilliseconds
-                && other.rating != nil
+            isEarlierRated(other, than: brew)
         }
-        return earlier?.rating
+        return earlier.flatMap { other in offerableRating(of: other) }
+    }
+
+    /// `brew`'s stored rating as "Start from the last rating" offers it (M2-T140): a copy on the
+    /// draft's scale, each score converted from the brew's own version and rounded to the half
+    /// step, halves up (`RatingDraft.editableScore`), so a rating of the 1 to 10 scale gives
+    /// valid beans (8 gives 4, 7.5 gives 4, 6.5 gives 3.5, 1 gives 1). Nil without a rating, and
+    /// for a rating whose scale cannot be converted to the bundled one (a newer or unknown
+    /// vocabulary). The stored rating is not changed.
+    static func offerableRating(of brew: StoredBrew) -> RatingValues? {
+        guard let rating = brew.rating,
+              rating.converted(from: brew.vocabularyVersion, to: Vocabulary.version) != nil else {
+            return nil
+        }
+        return RatingDraft(rating, madeWith: brew.vocabularyVersion).values
     }
 
     /// The rating offered to `brew`, with where it comes from: the newest rating of an earlier
@@ -165,7 +190,7 @@ final class RatingFormModel {
             let sameBean = ((try? store.brewsNewestFirst()) ?? []).first { other in
                 other.shelfEntry?.bean?.localID == beanID && isEarlierRated(other, than: brew)
             }
-            if let rating = sameBean?.rating {
+            if let rating = sameBean.flatMap({ other in offerableRating(of: other) }) {
                 return (rating, .sameBean)
             }
         }
@@ -173,17 +198,18 @@ final class RatingFormModel {
            let repeated = try? store.brew(localID: repeatedFrom),
            repeated.syncState != .pendingDelete,
            isEarlierRated(repeated, than: brew),
-           let rating = repeated.rating {
+           let rating = offerableRating(of: repeated) {
             return (rating, .repeatedBrew)
         }
         return nil
     }
 
-    /// Whether `other` is another brew than `brew`, brewed no later, with a rating.
+    /// Whether `other` is another brew than `brew`, brewed no later, with a rating that can be
+    /// offered on the draft's scale.
     private static func isEarlierRated(_ other: StoredBrew, than brew: StoredBrew) -> Bool {
         other.localID != brew.localID
             && other.brewedAtMilliseconds <= brew.brewedAtMilliseconds
-            && other.rating != nil
+            && offerableRating(of: other) != nil
     }
 
     /// Whether "Start from the last rating" is offered: the brew has no rating of its own
@@ -199,12 +225,12 @@ final class RatingFormModel {
     }
 
     /// Copies the last rating of the bag into the draft (only what the bundled vocabulary
-    /// knows; see `RatingDraft.init(_:)`).
+    /// knows; see `RatingDraft.init(_:madeWith:)`). `lastRating` is already on the draft's scale.
     func useLastRating() {
         guard let lastRating else {
             return
         }
-        draft = RatingDraft(lastRating)
+        draft = RatingDraft(lastRating, madeWith: Vocabulary.version)
         if failure == .incomplete, draft.isComplete {
             failure = nil
         }
@@ -222,37 +248,28 @@ final class RatingFormModel {
         draft.score(for: criterion).map { score in RatingFormat.score(score, locale: locale) }
     }
 
-    /// What VoiceOver reads as a criterion's value, "7.5 of 10" (M2-T33); nil while it has no
+    /// What VoiceOver reads as a criterion's value, "3.5 of 5" (M2-T33); nil while it has no
     /// score.
     func spokenScoreText(for criterion: Vocabulary.Criterion, locale: Locale = .current) -> String? {
         draft.score(for: criterion).map { score in RatingFormat.spokenScore(score, locale: locale) }
     }
 
-    /// Where a criterion's slider stands: its score, or the middle of the scale while it has
-    /// none (the slider then shows "Not set" next to it).
-    func sliderValue(for criterion: Vocabulary.Criterion) -> Double {
-        draft.score(for: criterion) ?? RatingDraft.scale.middle
-    }
-
-    /// The slider moved: the score is snapped onto the scale's half steps.
-    func setSliderValue(_ value: Double, for criterion: Vocabulary.Criterion) {
+    /// A criterion's bean row set a value (a tap, a drag or a VoiceOver swipe, M2-T140): it is
+    /// put on the scale's half steps. The row never clears a score.
+    func setScore(_ value: Double, for criterion: Vocabulary.Criterion) {
         draft.setScore(value, for: criterion)
         clearIncompleteOnceComplete()
     }
 
-    /// The slider was touched: a criterion without a score takes the value the slider shows,
-    /// so a touch without a move sets it too.
-    func beginSliding(_ criterion: Vocabulary.Criterion) {
-        if draft.score(for: criterion) == nil {
-            draft.setScore(sliderValue(for: criterion), for: criterion)
-            clearIncompleteOnceComplete()
-        }
+    /// Whether the draft differs from the rating the screen opened with (or last saved).
+    var hasChanges: Bool {
+        draft != openedDraft
     }
 
-    /// The markers of a criterion's slider (M2-T48): nil while the draft has no score for it
+    /// The markers of a criterion's bean row (M2-T48): nil while the draft has no score for it
     /// (hidden, so the average does not anchor the rating), and nil when there is nothing to
     /// show, that is no other rated brew scores it and there is no community value.
-    func markers(for criterion: Vocabulary.Criterion) -> SliderMarkers? {
+    func markers(for criterion: Vocabulary.Criterion) -> RatingMarkers? {
         guard draft.score(for: criterion) != nil else {
             return nil
         }
@@ -261,11 +278,11 @@ final class RatingFormModel {
         guard own != nil || community != nil else {
             return nil
         }
-        return SliderMarkers(own: own, community: community)
+        return RatingMarkers(own: own, community: community)
     }
 
-    /// Sets the community's values (M4-T23, from `CommunityState.values`, never stored). The slider then
-    /// shows a second marker for each, once its score is set.
+    /// Sets the community's values (M4-T23, from `CommunityState.values`, never stored). The bean row then
+    /// shows a ring for each, once its score is set.
     func setCommunityValues(_ values: [Vocabulary.Criterion: CommunityValue]) {
         communityValues = values
     }
@@ -302,8 +319,15 @@ final class RatingFormModel {
                 isReadOnly = true
                 return false
             }
-            if brew.rating == values {
-                // Nothing changed: no write, so no update is queued or sent.
+            if wasRated && !hasChanges {
+                // Nothing changed on the screen: no write, so no update is queued or sent. This
+                // also keeps a rating of an older scale as it is stored (M2-T140): the draft
+                // shows it converted, and only a change replaces it.
+                failure = nil
+                return true
+            }
+            if brew.rating == values, brew.vocabularyVersion == Vocabulary.version {
+                // The same rating on the same scale: no write, so no update is queued or sent.
                 failure = nil
                 return true
             }
@@ -315,6 +339,7 @@ final class RatingFormModel {
             failure = nil
             didSave = true
             wasRated = true
+            openedDraft = draft
             lastRating = nil
             lastRatingSource = nil
             return true
@@ -364,21 +389,12 @@ final class RatingFormModel {
     }
 }
 
-/// What a rating slider marks (M2-T48): the mean of the user's other rated brews of the
-/// coffee and, in M4, the community's value. Either may be nil, not both.
-struct SliderMarkers: Equatable, Sendable {
+/// What a criterion's bean row marks (M2-T48, M2-T140): the mean of the user's other rated
+/// brews of the coffee (a thin upright bar) and the community's value (a ring). Either may be
+/// nil, not both. Both are on the bundled scale, the beans'; `BeanRatingRules.fraction(of:)`
+/// places them on the row.
+struct RatingMarkers: Equatable, Sendable {
     /// Unrounded; shown with `StatisticsRules.meanStyle()`.
     let own: Double?
     let community: CommunityValue?
-
-    /// A position on the track, 0 to 1, for a value on the shown scale (the averages' scale,
-    /// M2-T138; the slider's own while the app rates on it).
-    static func fraction(of value: Double) -> Double {
-        let scale = RatingScale.shownScale
-        let span = scale.maximum - scale.minimum
-        guard span > 0 else {
-            return 0
-        }
-        return min(1, max(0, (value - scale.minimum) / span))
-    }
 }

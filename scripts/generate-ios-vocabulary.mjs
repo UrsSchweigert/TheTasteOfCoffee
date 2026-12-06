@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Generates ios/Cupmark/Generated/Vocabulary.swift from the app's vocabulary
-// version in contracts/vocabulary/ (APP_VOCABULARY_VERSION, a published
-// version, not necessarily the latest) and the languages in contracts/i18n/
+// Generates ios/Cupmark/Generated/Vocabulary.swift from the latest published
+// vocabulary in contracts/vocabulary/ and the languages in contracts/i18n/
 // (backlog M0-T6). The app never hand-types a list: every enum, range and
 // constant in that file comes from here.
 //
@@ -665,23 +664,6 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
   return out.join('\n');
 }
 
-/**
- * The vocabulary version the app bundles and its Swift types are generated
- * from. It may be behind the latest published version while the app is not
- * ready for it: v6 (rating scale 1 to 5, ADR 0057) is published, the app
- * stays on 5. This pin ends with M2-T140, which switches the app to 6
- * (contracts/README.md, "Publishing a version", step 5).
- */
-export const APP_VOCABULARY_VERSION = 5;
-
-/** The app's version; throws if it is not a published version. */
-export function appVocabularyVersion(vocabularyDir, pin = APP_VOCABULARY_VERSION) {
-  if (!listVersions(vocabularyDir).includes(pin) || !isPublished(loadVocabulary(pin, vocabularyDir))) {
-    throw new Error(`the app's vocabulary v${pin} is not a published version`);
-  }
-  return pin;
-}
-
 /** The latest version whose files are all `published`. */
 export function latestPublishedVersion(vocabularyDir) {
   const published = listVersions(vocabularyDir).filter((v) => isPublished(loadVocabulary(v, vocabularyDir)));
@@ -706,7 +688,7 @@ export function checkProject(projectText, version) {
 
 function main() {
   const check = process.argv.includes('--check');
-  const version = appVocabularyVersion();
+  const version = latestPublishedVersion();
   const files = loadVocabulary(version);
   const i18n = loadI18n();
   const languages = LANGUAGES.filter((lang) => lang in i18n);

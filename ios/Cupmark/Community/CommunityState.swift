@@ -64,10 +64,14 @@ enum CommunityState: Equatable, Sendable {
         } else if let overall = body.overall ?? body.criteria?.overall.mean {
             values[.overall] = CommunityValue(mean: overall, raters: raters)
         }
-        values = values.filter { _, value in
-            Vocabulary.Ranges.scale.minimum <= value.mean && value.mean <= Vocabulary.Ranges.scale.maximum
+        // The means are on the app's rating scale, beans 1 to 5 from vocabulary v6 (ADR 0057; the
+        // server converts older ratings). One mean off it means the answer is on another scale (a
+        // server before the bean rebuild sends 1 to 10), so none of its numbers is shown (M2-T140).
+        let scale = Vocabulary.Ranges.scale
+        let onScale = values.values.allSatisfy { value in
+            scale.minimum <= value.mean && value.mean <= scale.maximum
         }
-        guard !values.isEmpty else {
+        guard onScale, !values.isEmpty else {
             return .hidden
         }
         return .numbers(CommunityNumbers(values: values, verified: body.verified))
@@ -108,7 +112,7 @@ extension CoffeeAverages {
     }
 }
 
-/// What VoiceOver reads for a community value: "Community average 7.4 of 10, from 12 raters".
+/// What VoiceOver reads for a community value: "Community average 3.7 of 5, from 12 raters".
 enum CommunitySpoken {
     static func text(_ value: CommunityValue, locale: Locale, bundle: Bundle = .main) -> String {
         let mean = value.mean.formatted(StatisticsRules.meanStyle().locale(locale))

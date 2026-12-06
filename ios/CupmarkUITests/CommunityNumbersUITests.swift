@@ -74,7 +74,7 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertTrue(withCommunity.firstMatch.exists, "no averages row shows the community value")
         let value = withCommunity.firstMatch.value as? String ?? ""
         XCTAssertNotNil(
-            value.range(of: #"^This bag, \d+(\.\d)? of 10, Community average \d+(\.\d)? of 10, from 12 raters$"#, options: .regularExpression),
+            value.range(of: #"^This bag, \d+(\.\d)? of 5, Community average \d+(\.\d)? of 5, from 12 raters$"#, options: .regularExpression),
             "the row reads '\(value)'"
         )
         XCTAssertFalse(element("coffee-averages-community-upgrade", in: app).exists, "an entitled user sees no locked line")
@@ -109,7 +109,7 @@ final class CommunityNumbersUITests: XCTestCase {
         )
         XCTAssertTrue(withCommunity.firstMatch.waitForExistence(timeout: 15), "the overall row has no community value")
         XCTAssertEqual(withCommunity.count, 1, "more than the overall shows a community value")
-        XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 7.4 of 10, from 12 raters"))
+        XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 3.7 of 5, from 12 raters"))
     }
 
     /// A bean under 5 raters says so and shows no number.
@@ -136,35 +136,35 @@ final class CommunityNumbersUITests: XCTestCase {
 
     // MARK: - The rating
 
-    /// The ring of the community's value appears under a slider only after the user set that slider, and is read
-    /// with its own text.
+    /// The ring of the community's value appears on a row of beans only after the user set that row, and is read with
+    /// its own text, on the bean scale (M2-T140).
     @MainActor
-    func testTheCommunityMarkerAppearsOnlyAfterTheSliderIsSet() throws {
+    func testTheCommunityMarkerAppearsOnlyAfterTheScoreIsSet() throws {
         let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
-        let slider = app.sliders.firstMatch
-        XCTAssertTrue(slider.waitForExistence(timeout: 10), "the rating has no slider")
-        XCTAssertTrue(UITestKit.scrollToMiddle(slider, in: app, band: 0.15...0.8), "the first slider did not scroll into view")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "rating-score-")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the rating has no row of beans")
+        XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8), "the first row of beans did not scroll into view")
         let community = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", "-community"))
-        // Give the read time to arrive: the ring must still be absent because no slider is set.
+        // Give the read time to arrive: the ring must still be absent because no score is set.
         Thread.sleep(forTimeInterval: 2)
-        XCTAssertEqual(community.count, 0, "a community marker is shown before the slider was set")
+        XCTAssertEqual(community.count, 0, "a community marker is shown before the score was set")
 
         var marker = community.firstMatch
-        for position in [0.8, 0.3, 0.9] where !marker.exists {
-            slider.adjust(toNormalizedSliderPosition: position)
+        for _ in 0..<3 where !marker.exists {
+            AccessibilityVoiceOverTests.tap(bean: 3, of: row)
             _ = marker.waitForExistence(timeout: 5)
             marker = community.firstMatch
         }
         if !marker.exists {
-            attachTree(app, "missing: the community marker after moving the slider")
+            attachTree(app, "missing: the community marker after a tap on a bean")
         }
-        XCTAssertTrue(marker.exists, "no community marker after the slider was set")
+        XCTAssertTrue(marker.exists, "no community marker after the score was set")
         XCTAssertNotNil(
-            marker.label.range(of: #"^Community average \d+(\.\d)? of 10, from 12 raters$"#, options: .regularExpression),
+            marker.label.range(of: #"^Community average \d+(\.\d)? of 5, from 12 raters$"#, options: .regularExpression),
             "the marker is read as '\(marker.label)'"
         )
-        XCTAssertEqual(community.count, 1, "only the slider that was set has a community marker")
+        XCTAssertEqual(community.count, 1, "only the row that was set has a community marker")
     }
 
     /// Straight after a brew (the logging flow) a locked community value shows nothing: no line about a subscription,

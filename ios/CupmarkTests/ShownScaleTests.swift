@@ -2,9 +2,10 @@ import XCTest
 @testable import Cupmark
 
 /// Every shown number is on the app's rating scale (M2-T138, ADR 0057): stored scores are converted per brew, by
-/// `RatingScale.convert`, before they are shown or averaged. While the app bundles v5 nothing changes; with the
-/// shown version 6 injected (`RatingScale.$shownVersion.withValue`) a mix of v5 (1 to 10) and v6 (1 to 5) brews gives
-/// the numbers of a build that rates in beans, on every screen that shows one.
+/// `RatingScale.convert`, before they are shown or averaged. The app bundles v6 since M2-T140, so the shown version is
+/// 6 by default; the tests still name it (`RatingScale.$shownVersion.withValue`), and a mix of v5 (1 to 10) and v6
+/// (1 to 5) brews gives the numbers of a build that rates in beans, on every screen that shows one. A build that
+/// bundled v5 is injected the same way where a test needs one.
 ///
 /// The versions are named, as in `RatingScaleTests`: v5 rates 1 to 10, v6 1 to 5. A v5 score of 8 is 4 on v6.
 @MainActor
@@ -12,7 +13,7 @@ final class ShownScaleTests: XCTestCase {
     private let tenPointVersion = 5
     private let beanVersion = 6
 
-    /// Runs `body` as a build that shows the bean scale.
+    /// Runs `body` as a build that shows the bean scale (the bundled one since M2-T140).
     private func asBeanBuild<Result>(_ body: () throws -> Result) rethrows -> Result {
         try RatingScale.$shownVersion.withValue(beanVersion) {
             try body()
@@ -60,13 +61,14 @@ final class ShownScaleTests: XCTestCase {
 
     // MARK: - The conversion
 
-    func testWhileTheAppBundlesItsOwnScaleNothingChanges() throws {
+    func testTheBundledVersionsRatingIsShownAsStored() throws {
+        XCTAssertEqual(Vocabulary.version, beanVersion, "M2-T140: the app bundles v6")
         XCTAssertEqual(RatingScale.shownVersion, Vocabulary.version)
         XCTAssertEqual(RatingScale.shownScale, Vocabulary.Ranges.scale)
-        let own = try brew(version: Vocabulary.version, score: 7.5, day: 1)
+        let own = try brew(version: Vocabulary.version, score: 3.5, day: 1)
         XCTAssertEqual(own.shownRating, own.rating, "the bundled version's rating is shown as stored")
         XCTAssertEqual(CoffeeAverageRow.barFraction(of: Vocabulary.Ranges.scale.maximum), 1)
-        XCTAssertEqual(RatingFormat.shownScore(7.5, locale: Locale(identifier: "en_US")), RatingFormat.score(7.5, locale: Locale(identifier: "en_US")))
+        XCTAssertEqual(RatingFormat.shownScore(3.5, locale: Locale(identifier: "en_US")), RatingFormat.score(3.5, locale: Locale(identifier: "en_US")))
     }
 
     func testAStoredRatingIsConvertedPerBrewAndNothingStoredChanges() throws {
@@ -82,12 +84,15 @@ final class ShownScaleTests: XCTestCase {
     }
 
     func testABrewOfANewerVersionThanTheShownOneCountsInNoNumber() throws {
-        let newer = try brew(version: beanVersion, score: 3, day: 1)
-        XCTAssertNil(newer.shownRating, "a v6 score is never shown on the 1 to 10 scale")
-        XCTAssertNotNil(newer.rating)
-        let row = BrewListRow(newer)
-        XCTAssertTrue(row.isRated, "it is still shown as rated")
-        XCTAssertNil(row.overall)
+        // As a build that bundled v5.
+        try RatingScale.$shownVersion.withValue(tenPointVersion) {
+            let newer = try brew(version: beanVersion, score: 3, day: 1)
+            XCTAssertNil(newer.shownRating, "a v6 score is never shown on the 1 to 10 scale")
+            XCTAssertNotNil(newer.rating)
+            let row = BrewListRow(newer)
+            XCTAssertTrue(row.isRated, "it is still shown as rated")
+            XCTAssertNil(row.overall)
+        }
     }
 
     // MARK: - Statistics
@@ -199,12 +204,11 @@ final class ShownScaleTests: XCTestCase {
         let current = try addBrew(bag.store, to: bag.entry, version: tenPointVersion, score: nil, day: 3)
         let criterion = try StoreFixtures.first(Vocabulary.Criterion.self)
         let model = asBeanBuild { RatingFormModel(brew: current.localID, store: bag.store) }
-        model.beginSliding(criterion)
+        model.setScore(3, for: criterion)
         let markers = try XCTUnwrap(model.markers(for: criterion))
         XCTAssertEqual(try XCTUnwrap(markers.own), 3.5, accuracy: 0.0001)
-        asBeanBuild {
-            XCTAssertEqual(SliderMarkers.fraction(of: 3), 0.5, accuracy: 0.0001, "3 is the middle of 1 to 5")
-        }
+        let rules = BeanRatingRules(scale: RatingDraft.scale)
+        XCTAssertEqual(rules.fraction(of: 3.5), 0.7, accuracy: 0.0001, "the end of three and a half beans of five")
     }
 
     func testTheBrewList() throws {
@@ -269,9 +273,14 @@ final class ShownScaleTests: XCTestCase {
         XCTAssertEqual(match.referenceVersion, tenPointVersion, "the bundled file is made for v5")
         let criterion = try XCTUnwrap(Vocabulary.Criterion.allCases.first { criterion in match.group.ranges[criterion] != nil })
         let published = try XCTUnwrap(match.group.ranges[criterion])
-        XCTAssertEqual(match.range(for: criterion), published, "while the app bundles v5 nothing changes")
+        XCTAssertEqual(
+            RatingScale.$shownVersion.withValue(tenPointVersion) { match.range(for: criterion) },
+            published,
+            "a build that bundled v5 showed the file's numbers as they are"
+        )
 
-        let converted = try XCTUnwrap(asBeanBuild { match.range(for: criterion) })
+        let converted = try XCTUnwrap(match.range(for: criterion), "the bundled v6 converts them")
+        XCTAssertEqual(asBeanBuild { match.range(for: criterion) }, converted)
         XCTAssertEqual(converted.median, published.median / 2, accuracy: 0.0001)
         XCTAssertEqual(converted.p10, max(1, published.p10 / 2), accuracy: 0.0001)
         XCTAssertEqual(converted.p90, published.p90 / 2, accuracy: 0.0001)
