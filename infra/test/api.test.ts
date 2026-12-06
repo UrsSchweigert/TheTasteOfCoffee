@@ -12,6 +12,8 @@ import {
   CATALOGUE_IMAGE_PREFIX,
   NOTIFICATION_THROTTLE,
   STAGE_LIMITS,
+  coffeeDbKeyParameter,
+  coffeeDbSwitchParameter,
   cursorKeyParameter,
 } from '../src/api.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
@@ -36,13 +38,8 @@ interface ContractOperation {
 /**
  * Contract-first operations that no handler serves yet (CLAUDE.md). Empty since M4-T17: every operation of the contract has a route. A new contract-only operation is listed here until its backend and infra tasks are done.
  */
-// The pick-flow reads are in the contract since M7-T20; M7-T25 adds their routes and empties this list.
-const CONTRACT_ONLY: string[] = [
-  'GET /roaster_countries',
-  'GET /roasters',
-  'GET /roasters/{roaster_id}/coffees',
-  'GET /catalogue_coffees/{catalogue_coffee_id}',
-];
+// Empty again since M7-T25 wired the pick-flow reads of M7-T20.
+const CONTRACT_ONLY: string[] = [];
 
 function contractOperations(): ContractOperation[] {
   const file = fileURLToPath(new URL('../../contracts/openapi.yaml', import.meta.url));
@@ -332,6 +329,16 @@ describe.each(STAGES)('stage %s', (stage) => {
                 },
               },
               {
+                Sid: 'CoffeeDbParameters',
+                Effect: 'Allow',
+                Action: 'ssm:GetParameter',
+                // CDK sorts the resources of a statement.
+                Resource: [
+                  { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-api-key`]] },
+                  { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-enabled`]] },
+                ],
+              },
+              {
                 Sid: 'CatalogueImages',
                 Effect: 'Allow',
                 Action: ['s3:GetObject', 's3:PutObject'],
@@ -448,13 +455,15 @@ describe.each(STAGES)('stage %s', (stage) => {
     }
   });
 
-  it('gives the API function the table, the cursor key parameter, the buckets and the pool id, and nothing secret', () => {
+  it('gives the API function the table, the cursor key and CoffeeDB parameter names, the buckets and the pool id, and nothing secret', () => {
     expect(photoBucketId).toBeDefined();
     expect(deletionLogBucketId).toBeDefined();
     expect(apiFn.Properties.Environment).toEqual({
       Variables: {
         TABLE_NAME: { Ref: tableId },
         CURSOR_KEY_PARAMETER: cursorKeyParameter(stage),
+        COFFEEDB_SWITCH_PARAMETER: `/cupmark/${stage}/coffeedb-enabled`,
+        COFFEEDB_KEY_PARAMETER: `/cupmark/${stage}/coffeedb-api-key`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
@@ -541,6 +550,134 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(name).not.toContain('--');
       expect(name.length).toBeLessThanOrEqual(63);
     }
+  });
+
+  describe('the CoffeeDB lookup (M7-T25, ADR 0067)', () => {
+    const PICK_FLOW = [
+      'GET /roaster_countries',
+      'GET /roasters',
+      'GET /roasters/{roaster_id}/coffees',
+      'GET /catalogue_coffees/{catalogue_coffee_id}',
+    ];
+    const coffeeDbParameters = [coffeeDbSwitchParameter(stage), coffeeDbKeyParameter(stage)];
+    const json = JSON.stringify(template.toJSON());
+
+    it('wires the four pick-flow routes to the API function behind the JWT authorizer', () => {
+      const routes = resources(template, 'AWS::ApiGatewayV2::Route').filter(([, r]) => PICK_FLOW.includes(r.Properties.RouteKey as string));
+      expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual([...PICK_FLOW].sort());
+      const [apiIntegrationId] =
+        resources(template, 'AWS::ApiGatewayV2::Integration').find(
+          ([, i]) => JSON.stringify(i.Properties.IntegrationUri) === JSON.stringify({ 'Fn::GetAtt': [apiFnId, 'Arn'] }),
+        ) ?? [undefined];
+      expect(apiIntegrationId).toBeDefined();
+      for (const [, r] of routes) {
+        expect(r.Properties.AuthorizationType).toBe('JWT');
+        expect(r.Properties.AuthorizerId).toEqual({ Ref: authorizerId });
+        expect(r.Properties.Target).toEqual({ 'Fn::Join': ['', ['integrations/', { Ref: apiIntegrationId }]] });
+      }
+      // POST /beans and the bean reads carry the catalogue coffee on routes that were already there.
+      const keys = resources(template, 'AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey);
+      for (const key of ['POST /beans', 'GET /beans/{bean_id}', 'GET /barcodes/{barcode}']) expect(keys).toContain(key);
+    });
+
+    it('names exactly the two parameters of ADR 0067', () => {
+      expect(coffeeDbParameters).toEqual([`/cupmark/${stage}/coffeedb-enabled`, `/cupmark/${stage}/coffeedb-api-key`]);
+    });
+
+    it('lets only the API role read the two parameters, with GetParameter alone', () => {
+      for (const [, r] of resources(template, 'AWS::IAM::Role')) {
+        for (const st of statementsOf(r)) {
+          const text = JSON.stringify(st.Resource);
+          if (!text.includes('coffeedb')) continue;
+          expect(String(r.Properties.RoleName)).toBe(`cupmark-${stage}-api`);
+          expect(st.Sid).toBe('CoffeeDbParameters');
+          expect(st.Action).toBe('ssm:GetParameter');
+        }
+      }
+      const reads = statementsOf(apiRole).filter((st) => JSON.stringify(st.Resource).includes('coffeedb'));
+      expect(reads).toHaveLength(1);
+      const read = reads[0];
+      if (read === undefined) throw new Error('no CoffeeDB statement');
+      const names = resourcesOf(read).map((x) => {
+        const join = (x as { 'Fn::Join': [string, unknown[]] })['Fn::Join'][1];
+        return String(join[join.length - 1]).replace(/^:parameter/, '');
+      });
+      expect(names.sort()).toEqual([...coffeeDbParameters].sort());
+      // No wildcard and no other SSM action anywhere in the stage.
+      for (const [, r] of resources(template, 'AWS::IAM::Role')) {
+        for (const st of statementsOf(r)) {
+          const ssm = actionsOf(st).filter((a) => a.startsWith('ssm:'));
+          if (ssm.length === 0) continue;
+          expect(ssm, String(r.Properties.RoleName)).toEqual(['ssm:GetParameter']);
+          expect(JSON.stringify(st.Resource), String(r.Properties.RoleName)).not.toContain('*');
+        }
+      }
+    });
+
+    it('grants no KMS action: the key is decrypted with the AWS-managed aws/ssm key, as the cursor key', () => {
+      for (const [, r] of resources(template, 'AWS::IAM::Role')) {
+        expect(statementsOf(r).flatMap(actionsOf).filter((a) => a.startsWith('kms:')), String(r.Properties.RoleName)).toEqual([]);
+      }
+    });
+
+    it('gives the parameter names only to the API function', () => {
+      for (const [, fn] of resources(template, 'AWS::Lambda::Function')) {
+        if (fn.Properties.FunctionName === `cupmark-${stage}-api`) continue;
+        const variables = (fn.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables ?? {};
+        expect(variables).not.toHaveProperty('COFFEEDB_SWITCH_PARAMETER');
+        expect(variables).not.toHaveProperty('COFFEEDB_KEY_PARAMETER');
+        expect(JSON.stringify(variables)).not.toContain('coffeedb');
+      }
+    });
+
+    it('creates neither parameter, so a deploy never turns the switch on or off', () => {
+      expect(resources(template, 'AWS::SSM::Parameter')).toEqual([]);
+      const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
+      expect(JSON.stringify(parameters)).not.toContain('coffeedb');
+      // Not created, not resolved at deploy: the names appear only in the API function's
+      // environment and the API role's policy.
+      expect(json).not.toMatch(/resolve:ssm/);
+      const mentions = Object.entries(template.toJSON().Resources as Record<string, Resource>)
+        .filter(([, r]) => JSON.stringify(r).includes('coffeedb'))
+        .map(([, r]) => r.Type)
+        .sort();
+      expect(mentions).toEqual(['AWS::IAM::Role', 'AWS::Lambda::Function']);
+    });
+
+    it('adds no function, schedule, table, bucket, parameter or other resource besides the routes and their invoke permissions', () => {
+      const counts: Record<string, number> = {};
+      for (const r of Object.values(template.toJSON().Resources as Record<string, { Type: string }>)) counts[r.Type] = (counts[r.Type] ?? 0) + 1;
+      expect(counts).toEqual({
+        'AWS::DynamoDB::Table': 1,
+        'AWS::S3::Bucket': 3,
+        'AWS::S3::BucketPolicy': 3,
+        'AWS::Cognito::UserPool': 1,
+        'AWS::Cognito::UserPoolDomain': 1,
+        'AWS::Cognito::UserPoolClient': 1,
+        'AWS::Logs::LogGroup': 4,
+        'AWS::IAM::Role': 6,
+        'AWS::Lambda::Function': 4,
+        'Custom::CupmarkAppleIdentityProvider': 1,
+        'AWS::ApiGatewayV2::Api': 1,
+        'AWS::ApiGatewayV2::Authorizer': 1,
+        'AWS::ApiGatewayV2::Stage': 1,
+        // The pick-flow routes use the existing API integration.
+        'AWS::ApiGatewayV2::Integration': 2,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length,
+        'AWS::Scheduler::ScheduleGroup': 1,
+        'AWS::Scheduler::Schedule': 2,
+        'AWS::Lambda::EventInvokeConfig': 1,
+      });
+      expect(API_ROUTES).toHaveLength(38);
+    });
+
+    it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {
+      expect(apiFn.Properties.VpcConfig).toBeUndefined();
+      for (const type of ['AWS::EC2::VPC', 'AWS::EC2::NatGateway', 'AWS::EC2::VPCEndpoint', 'AWS::SecretsManager::Secret', 'AWS::KMS::Key']) {
+        expect(resources(template, type), type).toEqual([]);
+      }
+    });
   });
 
   it('outputs the API URL, the pool and client ids, without exports', () => {

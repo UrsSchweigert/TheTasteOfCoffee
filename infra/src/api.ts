@@ -3,8 +3,11 @@
 // functions behind it (`api` and `health`). Each function has its own role with only
 // the permissions it uses, a reserved concurrency cap and a 14-day log group.
 //
-// The functions run outside any VPC, so they reach Open Food Facts over HTTPS through
-// Lambda's own internet access: no VPC, no NAT gateway, no fixed fee.
+// The functions run outside any VPC, so the API function reaches its two outbound
+// services over HTTPS through Lambda's own internet access: Open Food Facts
+// (world.openfoodfacts.org, images.openfoodfacts.org) and, for the pick flow,
+// CoffeeDB (www.coffeedb.pro; ADR 0067). No VPC, no NAT gateway, no fixed fee. The
+// hosts are fixed in the backend's code; nothing here restricts egress.
 
 import { Annotations, CfnOutput, Duration, Stack } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
@@ -28,6 +31,23 @@ export const CATALOGUE_IMAGE_PREFIX = 'catalogue/';
 /** Parameter Store SecureString with the cursor HMAC key (ADR 0013). */
 export function cursorKeyParameter(stage: StageName): string {
   return `/cupmark/${stage}/cursor-key`;
+}
+
+/**
+ * The CoffeeDB switch (ADR 0067 point 4): a standard parameter the owner sets by hand;
+ * lookups are on only while it is exactly `on`. CDK never creates it, so a deploy never
+ * turns the switch on or off (M7-T25).
+ */
+export function coffeeDbSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/coffeedb-enabled`;
+}
+
+/**
+ * The CoffeeDB API key (ADR 0053 point 4, as ADR 0013): a SecureString with the
+ * AWS-managed `aws/ssm` key, which the owner creates by hand. CDK never creates it.
+ */
+export function coffeeDbKeyParameter(stage: StageName): string {
+  return `/cupmark/${stage}/coffeedb-api-key`;
 }
 
 /**
@@ -143,12 +163,14 @@ export class CupmarkApi extends Construct {
     const stack = Stack.of(this);
     const backend = props.backend ?? {};
 
-    const cursorKeyArn = stack.formatArn({
-      service: 'ssm',
-      resource: 'parameter',
-      // formatArn adds the slash; the parameter name starts with one.
-      resourceName: cursorKeyParameter(stage).slice(1),
-    });
+    const parameterArn = (name: string): string =>
+      stack.formatArn({
+        service: 'ssm',
+        resource: 'parameter',
+        // formatArn adds the slash; the parameter name starts with one.
+        resourceName: name.slice(1),
+      });
+    const cursorKeyArn = parameterArn(cursorKeyParameter(stage));
 
     this.apiFunction = cupmarkFunction(this, {
       stage,
@@ -161,6 +183,9 @@ export class CupmarkApi extends Construct {
       environment: {
         TABLE_NAME: data.table.tableName,
         CURSOR_KEY_PARAMETER: cursorKeyParameter(stage),
+        // ADR 0067: the names only; the owner sets both values by hand.
+        COFFEEDB_SWITCH_PARAMETER: coffeeDbSwitchParameter(stage),
+        COFFEEDB_KEY_PARAMETER: coffeeDbKeyParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
         // signs label photo uploads to `uploads/` and writes stripped ones to `labels/`
         // (ADR 0016).
@@ -193,6 +218,13 @@ export class CupmarkApi extends Construct {
           sid: 'CursorKey',
           actions: ['ssm:GetParameter'],
           resources: [cursorKeyArn],
+        }),
+        // ADR 0067: the switch and the key, exactly these two. Decryption of the key uses
+        // the AWS-managed `aws/ssm` key, which needs no grant (as for the cursor key).
+        new iam.PolicyStatement({
+          sid: 'CoffeeDbParameters',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(coffeeDbSwitchParameter(stage)), parameterArn(coffeeDbKeyParameter(stage))],
         }),
         new iam.PolicyStatement({
           sid: 'CatalogueImages',
