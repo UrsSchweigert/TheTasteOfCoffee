@@ -115,7 +115,13 @@ final class ShelfSwipeUITests: XCTestCase {
         let scan = app.buttons["shelf-scan"]
         let bag = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         let top = scan.frame.minY
-        for (element, name) in [(bag, "a bag"), (scan, "the scan tile")] {
+        // A swipe at the default speed and a quick flick (M2-T170): before the sideways pan of iOS 18 a quick flick
+        // from the scene never scrolled the list, and the default swipe only now and then, under load.
+        let swipes: [(XCUIElement, String, XCUIGestureVelocity)] = [
+            (bag, "a bag", .default), (scan, "the scan tile", .default),
+            (bag, "a bag, quickly", .fast), (scan, "the scan tile, quickly", .fast),
+        ]
+        for (element, name, velocity) in swipes {
             // All the way back: a partly hidden tile is still "hittable", so the position is checked.
             for _ in 0..<5 where !scan.exists || scan.frame.minY < top - 1 {
                 UITestKit.scrollDown(app)
@@ -123,7 +129,7 @@ final class ShelfSwipeUITests: XCTestCase {
             XCTAssertEqual(scan.frame.minY, top, accuracy: 1, "the list did not return to its top before the swipe from \(name)")
             XCTAssertTrue(element.isHittable, "\(name) is not in reach")
             let before = element.frame.minY
-            drag(element, x: 20, y: -220)
+            drag(element, x: 20, y: -220, velocity: velocity)
             let moved = !element.exists || element.frame.minY < before - 40
             XCTAssertTrue(moved, "a vertical swipe from \(name) did not scroll the list: \(before)")
             assertNothingOpened(app, "a vertical swipe from \(name)")

@@ -55,9 +55,10 @@ private struct PrimaryFocus: Equatable {
 /// - Paging (M2-T85, M2-T123, ADR 0041): the tiles are a row clipped to the scene and moved by pages,
 ///   with no scroll view. The arrows move one page (a page is three tiles at every width,
 ///   `HomeSceneLayout.tilesPerPage`, the scan tile counts; one page and no arrows and dots when all
-///   tiles fit), and so does a horizontal swipe on the scene (`HomeShelfSwipe`). The swipe is a
-///   simultaneous gesture and only a drag that starts clearly horizontal is the shelf's, so the
-///   list still scrolls from the scene; it never triggers a tile. The row follows the finger (M2-T143), the
+///   tiles fit), and so does a horizontal swipe on the scene (`HomeShelfSwipe`). Only a drag that starts
+///   clearly horizontal is the shelf's (from iOS 18 a UIKit pan that begins only then, `ShelfPageSwipe`, M2-T170;
+///   on iOS 17 a simultaneous SwiftUI drag), so the list still scrolls from the scene, also on a quick flick; it
+///   never triggers a tile. The row follows the finger (M2-T143), the
 ///   neighbouring page coming in beside it; on release the page turns (a long way or a quick flick) or the row
 ///   springs back. At the first and the last page the shelf gives and springs back. With Reduce Motion the row
 ///   stays still and the page changes at once on release. For VoiceOver the page dots are one
@@ -298,46 +299,71 @@ struct HomeCarouselView: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         // The whole scene takes the swipe, the bare board too.
         .contentShape(Rectangle())
-        // Simultaneous, so the list still scrolls when the finger starts on the scene.
-        .simultaneousGesture(pageSwipe)
+        // Only a sideways drag is the shelf's; a vertical one, also a quick flick, scrolls the list (M2-T170).
+        .modifier(ShelfPageSwipe(
+            drag: pageSwipe,
+            onChanged: { translation, start in dragChanged(translation, start: start) },
+            onEnded: { translation, start, speed in dragEnded(translation, start: start, speed: speed) },
+            onCancelled: { dragCancelled() }
+        ))
     }
 
-    /// The swipe on the scene (M2-T123, M2-T143). In global coordinates: in the list's own coordinates a scroll
-    /// moves the view with the finger, and its vertical distance would be lost.
-    private var pageSwipe: some Gesture {
-        DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
+    /// The swipe on the scene of iOS 17 (M2-T123, M2-T143). In global coordinates: in the list's own coordinates a
+    /// scroll moves the view with the finger, and its vertical distance would be lost.
+    private var pageSwipe: AnyGesture<Void> {
+        let drag = DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
             .updating($isTouching) { _, touching, _ in
                 touching = true
             }
             .onChanged { value in
-                dragClock.lastDragAt = Date()
-                if dragClock.start != value.startLocation {
-                    dragClock.start = value.startLocation
-                    dragClock.isHorizontal = nil
-                }
-                let isHorizontal = dragClock.isHorizontal ?? HomeShelfSwipe.isHorizontal(value.translation)
-                dragClock.isHorizontal = isHorizontal
-                if isHorizontal {
-                    follow(value.translation.width)
-                }
+                dragChanged(value.translation, start: value.startLocation)
             }
             .onEnded { value in
-                // A finger that rested before lifting is no flick.
-                let rested = Date().timeIntervalSince(dragClock.lastDragAt) > HomeShelfSwipe.flickRest
-                dragClock.lastDragAt = Date()
-                let decided = dragClock.start == value.startLocation ? dragClock.isHorizontal : nil
-                guard decided ?? HomeShelfSwipe.isHorizontal(value.translation) else {
-                    dragClock.isHorizontal = nil
-                    return
-                }
-                let speed = rested ? 0 : value.velocity.width
-                endDrag(step: HomeShelfSwipe.step(
-                    across: value.translation.width,
-                    speed: speed,
-                    pageWidth: pageWidth,
-                    rightToLeft: layoutDirection == .rightToLeft
-                ), speed: speed)
+                dragEnded(value.translation, start: value.startLocation, speed: value.velocity.width)
             }
+        return AnyGesture(drag.map { _ in () })
+    }
+
+    /// The finger moved by `translation` from `start` (window coordinates).
+    private func dragChanged(_ translation: CGSize, start: CGPoint) {
+        dragClock.lastDragAt = Date()
+        if dragClock.start != start {
+            dragClock.start = start
+            dragClock.isHorizontal = nil
+        }
+        let isHorizontal = dragClock.isHorizontal ?? HomeShelfSwipe.isHorizontal(translation)
+        dragClock.isHorizontal = isHorizontal
+        if isHorizontal {
+            follow(translation.width)
+        }
+    }
+
+    /// The finger lifted at `translation` from `start`, moving sideways at `speed` points a second.
+    private func dragEnded(_ translation: CGSize, start: CGPoint, speed fingerSpeed: CGFloat) {
+        // A finger that rested before lifting is no flick.
+        let rested = Date().timeIntervalSince(dragClock.lastDragAt) > HomeShelfSwipe.flickRest
+        dragClock.lastDragAt = Date()
+        let decided = dragClock.start == start ? dragClock.isHorizontal : nil
+        guard decided ?? HomeShelfSwipe.isHorizontal(translation) else {
+            dragClock.isHorizontal = nil
+            return
+        }
+        let speed = rested ? 0 : fingerSpeed
+        endDrag(step: HomeShelfSwipe.step(
+            across: translation.width,
+            speed: speed,
+            pageWidth: pageWidth,
+            rightToLeft: layoutDirection == .rightToLeft
+        ), speed: speed)
+    }
+
+    /// The system took the touch: the row springs back (the iOS 17 drag does this through `isTouching`).
+    private func dragCancelled() {
+        if dragClock.isHorizontal == true {
+            endDrag(step: nil, speed: 0)
+        } else {
+            dragClock.isHorizontal = nil
+        }
     }
 
     /// One page's way on the row.
