@@ -406,6 +406,45 @@ enum L10n {
     static var communityNotVerified: LocalizedStringKey { "community.not_verified" }
     static func communityNotVerifiedSpoken(_ text: String, bundle: Bundle = .main) -> String { String(localized: "community.not_verified_spoken \(text)", bundle: bundle) }
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
+    // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
+    static var exploreTitle: LocalizedStringKey { "explore.title" }
+    static var exploreLocked: LocalizedStringKey { "explore.locked" }
+    static var exploreCoffeesHeader: LocalizedStringKey { "explore.coffees.header" }
+    static var exploreCoffeesEmpty: LocalizedStringKey { "explore.coffees.empty" }
+    static var exploreRankingsHeader: LocalizedStringKey { "explore.rankings.header" }
+    static var exploreFacet: LocalizedStringKey { "explore.facet" }
+    static var exploreFacetAll: LocalizedStringKey { "explore.facet.all" }
+    static var exploreFiveRaters: LocalizedStringKey { "explore.five_raters" }
+    static var exploreFreshness: LocalizedStringKey { "explore.freshness" }
+    static var exploreLoading: LocalizedStringKey { "explore.loading" }
+    static var explorePickValue: LocalizedStringKey { "explore.pick_value" }
+    static var exploreRankingsEmpty: LocalizedStringKey { "explore.rankings.empty" }
+    static var exploreNotAvailable: LocalizedStringKey { "explore.not_available" }
+    static var exploreFailed: LocalizedStringKey { "explore.failed" }
+    static var exploreLoadMore: LocalizedStringKey { "explore.load_more" }
+    static func exploreRankSpoken(_ rank: String, _ title: String, _ overall: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.rank_spoken \(rank) \(title) \(overall)", bundle: bundle)
+    }
+    static var exploreCoffeeFallback: String { String(localized: "explore.coffee_fallback") }
+    static var exploreBeanOverallOnly: LocalizedStringKey { "explore.bean.overall_only" }
+    static var exploreBeanLocked: LocalizedStringKey { "explore.bean.locked" }
+    static func exploreRaters(_ raters: String, bundle: Bundle = .main) -> String { String(localized: "explore.raters \(raters)", bundle: bundle) }
+    static var exploreOverallHeader: LocalizedStringKey { "explore.overall.header" }
+    static var exploreCriteriaHeader: LocalizedStringKey { "explore.criteria.header" }
+    static func exploreMeanSpread(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.mean_spread \(mean) \(spread)", bundle: bundle)
+    }
+    static func exploreMeanSpreadSpoken(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.mean_spread_spoken \(mean) \(spread)", bundle: bundle)
+    }
+    static var exploreTasteHeader: LocalizedStringKey { "explore.taste.header" }
+    static var exploreNotes: LocalizedStringKey { "explore.notes" }
+    static var exploreBuyAgain: LocalizedStringKey { "explore.buy_again" }
+    static var exploreIntensitiesHeader: LocalizedStringKey { "explore.intensities.header" }
+    static var exploreMethodsHeader: LocalizedStringKey { "explore.methods.header" }
+    static func exploreLevelShare(_ level: String, _ share: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.level_share \(level) \(share)", bundle: bundle)
+    }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }

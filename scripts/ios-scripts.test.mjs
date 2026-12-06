@@ -2203,7 +2203,7 @@ test('check-ios-accessibility: the UI tests launch the screens the app knows, wi
   };
   const app = rawValues(readFileSync(join(accessibility.UI_TEST_SUPPORT_DIR, 'UITestLaunch.swift'), 'utf8'), 'Screen: String');
   const uiTests = readFileSync(new URL('../ios/CupmarkUITests/AccessibilityAuditTests.swift', import.meta.url), 'utf8');
-  assert.equal(app.length, 19);
+  assert.equal(app.length, 20);
   assert.deepEqual(rawValues(uiTests, 'Screen: String'), app);
   assert.match(uiTests, /"-CupmarkUITestScreen", screen\.rawValue/);
   // Every screen of the acceptance has its own test method, which audits at both sizes.
@@ -2862,6 +2862,9 @@ const SCREEN_STRUCTS = {
   'Brew/StartingPointViews.swift': ['StartingPointGroupScreen', 'StartingPointScreen'],
   'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
   'BrewPhoto/BrewPhotoViewerScreen.swift': ['BrewPhotoViewerScreen'],
+  // M4-T25: Explore and its bean page.
+  'Explore/ExploreScreen.swift': ['ExploreScreen'],
+  'Explore/ExploreBeanScreen.swift': ['ExploreBeanScreen'],
   'Export/ExportScreen.swift': ['ExportScreen'],
   'Feedback/FeedbackScreen.swift': ['FeedbackScreen'],
   'Lookup/BeanDetailView.swift': ['BeanDetailView'],

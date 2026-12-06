@@ -81,6 +81,9 @@ struct UITestLaunch: Equatable, Sendable {
         case settings
         /// The bean rating control on its own (M2-T139), in a screen that scrolls: no screen uses it before M2-T140.
         case beanRating = "bean-rating"
+        /// Explore (M4-T25) with the fixture's coffees; its answers come from `UITestFixtures.rankingsArgument` and
+        /// `UITestFixtures.communityArgument`.
+        case explore
     }
 
     let screen: Screen

@@ -666,7 +666,7 @@ test('ci.yml: the ios job runs the unit bundle in one bounded step; the UI tests
   assert.equal(ci.jobs.ios.steps.at(-1), diag);
 });
 
-test('the skipped class holds only the 15 audits (13 screens, the paywall of M4-T22 and the bean rating control of M2-T139); the navigation and VoiceOver tests are in another class that CI runs', () => {
+test('the skipped class holds only the 16 audits (13 screens, the paywall of M4-T22, the bean rating control of M2-T139 and Explore of M4-T25); the navigation and VoiceOver tests are in another class that CI runs', () => {
   const source = readFileSync(join(root, 'ios', 'CupmarkUITests', 'AccessibilityAuditTests.swift'), 'utf8');
   const bodyOf = (name) => {
     const start = source.indexOf(`final class ${name}`);
@@ -676,7 +676,7 @@ test('the skipped class holds only the 15 audits (13 screens, the paywall of M4-
   };
   const tests = (body) => [...body.matchAll(/func (test\w+)\(/g)].map((m) => m[1]);
   const audits = tests(bodyOf('AccessibilityAuditTests'));
-  assert.equal(audits.length, 15, 'one audit per screen');
+  assert.equal(audits.length, 16, 'one audit per screen');
   assert.ok(audits.every((n) => /Audit$/.test(n)), `a test that is not an audit is in the skipped class: ${audits}`);
   assert.match(bodyOf('AccessibilityAuditTests'), /performAccessibilityAudit\(for: types\)/);
   const gating = tests(bodyOf('AccessibilityVoiceOverTests'));
@@ -692,7 +692,7 @@ test('the skipped class holds only the 15 audits (13 screens, the paywall of M4-
   // A smoke test per audited screen: the audits' screen-appears check moved here, so it still gates.
   const audited = [...bodyOf('AccessibilityAuditTests').matchAll(/auditAtBothSizes\(\.(\w+)/g)].map((m) => m[1]);
   const smoked = new Set([...bodyOf('AccessibilityVoiceOverTests').matchAll(/(?:appears|launch)\(\.(\w+)/g)].map((m) => m[1]));
-  assert.equal(audited.length, 15);
+  assert.equal(audited.length, 16);
   // M2-T76: the settings and statistics smoke checks run inside the home-screen gear test, which opens both screens
   // through the app's own navigation on every pull request (HomeScreenUITests is not in the skip list except for the
   // largest-text test). The check is the same one the smoke test made: the settings screen shows its consent switch

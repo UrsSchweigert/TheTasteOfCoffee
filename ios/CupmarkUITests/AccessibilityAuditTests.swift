@@ -50,6 +50,7 @@ class AccessibilityUITestCase: XCTestCase {
         case statistics
         case settings
         case beanRating = "bean-rating"
+        case explore
     }
 
     override func setUpWithError() throws {
@@ -181,6 +182,13 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     @MainActor
     func testTheBeanRatingControlPassesTheAudit() throws {
         try auditAtBothSizes(.beanRating) { app in app.descendants(matching: .any)["bean-rating"] }
+    }
+
+    /// Explore (M4-T25), without answers for its reads: the locked or failed state, the coffees and the notes.
+    @MainActor
+    func testExplorePassesTheAudit() throws {
+        // The title bar: a list row may be below the fold at the largest text size.
+        try auditAtBothSizes(.explore) { app in app.navigationBars["Explore"] }
     }
 
     /// Launches `screen` at each size, waits for `ready`, runs `prepare` and audits.
@@ -357,6 +365,12 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testTheBeanRatingControlAppears() throws {
         appears(.beanRating) { app in app.descendants(matching: .any)["bean-rating"] }
+    }
+
+    /// The launch of Explore's audit (M4-T25).
+    @MainActor
+    func testExploreAppears() throws {
+        appears(.explore) { app in app.descendants(matching: .any)["explore-five-raters"] }
     }
 
     // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings

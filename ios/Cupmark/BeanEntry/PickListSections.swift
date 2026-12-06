@@ -77,7 +77,16 @@ enum PickListSections {
         locale: Locale,
         label: (Item) -> String
     ) -> [PickListSection<Item>] {
-        let rows = Item.allCases
+        alphabetical(Array(Item.allCases), locale: locale, label: label)
+    }
+
+    /// The given entries, sorted by label and split into sections by index letter (Explore's origin countries).
+    static func alphabetical<Item: VocabularyItem>(
+        _ items: [Item],
+        locale: Locale,
+        label: (Item) -> String
+    ) -> [PickListSection<Item>] {
+        let rows = items
             .map { PickListRow(item: $0, label: label($0), isRegion: false) }
             .sorted { precedes($0, $1, locale: locale) }
         return sections(of: rows.map { [$0] }, locale: locale)

@@ -14310,6 +14310,546 @@
           }
         }
       }
+    },
+    "explore.title" : {
+      "comment" : "Title of Explore (M4-T25), and its row in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entdecken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore"
+          }
+        }
+      }
+    },
+    "explore.locked" : {
+      "comment" : "Explore, locked state for a user without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten und alle Kriterien der Community gibt es mit einem Abo. Bewertete Kaffees zeigen unten ihren Gesamtwert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rankings and every criterion of the community come with a subscription. Coffees you rated show their overall below."
+          }
+        }
+      }
+    },
+    "explore.coffees.header" : {
+      "comment" : "Explore, section header: the user's own coffees. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees"
+          }
+        }
+      }
+    },
+    "explore.coffees.empty" : {
+      "comment" : "Explore, the user has no coffee on the shelf yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffees, die du ins Regal legst, erscheinen hier."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffees you add to the shelf show here."
+          }
+        }
+      }
+    },
+    "explore.rankings.header" : {
+      "comment" : "Explore, section header of the rankings. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rankings"
+          }
+        }
+      }
+    },
+    "explore.facet" : {
+      "comment" : "Explore, picker label: what the ranking is filtered by.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangliste nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranked by"
+          }
+        }
+      }
+    },
+    "explore.facet.all" : {
+      "comment" : "Explore, facet picker value: no filter, all coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Kaffees"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All coffees"
+          }
+        }
+      }
+    },
+    "explore.five_raters" : {
+      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 5 raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gezeigt, sobald mindestens 5 Personen bewertet haben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown when at least 5 people rated."
+          }
+        }
+      }
+    },
+    "explore.freshness" : {
+      "comment" : "Explore and the bean page: how fresh the community numbers are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Nacht aktualisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated every night."
+          }
+        }
+      }
+    },
+    "explore.loading" : {
+      "comment" : "Explore, VoiceOver label of the loading indicator.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        }
+      }
+    },
+    "explore.pick_value" : {
+      "comment" : "Explore, a facet is chosen but no value yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Wert, um die Rangliste zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a value to see the ranking."
+          }
+        }
+      }
+    },
+    "explore.rankings.empty" : {
+      "comment" : "Explore, the ranking has no coffee yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier steht noch kein Kaffee in der Rangliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coffee ranks here yet."
+          }
+        }
+      }
+    },
+    "explore.not_available" : {
+      "comment" : "Explore, the community numbers are too old to show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Werte sind gerade nicht verfügbar. Versuche es morgen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These numbers are not available right now. Try again tomorrow."
+          }
+        }
+      }
+    },
+    "explore.failed" : {
+      "comment" : "Explore, offline or a failed read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load. Check the connection and try again."
+          }
+        }
+      }
+    },
+    "explore.load_more" : {
+      "comment" : "Explore, button under the ranking: the next places.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show More"
+          }
+        }
+      }
+    },
+    "explore.rank_spoken %@ %@ %@" : {
+      "comment" : "Explore, VoiceOver label of a ranking row: rank, coffee name, overall with the scale (\"4.2 of 5\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platz %1$@, %2$@, Gesamt %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rank %1$@, %2$@, overall %3$@"
+          }
+        }
+      }
+    },
+    "explore.coffee_fallback" : {
+      "comment" : "Explore, the name of a coffee whose details could not be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee"
+          }
+        }
+      }
+    },
+    "explore.bean.overall_only" : {
+      "comment" : "Bean page, under the overall for a user without a subscription; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Kriterien, die Aromen und die Methoden gibt es mit einem Abo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every criterion, the flavour notes and the methods come with a subscription."
+          }
+        }
+      }
+    },
+    "explore.bean.locked" : {
+      "comment" : "Bean page, a free user who has not rated this coffee; opens the paywall.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte einen Brew dieses Kaffees, um den Gesamtwert der Community zu sehen, oder abonniere für alles."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate a brew of this coffee to see the community's overall, or subscribe for everything."
+          }
+        }
+      }
+    },
+    "explore.raters %@" : {
+      "comment" : "Bean page, under the overall: the server's number of raters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von %1$@ Bewertenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %1$@ raters"
+          }
+        }
+      }
+    },
+    "explore.overall.header" : {
+      "comment" : "Bean page, section header of the overall. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "explore.criteria.header" : {
+      "comment" : "Bean page, section header of the criteria. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kriterien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criteria"
+          }
+        }
+      }
+    },
+    "explore.mean_spread %@ %@" : {
+      "comment" : "Bean page, a criterion's mean and spread (\"3.8 ± 0.4\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ± %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ± %2$@"
+          }
+        }
+      }
+    },
+    "explore.mean_spread_spoken %@ %@" : {
+      "comment" : "Bean page, VoiceOver value of a criterion: mean with the scale, then the spread.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, Streuung %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, spread %2$@"
+          }
+        }
+      }
+    },
+    "explore.taste.header" : {
+      "comment" : "Bean page, section header of the flavour notes and buy-again share. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschmack"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste"
+          }
+        }
+      }
+    },
+    "explore.notes" : {
+      "comment" : "Bean page, label of the most-picked flavour notes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufigste Aromen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most picked notes"
+          }
+        }
+      }
+    },
+    "explore.buy_again" : {
+      "comment" : "Bean page, label of the buy-again share.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Würden wieder kaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Would buy again"
+          }
+        }
+      }
+    },
+    "explore.intensities.header" : {
+      "comment" : "Bean page, section header of the intensities. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensitäten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensities"
+          }
+        }
+      }
+    },
+    "explore.methods.header" : {
+      "comment" : "Bean page, section header of the method breakdown. At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Methode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By method"
+          }
+        }
+      }
+    },
+    "explore.level_share %@ %@" : {
+      "comment" : "Bean page, one level of an intensity and its share (\"light 20 %\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

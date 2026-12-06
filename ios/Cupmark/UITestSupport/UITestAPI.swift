@@ -16,6 +16,8 @@ import Foundation
 /// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
 ///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403); the described bean's route
 ///   (M4-T24) answers the same with `verified: false`.
+/// - With `UITestFixtures.rankingsArgument` (M4-T25), `GET /rankings` answers the fixed page of the mode
+///   (`UITestRankingsMode`) and `GET /beans/<catalogue bean>` and `GET /beans/<described bean>` the fixture beans.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
@@ -90,6 +92,18 @@ enum UITestAPI {
         if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: false)
+        }
+        // Explore (M4-T25): the ranking page of the mode, whatever the filter, and the fixture beans for their names.
+        if method == "GET", let mode = UITestRankingsMode.ofProcess {
+            if path == "/rankings" {
+                return mode.answer()
+            }
+            if path == "/beans/\(UITestFixtures.catalogueBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.catalogueBean()) {
+                return (200, body)
+            }
+            if path == "/beans/\(UITestFixtures.describedBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.describedBean()) {
+                return (200, body)
+            }
         }
         if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
             // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.
@@ -184,8 +198,52 @@ enum UITestCommunityMode: String, Sendable {
                 aroma: stats(3.5), flavour: stats(3.6), aftertaste: stats(3.4), acidity: stats(3.8),
                 body: stats(3.6), sweetness: stats(3.7), balance: stats(3.8), overall: stats(3.7)
             )
-            return (200, (try? encoder.encode(API.Community(status: .ok, verified: verified, overall: 3.7, raters: 12, criteria: criteria))) ?? Data())
+            // The optional parts as the server sends them when enough people contributed (M4-T25): notes, buy-again,
+            // one intensity (the others withheld) and two methods, best first.
+            let body = API.Community(
+                status: .ok, verified: verified, overall: 3.7, raters: 12, criteria: criteria,
+                buyAgainShare: 0.62,
+                intensities: API.CommunityIntensities(body: API.IntensityShares(low: 0.2, medium: 0.5, high: 0.3)),
+                flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(3)),
+                methods: [API.MethodOverall(method: .espresso, overall: 3.9), API.MethodOverall(method: .v60, overall: 3.5)]
+            )
+            return (200, (try? encoder.encode(body)) ?? Data())
         }
+    }
+}
+
+/// The fixed answer of `GET /rankings` of a UI-test launch (M4-T25).
+enum UITestRankingsMode: String, Sendable {
+    /// Status `ok`: the two fixture beans and one bean the catalogue cannot read, best first.
+    case ok
+    /// Status `ok` with no item: nothing ranks yet.
+    case empty
+    /// Status `not_available`: the ranking is too old.
+    case notAvailable = "not-available"
+
+    static var ofProcess: UITestRankingsMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.rankingsArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestRankingsMode(rawValue: arguments[index + 1])
+    }
+
+    func answer() -> (status: Int, body: Data) {
+        let page: API.RankingPage
+        switch self {
+        case .ok:
+            page = API.RankingPage(status: .ok, items: [
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+                API.RankingItem(beanId: UITestFixtures.unreadBeanID, overall: 3.6),
+            ])
+        case .empty:
+            page = API.RankingPage(status: .ok, items: [])
+        case .notAvailable:
+            page = API.RankingPage(status: .notAvailable, items: [])
+        }
+        return (200, (try? JSONEncoder().encode(page)) ?? Data())
     }
 }
 #endif

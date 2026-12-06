@@ -428,6 +428,18 @@ struct ShelfScreen: View {
         .navigationDestination(for: StatisticsRoute.self) { _ in
             StatisticsScreen(store: store, vocabulary: vocabulary, language: language)
         }
+        // Explore and its bean page (M4-T25): read from the API only, nothing stored; the coffees come from the store.
+        .navigationDestination(for: ExploreRoute.self) { _ in
+            ExploreScreen(
+                coffees: ExploreCoffee.list(from: store, vocabulary: vocabulary, language: language),
+                reader: apiClient,
+                vocabulary: vocabulary,
+                language: language
+            )
+        }
+        .navigationDestination(for: ExploreBeanRoute.self) { route in
+            ExploreBeanScreen(route: route, reader: apiClient, vocabulary: vocabulary, language: language)
+        }
         .navigationDestination(for: SettingsRoute.self) { _ in
             SettingsScreen(account: sync?.account, store: store, nearby: nearby.settings, vocabulary: vocabulary, language: language)
         }
