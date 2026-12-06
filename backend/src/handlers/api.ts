@@ -7,7 +7,11 @@
 // GET /catalogue_images is 404) and label photo uploads (both routes 500).
 // DELETE /account needs PHOTO_BUCKET, DELETION_LOG_BUCKET and USER_POOL_ID;
 // without any of them it answers 500 before it changes anything, and every
-// other route keeps working.
+// other route keeps working. The CoffeeDB lookup (M7-T22, M7-T23, M7-T13) is
+// off unless COFFEEDB_SWITCH_PARAMETER names a parameter whose value is
+// exactly `on` and COFFEEDB_KEY_PARAMETER a usable key (both set by M7-T25,
+// neither created by CDK); off, the pick flow answers not_available and
+// beans from a catalogue coffee keep their kept name.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -29,6 +33,8 @@ import { s3LabelPhotoStore } from '../images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
 import { createAudit } from '../audit/writer.ts';
+import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
+import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
 let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
@@ -63,6 +69,8 @@ function build(): typeof api {
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const repository = new Repository({ client, tableName });
   const subscriptions = new SubscriptionRepository({ client, tableName });
+  const ssm = new SSMClient({});
+  const coffeeDbStore = new CoffeeDbStore({ client, tableName });
   return createApi({
     // The audit writer (M4-T35). It never fails a request; a failed write is one log line.
     audit: createAudit({
@@ -85,7 +93,9 @@ function build(): typeof api {
       environments: environmentsFromEnv(process.env[ENV.appleEnvironments]),
       products: productsFromEnv(process.env[ENV.subscriptionProducts]),
     },
-    cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], new SSMClient({})),
+    cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
+    // The only path to CoffeeDB (ADR 0067): the switch, the key, the cache and the limits are the lookup's.
+    coffeeDb: { lookup: coffeeDbLookupFromEnvironment(process.env, { store: coffeeDbStore, ssm }), kept: coffeeDbStore },
     openFoodFacts: {
       client: createOpenFoodFactsClient({ contact: process.env[ENV.openFoodFactsContact] }),
       dailyCap: lookupCapFromEnv(process.env[ENV.openFoodFactsLookupCap]),

@@ -1,9 +1,10 @@
 // The CoffeeDB API key from Parameter Store (M7-T5; ADR 0053 point 4, as ADR
-// 0013). `COFFEEDB_KEY_PARAMETER` names the SecureString
-// `/cupmark/<stage>/coffeedb-api-key`, which the owner creates by hand. It is
-// read once per cold start with decryption and kept in memory only; it is
-// never logged, never part of an error and never in the repository. Only the
-// import function gets it, never the API Lambda.
+// 0013; ADR 0067). `COFFEEDB_KEY_PARAMETER` names the SecureString
+// `/cupmark/<stage>/coffeedb-api-key`, which the owner creates by hand. Since
+// ADR 0067 the API function reads it, through the lookup service (lookup.ts)
+// and only while the switch is on. It is read with decryption and kept in
+// memory only; it is never logged, never part of an error and never in the
+// repository.
 import { GetParameterCommand } from '@aws-sdk/client-ssm';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import { CoffeeDbConfigurationError } from './errors.ts';
@@ -17,7 +18,8 @@ const API_KEY = /^cdb_live_[0-9a-f]{64}$/;
 /**
  * A loader for the key. A success is cached for the life of the function
  * instance, and concurrent calls share one read. A failure rejects with
- * CoffeeDbConfigurationError and is not cached: the next run reads again.
+ * CoffeeDbConfigurationError and is not cached here: the lookup service
+ * remembers it for a minute (lookup.ts), then reads again.
  */
 export function coffeeDbKeyFromParameterStore(parameterName: string | undefined, client: Pick<SSMClient, 'send'>): () => Promise<string> {
   let cached: Promise<string> | undefined;

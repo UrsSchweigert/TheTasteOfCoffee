@@ -3920,7 +3920,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Tests: confirmation replay and expiry refused; an app-pool token refused; a bean created after the link inherits it (with T13).
 
 ### M7-T13 Backend: the kept coffee name and the roaster on bean reads
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T23
 - implements: ADR 0067 points 3, 4 and 6; ADR 0053 points 3 and 6 (response-only text, `link_source: catalogue`)
@@ -4063,7 +4063,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - `info.version` gets the next minor; backend and Swift types regenerate; `contracts/README.md` follows; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T73 Backend: the CoffeeDB lookup calls
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T5, M7-T71
 - implements: ADR 0067 points 1 and 2
@@ -4074,7 +4074,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Made-up fixtures only. Tests with a fake fetch: each call, 404, 429, 403, timeout, oversized and malformed bodies; the key never in a log or error.
 
 ### M7-T74 Backend: the switch, the 24-hour cache and the request limits
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T73
 - implements: ADR 0067 points 2, 4 and 6; ADR 0053 point 4; ADR 0013
@@ -4088,7 +4088,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - A structural test fails if a CoffeeDB item key does not start with `CDB#`. The nightly rebuild still skips them (test). docs/05 Data model updated.
 
 ### M7-T75 Backend: our ids for CoffeeDB records
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T71
 - implements: ADR 0053 point 2; ADR 0067 points 2 and 3
@@ -4114,7 +4114,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Tests: mapping, an unmapped id, a reconcile drop, quota stop mid-walk.
 
 ### M7-T22 Backend: pick-flow read routes (free)
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T19, M7-T72, M7-T74, M7-T75
 - implements: ADR 0067 points 1, 2, 4, 5 and 6; ADR 0053 points 5 and 7
@@ -4130,7 +4130,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` is emptied. `backend/README.md` and docs/05 updated.
 
 ### M7-T23 Backend: create a bean from a catalogue coffee
-- status: todo
+- status: done (2026-12-06, reviewed, not yet deployed)
 - owner: backend-engineer
 - depends: M7-T22, M7-T72
 - implements: ADR 0067 points 3 and 4; ADR 0053 point 7; ADR 0005 pattern
@@ -4138,7 +4138,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
 - acceptance:
   - `POST /beans` with `catalogue_coffee_id` looks the coffee up (cache first) and creates, in one transaction:
     - an unverified bean with the request's `attributes` as its `picked_attributes` (the user's confirmed values), and the catalogue coffee reference with `link_source: catalogue`;
-    - the kept record under `CDB#`, without `expires_at`: CoffeeDB's coffee id, roaster id and roaster slug, the coffee's name, our ids and `source: coffeedb`, and nothing else from CoffeeDB (test over the attribute names);
+    - the kept record under `CDB#`, without `expires_at`: CoffeeDB's coffee id (`coffee_id`), the roaster's slug (`roaster_slug`, CoffeeDB's identifier of the roaster), our roaster id, the coffee's name, our ids and `source: coffeedb`, and nothing else from CoffeeDB: not CoffeeDB's roaster UUID or the roaster's name (test over the attribute names);
     - a pointer `CATCOFFEE#<catalogue_coffee_id>` / `BEAN` with our ids only.
   - The answer carries `catalogue_coffee`. A second create for the same coffee is 409.
   - Switch off or unknown id: 404. Not reachable: 503. In each case nothing is written (tests).

@@ -24,6 +24,16 @@ export function json(statusCode: number, body: unknown): ApiResult {
   return { statusCode, headers: { 'content-type': 'application/json', ...NO_STORE }, body: JSON.stringify(body) };
 }
 
+/**
+ * A JSON answer that carries CoffeeDB text (the pick flow, a bean with
+ * `catalogue_coffee`; M7-T22, M7-T13): no intermediary or HTTP cache of the
+ * client may keep it, since CoffeeDB's terms allow 24 hours and the server
+ * keeps that clock itself.
+ */
+export function privateJson(statusCode: number, body: unknown): ApiResult {
+  return { statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' }, body: JSON.stringify(body) };
+}
+
 /** A response without a body: every error, and 204. */
 export function empty(statusCode: number): ApiResult {
   return { statusCode, headers: { ...NO_STORE } };

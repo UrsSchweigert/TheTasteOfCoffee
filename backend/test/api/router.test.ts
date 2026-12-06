@@ -32,13 +32,8 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  * Operations the contract has (contract first, CLAUDE.md) whose handlers a later task writes.
  * Each leaves this list in the task that implements it. Empty since M4-T10.
  */
-// The pick-flow reads are in the contract since M7-T20; M7-T22 serves them and empties this list.
-const CONTRACT_ONLY_PATHS: string[] = [
-  '/roaster_countries',
-  '/roasters',
-  '/roasters/{roaster_id}/coffees',
-  '/catalogue_coffees/{catalogue_coffee_id}',
-];
+// Empty again since M7-T22 serves the pick-flow reads.
+const CONTRACT_ONLY_PATHS: string[] = [];
 
 describe('routes', () => {
   it('serves exactly every operation of the contract except the health route (its own Lambda)', () => {
@@ -68,13 +63,17 @@ describe('routes', () => {
       '/placement_events',
       '/subscription/transactions',
       '/apple/notifications',
+      '/roaster_countries',
+      '/roasters',
+      '/roasters/{roaster_id}/coffees',
+      '/catalogue_coffees/{catalogue_coffee_id}',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(33);
+    expect(served).toHaveLength(37);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),
@@ -296,8 +295,8 @@ describe('changing the bean of a shelf entry (ADR 0064)', () => {
   });
 });
 
-describe('a bean from a catalogue coffee (M7-T20)', () => {
-  it('POST /beans with a catalogue_coffee_id is 404 with no body, and no bean is created', async () => {
+describe('a bean from a catalogue coffee (M7-T23; the full flow is in catalogue-coffees.test.ts)', () => {
+  it('POST /beans with a catalogue_coffee_id and no CoffeeDB set up is 404 with no body, and no bean is created', async () => {
     const h = harness();
     const response = await h.call('POST', '/beans', { json: validBeanCreateFromCatalogueCoffee() });
     expect(response.status).toBe(404);

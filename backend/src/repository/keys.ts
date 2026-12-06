@@ -40,6 +40,8 @@ export const PREFIX = {
   recipe: 'RECIPE#',
   bean: 'BEAN#',
   barcode: 'BARCODE#',
+  /** The pointer from a catalogue coffee (our id) to its one bean (M7-T23). Our ids only, nothing from CoffeeDB. */
+  catalogueCoffee: 'CATCOFFEE#',
   aggregate: 'AGG#',
   aggregateMethod: 'AGG#METHOD#',
   aggregateTop: 'AGG#TOP#',
@@ -61,6 +63,9 @@ export const PREFIX = {
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
+  /** Every item that holds anything from CoffeeDB, and the lookup's shared limits (ADR 0053 point 2, ADR 0067). */
+  coffeeDb: 'CDB#',
+  coffeeDbLookups: 'CDB_LOOKUPS#',
 } as const;
 
 export const SORT_KEY = {
@@ -180,6 +185,14 @@ export function recipeKey(user: UserId, recipeId: string): Key {
  */
 export function lookupCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.lookups}${calendarDate(utcDay, 'lookup day')}` };
+}
+
+/**
+ * `CDB_LOOKUPS#<YYYY-MM-DD>`: the caller's CoffeeDB lookups that UTC day (M7-T74, the per-user cap).
+ * In the caller's partition so account deletion removes it; holds a count only; TTL `expires_at`.
+ */
+export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.coffeeDbLookups}${calendarDate(utcDay, 'lookup day')}` };
 }
 
 // ---- label photos (M1-T4d; ADR 0016) ----
@@ -391,6 +404,109 @@ export function openFoodFactsCacheKey(ean: string): Key {
 
 function barcodePk(ean: string): string {
   return `${PREFIX.barcode}${canonicalBarcode(ean)}`;
+}
+
+/**
+ * `CATCOFFEE#<catalogueCoffeeId>` / `BEAN`: the one bean made from a catalogue
+ * coffee (M7-T23), like the barcode pointer. Our ids only; no user id, nothing
+ * from CoffeeDB, so it is not under `CDB#`.
+ */
+export function catalogueCoffeeBeanKey(catalogueCoffeeId: string): Key {
+  return { pk: `${PREFIX.catalogueCoffee}${id(catalogueCoffeeId, 'catalogue coffee id')}`, sk: SORT_KEY.barcodeTarget };
+}
+
+// ---- CoffeeDB lookups (M7-T74, M7-T75; ADR 0067, ADR 0053 point 2) ----
+// Every partition starts with `CDB#` (a structural test holds every builder to
+// it, and every other module off the prefix). Only the lookup's store
+// (coffeedb-store.ts) and, for the kept record, the bean store of M7-T23 use
+// these. No user id is part of any of them. The nightly rebuild skips them by
+// prefix.
+
+const COFFEEDB_SK = { meta: 'META', ref: 'REF', kept: 'KEPT', list: 'LIST', build: 'BUILD', pause: 'PAUSE' } as const;
+const COUNTRY_CODE = /^[a-z]{2}$/;
+/** The largest page position the source takes (client.ts, LIST_RESULT_LIMIT). */
+const MAX_LIST_RESULTS = 1000;
+
+function countryCodePart(code: string): string {
+  if (!COUNTRY_CODE.test(code)) throw new InvalidKeyError('invalid country code');
+  return code;
+}
+
+/** `<offset>#<limit>`, the offset zero-padded so the pages of one list sort in order. */
+function pagePart(offset: number, limit: number): string {
+  if (!Number.isInteger(offset) || !Number.isInteger(limit) || offset < 0 || limit < 1 || offset + limit > MAX_LIST_RESULTS) {
+    throw new InvalidKeyError('invalid page position');
+  }
+  return `${String(offset).padStart(4, '0')}#${String(limit).padStart(3, '0')}`;
+}
+
+/** `CDB#COUNTRIES` / `LIST`: the cached countries that have roasters (24 h). */
+export function coffeeDbCountriesKey(): Key {
+  return { pk: `${PREFIX.coffeeDb}COUNTRIES`, sk: COFFEEDB_SK.list };
+}
+
+/**
+ * `CDB#COUNTRIES` / `BUILD`: the one build of the countries list that may run
+ * (about 60 s), or a failed build remembered for a few minutes; TTL. Only one
+ * build at a time, and none right after one failed.
+ */
+export function coffeeDbCountriesBuildKey(): Key {
+  return { pk: `${PREFIX.coffeeDb}COUNTRIES`, sk: COFFEEDB_SK.build };
+}
+
+/** `CDB#COUNTRY#<code>` / `ROASTERS#<offset>#<limit>`: one cached page of a country's roasters. */
+export function coffeeDbRoasterPageKey(countryCode: string, offset: number, limit: number): Key {
+  return { pk: `${PREFIX.coffeeDb}COUNTRY#${countryCodePart(countryCode)}`, sk: `ROASTERS#${pagePart(offset, limit)}` };
+}
+
+function coffeeDbRoasterPk(roasterId: string): string {
+  return `${PREFIX.coffeeDb}ROASTER#${id(roasterId, 'roaster id')}`;
+}
+
+/** `CDB#ROASTER#<roasterId>` / `META`: one cached roaster, or a cached source 404. */
+export function coffeeDbRoasterKey(roasterId: string): Key {
+  return { pk: coffeeDbRoasterPk(roasterId), sk: COFFEEDB_SK.meta };
+}
+
+/** `CDB#ROASTER#<roasterId>` / `REF`: the way back to the roaster's slug, at most 24 h after it was last listed. */
+export function coffeeDbRoasterRefKey(roasterId: string): Key {
+  return { pk: coffeeDbRoasterPk(roasterId), sk: COFFEEDB_SK.ref };
+}
+
+/** `CDB#ROASTER#<roasterId>` / `COFFEES#<offset>#<limit>`: one cached page of a roaster's coffees, or a cached source 404. */
+export function coffeeDbRoasterCoffeesKey(roasterId: string, offset: number, limit: number): Key {
+  return { pk: coffeeDbRoasterPk(roasterId), sk: `COFFEES#${pagePart(offset, limit)}` };
+}
+
+function coffeeDbCoffeePk(catalogueCoffeeId: string): string {
+  return `${PREFIX.coffeeDb}COFFEE#${id(catalogueCoffeeId, 'catalogue coffee id')}`;
+}
+
+/** `CDB#COFFEE#<catalogueCoffeeId>` / `META`: one cached coffee, or a cached source 404. */
+export function coffeeDbCoffeeKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.meta };
+}
+
+/** `CDB#COFFEE#<catalogueCoffeeId>` / `REF`: the way back to the coffee's UUID and roaster slug, at most 24 h after it was last listed. */
+export function coffeeDbCoffeeRefKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.ref };
+}
+
+/** `CDB#COFFEE#<catalogueCoffeeId>` / `KEPT`: the kept record of a saved coffee, without TTL (written by M7-T23). */
+export function coffeeDbCoffeeKeptKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.kept };
+}
+
+const COFFEEDB_LIMIT_PK = `${PREFIX.coffeeDb}LIMIT`;
+
+/** `CDB#LIMIT` / `HOUR#<YYYY-MM-DDTHH>`: the source calls of the stage in that UTC clock hour (the shared budget); TTL. */
+export function coffeeDbHourBudgetKey(at: Date): Key {
+  return { pk: COFFEEDB_LIMIT_PK, sk: `HOUR#${utcOf(at, 'budget hour').slice(0, 13)}` };
+}
+
+/** `CDB#LIMIT` / `PAUSE`: until when no source call is made, after a 429; TTL. */
+export function coffeeDbPauseKey(): Key {
+  return { pk: COFFEEDB_LIMIT_PK, sk: COFFEEDB_SK.pause };
 }
 
 // ---- aggregates and rankings (written by the nightly rebuild, M3-T7; ADR 0035) ----

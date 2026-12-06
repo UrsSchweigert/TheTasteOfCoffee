@@ -25,6 +25,11 @@ export class BarcodeTakenError extends RepositoryError {
   public override readonly name = 'BarcodeTakenError';
 }
 
+/** A bean create named a catalogue coffee that already has a bean (API: 409; M7-T23). */
+export class CatalogueCoffeeTakenError extends RepositoryError {
+  public override readonly name = 'CatalogueCoffeeTakenError';
+}
+
 /** A bean was verified or rejected that is not (or no longer) unverified. */
 export class BeanNotUnverifiedError extends RepositoryError {
   public override readonly name = 'BeanNotUnverifiedError';
@@ -100,4 +105,9 @@ export class DeletionIncompleteError extends RepositoryError {
 /** The write of the nightly rebuild left requests unprocessed after its retries. The run fails; the next night repairs it. */
 export class AggregateWriteIncompleteError extends RepositoryError {
   public override readonly name = 'AggregateWriteIncompleteError';
+}
+
+/** The way-back items of a CoffeeDB listing were still unprocessed after the retries (API: 500; nothing was cached, the next request lists again). */
+export class CoffeeDbWriteIncompleteError extends RepositoryError {
+  public override readonly name = 'CoffeeDbWriteIncompleteError';
 }

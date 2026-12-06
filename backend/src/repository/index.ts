@@ -18,7 +18,7 @@ export {
   TOMBSTONE_TTL_SECONDS,
 } from './repository.ts';
 export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
-export type { BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
 export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema } from './table.ts';
 export type { TableKeySchema } from './table.ts';
 export { AggregateRepository } from './aggregate-repository.ts';

@@ -1,11 +1,13 @@
 // An in-memory DynamoDB document client that evaluates condition expressions, for the
-// subscription tests (M4-T10): GetItem, Query (one partition, optional begins_with on the
-// sort key), DeleteItem, BatchWriteItem (deletes) and TransactWriteItems (Put, Update with
-// `SET path = :value`, ConditionCheck, all or nothing). Condition grammar: attribute_exists,
-// attribute_not_exists, = <> < <= > >=, AND, OR and parentheses, with #names, :values and
-// dotted paths. Anything else throws, so a test notices a new expression shape.
+// subscription tests (M4-T10) and the CoffeeDB lookup store (M7-T74): GetItem, PutItem
+// (with a condition), Query (one partition, optional begins_with on the sort key),
+// DeleteItem, UpdateItem (with a condition), BatchWriteItem (deletes and puts) and
+// TransactWriteItems (Put, Update, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
+// and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists,
+// = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
+// Anything else throws, so a test notices a new expression shape.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Doc = Record<string, unknown>;
@@ -104,6 +106,42 @@ export function evaluate(expression: string, item: Doc | undefined, names: Names
 
 const id = (key: { pk: string; sk: string }): string => `${key.pk}\u0000${key.sk}`;
 
+const SET_CLAUSE = /^(#?\w+) = (?:if_not_exists\((#?\w+), (:\w+)\)|(:\w+))$/;
+const ADD_CLAUSE = /^(#?\w+) (:\w+)$/;
+
+/** Applies `SET ... [ADD ...]` or `ADD ...` to `base`; throws on any other shape. */
+export function applyUpdate(expression: string, base: Doc, names: Names = {}, values: Values = {}): Doc {
+  const match = /^(?:SET (.+?))?\s*(?:ADD (.+))?$/.exec(expression.trim());
+  if (match === null || (match[1] === undefined && match[2] === undefined)) fail(`update expression ${expression}`);
+  const name = (token: string): string => (token.startsWith('#') ? (names[token] ?? fail(`unknown name ${token}`)) : token);
+  const value = (token: string): unknown => (Object.hasOwn(values, token) ? values[token] : fail(`unknown value ${token}`));
+  const next: Doc = structuredClone(base);
+  // Split on the commas between clauses, not the one inside if_not_exists( , ).
+  const sets = match[1] === undefined ? [] : match[1].split(/,\s*(?![^()]*\))/);
+  for (const clause of sets) {
+    const set = SET_CLAUSE.exec(clause.trim());
+    if (set === null) fail(`set clause ${clause}`);
+    const target = name(set[1] ?? '');
+    if (set[2] !== undefined) {
+      if (name(set[2]) !== target) fail('if_not_exists of another attribute');
+      if (next[target] === undefined) next[target] = structuredClone(value(set[3] ?? ''));
+    } else {
+      next[target] = structuredClone(value(set[4] ?? ''));
+    }
+  }
+  const adds = match[2] === undefined ? [] : match[2].split(/,\s*/);
+  for (const clause of adds) {
+    const add = ADD_CLAUSE.exec(clause.trim());
+    if (add === null) fail(`add clause ${clause}`);
+    const target = name(add[1] ?? '');
+    const amount = value(add[2] ?? '');
+    const current = next[target] ?? 0;
+    if (typeof amount !== 'number' || typeof current !== 'number') fail('ADD needs numbers');
+    next[target] = current + amount;
+  }
+  return next;
+}
+
 export class ConditionTable {
   public readonly items = new Map<string, Doc>();
   /** Every TransactWriteItems that reached the table (committed or not), for shape assertions. */
@@ -111,6 +149,9 @@ export class ConditionTable {
   /** Called once before the next TransactWriteItems is evaluated: a place to let a concurrent write in. */
   public beforeTransaction: (() => void) | undefined;
   public gets = 0;
+  /** Single PutItem calls, and puts inside BatchWriteItem calls. */
+  public puts = 0;
+  public batchPuts = 0;
 
   public put(item: Doc): this {
     this.items.set(id(item as { pk: string; sk: string }), structuredClone(item));
@@ -153,6 +194,29 @@ export class ConditionTable {
         .map((item) => structuredClone(item));
       return { Items: found };
     }
+    if (command instanceof PutCommand) {
+      this.puts += 1;
+      const item = command.input.Item as Doc;
+      const existing = this.items.get(id(item as { pk: string; sk: string }));
+      const condition = command.input.ConditionExpression;
+      if (condition !== undefined && !evaluate(condition, existing, command.input.ExpressionAttributeNames, command.input.ExpressionAttributeValues)) {
+        throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
+      }
+      this.items.set(id(item as { pk: string; sk: string }), structuredClone(item));
+      return {};
+    }
+    if (command instanceof UpdateCommand) {
+      const key = command.input.Key as { pk: string; sk: string };
+      const existing = this.items.get(id(key));
+      const condition = command.input.ConditionExpression;
+      const names = command.input.ExpressionAttributeNames;
+      const values = command.input.ExpressionAttributeValues;
+      if (condition !== undefined && !evaluate(condition, existing, names, values)) {
+        throw new ConditionalCheckFailedException({ message: 'condition failed', $metadata: {} });
+      }
+      this.items.set(id(key), applyUpdate(String(command.input.UpdateExpression), existing ?? { ...key }, names, values));
+      return {};
+    }
     if (command instanceof DeleteCommand) {
       const key = command.input.Key as { pk: string; sk: string };
       const existing = this.items.get(id(key));
@@ -166,8 +230,14 @@ export class ConditionTable {
     if (command instanceof BatchWriteCommand) {
       for (const requests of Object.values(command.input.RequestItems ?? {})) {
         for (const request of requests) {
+          const put = request.PutRequest?.Item as Doc | undefined;
+          if (put !== undefined) {
+            this.batchPuts += 1;
+            this.items.set(id(put as { pk: string; sk: string }), structuredClone(put));
+            continue;
+          }
           const key = request.DeleteRequest?.Key as { pk: string; sk: string } | undefined;
-          if (key === undefined) throw new Error('condition table: only deletes in a batch');
+          if (key === undefined) throw new Error('condition table: only deletes and puts in a batch');
           this.items.delete(id(key));
         }
       }
@@ -193,13 +263,8 @@ export class ConditionTable {
       if (condition !== undefined && !evaluate(condition, current, names, values)) return 'ConditionalCheckFailed';
       if (entry.Put !== undefined) staged.set(id(key), structuredClone(op.Item as Doc));
       if (entry.Update !== undefined) {
-        const expression = String(op.UpdateExpression);
-        const match = /^SET (#?\w+) = (:\w+)$/.exec(expression);
-        if (match === null) fail(`update expression ${expression}`);
-        const name = match[1] ?? '';
-        const attribute = name.startsWith('#') ? (names?.[name] ?? fail('unknown name')) : name;
         const base = staged.get(id(key)) ?? current ?? { ...key };
-        staged.set(id(key), { ...structuredClone(base), [attribute]: structuredClone(values?.[match[2] ?? '']) });
+        staged.set(id(key), applyUpdate(String(op.UpdateExpression), base, names, values));
       }
       return 'None';
     });

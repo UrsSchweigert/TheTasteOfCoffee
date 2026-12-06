@@ -50,7 +50,7 @@ import {
   pendingLabelPhotoKey,
 } from '../../src/repository/index.ts';
 import type { PendingLabelPhoto } from '../../src/repository/index.ts';
-import { AccountDeletedError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
+import { AccountDeletedError, CatalogueCoffeeTakenError, TOMBSTONE_TTL_SECONDS } from '../../src/repository/index.ts';
 import type { AccountPhotos, AccountTombstone, ExportItems, ProfileRecord } from '../../src/repository/index.ts';
 import type { StoredSubscription } from '../../src/entitlement/entitlement.ts';
 
@@ -82,6 +82,17 @@ export class FakeStore implements ApiStore {
   public readonly catalogue = new Map<string, BeanRecord>();
   /** `BARCODE#` pointers: canonical EAN-13 to bean id. */
   public readonly barcodes = new Map<string, string>();
+  /** `CATCOFFEE#` pointers (M7-T23): catalogue coffee id to bean id. */
+  public readonly catalogueCoffees = new Map<string, string>();
+  /**
+   * Receives the kept `CDB#` record a bean create from a catalogue coffee
+   * writes in its transaction (the repository puts it in the table). Tests
+   * point it at the table the CoffeeDB store reads; by default it is kept here.
+   */
+  public keptSink: (item: Record<string, unknown>) => void = (item) => {
+    this.keptRecords.push(structuredClone(item));
+  };
+  public readonly keptRecords: Record<string, unknown>[] = [];
   readonly #partitions = new Map<string, Partition>();
   /** The Open Food Facts cache: canonical EAN-13 to entry (a miss with its expiry in epoch seconds). */
   public readonly openFoodFactsCache = new Map<string, { entry: OpenFoodFactsCacheEntry; expiresAt?: number }>();
@@ -317,6 +328,9 @@ export class FakeStore implements ApiStore {
     }
     const barcode = input.barcode === undefined ? undefined : canonicalBarcode(input.barcode);
     if (barcode !== undefined && this.barcodes.has(barcode)) return Promise.reject(new BarcodeTakenError('barcode taken'));
+    const coffee = input.catalogueCoffee;
+    if (coffee !== undefined && barcode !== undefined) return Promise.reject(new InvalidValuesError('a catalogue coffee bean has no barcode'));
+    if (coffee !== undefined && this.catalogueCoffees.has(coffee.catalogueCoffeeId)) return Promise.reject(new CatalogueCoffeeTakenError('taken'));
     const beanId = this.#newId();
     const record: BeanRecord = {
       bean: {
@@ -331,11 +345,21 @@ export class FakeStore implements ApiStore {
       },
       status: 'unverified',
       createdAt: new Date(this.#clock).toISOString(),
+      ...(coffee === undefined ? {} : { catalogueCoffee: { catalogueCoffeeId: coffee.catalogueCoffeeId, roasterId: coffee.roasterId } }),
     };
     this.catalogue.set(beanId, record);
     this.beans.add(beanId);
     if (barcode !== undefined) this.barcodes.set(barcode, beanId);
+    if (coffee !== undefined) {
+      this.catalogueCoffees.set(coffee.catalogueCoffeeId, beanId);
+      this.keptSink(structuredClone({ ...coffee.keptRecord }));
+    }
     return Promise.resolve(structuredClone(record));
+  }
+
+  public findBeanIdByCatalogueCoffee(catalogueCoffeeId: string): Promise<string | undefined> {
+    this.calls.push('findBeanIdByCatalogueCoffee');
+    return Promise.resolve(this.catalogueCoffees.get(catalogueCoffeeId));
   }
 
   public getBean(beanId: string): Promise<BeanRecord | undefined> {
@@ -648,6 +672,8 @@ export class FakeStore implements ApiStore {
     this.catalogue.set(beanId, rejected);
     const barcode = record.bean.barcode;
     if (barcode !== undefined && this.barcodes.get(barcode) === beanId) this.barcodes.delete(barcode);
+    const coffeeId = record.catalogueCoffee?.catalogueCoffeeId;
+    if (coffeeId !== undefined && this.catalogueCoffees.get(coffeeId) === beanId) this.catalogueCoffees.delete(coffeeId);
     return structuredClone(rejected);
   }
 }

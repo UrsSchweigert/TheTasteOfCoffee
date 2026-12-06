@@ -1,74 +1,91 @@
-// The outbound CoffeeDB client (M7-T5; ADR 0053 points 1 and 4). Used by the
-// scheduled import only: no user request ever causes a call to CoffeeDB, and
-// the API handlers do not import this module.
+// The outbound CoffeeDB client (M7-T5 transport, M7-T73 calls; ADR 0067 and its
+// addendum of 2026-12-06). Only the lookup service (lookup.ts) calls it: a
+// structural test holds every other module off.
 //
+// - Only the calls of the addendum, each for one page or one record:
+//   the countries, the one-roaster probe of a country, the roasters of a
+//   country, the coffees of a roaster, one coffee and one roaster. No call
+//   walks, pages on by itself or asks for anything in bulk.
+// - A request is built from a country code, a CoffeeDB id or slug and a page
+//   position only. Nothing about a user is ever sent: the headers are fixed.
 // - One origin and path prefix, `https://www.coffeedb.pro/api/v1`; paths and
-//   query parameters are built here. Nothing about a user is ever sent.
-// - Node's built-in fetch, no dependency. Redirects are not followed: a 3xx,
-//   or an answer that claims another URL, is an error.
-// - A 10 s deadline over headers and body, and a 2 MiB body limit, per call.
+//   query parameters are built here from checked parts. Node's built-in
+//   fetch, no dependency. Redirects are not followed: a 3xx, or an answer
+//   that claims another URL, is an error.
+// - A 3 s deadline over headers and body, and a 2 MiB body limit, per call.
 // - The key goes out as `X-API-Key` and nowhere else. This module logs
 //   nothing, and no error carries the key, the URL or any response text.
-// - `X-RateLimit-Remaining` is handed to the caller. A 429 is returned as a
-//   typed stop with `Retry-After`; the client never sleeps or retries.
-// - `403 access_withdrawn` throws CoffeeDbAccessWithdrawnError.
+// - A source 404 is its own result. `X-RateLimit-Remaining` is handed to the
+//   caller. A 429 is a typed stop with `Retry-After`; the client never sleeps
+//   or retries. `403 access_withdrawn` throws CoffeeDbAccessWithdrawnError.
 //
-// Paths, parameters, the envelope and the headers were checked against
-// CoffeeDB's OpenAPI description of 2026-12-04. It does not name the code of a
-// `403` for ended access (`access_withdrawn` is ADR 0053's; any other code is
-// `forbidden`, so the run still fails). It also says that `cursor` paging is by
-// agreement only and refused with `403 bulk_export_not_allowed` on plans with a
-// catalogue limit, where lists stop at the first 1,000 results.
+// Paths, parameters and the envelope follow CoffeeDB's OpenAPI description as
+// read on 2026-12-04 and 2026-12-06. The description does not show the body of
+// a one-record read; both `{ "data": { ... } }` and the bare record are taken.
 import { BodyNotBytes, BodyTooLarge, discard, isRedirect, readLimitedBytes, withDeadline } from '../openfoodfacts/fetching.ts';
 import type { Fetch } from '../openfoodfacts/fetching.ts';
 import { CoffeeDbAccessWithdrawnError, CoffeeDbRequestError } from './errors.ts';
-import { COFFEEDB_UUID, errorEnvelope, pageEnvelope, parseCoffeeLot, parseRoaster } from './schemas.ts';
-import type { CoffeeDbCoffeeLot, CoffeeDbRoaster, PageEnvelope } from './schemas.ts';
+import {
+  COFFEEDB_UUID,
+  COUNTRY_CODE,
+  MAX_COUNTRIES,
+  ROASTER_SLUG,
+  errorEnvelope,
+  pageEnvelope,
+  parseCoffee,
+  parseCountry,
+  parseRoaster,
+} from './schemas.ts';
+import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from './schemas.ts';
 
 export type { Fetch } from '../openfoodfacts/fetching.ts';
 
 export const COFFEEDB_BASE_URL = 'https://www.coffeedb.pro/api/v1';
-export const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TIMEOUT_MS = 3_000;
 export const DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-/** The largest page CoffeeDB gives, and the most ids `by-ids` takes. */
+/** The largest page CoffeeDB gives. */
 export const PAGE_LIMIT = 200;
-/** The largest `offset` CoffeeDB takes. */
-export const MAX_OFFSET = 10_000;
-/** `cursor=start` begins a full walk. */
-export const FIRST_CURSOR = 'start';
+/** Lists stop at this many results on plans with a catalogue limit (`offset + limit` may not exceed it). */
+export const LIST_RESULT_LIMIT = 1_000;
 
-/** A UTC timestamp (the parameter is a `date-time`). */
-const UPDATED_SINCE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
-/** Printable ASCII without spaces; URLSearchParams encodes it. */
-const CURSOR = /^[!-~]{1,1024}$/;
+/** The fields asked for, by call: only what the contract and the mappings need (schemas.ts). */
+export const FIELDS = {
+  probe: 'id',
+  roasterList: 'slug,name,city',
+  roaster: 'slug,name,city,country_code,website',
+  coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level',
+  coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level',
+} as const;
 
 export type CoffeeDbResult<T> =
   | {
-      readonly kind: 'page';
-      readonly items: readonly T[];
-      /** The cursor of the next page of a cursor walk; undefined at the end and on other pages. */
-      readonly nextCursor: string | undefined;
-      /** Whether the cursor walk or the offset list goes on; false for `by-ids`. */
-      readonly hasMore: boolean;
+      readonly kind: 'ok';
+      readonly value: T;
       /** `X-RateLimit-Remaining`; undefined if the header is missing or not a number. */
       readonly rateLimitRemaining: number | undefined;
     }
   | {
-      /** HTTP 429: stop here and carry on at the next run. */
+      /** HTTP 404: CoffeeDB has no such record. */
+      readonly kind: 'not_found';
+      readonly rateLimitRemaining: number | undefined;
+    }
+  | {
+      /** HTTP 429: stop; the caller pauses for `retryAfterSeconds`. */
       readonly kind: 'rate_limited';
       readonly retryAfterSeconds: number | undefined;
       readonly rateLimitRemaining: number | undefined;
     };
 
-export interface RoasterQuery {
-  readonly offset: number;
-  readonly updatedSince?: string;
+export interface CoffeeDbPage<T> {
+  readonly items: readonly T[];
+  /** Whether the source has more after this page. */
+  readonly hasMore: boolean;
 }
 
-export interface CoffeeLotQuery {
-  /** FIRST_CURSOR, or the `nextCursor` of the page before. */
-  readonly cursor: string;
-  readonly updatedSince?: string;
+/** One page of an offset list: `limit` 1 to PAGE_LIMIT, `offset + limit` at most LIST_RESULT_LIMIT. */
+export interface PagePosition {
+  readonly offset: number;
+  readonly limit: number;
 }
 
 /**
@@ -76,11 +93,18 @@ export interface CoffeeLotQuery {
  * call), CoffeeDbAccessWithdrawnError or CoffeeDbRequestError.
  */
 export interface CoffeeDbClient {
-  listRoasters(query: RoasterQuery): Promise<CoffeeDbResult<CoffeeDbRoaster>>;
-  /** Enriched lots only (ADR 0053 point 1). */
-  listCoffeeLots(query: CoffeeLotQuery): Promise<CoffeeDbResult<CoffeeDbCoffeeLot>>;
-  /** 1 to PAGE_LIMIT lot ids; ids CoffeeDB no longer has are left out of the answer. */
-  coffeeLotsByIds(ids: readonly string[]): Promise<CoffeeDbResult<CoffeeDbCoffeeLot>>;
+  /** `GET /v1/countries`: every country the source knows, with or without roasters. */
+  countries(): Promise<CoffeeDbResult<readonly CoffeeDbCountry[]>>;
+  /** `GET /v1/roasters?country=xx&limit=1&fields=id`: whether the country has at least one roaster. */
+  hasRoasters(countryCode: string): Promise<CoffeeDbResult<boolean>>;
+  /** `GET /v1/roasters?country=xx&order=name`: one page of a country's roasters, A to Z by name. */
+  roastersOfCountry(countryCode: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbRoaster>>>;
+  /** `GET /v1/roasters/{slug}/coffee-lots`: one page of a roaster's coffees, in the source's order. */
+  coffeesOfRoaster(roasterSlug: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbCoffee>>>;
+  /** `GET /v1/coffee-lots/{id}`: one coffee. */
+  coffee(coffeeId: string): Promise<CoffeeDbResult<CoffeeDbCoffee>>;
+  /** `GET /v1/roasters/{slug}`: one roaster. */
+  roaster(roasterSlug: string): Promise<CoffeeDbResult<CoffeeDbRoaster>>;
 }
 
 export interface CoffeeDbClientOptions {
@@ -94,9 +118,7 @@ export interface CoffeeDbClientOptions {
   readonly now?: () => number;
 }
 
-type Path = '/roasters' | '/coffee-lots' | '/coffee-lots/by-ids';
-
-function requestUrl(path: Path, parameters: Record<string, string>): string {
+function requestUrl(path: string, parameters: Record<string, string>): string {
   const url = new URL(`${COFFEEDB_BASE_URL}${path}`);
   url.search = new URLSearchParams(parameters).toString();
   return url.toString();
@@ -106,12 +128,9 @@ function invalidRequest(): Promise<never> {
   return Promise.reject(new CoffeeDbRequestError('invalid_request'));
 }
 
-function since(value: string | undefined): Record<string, string> {
-  return value === undefined ? {} : { updated_since: value };
-}
-
-function isUpdatedSince(value: string | undefined): boolean {
-  return value === undefined || UPDATED_SINCE.test(value);
+function isPosition(position: PagePosition): boolean {
+  const { offset, limit } = position;
+  return Number.isInteger(offset) && Number.isInteger(limit) && offset >= 0 && limit >= 1 && limit <= PAGE_LIMIT && offset + limit <= LIST_RESULT_LIMIT;
 }
 
 function remainingOf(response: Response): number | undefined {
@@ -148,50 +167,55 @@ async function errorCodeOf(response: Response, limit: number): Promise<string | 
   }
 }
 
-/** How a call pages: roasters by offset, lots by cursor, `by-ids` not at all. */
-type Paging = 'offset' | 'cursor' | 'none';
-
-interface Continuation {
-  readonly nextCursor: string | undefined;
-  readonly hasMore: boolean;
+/** The data list of an envelope; more than `max` items is refused. */
+function listOf(payload: unknown, max: number): { data: readonly unknown[]; hasMore: boolean | undefined } {
+  const envelope = pageEnvelope.safeParse(payload);
+  if (!envelope.success || envelope.data.data.length > max) throw new CoffeeDbRequestError('malformed');
+  return { data: envelope.data.data, hasMore: envelope.data.pagination?.has_more };
 }
 
 /**
- * Where the list goes on. A page that does not say is refused: read as "the
- * end", it would pass a part of the catalogue off as all of it.
+ * One page of an offset list. A page that does not say whether more follows is
+ * refused, and so is a page with a record that does not decode: a page is
+ * never half used.
  */
-function continuationOf(paging: Paging, pagination: PageEnvelope['pagination']): Continuation {
-  if (paging === 'none') return { nextCursor: undefined, hasMore: false };
-  if (paging === 'offset') {
-    if (pagination?.has_more === undefined) throw new CoffeeDbRequestError('malformed');
-    return { nextCursor: undefined, hasMore: pagination.has_more };
-  }
-  const next = pagination?.next_cursor;
-  if (next === undefined) throw new CoffeeDbRequestError('malformed');
-  if (next === null) {
-    if (pagination?.has_more === true) throw new CoffeeDbRequestError('malformed');
-    return { nextCursor: undefined, hasMore: false };
-  }
-  if (!CURSOR.test(next)) throw new CoffeeDbRequestError('malformed');
-  return { nextCursor: next, hasMore: true };
-}
-
-function pageOf<T>(
-  payload: unknown,
-  paging: Paging,
-  parse: (value: unknown) => T | undefined,
-  rateLimitRemaining: number | undefined,
-): CoffeeDbResult<T> {
-  const envelope = pageEnvelope.safeParse(payload);
-  if (!envelope.success || envelope.data.data.length > PAGE_LIMIT) throw new CoffeeDbRequestError('malformed');
-  const continuation = continuationOf(paging, envelope.data.pagination);
-  const items = envelope.data.data.map((value) => {
+function pageOf<T>(payload: unknown, limit: number, parse: (value: unknown) => T | undefined): CoffeeDbPage<T> {
+  const { data, hasMore } = listOf(payload, limit);
+  if (hasMore === undefined) throw new CoffeeDbRequestError('malformed');
+  const items = data.map((value) => {
     const item = parse(value);
-    // All or nothing: a page is never half used.
     if (item === undefined) throw new CoffeeDbRequestError('malformed');
     return item;
   });
-  return { kind: 'page', items, ...continuation, rateLimitRemaining };
+  return { items, hasMore };
+}
+
+/** The record of a one-record read: `{ data: { ... } }` or the bare record. */
+function recordOf<T>(payload: unknown, parse: (value: unknown) => T | undefined): T {
+  const inner =
+    typeof payload === 'object' && payload !== null && !Array.isArray(payload) && 'data' in payload && typeof payload.data === 'object' && payload.data !== null && !Array.isArray(payload.data)
+      ? payload.data
+      : payload;
+  const record = parse(inner);
+  if (record === undefined) throw new CoffeeDbRequestError('malformed');
+  return record;
+}
+
+/** A one-record answer about another record than the one asked for is refused. */
+function sameRecord<T>(record: T, matches: (record: T) => boolean): T {
+  if (!matches(record)) throw new CoffeeDbRequestError('malformed');
+  return record;
+}
+
+/** The countries: unusable records are skipped and a repeated code is kept once. */
+function countriesOf(payload: unknown): readonly CoffeeDbCountry[] {
+  const { data } = listOf(payload, MAX_COUNTRIES);
+  const byCode = new Map<string, CoffeeDbCountry>();
+  for (const value of data) {
+    const country = parseCountry(value);
+    if (country !== undefined && !byCode.has(country.code)) byCode.set(country.code, country);
+  }
+  return [...byCode.values()];
 }
 
 export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbClient {
@@ -200,13 +224,7 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
   const maxBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   const now = options.now ?? Date.now;
 
-  async function exchange<T>(
-    url: string,
-    key: string,
-    paging: Paging,
-    parse: (value: unknown) => T | undefined,
-    signal: AbortSignal,
-  ): Promise<CoffeeDbResult<T>> {
+  async function exchange<T>(url: string, key: string, read: (payload: unknown) => T, signal: AbortSignal): Promise<CoffeeDbResult<T>> {
     const response = await fetchImpl(url, {
       method: 'GET',
       headers: { 'x-api-key': key, accept: 'application/json' },
@@ -217,15 +235,19 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
       discard(response);
       throw new CoffeeDbRequestError('redirect');
     }
-    const remaining = remainingOf(response);
+    const rateLimitRemaining = remainingOf(response);
+    if (response.status === 404) {
+      discard(response);
+      return { kind: 'not_found', rateLimitRemaining };
+    }
     if (response.status === 429) {
       discard(response);
-      return { kind: 'rate_limited', retryAfterSeconds: retryAfterOf(response, now()), rateLimitRemaining: remaining };
+      return { kind: 'rate_limited', retryAfterSeconds: retryAfterOf(response, now()), rateLimitRemaining };
     }
     if (response.status === 403) {
       const code = await errorCodeOf(response, maxBytes);
       if (code === 'access_withdrawn') throw new CoffeeDbAccessWithdrawnError();
-      throw new CoffeeDbRequestError(code === 'bulk_export_not_allowed' ? 'bulk_export_not_allowed' : 'forbidden');
+      throw new CoffeeDbRequestError('forbidden');
     }
     if (response.status !== 200) {
       discard(response);
@@ -235,15 +257,15 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
       discard(response);
       throw new CoffeeDbRequestError('content_type');
     }
-    return pageOf(await readJson(response, maxBytes), paging, parse, remaining);
+    return { kind: 'ok', value: read(await readJson(response, maxBytes)), rateLimitRemaining };
   }
 
-  async function get<T>(url: string, paging: Paging, parse: (value: unknown) => T | undefined): Promise<CoffeeDbResult<T>> {
-    // Read before the deadline starts: the 10 s are for CoffeeDB.
+  async function get<T>(url: string, read: (payload: unknown) => T): Promise<CoffeeDbResult<T>> {
+    // Read before the deadline starts: the 3 s are for CoffeeDB.
     const key = await options.apiKey();
     const result = await withDeadline<CoffeeDbResult<T> | 'timeout'>(
       timeoutMs,
-      (signal) => exchange(url, key, paging, parse, signal),
+      (signal) => exchange(url, key, read, signal),
       'timeout',
       (error) => {
         if (error instanceof CoffeeDbAccessWithdrawnError || error instanceof CoffeeDbRequestError) throw error;
@@ -257,20 +279,36 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
     return result;
   }
 
+  const page = (position: PagePosition): Record<string, string> => ({ limit: String(position.limit), offset: String(position.offset) });
+
   return {
-    listRoasters({ offset, updatedSince }) {
-      if (!Number.isInteger(offset) || offset < 0 || offset > MAX_OFFSET || !isUpdatedSince(updatedSince)) return invalidRequest();
-      const url = requestUrl('/roasters', { limit: String(PAGE_LIMIT), offset: String(offset), ...since(updatedSince) });
-      return get(url, 'offset', parseRoaster);
+    countries() {
+      return get(requestUrl('/countries', {}), countriesOf);
     },
-    listCoffeeLots({ cursor, updatedSince }) {
-      if (!CURSOR.test(cursor) || !isUpdatedSince(updatedSince)) return invalidRequest();
-      const url = requestUrl('/coffee-lots', { enriched: 'true', limit: String(PAGE_LIMIT), cursor, ...since(updatedSince) });
-      return get(url, 'cursor', parseCoffeeLot);
+    hasRoasters(countryCode) {
+      if (!COUNTRY_CODE.test(countryCode)) return invalidRequest();
+      const url = requestUrl('/roasters', { country: countryCode, limit: '1', fields: FIELDS.probe });
+      return get(url, (payload) => listOf(payload, 1).data.length > 0);
     },
-    coffeeLotsByIds(ids) {
-      if (ids.length === 0 || ids.length > PAGE_LIMIT || !ids.every((id) => COFFEEDB_UUID.test(id))) return invalidRequest();
-      return get(requestUrl('/coffee-lots/by-ids', { ids: ids.join(',') }), 'none', parseCoffeeLot);
+    roastersOfCountry(countryCode, position) {
+      if (!COUNTRY_CODE.test(countryCode) || !isPosition(position)) return invalidRequest();
+      const url = requestUrl('/roasters', { country: countryCode, order: 'name', fields: FIELDS.roasterList, ...page(position) });
+      return get(url, (payload) => pageOf(payload, position.limit, parseRoaster));
+    },
+    coffeesOfRoaster(roasterSlug, position) {
+      if (!ROASTER_SLUG.test(roasterSlug) || !isPosition(position)) return invalidRequest();
+      const url = requestUrl(`/roasters/${roasterSlug}/coffee-lots`, { fields: FIELDS.coffeeList, ...page(position) });
+      return get(url, (payload) => pageOf(payload, position.limit, parseCoffee));
+    },
+    coffee(coffeeId) {
+      if (!COFFEEDB_UUID.test(coffeeId)) return invalidRequest();
+      const url = requestUrl(`/coffee-lots/${coffeeId}`, { fields: FIELDS.coffee });
+      return get(url, (payload) => sameRecord(recordOf(payload, parseCoffee), (coffee) => coffee.id === coffeeId));
+    },
+    roaster(roasterSlug) {
+      if (!ROASTER_SLUG.test(roasterSlug)) return invalidRequest();
+      const url = requestUrl(`/roasters/${roasterSlug}`, { fields: FIELDS.roaster });
+      return get(url, (payload) => sameRecord(recordOf(payload, parseRoaster), (roaster) => roaster.slug === roasterSlug));
     },
   };
 }

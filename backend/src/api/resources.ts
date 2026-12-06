@@ -34,6 +34,7 @@ export type ApiStore = Pick<
   | 'createBean'
   | 'getBean'
   | 'getBeanByBarcode'
+  | 'findBeanIdByCatalogueCoffee'
   | 'getOpenFoodFactsCache'
   | 'cacheOpenFoodFactsResult'
   | 'countLookup'
