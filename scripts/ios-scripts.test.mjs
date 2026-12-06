@@ -2847,6 +2847,7 @@ const MARBLE_EXEMPT = {
   'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
   'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
   'Shelf/AddToShelf.swift': 'a bottom bar over a marble screen',
+  'Shelf/ExploreSection.swift': 'rows of the title screen (ShelfScreen is on the marble), not a screen; its links lead to screens that carry the marble (M7-T85)',
   'Shelf/ShelfEntryInformationSection.swift': 'a section of the bag screen (ShelfEntryEditorScreen is on the marble) with the link to the last brew (M2-T130)',
 };
 
@@ -2894,6 +2895,8 @@ const SCREEN_STRUCTS = {
   // M7-T27: the pick flow of a bag without a barcode (countries, roasters, coffees) and its confirm screen.
   'Catalogue/CataloguePickScreens.swift': ['RoasterCountryListScreen', 'RoasterListScreen', 'CatalogueCoffeeListScreen'],
   'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
+  // M7-T86: a roaster's page in Browse roasters.
+  'Catalogue/CatalogueBrowse.swift': ['CatalogueRoasterPageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],

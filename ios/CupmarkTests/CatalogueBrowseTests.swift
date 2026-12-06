@@ -126,10 +126,10 @@ final class CatalogueBrowseTests: XCTestCase {
     }
 
     func testVoiceOverReadsRoasterNameAndCity() throws {
-        XCTAssertEqual(CatalogueBrowse.roasterSpokenLabel(name: "Made-up Roasters", city: "Madeupburg", bundle: try bundle("en")), "Roaster, Made-up Roasters, Madeupburg")
-        XCTAssertEqual(CatalogueBrowse.roasterSpokenLabel(name: "Made-up Roasters", city: "Madeupburg", bundle: try bundle("de")), "Rösterei, Made-up Roasters, Madeupburg")
-        XCTAssertEqual(CatalogueBrowse.roasterSpokenLabel(name: "Made-up Roasters", city: nil, bundle: try bundle("en")), "Roaster, Made-up Roasters")
-        XCTAssertEqual(CatalogueBrowse.roasterSpokenLabel(name: "Made-up Roasters", city: "  ", bundle: try bundle("en")), "Roaster, Made-up Roasters")
+        XCTAssertEqual(CatalogueRecord.roasterAccessibilityLabel(name: "Made-up Roasters", city: "Madeupburg", bundle: try bundle("en")), "Roaster, Made-up Roasters, Madeupburg")
+        XCTAssertEqual(CatalogueRecord.roasterAccessibilityLabel(name: "Made-up Roasters", city: "Madeupburg", bundle: try bundle("de")), "Rösterei, Made-up Roasters, Madeupburg")
+        XCTAssertEqual(CatalogueRecord.roasterAccessibilityLabel(name: "Made-up Roasters", city: nil, bundle: try bundle("en")), "Roaster, Made-up Roasters")
+        XCTAssertEqual(CatalogueRecord.roasterAccessibilityLabel(name: "Made-up Roasters", city: "  ", bundle: try bundle("en")), "Roaster, Made-up Roasters")
     }
 
     // MARK: - Browsing changes nothing

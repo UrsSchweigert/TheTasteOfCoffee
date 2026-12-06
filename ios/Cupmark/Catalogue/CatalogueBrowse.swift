@@ -4,14 +4,6 @@ import SwiftUI
 /// roaster's page with its offered coffees. Nothing is picked, saved, stored or queued; the lists are the session's
 /// (`CatalogueSession`), the credit "Data by coffeeDB" stands on every record, and CoffeeDB text is shown verbatim only.
 enum CatalogueBrowse {
-    /// VoiceOver's reading of a roaster row: "Roaster, <name>, <city>", or "Roaster, <name>" without a city.
-    static func roasterSpokenLabel(name: String, city: String?, bundle: Bundle = .main) -> String {
-        guard let city, !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return L10n.catalogueRoasterAccessibility(name: name, bundle: bundle)
-        }
-        return L10n.catalogueRoasterCityAccessibility(name: name, city: city, bundle: bundle)
-    }
-
     /// The mapped attributes of a coffee as vocabulary labels, in the order origin, process, roast level; an attribute the
     /// server could not map is simply absent.
     static func attributeLabels(_ attributes: API.BeanAttributes, vocabulary: VocabularyStore, language: VocabularyLanguage) -> [String] {
@@ -71,11 +63,21 @@ struct CatalogueRoasterPageScreen: View {
             coffees
         }
         .marbleScreen()
-        .navigationTitle(Text(verbatim: roaster.name))
+        .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await list.loadFirst()
         }
+    }
+
+    /// The roaster's name, CoffeeDB text, verbatim.
+    private var screenTitle: Text {
+        Text(verbatim: roaster.name)
+    }
+
+    /// "Roaster, <name>, <city>" for VoiceOver.
+    private var spokenRoaster: String {
+        CatalogueRecord.roasterAccessibilityLabel(name: roaster.name, city: roaster.city)
     }
 
     private var header: some View {
@@ -95,7 +97,7 @@ struct CatalogueRoasterPageScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 44)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: CatalogueBrowse.roasterSpokenLabel(name: roaster.name, city: roaster.city)))
+            .accessibilityLabel(Text(verbatim: spokenRoaster))
             .accessibilityIdentifier("catalogue-browse-roaster")
             if let url = CatalogueRecord.creditURL(roaster.coffeedbUrl) {
                 CataloguePickCredit(url: url, hint: L10n.catalogueRoasterCreditHint, identifier: "catalogue-browse-roaster-credit")
@@ -112,6 +114,7 @@ struct CatalogueRoasterPageScreen: View {
     }
 
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
+        let spoken = CatalogueBrowse.line([coffee.name] + CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language))
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
@@ -127,7 +130,7 @@ struct CatalogueRoasterPageScreen: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: CatalogueBrowse.line([coffee.name] + labels)))
+            .accessibilityLabel(Text(verbatim: spoken))
             .accessibilityIdentifier("catalogue-browse-coffee-\(coffee.catalogueCoffeeId)")
             if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
                 CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-browse-coffee-\(coffee.catalogueCoffeeId)-credit")

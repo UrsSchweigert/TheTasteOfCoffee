@@ -171,7 +171,7 @@ struct ShelfScreen: View {
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    private func checkExploreSection() async {
+    private func checkExploreSection(again: Bool = false) async {
         guard let client = apiClient else {
             await exploreSection.check(read: nil, session: nil)
             return
@@ -179,7 +179,12 @@ struct ShelfScreen: View {
         let read: CataloguePickEntry.Read = {
             try await client.listRoasterCountries()
         }
-        await exploreSection.check(read: read, session: store.catalogueSession)
+        if again {
+            // After a check that got no answer (M7-T85): once per return to the title screen or to the foreground.
+            await exploreSection.checkAgainIfUnanswered(read: read, session: store.catalogueSession)
+        } else {
+            await exploreSection.check(read: read, session: store.catalogueSession)
+        }
     }
 
     /// After a bag was added (M2-T101): once the flow has closed, VoiceOver is told "Bag added, <name>" (the focus
@@ -517,6 +522,9 @@ struct ShelfScreen: View {
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             nearby.screenAppeared()
+            Task {
+                await checkExploreSection(again: true)
+            }
         }
         .onDisappear {
             isOnScreen = false
@@ -565,6 +573,9 @@ struct ShelfScreen: View {
                 reloadHome()
                 askForConfirmationIfDue()
                 nearby.screenAppeared()
+                Task {
+                    await checkExploreSection(again: true)
+                }
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false

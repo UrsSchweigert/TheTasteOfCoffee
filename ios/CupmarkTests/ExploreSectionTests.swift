@@ -105,4 +105,32 @@ final class ExploreSectionTests: XCTestCase {
         XCTAssertTrue(model.showsBrowse)
         XCTAssertEqual(server.log, ["GET /roaster_countries"], "coming back to the title screen asks nothing again")
     }
+
+    func testAFailedCheckIsAskedAgainOnReturnButASuccessfulOrNotAvailableOneIsNot() async throws {
+        let server = try FakeSyncServer()
+        server.backend.seed(roasterCountries: [API.RoasterCountry(countryId: FakeSyncBackend.id(803), label: "Germany", countryCode: "de")])
+        let client = server.client()
+        let store = try AccountStore.inMemory()
+        let read: CataloguePickEntry.Read = { try await client.listRoasterCountries() }
+
+        // A check that got no answer (the server is cold, the deadline passed).
+        let model = ExploreSectionModel()
+        await model.check(read: { throw URLError(.timedOut) }, session: store.catalogueSession)
+        XCTAssertFalse(model.showsBrowse)
+        await model.checkAgainIfUnanswered(read: read, session: store.catalogueSession)
+        XCTAssertTrue(model.showsBrowse, "the return to the title screen asked again and the rows appeared")
+        XCTAssertEqual(server.log, ["GET /roaster_countries"])
+        await model.checkAgainIfUnanswered(read: read, session: store.catalogueSession)
+        XCTAssertEqual(server.log.count, 1, "a successful answer is not asked again")
+
+        // not_available is an answer: kept.
+        server.backend.setCatalogueSwitchedOff(true)
+        let off = ExploreSectionModel()
+        await off.check(read: read, session: store.catalogueSession)
+        XCTAssertFalse(off.showsBrowse)
+        server.backend.setCatalogueSwitchedOff(false)
+        await off.checkAgainIfUnanswered(read: read, session: store.catalogueSession)
+        XCTAssertFalse(off.showsBrowse)
+        XCTAssertEqual(server.log.count, 2, "not_available is not asked again")
+    }
 }

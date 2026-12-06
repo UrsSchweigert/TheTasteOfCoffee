@@ -32,9 +32,32 @@ final class ExploreSectionModel {
         entry.isOffered && ExploreSectionModel.hasNearMeScreen
     }
 
+    private var isChecking = false
+
     /// Asks the server once per opening of the title screen (a repeat keeps the answer, so the rows do not flicker).
     func check(read: CataloguePickEntry.Read?, session: CatalogueSession?, deadline: Duration = CataloguePickEntry.deadline) async {
+        guard !isChecking else {
+            return
+        }
+        isChecking = true
+        defer {
+            isChecking = false
+        }
         await entry.checkOnce(read: read, session: session, deadline: deadline)
+    }
+
+    /// Asks again when the title screen reappears or the app returns to the foreground, but only if the last check got
+    /// no answer (a cold server can take longer than the deadline). A `not_available` or an `ok` is kept, so a
+    /// successful answer still costs one request per life of the title screen. One call is at most one request.
+    func checkAgainIfUnanswered(read: CataloguePickEntry.Read?, session: CatalogueSession?, deadline: Duration = CataloguePickEntry.deadline) async {
+        guard entry.hasAnswered, entry.lastCheckFailed, !isChecking else {
+            return
+        }
+        isChecking = true
+        defer {
+            isChecking = false
+        }
+        await entry.check(read: read, session: session, deadline: deadline)
     }
 }
 

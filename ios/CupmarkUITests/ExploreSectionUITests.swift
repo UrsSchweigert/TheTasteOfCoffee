@@ -30,9 +30,8 @@ final class ExploreSectionUITests: XCTestCase {
         XCTAssertLessThan(browse.frame.minY, community.frame.minY, "Browse roasters before the community row")
         let bags = element("shelf-bags-header", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "Your bags")
-        if community.exists {
-            XCTAssertLessThan(community.frame.minY, bags.frame.minY, "Explore sits above Your bags")
-        }
+        XCTAssertTrue(community.exists, "the community row is still in the tree beside Your bags")
+        XCTAssertLessThan(community.frame.minY, bags.frame.minY, "Explore sits above Your bags")
 
         UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         let gear = app.buttons["shelf-settings"]

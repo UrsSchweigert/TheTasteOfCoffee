@@ -36,6 +36,10 @@ final class CataloguePickEntry {
     /// Whether a check of this entry ended with an answer (or a timeout); a cancelled one does not count.
     private(set) var hasAnswered = false
 
+    /// Whether the last finished check got no answer (an error, no network or the deadline), as against an answer that
+    /// does not offer the flow (`not_available`). Only the first is worth asking again (M7-T85).
+    private(set) var lastCheckFailed = false
+
     var isOffered: Bool {
         state == .offered
     }
@@ -58,6 +62,7 @@ final class CataloguePickEntry {
             return
         }
         hasAnswered = true
+        lastCheckFailed = answer == nil
         guard let answer, CataloguePickEntry.offers(answer) else {
             state = .hidden
             return

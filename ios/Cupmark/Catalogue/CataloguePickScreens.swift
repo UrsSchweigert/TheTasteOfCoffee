@@ -184,7 +184,7 @@ struct RoasterListScreen: View {
                 CataloguePickRecordRow(
                     title: summary.name,
                     subtitle: summary.city,
-                    spokenLabel: CatalogueBrowse.roasterSpokenLabel(name: summary.name, city: summary.city),
+                    spokenLabel: CatalogueRecord.roasterAccessibilityLabel(name: summary.name, city: summary.city),
                     creditURL: CatalogueRecord.creditURL(summary.coffeedbUrl),
                     creditHint: L10n.catalogueRoasterCreditHint,
                     identifier: "catalogue-roaster-\(summary.roasterId)",
