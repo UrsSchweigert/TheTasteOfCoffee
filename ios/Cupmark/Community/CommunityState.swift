@@ -77,6 +77,28 @@ enum CommunityState: Equatable, Sendable {
         return .numbers(CommunityNumbers(values: values, verified: body.verified))
     }
 
+    /// The bean's overall, when the state has numbers (both the full view and the give-to-get overall hold it).
+    var overall: CommunityValue? {
+        values[.overall]
+    }
+
+    /// True when the server's answer says the bean is not verified (a user added it, ADR 0046 point 3b): the numbers
+    /// are then labelled "Not verified". False for every other state and when the server sent no `verified`.
+    var isUnverified: Bool {
+        if case .numbers(let numbers) = self {
+            return numbers.verified == false
+        }
+        return false
+    }
+
+    /// The confirm screen of a coffee the catalogue does not have yet (an Open Food Facts hit before `POST /beans`,
+    /// ADR 0046 point 3c, M4-T24): it has no id and no raters, so nothing is asked of the server. A user who may read
+    /// paid content is told "not enough ratings yet"; anyone else sees the give-to-get teaser (point 4: from what
+    /// the device knows).
+    static func withoutCatalogueBean(entitlement: Entitlement?) -> CommunityState {
+        entitlement?.canAddOrEditPaidContent() == true ? .notEnoughRatings : .locked
+    }
+
     /// The state for a failed read: 403 is the locked state, anything else (offline, 5xx, 404,
     /// an undecodable body) shows nothing.
     static func state(from error: Error) -> CommunityState {
@@ -91,7 +113,7 @@ enum CommunityState: Equatable, Sendable {
 struct CommunityNumbers: Equatable, Sendable {
     /// Mean and rater count by criterion. A free user's read holds `overall` only.
     let values: [Vocabulary.Criterion: CommunityValue]
-    /// The server's `verified` of the bean, nil when it sent none (used by M4-T24).
+    /// The server's `verified` of the bean, nil when it sent none: false labels the numbers "Not verified" (M4-T24).
     let verified: Bool?
 }
 

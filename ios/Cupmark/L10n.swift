@@ -399,6 +399,52 @@ enum L10n {
     static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
     /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
+    /// The community before the user rated (M4-T24): the confirm screen's heading, the "Not verified" label of a coffee
+    /// a user added (ADR 0046), its VoiceOver form ("Community average 3.6 of 5, from 12 raters, not verified") and the
+    /// caption above the community rows of a bag without a rated brew.
+    static var communityHeading: LocalizedStringKey { "community.heading" }
+    static var communityNotVerified: LocalizedStringKey { "community.not_verified" }
+    static func communityNotVerifiedSpoken(_ text: String, bundle: Bundle = .main) -> String { String(localized: "community.not_verified_spoken \(text)", bundle: bundle) }
+    static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
+    // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
+    static var exploreTitle: LocalizedStringKey { "explore.title" }
+    static var exploreLocked: LocalizedStringKey { "explore.locked" }
+    static var exploreCoffeesHeader: LocalizedStringKey { "explore.coffees.header" }
+    static var exploreCoffeesEmpty: LocalizedStringKey { "explore.coffees.empty" }
+    static var exploreRankingsHeader: LocalizedStringKey { "explore.rankings.header" }
+    static var exploreFacet: LocalizedStringKey { "explore.facet" }
+    static var exploreFacetAll: LocalizedStringKey { "explore.facet.all" }
+    static var exploreFiveRaters: LocalizedStringKey { "explore.five_raters" }
+    static var exploreFreshness: LocalizedStringKey { "explore.freshness" }
+    static var exploreLoading: LocalizedStringKey { "explore.loading" }
+    static var explorePickValue: LocalizedStringKey { "explore.pick_value" }
+    static var exploreRankingsEmpty: LocalizedStringKey { "explore.rankings.empty" }
+    static var exploreNotAvailable: LocalizedStringKey { "explore.not_available" }
+    static var exploreFailed: LocalizedStringKey { "explore.failed" }
+    static var exploreLoadMore: LocalizedStringKey { "explore.load_more" }
+    static func exploreRankSpoken(_ rank: String, _ title: String, _ overall: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.rank_spoken \(rank) \(title) \(overall)", bundle: bundle)
+    }
+    static var exploreCoffeeFallback: String { String(localized: "explore.coffee_fallback") }
+    static var exploreBeanOverallOnly: LocalizedStringKey { "explore.bean.overall_only" }
+    static var exploreBeanLocked: LocalizedStringKey { "explore.bean.locked" }
+    static func exploreRaters(_ raters: String, bundle: Bundle = .main) -> String { String(localized: "explore.raters \(raters)", bundle: bundle) }
+    static var exploreOverallHeader: LocalizedStringKey { "explore.overall.header" }
+    static var exploreCriteriaHeader: LocalizedStringKey { "explore.criteria.header" }
+    static func exploreMeanSpread(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.mean_spread \(mean) \(spread)", bundle: bundle)
+    }
+    static func exploreMeanSpreadSpoken(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.mean_spread_spoken \(mean) \(spread)", bundle: bundle)
+    }
+    static var exploreTasteHeader: LocalizedStringKey { "explore.taste.header" }
+    static var exploreNotes: LocalizedStringKey { "explore.notes" }
+    static var exploreBuyAgain: LocalizedStringKey { "explore.buy_again" }
+    static var exploreIntensitiesHeader: LocalizedStringKey { "explore.intensities.header" }
+    static var exploreMethodsHeader: LocalizedStringKey { "explore.methods.header" }
+    static func exploreLevelShare(_ level: String, _ share: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.level_share \(level) \(share)", bundle: bundle)
+    }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }
@@ -417,6 +463,12 @@ enum L10n {
     static func ratingMarkerOwnSpoken(_ mean: String) -> String { String(localized: "rating.marker.own_spoken \(mean)") }
     /// VoiceOver for the community's value, "Community average 3.7 of 5, from 12 raters" (M4-T23); `%1$@` is the mean on the scale, `%2$@` the raters.
     static func ratingMarkerCommunitySpoken(_ mean: String, raters: String, bundle: Bundle = .main) -> String { String(localized: "rating.marker.community_spoken \(mean) \(raters)", bundle: bundle) }
+    /// The cupping reference under a rating criterion (M2-T141): "Cuppers: 3.8 (3.6 to 4.0)", text only, never community.
+    static func ratingReference(median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference \(median) \(low) \(high)", bundle: bundle) }
+    static func ratingReferenceAssumed(median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.assumed \(median) \(low) \(high)", bundle: bundle) }
+    /// VoiceOver for it: "Cupping reference, 3.8 of 5, range 3.6 to 4.0"; the first value is already on the scale.
+    static func ratingReferenceSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.spoken \(median) \(low) \(high)", bundle: bundle) }
+    static func ratingReferenceAssumedSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.assumed_spoken \(median) \(low) \(high)", bundle: bundle) }
     // Recipes and repeats (M2-T27).
     static var brewRepeatLast: LocalizedStringKey { "brew.repeat_last" }
     static var brewRepeatHint: LocalizedStringKey { "brew.repeat.hint" }

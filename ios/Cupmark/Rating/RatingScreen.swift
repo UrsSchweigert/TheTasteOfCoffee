@@ -348,7 +348,9 @@ struct RatingScreen: View {
                     value: scoreBinding(for: criterion),
                     markers: model.markers(for: criterion),
                     markerIdentifier: "rating-marker-\(criterion.rawValue)",
-                    rowIdentifier: "rating-score-\(criterion.rawValue)"
+                    rowIdentifier: "rating-score-\(criterion.rawValue)",
+                    reference: model.referenceLine(for: criterion),
+                    referenceIdentifier: "rating-reference-\(criterion.rawValue)"
                 )
             }
             if !model.draft.isComplete {
@@ -524,6 +526,9 @@ struct RatingBeanRow: View {
     var markerIdentifier = "rating-marker"
     /// On the row of beans only: an identifier on the whole row would also replace the markers' own.
     var rowIdentifier = "rating-score"
+    /// The cupping reference as text (M2-T141), nil until the score is set and where there is none.
+    var reference: RatingReferenceLine? = nil
+    var referenceIdentifier = "rating-reference"
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -540,8 +545,24 @@ struct RatingBeanRow: View {
             if let markers {
                 markerLabels(markers)
             }
+            if let reference {
+                referenceLabel(reference)
+            }
         }
         .padding(.vertical, 4)
+    }
+
+    /// The cupping reference (M2-T141): text only, labelled as the cuppers' reference, never as community or raters;
+    /// VoiceOver reads it with the scale.
+    private func referenceLabel(_ reference: RatingReferenceLine) -> some View {
+        Text(verbatim: reference.text(locale: locale))
+            .font(.footnote)
+            .monospacedDigit()
+            .secondaryText()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel(Text(verbatim: reference.spoken(locale: locale)))
+            .accessibilityIdentifier(referenceIdentifier)
     }
 
     /// The numbers of the markers, under the beans at every text size so they never push the

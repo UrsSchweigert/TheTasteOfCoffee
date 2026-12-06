@@ -124,6 +124,25 @@ final class ShelfEntryEditorModel {
     private(set) var averages = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
     /// The server id of the entry's bean, for the community read (M4-T23); nil while the bean has none yet.
     private(set) var beanServerID: String?
+
+    /// The bean whose community numbers the screen reads (M4-T24): the stored bag's bean, or on the confirm screen of
+    /// a coffee the catalogue already has, that catalogue bean; nil for every other add mode (a coffee the catalogue
+    /// does not have yet, or one described or scanned offline).
+    var communityBeanID: String? {
+        if case .add(let apiBean) = mode {
+            return apiBean.beanId
+        }
+        return beanServerID
+    }
+
+    /// True on the confirm screen of a coffee the catalogue already has (`add`): the community section stands there
+    /// before the bag exists (M4-T24).
+    var isConfirmingCatalogueBean: Bool {
+        if case .add = mode {
+            return true
+        }
+        return false
+    }
     /// The mean overall score over all the user's bags of this entry's bean, nil with one bag
     /// of it or no rated brew (M2-T49, the same rule as the shelf list).
     private(set) var productAverage: OverallAverage?

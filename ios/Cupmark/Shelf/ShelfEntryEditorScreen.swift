@@ -172,6 +172,12 @@ struct ShelfEntryEditorScreen: View {
             if model.canEditAttributes {
                 ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: brewRoute != nil)
             }
+            // The confirm screen of a coffee the catalogue has, after its characteristics and before the reference as on
+            // the Open Food Facts confirm screen: the bean's community overall before the bag exists, for a user who may
+            // read it, else the teaser (M4-T24, ADR 0046 point 3).
+            if brewRoute == nil, model.isConfirmingCatalogueBean {
+                CommunityConfirmSection(state: community.state)
+            }
             if brewRoute != nil {
                 // The recipes, one tap from a brew once open (M2-T27).
                 if let repeats {
@@ -369,16 +375,20 @@ struct ShelfEntryEditorScreen: View {
         model.store.bagLookLibrary.refresh([localID], client: apiClient)
     }
 
-    /// The bean the community read is for; nil for a bag being added (no averages there, T24 shows the bean).
+    /// The bean the community read is for: the stored bag's bean, or the catalogue bean of the confirm screen (M4-T24);
+    /// nil for the other ways of adding a bag.
     private var communityReadKey: String? {
-        brewRoute == nil ? nil : model.beanServerID
+        if brewRoute != nil || model.isConfirmingCatalogueBean {
+            return model.communityBeanID
+        }
+        return nil
     }
 
     private func loadCommunity() async {
-        guard communityReadKey != nil else {
+        guard let bean = communityReadKey else {
             return
         }
-        await community.load(bean: model.beanServerID, loader: communityLoader, provider: entitlementProvider)
+        await community.load(bean: bean, loader: communityLoader, provider: entitlementProvider)
     }
 
     // MARK: - Sections
@@ -435,6 +445,9 @@ struct ShelfEntryEditorScreen: View {
                         }
                     }
                 }
+                // The bean's community overall at once, under the bag's own score and before any rating (M4-T24),
+                // for a user who may read it.
+                CommunityOverallLine(state: community.state, identifier: "bag-community-overall")
             }
         }
     }

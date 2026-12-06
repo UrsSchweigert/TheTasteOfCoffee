@@ -47,6 +47,12 @@ enum UITestFixtures {
     /// with a fixed body (`UITestCommunityMode`); without it the route answers 503, so the community values stay hidden.
     static let communityArgument = "-CupmarkUITestCommunity"
 
+    /// Launch argument (M4-T25): `-CupmarkUITestRankings <mode>` makes the stub answer `GET /rankings` with a fixed page
+    /// (`UITestRankingsMode`) and `GET /beans/<id>` with the fixture beans, for Explore; without it both answer 503.
+    static let rankingsArgument = "-CupmarkUITestRankings"
+    /// A ranked bean the catalogue cannot read (its `GET /beans/<id>` answers 503): Explore shows a plain title for it.
+    static let unreadBeanID = "01JD00000000000000000000B9"
+
     /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
     /// (`catalogueImageID`, which the stub serves), so the bag screen shows the own photo there and the catalogue picture

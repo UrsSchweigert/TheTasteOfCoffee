@@ -110,4 +110,13 @@ final class CommunityModel {
             state = read
         }
     }
+
+    /// The confirm screen of a coffee the catalogue does not have yet (M4-T24): no request, the state follows from
+    /// the entitlement the device knows (`CommunityState.withoutCatalogueBean`).
+    func loadWithoutCatalogueBean(provider: (any EntitlementProvider)?) async {
+        let entitlement = await provider?.current()
+        if !Task.isCancelled {
+            state = CommunityState.withoutCatalogueBean(entitlement: entitlement)
+        }
+    }
 }

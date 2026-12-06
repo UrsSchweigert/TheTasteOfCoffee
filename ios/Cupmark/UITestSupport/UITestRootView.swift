@@ -121,6 +121,8 @@ struct UITestLabelPhotoCameraEnvironment: LabelPhotoCameraEnvironment {
 @MainActor
 final class UITestHarness {
     private let launch: UITestLaunch
+    /// The names Explore read in this launch (M4-T25), shared by the list and the bean page.
+    private let exploreNames = ExploreNames()
     private let vocabulary: VocabularyLoadState
     private let client: APIClient?
     private let config: StageConfig?
@@ -167,7 +169,7 @@ final class UITestHarness {
             lookup = nil
             beanEntry = nil
             recipes = nil
-        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
+        case .notConfigured, .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating, .explore:
             auth = nil
             sync = nil
             let seeded = try? UITestFixtures.seed(withProfile: true)
@@ -220,7 +222,7 @@ final class UITestHarness {
             } else {
                 NotConfiguredView()
             }
-        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating:
+        case .scannerFallback, .lookupResult, .beanEntry, .beanDetail, .brewForm, .timer, .rating, .ratingLater, .noteRowLater, .noteRowAfterBrew, .ratingAtNote, .recipes, .statistics, .settings, .beanRating, .explore:
             if case .loaded(let store, let language) = vocabulary, let seeded, let client {
                 screen(seeded: seeded, client: client, vocabulary: store, language: language)
                     .environment(\.apiClient, client)
@@ -337,12 +339,36 @@ final class UITestHarness {
                         setting: UITestFixtures.statisticsMethodSetting
                     )
                 }
+                // The Explore row too (M4-T25).
+                .navigationDestination(for: ExploreRoute.self) { _ in
+                    self.exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
+                }
+                .navigationDestination(for: ExploreBeanRoute.self) { route in
+                    ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
+                }
+            }
+        case .explore:
+            NavigationStack {
+                exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
+                    .navigationDestination(for: ExploreBeanRoute.self) { route in
+                        ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
+                    }
             }
         case .beanRating:
             UITestBeanRatingScreen(vocabulary: vocabulary, language: language)
         case .signIn, .notConfigured, .onboarding, .shelf:
             EmptyView()
         }
+    }
+
+    private func exploreScreen(seeded: UITestFixtures.Seeded, client: APIClient, vocabulary: VocabularyStore, language: VocabularyLanguage) -> ExploreScreen {
+        ExploreScreen(
+            coffees: ExploreCoffee.list(from: seeded.store, vocabulary: vocabulary, language: language),
+            reader: client,
+            names: exploreNames,
+            vocabulary: vocabulary,
+            language: language
+        )
     }
 }
 #endif
