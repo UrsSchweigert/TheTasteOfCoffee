@@ -4833,7 +4833,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - docs/05 Data model (the cache rows) and `backend/README.md` updated.
 
 ### M7-T82 Backend: roaster pages read at fixed offsets of 200 and cut for any limit
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-browse
 - depends: M7-T80

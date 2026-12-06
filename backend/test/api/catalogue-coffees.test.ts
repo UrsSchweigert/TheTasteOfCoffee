@@ -314,7 +314,7 @@ describe('GET /roasters (M7-T22)', () => {
   it.each([
     ['no country_id', ''],
     ['a country code instead of an id', 'country_id=de'],
-    ['a limit over 100', `country_id=${DE}&limit=101`],
+    ['a limit over 200', `country_id=${DE}&limit=201`],
     ['limit 0', `country_id=${DE}&limit=0`],
     ['an unknown parameter', `country_id=${DE}&country=de`],
     ['a repeated country_id', `country_id=${DE}&country_id=${ET}`],
@@ -746,6 +746,13 @@ describe('bean reads with a catalogue coffee (M7-T13)', () => {
   });
 });
 
+/** The `[offset, limit]` of every call to the source's roaster list (the countries' probes ask for one record and are left out). */
+function roasterPagesAsked(s: Setup): (readonly [string | null, string | null])[] {
+  return s.calls
+    .filter((url) => url.pathname === '/api/v1/roasters' && url.searchParams.get('limit') !== '1')
+    .map((url) => [url.searchParams.get('offset'), url.searchParams.get('limit')] as const);
+}
+
 /** Reads a whole list by following next_cursor; `query` is the part before the cursor. */
 async function readAll(s: Setup, path: string, query: string, field: 'roaster_id' | 'catalogue_coffee_id'): Promise<{ ids: string[]; names: string[]; pages: number[] }> {
   const ids: string[] = [];
@@ -766,6 +773,133 @@ async function readAll(s: Setup, path: string, query: string, field: 'roaster_id
   }
   throw new Error('a list that does not end');
 }
+
+describe('roaster pages read at fixed offsets of 200 (M7-T82)', () => {
+  const country = (): Setup => {
+    const s = setup();
+    s.state.respond = source({ roasters: 450 });
+    return s;
+  };
+
+  it.each([50, 100, 200])('limit %i over a country of 450 roasters reads 3 source pages in all, in order, with no gap or repeat', async (limit) => {
+    const s = country();
+    const all = await readAll(s, '/roasters', `country_id=${DE}&limit=${String(limit)}`, 'roaster_id');
+    expect(all.names).toEqual(Array.from({ length: 450 }, (_, n) => `Roaster ${pad(n)}`));
+    expect(new Set(all.ids).size).toBe(450);
+    expect(roasterPagesAsked(s)).toEqual([['0', '200'], ['200', '200'], ['400', '200']]);
+    // The same request again makes no source call.
+    const before = s.calls.length;
+    await readAll(s, '/roasters', `country_id=${DE}&limit=${String(limit)}`, 'roaster_id');
+    expect(s.calls).toHaveLength(before);
+  });
+
+  it('different limits share the same cached source pages', async () => {
+    const s = country();
+    await readAll(s, '/roasters', `country_id=${DE}&limit=50`, 'roaster_id');
+    const before = s.calls.length;
+    await readAll(s, '/roasters', `country_id=${DE}&limit=200`, 'roaster_id');
+    await readAll(s, '/roasters', `country_id=${DE}&limit=7`, 'roaster_id');
+    expect(s.calls).toHaveLength(before);
+  });
+
+  it('a page that starts inside one source page and ends in the next reads both, and no more', async () => {
+    const s = country();
+    const cursor = s.h.signer.sign(`roasters#${DE}`, ALICE, '150');
+    const body = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${cursor}` })).body);
+    expect(body.items.map((item) => item.name)).toEqual(Array.from({ length: 200 }, (_, n) => `Roaster ${pad(150 + n)}`));
+    expect(roasterPagesAsked(s)).toEqual([['0', '200'], ['200', '200']]);
+    expect(body.next_cursor).toBeDefined();
+  });
+
+  it('a page that ends exactly at the end of the list has no cursor, and at the end of a source page with more after it has one', async () => {
+    const s = country();
+    const exact = s.h.signer.sign(`roasters#${DE}`, ALICE, '400');
+    const last = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=50&cursor=${exact}` })).body);
+    expect(last.items).toHaveLength(50);
+    expect(last.next_cursor).toBeUndefined();
+    const edge = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200` })).body);
+    expect(edge.items).toHaveLength(200);
+    expect(edge.next_cursor).toBeDefined();
+  });
+
+  it('a country of more than 1,000 roasters ends at 1,000 without an error, and nothing beyond offset 800 is asked', async () => {
+    const s = setup();
+    s.state.respond = source({ roasters: 1250 });
+    const all = await readAll(s, '/roasters', `country_id=${DE}&limit=200`, 'roaster_id');
+    expect(all.names).toEqual(Array.from({ length: 1000 }, (_, n) => `Roaster ${pad(n)}`));
+    expect(all.pages).toEqual([200, 200, 200, 200, 200]);
+    expect(roasterPagesAsked(s)).toEqual([['0', '200'], ['200', '200'], ['400', '200'], ['600', '200'], ['800', '200']]);
+    // A page that runs over the end is cut at 1,000.
+    const cursor = s.h.signer.sign(`roasters#${DE}`, ALICE, '900');
+    const tail = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${cursor}` })).body);
+    expect(tail.items).toHaveLength(100);
+    expect(tail.next_cursor).toBeUndefined();
+  });
+
+  it('the order across pages is CoffeeDB\'s A to Z, and the cursor is signed and opaque', async () => {
+    const s = country();
+    const first = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=100` })).body);
+    expect(first.items.map((item) => item.name)).toEqual(Array.from({ length: 100 }, (_, n) => `Roaster ${pad(n)}`));
+    const cursor = first.next_cursor ?? '';
+    expect(cursor).not.toMatch(/^\d+$/);
+    // A forged cursor is refused: the position is not enough without the signature.
+    expect((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=100&cursor=100` })).status).toBe(400);
+    expect(roasterPagesAsked(s)).toHaveLength(1);
+  });
+
+  it('a limit of 200 is taken here and 201 is 400; every other list stays at 100', async () => {
+    const s = country();
+    expect((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200` })).status).toBe(200);
+    expect((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=201` })).status).toBe(400);
+    expect((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=1000` })).status).toBe(400);
+    const other = setup();
+    await listRoasters(other);
+    for (const limit of ['101', '200']) {
+      expect((await other.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=${limit}` })).status, limit).toBe(400);
+    }
+    expect((await other.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: 'limit=100' })).status).toBe(200);
+    expect((await s.h.call('GET', '/shelf', { query: 'limit=101' })).status).toBe(400);
+  });
+
+  it('the per-user cap and the hourly budget count real source calls only', async () => {
+    // Three source pages are three lookups; a cap of 3 lets the whole country be read, at any limit, and again.
+    const capped = setup({ limits: { hourlyBudget: 800, userDailyCap: 3 } });
+    capped.state.respond = source({ roasters: 450 });
+    await readAll(capped, '/roasters', `country_id=${DE}&limit=50`, 'roaster_id');
+    await readAll(capped, '/roasters', `country_id=${DE}&limit=100`, 'roaster_id');
+    await readAll(capped, '/roasters', `country_id=${DE}&limit=200`, 'roaster_id');
+    expect(roasterPagesAsked(capped)).toHaveLength(3);
+    const counter = capped.table.get(`USER#${ALICE.value}`, coffeeDbLookupCounterKey(ALICE, '2026-12-06').sk);
+    expect(counter).toMatchObject({ lookups: 3 });
+
+    // A cap of 2 stops the read at the third source page, with 429 and no body.
+    const tight = setup({ limits: { hourlyBudget: 800, userDailyCap: 2 } });
+    tight.state.respond = source({ roasters: 450 });
+    const reached = await tight.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${tight.h.signer.sign(`roasters#${DE}`, ALICE, '150')}` });
+    expect(reached.status).toBe(200);
+    const over = await tight.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${tight.h.signer.sign(`roasters#${DE}`, ALICE, '350')}` });
+    expect(over.status).toBe(429);
+    expect(over.result.body).toBeUndefined();
+  });
+
+  it('a source page that fails fails the request; nothing short is answered', async () => {
+    const s = country();
+    const respond = source({ roasters: 450 });
+    s.state.respond = (url) => (url.searchParams.get('offset') === '200' ? new Response('', { status: 500 }) : respond(url));
+    const cursor = s.h.signer.sign(`roasters#${DE}`, ALICE, '150');
+    expect((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${cursor}` })).status).toBe(503);
+  });
+
+  it('a page after the first that the source no longer has ends the list', async () => {
+    const s = country();
+    const respond = source({ roasters: 450 });
+    s.state.respond = (url) => (url.pathname === '/api/v1/roasters' && url.searchParams.get('offset') === '200' ? json({ error: { code: 'not_found' } }, 404) : respond(url));
+    const cursor = s.h.signer.sign(`roasters#${DE}`, ALICE, '150');
+    const body = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=200&cursor=${cursor}` })).body);
+    expect(body.items).toHaveLength(50);
+    expect(body.next_cursor).toBeUndefined();
+  });
+});
 
 /** Coffee records for a generated roaster list: `n` numbers the lot, `fields` overrides. */
 function lot(n: number, fields: Record<string, unknown> = {}): Record<string, unknown> {

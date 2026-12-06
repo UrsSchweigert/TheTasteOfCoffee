@@ -49,7 +49,7 @@ import type { CoffeeDbStore, KeptCoffee } from '../repository/coffeedb-store.ts'
 import { CorruptItemError, InvalidCursorError, ItemNotFoundError } from '../repository/index.ts';
 import type { BeanRecord, Repository } from '../repository/index.ts';
 import type { CursorList, CursorSigner } from './cursor.ts';
-import { empty, parseLimit, privateJson } from './http.ts';
+import { ROASTER_LIMIT_QUERY, empty, parseLimit, privateJson } from './http.ts';
 import type { ApiResult } from './http.ts';
 
 /** The kept record's reads and the rename (M7-T13). */
@@ -126,12 +126,13 @@ interface PagePlan {
 
 /**
  * The position of a roaster-list request: the offset from our cursor (signed
- * for this list and caller), the limit from the query (1 to 100, default 50),
- * shortened so that `offset + limit` stays within the source's 1,000. Anything
- * else is 400 before any lookup.
+ * for this list and caller), the limit from the query (1 to 200, default 50:
+ * the route's own range, `RoasterLimitQuery`), shortened so that `offset +
+ * limit` stays within the source's 1,000. Anything else is 400 before any
+ * lookup. `LimitQuery` (1 to 100) stays for every other list.
  */
 function planPage(signer: CursorSigner, list: CursorList, user: UserId, query: ReadonlyMap<string, string>): PagePlan | PickFlowOutcome {
-  const limit = parseLimit(query.get('limit'));
+  const limit = parseLimit(query.get('limit'), ROASTER_LIMIT_QUERY);
   if (limit === undefined) return BAD_REQUEST;
   const given = query.get('cursor');
   if (given === undefined) return { offset: 0, limit };
