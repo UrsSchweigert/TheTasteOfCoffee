@@ -4858,6 +4858,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `contracts/reference/README.md` (or the nearest index) lists the file as reference data, not vocabulary; a new GeoNames file becomes `cities.v2`, never an edit.
 
 ### M7-T84 Dev: deploy the offered-only lists and the roaster pages
+- note: backend-engineer, 2026-12-06: after the deploy, a coffee list that is already open with an old numeric cursor may show Try Again until it is reopened (the cursor format is now `<source page offset>-<items served>`).
 - status: todo
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
@@ -4888,6 +4889,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T80, M7-T85
 - implements: ADR 0070 points 1.5, 1.7 and 2.3; docs/04 F1 and F4
 - acceptance:
+  - An empty page that carries `next_cursor` means "read on", not "nothing on offer" (the server's bounded read-on can end short with a cursor).
   - "Browse roasters" opens the pick flow's country and roaster lists (`Catalogue/`, reused, not copied) in a browse mode; a roaster opens a read-only roaster page: name, city, the country (system region name), and its offered coffees, each with name, the mapped origin, process and roast level as vocabulary labels and "Data by coffeeDB" linked to its `coffeedb_url` (Safari only on a tap). Nothing is picked, saved, stored or queued (test over the store and the outbox).
   - Pick flow: the "no longer offered" tag is gone from coffee lists; a roaster with no offered coffee says "This roaster offers no coffees at CoffeeDB right now." with "Describe the coffee instead" (pick flow) or nothing more (browse). A saved bean of a coffee no longer offered keeps its name and credit (existing tests pass).
   - Paging, failures and "Try Again" as in the pick flow; no search field (`check-no-free-text.sh`).

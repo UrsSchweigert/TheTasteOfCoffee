@@ -314,6 +314,7 @@ export async function listRoasterCoffees(
   const { limit } = plan;
   const sign = (pageOffset: number, skip: number): { next_cursor: string } => ({ next_cursor: signer.sign(list, user, [pageOffset, skip].join('-')) });
   const items: CatalogueCoffee[] = [];
+  // Dropped in the source pages this request looked at (a re-read cached page counts again).
   let dropped = 0;
   let extra = 0;
   let pageOffset = plan.start.pageOffset;
@@ -351,6 +352,8 @@ export async function listRoasterCoffees(
     pageOffset = nextOffset;
     skip = 0;
   }
+  // A page that spans two source pages is two sorted runs: sort the whole page. Cursor positions stay counted per source page.
+  items.sort(compareCoffees);
   const outcome = answer(200, CatalogueCoffeePageSchema, { items, ...next });
   return { ...outcome, dropped };
 }

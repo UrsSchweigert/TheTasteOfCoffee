@@ -984,6 +984,21 @@ describe('only offered coffees, pages filled (M7-T81)', () => {
     expect(offsetsAsked(s)).toEqual(['0', '200']);
   });
 
+  it('a page that spans two source pages is sorted A to Z as a whole', async () => {
+    // Page 0: M-names, 190 of them archived (dropped); page 200: A-names, which sort before.
+    const lots = [
+      ...Array.from({ length: 200 }, (_, i) => (i < 190 ? archived(i) : lot(i, { name: `M${pad(i)}` }))),
+      ...Array.from({ length: 50 }, (_, i) => lot(200 + i, { name: `A${pad(i)}` })),
+    ];
+    const s = withLots(lots);
+    const { names } = await ask(s, 'limit=30');
+    expect(offsetsAsked(s)).toEqual(['0', '200']);
+    expect(names).toHaveLength(30);
+    expect(names).toEqual([...names].sort());
+    expect(names[0]).toBe('A0000');
+    expect(names.at(-1)).toBe('M0199');
+  });
+
   it('a short page whose read-on ends the list has no cursor', async () => {
     const lots = [...Array.from({ length: 200 }, (_, i) => (i < 190 ? archived(i) : lot(i))), ...Array.from({ length: 50 }, (_, i) => archived(200 + i))];
     const s = withLots(lots);
