@@ -456,21 +456,14 @@ enum UITestFixtures {
         )
     }
 
-    /// The prefilled picks of the coffee: the first origin and the last process.
+    /// The prefilled picks of the coffee: the first origin, the last process and the first roast level.
     static func pickPrefill() -> API.BeanAttributes {
-        API.BeanAttributes(process: Vocabulary.Process.allCases.last, origin: Vocabulary.Origin.allCases.first)
+        API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)
     }
 
+    /// The offered coffees of the first roaster: since contract 0.24.0 a list holds offered coffees only.
     static func pickCoffees() -> API.CatalogueCoffeePage {
         API.CatalogueCoffeePage(items: [
-            API.CatalogueCoffee(
-                catalogueCoffeeId: pickOldCoffeeID,
-                name: pickOldCoffeeName,
-                available: false,
-                vocabularyVersion: Vocabulary.version,
-                prefillAttributes: API.BeanAttributes(),
-                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a2"
-            ),
             API.CatalogueCoffee(
                 catalogueCoffeeId: pickCoffeeID,
                 name: pickCoffeeName,
@@ -482,9 +475,21 @@ enum UITestFixtures {
         ])
     }
 
+    /// The coffee the roaster no longer offers: not in any list, but its detail is still answered (`available: false`).
+    static func pickOldCoffee() -> API.CatalogueCoffee {
+        API.CatalogueCoffee(
+            catalogueCoffeeId: pickOldCoffeeID,
+            name: pickOldCoffeeName,
+            available: false,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a2"
+        )
+    }
+
     /// The coffee's detail: no bean yet.
     static func pickCoffeeDetail(_ coffeeID: String) -> API.CatalogueCoffeeDetail? {
-        guard let coffee = pickCoffees().items.first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
+        guard let coffee = (pickCoffees().items + [pickOldCoffee()]).first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
             return nil
         }
         return API.CatalogueCoffeeDetail(

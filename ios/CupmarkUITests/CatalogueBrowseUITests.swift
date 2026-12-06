@@ -1,0 +1,83 @@
+import XCTest
+
+/// "Browse roasters" (M7-T86, ADR 0070 point 2.3): from the title screen's Explore section to a country, a roaster and
+/// its offered coffees, read-only. The stub API answers made-up countries, roasters and coffees
+/// (`-CupmarkUITestCataloguePick ok`); nothing reaches CoffeeDB, and nothing is typed (invariant 1).
+///
+/// Taps from the title screen: Browse roasters (1), a country (2), a roaster (3).
+final class CatalogueBrowseUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        UITestKit.element(identifier, in: app)
+    }
+
+    private let pickCountry = "01JD00000000000000000000K5"
+    private let pickRoaster = "01JD00000000000000000000R5"
+    private let secondRoaster = "01JD00000000000000000000R6"
+    private let pickCoffee = "01JD00000000000000000000P1"
+    private let oldCoffee = "01JD00000000000000000000P2"
+
+    @MainActor
+    private func openBrowse(_ app: XCUIApplication) {
+        let row = app.buttons["home-explore-browse"]
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "Browse roasters is offered once the server answered ok")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the row is out of reach")
+        row.tap()
+    }
+
+    @MainActor
+    func testBrowseACountryARoasterAndItsOfferedCoffees() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openBrowse(app)
+
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15), "the country list did not appear")
+        XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "browsing has no describe entry")
+        germany.tap()
+
+        let roaster = app.buttons["catalogue-roaster-\(pickRoaster)"]
+        XCTAssertTrue(roaster.waitForExistence(timeout: 15), "the roaster list did not appear")
+        XCTAssertTrue(roaster.label.hasPrefix("Roaster, Cupmark Pick Roasters"), "VoiceOver reads '\(roaster.label)'")
+        XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists)
+        roaster.tap()
+
+        // The roaster page: name, place and credit, then the offered coffee with its attributes and credit.
+        let page = element("catalogue-browse-roaster", in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "the roaster page did not open")
+        XCTAssertTrue(page.label.hasPrefix("Roaster, Cupmark Pick Roasters"), "VoiceOver reads '\(page.label)'")
+        XCTAssertTrue(element("catalogue-browse-roaster-credit", in: app).exists, "the roaster's credit")
+        let coffee = element("catalogue-browse-coffee-\(pickCoffee)", in: app)
+        XCTAssertTrue(coffee.waitForExistence(timeout: 15), "the offered coffee")
+        XCTAssertTrue(coffee.label.hasPrefix("Cupmark Pick Lot, "), "the name and its mapped attributes: '\(coffee.label)'")
+        XCTAssertTrue(element("catalogue-browse-coffee-\(pickCoffee)-credit", in: app).exists, "Data by coffeeDB per coffee")
+        XCTAssertFalse(element("catalogue-browse-coffee-\(oldCoffee)", in: app).exists, "a coffee no longer offered is not listed")
+        XCTAssertFalse(app.buttons["catalogue-coffee-\(pickCoffee)"].exists, "a coffee cannot be picked while browsing")
+        XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "nothing to describe")
+        XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "catalogue-browse-roaster"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    /// A roaster with no offered coffee says so in one sentence; browsing offers nothing more.
+    @MainActor
+    func testARoasterWithNoOfferedCoffeeSaysSoAndOffersNothingMore() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openBrowse(app)
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        germany.tap()
+        let second = app.buttons["catalogue-roaster-\(secondRoaster)"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(second, in: app), "the second page was read on scrolling")
+        second.tap()
+        let empty = element("catalogue-pick-empty", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 15), "the empty list says so")
+        XCTAssertEqual(empty.label, "This roaster offers no coffees at CoffeeDB right now.")
+        XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "browsing offers no describe entry")
+    }
+}

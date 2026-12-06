@@ -1154,37 +1154,19 @@
       }
     },
     "catalogue_pick.no_coffees" : {
-      "comment" : "One sentence for a roaster whose coffee list is empty (M7-T27).",
+      "comment" : "One sentence for a roaster whose list of offered coffees is empty (M7-T27, M7-T86).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für diese Rösterei sind keine Kaffees gelistet."
+            "value" : "Diese Rösterei bietet bei CoffeeDB gerade keine Kaffees an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No coffees are listed for this roaster."
-          }
-        }
-      }
-    },
-    "catalogue_pick.not_offered" : {
-      "comment" : "Tag on a coffee of a roaster's list that the roaster no longer offers (M7-T27).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht mehr im Angebot"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No longer offered"
+            "value" : "This roaster offers no coffees at CoffeeDB right now."
           }
         }
       }

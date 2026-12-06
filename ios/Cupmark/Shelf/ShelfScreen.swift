@@ -455,6 +455,12 @@ struct ShelfScreen: View {
                 language: language
             )
         }
+        // "Browse roasters" (M7-T86): the pick flow's lists, read-only; nothing is picked, saved or queued.
+        .navigationDestination(for: BrowseRoastersRoute.self) { _ in
+            if let apiClient {
+                RoasterCountryListScreen(context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language))
+            }
+        }
         .navigationDestination(for: ExploreBeanRoute.self) { route in
             ExploreBeanScreen(route: route, reader: apiClient, names: exploreNames, vocabulary: vocabulary, language: language)
         }

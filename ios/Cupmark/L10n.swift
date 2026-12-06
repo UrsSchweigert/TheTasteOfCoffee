@@ -867,7 +867,6 @@ enum L10n {
     static var cataloguePickCoffeeUnavailable: LocalizedStringKey { "catalogue_pick.coffee.unavailable" }
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
-    static var cataloguePickNotOffered: LocalizedStringKey { "catalogue_pick.not_offered" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }

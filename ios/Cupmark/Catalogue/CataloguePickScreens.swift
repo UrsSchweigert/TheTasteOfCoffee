@@ -15,6 +15,32 @@ struct CataloguePickFlow {
     var session: CatalogueSession { shelf.store.catalogueSession }
     /// The app's language, for the countries' names and their order.
     var locale: Locale { BeanEntryScreen.locale(for: language) }
+
+    /// What the shared lists need, with picking on.
+    var listContext: CatalogueListContext {
+        CatalogueListContext(client: client, session: session, vocabulary: vocabulary, language: language, pick: self)
+    }
+}
+
+/// What the country and roaster lists share between the pick flow and "Browse roasters" (M7-T86, ADR 0070 point 2.3):
+/// the API, the session's held answers and the vocabulary. With `pick` the lists lead to coffees that can be picked and
+/// end in "Describe the coffee instead"; without it they are read-only and a roaster opens its page.
+@MainActor
+struct CatalogueListContext {
+    let client: APIClient
+    let session: CatalogueSession
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+    /// The pick flow; nil for "Browse roasters", which picks, saves, stores and queues nothing.
+    let pick: CataloguePickFlow?
+
+    var locale: Locale { BeanEntryScreen.locale(for: language) }
+    var isBrowsing: Bool { pick == nil }
+
+    /// "Browse roasters": read-only lists on the account's session.
+    static func browsing(client: APIClient, store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage) -> CatalogueListContext {
+        CatalogueListContext(client: client, session: store.catalogueSession, vocabulary: vocabulary, language: language, pick: nil)
+    }
 }
 
 // MARK: - Countries
@@ -23,19 +49,23 @@ struct CataloguePickFlow {
 /// app's language, in sections by letter with an A to Z index (no search field, invariant 1). A tap opens the
 /// country's roasters; the request names the server's `country_id` only.
 struct RoasterCountryListScreen: View {
-    let flow: CataloguePickFlow
+    let context: CatalogueListContext
     @State private var model: RoasterCountryListModel
     @State private var country: RoasterCountryRow?
     @State private var describing: BeanEntryModel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(flow: CataloguePickFlow) {
-        self.flow = flow
-        let client = flow.client
+        self.init(context: flow.listContext)
+    }
+
+    init(context: CatalogueListContext) {
+        self.context = context
+        let client = context.client
         _model = State(initialValue: RoasterCountryListModel(
             read: { try await client.listRoasterCountries() },
-            session: flow.session,
-            locale: flow.locale
+            session: context.session,
+            locale: context.locale
         ))
     }
 
@@ -43,8 +73,10 @@ struct RoasterCountryListScreen: View {
         ScrollViewReader { proxy in
             List {
                 content
-                CataloguePickDescribeSection {
-                    describing = flow.makeEntry(API.BeanAttributes())
+                if let flow = context.pick {
+                    CataloguePickDescribeSection {
+                        describing = flow.makeEntry(API.BeanAttributes())
+                    }
                 }
             }
             .marbleScreen()
@@ -62,15 +94,15 @@ struct RoasterCountryListScreen: View {
                 }
             }
         }
-        .navigationTitle(Text(L10n.cataloguePickCountriesTitle))
+        .navigationTitle(Text(context.isBrowsing ? L10n.homeExploreBrowse : L10n.cataloguePickCountriesTitle))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.load()
         }
         .navigationDestination(item: $country) { row in
-            RoasterListScreen(flow: flow, country: row)
+            RoasterListScreen(context: context, country: row)
         }
-        .cataloguePickDescribe(flow: flow, entry: $describing)
+        .cataloguePickDescribe(flow: context.pick, entry: $describing)
     }
 
     @ViewBuilder
@@ -121,19 +153,23 @@ struct RoasterCountryListScreen: View {
 /// The roasters of one country (M7-T27), in the order the server gives (A to Z as CoffeeDB sorts them; the app does
 /// not sort them again). Further pages are read only as the person scrolls to the end. Each roaster has its credit.
 struct RoasterListScreen: View {
-    let flow: CataloguePickFlow
+    let context: CatalogueListContext
     let country: RoasterCountryRow
     @State private var list: CataloguePageList<API.RoasterSummary>
     @State private var roaster: API.RoasterSummary?
     @State private var describing: BeanEntryModel?
 
     init(flow: CataloguePickFlow, country: RoasterCountryRow) {
-        self.flow = flow
+        self.init(context: flow.listContext, country: country)
+    }
+
+    init(context: CatalogueListContext, country: RoasterCountryRow) {
+        self.context = context
         self.country = country
-        let client = flow.client
+        let client = context.client
         let fetch: CataloguePageList<API.RoasterSummary>.Fetch
         if let countryID = ResourceID(country.countryID) {
-            fetch = CataloguePickReads.roasters(country: countryID, session: flow.session) { id, cursor in
+            fetch = CataloguePickReads.roasters(country: countryID, session: context.session) { id, cursor in
                 try await client.listRoasters(countryID: id, cursor: cursor)
             }
         } else {
@@ -148,7 +184,7 @@ struct RoasterListScreen: View {
                 CataloguePickRecordRow(
                     title: summary.name,
                     subtitle: summary.city,
-                    tag: nil,
+                    spokenLabel: CatalogueBrowse.roasterSpokenLabel(name: summary.name, city: summary.city),
                     creditURL: CatalogueRecord.creditURL(summary.coffeedbUrl),
                     creditHint: L10n.catalogueRoasterCreditHint,
                     identifier: "catalogue-roaster-\(summary.roasterId)",
@@ -157,8 +193,10 @@ struct RoasterListScreen: View {
                     roaster = summary
                 }
             }
-            CataloguePickDescribeSection {
-                describing = flow.makeEntry(API.BeanAttributes())
+            if let flow = context.pick {
+                CataloguePickDescribeSection {
+                    describing = flow.makeEntry(API.BeanAttributes())
+                }
             }
         }
         .marbleScreen()
@@ -168,9 +206,13 @@ struct RoasterListScreen: View {
             await list.loadFirst()
         }
         .navigationDestination(item: $roaster) { summary in
-            CatalogueCoffeeListScreen(flow: flow, country: country, roaster: summary)
+            if let flow = context.pick {
+                CatalogueCoffeeListScreen(flow: flow, country: country, roaster: summary)
+            } else {
+                CatalogueRoasterPageScreen(context: context, country: country, roaster: summary)
+            }
         }
-        .cataloguePickDescribe(flow: flow, entry: $describing)
+        .cataloguePickDescribe(flow: context.pick, entry: $describing)
     }
 
     /// The country's name (the system's or the server's), verbatim.
@@ -182,8 +224,7 @@ struct RoasterListScreen: View {
 // MARK: - Coffees
 
 /// The coffees of one roaster (M7-T27), A to Z within each page as the server gives them, read page by page as the
-/// person scrolls. A coffee the roaster no longer offers carries a tag and can still be picked (the bag may be an older
-/// one). No picture (ADR 0067, addendum of 2026-12-05). A tap leads to the one confirm screen.
+/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). No picture (ADR 0067, addendum of 2026-12-05). A tap leads to the one confirm screen.
 struct CatalogueCoffeeListScreen: View {
     let flow: CataloguePickFlow
     let country: RoasterCountryRow
@@ -222,7 +263,7 @@ struct CatalogueCoffeeListScreen: View {
                 CataloguePickRecordRow(
                     title: coffee.name,
                     subtitle: nil,
-                    tag: coffee.available ? nil : L10n.cataloguePickNotOffered,
+                    spokenLabel: nil,
                     creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl),
                     creditHint: L10n.catalogueCoffeeCreditHint,
                     identifier: "catalogue-coffee-\(coffee.catalogueCoffeeId)",
@@ -296,7 +337,7 @@ struct CatalogueCoffeeDestinationView: View {
 
 /// The rows of a paged list: its items, a row that reads the next page when it comes into view, the problem of a
 /// failed page with "Try Again", or one sentence for an empty list.
-private struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where Item.ID == String {
+struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where Item.ID == String {
     let list: CataloguePageList<Item>
     let emptyMessage: LocalizedStringKey
     @ViewBuilder let row: (Item) -> Row
@@ -348,7 +389,8 @@ private struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: Vie
 private struct CataloguePickRecordRow: View {
     let title: String
     let subtitle: String?
-    let tag: LocalizedStringKey?
+    /// What VoiceOver reads instead of the title and subtitle, when they read better as one sentence.
+    let spokenLabel: String?
     let creditURL: URL?
     let creditHint: LocalizedStringKey
     let identifier: String
@@ -376,6 +418,7 @@ private struct CataloguePickRecordRow: View {
                 .minimumTapTarget()
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel(Text(verbatim: spokenLabel ?? title))
             .accessibilityIdentifier(identifier)
             if let creditURL {
                 CataloguePickCredit(url: creditURL, hint: creditHint, identifier: "\(identifier)-credit")
@@ -394,22 +437,12 @@ private struct CataloguePickRecordRow: View {
                     .secondaryText()
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let tag {
-                Text(tag)
-                    .font(.caption.weight(.semibold))
-                    .secondaryText()
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .overlay {
-                        Capsule().strokeBorder(Theme.textSecondary, lineWidth: 1)
-                    }
-            }
         }
     }
 }
 
 /// "Data by coffeeDB", linked to the record's page; Safari opens it only on a tap.
-private struct CataloguePickCredit: View {
+struct CataloguePickCredit: View {
     let url: URL
     let hint: LocalizedStringKey
     let identifier: String
@@ -429,7 +462,7 @@ private struct CataloguePickCredit: View {
 }
 
 /// A list that is being read.
-private struct CataloguePickLoadingSection: View {
+struct CataloguePickLoadingSection: View {
     var body: some View {
         Section {
             ProgressView {
@@ -443,7 +476,7 @@ private struct CataloguePickLoadingSection: View {
 
 /// A list or a coffee that could not be read: one sentence and "Try Again". The describe section follows on every
 /// screen of the flow, and what was listed stays.
-private struct CataloguePickProblemSection: View {
+struct CataloguePickProblemSection: View {
     let message: LocalizedStringKey
     let onRetry: @MainActor () -> Void
 
@@ -546,7 +579,8 @@ enum CataloguePickTexts {
 
 extension View {
     /// Pushes the describe screen while `entry` is set; going back clears it.
-    func cataloguePickDescribe(flow: CataloguePickFlow, entry: Binding<BeanEntryModel?>) -> some View {
+    /// Browsing (`flow` nil) has no describe screen, so nothing is pushed.
+    func cataloguePickDescribe(flow: CataloguePickFlow?, entry: Binding<BeanEntryModel?>) -> some View {
         navigationDestination(isPresented: Binding(
             get: { entry.wrappedValue != nil },
             set: { isShown in
@@ -556,7 +590,7 @@ extension View {
                 }
             }
         )) {
-            if let model = entry.wrappedValue {
+            if let model = entry.wrappedValue, let flow {
                 BeanEntryScreen(model: model, vocabulary: flow.vocabulary, language: flow.language, shelf: flow.shelf)
             }
         }

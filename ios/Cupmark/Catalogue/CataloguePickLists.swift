@@ -209,39 +209,66 @@ final class CataloguePageList<Item: Identifiable & Sendable> where Item.ID == St
         await read(cursor: hasFirstPage ? nextCursor : nil)
     }
 
+    /// How many pages in a row may come back without an item before the list stops and offers "Try Again". The server's
+    /// bounded read-on can end a page short, even empty, with a cursor (ADR 0070 point 1.3); one more page is read then,
+    /// but never without end.
+    static var maxEmptyPagesInARow: Int { 10 }
+
     private func read(cursor: String?) async {
         isLoading = true
         defer {
             isLoading = false
         }
-        let page: CataloguePickPage<Item>
-        do {
-            page = try await fetch(cursor)
-        } catch {
-            if !Task.isCancelled {
-                problem = CataloguePickProblem(error)
+        var cursor = cursor
+        var emptyPages = 0
+        while true {
+            let page: CataloguePickPage<Item>
+            do {
+                page = try await fetch(cursor)
+            } catch {
+                if !Task.isCancelled {
+                    problem = CataloguePickProblem(error)
+                }
+                return
             }
-            return
+            problem = nil
+            let added = take(page, after: cursor)
+            // An empty page that carries a cursor means "read on", not "nothing on offer" (M7-T86): the next page is
+            // read at once, since a list with no row has nothing that would scroll into view.
+            guard added == 0, let next = nextCursor else {
+                return
+            }
+            emptyPages += 1
+            if emptyPages >= CataloguePageList.maxEmptyPagesInARow {
+                problem = .unreachable
+                return
+            }
+            if Task.isCancelled {
+                return
+            }
+            cursor = next
         }
-        problem = nil
-        take(page, after: cursor)
     }
 
-    private func take(_ page: CataloguePickPage<Item>, after cursor: String?) {
+    /// Takes a page into the list; returns how many new items it added.
+    private func take(_ page: CataloguePickPage<Item>, after cursor: String?) -> Int {
         hasFirstPage = true
         if let cursor {
             readCursors.insert(cursor)
         }
         var known = Set(items.map(\.id))
+        var added = 0
         for item in page.items where !known.contains(item.id) {
             items.append(item)
             known.insert(item.id)
+            added += 1
         }
         if let next = page.nextCursor, !readCursors.contains(next), next != cursor {
             nextCursor = next
         } else {
             nextCursor = nil
         }
+        return added
     }
 }
 

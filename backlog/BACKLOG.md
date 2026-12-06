@@ -4883,7 +4883,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - UI test `ExploreSectionUITests.testTheTitleScreenHasExploreAndSettingsDoesNot`. Strings en and de.
 
 ### M7-T86 iOS: "Browse roasters", and offered-only lists in the pick flow
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T80, M7-T85
