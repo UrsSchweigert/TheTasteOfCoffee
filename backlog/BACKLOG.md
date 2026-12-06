@@ -5392,3 +5392,135 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - `sources.coffeedb.data` is two short sentences at most, in en and de, plain wording. Proposal (en): "Coffee and roaster names can come from CoffeeDB. Our server asks it only for ids and a country, nothing about you, and keeps answers for 24 hours." (de): "Namen von Kaffees und Röstereien können von CoffeeDB stammen. Unser Server fragt dort nur Kennungen und ein Land ab, nichts über Sie, und behält Antworten höchstens 24 Stunden."
   - The longer account of when the server asks CoffeeDB stays on the privacy page (site/), which the lawyer reviews (issue #37); the app text must not contradict it. `SourcesTests` and `SourcesUITests` follow the new text.
   - Mac: the `ios` job.
+
+## M9 Brew methods and machine brews
+
+Goal (owner, 2026-12-07): the brew method list shows what people most often use, in order of likelihood, with the rarer methods behind a switch; and a fully automatic machine (Vollautomat) or a pod machine can be logged the way those machines are set, on their category wheels, not in grams.
+
+Proposal for the owner (plain words; the ADR in M9-T1 settles it):
+
+1. **Order and the basic list.** Default list, most likely first: Fully automatic (Vollautomat), Pod or capsule machine (Tab/Pad machine), Espresso (portafilter, Siebträger), Moka pot, Filter coffee, Cold brew. The pod machine is new in the vocabulary; the others exist (`fully_automatic`, `espresso`, `moka_pot`, `batch_filter`, `cold_brew`).
+2. **Advanced brewing techniques.** Behind one switch "Advanced brewing techniques" (Settings > Brewing methods, off by default): V60, French press, AeroPress, Chemex, Kalita, Cezve, Siphon, in that order of likelihood. The same Settings page lists each advanced method, so one can be switched on alone. A method already used in a brew you are editing or looking at is always shown, switch or not. The switch only changes what the picker offers; it is stored on the phone, never sent, and changes no data or aggregate.
+3. **Machine brews on the category wheel.** A Vollautomat or pod machine has no grams or grinder in the user's hands, only a wheel for strength and one for the amount of water. For these methods the brew form shows two wheels instead of dose, water and grind: **strength** (5 steps, mild to extra strong) and **amount** (5 steps: ristretto, espresso, coffee, long, extra long). They are closed vocabulary ids, so no typed number or text (invariant 1). Ratings, recipes and the community's top settings then count steps, not grams, for these methods. Dose and water in grams stay for the other methods. If the owner's machine has a different number of steps, a later vocabulary version adds more; the ids of old steps never change.
+4. **Not done here:** per-machine models, brand names, or a free-text wheel label (all would need free text or a long closed list).
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M9-T1 | the ADR; the owner answers the two questions in it |
+| alone (contract) | M9-T2 | vocabulary v7 and the API brew fields |
+| backend | M9-T3 | accept, check, store and aggregate the new fields |
+| alone (store and sync) | M9-T4 | the app's store and sync for the new fields |
+| ios | M9-T5 to T9 | method order and switch, machine wheels, display, recipes and top settings; one full UI run |
+| alone (deploy, human) | M9-T10, T11 | dev deploy; the phone check |
+
+### M9-T1 Design: ADR for method tiers and machine brews
+- status: todo
+- owner: planner
+- depends: none
+- implements: owner request of 2026-12-07
+- acceptance:
+  - ADR 0071 records points 1 to 3 of the proposal above, with the final order, the exact list in each tier, the wheel steps with en and de labels, and which fields each method shows (`fully_automatic` and `pod_machine`: strength and amount; no dose, water, grinder or grind setting; water temperature as today for `fully_automatic`, none for `pod_machine`).
+  - It says what happens to old brews: unchanged. A `fully_automatic` brew logged before with grams keeps showing its grams; new ones use the wheels. Whether the grams of old ones still count in the recipe ranges.
+  - It names the two questions for the owner and the default taken if unanswered: (a) does pour-over (V60, Chemex, Kalita) count as "Filter coffee" for the basic list, or only the filter machine (`batch_filter`)? Default: only `batch_filter`, pour-over stays advanced. (b) How many steps do the owner's machine wheels have, and what are their names? Default: 5 and 5 as above.
+  - Cost: none (no new resource). Privacy: the switch is local only; the wheels are two ids in a brew, like the other brew fields.
+  - Owner answers, 2026-12-07: (a) agreed, only `batch_filter` is "Filter coffee" in the basic list, pour-over stays advanced; (b) 5 steps. The names of the amount steps stay as proposed unless the owner's machine says otherwise at the phone check (M9-T11); the ADR records them and a later vocabulary version can add steps. No question is open.
+
+### M9-T2 Contract: vocabulary v7 and brew fields for machine settings
+- status: todo
+- owner: contract-keeper
+- depends: M9-T1
+- implements: ADR 0071
+- acceptance:
+  - `contracts/vocabulary/v7/` adds the method `pod_machine`, the scales `machine_strength` (5 steps) and `machine_amount` (5 steps), and for each method a `tier` (`basic` or `advanced`) and an `order` number as the ADR fixes; field rules: the two scales are allowed only for `fully_automatic` and `pod_machine`, and those two methods allow no `dose_g`, `water_g`, `grinder` or `grind_setting` for new brews (old brews are still valid). v6 is not edited; the lock file and CHANGELOG are added.
+  - The API brew request and response gain `machine_strength` and `machine_amount` (optional, ids from the vocabulary), API version bumped, generated backend and iOS types updated, lints and tests pass.
+  - The reference recipe ranges file (`recipes.v*`) has no gram range for the machine methods; the contract says what the recipe endpoints answer for them (steps).
+  - Labels (en and de) for the new ids are in the app catalogue list the vocabulary generator checks.
+
+### M9-T3 Backend: machine settings in brews and aggregates
+- status: todo
+- owner: backend-engineer
+- depends: M9-T2
+- implements: ADR 0071; invariants 2 to 4
+- acceptance:
+  - Brew create and update accept and validate the two new fields by the field rules of v7 (400 for a field the method does not allow); old brews read as before; the vocabulary version is stored with the brew as today.
+  - The nightly aggregates and the recipe answers count the wheel steps for the machine methods (most chosen strength and amount among at least 5 distinct raters; invariant 4), and grams for the others. Export and account deletion include the new fields (tests).
+  - docs/05 and backend README updated; backend tests pass.
+
+### M9-T4 iOS store and sync: machine settings
+- status: todo
+- owner: ios-engineer
+- batch: alone (store and sync)
+- depends: M9-T2, M9-T3
+- implements: ADR 0071
+- acceptance:
+  - The store (schema bump with a migration test from the last version) keeps `machineStrength` and `machineAmount` on a brew; the outbox sends them; the pull reads them; sync stays idempotent and survives app termination (tests).
+  - Old brews open, show and sync as before.
+  - Mac: the `ios` job.
+
+### M9-T5 iOS: method order and the advanced switch
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: M9-T2
+- implements: ADR 0071 points 1 and 2; owner request of 2026-12-07
+- acceptance:
+  - The method picker lists the basic methods first, in the vocabulary's order, and shows the advanced ones only when "Advanced brewing techniques" is on or that method is switched on alone in Settings > Brewing methods. A method that the brew being edited or shown already has is always listed (tests for each rule).
+  - Settings > Brewing methods holds the master switch and one row per advanced method; stored in the app's local settings only, never sent or synced (test: no API request carries it). Strings en and de; VoiceOver; Dynamic Type.
+  - The first start offers the basic list; the choice in Settings changes the picker at once. UI test: switch on, pick V60, switch off, the saved V60 brew still opens.
+
+### M9-T6 iOS: the machine wheels in the brew form
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: M9-T4, M9-T5
+- implements: ADR 0071 point 3
+- acceptance:
+  - For `fully_automatic` and `pod_machine` the brew form shows two wheel pickers, strength and amount, in place of dose, water, grinder and grind setting; every other method is unchanged. Closed values only (no typed number). The previous brew's wheel positions are the start values.
+  - Strings en and de; VoiceOver reads the step name; the repeat-brew path still takes the same number of taps (count in the PR).
+  - UI test for each of the two methods; unit tests for the field rules in the form model.
+
+### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: M9-T6
+- implements: ADR 0071
+- acceptance:
+  - Brew details, the bag screen's brew list and the shelf show the step names ("Strong, long") instead of grams for a machine brew; old gram brews of `fully_automatic` still show their grams.
+  - Tests over the display model, en and de.
+
+### M9-T8 iOS: top settings for machine methods
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: M9-T3, M9-T7
+- implements: ADR 0071; ADR 0047 (Community, top quarter)
+- acceptance:
+  - Where the app shows recipe ranges or the community's top recipe for a method, a machine method shows the most chosen strength and amount (paid tier, aggregate rules unchanged: at least 5 raters), not grams. Free tier shows nothing new.
+  - Tests over the display model; strings en and de.
+
+### M9-T9 iOS: audits and docs for the methods batch
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: M9-T5, M9-T6, M9-T7, M9-T8
+- implements: ADR 0071
+- acceptance:
+  - docs/04 (brew logging) and the UI design notes updated; the colour, accessibility and string audits pass; the Sources and privacy texts need no change (state why in the PR).
+  - Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+
+### M9-T10 Dev: deploy the machine settings
+- status: todo
+- owner: infra-engineer
+- depends: M9-T3
+- implements: ADR 0054
+- acceptance:
+  - Read-only `cdk diff` first; dev deploy by the Mac lead; the PR records the run.
+
+### M9-T11 Human: check methods and machine wheels on the phone
+- status: blocked (owner action; waits for M9-T10 and the ios-methods batch)
+- owner: human
+- depends: M9-T9, M9-T10
+- implements: owner request of 2026-12-07
+- acceptance:
+  - A GitHub issue with the label `human` lists, one at a time: the order of the picker; the switch and the per-method rows; the wheels for the owner's own Vollautomat (do the steps match the machine?); an old brew still opens; a V60 brew stays visible with the switch off.
