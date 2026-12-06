@@ -3975,7 +3975,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Unit tests of the display model; a UI test with the fixture API. Mac: the `ios` job.
 
 ### M7-T17 iOS and texts: the app credit in Settings and the privacy lines
-- status: todo
+- status: in-progress (2026-12-06: built on `task/m7-t16-catalogue-on-screens` after T16; "Powered by coffeeDB" and a CoffeeDB paragraph on the Sources page, the CoffeeDB paragraph of `site/` en and de rewritten (offers dropped; no import, Translate or 100 km text was left there), the lawyer checklist without Amazon Translate and the roaster list on the phone. Sources unit and UI tests passed on the Mac; waits for review, the lead's full UI run and the changed privacy lines on #37)
 - owner: ios-engineer (app strings and the Settings row) with the docs
 - needs: human, at the device check of T28 only: the owner accepts the credit wording and placement (T2); building does not wait. The changed public privacy text goes on the owner's lawyer issue (#37).
 - depends: M7-T16

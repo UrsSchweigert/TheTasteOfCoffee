@@ -1,6 +1,7 @@
 import XCTest
 
-/// "Sources" in Settings (M2-T146): the one page that credits Open Food Facts, with both licences and their links.
+/// "Sources" in Settings (M2-T146): the one page that credits Open Food Facts, with both licences and their links, and
+/// CoffeeDB's "Powered by coffeeDB" (M7-T17).
 /// Nothing is typed (invariant 1); the links are not followed.
 final class SourcesUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -27,6 +28,14 @@ final class SourcesUITests: XCTestCase {
             XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "\(identifier) is not in reach")
             XCTAssertGreaterThanOrEqual(link.frame.height, 44 - 0.01, "\(identifier) is lower than 44 points")
         }
+        // CoffeeDB (M7-T17): what is asked of it, and "Powered by coffeeDB" as a link that is not followed here.
+        let coffeeDB = app.staticTexts["sources-coffeedb-data"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(coffeeDB, in: app), "the CoffeeDB part is not in reach")
+        XCTAssertTrue(coffeeDB.label.contains("CoffeeDB") && coffeeDB.label.contains("nothing about you"), coffeeDB.label)
+        let powered = UITestKit.element("sources-link-coffeedb", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(powered, in: app), "Powered by coffeeDB is not in reach")
+        XCTAssertEqual(powered.label, "Powered by coffeeDB")
+        XCTAssertGreaterThanOrEqual(powered.frame.height, 44 - 0.01, "the CoffeeDB link is lower than 44 points")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "sources-page"
         screenshot.lifetime = .keepAlways

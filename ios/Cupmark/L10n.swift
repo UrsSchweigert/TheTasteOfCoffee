@@ -755,6 +755,10 @@ enum L10n {
     static var sourcesOpenFoodFactsPictures: LocalizedStringKey { "sources.open_food_facts.pictures" }
     static var sourcesLinkOpenDatabase: LocalizedStringKey { "sources.link.odbl" }
     static var sourcesLinkAttributionShareAlike: LocalizedStringKey { "sources.link.cc_by_sa" }
+    // CoffeeDB on the Sources page (M7-T17, ADR 0067).
+    static var sourcesCoffeeDBName: LocalizedStringKey { "sources.coffeedb.name" }
+    static var sourcesCoffeeDBData: LocalizedStringKey { "sources.coffeedb.data" }
+    static var sourcesLinkCoffeeDB: LocalizedStringKey { "sources.link.coffeedb" }
     // The swipe to the neighbouring bag on the bag screen (M2-T144).
     static var bagPrevious: LocalizedStringKey { "bag.previous" }
     static var bagNext: LocalizedStringKey { "bag.next" }

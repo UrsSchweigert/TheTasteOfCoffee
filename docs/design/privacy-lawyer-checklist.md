@@ -6,7 +6,7 @@ Status: working note for the owner and the lawyer. This is not legal advice and 
 
 - Controller: identity, postal address, contact, whether an EU representative or a data protection officer is needed (the page has TODO placeholders only).
 - Open Food Facts receives the barcodes our server looks up (with a descriptive User-Agent that contains an operator contact address, docs/05). The pages say it receives the barcode and nothing about the user; confirm that this is not a recipient or transfer issue.
-- Processors and recipients to list or rule out: AWS EMEA SARL (including CloudFront for the admin page and Amazon Translate for CoffeeDB descriptions, both planned), Apple (Sign in with Apple, StoreKit, Apple Maps, device backups), TestFlight and App Store Connect (analytics and crash data Apple collects), Xcode Cloud. None of the last group is mentioned on the pages.
+- Processors and recipients to list or rule out: AWS EMEA SARL (including CloudFront for the admin page, planned), Apple (Sign in with Apple, StoreKit, Apple Maps, device backups), TestFlight and App Store Connect (analytics and crash data Apple collects), Xcode Cloud. None of the last group is mentioned on the pages.
 - Legal bases not stated on the pages: the operator's review of label photos, the feedback message (Art. 6(1)(f) or (a)?), the deletion log, the audit trail of operator actions, placement counters. The subscription record is given as Art. 6(1)(b) by the drafter's reading only.
 - Transfer safeguards: "no data leaves the EU" (invariant 6) covers our own storage. Apple and AWS as US-based groups may involve transfers (EU-US Data Privacy Framework, standard contractual clauses); the pages do not discuss this.
 - Retention not decided: inactive accounts (no rule exists), anonymous placement counters (ADR 0046 says 24 months, ADR 0048 says "no longer than the audit records"), and the audit trail after account deletion.
@@ -25,8 +25,6 @@ Privacy policy:
 - The admin page "shows usage numbers", "the state of the nightly update and of the catalogue", and lets the operator hide beans and change plausibility limits (ADR 0048; planned, tasks M4-T35 to T40 are blocked).
 - The consent text will say that placement taps are counted anonymously (planned in M4-T29, not written).
 - Paid placements ("Sponsored") are an owner decision of 2026-11-29 in docs/08, sequenced after launch; no task builds them.
-- "The roaster list on the phone": ADR 0053 depends on CoffeeDB's answer about an offline index (question 4, issue #242).
-- German descriptions "may be machine-translated with Amazon Translate": ADR 0053 plans this for lots only; roaster descriptions go through an offline reviewed file, which the pages do not describe.
 - "Automatic rules limit how much one person can count on one day": paraphrase of ADR 0035 and docs/03.
 - Art. 6(1)(b) for the subscription record (see section 1).
 

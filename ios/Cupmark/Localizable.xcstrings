@@ -13969,6 +13969,60 @@
         }
       }
     },
+    "sources.coffeedb.name" : {
+      "comment" : "Sources page: the heading of the CoffeeDB part (M7-T17).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB"
+          }
+        }
+      }
+    },
+    "sources.coffeedb.data" : {
+      "comment" : "Sources page: what comes from CoffeeDB, when our server asks it and what it is sent (M7-T17, ADR 0067). The same statements as the privacy text of the companion page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen von Kaffees und Röstereien, die ohne Barcode ausgewählt werden, können von CoffeeDB stammen, einem Verzeichnis von Specialty-Röstereien. Unser Server fragt dort nur, wenn Sie einen Kaffee so auswählen oder einen gespeicherten öffnen, und sendet nur Kennungen und das gewählte Land, nichts über Sie. Ein gespeicherter Kaffee behält seinen Namen. Jeder Eintrag nennt „Data by coffeeDB“; ein Link öffnet die Seite von CoffeeDB oder der Rösterei in Safari erst, wenn Sie ihn antippen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Names of coffees and roasters picked without a barcode can come from CoffeeDB, a catalogue of specialty roasters. Our server asks it only when you pick a coffee that way or open one you saved, and sends only ids and the country you chose, nothing about you. A coffee you saved keeps its name. Each record says \"Data by coffeeDB\"; a link opens the page of CoffeeDB or of the roaster in Safari only when you tap it."
+          }
+        }
+      }
+    },
+    "sources.link.coffeedb" : {
+      "comment" : "Sources page: CoffeeDB's credit, once in the app, linked to coffeedb.pro and opened only on a tap (M7-T17, ADR 0053 point 6). Kept in CoffeeDB's own words in every language until the owner accepts a translation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powered by coffeeDB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powered by coffeeDB"
+          }
+        }
+      }
+    },
     "shelf.entry.change_coffee.confirm_title" : {
       "comment" : "Title of the alert before a bag with brews is put on another coffee (ADR 0064).",
       "extractionState" : "manual",
