@@ -4804,7 +4804,8 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 | alone (human) | M7-T89, T90 | the phone check; #37 and #242 |
 
 ### M7-T80 Contract: offered-only coffee lists; roaster pages up to 200
-- status: todo
+- status: in-progress
+- note: contract-keeper, 2026-12-06: API 0.24.0 on `task/m7-t80-contract-offered`. Offered-only wording on `GET /roasters/{roaster_id}/coffees`, `GET /catalogue_coffees/{id}` keeps `available: false` and says so, `GET /roasters` takes its own `RoasterLimitQuery` (1 to 200, default 50), `RoasterPage.items` `maxItems` 200; `LimitQuery` unchanged. Backend zod and Swift types regenerated. Additive, no vocabulary change. Waits for the `reviewer`. The server's `parseLimit` and the app's `APIClient.limitRange` still stop at 100 until M7-T82 and the ios-browse tasks.
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
