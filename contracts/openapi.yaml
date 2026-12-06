@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.21.0
+  version: 0.22.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -10,8 +10,8 @@ info:
     ISO date. There are two kinds of text. One is response-only: the product name and
     brand the server fetched from Open Food Facts, and the roaster's name, city
     and website, the roaster countries' names and the catalogue coffees' names the
-    server imported from CoffeeDB, each length-limited and marked
-    x-free-text-from with its source (ADR 0005, ADR 0053). The other is request-only: the feedback
+    server looked up at CoffeeDB, each length-limited and marked
+    x-free-text-from with its source (ADR 0005, ADR 0053, ADR 0067). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
     x-free-text: feedback; no route returns it to any user. The one place it comes back is the
     caller's own CSV export (GET /export, ADR 0043, ADR 0017): the `message` column of the
@@ -24,9 +24,11 @@ info:
     strings, not user text. The user is always the subject of the bearer
     token; no path, query or body field names a user. Every route needs the
     token except GET /health (ADR 0007) and POST /apple/notifications (ADR
-    0046). The pick-flow routes (M7-T20, ADR 0053 point 7) read the server's own
-    CoffeeDB import: roaster countries, roasters, a roaster's coffees and one
-    catalogue coffee. The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
+    0046). The pick-flow routes (M7-T20, M7-T72, ADR 0053 point 7, ADR 0067)
+    answer from a direct lookup at CoffeeDB, made by the server when the app
+    asks and cached for at most 24 hours; there is no copy of the catalogue:
+    roaster countries, roasters, a roaster's coffees and one catalogue coffee.
+    The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
     extensions and both exceptions, are in contracts/README.md.
 
@@ -116,7 +118,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: The server holds no catalogue coffee with catalogue_coffee_id.
+          description: >-
+            No catalogue coffee has catalogue_coffee_id: the id is unknown or
+            no longer known to the server, CoffeeDB has no such coffee, or
+            lookups are off or not set up (GET /roaster_countries then answers
+            not_available). Nothing is written.
         '409':
           description: >-
             The barcode already points to a bean (look it up instead), or
@@ -127,7 +133,9 @@ paths:
             for a catalogue coffee, read GET
             /catalogue_coffees/{catalogue_coffee_id} again and use its bean_id.
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
 
   /beans/{bean_id}:
     get:
@@ -353,17 +361,23 @@ paths:
   /roaster_countries:
     get:
       operationId: listRoasterCountries
-      summary: The countries that have roasters (pick flow, ADR 0053 points 3 and 7).
+      summary: The countries that have roasters at CoffeeDB (pick flow, ADR 0053 points 3 and 7, ADR 0067).
       description: >-
-        Free. The countries of the server's imported roasters, without counts,
-        in one answer (no paging); the app sorts them for its locale. status
-        not_available, with no items, when the server holds no imported
-        roasters (none imported yet, or the imported data was removed, ADR 0053
-        point 12); the app then hides the pick flow. Each record is shown with
-        the credit "Data by coffeeDB".
+        Free. The countries that have roasters at CoffeeDB, without counts, in
+        one answer (no paging); the app sorts them for its locale. CoffeeDB
+        offers no list of these countries, so the server builds it (ADR 0067,
+        addendum of 2026-12-06): CoffeeDB's list of all countries, then one
+        small probe per country for at least one roaster, cached for at most
+        24 hours and rebuilt only when a person opens the picker with a cold
+        cache. A country whose probe failed is left out until the list is
+        built again. status not_available, with no items, when lookups are off
+        or not set up (the server-side switch of ADR 0067 point 4 is not on,
+        or there is no key); the app then hides the pick flow. 503 when the
+        list has to be built and CoffeeDB cannot be asked. Each record is
+        shown with the credit "Data by coffeeDB".
       responses:
         '200':
-          description: The roaster countries.
+          description: The roaster countries, or not_available with no items.
           content:
             application/json:
               schema:
@@ -373,18 +387,25 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
 
   /roasters:
     get:
       operationId: listRoasters
-      summary: The roasters of one country, A to Z (pick flow, ADR 0053 point 7).
+      summary: The roasters of one country, A to Z as CoffeeDB sorts them (pick flow, ADR 0053 point 7, ADR 0067).
       description: >-
-        Free. The imported roasters of the country, sorted by the server from A
-        to Z by a locale-independent normalised name with a stable tie-break,
-        and paged with the cursor. The filter is the server's country_id from
-        GET /roaster_countries, never a country code (ADR 0053 points 2 and
-        3). A country_id with no roasters answers an empty page.
+        Free. The roasters of the country, looked up at CoffeeDB page by page
+        as the app asks (no copy of the list), and paged with the cursor.
+        CoffeeDB sorts them by name from A to Z, and the server keeps that
+        order across pages; the server does not sort them again, so the order
+        is CoffeeDB's, not a locale's. The filter is the server's country_id
+        from GET /roaster_countries, never a country code (ADR 0053 points 2
+        and 3). A country_id that names no country with roasters answers an
+        empty page, and so does every country_id while lookups are off or not
+        set up (GET /roaster_countries then answers not_available). 503 when
+        CoffeeDB cannot be asked.
       parameters:
         - name: country_id
           in: query
@@ -405,18 +426,28 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
 
   /roasters/{roaster_id}/coffees:
     get:
       operationId: listRoasterCoffees
-      summary: The coffees of one roaster (pick flow, ADR 0053 point 7).
+      summary: The coffees of one roaster, A to Z within each page (pick flow, ADR 0053 point 7, ADR 0067).
       description: >-
-        Free. The roaster's imported coffees, sorted by the server from A to Z
-        by a locale-independent normalised name with a stable tie-break, and
-        paged with the cursor. Coffees the roaster no longer offers are listed
-        with available false; archived coffees are left out. A roaster without
-        coffees answers an empty page.
+        Free. The roaster's coffees, looked up at CoffeeDB as the app asks (no
+        copy of the list), and paged with the cursor. CoffeeDB states no order
+        for them, so the server sorts what it read from A to Z by a
+        locale-independent normalised name with a stable tie-break. The
+        promise is A to Z within each page only: for a roaster with more
+        coffees than one lookup returns, a later page may start with a name
+        that sorts before the end of an earlier page. Coffees the roaster no
+        longer offers are listed with available false; archived coffees are
+        left out. A roaster without coffees answers an empty page. 404 when
+        the roaster_id is unknown or no longer known to the server (the app
+        then reads GET /roasters again), when CoffeeDB has no such roaster,
+        or when lookups are off or not set up. 503 when CoffeeDB cannot be
+        asked.
       parameters:
         - $ref: '#/components/parameters/RoasterIdPath'
         - $ref: '#/components/parameters/CursorQuery'
@@ -433,19 +464,29 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: The server holds no roaster with this id.
+          description: >-
+            No roaster has this id: unknown or no longer known to the server,
+            not at CoffeeDB, or lookups are off or not set up.
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
 
   /catalogue_coffees/{catalogue_coffee_id}:
     get:
       operationId: getCatalogueCoffee
-      summary: Read one catalogue coffee and the bean made from it, if any (ADR 0053 point 7).
+      summary: Read one catalogue coffee and the bean made from it, if any (ADR 0053 point 7, ADR 0067).
       description: >-
-        Free. The fields of one item of the roaster's coffee list, plus bean_id
-        when a bean already exists for this coffee. After a 409 of POST /beans
-        the app reads this again and uses bean_id. An archived coffee the
-        server still holds is answered here, with available false.
+        Free. The fields of one item of the roaster's coffee list, looked up at
+        CoffeeDB (or taken from the server's cache of at most 24 hours), plus
+        bean_id when a bean already exists for this coffee. After a 409 of
+        POST /beans the app reads this again and uses bean_id. A coffee
+        CoffeeDB has archived but still answers is answered here, with
+        available false. 404 when the id is unknown or no longer known to the
+        server (an id of a coffee nobody saved is known for at most 24 hours
+        after it was listed; the app then reads the roaster's list again), when
+        CoffeeDB has no such coffee, or when lookups are off or not set up. 503
+        when CoffeeDB cannot be asked.
       parameters:
         - $ref: '#/components/parameters/CatalogueCoffeeIdPath'
       responses:
@@ -460,9 +501,13 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: The server holds no catalogue coffee with this id.
+          description: >-
+            No catalogue coffee has this id: unknown or no longer known to the
+            server, not at CoffeeDB, or lookups are off or not set up.
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
 
   /catalogue_images/{image_id}:
     get:
@@ -473,10 +518,9 @@ paths:
         image once from Open Food Facts, strips all metadata (D12) and stores
         it in the photo bucket under catalogue/<image_id>.jpg. The image_id
         in OpenFoodFactsProduct names that copy. This route returns its
-        bytes, so the app never contacts Open Food Facts. The image_id of a
-        catalogue coffee (ADR 0053 point 7) names a copy made the same way from
-        CoffeeDB's image mirror, and is served here too, so the app never
-        loads an image from CoffeeDB either. Catalogue images are
+        bytes, so the app never contacts Open Food Facts. No image of
+        CoffeeDB is copied or served here (ADR 0067), and the app never loads
+        an image from CoffeeDB. Catalogue images are
         shared catalogue data, readable by every signed-in user and tied to
         no user, so account deletion does not remove them (D10).
       parameters:
@@ -1345,6 +1389,23 @@ components:
         in the catalogue. A rejected bean counts as not found everywhere.
     TooManyRequests:
       description: Throttled.
+    CatalogueTooManyRequests:
+      description: >-
+        The caller's own limit: throttled, or the caller's daily cap of
+        CoffeeDB lookups (ADR 0067, addendum of 2026-12-06) is used up. Only
+        lookups the server really sends to CoffeeDB count; answers from its
+        cache do not. No body. CoffeeDB's own limit, or the shared budget of
+        all callers, is 503 (CoffeeDbUnavailable), never 429.
+    CoffeeDbUnavailable:
+      description: >-
+        CoffeeDB could not be asked: it is down, it did not answer within the
+        server's deadline, the shared budget of lookups of all callers is used
+        up for the hour, or CoffeeDB answered 429 and the server pauses
+        lookups for as long as it asked (ADR 0067 point 6 and addendum of
+        2026-12-06). No body; nothing was written or cached; try again later.
+        Only the pick flow and a bean create from a catalogue coffee answer
+        this; every other route, the bean reads included, is unaffected.
+        Lookups that are off or not set up are not 503 (see each route).
     FeedbackTooManyRequests:
       description: >-
         The per-user daily feedback limit is reached (ADR 0043), or the route
@@ -1828,9 +1889,11 @@ components:
         copies name, brand and image id from its own cached lookup
         (ADR 0005), so this body holds only ids, a barcode and a boolean.
         catalogue_coffee_id creates the bean from a coffee of the pick flow
-        (ADR 0053 point 7): attributes are the values the user confirmed, no
-        CoffeeDB text is copied into the bean, and it cannot be combined with
-        a barcode (so not with open_food_facts_confirmed either).
+        (ADR 0053 point 7, ADR 0067 point 3): attributes are the values the
+        user confirmed, no CoffeeDB text is copied into the bean (the server
+        keeps only CoffeeDB's id and the coffee's name, apart from the bean,
+        and answers them as Bean.catalogue_coffee), and it cannot be combined
+        with a barcode (so not with open_food_facts_confirmed either).
       type: object
       additionalProperties: false
       required: [vocabulary_version, attributes]
@@ -1881,19 +1944,60 @@ components:
           $ref: '#/components/schemas/BeanAttributes'
         roaster:
           description: >-
-            The roaster of this bean, joined by the server at read time from
-            its own CoffeeDB import (ADR 0053 points 2 and 6). Absent means no
-            roaster is known (also after the imported data is purged). Catalogue
-            data, not the user's: it is not in the CSV export.
+            The roaster of this bean, joined by the server at read time from a
+            lookup at CoffeeDB or its cache of at most 24 hours (ADR 0053
+            points 2 and 6, ADR 0067). The roaster's name is not kept with the
+            bean. Absent means no roaster is known right now: the bean has no
+            catalogue coffee, lookups are off or not set up, or CoffeeDB could
+            not be asked or no longer has the roaster; the bean is still
+            answered, with catalogue_coffee if it has one. Catalogue data, not
+            the user's: it is not in the CSV export.
           $ref: '#/components/schemas/Roaster'
+        catalogue_coffee:
+          description: >-
+            The catalogue coffee this bean was created from (POST /beans with
+            catalogue_coffee_id; ADR 0067 point 3). Absent for every other
+            bean. Read-only: no request reaches it (the lint checks). Answered
+            whether or not CoffeeDB can be asked right now. Catalogue data, not
+            the user's: it is not in the CSV export.
+          $ref: '#/components/schemas/BeanCatalogueCoffee'
+
+    BeanCatalogueCoffee:
+      description: >-
+        The catalogue coffee of a bean (ADR 0067 point 3, M7-T72). The server
+        keeps, for a saved coffee only, CoffeeDB's id of the coffee and its
+        name, never in the bean itself. name is the one of a lookup within
+        the last 24 hours, else the kept name; it is untrusted CoffeeDB text,
+        shown as plain text only (never as markup) and never logged.
+        coffeedb_url is built by the server for the credit "Data by coffeeDB"
+        and is not stored. Response-only: no request body or parameter may
+        reach this schema or a property named catalogue_coffee
+        (RESPONSE_ONLY_FIELDS).
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, name, coffeedb_url]
+      properties:
+        catalogue_coffee_id:
+          description: The server's own id of the coffee, the one of the pick flow; never CoffeeDB's.
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The coffee's name as CoffeeDB has it (or had it when last looked up).
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: coffeedb
+        coffeedb_url:
+          $ref: '#/components/schemas/CoffeeDbUrl'
 
     Roaster:
       description: >-
-        A roaster from the server's CoffeeDB import (ADR 0053). Response-only:
+        A roaster as CoffeeDB has it, from a lookup at CoffeeDB or the
+        server's cache of at most 24 hours (ADR 0053, ADR 0067). Response-only:
         no request schema may reach name, city or website, which the lint
-        checks. Every id is our own server-generated ULID; no CoffeeDB id is
+        checks. Every id is our own server-generated id; no CoffeeDB id is
         part of the API. name, city and website are untrusted text, cleaned
-        and cut to maxLength code points by the server when imported, shown as
+        and cut to maxLength code points by the server when looked up, shown as
         plain text only (never as markup), and never logged. Show it with the
         per-record credit "Data by coffeeDB", linked to coffeedb_url. A field
         CoffeeDB does not have is left out; country_id and country_code come
@@ -1930,8 +2034,9 @@ components:
           x-free-text-from: coffeedb
         country_id:
           description: >-
-            The server-generated id of the roaster's country (ADR 0053 point 3).
-            This id, never a country code, is what a request names.
+            The server-generated id of the roaster's country (ADR 0053 point 3),
+            the same id as in GET /roaster_countries. This id, never a country
+            code, is what a request names.
           $ref: '#/components/schemas/Id'
         country_code:
           description: The roaster's country code, for the device's localised region name only.
@@ -1955,48 +2060,60 @@ components:
 
     CoffeeDbUrl:
       description: >-
-        The CoffeeDB page of a roaster or a coffee, built by the server (ADR
-        0053 point 3). It is the target of the credit "Data by coffeeDB"; the
-        app opens it in Safari only when the user taps it and never loads it
-        by itself.
+        The CoffeeDB page of a roaster or a coffee, built by the server for
+        each answer and not stored (ADR 0053 point 3, ADR 0067). It is the
+        target of the credit "Data by coffeeDB" that CoffeeDB's terms ask for
+        next to each record; the app opens it in Safari only when the user
+        taps it and never loads it by itself. Response-only: no request body
+        or parameter may reach it or a property named coffeedb_url
+        (RESPONSE_ONLY_FIELDS).
       type: string
       pattern: '^https://coffeedb\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$'
 
     RoasterLinkSource:
       description: >-
         How the roaster reached this bean (ADR 0053 points 2 and 6): operator,
-        the operator's confirmed link of the bean's brand to the roaster;
-        catalogue, the bean was created from a catalogue coffee of that
-        roaster.
+        the operator's confirmed link of the bean's brand to the roaster
+        (parked since ADR 0067, so not answered for now); catalogue, the bean
+        was created from a catalogue coffee of that roaster.
       type: string
       enum: [operator, catalogue]
       x-api-enum: roaster_link_source
 
-    # ---- Pick flow: roaster countries, roasters, catalogue coffees (M7-T20, ADR 0053 point 7) ----
+    # ---- Pick flow: roaster countries, roasters, catalogue coffees (M7-T20, M7-T72, ADR 0053 point 7, ADR 0067) ----
 
     PickListStatus:
-      description: ok, or not_available when the server holds no imported roasters.
+      description: >-
+        ok, or not_available when lookups at CoffeeDB are off or not set up
+        (the server-side switch of ADR 0067 point 4 is not on, or there is no
+        key). CoffeeDB being down, slow or over a limit is not not_available
+        but a 503.
       type: string
       enum: [ok, not_available]
       x-api-enum: pick_list_status
 
     RoasterCountry:
       description: >-
-        A country that has imported roasters. Not a vocabulary list: it is data
-        that changes with the import (ADR 0053 point 3).
+        A country that has roasters at CoffeeDB. Not a vocabulary list: it is
+        data the server builds from CoffeeDB and that changes with it (ADR
+        0053 point 3, ADR 0067).
       type: object
       additionalProperties: false
       required: [country_id, label, country_code]
       properties:
         country_id:
           description: >-
-            The server-generated id of the roaster country, kept for life. This
-            id, never a country code, is what a request names.
+            The server-generated id of the roaster country, derived from the
+            country by the server, so it is the same for life without a stored
+            list (ADR 0067, addendum of 2026-12-06). This id, never a country
+            code, is what a request names.
           $ref: '#/components/schemas/Id'
         label:
           description: >-
-            CoffeeDB's English name of the country. The app shows the system's
-            localised region name from country_code and falls back to this.
+            The country's English name: the server's own English name where the
+            country is in the vocabulary, else CoffeeDB's name. The app shows
+            the system's localised region name from country_code and falls
+            back to this.
           type: string
           minLength: 1
           maxLength: 100
@@ -2021,15 +2138,20 @@ components:
 
     RoasterSummary:
       description: >-
-        One roaster of the pick flow. name and city are untrusted CoffeeDB
-        text, cleaned and cut by the server, shown as plain text only and never
-        logged. Show it with the per-record credit "Data by coffeeDB", linked
-        to coffeedb_url.
+        One roaster of the pick flow, as CoffeeDB has it. name and city are
+        untrusted CoffeeDB text, cleaned and cut by the server, shown as plain
+        text only and never logged. Show it with the per-record credit "Data
+        by coffeeDB", linked to coffeedb_url.
       type: object
       additionalProperties: false
       required: [roaster_id, name, coffeedb_url]
       properties:
         roaster_id:
+          description: >-
+            The server's own id of the roaster, derived from CoffeeDB's record
+            by the server, so the same roaster always has the same id; never
+            CoffeeDB's. The server knows its way back to CoffeeDB for at most
+            24 hours after it last listed the roaster.
           $ref: '#/components/schemas/Id'
         name:
           description: The roaster's name as CoffeeDB has it.
@@ -2063,17 +2185,23 @@ components:
 
     CatalogueCoffee:
       description: >-
-        A coffee of the server's CoffeeDB import, as an item of a roaster's
-        list. name is untrusted CoffeeDB text, cleaned and cut by the server,
-        shown as plain text only and never logged. Show it with the roaster
-        named and the per-record credit "Data by coffeeDB", linked to
-        coffeedb_url.
+        A coffee as CoffeeDB has it, as an item of a roaster's list. name is
+        untrusted CoffeeDB text, cleaned and cut by the server, shown as plain
+        text only and never logged. Show it with the roaster named and the
+        per-record credit "Data by coffeeDB", linked to coffeedb_url, which is
+        why every answer carries it. No picture (ADR 0067, addendum of
+        2026-12-05).
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
       properties:
         catalogue_coffee_id:
-          description: The server's own id of the coffee, never CoffeeDB's.
+          description: >-
+            The server's own id of the coffee, derived from CoffeeDB's record
+            by the server, so the same coffee always has the same id; never
+            CoffeeDB's. The server knows its way back to CoffeeDB for at most
+            24 hours after it last listed the coffee, and for good once a bean
+            is made from it.
           $ref: '#/components/schemas/Id'
         name:
           description: The coffee's name as CoffeeDB has it.
@@ -2096,8 +2224,9 @@ components:
           $ref: '#/components/schemas/BeanAttributes'
         image_id:
           description: >-
-            The server's stored copy of the coffee's image, for GET
-            /catalogue_images/{image_id}. Left out when there is no copy.
+            Not set: no image of CoffeeDB is copied (ADR 0067), so the server
+            leaves this out. Kept so that clients built on 0.19.0 still
+            decode; a client shows no picture for a catalogue coffee.
           $ref: '#/components/schemas/Id'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'
@@ -2109,7 +2238,7 @@ components:
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
       properties:
         catalogue_coffee_id:
-          description: The server's own id of the coffee, never CoffeeDB's.
+          description: The server's own id of the coffee, never CoffeeDB's, as in CatalogueCoffee.
           $ref: '#/components/schemas/Id'
         name:
           description: The coffee's name as CoffeeDB has it.
@@ -2119,7 +2248,7 @@ components:
           readOnly: true
           x-free-text-from: coffeedb
         available:
-          description: False when the roaster no longer offers the coffee.
+          description: False when the roaster no longer offers the coffee, or CoffeeDB has archived it.
           type: boolean
         vocabulary_version:
           description: The vocabulary version the ids in prefill_attributes belong to.
@@ -2128,9 +2257,7 @@ components:
           description: What the confirm screen starts with, as in CatalogueCoffee.
           $ref: '#/components/schemas/BeanAttributes'
         image_id:
-          description: >-
-            The server's stored copy of the coffee's image, for GET
-            /catalogue_images/{image_id}. Left out when there is no copy.
+          description: Not set, as in CatalogueCoffee (ADR 0067).
           $ref: '#/components/schemas/Id'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'

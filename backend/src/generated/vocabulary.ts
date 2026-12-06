@@ -2605,6 +2605,20 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "roaster": {
         "ref": "Roaster"
+      },
+      "catalogue_coffee": {
+        "ref": "BeanCatalogueCoffee"
+      }
+    }
+  },
+  "BeanCatalogueCoffee": {
+    "properties": {
+      "catalogue_coffee_id": {
+        "ref": "Id"
+      },
+      "name": {},
+      "coffeedb_url": {
+        "ref": "CoffeeDbUrl"
       }
     }
   },

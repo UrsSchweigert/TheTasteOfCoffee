@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ADMIN_CATALOGUE_TEXT,
+  ADMIN_RESPONSE_ONLY_FIELDS,
   AUDIT_LISTS,
   AUDIT_VERSION,
   FEEDBACK_OPERATION,
@@ -508,3 +509,13 @@ test('catalogue text fails: marker elsewhere, wrong source, in a request, on ano
   assertProblem(checkAdminFreeText(broken((d) => { schemas(d).AdminBrand.properties.name = { type: 'boolean' }; })), 'property name is named like text');
 });
 
+test('the credit link is response-only in the admin contract too, in its roaster form (M7-T72)', () => {
+  assert.deepEqual(ADMIN_RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' });
+  assert.deepEqual(checkAdminCatalogueText(doc), []);
+  assertProblem(checkAdminCatalogueText(broken((d) => {
+    schemas(d).BrandRoasterLinkChange.properties.coffeedb_url = { $ref: '#/components/schemas/CoffeeDbRoasterUrl' };
+  })), 'the response-only field coffeedb_url is reachable from');
+  assertProblem(checkAdminCatalogueText(broken((d) => {
+    schemas(d).AdminRoaster.properties.coffeedb_url = { $ref: '#/components/schemas/Id' };
+  })), 'coffeedb_url must be exactly a $ref to #/components/schemas/CoffeeDbRoasterUrl');
+});

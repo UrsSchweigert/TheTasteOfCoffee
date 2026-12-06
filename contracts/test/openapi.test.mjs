@@ -18,6 +18,9 @@ import {
   checkFeedbackText,
   checkOpenApi,
   checkPickFlowRequests,
+  checkPickFlowResponses,
+  PICK_FLOW_RESPONSES,
+  PICK_FLOW_ROUTES,
   checkResponseOnlyFields,
   checkStructure,
   csvExportColumns,
@@ -1856,7 +1859,7 @@ test('Roaster: the schema accepts a full and a minimal roaster and rejects what 
 });
 
 test('country_code: no request body, parameter or query reaches it (requests carry only country_id)', () => {
-  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode' });
+  assert.equal(RESPONSE_ONLY_FIELDS.country_code, 'CountryCode');
   assert.deepEqual(findRequestFreeText(doc), []);
   const problems = findRequestFreeText(broken((d) => {
     const s = schemas(d);
@@ -1979,7 +1982,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.21.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.22.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2159,10 +2162,10 @@ test('0.17.0: looks_like_coffee is optional', () => {
 // ---- 0.19.0: the pick flow and a bean from a catalogue coffee (M7-T20, ADR 0053 point 7) ----
 
 const PICK_READS = {
-  '/roaster_countries': { schema: 'RoasterCountryList', codes: ['200', '400', '401', '429'], query: [] },
-  '/roasters': { schema: 'RoasterPage', codes: ['200', '400', '401', '429'], query: ['country_id', 'cursor', 'limit'] },
-  '/roasters/{roaster_id}/coffees': { schema: 'CatalogueCoffeePage', codes: ['200', '400', '401', '404', '429'], query: ['cursor', 'limit'] },
-  '/catalogue_coffees/{catalogue_coffee_id}': { schema: 'CatalogueCoffeeDetail', codes: ['200', '400', '401', '404', '429'], query: [] },
+  '/roaster_countries': { schema: 'RoasterCountryList', codes: ['200', '400', '401', '429', '503'], query: [] },
+  '/roasters': { schema: 'RoasterPage', codes: ['200', '400', '401', '429', '503'], query: ['country_id', 'cursor', 'limit'] },
+  '/roasters/{roaster_id}/coffees': { schema: 'CatalogueCoffeePage', codes: ['200', '400', '401', '404', '429', '503'], query: ['cursor', 'limit'] },
+  '/catalogue_coffees/{catalogue_coffee_id}': { schema: 'CatalogueCoffeeDetail', codes: ['200', '400', '401', '404', '429', '503'], query: [] },
 };
 const COFFEE_FIELDS = ['catalogue_coffee_id', 'name', 'available', 'vocabulary_version', 'prefill_attributes', 'image_id', 'coffeedb_url'];
 const paramsOf = (op) => (op.parameters ?? []).map((p) => (p.$ref ? doc.components.parameters[p.$ref.split('/').pop()] : p));
@@ -2210,7 +2213,7 @@ test('POST /beans: an optional catalogue_coffee_id that excludes a barcode; the 
   assert.notDeepEqual(validate('BeanCreate', { ...coffee, open_food_facts_confirmed: true }), []);
   assert.notDeepEqual(validate('BeanCreate', { ...base, catalogue_coffee_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }), []);
   const op = doc.paths['/beans'].post;
-  assert.deepEqual(Object.keys(op.responses).sort(), ['201', '400', '401', '404', '409', '429']);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['201', '400', '401', '404', '409', '429', '503']);
   assert.equal(op.responses['409'].content, undefined);
 });
 
@@ -2247,10 +2250,6 @@ test('the descriptions say which scale a score, a community number and an export
 
 // ---- 0.21.0: community bounds in beans (M2-T135, ADR 0057) ----
 
-test('0.21.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.21.0');
-});
-
 test('ScoreMean and ScoreSpread are bounded by the latest rating scale; Score keeps the union', () => {
   const s = schemas(doc);
   const { scale } = loadVocabulary(context.latestPublished).criteria;
@@ -2264,4 +2263,208 @@ test('ScoreMean and ScoreSpread are bounded by the latest rating scale; Score ke
   for (const mean of [0.9, 5.1, 7.5]) assert.notDeepEqual(validate('ScoreMean', mean), [], `mean ${mean}`);
   for (const spread of [0, 2]) assert.deepEqual(validate('ScoreSpread', spread), [], `spread ${spread}`);
   for (const spread of [-0.1, 2.1]) assert.notDeepEqual(validate('ScoreSpread', spread), [], `spread ${spread}`);
+});
+
+// ---- 0.22.0: the pick flow follows direct lookup (M7-T72, ADR 0067 and its addendum of 2026-12-06) ----
+
+test('0.22.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.22.0');
+});
+
+const PICK_OPERATIONS = PICK_FLOW_ROUTES.map(({ method, route }) => [`${method.toUpperCase()} ${route}`, doc.paths[route][method]]);
+
+test('direct lookup: the four reads and POST /beans answer 503 when CoffeeDB could not be asked; 429 stays the caller\'s own limit', () => {
+  assert.deepEqual(PICK_FLOW_RESPONSES, { '429': 'CatalogueTooManyRequests', '503': 'CoffeeDbUnavailable' });
+  assert.equal(PICK_OPERATIONS.length, 5);
+  for (const [label, op] of PICK_OPERATIONS) {
+    assert.deepEqual(op.responses['503'], { $ref: '#/components/responses/CoffeeDbUnavailable' }, label);
+    assert.deepEqual(op.responses['429'], { $ref: '#/components/responses/CatalogueTooManyRequests' }, label);
+  }
+  const { CoffeeDbUnavailable: unavailable, CatalogueTooManyRequests: own } = doc.components.responses;
+  for (const words of ['could not be asked', 'down', 'deadline', 'shared budget', 'answered 429', 'pauses']) {
+    assert.ok(unavailable.description.includes(words), `503 says ${words}`);
+  }
+  assert.match(unavailable.description, /bean reads included, is unaffected/);
+  assert.match(unavailable.description, /off or not set up are not 503/);
+  assert.match(own.description, /^The caller's own limit/);
+  assert.match(own.description, /is 503 \(CoffeeDbUnavailable\), never 429/);
+  for (const r of [unavailable, own]) assert.deepEqual([r.content, r.headers], [undefined, undefined]);
+  // No other operation answers them: the bean reads never fail because of CoffeeDB.
+  for (const [route, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (PICK_FLOW_ROUTES.some((p) => p.route === route && p.method === method)) continue;
+      for (const r of Object.values(op.responses ?? {})) {
+        assert.ok(!['#/components/responses/CoffeeDbUnavailable', '#/components/responses/CatalogueTooManyRequests'].includes(r.$ref), `${method} ${route}`);
+      }
+    }
+  }
+  assert.deepEqual(checkPickFlowResponses(doc), []);
+});
+
+test('direct lookup lint: a missing or plain 503, a borrowed response and a body fail', () => {
+  const at = (route, method, code, value) => broken((d) => {
+    if (value === undefined) delete d.paths[route][method].responses[code];
+    else d.paths[route][method].responses[code] = value;
+  });
+  assertProblem(checkPickFlowResponses(at('/roasters', 'get', '503')), 'GET /roasters: 503 must be exactly a $ref to #/components/responses/CoffeeDbUnavailable');
+  assertProblem(checkPickFlowResponses(at('/beans', 'post', '503', { description: 'Down.' })), 'POST /beans: 503 must be exactly a $ref');
+  assertProblem(checkPickFlowResponses(at('/catalogue_coffees/{catalogue_coffee_id}', 'get', '429', { $ref: '#/components/responses/TooManyRequests' })),
+    'GET /catalogue_coffees/{catalogue_coffee_id}: 429 must be exactly a $ref to #/components/responses/CatalogueTooManyRequests');
+  assertProblem(checkPickFlowResponses(at('/beans/{bean_id}', 'get', '503', { $ref: '#/components/responses/CoffeeDbUnavailable' })),
+    'GET /beans/{bean_id}: 503 uses #/components/responses/CoffeeDbUnavailable, which only the pick-flow routes answer');
+  assertProblem(checkPickFlowResponses(broken((d) => {
+    d.components.responses.CoffeeDbUnavailable.content = { 'application/json': { schema: { $ref: '#/components/schemas/HealthStatus' } } };
+  })), 'components.responses.CoffeeDbUnavailable has no body and no headers');
+  assertProblem(checkPickFlowResponses(broken((d) => { delete d.components.responses.CatalogueTooManyRequests; })), 'components.responses.CatalogueTooManyRequests is missing');
+  assertProblem(checkOpenApi(at('/roasters', 'get', '503'), context), 'GET /roasters: 503 must be exactly');
+});
+
+test('direct lookup wording: no import; not_available means off or not set up; who sorts; no picture', () => {
+  const text = readFileSync(join(CONTRACTS, 'openapi.yaml'), 'utf8');
+  assert.doesNotMatch(text, /import/i, 'descriptions stop speaking of an import');
+  assert.doesNotMatch(text, /purge/i);
+  const s = schemas(doc);
+  assert.match(s.PickListStatus.description, /not_available when lookups at CoffeeDB are off or not set up/);
+  assert.match(s.PickListStatus.description, /not not_available\s+but a 503/);
+  const op = (route) => doc.paths[route].get;
+  assert.match(op('/roaster_countries').description, /CoffeeDB offers no list of these countries, so the server builds it/);
+  assert.match(op('/roaster_countries').description, /one\s+small probe per country/);
+  assert.match(op('/roaster_countries').description, /at most\s+24 hours/);
+  // Roasters: sorted by the source, the server keeps its order.
+  assert.match(op('/roasters').summary, /A to Z as CoffeeDB sorts them/);
+  assert.match(op('/roasters').description, /CoffeeDB sorts them by name from A to Z/);
+  assert.match(op('/roasters').description, /every country_id while lookups are off or not\s+set up/);
+  // Coffees of a roaster: sorted by the server, A to Z per page only.
+  assert.match(op('/roasters/{roaster_id}/coffees').summary, /A to Z within each page/);
+  assert.match(op('/roasters/{roaster_id}/coffees').description, /CoffeeDB states no order/);
+  assert.match(op('/roasters/{roaster_id}/coffees').description, /A to Z within each page only/);
+  assert.match(op('/roasters/{roaster_id}/coffees').description, /archived coffees are\s+left out/);
+  assert.match(op('/catalogue_coffees/{catalogue_coffee_id}').description, /archived but still answers is answered here, with\s+available false/);
+  // Off or not set up: an empty roaster page, 404 for the coffee reads and the create.
+  for (const route of ['/roasters/{roaster_id}/coffees', '/catalogue_coffees/{catalogue_coffee_id}']) {
+    assert.match(op(route).responses['404'].description, /lookups are off or not set up/, route);
+  }
+  assert.match(doc.paths['/beans'].post.responses['404'].description, /lookups are off or not set up/);
+  // Ids: derived by the server, the same for life; the country id never a code.
+  assert.match(s.RoasterCountry.properties.country_id.description, /derived from the\s+country by the server, so it is the same for life/);
+  assert.match(s.RoasterSummary.properties.roaster_id.description, /same roaster always has the same id/);
+  assert.match(s.CatalogueCoffee.properties.catalogue_coffee_id.description, /at most\s+24 hours after it last listed the coffee, and for good once a bean\s+is made from it/);
+  // No picture: image_id stays (older clients decode) but is never set.
+  for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) assert.match(s[name].properties.image_id.description, /^Not set/, name);
+  assert.match(doc.paths['/catalogue_images/{image_id}'].get.description, /No image of\s+CoffeeDB is copied or served here/);
+  // Bean.roaster: from a lookup or the cache only, the roaster's name is not kept.
+  assert.match(s.Bean.properties.roaster.description, /lookup at CoffeeDB or its cache of at most 24 hours/);
+  assert.match(s.Bean.properties.roaster.description, /The roaster's name is not kept with the\s+bean/);
+  assert.match(s.RoasterLinkSource.description, /parked since ADR 0067/);
+  assert.deepEqual(s.RoasterLinkSource.enum, ['operator', 'catalogue'], 'no id is removed');
+});
+
+test('Bean gains an optional read-only catalogue_coffee: our id, the kept name as coffeedb text, the credit link', () => {
+  const s = schemas(doc);
+  assert.deepEqual(s.Bean.properties.catalogue_coffee, {
+    description: s.Bean.properties.catalogue_coffee.description,
+    $ref: '#/components/schemas/BeanCatalogueCoffee',
+  });
+  assert.ok(!s.Bean.required.includes('catalogue_coffee'), 'absent for a bean without a catalogue coffee');
+  const kept = s.BeanCatalogueCoffee;
+  assert.equal(kept.additionalProperties, false);
+  assert.deepEqual(Object.keys(kept.properties), ['catalogue_coffee_id', 'name', 'coffeedb_url']);
+  assert.deepEqual(kept.required, ['catalogue_coffee_id', 'name', 'coffeedb_url']);
+  assert.equal(kept.properties.catalogue_coffee_id.$ref, '#/components/schemas/Id');
+  assert.equal(kept.properties.coffeedb_url.$ref, '#/components/schemas/CoffeeDbUrl');
+  const { description: _a, ...name } = kept.properties.name;
+  const { description: _b, ...listName } = s.CatalogueCoffee.properties.name;
+  assert.deepEqual(name, listName, 'the name has the length and marking of CatalogueCoffee.name');
+  assert.equal(name['x-free-text-from'], 'coffeedb');
+  assert.equal(name.readOnly, true);
+  const validate = compileComponentSchemas(doc);
+  const coffee = { catalogue_coffee_id: ID, name: 'Example <i>coffee</i>', coffeedb_url: 'https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000' };
+  assert.deepEqual(validate('BeanCatalogueCoffee', coffee), []);
+  const bean = { bean_id: ID, vocabulary_version: 6, verified: false, open_food_facts_match: false, picked_attributes: { process: 'washed' }, operator_attributes: {} };
+  assert.deepEqual(validate('Bean', bean), []);
+  assert.deepEqual(validate('Bean', { ...bean, catalogue_coffee: coffee }), []);
+  for (const bad of [
+    { ...coffee, name: '' },
+    { ...coffee, name: 'x'.repeat(151) },
+    { ...coffee, catalogue_coffee_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' },
+    { ...coffee, coffeedb_url: 'https://example.com/coffees/x' },
+    { ...coffee, image_id: ID },
+    { catalogue_coffee_id: ID, name: 'Example' },
+  ]) assert.notDeepEqual(validate('BeanCatalogueCoffee', bad), [], JSON.stringify(bad));
+  // Nothing the client sends can carry it.
+  for (const name of ['BeanCreate', 'BeanAttributes', 'ShelfEntryInput']) {
+    assert.equal(s[name].properties.catalogue_coffee, undefined, name);
+    assert.equal(s[name].properties.coffeedb_url, undefined, name);
+  }
+});
+
+test('catalogue_coffee and coffeedb_url are response-only: no request body or parameter reaches them', () => {
+  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode', catalogue_coffee: 'BeanCatalogueCoffee', coffeedb_url: 'CoffeeDbUrl' });
+  assert.deepEqual(findRequestFreeText(doc), []);
+  assert.deepEqual(checkResponseOnlyFields(doc), []);
+  const problems = findRequestFreeText(broken((d) => {
+    const s = schemas(d);
+    // The kept coffee put into a request body by name, and by $ref under another name.
+    s.BeanCreate.properties.catalogue_coffee = { $ref: '#/components/schemas/BeanCatalogueCoffee' };
+    s.ShelfEntryInput.properties.coffee = { $ref: '#/components/schemas/BeanCatalogueCoffee' };
+    // The credit link inline by name and by $ref, and as a parameter.
+    s.ProfileInput.properties.coffeedb_url = { type: 'string', pattern: '^https://coffeedb\\.pro/x$' };
+    s.BrewParameters.properties.link = { $ref: '#/components/schemas/CoffeeDbUrl' };
+    d.paths['/rankings'].get.parameters.push({ name: 'catalogueCoffee', in: 'query', schema: { $ref: '#/components/schemas/Id' } });
+  }));
+  for (const fragment of [
+    '#/components/schemas/BeanCreate/properties/catalogue_coffee: the response-only field catalogue_coffee is reachable from the POST /beans request body',
+    'the response-only schema BeanCatalogueCoffee is reachable from the POST /beans request body',
+    'the response-only schema BeanCatalogueCoffee is reachable from the POST /shelf request body',
+    'free text from coffeedb is reachable from the POST /shelf request body',
+    '#/components/schemas/ProfileInput/properties/coffeedb_url: the response-only field coffeedb_url is reachable from the PUT /profile request body',
+    'the response-only schema CoffeeDbUrl is reachable from the POST /brews request body',
+    'the response-only parameter catalogueCoffee is reachable from GET /rankings parameters',
+  ]) assertProblem(problems, fragment);
+  // The whole lint carries it.
+  assertProblem(checkOpenApi(broken((d) => {
+    schemas(d).BeanCreate.properties.catalogue_coffee = { $ref: '#/components/schemas/BeanCatalogueCoffee' };
+  }), context), 'the response-only field catalogue_coffee is reachable from the POST /beans request body');
+  // The request's catalogue_coffee_id is another name: an Id, allowed.
+  assert.equal(schemas(doc).BeanCreate.properties.catalogue_coffee_id.$ref, '#/components/schemas/Id');
+  // A property of either name must be exactly the response-only schema.
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).Bean.properties.catalogue_coffee = { $ref: '#/components/schemas/CatalogueCoffee' };
+  })), 'catalogue_coffee must be exactly a $ref to #/components/schemas/BeanCatalogueCoffee');
+  assertProblem(checkResponseOnlyFields(broken((d) => {
+    schemas(d).RoasterSummary.properties.coffeedb_url = { type: 'string', pattern: '^https://coffeedb\\.pro/x$' };
+  })), 'coffeedb_url must be exactly a $ref to #/components/schemas/CoffeeDbUrl');
+  assertProblem(checkResponseOnlyFields(broken((d) => { delete schemas(d).BeanCatalogueCoffee; delete schemas(d).Bean.properties.catalogue_coffee; })),
+    'the response-only schema BeanCatalogueCoffee of catalogue_coffee is missing');
+});
+
+test('every CoffeeDB record of an answer carries its credit link (coffeedb_url, required)', () => {
+  const s = schemas(doc);
+  for (const name of ['Roaster', 'RoasterSummary', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'BeanCatalogueCoffee']) {
+    assert.equal(s[name].properties.coffeedb_url.$ref, '#/components/schemas/CoffeeDbUrl', name);
+    assert.ok(s[name].required.includes('coffeedb_url'), name);
+  }
+  assert.match(s.CoffeeDbUrl.description, /built by the server\s+for each answer and not stored/);
+  assert.match(s.CatalogueCoffee.description, /which is\s+why every answer carries it/);
+});
+
+test('the CSV export is unchanged by the catalogue coffee: no column, no exported schema reaches it', () => {
+  assert.deepEqual(csvMedia(doc)['x-csv-columns'], EXPORT_COLUMNS);
+  for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /catalogue|coffeedb/);
+  assert.deepEqual(checkCsvExport(doc), []);
+  const reached = new Set();
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node === null || typeof node !== 'object') return;
+    for (const [key, child] of Object.entries(node)) {
+      if (key === '$ref' && typeof child === 'string' && !reached.has(child)) {
+        reached.add(child);
+        visit(doc.components.schemas[child.replace('#/components/schemas/', '')]);
+      } else visit(child);
+    }
+  };
+  for (const { schema } of Object.values(CSV_EXPORT.itemTypes)) if (schema) visit(schemas(doc)[schema]);
+  for (const name of ['Bean', 'BeanCatalogueCoffee', 'CatalogueCoffee', 'CoffeeDbUrl']) {
+    assert.ok(!reached.has(`#/components/schemas/${name}`), `the export reaches ${name}`);
+  }
 });

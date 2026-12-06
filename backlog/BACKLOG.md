@@ -4050,7 +4050,8 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - No code and no contract change.
 
 ### M7-T72 Contract: the pick flow follows direct lookup
-- status: todo
+- status: in-progress
+- note (2026-12-06, contract-keeper, branch `task/m7-t72-contract-direct-lookup`): built. API 0.22.0: optional `Bean.catalogue_coffee` (`BeanCatalogueCoffee`: `catalogue_coffee_id`, `name` as `coffeedb` text with the bounds of `CatalogueCoffee.name`, `coffeedb_url`; all required); `RESPONSE_ONLY_FIELDS` gains `catalogue_coffee` and `coffeedb_url` (the admin contract passes its own table with `CoffeeDbRoasterUrl`); 503 `CoffeeDbUnavailable` and 429 `CatalogueTooManyRequests` on the four reads and `POST /beans`, pinned by the new lint `checkPickFlowResponses` (refused on every other operation, so bean reads never 503); descriptions without an import; `not_available` = off or not set up (empty roaster page, 404 for the coffee reads and the create); roasters in CoffeeDB's A-to-Z order, coffees sorted by the server A to Z per page; countries built by the server; ids derived by the server, way back 24 h (for good for a saved coffee); archived coffees; `Bean.roaster` from a lookup or the cache only; `image_id` never set. CSV export unchanged (test). No vocabulary change. Backend zod and `API.swift` regenerated; `scripts/ios-scripts.test.mjs` lists the new struct. Contract, backend, infra and script tests and `check-no-free-text.sh` pass. Not breaking. Waits for review and CI.
 - owner: contract-keeper
 - depends: M7-T71
 - implements: ADR 0067 points 3 to 6; ADR 0053 point 3; CLAUDE.md invariants 1 and 2
