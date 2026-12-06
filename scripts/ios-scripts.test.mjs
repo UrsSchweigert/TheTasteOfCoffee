@@ -2078,6 +2078,15 @@ test('the app bundles the city table from contracts/reference and its loader rea
   }
 });
 
+// M2-T171: the bag screen's title swipe goes through ShelfPageSwipe like the shelf scene's (M2-T170).
+test('the bag screen title swipe is the sideways pan of ShelfPageSwipe, not a simultaneous drag of its own', () => {
+  const paging = lexSwift(readFileSync(new URL('../ios/Cupmark/Shelf/BagPaging.swift', import.meta.url), 'utf8')).masked;
+  assert.match(paging, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the title area attaches the swipe through ShelfPageSwipe');
+  assert.match(paging, /onBegan: \{ start in clock\.begin\(at: start\) \}/, 'a drag the pan began is the swipe\'s from its start');
+  assert.doesNotMatch(paging, /\.gesture\(|\.simultaneousGesture\(|highPriorityGesture/, 'no gesture attached past ShelfPageSwipe');
+  assert.match(paging, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/, 'iOS 17 keeps the drag');
+});
+
 test('the starting points read no network and take no typed text', () => {
   for (const name of ['ReferenceRecipes', 'StartingPointModel', 'StartingPointViews']) {
     const source = readFileSync(new URL(`../ios/Cupmark/Brew/${name}.swift`, import.meta.url), 'utf8');

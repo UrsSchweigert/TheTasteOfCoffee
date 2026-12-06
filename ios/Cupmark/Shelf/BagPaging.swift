@@ -234,8 +234,16 @@ struct BagSwipeArea<Content: View>: View {
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            // Simultaneous, so the list still scrolls when the finger starts here.
-            .simultaneousGesture(swipe)
+            // Only a sideways drag is the swipe's; a vertical one, also a quick flick, scrolls the list (M2-T171, as the
+            // shelf scene's since M2-T170): from iOS 18 a UIKit pan that begins only by the horizontal-dominance rule,
+            // on iOS 17 the simultaneous SwiftUI drag.
+            .modifier(ShelfPageSwipe(
+                drag: pageSwipe,
+                onBegan: { start in clock.begin(at: start) },
+                onChanged: { translation, start in dragChanged(translation, start: start) },
+                onEnded: { translation, start, speed in dragEnded(translation, start: start, speed: speed) },
+                onCancelled: { dragCancelled() }
+            ))
             // A cancelled drag has no `onEnded`: the screen springs back.
             .onChange(of: isTouching) { _, touching in
                 if !touching, clock.isHorizontal == true {
@@ -251,46 +259,62 @@ struct BagSwipeArea<Content: View>: View {
             .flatMap { step in paging.neighbours.bag(for: step) }
     }
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
+    /// The swipe of iOS 17, in global coordinates (a scroll moves the view with the finger).
+    private var pageSwipe: AnyGesture<Void> {
+        let drag = DragGesture(minimumDistance: HomeShelfSwipe.minimumDragDistance, coordinateSpace: .global)
             .updating($isTouching) { _, touching, _ in
                 touching = true
             }
             .onChanged { value in
-                clock.lastDragAt = Date()
-                if clock.start != value.startLocation {
-                    clock.start = value.startLocation
-                    clock.isHorizontal = nil
-                }
-                let isHorizontal = clock.isHorizontal ?? HomeShelfSwipe.isHorizontal(value.translation)
-                clock.isHorizontal = isHorizontal
-                if isHorizontal {
-                    follow(value.translation.width)
-                }
+                dragChanged(value.translation, start: value.startLocation)
             }
             .onEnded { value in
-                // A finger that rested before lifting is no flick.
-                let rested = Date().timeIntervalSince(clock.lastDragAt) > HomeShelfSwipe.flickRest
-                clock.lastDragAt = Date()
-                let decided = clock.start == value.startLocation ? clock.isHorizontal : nil
-                clock.isHorizontal = nil
-                guard decided ?? HomeShelfSwipe.isHorizontal(value.translation) else {
-                    return
-                }
-                let speed = rested ? 0 : value.velocity.width
-                let across = value.translation.width
-                let step = HomeShelfSwipe.step(
-                    across: across,
-                    speed: speed,
-                    pageWidth: motion.width,
-                    rightToLeft: layoutDirection == .rightToLeft
-                )
-                // One turn of the main actor later, as the shelf does it (M2-T158): in the gesture's own update the
-                // animation can be lost.
-                Task { @MainActor in
-                    end(across: across, speed: speed, step: step)
-                }
+                dragEnded(value.translation, start: value.startLocation, speed: value.velocity.width)
             }
+        return AnyGesture(drag.map { _ in () })
+    }
+
+    /// The finger moved by `translation` from `start` (window coordinates).
+    private func dragChanged(_ translation: CGSize, start: CGPoint) {
+        if clock.moved(translation, start: start) {
+            follow(translation.width)
+        }
+    }
+
+    /// The finger lifted at `translation` from `start`, moving sideways at `fingerSpeed` points a second.
+    private func dragEnded(_ translation: CGSize, start: CGPoint, speed fingerSpeed: CGFloat) {
+        // A finger that rested before lifting is no flick.
+        let rested = Date().timeIntervalSince(clock.lastDragAt) > HomeShelfSwipe.flickRest
+        clock.lastDragAt = Date()
+        let decided = clock.start == start ? clock.isHorizontal : nil
+        clock.isHorizontal = nil
+        guard decided ?? HomeShelfSwipe.isHorizontal(translation) else {
+            return
+        }
+        let speed = rested ? 0 : fingerSpeed
+        let across = translation.width
+        let step = HomeShelfSwipe.step(
+            across: across,
+            speed: speed,
+            pageWidth: motion.width,
+            rightToLeft: layoutDirection == .rightToLeft
+        )
+        // One turn of the main actor later, as the shelf does it (M2-T158): in the gesture's own update the
+        // animation can be lost.
+        Task { @MainActor in
+            end(across: across, speed: speed, step: step)
+        }
+    }
+
+    /// The system took the touch: the screen springs back (the iOS 17 drag does this through `isTouching`).
+    private func dragCancelled() {
+        if clock.isHorizontal == true {
+            clock.isHorizontal = nil
+            clock.lastDragAt = Date()
+            springBack()
+        } else {
+            clock.isHorizontal = nil
+        }
     }
 
     private func follow(_ across: CGFloat) {

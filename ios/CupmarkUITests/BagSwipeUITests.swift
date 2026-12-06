@@ -22,10 +22,10 @@ final class BagSwipeUITests: XCTestCase {
     }
 
     @MainActor
-    private func drag(_ element: XCUIElement, x: CGFloat, y: CGFloat = 0) {
+    private func drag(_ element: XCUIElement, x: CGFloat, y: CGFloat = 0, velocity: XCUIGestureVelocity = .default) {
         let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = start.withOffset(CGVector(dx: x, dy: y))
-        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
+        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
     }
 
     /// The name at the top, once it reads (or no longer reads) `label`.
@@ -129,5 +129,29 @@ final class BagSwipeUITests: XCTestCase {
         let again = app.switches["shelf-entry-roast-known"]
         XCTAssertTrue(UITestKit.scrollToMiddle(again, in: app), "the roast date switch is not in reach again")
         XCTAssertEqual(again.value as? String, after, "the change was kept")
+    }
+
+    /// M2-T171: from iOS 18 a SwiftUI drag in a scroll view kept a quick vertical flick that began on the title from
+    /// scrolling the screen. The title's swipe is a sideways pan now, so a flick, quick or slow, scrolls, and a sideways
+    /// swipe still turns to the neighbouring bag.
+    @MainActor
+    func testAQuickOrSlowVerticalFlickFromTheTitleScrollsAndASidewaysSwipeStillTurns() throws {
+        let app = openFirstBag()
+        let name = UITestKit.element("shelf-entry-bean", in: app)
+        let first = name.label
+        let flicks: [(String, XCUIGestureVelocity)] = [("quick", .fast), ("slow", .slow), ("default", .default), ("quick again", .fast)]
+        for (kind, velocity) in flicks {
+            UITestKit.scrollToTop(app, until: name, swipes: 12)
+            XCTAssertTrue(name.isHittable, "the title is not in reach before the \(kind) flick")
+            let top = name.frame.minY
+            drag(name, x: 12, y: -220, velocity: velocity)
+            XCTAssertTrue(!name.exists || name.frame.minY < top - 40, "a \(kind) vertical flick from the title did not scroll the screen")
+            XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).exists, "a \(kind) vertical flick left the bag screen")
+            UITestKit.scrollToTop(app, until: name, swipes: 12)
+            XCTAssertEqual(name.label, first, "a \(kind) vertical flick turned the bag")
+        }
+        UITestKit.scrollToTop(app, until: name, swipes: 12)
+        drag(name, x: -160)
+        XCTAssertTrue(waitForName(first, is: false, in: app), "a sideways swipe did not turn the bag after the flicks")
     }
 }
