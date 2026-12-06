@@ -108,8 +108,6 @@ enum L10n {
     static var bagPhotoInfoSubject: LocalizedStringKey { "bag_photo.info_subject" }
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
-    static var bagPhotoSaveFirst: LocalizedStringKey { "bag_photo.save_first" }
-    static var bagPhotoSavedAtOnce: LocalizedStringKey { "bag_photo.saved_at_once" }
     // The bean rating control (M2-T139): an unset row.
     static func beanRatingNotRated(bundle: Bundle = .main) -> String { String(localized: "bean_rating.not_rated", bundle: bundle) }
     // How to photograph a package, and the note after a photo no shelf label can be made from (M2-T166).
@@ -208,6 +206,7 @@ enum L10n {
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
     static var shelfEntryNotFound: LocalizedStringKey { "shelf.entry.not_found" }
     static var shelfEntrySaveFailed: LocalizedStringKey { "shelf.entry.save_failed" }
+    static var shelfEntryNeedsPurchaseDate: LocalizedStringKey { "shelf.entry.needs_purchase_date" }
     static var shelfEntryOfflineNote: LocalizedStringKey { "shelf.entry.offline_note" }
     // The bag's own bean characteristics (M2-T104, ADR 0052).
     static var shelfEntryAttributesHeader: LocalizedStringKey { "shelf.entry.attributes.header" }
@@ -704,7 +703,6 @@ enum L10n {
     // The swipe to the neighbouring bag on the bag screen (M2-T144).
     static var bagPrevious: LocalizedStringKey { "bag.previous" }
     static var bagNext: LocalizedStringKey { "bag.next" }
-    static var bagSwipeUnsaved: LocalizedStringKey { "bag.swipe_unsaved" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }

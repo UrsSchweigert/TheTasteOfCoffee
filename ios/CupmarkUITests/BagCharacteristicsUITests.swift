@@ -117,7 +117,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         let beanLevel = row.value as? String ?? ""
         XCTAssertFalse(beanLevel.isEmpty || beanLevel == "Not set", "the bean's level is in use: \(beanLevel)")
         XCTAssertFalse(element("shelf-entry-attribute-own-roast-level", in: app).exists, "no own value yet")
-        XCTAssertFalse(app.buttons["shelf-entry-save"].isEnabled, "nothing to save yet")
+        XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "a stored bag has no Save (M2-T168)")
 
         // The darkest swatch (the last of the five; touch lands by position on the one adjustable element).
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
@@ -129,7 +129,6 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 5), "the row is marked as the bag's own value")
         XCTAssertTrue(mark.label.contains("Your value for this bag"), "the mark says so in words: \(mark.label)")
         XCTAssertTrue(mark.label.contains(beanLevel), "the mark names the bean's level: \(mark.label)")
-        XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled, "the change can be saved with brews")
 
         // The reference card in the averages section no longer draws the roast swatches (M2-T110): one place sets
         // and shows the level, the swatches above.
@@ -143,6 +142,5 @@ final class BagCharacteristicsUITests: XCTestCase {
         useBean.tap()
         XCTAssertTrue(waitForValue(row, beanLevel), "the swatches show the bean's level again")
         XCTAssertFalse(element("shelf-entry-attribute-own-roast-level", in: app).exists, "no own value any more")
-        XCTAssertFalse(app.buttons["shelf-entry-save"].isEnabled, "back where it was: nothing to save")
     }
 }

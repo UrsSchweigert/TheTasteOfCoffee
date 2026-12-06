@@ -104,8 +104,7 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         model.setAttribute(darkest.rawValue, for: .roastLevel)
         XCTAssertTrue(model.isOwnAttribute(.roastLevel))
         XCTAssertEqual(model.attributeID(for: .roastLevel), darkest.rawValue)
-        XCTAssertTrue(model.canSave)
-        XCTAssertNotNil(model.save())
+        XCTAssertFalse(model.canSave, "written at once (M2-T168)")
         XCTAssertNil(model.failure)
 
         XCTAssertEqual(entry.attributeOverrideIDs, BeanAttributeIDs(roastLevel: darkest.rawValue))
@@ -123,7 +122,6 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         // Another coffee (ADR 0064 point 11): the bag keeps its own characteristics, and the update not sent yet
         // becomes the change of coffee, still one operation.
         model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
-        XCTAssertNotNil(model.save())
         XCTAssertEqual(entry.bean?.localID, other.localID)
         XCTAssertEqual(entry.attributeOverrideIDs, BeanAttributeIDs(roastLevel: darkest.rawValue))
         XCTAssertEqual(try entry.apiInput().attributeOverrides?.roastLevel, darkest)
@@ -140,7 +138,6 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         let washed = try StoreFixtures.last(Vocabulary.Process.self)
 
         model.setAttribute(washed.rawValue, for: .process)
-        XCTAssertNotNil(model.save())
 
         XCTAssertEqual(entry.attributeOverrideIDs.process, washed.rawValue)
         XCTAssertEqual(try entry.apiInput().attributeOverrides, API.BeanAttributes(process: washed))
@@ -355,7 +352,6 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         // An edit of the characteristics with a brew: one PUT with the override.
         let model = try editor(.edit(entry.localID), harness.store)
         model.setAttribute(dark.rawValue, for: .roastLevel)
-        XCTAssertNotNil(model.save())
         var result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(harness.server.log.last, "PUT /shelf/\(StoreFixtures.shelfEntryID)")
@@ -378,7 +374,6 @@ final class ShelfAttributeOverrideTests: XCTestCase {
         // "Use the bean's value": the body has no override, so the server's is cleared.
         let again = try editor(.edit(entry.localID), harness.store)
         again.useBeanValue(for: .roastLevel)
-        XCTAssertNotNil(again.save())
         result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
         sent = try body(try XCTUnwrap(harness.server.requests.last))

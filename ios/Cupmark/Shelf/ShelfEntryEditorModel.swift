@@ -39,10 +39,15 @@ struct BagLastBrew: Equatable, Sendable {
 /// Adding a shelf entry after a bean was found, confirmed or created (F1 step 5), and editing
 /// or removing one (M2-T18).
 ///
-/// - The screen edits `draft` and `beanLocalID`, never a stored model. `save()` and `delete()`
-///   write through `AccountStore` in one step, so the change and its outbox operation are
-///   saved together and the sync engine, which shares the context, never sends half of it
-///   (ADR 0025). The outbox sends it when the device is online.
+/// - Adding a bag: the screen edits `draft`, never a stored model, and `save()` writes it through
+///   `AccountStore` in one step, so the bag and its outbox operation are saved together and the
+///   sync engine, which shares the context, never sends half of it (ADR 0025).
+/// - A stored bag has no "Save" and nothing unsaved (M2-T168, ADR 0068): each setter
+///   (`setPurchaseDate`, `setBagSize`, `setAttribute`, `chooseBean`, ...) writes its one value at
+///   once, read onto the bag as it is in the store now, with one queued update in the same save
+///   (`change(_:)`). A value equal to the stored one writes and queues nothing. `draft` then
+///   mirrors the store, also after a pull (`refresh()`), so a stale value of the screen is never
+///   written back. The outbox sends it when the device is online.
 /// - While brews on the device reference the entry (`brewCount` > 0, brews removed on the
 ///   device not counted), it cannot be removed (ADR 0012): `canDelete` is false and
 ///   `lockReason` says why. `delete()` checks again against the store, so a brew added
@@ -87,13 +92,18 @@ final class ShelfEntryEditorModel {
         case hasBrews
         /// The local store could not save; nothing was changed.
         case saveFailed
+        /// A change of a stored bag whose stored purchase date cannot be read springs back until a purchase date is
+        /// picked (M2-T168): without one the bag's values cannot be written.
+        case needsPurchaseDate
     }
 
     let mode: Mode
     /// The stored bag an add mode puts on the new coffee instead of adding a bag (M2-T152): "Scan or describe
     /// another coffee" from the bag screen. Nil for a plain add and for `.edit`.
     let replacing: UUID?
-    var draft: ShelfEntryDraft
+    /// While adding, what `save()` writes. On a stored bag, the stored values as last read: the setters
+    /// write through the store and read it back (M2-T168).
+    private(set) var draft: ShelfEntryDraft
     /// What is typed as the name of a bag being added that needs one (M2-T128); saved with the bag.
     var nameInput = ""
     /// The person's own name for the stored bag (M2-T128, ADR 0058); nil without one. Written at
@@ -103,8 +113,8 @@ final class ShelfEntryEditorModel {
     private(set) var ownMaker: String?
     /// The product of the one confirm screen (`addConfirming`), once it is known.
     private var confirmingProduct: ShelfBeanSummary?
-    /// The chosen bean's local id when editing; nil when adding (the bean is the mode's).
-    var beanLocalID: UUID?
+    /// The stored bag's coffee, by local id; nil when adding (the bean is the mode's).
+    private(set) var beanLocalID: UUID?
     private(set) var bean: ShelfBeanSummary
     private(set) var brewCount = 0
     /// This bag's own newest brew (M2-T130), never another bag's; nil while adding.
@@ -118,9 +128,8 @@ final class ShelfEntryEditorModel {
     /// of it or no rated brew (M2-T49, the same rule as the shelf list).
     private(set) var productAverage: OverallAverage?
     private(set) var issue: SyncIssue?
-    /// The bag is finished (M2-T68, ADR 0038). Not part of `draft`: the switch writes through
-    /// `AccountStore.setFinished` at once, so a pull or the swipe action that changed it while
-    /// the editor is open is never written back by a later save of another field.
+    /// The bag is finished (M2-T68, ADR 0038). The switch writes through `AccountStore.setFinished`
+    /// at once; the other setters never write the flag from the screen (they read the bag first).
     private(set) var isFinished = false
     private(set) var failure: Failure?
     /// True once this editor removed the entry: the screen is closing, so a read on the
@@ -130,8 +139,6 @@ final class ShelfEntryEditorModel {
     let store: AccountStore
     private let now: () -> Date
     private let calendar: Calendar
-    private var savedDraft: ShelfEntryDraft
-    private var savedBeanLocalID: UUID?
     /// Adds the new entry for the bean and saves (`AccountStore.addShelfEntry`). Tests replace
     /// it to make the write fail.
     private let addEntry: (AccountStore, StoredShelfEntry, StoredBean) throws -> Void
@@ -202,8 +209,6 @@ final class ShelfEntryEditorModel {
             }
         }
         self.draft = draft
-        savedDraft = draft
-        savedBeanLocalID = beanLocalID
         if let replacing = self.replacing {
             takeReplacedBag(replacing)
         }
@@ -218,9 +223,7 @@ final class ShelfEntryEditorModel {
             failure = .notFound
             return
         }
-        let draft = ShelfEntryDraft(entry)
-        self.draft = draft
-        savedDraft = draft
+        draft = ShelfEntryDraft(entry)
         ownName = entry.ownName
         ownMaker = entry.ownMaker
         brewCount = entry.liveBrewCount
@@ -289,22 +292,32 @@ final class ShelfEntryEditorModel {
 
     /// Picks `id` for `field` on this bag. A value equal to the bean's, or none, removes the bag's
     /// own value, so the bean's is used again (the override cannot say "unset although the bean
-    /// has a value", ADR 0052). Saved with the draft. Ignored while the characteristics cannot be
-    /// edited.
+    /// has a value", ADR 0052). While adding it goes into the draft; on a stored bag it is written
+    /// at once (M2-T168), the other fields' own values (also ids of a newer vocabulary) as stored.
+    /// "Not set" (nil) on a field whose own value is an id of a newer vocabulary changes nothing: the
+    /// picker shows that value as "Not set", so the tap is no choice, and the value is kept as the bag
+    /// size and price band keep theirs (only another value, or "Use the bean's value", replaces it).
+    /// Ignored while the characteristics cannot be edited.
     func setAttribute(_ id: String?, for field: BeanAttributeField) {
+        setOwnAttribute(id, for: field, keepingUnknown: true)
+    }
+
+    /// "Use the bean's value": removes the bag's own value of `field`, also one of a newer vocabulary.
+    func useBeanValue(for field: BeanAttributeField) {
+        setOwnAttribute(nil, for: field, keepingUnknown: false)
+    }
+
+    private func setOwnAttribute(_ id: String?, for field: BeanAttributeField, keepingUnknown: Bool) {
         guard canEditAttributes else {
             return
         }
-        if id == nil || id == beanAttributeID(for: field) {
-            draft.attributeOverrides.setID(nil, for: field)
-        } else {
-            draft.attributeOverrides.setID(id, for: field)
+        let ownID = (id == nil || id == beanAttributeID(for: field)) ? nil : id
+        change { draft in
+            if id == nil, keepingUnknown, draft.attributeOverrides.holdsUnknownID(of: field) {
+                return
+            }
+            draft.attributeOverrides.setID(ownID, for: field)
         }
-    }
-
-    /// "Use the bean's value": removes the bag's own value of `field`.
-    func useBeanValue(for field: BeanAttributeField) {
-        setAttribute(nil, for: field)
     }
 
     var isAdding: Bool {
@@ -342,20 +355,10 @@ final class ShelfEntryEditorModel {
         !isAdding && failure != .notFound && lockReason == nil
     }
 
-    /// Whether a stored bag has another coffee chosen that is not saved yet. Saving it removes the bag's own photo
-    /// (M2-T129), so none is taken before (M2-T166).
-    var hasUnsavedCoffeeChange: Bool {
-        !isAdding && beanLocalID != savedBeanLocalID
-    }
-
-    var hasChanges: Bool {
-        draft != savedDraft || beanLocalID != savedBeanLocalID
-    }
-
-    /// Whether `save()` would write: a new entry with a purchase date, or a change to a
-    /// stored entry that still exists.
+    /// Whether `save()` would write: a new entry with a purchase date. Never on a stored bag, which
+    /// writes each change as it is made (M2-T168).
     var canSave: Bool {
-        guard draft.isComplete, failure != .notFound else {
+        guard isAdding, draft.isComplete, failure != .notFound else {
             return false
         }
         // A bag without a catalogue name is not added without a name of its own (M2-T128).
@@ -363,10 +366,7 @@ final class ShelfEntryEditorModel {
             return false
         }
         // A saved new bag cannot be saved again (a second tap would add a second bag).
-        if isAdding, didSave {
-            return false
-        }
-        return isAdding || hasChanges
+        return !didSave
     }
 
     /// True once an add mode wrote its entry.
@@ -464,7 +464,10 @@ final class ShelfEntryEditorModel {
     }
 
     func setPurchaseDate(_ date: Date) {
-        if let day = ShelfDates.day(of: date, calendar: calendar) {
+        guard let day = ShelfDates.day(of: date, calendar: calendar) else {
+            return
+        }
+        change { draft in
             draft.purchaseDate = day
         }
     }
@@ -473,9 +476,27 @@ final class ShelfEntryEditorModel {
         draft.roastDate != nil
     }
 
+    /// Turns the roast date off or on. On a stored bag the switch writes at once (M2-T168), so a roast date switched
+    /// off is remembered while the screen is open, and switching it on again brings it back instead of the purchase date.
     func setHasRoastDate(_ hasRoastDate: Bool) {
-        draft.setHasRoastDate(hasRoastDate, today: now(), calendar: calendar)
+        let today = now()
+        let calendar = calendar
+        // Only on a stored bag, where the switch writes at once; while adding it works as before.
+        if !isAdding, !hasRoastDate, let current = draft.roastDate {
+            switchedOffRoastDate = current
+        }
+        let remembered = isAdding ? nil : switchedOffRoastDate
+        change { draft in
+            if hasRoastDate, draft.roastDate == nil, let remembered {
+                draft.roastDate = remembered
+            } else {
+                draft.setHasRoastDate(hasRoastDate, today: today, calendar: calendar)
+            }
+        }
     }
+
+    /// The roast date last switched off on this screen, nil before.
+    private var switchedOffRoastDate: API.CalendarDate?
 
     /// The roast date as a picker value; the purchase date while it is not set.
     var roastDateValue: Date {
@@ -483,8 +504,25 @@ final class ShelfEntryEditorModel {
     }
 
     func setRoastDate(_ date: Date) {
-        if let day = ShelfDates.day(of: date, calendar: calendar) {
+        guard let day = ShelfDates.day(of: date, calendar: calendar) else {
+            return
+        }
+        change { draft in
             draft.roastDate = day
+        }
+    }
+
+    /// The bag size; nil is "not set", which keeps a stored size of a newer vocabulary (`ShelfEntryDraft`).
+    func setBagSize(_ bagSize: Vocabulary.BagSize?) {
+        change { draft in
+            draft.bagSize = bagSize
+        }
+    }
+
+    /// The price band, like the bag size.
+    func setPriceBand(_ priceBand: Vocabulary.PriceBand?) {
+        change { draft in
+            draft.priceBand = priceBand
         }
     }
 
@@ -507,19 +545,37 @@ final class ShelfEntryEditorModel {
         ((try? store.beans()) ?? []).map { bean in ShelfBeanChoice(id: bean.localID, summary: ShelfBeanSummary(bean)) }
     }
 
-    /// Picks another coffee; saved with "Save". Ignored while the coffee cannot change.
+    /// Puts the stored bag on another coffee at once (M2-T168): one write and one queued `changeBean`
+    /// (`AccountStore.changeCoffee`, ADR 0064), offline too. The screen asks first when brews move
+    /// with it. The same coffee writes nothing. Ignored while the coffee cannot change.
     func chooseBean(_ choice: ShelfBeanChoice) {
-        guard canChangeBean else {
+        guard canChangeBean, case .edit(let entryID) = mode else {
             return
         }
-        beanLocalID = choice.id
-        bean = choice.summary
+        do {
+            guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+                failure = .notFound
+                return
+            }
+            if let chosen = try store.bean(localID: choice.id) {
+                try store.changeCoffee(of: entry, to: chosen)
+                clearChangeFailure()
+            } else {
+                failure = .notFound
+            }
+            take(entry)
+        } catch {
+            // `changeCoffee` already put back what it changed (`AccountStore.write`).
+            failure = .saveFailed
+            refresh()
+        }
     }
 
     // MARK: - Writes
 
-    /// Saves the draft: a new entry for the mode's bean, or the change to the stored entry.
-    /// Returns the entry's local id, nil when nothing was written (`failure` says why).
+    /// Saves the draft of a bag being added: a new entry for the mode's bean, or, with `replacing`,
+    /// the stored bag on that bean. Returns the entry's local id, nil when nothing was written
+    /// (`failure` says why). A stored bag (`.edit`) has no save: it writes each change at once.
     @discardableResult
     func save() -> UUID? {
         commit(confirmedBean: nil)
@@ -560,16 +616,14 @@ final class ShelfEntryEditorModel {
                         return nil
                     }
                     return try add(stored)
-                case .edit(let entryID):
-                    return try update(entryID)
+                case .edit:
+                    return nil
                 }
             }
             guard let localID = written else {
                 return nil
             }
             failure = nil
-            savedDraft = draft
-            savedBeanLocalID = beanLocalID
             didSave = true
             return localID
         } catch is ReplacedBagGone {
@@ -625,16 +679,80 @@ final class ShelfEntryEditorModel {
             failure = .notFound
             return
         }
+        take(entry)
+    }
+
+    /// Everything the screen shows of the stored bag, read from `entry` as it is in the store: the
+    /// values, the coffee, the brews, the flag (M2-T168: nothing on the screen is held back from it).
+    private func take(_ entry: StoredShelfEntry) {
+        draft = ShelfEntryDraft(entry)
+        bean = ShelfBeanSummary(entry.bean)
+        beanLocalID = entry.bean?.localID
+        beanServerID = entry.bean?.serverID
         brewCount = entry.liveBrewCount
         lastBrew = BagLastBrew(of: entry)
-        beanServerID = entry.bean?.serverID
         averages = ShelfEntryEditorModel.averages(of: entry)
         productAverage = ShelfEntryEditorModel.productLine(of: entry, in: store)
         issue = entry.syncIssue
         ownName = entry.ownName
         ownMaker = entry.ownMaker
-        takeFinished(from: entry)
+        isFinished = entry.finished
         readShelfPlace()
+    }
+
+    /// One change of the bag's values (M2-T168, ADR 0068). While adding it changes the draft. On a stored
+    /// bag it is made on the bag's values as they are in the store now, not on what the screen last
+    /// showed, so a pull or another write meanwhile (the finished switch, another device) is never
+    /// undone; only the field `edit` changes is new. When that leaves the values as they are, nothing
+    /// is written and nothing queued. Else one write: the values on the bag and one queued update
+    /// (`markUpdated`: an update or create not sent yet already carries it, so changes in a row stay
+    /// one operation, sent with the last values; one on its way gets a new one behind it; a parked
+    /// one stops the queueing, ADR 0025). A failed write puts the stored values back, says so
+    /// (`failure`), and the screen shows them.
+    private func change(_ edit: (inout ShelfEntryDraft) -> Void) {
+        guard case .edit(let entryID) = mode else {
+            edit(&draft)
+            return
+        }
+        guard !didDelete else {
+            return
+        }
+        do {
+            guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
+                failure = .notFound
+                return
+            }
+            let stored = ShelfEntryDraft(entry)
+            var changed = stored
+            edit(&changed)
+            guard changed != stored else {
+                take(entry)
+                return
+            }
+            // A bag whose stored purchase date cannot be read takes nothing else until one is picked, and says so.
+            guard changed.isComplete else {
+                failure = .needsPurchaseDate
+                take(entry)
+                return
+            }
+            try store.write {
+                changed.apply(to: entry)
+                try store.markUpdated(entry)
+            }
+            clearChangeFailure()
+            take(entry)
+        } catch {
+            // The write already put back what it changed (`AccountStore.write`).
+            failure = .saveFailed
+            refresh()
+        }
+    }
+
+    /// Clears a message of an earlier change once a change is written.
+    private func clearChangeFailure() {
+        if failure == .saveFailed || failure == .needsPurchaseDate {
+            failure = nil
+        }
     }
 
     // MARK: - The order on the shelf (M2-T78, ADR 0041)
@@ -676,15 +794,6 @@ final class ShelfEntryEditorModel {
         return outcome
     }
 
-    /// Takes the stored flag into `isFinished` and into the draft and its saved copy, so the draft
-    /// never holds an old value that `apply(to:)` would write back, and `hasChanges` is not
-    /// raised by the flag (it is written at once, not saved with the draft).
-    private func takeFinished(from entry: StoredShelfEntry) {
-        isFinished = entry.finished
-        draft.finished = entry.finished
-        savedDraft.finished = entry.finished
-    }
-
     /// The switch "Finished" is shown for a stored entry that still exists.
     var canSetFinished: Bool {
         !isAdding && failure != .notFound && !didDelete
@@ -703,13 +812,14 @@ final class ShelfEntryEditorModel {
                 return
             }
             try store.setFinished(finished, for: entry)
-            takeFinished(from: entry)
+            take(entry)
             if failure == .saveFailed {
                 failure = nil
             }
         } catch {
             // `setFinished` already put back what it changed (`AccountStore.write`).
             failure = .saveFailed
+            refresh()
         }
     }
 
@@ -749,28 +859,6 @@ final class ShelfEntryEditorModel {
         return entry.localID
     }
 
-    /// Nil, with `failure` set, when the entry is gone. Another coffee is written with brews or
-    /// without (ADR 0064): `AccountStore.stageCoffeeChange` moves the bag, drops a pending scan
-    /// (M2-T25) the entry was the last live entry of (as `markDeleted` does with the removal) and
-    /// queues the change; the brews stay as they are. Runs inside `save()`'s write.
-    private func update(_ entryID: UUID) throws -> UUID? {
-        guard let entry = try store.shelfEntry(localID: entryID), entry.syncState != .pendingDelete else {
-            failure = .notFound
-            return nil
-        }
-        brewCount = entry.liveBrewCount
-        var chosen: StoredBean?
-        if beanLocalID != entry.bean?.localID {
-            guard let beanLocalID, let bean = try store.bean(localID: beanLocalID) else {
-                failure = .notFound
-                return nil
-            }
-            chosen = bean
-        }
-        try write(entry, coffee: chosen)
-        return entry.localID
-    }
-
     /// Puts the stored bag `entryID` on `bean` with the draft's values, the one write of an add mode with
     /// `replacing` (M2-T152). Runs inside `save()`'s write.
     private func replace(_ entryID: UUID, with bean: StoredBean) throws -> UUID {
@@ -786,7 +874,6 @@ final class ShelfEntryEditorModel {
     private func write(_ entry: StoredShelfEntry, coffee: StoredBean?) throws {
         // The flag is written by `setFinished` only: the stored value stays whatever the draft held.
         draft.finished = entry.finished
-        savedDraft.finished = entry.finished
         if let coffee, coffee.localID != entry.bean?.localID {
             try store.stageCoffeeChange(of: entry, to: coffee)
             draft.apply(to: entry)

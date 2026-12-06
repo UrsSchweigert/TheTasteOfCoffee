@@ -206,8 +206,8 @@ final class BagTextTests: XCTestCase {
         XCTAssertEqual(title(editor.titleSummary), title(ShelfBeanSummary(entry.bean)))
         XCTAssertFalse(editor.isAwaitingName, "a stored bag shows the fallback, it does not ask")
         // Other edits of an unnamed stored bag are not blocked, nor is a maker alone.
-        editor.draft.bagSize = nil
-        XCTAssertTrue(editor.canSave)
+        editor.setBagSize(try StoreFixtures.last(Vocabulary.BagSize.self))
+        XCTAssertEqual(entry.bagSize, try StoreFixtures.last(Vocabulary.BagSize.self))
         XCTAssertFalse(editor.mustKeepOwnName)
         XCTAssertTrue(editor.saveOwnTexts(name: "", maker: "Corner"))
         XCTAssertEqual(entry.ownMaker, "Corner")

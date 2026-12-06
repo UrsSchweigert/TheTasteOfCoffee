@@ -403,13 +403,13 @@ final class BagPackagePhotoTests: XCTestCase {
         // Another field: the photo stays.
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
         editor.setHasRoastDate(false)
-        XCTAssertNotNil(editor.save())
+        XCTAssertNil(entry.roastDate, "written at once (M2-T168)")
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
 
         // Another bean: the photo of the old package goes; the new bean has no picture, so none is shown.
         let change = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
         change.chooseBean(ShelfBeanChoice(id: otherBean.localID, summary: ShelfBeanSummary(otherBean)))
-        XCTAssertNotNil(change.save())
+        XCTAssertEqual(entry.bean?.localID, otherBean.localID)
         XCTAssertNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])
     }

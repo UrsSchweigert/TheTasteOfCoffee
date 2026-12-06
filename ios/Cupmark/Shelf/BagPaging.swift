@@ -214,16 +214,13 @@ private struct BagPagePlace: ViewModifier {
 /// The title area of the bag screen, where a horizontal drag turns the page like on the shelf of the title screen
 /// (M2-T143, `HomeShelfSwipe`): the whole screen follows the finger, the neighbouring bag's screen coming in beside it
 /// (M2-T159); on release it turns (a long way or a quick flick) or springs back, and where there is no bag it gives
-/// and springs back. A drag that starts clearly vertical is the list's. With unsaved changes nothing turns: the screen
-/// gives, and the area says why. With Reduce Motion the screen stays still and the bag changes at once on release.
+/// and springs back. A drag that starts clearly vertical is the list's. A stored bag has nothing unsaved (M2-T168, every
+/// change is written as it is made), so a turn is never refused. With Reduce Motion the screen stays still and the bag
+/// changes at once on release.
 struct BagSwipeArea<Content: View>: View {
     let paging: BagPaging
-    /// There are changes not saved yet, which a turn would lose.
-    let isBlocked: Bool
     /// When the drag was last seen, so the buttons of the area can ignore the end of a swipe.
     let clock: ShelfDragClock
-    /// A swipe was refused because of `isBlocked`.
-    let onBlocked: @MainActor () -> Void
     @ViewBuilder let content: Content
     @GestureState private var isTouching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -300,7 +297,7 @@ struct BagSwipeArea<Content: View>: View {
         guard !reduceMotion, !motion.isTurning else {
             return
         }
-        let other = isBlocked ? nil : bag(towards: across)
+        let other = bag(towards: across)
         motion.drag(to: HomeShelfSwipe.followed(across: across, pageWidth: motion.width, hasPage: other != nil), neighbour: other)
     }
 
@@ -312,10 +309,7 @@ struct BagSwipeArea<Content: View>: View {
             springBack(speed: speed)
             return
         }
-        if isBlocked {
-            springBack(speed: speed)
-            onBlocked()
-        } else if reduceMotion {
+        if reduceMotion {
             paging.turn(other)
         } else {
             let target = across < 0 ? -motion.width : motion.width

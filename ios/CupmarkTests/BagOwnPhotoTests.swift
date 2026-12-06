@@ -453,29 +453,27 @@ final class BagOwnPhotoTests: XCTestCase {
         XCTAssertNil(overlay.hitTest(CGPoint(x: 160, y: 80), with: nil))
     }
 
-    // MARK: - With the screen's unsaved changes
+    // MARK: - With the screen's other changes (each written at once, M2-T168)
 
-    func testAPhotoDoesNotTouchTheUnsavedChangesOfTheScreen() async throws {
+    func testAPhotoAndAChangeOfTheBagKeepEachOther() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
         editor.setHasRoastDate(false)
-        let draft = editor.draft
-        XCTAssertTrue(editor.hasChanges)
-        XCTAssertFalse(editor.hasUnsavedCoffeeChange)
+        XCTAssertNil(entry.roastDate, "written at once")
         let model = BagOwnPhotoModel(entryLocalID: entry.localID, store: store)
 
         await model.attach(try capture())
         editor.refresh()
+        editor.setBagSize(try StoreFixtures.last(Vocabulary.BagSize.self))
 
-        XCTAssertEqual(editor.draft, draft)
-        XCTAssertTrue(editor.hasChanges)
-        XCTAssertNotNil(editor.save())
-        XCTAssertTrue(model.hasPhoto, "saving other changes keeps the photo")
+        XCTAssertNil(entry.roastDate, "the photo did not undo the change")
+        XCTAssertTrue(model.hasPhoto, "another change keeps the photo")
         XCTAssertEqual(bags.entries(), [entry.localID])
+        XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["update"], "the photo queues nothing")
     }
 
-    func testAnotherCoffeeChosenButNotSavedIsReportedSoNoPhotoIsTakenBeforeIt() throws {
+    func testAnotherCoffeeAppliesAtOnceSoNoPhotoWaitsForIt() throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let other = StoredBean(API.Bean(
@@ -488,8 +486,9 @@ final class BagOwnPhotoTests: XCTestCase {
 
         editor.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
 
-        XCTAssertTrue(editor.hasUnsavedCoffeeChange)
-        XCTAssertNotNil(editor.save())
-        XCTAssertFalse(editor.hasUnsavedCoffeeChange)
+        XCTAssertEqual(entry.bean?.localID, other.localID, "the coffee is written as it is chosen")
+        XCTAssertEqual(editor.beanLocalID, other.localID)
+        XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["change_bean"])
+        XCTAssertNil(editor.save(), "nothing is left to save")
     }
 }

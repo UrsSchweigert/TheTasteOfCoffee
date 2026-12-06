@@ -475,7 +475,7 @@ final class PendingBeanSyncTests: XCTestCase {
         // ...and the first entry moved to the pending bean before anything was sent.
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: harness.store)
         editor.chooseBean(ShelfBeanChoice(id: pending.localID, summary: ShelfBeanSummary(pending)))
-        XCTAssertNotNil(editor.save())
+        XCTAssertNil(editor.failure, "written as it is chosen (M2-T168)")
         XCTAssertEqual(try queue(harness.store), ["create shelf_entry", "look_up bean", "create shelf_entry"])
         harness.server.backend.seed(bean: catalogueBean(id(906), barcode: PendingBeanSyncTests.barcode))
         comeOnline(harness)
@@ -509,7 +509,7 @@ final class PendingBeanSyncTests: XCTestCase {
         let pending = try XCTUnwrap(harness.store.shelfEntry(localID: otherID)?.bean)
         let editor = ShelfEntryEditorModel(mode: .edit(synced.localID), store: harness.store)
         editor.chooseBean(ShelfBeanChoice(id: pending.localID, summary: ShelfBeanSummary(pending)))
-        XCTAssertNotNil(editor.save())
+        XCTAssertNil(editor.failure, "written as it is chosen (M2-T168)")
         try harness.store.markDeleted(synced)
         XCTAssertEqual(try queue(harness.store), ["look_up bean", "create shelf_entry", "delete shelf_entry"])
         harness.server.backend.seed(openFoodFacts: product, barcode: PendingBeanSyncTests.barcode)

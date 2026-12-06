@@ -392,7 +392,8 @@ final class BagScreenUITests: XCTestCase {
     }
 
     /// "Wrong coffee?" on a bag with brews (M2-T152, ADR 0064): an alert first says how many brews and ratings move;
-    /// Cancel changes nothing; then a coffee of the device and Save put the SAME bag on it, with its brews.
+    /// Cancel changes nothing; then a tap on a coffee of the device puts the SAME bag on it at once, with its brews
+    /// (M2-T168: no Save).
     @MainActor
     func testWrongCoffeeOnABagWithBrewsAsksFirstAndMovesTheSameBag() throws {
         let app = UITestKit.launch(screen: "shelf")
@@ -431,11 +432,16 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["shelf-entry-replace-bean"].exists, "scanning or describing another coffee is offered")
         let other = try XCTUnwrap(choices.allElementsBoundByIndex.first { choice in !choice.isSelected }, "another coffee on the device")
         other.tap()
-        let save = app.buttons["shelf-entry-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 10), "back on the bag screen")
-        XCTAssertTrue(save.isEnabled, "the change waits for Save")
-        save.tap()
+        // Applied as it is chosen (M2-T168): back on the bag screen with the new name, and no Save.
+        let name = element("shelf-entry-bean", in: app)
+        let renamed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", old), object: name)
+        XCTAssertEqual(XCTWaiter().wait(for: [renamed], timeout: 10), .completed, "the bag shows the new coffee at once")
+        XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "nothing waits for Save")
+        app.navigationBars.buttons.firstMatch.tap()
 
+        if !rows.firstMatch.waitForExistence(timeout: 10) {
+            XCTAssertTrue(UITestKit.expandBags(in: app))
+        }
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
         if !rows.firstMatch.exists {
             XCTAssertTrue(UITestKit.expandBags(in: app))

@@ -81,8 +81,9 @@ final class BagOwnPhotoUITests: XCTestCase {
         let instruction = element("bag-photo-instruction", in: app)
         XCTAssertEqual(instruction.label, "Photograph the front of the package: all of it in view, with some space around it, and the words sharp and readable.")
         XCTAssertFalse(app.buttons["bag-photo-remove"].exists)
-        // M2-T167: the owner expected the greyed "Save" to save the photo.
-        XCTAssertEqual(element("bag-photo-saved-at-once", in: app).label, "A photo you take or remove here is saved at once. You do not need to tap Save.")
+        // A stored bag has no Save and no line about it (M2-T168): every change applies at once.
+        XCTAssertFalse(element("bag-photo-saved-at-once", in: app).exists)
+        XCTAssertFalse(app.buttons["shelf-entry-save"].exists)
         keepScreenshot(app, "bag-photo-add")
         add.tap()
 
@@ -91,7 +92,6 @@ final class BagOwnPhotoUITests: XCTestCase {
         let retake = app.buttons["bag-photo-retake"]
         XCTAssertEqual(retake.label, "Retake Photo")
         XCTAssertEqual(remove.label, "Remove Photo")
-        XCTAssertFalse(app.buttons["shelf-entry-save"].isEnabled, "the photo applies at once, nothing is left to save")
         // The made-up package gives a label, so nothing is said about it.
         XCTAssertFalse(element("bag-photo-no-label", in: app).exists)
         keepScreenshot(app, "bag-photo-retake-remove")

@@ -89,6 +89,22 @@ struct BeanAttributeIDs: Codable, Equatable, Sendable {
         (try? apiAttributes()) == nil
     }
 
+    /// Whether `field` holds an id the bundled vocabulary does not know (picked with a newer version on another
+    /// device). Its picker shows "Not set" for it; only another pick or "Use the bean's value" replaces it (M2-T168).
+    func holdsUnknownID(of field: BeanAttributeField) -> Bool {
+        guard id(of: field) != nil else {
+            return false
+        }
+        let known = self.known
+        switch field {
+        case .origin: return known.origin == nil
+        case .species: return known.species == nil
+        case .variety: return known.variety == nil
+        case .process: return known.process == nil
+        case .roastLevel: return known.roastLevel == nil
+        }
+    }
+
     /// The id of `field`, nil when it is not set.
     func id(of field: BeanAttributeField) -> String? {
         switch field {

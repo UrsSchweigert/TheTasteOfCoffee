@@ -13,14 +13,17 @@ import SwiftUI
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
 /// - The own photo of a stored bag (M2-T166): "Add Photo", or "Retake Photo" and "Remove Photo", in "Information"
-///   above "Wrong coffee?" (`BagOwnPhotoRows`). It applies at once, like "Finished", and stays on the device.
+///   above "Wrong coffee?" (`BagOwnPhotoRows`). It stays on the device.
 /// - A stored entry also offers another coffee and removal. The removal is off while brews on the device reference the
 ///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. Another
 ///   coffee works with brews too (ADR 0064, M2-T152): an alert first says how many brews and ratings move, with Cancel.
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
-/// - Save and removal write through `ShelfEntryEditorModel` to `AccountStore`, which queues
-///   them in the outbox, so they work offline.
+/// - A stored bag has no "Save" (M2-T168, ADR 0068): every change (dates, size, price, characteristics, another
+///   coffee, finished, photo, name, order) is written as it is made, so leaving the screen or swiping to the next bag
+///   loses nothing. Only a bag being added has "Save", and nothing is created before it.
+/// - Writes go through `ShelfEntryEditorModel` to `AccountStore`, which queues them in the outbox, so they work
+///   offline.
 struct ShelfEntryEditorScreen: View {
     @State private var model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
@@ -41,8 +44,6 @@ struct ShelfEntryEditorScreen: View {
     @State private var explainingDelete = false
     /// "Wrong coffee?" on a bag with brews asks first, naming what moves (ADR 0064 point 16).
     @State private var coffeeChange: CoffeeChangeMoves?
-    /// A swipe to another bag was refused because of unsaved changes (M2-T144).
-    @State private var explainingSwipe = false
     @State private var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
     @State private var isNaming = false
@@ -215,8 +216,8 @@ struct ShelfEntryEditorScreen: View {
                     .accessibilityIdentifier("shelf-entry-cancel")
                 }
             }
-            // Once only, from the shown bag's screen (M2-T159).
-            if paging?.isShown ?? true {
+            // Only while adding (M2-T168): a stored bag writes each change at once.
+            if model.isAdding {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         save()
@@ -316,7 +317,7 @@ struct ShelfEntryEditorScreen: View {
     @ViewBuilder
     private var ownPhotoRows: some View {
         if let ownPhoto {
-            BagOwnPhotoRows(model: ownPhoto, isCoffeeUnsaved: model.hasUnsavedCoffeeChange) {
+            BagOwnPhotoRows(model: ownPhoto) {
                 takeOwnPhoto(ownPhoto)
             }
         }
@@ -388,16 +389,10 @@ struct ShelfEntryEditorScreen: View {
         Section {
             Group {
                 if let paging, brewRoute != nil {
-                    BagSwipeArea(
-                        paging: paging,
-                        isBlocked: model.hasChanges,
-                        clock: swipeClock,
-                        onBlocked: { explainingSwipe = true }
-                    ) {
+                    BagSwipeArea(paging: paging, clock: swipeClock) {
                         titleView(scrollTo: proxy)
                     }
                     .listRowInsets(EdgeInsets())
-                    .offReason(isShowing: $explainingSwipe, text: L10n.bagSwipeUnsaved, identifier: "bag-swipe-unsaved")
                 } else {
                     titleView(scrollTo: proxy)
                 }
@@ -444,18 +439,13 @@ struct ShelfEntryEditorScreen: View {
         }
     }
 
-    /// VoiceOver's "Previous bag" and "Next bag" (M2-T144): the same turn as the swipe, with the same refusal while
-    /// changes are not saved. Nil where there is no such bag.
+    /// VoiceOver's "Previous bag" and "Next bag" (M2-T144): the same turn as the swipe. Nil where there is no such bag.
     private func turnAction(_ other: UUID?) -> (@MainActor () -> Void)? {
         guard let paging, let other, brewRoute != nil else {
             return nil
         }
         return {
-            if model.hasChanges {
-                explainingSwipe = true
-            } else {
-                paging.turn(other)
-            }
+            paging.turn(other)
         }
     }
 
@@ -473,7 +463,7 @@ struct ShelfEntryEditorScreen: View {
 
     /// The one row of actions of a stored bag (M2-T118). Every button has its own tap (`.borderless`). While the bag
     /// has brews, the removal is off: greyed out, and a tap shows why instead of asking to remove (M2-T147).
-    /// "Finished" writes at once, not with "Save" (M2-T68; the explanation is in the "Status" row of Information).
+    /// "Finished" writes at once, like every change of a stored bag (M2-T68, M2-T168).
     private func actionsSection(_ route: BrewRoute) -> some View {
         let isDeleteLocked = model.lockReason != nil
         return Section {
@@ -682,12 +672,14 @@ struct ShelfEntryEditorScreen: View {
         case .notFound: L10n.shelfEntryNotFound
         case .hasBrews: L10n.shelfEntryLockedReason
         case .saveFailed: L10n.shelfEntrySaveFailed
+        case .needsPurchaseDate: L10n.shelfEntryNeedsPurchaseDate
         }
     }
 }
 
-/// The coffees on the device, to put a stored entry on another one, with brews or without (ADR 0064); and "Scan or
-/// describe another coffee", which puts the same bag on what the scan flow saves (M2-T152).
+/// The coffees on the device, to put a stored entry on another one, with brews or without (ADR 0064): a tap puts the bag
+/// on it at once and goes back (M2-T168); "Scan or describe another coffee" puts the same bag on what the scan flow saves
+/// (M2-T152).
 struct ShelfBeanChoiceList: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore

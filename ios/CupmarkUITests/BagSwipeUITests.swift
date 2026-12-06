@@ -1,8 +1,8 @@
 import XCTest
 
 /// The swipe on the bag screen's title area (M2-T144) on the `shelf` launch (two bags): it turns to the neighbouring
-/// bag in the shelf's order, does not wrap around, keeps unsaved changes, leaves vertical scrolling alone, and "back"
-/// returns to where the person came from. Nothing is typed (invariant 1).
+/// bag in the shelf's order, does not wrap around, is never refused (a stored bag writes each change at once, M2-T168),
+/// leaves vertical scrolling alone, and "back" returns to where the person came from. Nothing is typed (invariant 1).
 final class BagSwipeUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -12,8 +12,10 @@ final class BagSwipeUITests: XCTestCase {
     @MainActor
     private func openFirstBag() -> XCUIApplication {
         let app = UITestKit.launch(screen: "shelf")
-        let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the shelf has no bag")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
+        // The left-most tile is the first bag; `firstMatch` sometimes gave the one on the right.
+        let tile = tiles.allElementsBoundByIndex.min { lhs, rhs in lhs.frame.minX < rhs.frame.minX } ?? tiles.firstMatch
         XCTAssertTrue(UITestKit.openBag(fromTile: tile, in: app), "the bag's menu did not open")
         XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag did not open")
         return app
@@ -90,35 +92,42 @@ final class BagSwipeUITests: XCTestCase {
         XCTAssertEqual(app.navigationBars.count, 0)
     }
 
+    /// A stored bag writes each change at once (M2-T168): there is no Save, a swipe right after a change turns, and the
+    /// change is there when the person swipes back.
     @MainActor
-    func testASwipeKeepsUnsavedChangesAndAVerticalSwipeScrolls() throws {
+    func testAChangeIsKeptAcrossASwipeAndAVerticalSwipeScrolls() throws {
         let app = openFirstBag()
         let name = UITestKit.element("shelf-entry-bean", in: app)
         let first = name.label
+        XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "a stored bag has no Save")
 
         // A vertical drag from the title scrolls and turns nothing.
         let top = name.frame.minY
         drag(name, x: 20, y: -200)
         XCTAssertTrue(!name.exists || name.frame.minY < top - 40, "a vertical swipe from the title did not scroll")
 
-        // A change that is not saved: the roast date.
+        // A change: the roast date.
         XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open")
         let roast = app.switches["shelf-entry-roast-known"]
         XCTAssertTrue(UITestKit.scrollToMiddle(roast, in: app), "the roast date switch is not in reach")
         let before = roast.value as? String
         roast.switches.firstMatch.tap()
-        XCTAssertNotEqual(roast.value as? String, before, "the switch did not change")
-        XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled)
+        let after = roast.value as? String
+        XCTAssertNotEqual(after, before, "the switch did not change")
 
         UITestKit.scrollToTop(app, until: name, swipes: 12)
         XCTAssertTrue(name.isHittable)
+        Thread.sleep(forTimeInterval: 1)
         drag(name, x: -160)
-        let reason = app.staticTexts["bag-swipe-unsaved-text"]
-        XCTAssertTrue(reason.waitForExistence(timeout: 10), "the swipe did not say why it stayed")
-        keepScreenshot(app, "bag-swipe-unsaved")
-        app.buttons["bag-swipe-unsaved-close"].tap()
-        XCTAssertTrue(reason.waitForNonExistence(timeout: 10))
-        XCTAssertEqual(name.label, first)
-        XCTAssertTrue(app.buttons["shelf-entry-save"].isEnabled, "the change is still there")
+        XCTAssertTrue(waitForName(first, is: false, in: app), "the swipe did not turn after a change")
+        XCTAssertFalse(app.staticTexts["bag-swipe-unsaved-text"].exists, "no hint about unsaved changes")
+        keepScreenshot(app, "bag-swipe-after-change")
+
+        drag(name, x: 160)
+        XCTAssertTrue(waitForName(first, in: app), "the swipe back did not show the changed bag")
+        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open again")
+        let again = app.switches["shelf-entry-roast-known"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(again, in: app), "the roast date switch is not in reach again")
+        XCTAssertEqual(again.value as? String, after, "the change was kept")
     }
 }

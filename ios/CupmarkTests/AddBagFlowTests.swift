@@ -29,8 +29,8 @@ final class AddBagFlowTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let now = try now()
         let editor = ShelfEntryEditorModel(mode: .addConfirming, store: store, now: { now }, calendar: try calendar())
-        editor.draft.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
-        editor.draft.priceBand = try StoreFixtures.first(Vocabulary.PriceBand.self)
+        editor.setBagSize(try StoreFixtures.last(Vocabulary.BagSize.self))
+        editor.setPriceBand(try StoreFixtures.first(Vocabulary.PriceBand.self))
 
         let localID = editor.save(confirmedBean: try StoreFixtures.bean())
 

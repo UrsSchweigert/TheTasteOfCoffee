@@ -92,3 +92,4 @@ What this costs, what it rules out, when to revisit.
 - [0065 The shelf bag looks like its package, made on the phone](0065-bag-looks-like-its-package.md)
 - [0066 A bag's photo can be taken after saving, and a photo is checked for the shelf label](0066-bag-photo-after-saving.md)
 - [0067 CoffeeDB by direct lookup, behind a switch; no copy of the catalogue](0067-coffeedb-direct-lookup-behind-a-switch.md)
+- [0068 A stored bag saves every change at once](0068-stored-bag-saves-every-change-at-once.md)

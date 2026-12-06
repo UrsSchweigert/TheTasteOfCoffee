@@ -937,24 +937,6 @@
         }
       }
     },
-    "bag_photo.saved_at_once" : {
-      "comment" : "Bag screen, under the photo button: a photo taken or removed there is kept at once, without Save (M2-T167).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Foto, das du hier aufnimmst oder entfernst, wird sofort gespeichert. Du musst nicht auf „Speichern“ tippen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A photo you take or remove here is saved at once. You do not need to tap Save."
-          }
-        }
-      }
-    },
     "bean.attribute.origin" : {
       "comment" : "Label of the bean's origin.",
       "extractionState" : "manual",
@@ -8029,6 +8011,24 @@
         }
       }
     },
+    "shelf.entry.needs_purchase_date" : {
+      "comment" : "Bag screen: a change sprang back because the bag's stored purchase date cannot be read; a purchase date must be picked first (M2-T168).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst das Kaufdatum. Das gespeicherte Datum dieser Packung kann nicht gelesen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick the purchase date first. The stored date of this bag cannot be read."
+          }
+        }
+      }
+    },
     "shelf.header" : {
       "comment" : "Header of the collapsible bag section on the title screen.",
       "extractionState" : "manual",
@@ -13609,24 +13609,6 @@
         }
       }
     },
-    "bag_photo.save_first" : {
-      "comment" : "Why the camera button is off while another coffee is chosen but not saved (M2-T166).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speichere zuerst den neuen Kaffee und fotografiere ihn dann."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save the new coffee first, then take its photo."
-          }
-        }
-      }
-    },
     "bag.previous" : {
       "comment" : "VoiceOver action on the bag screen's name (M2-T144).",
       "extractionState" : "manual",
@@ -13659,24 +13641,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next bag"
-          }
-        }
-      }
-    },
-    "bag.swipe_unsaved" : {
-      "comment" : "Why a swipe on the bag screen's title did not turn the bag (M2-T144).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Änderungen sind noch nicht gespeichert. Tippe zuerst auf „Speichern“, dann wische zur anderen Packung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your changes are not saved yet. Tap \"Save\" first, then swipe to the other bag."
           }
         }
       }
