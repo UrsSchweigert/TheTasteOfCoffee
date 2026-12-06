@@ -2333,6 +2333,20 @@ Planning notes (planned 2026-11-25):
   - `npm test` in `infra/` and `cdk synth` pass.
   - The folders already on the Mac are not deleted by this task; the note says how the owner can remove them.
 
+### M2-T168 iOS: a stored bag saves every change at once
+- status: todo
+- owner: ios-engineer
+- depends: M2-T140
+- implements: owner, 2026-12-05 ("add it", to the lead's proposal): on the bag screen some things saved at once and others waited for "Save".
+- note: stands alone, as it changes when the store and the outbox are written. Record the decision as an ADR.
+- acceptance:
+  - On a stored bag every change takes effect as it is made, offline too: purchase date, roast date, bag size, price band, the bag's characteristics and another coffee. There is no "Save" button and no unsaved state there.
+  - Another coffee still asks first when brews move with it (ADR 0064) and applies after the confirmation; Cancel changes nothing. Removing a bag or its photo still asks first.
+  - Adding a new bag keeps its "Save"; nothing is created before it.
+  - Swiping to another bag is never refused for unsaved changes; the related hint and its strings are removed, as is the line "The photo is saved at once" (M2-T167).
+  - Leaving the screen without a change writes and queues nothing. Several changes in a row, offline, reach the server with the last values, in order, with none lost; a failed write says so and shows the stored value. Tests for each, and for a value of a newer vocabulary being kept until the person picks another.
+  - docs/04 and the strings (en and de) are updated; unit, UI and small-phone tests. Mac: the local check and the `ios` job; the owner checks it on the phone.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
