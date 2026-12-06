@@ -2624,9 +2624,12 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "image_id": {
         "ref": "Id"
       },
-      "revision": {}
+      "revision": {
+        "ref": "CuratedRevision"
+      }
     }
   },
+  "CuratedRevision": {},
   "CuratedMaker": {
     "properties": {
       "maker_id": {
@@ -2961,6 +2964,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "values": {
         "ref": "ShelfEntryInput"
+      },
+      "curated_revision": {
+        "ref": "CuratedRevision"
       }
     }
   },

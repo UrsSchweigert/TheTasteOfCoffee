@@ -319,6 +319,9 @@ final class APITypesTests: XCTestCase {
             photoIds: [id(9)]
         )
         let submissions = API.ContributionPage(items: [submitted], nextCursor: "page_10")
+        // A shelf entry whose bean has a published curated entry carries its revision (ADR 0069 point 7).
+        var shelfEntryWithRevision = shelfEntry
+        shelfEntryWithRevision.curatedRevision = 2
 
         var all: [any APIObject] = []
         all.append(attributes)
@@ -387,6 +390,7 @@ final class APITypesTests: XCTestCase {
         all.append(contributionForBean)
         all.append(submitted)
         all.append(submissions)
+        all.append(shelfEntryWithRevision)
         return all
     }
 

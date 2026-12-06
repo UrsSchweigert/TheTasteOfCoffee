@@ -83,6 +83,10 @@ export const ADMIN_CATALOGUE_TEXT = [
   { schema: 'AdminBrand', property: 'brand', source: 'open_food_facts', operations: ['adminListBrands'] },
   { schema: 'AdminRoaster', property: 'name', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
   { schema: 'AdminRoaster', property: 'city', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
+  // Since admin 0.4.0 (ADR 0069 point 5): the review queue of unverified beans shows the cached
+  // Open Food Facts name and brand apart from any entry.
+  { schema: 'AdminOpenFoodFactsText', property: 'name', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
+  { schema: 'AdminOpenFoodFactsText', property: 'brand', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
 ];
 
 export const CONFIRMATION_PROPERTY = 'confirmation_id';

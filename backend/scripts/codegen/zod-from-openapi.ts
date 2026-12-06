@@ -27,7 +27,8 @@
 //   type number         z.number(); minimum, maximum (inclusive), multipleOf (as above)
 //   type boolean        z.boolean(); `default: false` is accepted as documentation only (absent reads as false)
 //   type object         z.strictObject (additionalProperties must be false);
-//                       properties, required, dependentRequired, not: { required }
+//                       properties, required, dependentRequired, not: { required } or
+//                       not: { anyOf: [{ required }, ...] }
 //   type array          items (one schema), minItems, maxItems, uniqueItems
 //   annotations         description, title, the x-vocabulary* tags, x-api-enum and x-health-status
 //                       (checked by the contracts tests, nothing to enforce at runtime)
@@ -319,16 +320,30 @@ class Emitter {
     }
     if ('not' in schema) {
       const not = schema.not;
-      if (!isObject(not) || Object.keys(not).length !== 1 || !('required' in not)) {
-        fail(path, 'not is only supported as { required: [...] }');
+      // { required: [...] }, or several such pairs as { anyOf: [{ required }, { required }, ...] }
+      // (ContributionInput, contract 0.23.0): each pair becomes one check.
+      let pairs: { where: string; names: unknown }[];
+      if (isObject(not) && Object.keys(not).length === 1 && 'required' in not) {
+        pairs = [{ where: 'not.required', names: not.required }];
+      } else if (isObject(not) && Object.keys(not).length === 1 && Array.isArray(not.anyOf) && not.anyOf.length >= 2) {
+        pairs = not.anyOf.map((entry, i) => {
+          if (!isObject(entry) || Object.keys(entry).length !== 1 || !('required' in entry)) {
+            fail(path, 'not.anyOf entries are only supported as { required: [...] }');
+          }
+          return { where: `not.anyOf.${String(i)}.required`, names: entry.required };
+        });
+      } else {
+        fail(path, 'not is only supported as { required: [...] } or { anyOf: [{ required: [...] }, ...] }');
       }
-      const together = nameList(path, 'not.required', not.required, defined);
-      const condition = together.map((name) => `isPresent(value, ${literal(name)})`).join(' && ');
-      checks.push(
-        `${inner}if (${condition}) {\n` +
-          `${inner}  ctx.addIssue({ code: 'custom', message: ${literal(`${together.join(', ')} exclude each other`)}, path: [] });\n` +
-          `${inner}}`,
-      );
+      for (const pair of pairs) {
+        const together = nameList(path, pair.where, pair.names, defined);
+        const condition = together.map((name) => `isPresent(value, ${literal(name)})`).join(' && ');
+        checks.push(
+          `${inner}if (${condition}) {\n` +
+            `${inner}  ctx.addIssue({ code: 'custom', message: ${literal(`${together.join(', ')} exclude each other`)}, path: [] });\n` +
+            `${inner}}`,
+        );
+      }
     }
     if (checks.length > 0) {
       this.helpers.add('isPresent');

@@ -391,15 +391,51 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/unverified_beans:
+    get:
+      operationId: adminListUnverifiedBeans
+      summary: The review queue of unverified beans that users scanned or described, oldest first (ADR 0069 point 5).
+      description: >-
+        Beans that are not verified yet, oldest first (the review queue of
+        ADR 0016). Each item holds the users' picks, the Open Food Facts name
+        and brand when the bean has a confirmed hit (catalogue text, shown
+        apart and labelled with its source; the page never copies it into an
+        entry, proposal Licences), and the ids of the bean's label photos,
+        fetched with GET /admin/photos/{photo_id}. No user is named. An admin
+        makes a curated entry for such a bean with POST
+        /admin/curated_entries (bean_id); publishing it verifies the bean.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of unverified beans.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUnverifiedBeanPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /admin/photos/{photo_id}:
     get:
       operationId: adminGetPhoto
-      summary: The JPEG of a submission's photo or of a curated picture.
+      summary: The JPEG of a submission's photo, of a label photo of an unverified bean, or of a curated picture.
       description: >-
-        The stored, metadata-stripped copy (ADR 0016, ADR 0069 point 6) of a
-        contributor's photo or a curated picture, by its server id. Ordinary
-        users' label photos are not served here. The one admin route whose
-        answer is not JSON.
+        The stored, metadata-stripped copy (ADR 0016, ADR 0069 points 5 and
+        6), by its server id: a contributor's photo of a submission that is
+        still stored, a label photo of a bean that is still in the review
+        queue (GET /admin/unverified_beans; ADR 0016 keeps these for the
+        admins' private review), or a curated picture. A label photo is
+        review material only and is never promoted to a curated picture.
+        Label photos of verified beans, and photos already deleted, are 404.
+        The one admin route whose answer is not JSON.
       parameters:
         - $ref: '#/components/parameters/PhotoIdPath'
       responses:
@@ -512,10 +548,14 @@ paths:
         (x-free-text: curated, at most 80 code points, one line; trimmed, NFC,
         control characters refused with 400). barcode adds a barcode to a new
         bean or to a bean without one; a barcode another bean has is 409.
-        picture_photo_id promotes a contributor's photo to the curated picture
-        (a new image id); remove_picture: true removes it; never both (the
+        picture_photo_id promotes a photo of a contributor's submission to
+        the curated picture (a new image id under catalogue/; a label photo
+        is never promoted, 404; a photo with a long edge over 1600 pixels is
+        409); remove_picture: true removes it; never both (the
         schema refuses both); neither keeps it. contribution_id takes a
-        pending submission over: it becomes accepted when this applies.
+        pending submission over: it becomes accepted when this applies, and
+        its photos are deleted once any promoted copy is made (ADR 0069 point
+        8).
         expected_revision is required when the bean already has an entry and
         must equal its revision (409 otherwise, so two admins cannot overwrite
         each other). 409 for a bean made from a catalogue coffee (ADR 0061).
@@ -546,8 +586,9 @@ paths:
         '409':
           description: >-
             The confirmation is refused (see ConfirmationRefused), the
-            revision is stale, the barcode belongs to another bean, or the bean
-            was made from a catalogue coffee. Nothing was changed.
+            revision is stale, the barcode belongs to another bean, the bean
+            was made from a catalogue coffee, or the picture is over 1600
+            pixels on its long edge. Nothing was changed.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -605,6 +646,38 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contributors/{contributor_code}:
+    get:
+      operationId: adminGetContributor
+      summary: The role and consent state of one contributor code (ADR 0069 point 4).
+      description: >-
+        For the contributor switch: an admin looks a code up before giving
+        or taking back the role. The admin page normalises what the admin
+        types before it calls this route or POST /admin/contributors: upper
+        case, I and L read as 1, O read as 0, spaces and hyphens removed
+        (Crockford base32); it sends only a code that then matches the
+        pattern, and refuses anything else on the page. 404 when no account
+        has the code. The answer names no account id, name or email.
+      parameters:
+        - $ref: '#/components/parameters/ContributorCodePath'
+      responses:
+        '200':
+          description: The code's role and consent state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminContributorState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1049,8 +1122,12 @@ paths:
       description: >-
         publish true copies the draft into the bean's curated group and its
         operator attributes, sets verified and makes it visible to every user
-        at their next read; publish false removes the curated group (the bean
-        and its operator attributes stay). expected_revision must equal the
+        at their next read; publish false removes the curated group (the bean,
+        its operator attributes and verified stay as the last publish set
+        them; to correct wrong properties, save the corrected entry and
+        publish it, then unpublish if it should also disappear). Both raise
+        the revision, which the app sees as ShelfEntry.curated_revision
+        (ADR 0069 points 1 and 7). expected_revision must equal the
         entry's revision (409 otherwise), so an admin publishes what they
         saw. Audit: subject kind bean, decision curated_entry_published or
         curated_entry_unpublished.
@@ -1336,6 +1413,13 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Id'
+
+    ContributorCodePath:
+      name: contributor_code
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ContributorCode'
 
   schemas:
     Id:
@@ -2573,6 +2657,95 @@ components:
         pending:
           description: The number of the account's pending submissions.
           $ref: '#/components/schemas/Counter'
+
+    AdminContributorState:
+      description: >-
+        One contributor code's state (GET /admin/contributors/{contributor_code}).
+        since is left out while the account has no role.
+      type: object
+      additionalProperties: false
+      required: [contributor_code, contributor, publication_consent, pending]
+      properties:
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        contributor:
+          description: True while the account has the trusted contributor role.
+          type: boolean
+        since:
+          description: When the role was given.
+          $ref: '#/components/schemas/Timestamp'
+        publication_consent:
+          type: boolean
+        pending:
+          description: The number of the account's pending submissions.
+          $ref: '#/components/schemas/Counter'
+
+    AdminUnverifiedBean:
+      description: One unverified bean of the review queue (GET /admin/unverified_beans).
+      type: object
+      additionalProperties: false
+      required: [bean_id, created_at, vocabulary_version, picked_attributes, open_food_facts_match, label_photo_ids]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          description: When the bean was created.
+          $ref: '#/components/schemas/Timestamp'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        picked_attributes:
+          description: The users' picks for the bean.
+          $ref: '#/components/schemas/CuratedAttributes'
+        open_food_facts_match:
+          description: True if a user confirmed an Open Food Facts hit for the barcode.
+          type: boolean
+        open_food_facts:
+          $ref: '#/components/schemas/AdminOpenFoodFactsText'
+        label_photo_ids:
+          description: >-
+            The bean's stored label photos, oldest first, at most 30; fetch
+            each with GET /admin/photos/{photo_id}. Review material only.
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/Id'
+
+    AdminOpenFoodFactsText:
+      description: >-
+        The Open Food Facts name and brand the server cached for the bean's
+        barcode (ADR 0005), untrusted catalogue text; the page shows it
+        apart, labelled with its source, as text content only, and offers
+        no way to copy it into an entry (proposal, Licences).
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: open_food_facts
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+          readOnly: true
+          x-free-text-from: open_food_facts
+
+    AdminUnverifiedBeanPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminUnverifiedBean'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
 
     AdminContributorPage:
       type: object

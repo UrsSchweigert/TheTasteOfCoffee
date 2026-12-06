@@ -81,8 +81,10 @@ export const SERVER_CHECKED_EXCLUSIONS = [
   { schema: 'BeanCreate', properties: ['barcode', 'catalogue_coffee_id'] },
   // A bean from a catalogue coffee never has a curated entry (ADR 0069 point 1); a response, so the app never sends it.
   { schema: 'Bean', properties: ['catalogue_coffee', 'curated'] },
-  // A submission names an existing bean or a new barcode (ADR 0069 point 4).
-  { schema: 'ContributionInput', properties: ['bean_id', 'barcode'] },
+  // A submission names an existing bean or a new barcode, and a typed maker or a picked maker_id
+  // (ADR 0069 point 4): two pairs, `not: { anyOf: [{ required }, { required }] }`. The app's
+  // submission screen sets only one of each (ContributorSubmissionTests, M8-T24).
+  { schema: 'ContributionInput', pairs: [['bean_id', 'barcode'], ['maker', 'maker_id']] },
 ];
 
 /** The components that become hand-written support structs, by their format. */
@@ -362,12 +364,18 @@ function describeStruct(doc, name, kinds, lists, groups, serverChecked) {
   const group = groups.find((g) => g.schema === name);
   const unchecked = serverChecked.find((e) => e.schema === name);
   if (unchecked !== undefined) {
+    // One pair is `not: { required }`; several are `not: { anyOf: [{ required }, ...] }`, in order.
+    const pairs = unchecked.pairs ?? [unchecked.properties];
     const keys = Object.keys(schema.not ?? {});
-    const notRequired = schema.not?.required;
-    if (group !== undefined || keys.length !== 1 || keys[0] !== 'required' || !Array.isArray(notRequired) || !sameSet(notRequired, unchecked.properties)) {
-      throw new Error(`${where}: SERVER_CHECKED_EXCLUSIONS expects not: { required: [${unchecked.properties.join(', ')}] }`);
+    const found = pairs.length === 1
+      ? (keys.length === 1 && keys[0] === 'required' ? [schema.not.required] : undefined)
+      : (keys.length === 1 && keys[0] === 'anyOf' && Array.isArray(schema.not.anyOf)
+        && schema.not.anyOf.every((e) => Object.keys(e ?? {}).join() === 'required') ? schema.not.anyOf.map((e) => e.required) : undefined);
+    const expected = pairs.map((p) => `{ required: [${p.join(', ')}] }`).join(', ');
+    if (group !== undefined || found === undefined || found.length !== pairs.length || !found.every((f, i) => Array.isArray(f) && sameSet(f, pairs[i]))) {
+      throw new Error(`${where}: SERVER_CHECKED_EXCLUSIONS expects not: ${pairs.length === 1 ? expected : `{ anyOf: [${expected}] }`}`);
     }
-    for (const key of notRequired) {
+    for (const key of pairs.flat()) {
       if (!Object.hasOwn(properties, key) || required.includes(key)) throw new Error(`${where}: exclusive ${key} must be an optional property`);
     }
   } else if (schema.not !== undefined || group !== undefined) {

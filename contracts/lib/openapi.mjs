@@ -83,6 +83,8 @@ export const RESPONSE_ONLY_FIELDS = {
   coffeedb_url: 'CoffeeDbUrl',
   // Since 0.23.0 (ADR 0069): the published curated entry of a bean.
   curated: 'BeanCurated',
+  // Since 0.23.0 (ADR 0069 point 7): the curated revision a shelf entry is answered with.
+  curated_revision: 'CuratedRevision',
 };
 /**
  * 3. Feedback free text: the feedback message (ADR 0043, CLAUDE.md
@@ -425,8 +427,13 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS) {
     }
     if (context.inNot) {
       const keys = Object.keys(schema);
-      if (keys.length !== 1 || keys[0] !== 'required' || !Array.isArray(schema.required)) {
-        add(path, 'not may only hold { required: [...] }');
+      const isRequired = keys.length === 1 && keys[0] === 'required' && Array.isArray(schema.required);
+      // Several exclusive pairs on one object (ContributionInput, 0.23.0): not: { anyOf: [{ required }, ...] }.
+      // Each anyOf entry is visited on its own (inNot), so it must itself be { required: [...] }.
+      const isAnyOfRequired = keys.length === 1 && keys[0] === 'anyOf' && Array.isArray(schema.anyOf) && schema.anyOf.length >= 2
+        && path[path.length - 1] === 'not';
+      if (!isRequired && !isAnyOfRequired) {
+        add(path, 'not may only hold { required: [...] } or { anyOf: [{ required: [...] }, ...] }');
       }
       return;
     }
@@ -1016,6 +1023,18 @@ export function checkCuratedText(doc) {
     if (schema !== undefined && reaches({ $ref: `${SCHEMAS_PREFIX}${schema}` })) {
       problems.push(`the export schema ${schema} (${itemType}) reaches the curated text`);
     }
+  }
+  // The one place the typed text comes back: the caller's own CSV export, in the columns of
+  // CSV_EXPORT.curatedText, which are exactly the submission's typed fields (ADR 0069 point 8).
+  // checkCsvExport pins that only that item type fills them and that the list sits nowhere else.
+  const exportMedia = doc?.paths?.[CSV_EXPORT.route]?.[CSV_EXPORT.method]?.responses?.[CSV_EXPORT.code]?.content?.[CSV_MEDIA_TYPE];
+  const exportColumns = isMap(exportMedia) ? exportMedia[CSV_CURATED_TEXT_COLUMNS_KEYWORD] : undefined;
+  const typedFields = Object.keys(CURATED_SUBMISSION.fields);
+  if (!Array.isArray(exportColumns) || JSON.stringify([...exportColumns].sort()) !== JSON.stringify([...typedFields].sort())) {
+    problems.push(`${CSV_EXPORT.method.toUpperCase()} ${CSV_EXPORT.route}: ${CSV_CURATED_TEXT_COLUMNS_KEYWORD} must name exactly the typed fields ${typedFields.join(', ')} of ${CURATED_SUBMISSION.schema}`);
+  }
+  if (isMap(exportMedia) && exportMedia[FEEDBACK_KEYWORD] === CURATED_MARKER) {
+    problems.push(`${CSV_EXPORT.method.toUpperCase()} ${CSV_EXPORT.route}: the export names its curated columns with ${CSV_CURATED_TEXT_COLUMNS_KEYWORD}, not ${FEEDBACK_KEYWORD}: ${CURATED_MARKER}`);
   }
   return [...new Set(problems)];
 }
@@ -1683,6 +1702,7 @@ export function compileComponentSchemas(doc) {
 export const CSV_COLUMNS_KEYWORD = 'x-csv-columns';
 export const CSV_ITEM_TYPES_KEYWORD = 'x-csv-item-types';
 export const CSV_FREE_TEXT_COLUMN_KEYWORD = 'x-csv-free-text-column';
+export const CSV_CURATED_TEXT_COLUMNS_KEYWORD = 'x-csv-curated-text-columns';
 export const CSV_ITEM_TYPE_COLUMN = 'item_type';
 export const CSV_EXPORT = {
   method: 'get',
@@ -1699,12 +1719,32 @@ export const CSV_EXPORT = {
     // the stored fields of POST /feedback (topic and satisfaction are FeedbackRequest's schemas)
     // and the server timestamp; the app version is not exported.
     feedback: { columns: ['created_at', 'topic', 'satisfaction', 'message'] },
+    // Since 0.23.0 (ADR 0069 point 8): the caller's contributor code, role and consent, their own
+    // submissions (with the typed name and maker, CSV_EXPORT.curatedText) and the photos of those.
+    // No route returns a submission as JSON with its text, so these are fixed column lists: the
+    // stored fields of POST /contributions and PUT /contributor/consent, and the server's times.
+    contributor: { columns: ['contributor_code', 'contributor', 'publication_consent', 'role_granted_at', 'consent_given_at'] },
+    contribution: {
+      columns: [
+        'contribution_id', 'state', 'created_at', 'vocabulary_version', 'bean_id', 'barcode', 'name', 'maker', 'maker_id',
+        'attributes_process', 'attributes_roast_level', 'attributes_origin', 'attributes_species', 'attributes_variety',
+      ],
+    },
+    contribution_photo: { columns: ['photo_id', 'contribution_id'] },
   },
+  // Response-only fields of a flattened schema that are not the caller's data, so no column:
+  // ShelfEntry.curated_revision is catalogue data joined at read time (ADR 0069 point 7).
+  omitted: { shelf_entry: ['curated_revision'] },
   // The one free-text column of the export (ADR 0043): the feedback message of the user's own
   // export, marked on the text/csv media type with `x-free-text: feedback` and
   // `x-csv-free-text-column: <column>`. checkFeedbackText and checkCsvExport fail if the marker is
   // anywhere else, names another column, or the column is filled by another item type.
   freeText: { itemType: 'feedback', column: 'message' },
+  // The caller's own typed curated text (ADR 0069 point 8): the name and maker of their own
+  // submissions, named on the text/csv media type by `x-csv-curated-text-columns`. checkCsvExport
+  // and checkCuratedText fail if the list sits anywhere else, names other columns, or another
+  // item type fills one of them.
+  curatedText: { itemType: 'contribution', columns: ['name', 'maker'] },
   wrappers: ['values', 'parameters', 'rating', 'consent'],
   // Nested objects whose fields take the object's name as a prefix although
   // their keys are not a vocabulary list: the per-bag attribute override
@@ -1757,7 +1797,11 @@ export function csvExportColumns(doc, exportSpec = CSV_EXPORT) {
   for (const [type, source] of Object.entries(exportSpec.itemTypes)) {
     const found = source.schema ? csvColumnsOf(doc, source.schema, exportSpec.wrappers, exportSpec.prefixed ?? []) : { columns: [...source.columns], problems: [] };
     problems.push(...found.problems.map((p) => `CSV item type ${type}: ${p}`));
-    const columns = [CSV_ITEM_TYPE_COLUMN, ...found.columns];
+    const omitted = exportSpec.omitted?.[type] ?? [];
+    for (const name of omitted) {
+      if (!found.columns.includes(name)) problems.push(`CSV item type ${type}: the omitted field ${name} is not a field of ${source.schema ?? 'its columns'}`);
+    }
+    const columns = [CSV_ITEM_TYPE_COLUMN, ...found.columns.filter((c) => !omitted.includes(c))];
     const duplicates = columns.filter((c, i) => columns.indexOf(c) !== i);
     if (duplicates.length > 0) problems.push(`CSV item type ${type}: duplicate columns ${[...new Set(duplicates)].join(', ')}`);
     byType[type] = columns;
@@ -1795,7 +1839,7 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
     }
     if (!isMap(node)) return;
     for (const [key, child] of Object.entries(node)) {
-      if ([CSV_COLUMNS_KEYWORD, CSV_ITEM_TYPES_KEYWORD, CSV_FREE_TEXT_COLUMN_KEYWORD].includes(key) && JSON.stringify(path) !== JSON.stringify(expectedPath)) {
+      if ([CSV_COLUMNS_KEYWORD, CSV_ITEM_TYPES_KEYWORD, CSV_FREE_TEXT_COLUMN_KEYWORD, CSV_CURATED_TEXT_COLUMNS_KEYWORD].includes(key) && JSON.stringify(path) !== JSON.stringify(expectedPath)) {
         problems.push(`${pointer(path)}: ${key} is only allowed on the ${CSV_MEDIA_TYPE} response of ${exportSpec.method.toUpperCase()} ${exportSpec.route}`);
       }
       walk(child, [...path, key]);
@@ -1847,6 +1891,27 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
     }
   } else if (media[CSV_FREE_TEXT_COLUMN_KEYWORD] !== undefined) {
     problems.push(`${where}: ${CSV_FREE_TEXT_COLUMN_KEYWORD} is not allowed here`);
+  }
+
+  // The caller's own typed curated text: exactly the columns of CSV_EXPORT.curatedText, filled by
+  // its item type alone (and never the feedback column).
+  const curated = exportSpec.curatedText;
+  if (curated !== undefined) {
+    if (JSON.stringify(media[CSV_CURATED_TEXT_COLUMNS_KEYWORD]) !== JSON.stringify(curated.columns)) {
+      problems.push(`${where}: ${CSV_CURATED_TEXT_COLUMNS_KEYWORD} must be [${curated.columns.join(', ')}], got ${JSON.stringify(media[CSV_CURATED_TEXT_COLUMNS_KEYWORD])}`);
+    }
+    if (free !== undefined && curated.columns.includes(free.column)) problems.push(`${where}: the curated text columns must not include the feedback column ${free.column}`);
+    const ownColumns = exportSpec.itemTypes[curated.itemType]?.columns;
+    const byType = csvExportColumns(doc, exportSpec).byType;
+    for (const column of curated.columns) {
+      if (!columns.includes(column)) problems.push(`${where}: the curated text column ${column} is not in ${CSV_COLUMNS_KEYWORD}`);
+      if (!Array.isArray(ownColumns) || !ownColumns.includes(column)) problems.push(`${where}: item type ${curated.itemType} does not have the curated text column ${column}`);
+      for (const [type, cols] of Object.entries(byType)) {
+        if (type !== curated.itemType && cols.includes(column)) problems.push(`${where}: item type ${type} must not fill the curated text column ${column}`);
+      }
+    }
+  } else if (media[CSV_CURATED_TEXT_COLUMNS_KEYWORD] !== undefined) {
+    problems.push(`${where}: ${CSV_CURATED_TEXT_COLUMNS_KEYWORD} is not allowed here`);
   }
 
   // The description pins the same lists.

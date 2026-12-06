@@ -322,8 +322,12 @@ const EXPORT_COLUMNS = [
   'scores_aroma', 'scores_flavour', 'scores_aftertaste', 'scores_acidity', 'scores_body', 'scores_sweetness', 'scores_balance', 'scores_overall',
   'intensities_acidity', 'intensities_body', 'intensities_bitterness', 'flavour_notes', 'buy_again', 'recipe_id', 'photo_id',
   'created_at', 'topic', 'satisfaction', 'message',
+  // Since 0.23.0 (ADR 0069 point 8): the contributor row, the caller's submissions and their photos.
+  'contributor_code', 'contributor', 'publication_consent', 'role_granted_at', 'consent_given_at',
+  'contribution_id', 'state', 'barcode', 'name', 'maker', 'maker_id',
+  'attributes_process', 'attributes_roast_level', 'attributes_origin', 'attributes_species', 'attributes_variety',
 ];
-const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo', 'feedback'];
+const EXPORT_ITEM_TYPES = ['profile', 'shelf_entry', 'brew', 'recipe', 'label_photo', 'feedback', 'contributor', 'contribution', 'contribution_photo'];
 const csvMedia = (d) => d.paths['/export'].get.responses['200'].content['text/csv'];
 
 test('openapi.yaml: the export header is pinned in x-csv-columns and in the description, and they agree', () => {
@@ -346,7 +350,7 @@ test('openapi.yaml: every field of the exported resources has exactly one column
   assert.deepEqual(byType.label_photo, ['item_type', 'photo_id', 'bean_id']);
   assert.deepEqual(byType.feedback, ['item_type', 'created_at', 'topic', 'satisfaction', 'message']);
   // vocabulary_version is carried by the items that carry it, and only those.
-  assert.deepEqual(EXPORT_ITEM_TYPES.filter((t) => byType[t].includes('vocabulary_version')), ['shelf_entry', 'brew', 'recipe']);
+  assert.deepEqual(EXPORT_ITEM_TYPES.filter((t) => byType[t].includes('vocabulary_version')), ['shelf_entry', 'brew', 'recipe', 'contribution']);
   // Counters and pending uploads are not resources of the contract, so they have no column.
   for (const column of EXPORT_COLUMNS) assert.doesNotMatch(column, /lookup|pending|upload|count|expires/);
   assert.deepEqual([...new Set(Object.values(byType).flat())].sort(), [...EXPORT_COLUMNS].sort());
@@ -389,7 +393,7 @@ test('CSV export check fails on a malformed header list or item type list', () =
     [(m) => { m['x-csv-columns'] = ['item_type', 'Locale']; }, 'x-csv-columns entry "Locale" is not snake_case'],
     [(m) => { m['x-csv-columns'].push('locale'); }, 'x-csv-columns repeats locale'],
     [(m) => { m['x-csv-columns'] = [...m['x-csv-columns'].slice(1), 'item_type']; }, 'the first column must be item_type'],
-    [(m) => { m['x-csv-item-types'] = ['brew', 'profile', 'shelf_entry', 'recipe', 'label_photo', 'feedback']; }, 'x-csv-item-types must be profile, shelf_entry, brew, recipe, label_photo, feedback'],
+    [(m) => { m['x-csv-item-types'] = ['brew', 'profile', 'shelf_entry', 'recipe', 'label_photo', 'feedback']; }, 'x-csv-item-types must be profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo'],
     [(m) => { delete m['x-csv-columns']; }, 'x-csv-columns must be a non-empty list'],
   ];
   for (const [mutate, fragment] of cases) assertProblem(checkCsvExport(broken((d) => mutate(csvMedia(d)))), fragment);
@@ -406,7 +410,7 @@ test('CSV export check fails when the description and the extension disagree', (
   assertProblem(checkCsvExport(edit('\ncolumns: ', '\nheader: ')), 'the description has no line "columns: a,b,c"');
   assertProblem(checkCsvExport(edit('item_types: profile,shelf_entry,', 'item_types: shelf_entry,profile,')), 'the description\'s "item_types:" line differs');
   assertProblem(checkCsvExport(edit('| `milk` | brew, recipe |', '| `milk` | brew |')), 'the column table says milk is filled by brew, the schemas say brew, recipe');
-  assertProblem(checkCsvExport(edit('| `photo_id` | label_photo | Id |\n', '')), 'the description\'s column table does not list x-csv-columns in order');
+  assertProblem(checkCsvExport(edit('| `photo_id` | label_photo, contribution_photo | Id |\n', '')), 'the description\'s column table does not list x-csv-columns in order');
   // Moving a column in the extension alone breaks both description pins.
   const moved = checkCsvExport(broken((d) => {
     const columns = csvMedia(d)['x-csv-columns'];
@@ -2028,8 +2032,10 @@ const csvFeedbackSpec = (itemTypes, freeText = CSV_EXPORT.freeText) => ({ ...CSV
 test('export feedback: item type, columns, the topic and satisfaction ids of the request, and the one free-text column', () => {
   assert.deepEqual(CSV_EXPORT.itemTypes.feedback, { columns: ['created_at', 'topic', 'satisfaction', 'message'] });
   assert.deepEqual(CSV_EXPORT.freeText, { itemType: 'feedback', column: 'message' });
-  assert.deepEqual(csvMedia(doc)['x-csv-item-types'].at(-1), 'feedback');
-  assert.deepEqual(csvMedia(doc)['x-csv-columns'].slice(-4), ['created_at', 'topic', 'satisfaction', 'message']);
+  // Since 0.23.0 the contributor item types follow feedback (ADR 0069 point 8).
+  assert.deepEqual(csvMedia(doc)['x-csv-item-types'].slice(5, 6), ['feedback']);
+  const header = csvMedia(doc)['x-csv-columns'];
+  assert.deepEqual(header.slice(header.indexOf('created_at'), header.indexOf('message') + 1), ['created_at', 'topic', 'satisfaction', 'message']);
   assert.equal(csvMedia(doc)['x-free-text'], 'feedback');
   assert.equal(csvMedia(doc)['x-csv-free-text-column'], 'message');
   // topic and satisfaction are the schemas of the request (vocabulary v5), not new lists.
@@ -2042,9 +2048,11 @@ test('export feedback: item type, columns, the topic and satisfaction ids of the
   assert.match(table, /\| `message` \| feedback \| /);
   // Only the feedback type fills any of the four new columns; the raw body schema is unchanged.
   const { byType } = csvExportColumns(doc);
-  for (const column of ['created_at', 'topic', 'satisfaction', 'message']) {
+  for (const column of ['topic', 'satisfaction', 'message']) {
     assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes(column)), ['feedback'], column);
   }
+  // created_at is shared with the caller's submissions since 0.23.0 (a timestamp, not text).
+  assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes('created_at')), ['feedback', 'contribution']);
   assert.deepEqual(csvMedia(doc).schema, { type: 'string', contentMediaType: 'text/csv' });
   assert.deepEqual(checkFeedbackText(doc), []);
   assert.deepEqual(checkCsvExport(doc), []);
@@ -2410,7 +2418,9 @@ test('Bean gains an optional read-only catalogue_coffee: our id, the kept name a
 });
 
 test('catalogue_coffee and coffeedb_url are response-only: no request body or parameter reaches them', () => {
-  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode', catalogue_coffee: 'BeanCatalogueCoffee', coffeedb_url: 'CoffeeDbUrl', curated: 'BeanCurated' });
+  assert.deepEqual(RESPONSE_ONLY_FIELDS, {
+    country_code: 'CountryCode', catalogue_coffee: 'BeanCatalogueCoffee', coffeedb_url: 'CoffeeDbUrl', curated: 'BeanCurated', curated_revision: 'CuratedRevision',
+  });
   assert.deepEqual(findRequestFreeText(doc), []);
   assert.deepEqual(checkResponseOnlyFields(doc), []);
   const problems = findRequestFreeText(broken((d) => {
@@ -2648,3 +2658,80 @@ test('the contributor routes: the role is read, never written; every route needs
   assert.deepEqual(API_ENUMS.contribution_state, ['pending', 'accepted', 'rejected']);
 });
 
+
+// ---- 0.23.0 after review: the export of a person's submissions, the refresh, the exclusions ----
+
+test('export: the caller\'s contributor row, submissions and their photos; the typed text only in name and maker of contribution', () => {
+  assert.deepEqual(CSV_EXPORT.itemTypes.contributor, { columns: ['contributor_code', 'contributor', 'publication_consent', 'role_granted_at', 'consent_given_at'] });
+  assert.deepEqual(CSV_EXPORT.itemTypes.contribution_photo, { columns: ['photo_id', 'contribution_id'] });
+  assert.deepEqual(CSV_EXPORT.curatedText, { itemType: 'contribution', columns: ['name', 'maker'] });
+  assert.deepEqual(csvMedia(doc)['x-csv-curated-text-columns'], ['name', 'maker']);
+  // The typed fields of the submission are exactly the curated columns.
+  assert.deepEqual(Object.keys(CURATED_SUBMISSION.fields), ['name', 'maker']);
+  const { byType } = csvExportColumns(doc);
+  for (const column of ['name', 'maker', 'state', 'maker_id', 'barcode']) {
+    assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes(column)), ['contribution'], column);
+  }
+  assert.deepEqual(Object.keys(byType).filter((t) => byType[t].includes('contribution_id')), ['contribution', 'contribution_photo']);
+  const description = doc.paths['/export'].get.description;
+  for (const fragment of ['ADR 0069 point 8', '`name` and `maker` (item type `contribution`) are written by\n  the same rule'.replace('\n  ', ' ')]) {
+    assert.ok(description.replace(/\s+/g, ' ').includes(fragment.replace(/\s+/g, ' ')), fragment);
+  }
+  assert.deepEqual(checkCsvExport(doc), []);
+  assert.deepEqual(checkCuratedText(doc), []);
+});
+
+test('export lint fails: the curated text columns moved, widened, filled by another item type, or put anywhere else', () => {
+  assertProblem(checkCsvExport(broken((d) => { csvMedia(d)['x-csv-curated-text-columns'] = ['name', 'maker', 'message']; })), 'x-csv-curated-text-columns must be [name, maker]');
+  assertProblem(checkCuratedText(broken((d) => { csvMedia(d)['x-csv-curated-text-columns'] = ['name']; })), 'must name exactly the typed fields name, maker of ContributionInput');
+  assertProblem(checkCuratedText(broken((d) => { delete csvMedia(d)['x-csv-curated-text-columns']; })), 'must name exactly the typed fields');
+  assertProblem(checkCsvExport(broken((d) => {
+    d.paths['/profile'].get.responses['200'].content['application/json']['x-csv-curated-text-columns'] = ['name', 'maker'];
+  })), 'x-csv-curated-text-columns is only allowed on the text/csv response of GET /export');
+  // Another item type filling a curated column: a resource field named maker.
+  assertProblem(checkCsvExport(broken((d) => {
+    schemas(d).ShelfEntryInput.properties.maker = { $ref: '#/components/schemas/Id' };
+    csvMedia(d)['x-csv-columns'] = [...csvMedia(d)['x-csv-columns']];
+  })), 'item type shelf_entry must not fill the curated text column maker');
+  // The typed text marker on the export media type instead of the column list.
+  assertProblem(checkCuratedText(broken((d) => { csvMedia(d)['x-free-text'] = 'curated'; })), 'not x-free-text: curated');
+  // A JSON response still never returns it, the caller's own included.
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).Contribution.properties.maker = curatedRef('CuratedMakerName'); })), 'GET /contributions: a response reaches the curated text');
+});
+
+test('refresh: a shelf entry carries the curated revision of its bean, response-only and not exported (ADR 0069 point 7)', () => {
+  const s = schemas(doc);
+  assert.equal(s.ShelfEntry.properties.curated_revision.$ref, '#/components/schemas/CuratedRevision');
+  assert.equal(s.BeanCurated.properties.revision.$ref, '#/components/schemas/CuratedRevision');
+  assert.deepEqual({ type: s.CuratedRevision.type, minimum: s.CuratedRevision.minimum, maximum: s.CuratedRevision.maximum }, { type: 'integer', minimum: 1, maximum: 1000000 });
+  assert.ok(!('curated_revision' in s.ShelfEntryInput.properties));
+  assert.deepEqual(CSV_EXPORT.omitted, { shelf_entry: ['curated_revision'] });
+  assert.ok(!csvMedia(doc)['x-csv-columns'].includes('curated_revision'));
+  assert.deepEqual(validate('ShelfEntry', { shelf_entry_id: ULID_A, values: { vocabulary_version: 6, bean_id: ULID_B, purchase_date: '2026-12-01' }, curated_revision: 3 }), []);
+  assert.notDeepEqual(validate('ShelfEntry', { shelf_entry_id: ULID_A, values: { vocabulary_version: 6, bean_id: ULID_B, purchase_date: '2026-12-01' }, curated_revision: 0 }), []);
+  // Sent by a client, it is refused by the lint.
+  assertProblem(findRequestFreeText(broken((d) => { schemas(d).ShelfEntryInput.properties.curated_revision = { $ref: '#/components/schemas/CuratedRevision' }; })), 'curated_revision');
+  // An omitted column that is no field is a problem, and dropping the omission adds a column the header lacks.
+  assertProblem(csvExportColumns(doc, { ...CSV_EXPORT, omitted: { shelf_entry: ['revision'] } }).problems, 'the omitted field revision is not a field of ShelfEntry');
+  assertProblem(checkCsvExport(doc, { ...CSV_EXPORT, omitted: {} }), 'x-csv-columns lacks the field columns curated_revision');
+});
+
+test('ContributionInput: bean_id or barcode, and maker or maker_id, never both of either pair', () => {
+  assert.deepEqual(schemas(doc).ContributionInput.not, { anyOf: [{ required: ['bean_id', 'barcode'] }, { required: ['maker', 'maker_id'] }] });
+  const base = { vocabulary_version: 6, bean_id: ULID_A, attributes: {} };
+  assert.deepEqual(validate('ContributionInput', { ...base, maker: 'Example Roastery' }), []);
+  assert.deepEqual(validate('ContributionInput', { ...base, maker_id: ULID_B }), []);
+  assert.notDeepEqual(validate('ContributionInput', { ...base, maker: 'Example Roastery', maker_id: ULID_B }), [], 'maker and maker_id');
+  assert.notDeepEqual(validate('ContributionInput', { ...base, barcode: '4006381333931' }), [], 'bean_id and barcode');
+  // The lint keeps not to required lists: one anyOf entry, or another keyword inside, fails.
+  assertProblem(lintSchemas(broken((d) => { schemas(d).ContributionInput.not = { anyOf: [{ required: ['bean_id', 'barcode'] }] }; })), 'not may only hold');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).ContributionInput.not = { anyOf: [{ required: ['bean_id', 'barcode'] }, { properties: {} }] }; })), 'not may only hold');
+});
+
+test('account deletion names the submissions, their photos and the contributor code, role and consent', () => {
+  const remove = doc.paths['/account'].delete;
+  for (const fragment of ['submissions', 'contributor code, role', 'consent', 'ADR 0069']) assert.ok(remove.summary.includes('submissions') && remove.description.includes(fragment), fragment);
+  const complete = doc.paths['/label_photos/{photo_id}/complete'].post;
+  assert.match(complete.description, /contribution photo/);
+  assert.match(complete.description, /promotes/);
+});

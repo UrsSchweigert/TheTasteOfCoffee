@@ -92,10 +92,13 @@ describe('GET /export: the feedback rows', () => {
       h.store.now = new Date(h.store.now.getTime() + 1000);
     }
     const csv = (await h.call('GET', '/export')).body as string;
-    expect(csv).toContain(',"\'=SUM(A1)"\r\n');
-    expect(csv).toContain(',"\'\'x"\r\n');
-    expect(csv).toContain(',"He said ""hi"", then\nleft"\r\n');
-    expect(csv).toContain(',"\'-5 @ +1"\r\n');
+    // The message cell, then the empty cells of the columns after it (contract 0.23.0 added the
+    // contributor columns after message), then CRLF.
+    const after = `${',""'.repeat(EXPORT_CSV_COLUMNS.length - 1 - EXPORT_CSV_COLUMNS.indexOf('message'))}\r\n`;
+    expect(csv).toContain(`,"'=SUM(A1)"${after}`);
+    expect(csv).toContain(`,"''x"${after}`);
+    expect(csv).toContain(`,"He said ""hi"", then\nleft"${after}`);
+    expect(csv).toContain(`,"'-5 @ +1"${after}`);
     const rows = feedbackRows(csv);
     expect(rows.every((r) => r.length === EXPORT_CSV_COLUMNS.length)).toBe(true);
     expect(rows.map((r) => messageFromCell(r[COL('message')] ?? ''))).toEqual(messages);

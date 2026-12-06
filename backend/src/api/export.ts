@@ -16,7 +16,9 @@
 // - a column a row does not have is `""`.
 // Every value is an id, a vocabulary id, a number, a boolean, a date or a
 // timestamp, except the `message` of a `feedback` row (the caller's own text,
-// ADR 0043), which messageCell writes by the contract's quoting rule. In
+// ADR 0043), which messageCell writes by the contract's quoting rule (and,
+// from M8-T13, the `name` and `maker` of a `contribution` row by the same rule,
+// contract 0.23.0, ADR 0069 point 8). In
 // any other field, a value that holds a double quote, comma, CR or LF (or `;`
 // in a list), a number with an exponent, or a flattened field that is not a
 // column cannot happen with the stored schemas; if it ever did, the export fails
@@ -169,6 +171,12 @@ function rowsByType(items: ExportItems): Record<ExportCsvItemType, () => Row[]> 
     label_photo: () => items.labelPhotos.map((photo) => row('label_photo', { photo_id: photo.photoId, bean_id: photo.beanId })),
     // The caller's own feedback (contract 0.16.0, ADR 0043), in the order the store gave it (ascending creation time).
     feedback: () => items.feedback.map((entry) => feedbackRow(entry)),
+    // The contributor code, submissions and their photos (contract 0.23.0, ADR 0069 point 8).
+    // Nothing stores them yet: M8-T13 adds the store and fills these rows (name and maker by
+    // messageCell's rule) before the submission route is served.
+    contributor: () => [],
+    contribution: () => [],
+    contribution_photo: () => [],
   };
 }
 

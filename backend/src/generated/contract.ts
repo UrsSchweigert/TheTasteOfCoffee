@@ -434,12 +434,15 @@ export const BeanCatalogueCoffeeSchema = z.strictObject({
 });
 export type BeanCatalogueCoffee = z.infer<typeof BeanCatalogueCoffeeSchema>;
 
+export const CuratedRevisionSchema = z.int().min(1).max(1000000);
+export type CuratedRevision = z.infer<typeof CuratedRevisionSchema>;
+
 export const BeanCuratedSchema = z.strictObject({
   name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 80, { error: 'Too long' }),
   maker_id: IdSchema,
   maker: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' }),
   image_id: IdSchema.optional(),
-  revision: z.int().min(1).max(1000000),
+  revision: CuratedRevisionSchema,
 });
 export type BeanCurated = z.infer<typeof BeanCuratedSchema>;
 
@@ -512,6 +515,9 @@ export const ContributionInputSchema = z.strictObject({
 }).superRefine((value, ctx) => {
   if (isPresent(value, 'bean_id') && isPresent(value, 'barcode')) {
     ctx.addIssue({ code: 'custom', message: 'bean_id, barcode exclude each other', path: [] });
+  }
+  if (isPresent(value, 'maker') && isPresent(value, 'maker_id')) {
+    ctx.addIssue({ code: 'custom', message: 'maker, maker_id exclude each other', path: [] });
   }
 });
 export type ContributionInput = z.infer<typeof ContributionInputSchema>;
@@ -637,6 +643,7 @@ export type ShelfEntryInput = z.infer<typeof ShelfEntryInputSchema>;
 export const ShelfEntrySchema = z.strictObject({
   shelf_entry_id: IdSchema,
   values: ShelfEntryInputSchema,
+  curated_revision: CuratedRevisionSchema.optional(),
 });
 export type ShelfEntry = z.infer<typeof ShelfEntrySchema>;
 
@@ -957,6 +964,7 @@ export const componentSchemas = {
   BeanCreate: BeanCreateSchema,
   Bean: BeanSchema,
   BeanCurated: BeanCuratedSchema,
+  CuratedRevision: CuratedRevisionSchema,
   CuratedMaker: CuratedMakerSchema,
   CuratedMakerPage: CuratedMakerPageSchema,
   CuratedCoffeePage: CuratedCoffeePageSchema,

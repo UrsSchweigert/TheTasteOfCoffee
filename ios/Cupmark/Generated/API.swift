@@ -91,7 +91,7 @@ enum API {
         /// 0011).
         case getCatalogueImage = "getCatalogueImage"
         /// POST /label_photos/{photo_id}/complete. Check, strip and store an uploaded label photo
-        /// (ADR 0016).
+        /// or contribution photo (ADR 0016, ADR 0069).
         case completeLabelPhoto = "completeLabelPhoto"
         /// GET /shelf. List the caller's shelf entries.
         case listShelfEntries = "listShelfEntries"
@@ -137,8 +137,8 @@ enum API {
         case postPlacementEvents = "postPlacementEvents"
         /// GET /export. Export every item of the caller as CSV.
         case exportData = "exportData"
-        /// DELETE /account. Delete the caller's account, every item of the caller and the caller's
-        /// label photos.
+        /// DELETE /account. Delete the caller's account, every item of the caller, the caller's
+        /// label photos and the caller's submissions with their photos.
         case deleteAccount = "deleteAccount"
 
         /// The HTTP method.
@@ -553,6 +553,11 @@ enum API {
     /// the widest over all published versions; the server checks each value against the version
     /// sent and answers 400 outside it. A stored score is returned as it was sent, never converted.
     typealias Score = Double
+
+    /// `CuratedRevision` (1 to 1000000). The revision of a bean's curated entry (ADR 0069 points 1
+    /// and 7). It grows by one with every publish and every unpublish and never goes down, so a
+    /// republished entry always has a higher revision than the one an app cached. Response-only.
+    typealias CuratedRevision = Int
 
     /// `ContributorCode` (pattern ^[0-9A-HJKMNP-TV-Z]{10}$). The caller's contributor code: 10
     /// characters of Crockford base32, random, made by the server; not the account id. Shown in the
@@ -1014,8 +1019,9 @@ enum API {
     /// typed by an admin or by a trusted contributor and checked and published by an admin; they
     /// are text from the source curated, shown as plain text only (never as markup) and never
     /// logged. Response-only: no request body or parameter may reach this schema or a property
-    /// named curated (RESPONSE_ONLY_FIELDS). revision grows with every publish, so the app replaces
-    /// its cached bean when it differs.
+    /// named curated (RESPONSE_ONLY_FIELDS). revision grows with every publish and unpublish;
+    /// ShelfEntry.curated_revision carries it so the pull knows when to re-read the bean (ADR 0069
+    /// point 7).
     struct BeanCurated: APIObject {
         static let schemaName = "BeanCurated"
         static let propertyNames: Set<String> = ["image_id", "maker", "maker_id", "name", "revision"]
@@ -1035,14 +1041,14 @@ enum API {
         var imageId: API.Id?
 
         /// `revision`. The published revision, 1 for the first publish.
-        var revision: Int
+        var revision: API.CuratedRevision
 
         init(
             name: String,
             makerId: API.Id,
             maker: String,
             imageId: API.Id? = nil,
-            revision: Int
+            revision: API.CuratedRevision
         ) {
             self.name = name
             self.makerId = makerId
@@ -1226,9 +1232,9 @@ enum API {
     }
 
     /// `ContributionInput`. One submission of a trusted contributor. bean_id and barcode exclude
-    /// each other; maker and maker_id too (the server refuses both, 400). name and maker are the
-    /// only typed text (CuratedName, CuratedMakerName); everything else is an id, a barcode or a
-    /// vocabulary id. No photo here: photos follow with POST
+    /// each other; maker and maker_id too (the schema refuses both of either pair, 400). name and
+    /// maker are the only typed text (CuratedName, CuratedMakerName); everything else is an id, a
+    /// barcode or a vocabulary id. No photo here: photos follow with POST
     /// /contributions/{contribution_id}/photos.
     struct ContributionInput: APIObject {
         static let schemaName = "ContributionInput"
@@ -2106,7 +2112,7 @@ enum API {
     /// `ShelfEntry`.
     struct ShelfEntry: APIObject {
         static let schemaName = "ShelfEntry"
-        static let propertyNames: Set<String> = ["shelf_entry_id", "values"]
+        static let propertyNames: Set<String> = ["curated_revision", "shelf_entry_id", "values"]
 
         /// `shelf_entry_id`.
         var shelfEntryId: API.Id
@@ -2114,17 +2120,29 @@ enum API {
         /// `values`.
         var values: API.ShelfEntryInput
 
+        /// `curated_revision`. Added in 0.23.0 (ADR 0069 point 7), additive: older apps ignore it.
+        /// The revision of the published curated entry of this entry's bean
+        /// (Bean.curated.revision), joined by the server when it answers a shelf entry; absent when
+        /// the bean has no published entry. The pull compares it with the cached bean and re-reads
+        /// the bean (GET /beans/{bean_id}) when presence differs or this value is higher.
+        /// Response-only (the lint checks) and catalogue data, not the user's: it is not in the CSV
+        /// export.
+        var curatedRevision: API.CuratedRevision?
+
         init(
             shelfEntryId: API.Id,
-            values: API.ShelfEntryInput
+            values: API.ShelfEntryInput,
+            curatedRevision: API.CuratedRevision? = nil
         ) {
             self.shelfEntryId = shelfEntryId
             self.values = values
+            self.curatedRevision = curatedRevision
         }
 
         enum CodingKeys: String, CodingKey {
             case shelfEntryId = "shelf_entry_id"
             case values = "values"
+            case curatedRevision = "curated_revision"
         }
     }
 
@@ -3728,7 +3746,7 @@ enum API {
             "LabelPhotoUploadForm": ["fields", "url"],
             "LabelPhotoUploadFields": ["bucket", "content_type", "key", "policy", "x_amz_algorithm", "x_amz_credential", "x_amz_date", "x_amz_security_token", "x_amz_signature"],
             "ShelfEntryInput": ["attribute_overrides", "bag_size", "bean_id", "finished", "position", "price_band", "purchase_date", "roast_date", "vocabulary_version"],
-            "ShelfEntry": ["shelf_entry_id", "values"],
+            "ShelfEntry": ["curated_revision", "shelf_entry_id", "values"],
             "ShelfEntryPage": ["items", "next_cursor"],
             "BrewParameters": ["brew_time_s", "dose_dg", "grind_normalised", "grind_setting", "grinder", "method", "milk", "water_g", "water_temp_c", "water_temp_special", "water_type"],
             "Scores": ["acidity", "aftertaste", "aroma", "balance", "body", "flavour", "overall", "sweetness"],

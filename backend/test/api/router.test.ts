@@ -33,7 +33,8 @@ async function newShelf(h: Harness, sub = ALICE_SUB): Promise<string> {
  * Each leaves this list in the task that implements it. Empty since M4-T10.
  */
 // Empty again since M7-T22 served the pick-flow reads; the curated and contributor routes of
-// M8-T1 (ADR 0069) wait for M8-T2 and M8-T3.
+// M8-T1 (ADR 0069) wait for their tasks: /contributor and /contributor/consent for M8-T12, the
+// /contributions routes for M8-T13, the /curated_makers browse routes for M8-T14.
 const CONTRACT_ONLY_PATHS: string[] = [
   '/curated_makers',
   '/curated_makers/{maker_id}/coffees',

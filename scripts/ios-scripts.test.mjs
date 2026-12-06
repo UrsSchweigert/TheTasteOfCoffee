@@ -29,6 +29,7 @@ import {
 } from './generate-ios-vocabulary.mjs';
 import {
   EXCLUDED_OPERATIONS,
+  SERVER_CHECKED_EXCLUSIONS,
   GENERATED_FILE as API_GENERATED_FILE,
   describeApi,
   describeOperations,
@@ -810,6 +811,18 @@ test('generate-ios-api: a server-checked exclusion keeps two optional properties
   assert.match(swift, /var tempSpecial: Int\?$/m);
   assert.throws(() => generateFixture(apiFixture(), { ...apiOptions, serverChecked }), /SERVER_CHECKED_EXCLUSIONS expects/);
   assert.throws(() => generateFixture(doc, { ...apiOptions, serverChecked: [{ schema: 'Gone', properties: [] }] }), /EXCLUSIVE_GROUPS|SERVER_CHECKED_EXCLUSIONS/);
+});
+
+test('generate-ios-api: several server-checked pairs are not: { anyOf: [{ required }, ...] }, in order (ContributionInput)', () => {
+  const doc = apiFixture();
+  for (const name of ['a', 'b', 'c', 'd']) doc.components.schemas.Thing.properties[name] = { type: 'integer' };
+  doc.components.schemas.Thing.not = { anyOf: [{ required: ['a', 'b'] }, { required: ['c', 'd'] }] };
+  const serverChecked = [{ schema: 'Thing', pairs: [['a', 'b'], ['c', 'd']] }];
+  const swift = generateFixture(doc, { ...apiOptions, serverChecked });
+  for (const name of ['a', 'b', 'c', 'd']) assert.match(swift, new RegExp(`var ${name}: Int\\?$`, 'm'));
+  assert.throws(() => generateFixture(doc, { ...apiOptions, serverChecked: [{ schema: 'Thing', pairs: [['a', 'b'], ['c', 'x']] }] }), /SERVER_CHECKED_EXCLUSIONS expects not: \{ anyOf/);
+  assert.throws(() => generateFixture(doc, { ...apiOptions, serverChecked: [{ schema: 'Thing', properties: ['a', 'b'] }] }), /SERVER_CHECKED_EXCLUSIONS expects not: \{ required/);
+  assert.deepEqual(SERVER_CHECKED_EXCLUSIONS.find((e) => e.schema === 'ContributionInput'), { schema: 'ContributionInput', pairs: [['bean_id', 'barcode'], ['maker', 'maker_id']] });
 });
 
 test('generate-ios-api: shapes it cannot represent fail instead of being dropped', () => {

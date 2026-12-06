@@ -71,6 +71,27 @@ describe('generator', () => {
     expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 80, readOnly: true, 'x-free-text-from': 'contributor' } })).toThrow(/must be one of/);
   });
 
+  it('emits one check per excluded pair of not: { anyOf: [{ required }, ...] } (ContributionInput, ADR 0069)', () => {
+    const source = generate({
+      A: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { a: { type: 'boolean' }, b: { type: 'boolean' }, c: { type: 'boolean' }, d: { type: 'boolean' } },
+        not: { anyOf: [{ required: ['a', 'b'] }, { required: ['c', 'd'] }] },
+      },
+    });
+    expect(source).toContain("message: 'a, b exclude each other'");
+    expect(source).toContain("message: 'c, d exclude each other'");
+    expect(() => generate({ A: { type: 'object', additionalProperties: false, properties: { a: { type: 'boolean' } }, not: { anyOf: [{ required: ['a'] }] } } })).toThrow(/not is only supported/);
+    expect(() => generate({ A: { type: 'object', additionalProperties: false, properties: { a: { type: 'boolean' } }, not: { anyOf: [{ required: ['a'] }, { properties: {} }] } } })).toThrow(/anyOf entries are only supported/);
+    // The generated submission schema refuses both of either pair.
+    const base = { vocabulary_version: 6, bean_id: '01JDQ6Y8Z5W4V3T2S1R0P9N8M1', attributes: {} };
+    expect(componentSchemas.ContributionInput.safeParse({ ...base, maker: 'Example Roastery' }).success).toBe(true);
+    expect(componentSchemas.ContributionInput.safeParse({ ...base, maker_id: '01JDQ6Y8Z5W4V3T2S1R0P9N8M2' }).success).toBe(true);
+    expect(componentSchemas.ContributionInput.safeParse({ ...base, maker: 'Example Roastery', maker_id: '01JDQ6Y8Z5W4V3T2S1R0P9N8M2' }).success).toBe(false);
+    expect(componentSchemas.ContributionInput.safeParse({ ...base, barcode: '4006381333931' }).success).toBe(false);
+  });
+
   it.each([
     ['another marker value', { type: 'string', maxLength: 1000, 'x-free-text': 'note' }, /must be feedback/],
     ['another length', { type: 'string', maxLength: 5000, 'x-free-text': 'feedback' }, /needs maxLength 1000/],

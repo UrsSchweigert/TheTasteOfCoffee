@@ -13,8 +13,9 @@
 #   `x-free-text: feedback` and the curated name and maker an admin types
 #   (`x-free-text: curated`, ADR 0069). Every write route needs a confirmation_id.
 # - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
-#   contract since 0.23.0; their one input directory in ios/ is added here with
-#   M8-T6.
+#   contract since 0.23.0; their one input directory in ios/
+#   (ios/Cupmark/ContributorText/, one file, TextField only) is added here with
+#   M8-T23.
 # Run from anywhere; exits 1 on any finding.
 set -euo pipefail
 

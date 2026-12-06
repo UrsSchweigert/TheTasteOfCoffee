@@ -108,6 +108,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/roaster_countries',
     // M8-T1, ADR 0069.
     'GET /admin/contributions', 'GET /admin/photos/{photo_id}', 'GET /admin/curated_makers', 'GET /admin/curated_entries', 'GET /admin/contributors',
+    // After the M8-T1 review: the unverified-bean queue and one code's state.
+    'GET /admin/unverified_beans', 'GET /admin/contributors/{contributor_code}',
   ];
   const writes = [
     '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
@@ -662,4 +664,31 @@ test('curated schemas accept what ADR 0069 allows and reject what it forbids', (
   assert.deepEqual(validate('Applied', { audit_id: ULID, created_id: OTHER_ULID }), []);
   const record = { audit_id: ULID, at: '2026-12-06T10:00:00Z', actor: 'operator', process_id: 'operator_write', subject_kind: 'contribution', subject_id: OTHER_ULID, mode: 'decided', decision_id: 'contribution_rejected', reason_id: 'copied_text', version: 'none' };
   assert.deepEqual(validate('AuditRecord', record), []);
+});
+
+test('admin 0.4.0 after review: the unverified-bean queue, its photos, and one contributor code\'s state', () => {
+  const s = doc.components.schemas;
+  // The queue serves label photos of unverified beans through the photo route; they are review material only.
+  assert.match(doc.paths['/admin/photos/{photo_id}'].get.description, /label photo of a bean that is\s+still in the review\s+queue/);
+  assert.match(doc.paths['/admin/photos/{photo_id}'].get.description, /never promoted/);
+  assert.equal(s.AdminUnverifiedBean.properties.label_photo_ids.items.$ref, '#/components/schemas/Id');
+  assert.ok(!('user_id' in s.AdminUnverifiedBean.properties));
+  // The Open Food Facts text is catalogue text of its source, on the queue read only.
+  for (const property of ['name', 'brand']) assert.equal(s.AdminOpenFoodFactsText.properties[property]['x-free-text-from'], 'open_food_facts');
+  assert.deepEqual(
+    ADMIN_CATALOGUE_TEXT.filter((f) => f.schema === 'AdminOpenFoodFactsText').map((f) => f.operations),
+    [['adminListUnverifiedBeans'], ['adminListUnverifiedBeans']],
+  );
+  // One code: the path is the code's pattern; the answer names no account; the page normalises typed codes.
+  const lookup = doc.paths['/admin/contributors/{contributor_code}'].get;
+  assert.equal(lookup.operationId, 'adminGetContributor');
+  assert.deepEqual(Object.keys(lookup.responses).sort(), ['200', '400', '401', '403', '404', '429']);
+  assert.equal(doc.components.parameters.ContributorCodePath.schema.$ref, '#/components/schemas/ContributorCode');
+  assert.match(lookup.description, /I and L read as 1, O read as 0/);
+  assert.deepEqual(Object.keys(s.AdminContributorState.properties), ['contributor_code', 'contributor', 'since', 'publication_consent', 'pending']);
+  // Typed curated text reaches neither new read.
+  assert.deepEqual(checkAdminCuratedText(doc), []);
+  assertProblem(checkAdminCuratedText(broken((d) => {
+    d.components.schemas.AdminUnverifiedBean.properties.suggested = { $ref: '#/components/schemas/CuratedName' };
+  })), 'GET /admin/unverified_beans: its responses reach CuratedName');
 });
