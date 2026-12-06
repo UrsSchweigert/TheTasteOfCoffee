@@ -5423,7 +5423,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - It says what happens to old brews: unchanged. A `fully_automatic` brew logged before with grams keeps showing its grams; new ones use the wheels. Whether the grams of old ones still count in the recipe ranges.
   - It names the two questions for the owner and the default taken if unanswered: (a) does pour-over (V60, Chemex, Kalita) count as "Filter coffee" for the basic list, or only the filter machine (`batch_filter`)? Default: only `batch_filter`, pour-over stays advanced. (b) How many steps do the owner's machine wheels have, and what are their names? Default: 5 and 5 as above.
   - Cost: none (no new resource). Privacy: the switch is local only; the wheels are two ids in a brew, like the other brew fields.
-  - Stops for the owner's answer to (a) and (b) only if the answers change the number of vocabulary ids; otherwise the lead decides (ADR 0014).
+  - Owner answers, 2026-12-07: (a) agreed, only `batch_filter` is "Filter coffee" in the basic list, pour-over stays advanced; (b) 5 steps. The names of the amount steps stay as proposed unless the owner's machine says otherwise at the phone check (M9-T11); the ADR records them and a later vocabulary version can add steps. No question is open.
 
 ### M9-T2 Contract: vocabulary v7 and brew fields for machine settings
 - status: todo
