@@ -566,18 +566,33 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     func testABrewStepperHasALabelAndAValueAndIncrements() throws {
         let app = launch(.brewForm, size: .standard)
         XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "brewForm did not appear")
-        let stepper = app.steppers.firstMatch
-        XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the stepper is not on the screen")
-        // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
-        // stepper, so the element itself is never hittable; the button that is tapped is. Scroll
-        // until that button is hittable. UIKit lists the stepper's buttons as decrement, then increment.
-        let byIdentifier = app.buttons["brew-dose-Increment"]
-        let increment = byIdentifier.exists ? byIdentifier : stepper.buttons.element(boundBy: max(stepper.buttons.count - 1, 0))
-        try scrollUntilHittable(increment, in: app)
+        // The dose stepper by its identifier (M2-T169, issue #364). On iOS 27.2 the accessibility tree of a
+        // launch sometimes (about 1 in 5) lists the minus and plus of every stepper as plain elements, with no
+        // button and no identifier, for the whole launch; VoiceOver is not affected (the stepper itself is the
+        // adjustable element with its label and value, checked below). The test used to fall back to
+        // `app.steppers.firstMatch.buttons.element(boundBy: count - 1)`: a query that is resolved again at every
+        // use, so with the dose row's buttons missing it named the water stepper's decrement, and the scroll
+        // chased that ("brew-water-Decrement ... not hittable after scrolling").
+        let stepper = app.steppers["brew-dose"]
+        XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the dose stepper is not on the screen")
         // SwiftUI composes the stepper's label from its title and its value, so it starts with the title.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), "the stepper's label is \(stepper.label)")
         XCTAssertEqual(stepper.value as? String, "Not set")
-        increment.tap()
+        // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
+        // stepper, so the element itself is never hittable; the button that is tapped is.
+        let byIdentifier = app.buttons["brew-dose-Increment"]
+        if byIdentifier.waitForExistence(timeout: 5) {
+            try scrollUntilHittable(byIdentifier, in: app)
+            byIdentifier.tap()
+        } else {
+            // The plus without its button: the stepper's control (its first child, minus then plus) is in the
+            // middle of the window when the form opens; its trailing quarter is the plus.
+            let control = stepper.children(matching: .any).firstMatch
+            XCTAssertTrue(control.exists, "the dose stepper has no control")
+            let window = app.windows.firstMatch.frame
+            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(control.frame), "the dose stepper is not in reach: \(control.frame)")
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+        }
         let value = try XCTUnwrap(stepper.value as? String)
         XCTAssertTrue(value.hasSuffix(" g"), "the dose is not read with its unit: \(value)")
     }

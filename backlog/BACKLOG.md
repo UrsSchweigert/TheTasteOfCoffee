@@ -4905,7 +4905,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - Plan in `docs/08-monetization-strategy.md`, "Retailers". Nothing is built before a chain or merchant shows interest, except a consent text that names retailers.
 
 ### M2-T169 iOS tests: the brew water stepper test no longer flakes
-- status: todo
+- status: in-progress
 - owner: ios-engineer
 - depends: M2-T168
 - implements: issue #364 (owner, 2026-12-06: batches of six, especially when they need iOS tests)
@@ -4914,6 +4914,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Cause found and written in the PR: the test, or the app (a real accessibility problem would be fixed in the app).
   - The test passes 20 runs in a row on the Mac (`-test-iterations 20`). No other test is weakened.
   - Mac: the `ios` job and the UI run.
+- note (2026-12-06, ios-engineer, branch `task/m7-t16-catalogue-on-screens`): cause, in the test, not the app. On iOS 27.2 the accessibility tree of a launch sometimes lists the minus and plus of every stepper as plain elements with no button and no identifier, for the whole launch (the failure's hierarchy snapshot: `Stepper 'brew-dose'` with two `Other` children; seen in 1 of 4 and 1 of 20 launches). VoiceOver is not affected: the stepper itself is the adjustable element with its label and value. The test checked `brew-dose-Increment` once and then fell back to `app.steppers.firstMatch.buttons.element(boundBy: count - 1)`, queries that are resolved again at every use, so it named the water stepper's decrement and the scroll chased it ("brew-water-Decrement exists but is not hittable after scrolling"). Fix: the dose stepper by its identifier; the label and "Not set" are asserted as before; the increment button is waited for (5 s) and tapped, and when the launch has no stepper buttons the plus is tapped at the trailing quarter of the stepper's control after asserting the control is inside the window; the dose must still read with " g" afterwards. Reproduced before the fix (1 failure in 4 iterations, run stopped), then 20 of 20 passed with `-test-iterations 20` on iPhone 18 Pro (iOS 27.2), 19 by the button and 1 by the fallback. A first attempt (wait, then a button by index) passed 19 of 20: the index button does not exist in such a launch, which showed the cause. No other test changed.
 
 ### M2-T170 iOS tests: the shelf swipe test no longer flakes
 - status: todo
