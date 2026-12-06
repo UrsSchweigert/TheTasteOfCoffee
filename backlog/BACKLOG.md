@@ -4164,7 +4164,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Tests mirror the Open Food Facts image-copy tests.
 
 ### M7-T25 Infra: pick-flow routes and the lookup's permissions
-- status: in-progress (2026-12-06, branch `task/m7-t25-infra-lookup`: routes, the `CoffeeDbParameters` statement on the API role, the two environment names, template tests and docs/05, docs/06 written; tests and `cdk synth --no-lookups` pass; nothing deployed. The lead sets done at merge, which waits for M2-T136.)
+- status: done (2026-12-06, reviewed; merged after the dev deploy of T73 to T75, T22, T23 and T13 had run) — before: in-progress (2026-12-06, branch `task/m7-t25-infra-lookup`: routes, the `CoffeeDbParameters` statement on the API role, the two environment names, template tests and docs/05, docs/06 written; tests and `cdk synth --no-lookups` pass; nothing deployed. The lead sets done at merge, which waits for M2-T136.)
 - owner: infra-engineer
 - depends: M7-T22, M7-T23, M7-T13, M2-T136
 - implements: ADR 0067 points 4 and 5; ADR 0053 point 4; ADR 0013; CLAUDE.md invariants 5, 6, 8 and 9
