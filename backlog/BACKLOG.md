@@ -4870,7 +4870,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The task note records the commit, the time and the result. Prod is not touched.
 
 ### M7-T85 iOS: Explore as a section of the title screen; its row leaves Settings
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T80

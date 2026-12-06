@@ -14816,7 +14816,7 @@
       }
     },
     "explore.title" : {
-      "comment" : "Title of Explore (M4-T25), and its row in Settings.",
+      "comment" : "Title of Explore (M4-T25).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -14829,6 +14829,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explore"
+          }
+        }
+      }
+    },
+    "home.explore.header" : {
+      "comment" : "Header of the Explore section on the title screen (M7-T85).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entdecken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore"
+          }
+        }
+      }
+    },
+    "home.explore.browse" : {
+      "comment" : "Row of the Explore section: browse the roasters CoffeeDB lists, read-only (M7-T85, M7-T86).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien durchstöbern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse roasters"
+          }
+        }
+      }
+    },
+    "home.explore.near" : {
+      "comment" : "Row of the Explore section: the CoffeeDB roasters within 100 km (M7-T85, M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien in meiner Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters near me"
+          }
+        }
+      }
+    },
+    "home.explore.community" : {
+      "comment" : "Row of the Explore section: the paid rankings and community numbers (M7-T85).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten und Community-Zahlen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rankings and community numbers"
           }
         }
       }

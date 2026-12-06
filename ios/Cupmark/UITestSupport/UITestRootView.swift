@@ -339,13 +339,6 @@ final class UITestHarness {
                         setting: UITestFixtures.statisticsMethodSetting
                     )
                 }
-                // The Explore row too (M4-T25).
-                .navigationDestination(for: ExploreRoute.self) { _ in
-                    self.exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
-                }
-                .navigationDestination(for: ExploreBeanRoute.self) { route in
-                    ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
-                }
             }
         case .explore:
             NavigationStack {

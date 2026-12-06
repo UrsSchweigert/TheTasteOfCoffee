@@ -411,6 +411,11 @@ enum L10n {
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
     // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
     static var exploreTitle: LocalizedStringKey { "explore.title" }
+    // The Explore section of the title screen (M7-T85).
+    static var homeExploreHeader: LocalizedStringKey { "home.explore.header" }
+    static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
+    static var homeExploreNear: LocalizedStringKey { "home.explore.near" }
+    static var homeExploreCommunity: LocalizedStringKey { "home.explore.community" }
     static var exploreLocked: LocalizedStringKey { "explore.locked" }
     static var exploreCoffeesHeader: LocalizedStringKey { "explore.coffees.header" }
     static var exploreCoffeesEmpty: LocalizedStringKey { "explore.coffees.empty" }

@@ -191,12 +191,13 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipes-footer", in: app), in: app), "no line on the two kinds of range")
     }
 
-    /// The Settings row opens Explore.
+    /// The title screen's Explore row opens Explore (M7-T85: the row left Settings).
     @MainActor
-    func testSettingsOpensExplore() throws {
-        let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "ok"])
-        let row = app.buttons["settings-explore"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no Explore row in Settings")
+    func testTheTitleScreenRowOpensExplore() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "ok"])
+        let row = app.buttons["home-explore-community"]
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "no Explore row on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the Explore row is out of reach")
         row.tap()
         XCTAssertTrue(rankRows(app).firstMatch.waitForExistence(timeout: 15), "Explore did not open")
     }

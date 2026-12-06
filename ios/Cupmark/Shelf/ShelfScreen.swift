@@ -142,6 +142,8 @@ struct ShelfScreen: View {
     @State private var trialBanner = TrialBannerModel()
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
+    /// Which rows of the Explore section show (M7-T85): the free ones follow the CoffeeDB lookup's answer.
+    @State private var exploreSection = ExploreSectionModel()
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
     /// app start and per sign-in (a sign-in makes a new title screen).
     @State private var welcome: WelcomeModel?
@@ -167,6 +169,17 @@ struct ShelfScreen: View {
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
         _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
+    }
+
+    private func checkExploreSection() async {
+        guard let client = apiClient else {
+            await exploreSection.check(read: nil, session: nil)
+            return
+        }
+        let read: CataloguePickEntry.Read = {
+            try await client.listRoasterCountries()
+        }
+        await exploreSection.check(read: read, session: store.catalogueSession)
     }
 
     /// After a bag was added (M2-T101): once the flow has closed, VoiceOver is told "Bag added, <name>" (the focus
@@ -287,6 +300,8 @@ struct ShelfScreen: View {
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
             // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
             NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+            // Explore (M7-T85, ADR 0070 point 2): under the nearby strips, above "Your bags".
+            ExploreSection(model: exploreSection)
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
             Section {
@@ -509,6 +524,10 @@ struct ShelfScreen: View {
         }
         .task(id: addedBag) {
             await finishAddedBagEffect()
+        }
+        // The free Explore rows follow `GET /roaster_countries` (M7-T85); nothing on the screen waits for it.
+        .task {
+            await checkExploreSection()
         }
         // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
         .task {
