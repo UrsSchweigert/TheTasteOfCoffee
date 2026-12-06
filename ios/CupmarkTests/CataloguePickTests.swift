@@ -170,6 +170,49 @@ final class CataloguePickTests: XCTestCase {
         XCTAssertEqual(entry.state, .hidden, "every opening of the add flow asks again")
     }
 
+    /// Popping back to the scanner runs the add flow's task again: it asks nothing within the same opening, unless the
+    /// pick flow dropped the held list (a 404), and a new opening asks again.
+    func testOneOpeningOfTheAddFlowAsksForTheCountriesOnce() async throws {
+        let server = try FakeSyncServer()
+        server.backend.seed(roasterCountries: [country("de", label: "Germany", n: 803)])
+        let client = server.client()
+        let store = try AccountStore.inMemory()
+        let read: CataloguePickEntry.Read = { try await client.listRoasterCountries() }
+        let entry = CataloguePickEntry()
+
+        await entry.checkOnce(read: read, session: store.catalogueSession)
+        await entry.checkOnce(read: read, session: store.catalogueSession)
+        XCTAssertEqual(entry.state, .offered)
+        XCTAssertEqual(server.log, ["GET /roaster_countries"], "back on the scanner: no second request")
+
+        store.catalogueSession.dropPickLists()
+        server.backend.setCatalogueSwitchedOff(true)
+        await entry.checkOnce(read: read, session: store.catalogueSession)
+        XCTAssertEqual(entry.state, .hidden, "the pick flow found the lookup gone: asked again, the entry goes")
+        await entry.checkOnce(read: read, session: store.catalogueSession)
+        XCTAssertEqual(server.log.count, 2)
+
+        let nextOpening = CataloguePickEntry()
+        await nextOpening.checkOnce(read: read, session: store.catalogueSession)
+        XCTAssertEqual(server.log.count, 3, "every opening of the add flow asks")
+    }
+
+    func testACancelledCheckIsNoAnswerAndTheNextCheckAsks() async throws {
+        let list = API.RoasterCountryList(status: .ok, items: [country("de", label: "Germany", n: 803)])
+        let (client, _) = try stubClient { _ in
+            StubResponse(status: 200, body: try JSONEncoder().encode(list), delay: 5)
+        }
+        let store = try AccountStore.inMemory()
+        let entry = CataloguePickEntry()
+        let read: CataloguePickEntry.Read = { try await client.listRoasterCountries() }
+        let check = Task { await entry.checkOnce(read: read, session: store.catalogueSession) }
+        try await Task.sleep(for: .milliseconds(200))
+        check.cancel()
+        await check.value
+        XCTAssertFalse(entry.hasAnswered)
+        XCTAssertEqual(entry.state, .checking, "a cancelled check leaves the entry as it was")
+    }
+
     // MARK: - Countries
 
     private func countryList() -> API.RoasterCountryList {
@@ -356,6 +399,23 @@ final class CataloguePickTests: XCTestCase {
         XCTAssertEqual(again.items.count, 2)
     }
 
+    func testARoasterPageThatAnswers404DropsTheHeldLists() async throws {
+        let server = try FakeSyncServer()
+        // The contract answers an empty page while lookups are off; a 404 (a route gone, a server that no longer
+        // knows the country) is treated as the coffees' and the country list's 404 (ADR 0067, M7-T27 addendum).
+        server.backend.setOverride { request in request.path == "/roasters" ? StubResponse(status: 404) : nil }
+        let client = server.client()
+        let store = try AccountStore.inMemory()
+        store.catalogueSession.hold(countryList())
+        let country = try XCTUnwrap(ResourceID(countryID))
+        let list = CataloguePageList(fetch: CataloguePickReads.roasters(country: country, session: store.catalogueSession) { id, cursor in
+            try await client.listRoasters(countryID: id, cursor: cursor, limit: 2)
+        })
+        await list.loadFirst()
+        XCTAssertEqual(list.problem, .unavailable)
+        XCTAssertNil(store.catalogueSession.roasterCountries, "held lists are not trusted any more (ADR 0067, M7-T27)")
+    }
+
     func testACoffeeListThatTurnsUnavailableDropsTheHeldLists() async throws {
         let server = try FakeSyncServer()
         server.backend.setCatalogueSwitchedOff(true)
@@ -530,6 +590,56 @@ final class CataloguePickTests: XCTestCase {
         let entry = try XCTUnwrap(confirm.store.shelfEntries().first)
         XCTAssertEqual(entry.bean?.serverID, id(860), "the coffee's existing bean; none is created")
         XCTAssertEqual(confirm.server.backend.storedBeans.count, 1)
+    }
+
+    /// A 409 whose coffee then names no bean: the server rejected the coffee's bean and makes none. The outbox parks such
+    /// a create as rejected; the screen says the coffee is not available and offers no Try Again.
+    func testA409ForACoffeeWithoutABeanSaysNotAvailableAsTheOutboxWould() async throws {
+        let confirm = try makeConfirm()
+        confirm.server.backend.seed(catalogueCoffee: keptCoffee(), roaster: nil)
+        confirm.server.backend.setOverride { request in
+            request.method == "POST" && request.path == "/beans" ? StubResponse(status: 409) : nil
+        }
+
+        let localID = await confirm.model.save()
+
+        XCTAssertNil(localID)
+        XCTAssertEqual(confirm.server.log, ["POST /beans", "GET /catalogue_coffees/\(coffeeID)"])
+        XCTAssertEqual(confirm.model.state, .failed(.beanUnavailable))
+        XCTAssertEqual(CatalogueCoffeeConfirmScreen.message(for: .beanUnavailable), L10n.cataloguePickCoffeeUnavailable)
+        XCTAssertFalse(confirm.model.canSave, "no endless Try Again: another tap gets the same 409")
+        XCTAssertTrue(try confirm.store.shelfEntries().isEmpty)
+        XCTAssertTrue(try confirm.store.outboxOperations().isEmpty, "nothing queued")
+        await confirm.model.save()
+        XCTAssertEqual(confirm.server.log.count, 2, "nothing is sent again")
+    }
+
+    func testA409WhoseBeanIsGoneSaysNotAvailableAsTheOutboxWould() async throws {
+        let confirm = try makeConfirm()
+        let existing = API.Bean(
+            beanId: id(861),
+            vocabularyVersion: Vocabulary.version,
+            verified: false,
+            openFoodFactsMatch: false,
+            pickedAttributes: API.BeanAttributes(),
+            operatorAttributes: API.BeanAttributes(),
+            catalogueCoffee: keptCoffee()
+        )
+        confirm.server.backend.seed(catalogueCoffee: keptCoffee(), roaster: nil)
+        confirm.server.backend.seed(bean: existing)
+        let gone = "/beans/\(id(861))"
+        confirm.server.backend.setOverride { request in
+            request.method == "GET" && request.path == gone ? StubResponse(status: 404) : nil
+        }
+
+        let localID = await confirm.model.save()
+
+        XCTAssertNil(localID)
+        XCTAssertEqual(confirm.server.log, ["POST /beans", "GET /catalogue_coffees/\(coffeeID)", "GET /beans/\(id(861))"])
+        XCTAssertEqual(confirm.model.state, .failed(.beanUnavailable))
+        XCTAssertFalse(confirm.model.canSave)
+        XCTAssertTrue(try confirm.store.shelfEntries().isEmpty)
+        XCTAssertTrue(try confirm.store.outboxOperations().isEmpty)
     }
 
     func testA404SaysTheCoffeeIsNotAvailableAndWritesNothing() async throws {

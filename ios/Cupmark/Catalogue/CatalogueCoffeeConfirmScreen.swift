@@ -138,11 +138,11 @@ struct CatalogueCoffeeConfirmScreen: View {
             Label {
                 Text(CatalogueCoffeeConfirmScreen.message(for: failure))
             } icon: {
-                ThemeGlyph(failure == .coffeeGone ? Theme.Art.iconCloudSlash : Theme.Art.iconWarning)
+                ThemeGlyph(failure == .coffeeGone || failure == .beanUnavailable ? Theme.Art.iconCloudSlash : Theme.Art.iconWarning)
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("catalogue-confirm-error")
-            if failure == .coffeeGone {
+            if failure == .coffeeGone || failure == .beanUnavailable {
                 Button {
                     describing = flow.makeEntry(model.picks)
                 } label: {
@@ -179,13 +179,13 @@ struct CatalogueCoffeeConfirmScreen: View {
         switch model.state {
         case .saving: L10n.lookupSaving
         case .failed(.coffeeGone), .failed(.retryable): L10n.lookupRetry
-        case .editing, .saved, .failed(.rejected), .failed(.signInRequired): L10n.shelfAdd
+        case .editing, .saved, .failed(.rejected), .failed(.signInRequired), .failed(.beanUnavailable): L10n.shelfAdd
         }
     }
 
     static func message(for failure: CatalogueCoffeeConfirmModel.Failure) -> LocalizedStringKey {
         switch failure {
-        case .coffeeGone: L10n.cataloguePickCoffeeUnavailable
+        case .coffeeGone, .beanUnavailable: L10n.cataloguePickCoffeeUnavailable
         case .retryable: L10n.beanEntryFailedMessage
         case .rejected: L10n.beanEntryRejectedMessage
         case .signInRequired: L10n.signInAgainMessage

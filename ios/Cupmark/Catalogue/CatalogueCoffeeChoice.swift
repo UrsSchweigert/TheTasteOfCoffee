@@ -129,7 +129,10 @@ final class CatalogueCoffeeChoice {
 ///   Open Food Facts confirmation (the server takes the coffee's name itself; the app sends no text).
 /// - 201: the bag is saved on the new bean.
 /// - 409 (someone made the bean meanwhile): the coffee and its bean are read as the outbox does after a 409
-///   (`CatalogueCoffeeReads`), and the bag goes on that bean; nothing is created.
+///   (`CatalogueCoffeeReads`), and the bag goes on that bean; nothing is created. When the coffee then names no bean,
+///   or its bean answers 404, the server rejected that bean and none can be made: the outbox parks such a create as
+///   rejected (`SyncEngine.adoptCatalogueCoffeeBean`), and this screen says the coffee is not available, with no
+///   Try Again (a second tap would only get the same 409) and the way to describe the bag instead.
 /// - 404 (switched off, or the coffee is no longer known): the screen says so in one sentence and offers to try again
 ///   or to describe the bag with the same picks.
 /// - No network, 429, 503 or another failure that may pass: the bean is saved on the device with its queued create
@@ -144,7 +147,10 @@ final class CatalogueCoffeeConfirmModel {
     enum Failure: Equatable, Sendable {
         /// 404: the coffee cannot be looked up any more.
         case coffeeGone
-        /// A 409 whose bean could not be read, or the device could not save: try again.
+        /// A 409 for a coffee that names no bean, or whose bean is gone (404): the server rejected the coffee's bean
+        /// and none can be made. The same outcome as the outbox's (parked as rejected); not offered again.
+        case beanUnavailable
+        /// The device could not save the bean or the bag: try again.
         case retryable
         /// 400: not sent again with the same picks.
         case rejected
@@ -213,7 +219,7 @@ final class CatalogueCoffeeConfirmModel {
     }
 
     var canSave: Bool {
-        guard bag.canSave, state != .saving, state != .failed(.signInRequired) else {
+        guard bag.canSave, state != .saving, state != .failed(.signInRequired), state != .failed(.beanUnavailable) else {
             return false
         }
         if case .saved = state {
@@ -266,8 +272,10 @@ final class CatalogueCoffeeConfirmModel {
         do {
             let answer = try await reads.read(coffeeID)
             guard let existing = answer.bean else {
-                // A 409 for a coffee without a bean contradicts itself: the next tap starts over.
-                state = .failed(.retryable)
+                // No `bean_id`, or the bean answered 404 (`CatalogueCoffeeReads` counts that as none): the coffee's
+                // bean was rejected and the server makes no other, so another tap would get the same 409. The outbox
+                // parks this create as rejected; the screen says the coffee is not available.
+                state = .failed(.beanUnavailable)
                 return nil
             }
             return .server(existing)

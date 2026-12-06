@@ -31,6 +31,11 @@ final class SourcesTests: XCTestCase {
             let data = bundle.localizedString(forKey: "sources.coffeedb.data", value: nil, table: nil)
             XCTAssertNotEqual(data, "sources.coffeedb.data", language)
             XCTAssertTrue(data.contains("CoffeeDB"), language)
+            // When the server asks CoffeeDB matches the code (review of M7-T27): no "only when you pick", and how long
+            // answers are kept.
+            XCTAssertTrue(data.contains("24"), language)
+            XCTAssertFalse(data.contains("only when you pick") || data.contains("dort nur, wenn"), language)
+            XCTAssertTrue(data.contains("add flow") || data.contains("Hinzufügen"), language)
         }
     }
 }

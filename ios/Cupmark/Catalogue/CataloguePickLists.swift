@@ -266,9 +266,16 @@ enum CataloguePickReads {
             if let held = session.roasterPage(country: country.rawValue, cursor: cursor) {
                 return page(held.items, held.nextCursor)
             }
-            let answer = try await read(country, cursor)
-            session.hold(answer, country: country.rawValue, cursor: cursor)
-            return page(answer.items, answer.nextCursor)
+            do {
+                let answer = try await read(country, cursor)
+                session.hold(answer, country: country.rawValue, cursor: cursor)
+                return page(answer.items, answer.nextCursor)
+            } catch APIError.notFound {
+                // Switched off, or the country is no longer known: nothing held is trusted any more (ADR 0067,
+                // M7-T27 addendum), as for the coffees and the country list.
+                session.dropPickLists()
+                throw APIError.notFound
+            }
         }
     }
 

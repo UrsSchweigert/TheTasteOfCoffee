@@ -14228,13 +14228,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Namen von Kaffees und Röstereien, die ohne Barcode ausgewählt werden, können von CoffeeDB stammen, einem Verzeichnis von Specialty-Röstereien. Unser Server fragt dort nur, wenn Sie einen Kaffee so auswählen oder einen gespeicherten öffnen, und sendet nur Kennungen und das gewählte Land, nichts über Sie. Ein gespeicherter Kaffee behält seinen Namen. Jeder Eintrag nennt „Data by coffeeDB“; ein Link öffnet die Seite von CoffeeDB oder der Rösterei in Safari erst, wenn Sie ihn antippen."
+            "value" : "Namen von Kaffees und Röstereien, die ohne Barcode ausgewählt werden, können von CoffeeDB stammen, einem Verzeichnis von Specialty-Röstereien. Unser Server fragt dort, wenn Sie das Hinzufügen öffnen, einen Kaffee so auswählen und wenn die App einen gespeicherten auffrischt; er sendet nur Kennungen und das gewählte Land, nichts über Sie, und behält Antworten höchstens 24 Stunden. Ein gespeicherter Kaffee behält seinen Namen. Jeder Eintrag nennt „Data by coffeeDB“; ein Link öffnet die Seite von CoffeeDB oder der Rösterei in Safari erst, wenn Sie ihn antippen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Names of coffees and roasters picked without a barcode can come from CoffeeDB, a catalogue of specialty roasters. Our server asks it only when you pick a coffee that way or open one you saved, and sends only ids and the country you chose, nothing about you. A coffee you saved keeps its name. Each record says \"Data by coffeeDB\"; a link opens the page of CoffeeDB or of the roaster in Safari only when you tap it."
+            "value" : "Names of coffees and roasters picked without a barcode can come from CoffeeDB, a catalogue of specialty roasters. Our server asks it when you open the add flow, when you pick a coffee that way, and when the app refreshes one you saved; it sends only ids and the country you chose, nothing about you, and keeps answers for at most 24 hours. A coffee you saved keeps its name. Each record says \"Data by coffeeDB\"; a link opens the page of CoffeeDB or of the roaster in Safari only when you tap it."
           }
         }
       }

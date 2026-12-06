@@ -316,7 +316,8 @@ struct ScanFlowView: View {
                     RoasterCountryListScreen(flow: pickFlow)
                 }
             }
-            // The check runs beside the scanner; nothing of the add flow waits for it (M7-T27).
+            // The check runs beside the scanner; nothing of the add flow waits for it (M7-T27). Once per opening of the
+            // add flow: popping back to the scanner runs this task again, and it asks nothing (`checkOnce`).
             .task {
                 await checkPickEntry()
             }
@@ -334,14 +335,14 @@ struct ScanFlowView: View {
 
     private func checkPickEntry() async {
         guard let shelf else {
-            await pickEntry.check(read: nil, session: nil)
+            await pickEntry.checkOnce(read: nil, session: nil)
             return
         }
         let client = self.client
         let read: CataloguePickEntry.Read = {
             try await client.listRoasterCountries()
         }
-        await pickEntry.check(read: read, session: shelf.store.catalogueSession)
+        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession)
     }
 
     /// The pick flow's entry beside "Describe the coffee instead", once the server offers it.
