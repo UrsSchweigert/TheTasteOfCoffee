@@ -121,6 +121,8 @@ struct UITestLabelPhotoCameraEnvironment: LabelPhotoCameraEnvironment {
 @MainActor
 final class UITestHarness {
     private let launch: UITestLaunch
+    /// The names Explore read in this launch (M4-T25), shared by the list and the bean page.
+    private let exploreNames = ExploreNames()
     private let vocabulary: VocabularyLoadState
     private let client: APIClient?
     private let config: StageConfig?
@@ -342,14 +344,14 @@ final class UITestHarness {
                     self.exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
                 }
                 .navigationDestination(for: ExploreBeanRoute.self) { route in
-                    ExploreBeanScreen(route: route, reader: client, vocabulary: vocabulary, language: language)
+                    ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
                 }
             }
         case .explore:
             NavigationStack {
                 exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)
                     .navigationDestination(for: ExploreBeanRoute.self) { route in
-                        ExploreBeanScreen(route: route, reader: client, vocabulary: vocabulary, language: language)
+                        ExploreBeanScreen(route: route, reader: client, names: self.exploreNames, vocabulary: vocabulary, language: language)
                     }
             }
         case .beanRating:
@@ -363,6 +365,7 @@ final class UITestHarness {
         ExploreScreen(
             coffees: ExploreCoffee.list(from: seeded.store, vocabulary: vocabulary, language: language),
             reader: client,
+            names: exploreNames,
             vocabulary: vocabulary,
             language: language
         )

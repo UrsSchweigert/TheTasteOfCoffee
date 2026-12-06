@@ -140,6 +140,8 @@ struct ShelfScreen: View {
     @State private var nearby: NearbyModel
     /// The trial banner's state (M4-T22, M4-T44); loaded here, on the list, because the banner itself is empty until it is.
     @State private var trialBanner = TrialBannerModel()
+    /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
+    @State private var exploreNames = ExploreNames()
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
     /// app start and per sign-in (a sign-in makes a new title screen).
     @State private var welcome: WelcomeModel?
@@ -433,12 +435,13 @@ struct ShelfScreen: View {
             ExploreScreen(
                 coffees: ExploreCoffee.list(from: store, vocabulary: vocabulary, language: language),
                 reader: apiClient,
+                names: exploreNames,
                 vocabulary: vocabulary,
                 language: language
             )
         }
         .navigationDestination(for: ExploreBeanRoute.self) { route in
-            ExploreBeanScreen(route: route, reader: apiClient, vocabulary: vocabulary, language: language)
+            ExploreBeanScreen(route: route, reader: apiClient, names: exploreNames, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: SettingsRoute.self) { _ in
             SettingsScreen(account: sync?.account, store: store, nearby: nearby.settings, vocabulary: vocabulary, language: language)

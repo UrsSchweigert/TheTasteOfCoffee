@@ -183,20 +183,22 @@ enum BeanPageState: Equatable, Sendable {
     }
 }
 
-/// The bean page of Explore (M4-T25): reads `GET /beans/{bean_id}/community` and, for its name, `GET /beans/{bean_id}`.
+/// The bean page of Explore (M4-T25): reads `GET /beans/{bean_id}/community` and, for its name when not known yet,
+/// `GET /beans/{bean_id}`.
 /// Kept in memory for as long as the page is open; nothing is stored or queued.
 @MainActor
 @Observable
 final class ExploreBeanModel {
     let beanID: String
     private(set) var state: BeanPageState = .loading
-    /// The bean, for its name; nil until read or when the read failed.
-    private(set) var bean: ShelfBeanSummary?
+    /// The names of the session: the shelf's titles and the beans read (`ExploreNames`).
+    let names: ExploreNames
     private let reader: (any ExploreReading)?
 
-    init(beanID: String, reader: (any ExploreReading)?) {
+    init(beanID: String, reader: (any ExploreReading)?, names: ExploreNames) {
         self.beanID = beanID
         self.reader = reader
+        self.names = names
     }
 
     func load(entitlement: Entitlement?) async {
@@ -215,8 +217,7 @@ final class ExploreBeanModel {
             return
         }
         state = read
-        if bean == nil, let found = try? await reader.getBean(id) {
-            bean = ExploreBeanTitle.summary(of: found)
-        }
+        // The name only when the shelf and this session do not have it yet.
+        await names.read([beanID], with: reader)
     }
 }

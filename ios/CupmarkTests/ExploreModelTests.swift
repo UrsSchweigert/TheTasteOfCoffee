@@ -81,7 +81,7 @@ final class ExploreModelTests: XCTestCase {
     func testWithoutPaidAccessTheRankingsAreLockedAndNothingIsAsked() async {
         for entitlement in [free, expired, nil] as [Entitlement?] {
             let reader = FakeReader(pages: [.success(page([(firstBean, 4.2)]))])
-            let model = ExploreRankingsModel(reader: reader)
+            let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
             await model.load(entitlement: entitlement)
             XCTAssertEqual(model.state, .locked)
             XCTAssertTrue(model.rows.isEmpty)
@@ -91,7 +91,7 @@ final class ExploreModelTests: XCTestCase {
     }
 
     func testAForbiddenAnswerIsTheLockedState() async {
-        let model = ExploreRankingsModel(reader: FakeReader(pages: [.failure(APIError.entitlementRequired)]))
+        let model = ExploreRankingsModel(reader: FakeReader(pages: [.failure(APIError.entitlementRequired)]), names: ExploreNames())
         await model.load(entitlement: subscribed)
         XCTAssertEqual(model.state, .locked)
     }
@@ -102,15 +102,15 @@ final class ExploreModelTests: XCTestCase {
             pages: [.success(page([(firstBean, 3.9), (secondBean, 4.4)]))],
             beans: [firstBean: bean(firstBean, name: "Guji")]
         )
-        let model = ExploreRankingsModel(reader: reader)
+        let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
         await model.load(entitlement: trial)
         XCTAssertEqual(model.state, .loaded)
         XCTAssertEqual(model.rows, [
             RankingRow(rank: 1, beanID: firstBean, overall: 3.9),
             RankingRow(rank: 2, beanID: secondBean, overall: 4.4),
         ])
-        XCTAssertEqual(model.beans[firstBean]?.title, "Guji")
-        XCTAssertNil(model.beans[secondBean], "a bean whose read failed has no name")
+        XCTAssertEqual(model.names.beans[firstBean]?.title, "Guji")
+        XCTAssertNil(model.names.beans[secondBean], "a bean whose read failed has no name")
         let calls = await reader.rankingCalls
         XCTAssertEqual(calls, [FakeReader.RankingCall(filter: nil, cursor: nil, limit: ExploreRankingsModel.pageSize)])
     }
@@ -120,7 +120,7 @@ final class ExploreModelTests: XCTestCase {
             .success(page([(firstBean, 4.4)], next: "cursor-2")),
             .success(page([(secondBean, 4.1)])),
         ])
-        let model = ExploreRankingsModel(reader: reader)
+        let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
         await model.load(entitlement: subscribed)
         XCTAssertEqual(model.nextCursor, "cursor-2")
         await model.loadMore()
@@ -133,7 +133,7 @@ final class ExploreModelTests: XCTestCase {
 
     func testAFacetWaitsForItsValueAndThenSendsOneFilter() async throws {
         let reader = FakeReader(pages: [.success(page([(firstBean, 4.0)]))])
-        let model = ExploreRankingsModel(reader: reader)
+        let model = ExploreRankingsModel(reader: reader, names: ExploreNames())
         model.facet = .process
         await model.load(entitlement: subscribed)
         XCTAssertEqual(model.state, .needsValue)
@@ -166,27 +166,140 @@ final class ExploreModelTests: XCTestCase {
     }
 
     func testEmptyNotAvailableOfflineAndOffScaleAnswers() async {
-        let empty = ExploreRankingsModel(reader: FakeReader(pages: [.success(page([]))]))
+        let empty = ExploreRankingsModel(reader: FakeReader(pages: [.success(page([]))]), names: ExploreNames())
         await empty.load(entitlement: subscribed)
         XCTAssertEqual(empty.state, .empty)
 
-        let old = ExploreRankingsModel(reader: FakeReader(pages: [.success(API.RankingPage(status: .notAvailable, items: []))]))
+        let old = ExploreRankingsModel(reader: FakeReader(pages: [.success(API.RankingPage(status: .notAvailable, items: []))]), names: ExploreNames())
         await old.load(entitlement: subscribed)
         XCTAssertEqual(old.state, .notAvailable)
 
-        let offline = ExploreRankingsModel(reader: FakeReader(pages: [.failure(APIError.serviceUnavailable)]))
+        let offline = ExploreRankingsModel(reader: FakeReader(pages: [.failure(APIError.serviceUnavailable)]), names: ExploreNames())
         await offline.load(entitlement: subscribed)
         XCTAssertEqual(offline.state, .failed)
 
         // 8.4 is on the old 1 to 10 scale: shown as a whole or not at all.
-        let offScale = ExploreRankingsModel(reader: FakeReader(pages: [.success(page([(firstBean, 4.2), (secondBean, 8.4)]))]))
+        let offScale = ExploreRankingsModel(reader: FakeReader(pages: [.success(page([(firstBean, 4.2), (secondBean, 8.4)]))]), names: ExploreNames())
         await offScale.load(entitlement: subscribed)
         XCTAssertEqual(offScale.state, .failed)
         XCTAssertTrue(offScale.rows.isEmpty)
 
-        let noReader = ExploreRankingsModel(reader: nil)
+        let noReader = ExploreRankingsModel(reader: nil, names: ExploreNames())
         await noReader.load(entitlement: subscribed)
         XCTAssertEqual(noReader.state, .failed)
+    }
+
+    // MARK: - Names, sparingly (the stage-wide throttle)
+
+    /// Counts the reads of `GET /beans/{id}`: all, per bean, and the most in flight at once. Each read takes a moment,
+    /// so reads that are started together overlap.
+    private actor CountingReader: ExploreReading {
+        private(set) var beanReads = 0
+        private(set) var readsPerBean: [String: Int] = [:]
+        private(set) var inFlight = 0
+        private(set) var maximumInFlight = 0
+        private var pages: [API.RankingPage]
+        private let failing: Set<String>
+
+        init(pages: [API.RankingPage], failing: Set<String>) {
+            self.pages = pages
+            self.failing = failing
+        }
+
+        func listRankings(filter: APIClient.RankingFilter?, cursor: API.Cursor?, limit: Int?) async throws -> API.RankingPage {
+            guard !pages.isEmpty else {
+                throw APIError.serviceUnavailable
+            }
+            return pages.removeFirst()
+        }
+
+        func getBean(_ beanID: ResourceID) async throws -> API.Bean {
+            beanReads += 1
+            readsPerBean[beanID.rawValue, default: 0] += 1
+            inFlight += 1
+            maximumInFlight = max(maximumInFlight, inFlight)
+            try? await Task.sleep(for: .milliseconds(5))
+            inFlight -= 1
+            if failing.contains(beanID.rawValue) {
+                throw APIError.serviceUnavailable
+            }
+            return API.Bean(
+                beanId: beanID.rawValue, vocabularyVersion: Vocabulary.version, verified: true, openFoodFactsMatch: true,
+                openFoodFacts: API.OpenFoodFactsProduct(name: "Bean " + beanID.rawValue.suffix(4), brand: nil),
+                pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
+            )
+        }
+
+        func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
+            throw APIError.serviceUnavailable
+        }
+    }
+
+    private func beanIDs(_ range: Range<Int>) -> [String] {
+        range.map { number in String(format: "01JD%022d", number) }
+    }
+
+    private func fullPage(_ ids: [String], next: API.Cursor?) -> API.RankingPage {
+        API.RankingPage(status: .ok, items: ids.map { id in API.RankingItem(beanId: id, overall: 4.0) }, nextCursor: next)
+    }
+
+    func testNamesAreReadAtMostTwoAtATimeOncePerSessionAndNeverForTheShelfsCoffees() async {
+        let first = beanIDs(0..<20)
+        let second = beanIDs(20..<40)
+        let third = beanIDs(40..<60)
+        let failing: Set<String> = [first[5], first[6], first[7]]
+        let reader = CountingReader(
+            pages: [fullPage(first, next: "2"), fullPage(second, next: "3"), fullPage(third, next: nil), fullPage(first, next: "2")],
+            failing: failing
+        )
+        let names = ExploreNames(owned: [ExploreCoffee(beanID: first[0], title: "Mine"), ExploreCoffee(beanID: first[1], title: "Also mine")])
+        let model = ExploreRankingsModel(reader: reader, names: names)
+
+        await model.load(entitlement: subscribed)
+        var reads = await reader.beanReads
+        XCTAssertEqual(reads, 18, "one read per bean of the page, none for the two on the shelf")
+        let vocabulary = try? VocabularyStore.load(from: Bundle(for: AppBundleToken.self))
+        if let vocabulary {
+            XCTAssertEqual(names.title(of: first[0], vocabulary: vocabulary, language: .en), "Mine")
+            XCTAssertNil(names.title(of: first[5], vocabulary: vocabulary, language: .en), "a failed read has no name ('Coffee')")
+        }
+
+        // The next page: its 20 beans, and the 3 failed ones once more.
+        await model.loadMore()
+        reads = await reader.beanReads
+        XCTAssertEqual(reads, 18 + 20 + 3)
+
+        // The page after: its own beans only; the failed ones are not tried a third time.
+        await model.loadMore()
+        reads = await reader.beanReads
+        XCTAssertEqual(reads, 18 + 20 + 3 + 20)
+
+        // Reading the first page again (another facet and back) reads no name again.
+        await model.load(entitlement: subscribed)
+        reads = await reader.beanReads
+        XCTAssertEqual(reads, 18 + 20 + 3 + 20)
+
+        let most = await reader.maximumInFlight
+        XCTAssertLessThanOrEqual(most, ExploreNames.maximumInFlight)
+        XCTAssertEqual(ExploreNames.maximumInFlight, 2)
+        let perBean = await reader.readsPerBean
+        XCTAssertEqual(perBean[first[5]], 2, "a failed name is tried once more, with the next page, then not again")
+        XCTAssertEqual(perBean.values.filter { count in count > 1 }.count, failing.count)
+    }
+
+    func testTheBeanPageReadsNoNameTheShelfOrTheSessionHas() async {
+        let reader = CountingReader(pages: [], failing: [])
+        let owned = beanIDs(0..<1)[0]
+        let names = ExploreNames(owned: [ExploreCoffee(beanID: owned, title: "Mine")])
+        await ExploreBeanModel(beanID: owned, reader: reader, names: names).load(entitlement: subscribed)
+        var reads = await reader.beanReads
+        XCTAssertEqual(reads, 0, "a coffee of the shelf needs no read")
+
+        let other = beanIDs(1..<2)[0]
+        await ExploreBeanModel(beanID: other, reader: reader, names: names).load(entitlement: subscribed)
+        await ExploreBeanModel(beanID: other, reader: reader, names: names).load(entitlement: subscribed)
+        reads = await reader.beanReads
+        XCTAssertEqual(reads, 1, "a name read once is kept for the session")
     }
 
     // MARK: - The bean page
@@ -283,24 +396,24 @@ final class ExploreModelTests: XCTestCase {
 
     func testTheBeanPageReadsTheCommunityAndTheName() async {
         let reader = FakeReader(community: .success(fullBody()), beans: [firstBean: bean(firstBean, name: "Guji")])
-        let model = ExploreBeanModel(beanID: firstBean, reader: reader)
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames())
         await model.load(entitlement: subscribed)
         XCTAssertEqual(numbers(model.state)?.raters, 12)
-        XCTAssertEqual(model.bean?.title, "Guji")
+        XCTAssertEqual(model.names.beans[firstBean]?.title, "Guji")
         let communityCalls = await reader.communityCalls
         XCTAssertEqual(communityCalls, [firstBean])
     }
 
     func testTheBeanPageIsLockedOn403AndFailedOffline() async {
-        let locked = ExploreBeanModel(beanID: firstBean, reader: FakeReader(community: .failure(APIError.entitlementRequired)))
+        let locked = ExploreBeanModel(beanID: firstBean, reader: FakeReader(community: .failure(APIError.entitlementRequired)), names: ExploreNames())
         await locked.load(entitlement: free)
         XCTAssertEqual(locked.state, .locked)
 
-        let offline = ExploreBeanModel(beanID: firstBean, reader: FakeReader(community: .failure(APIError.serviceUnavailable)))
+        let offline = ExploreBeanModel(beanID: firstBean, reader: FakeReader(community: .failure(APIError.serviceUnavailable)), names: ExploreNames())
         await offline.load(entitlement: subscribed)
         XCTAssertEqual(offline.state, .failed)
 
-        let badID = ExploreBeanModel(beanID: "not an id", reader: FakeReader(community: .success(fullBody())))
+        let badID = ExploreBeanModel(beanID: "not an id", reader: FakeReader(community: .success(fullBody())), names: ExploreNames())
         await badID.load(entitlement: subscribed)
         XCTAssertEqual(badID.state, .failed)
     }

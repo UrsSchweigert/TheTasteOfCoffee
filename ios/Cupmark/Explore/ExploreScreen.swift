@@ -9,16 +9,17 @@ struct ExploreScreen: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @State private var rankings: ExploreRankingsModel
-    /// The entitlement the device knows, read when the screen opens and after a change (a purchase).
-    @State private var entitlement: Entitlement?
+    /// Counts the reasons to read again besides a new choice (an entitlement change, Try Again): part of the task's
+    /// id, so a running read is cancelled and replaced, never doubled.
+    @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
 
-    init(coffees: [ExploreCoffee], reader: (any ExploreReading)?, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(coffees: [ExploreCoffee], reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.coffees = coffees
         self.vocabulary = vocabulary
         self.language = language
-        _rankings = State(initialValue: ExploreRankingsModel(reader: reader))
+        _rankings = State(initialValue: ExploreRankingsModel(reader: reader, names: names))
     }
 
     var body: some View {
@@ -37,19 +38,21 @@ struct ExploreScreen: View {
         .navigationTitle(Text(L10n.exploreTitle))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("explore")
-        .task(id: rankings.requestKey) {
+        .task(id: rankings.requestKey + "#" + String(reloads)) {
             await reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
-            Task {
-                await reload()
-            }
+            reloads += 1
         }
     }
 
     private func reload() async {
+        // The shelf's coffees need no read of their names.
+        rankings.names.setOwned(coffees)
         let known = await entitlementProvider?.current()
-        entitlement = known
+        guard !Task.isCancelled else {
+            return
+        }
         await rankings.load(entitlement: known)
     }
 
@@ -186,9 +189,7 @@ struct ExploreScreen: View {
         case .failed:
             stateText(L10n.exploreFailed, identifier: "explore-failed")
             Button {
-                Task {
-                    await reload()
-                }
+                reloads += 1
             } label: {
                 Text(L10n.lookupRetry)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -230,7 +231,8 @@ struct ExploreScreen: View {
     private func rankingRow(_ row: RankingRow) -> some View {
         let title = rowTitle(row)
         let overall = row.overall.formatted(StatisticsRules.meanStyle().locale(locale))
-        return NavigationLink(value: ExploreBeanRoute(beanID: row.beanID, title: rankings.beans[row.beanID] == nil ? nil : title)) {
+        let known = rankings.names.title(of: row.beanID, vocabulary: vocabulary, language: language)
+        return NavigationLink(value: ExploreBeanRoute(beanID: row.beanID, title: known)) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(verbatim: row.rank.formatted(.number.locale(locale)))
                     .font(.headline)
@@ -256,12 +258,9 @@ struct ExploreScreen: View {
         .accessibilityIdentifier("explore-rank-row")
     }
 
-    /// The coffee's name once its bean was read, else a plain word.
+    /// The coffee's name: the shelf's title, else the read bean's, else a plain word.
     private func rowTitle(_ row: RankingRow) -> String {
-        guard let bean = rankings.beans[row.beanID] else {
-            return L10n.exploreCoffeeFallback
-        }
-        return bean.title(vocabulary: vocabulary, language: language)
+        rankings.names.title(of: row.beanID, vocabulary: vocabulary, language: language) ?? L10n.exploreCoffeeFallback
     }
 }
 

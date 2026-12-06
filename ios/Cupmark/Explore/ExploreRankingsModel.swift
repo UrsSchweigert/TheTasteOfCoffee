@@ -81,14 +81,15 @@ final class ExploreRankingsModel {
     private(set) var state: State = .loading
     private(set) var rows: [RankingRow] = []
     private(set) var nextCursor: API.Cursor?
-    /// The beans of the rows, read for their names; a bean whose read failed is absent and shows a plain title.
-    private(set) var beans: [String: ShelfBeanSummary] = [:]
     private(set) var isLoadingMore = false
+    /// The names of the rows' beans: the shelf's titles, and those read in this session (`ExploreNames`).
+    let names: ExploreNames
 
     private let reader: (any ExploreReading)?
 
-    init(reader: (any ExploreReading)?) {
+    init(reader: (any ExploreReading)?, names: ExploreNames) {
         self.reader = reader
+        self.names = names
     }
 
     /// The one filter of the request: nil for all coffees, and nil while the chosen facet has no value
@@ -162,7 +163,7 @@ final class ExploreRankingsModel {
         let key = requestKey
         do {
             let page = try await reader.listRankings(filter: filter, cursor: cursor, limit: ExploreRankingsModel.pageSize)
-            guard key == requestKey else {
+            guard !Task.isCancelled, key == requestKey else {
                 return
             }
             apply(page, startingAt: rows.count + 1)
@@ -197,32 +198,13 @@ final class ExploreRankingsModel {
         state = rows.isEmpty ? .empty : .loaded
     }
 
-    /// Reads the beans of the rows not read yet, for their names (ids only are sent).
+    /// Reads the names the rows still need (ids only are sent): at most two at a time, never one the shelf has or this
+    /// session read, and a failed one once more at most (`ExploreNames`).
     private func loadBeans() async {
-        guard let reader else {
+        guard let reader, !Task.isCancelled else {
             return
         }
-        let missing = Array(Set(rows.map(\.beanID)).subtracting(beans.keys))
-        let found = await withTaskGroup(of: (String, API.Bean?).self) { group in
-            for beanID in missing {
-                group.addTask {
-                    guard let id = ResourceID(beanID) else {
-                        return (beanID, nil)
-                    }
-                    return (beanID, try? await reader.getBean(id))
-                }
-            }
-            var result: [(String, API.Bean?)] = []
-            for await item in group {
-                result.append(item)
-            }
-            return result
-        }
-        for (beanID, bean) in found {
-            if let bean {
-                beans[beanID] = ExploreBeanTitle.summary(of: bean)
-            }
-        }
+        await names.read(rows.map(\.beanID), with: reader)
     }
 
     /// 403 is the locked state; anything else (offline, 5xx, a broken answer) a failed read.

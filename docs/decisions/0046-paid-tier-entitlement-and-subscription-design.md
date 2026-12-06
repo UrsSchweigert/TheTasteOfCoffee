@@ -145,3 +145,7 @@ The route handler for every paid route calls one shared check that reads the pro
 - **Unverified.** A transaction StoreKit could not verify is not posted, not finished and not recorded (Apple's guidance is not to grant content for it); it never counts as paid.
 - **Product ids.** The real ids `cupmpark_explore_yearly` and `cupmpark_explore_monthly` (set by the owner in App Store Connect, 2026-12-02, wired in M4-T30; in `infra/cdk.json` and `SubscriptionProductIDs.current`). The placeholder ids (`placeholder.explore.*`) remain for the local StoreKit configuration file, which sells them in the simulator and the tests only.
 - **Revisit: `appAccountToken`.** Not set now. Without it the first Cupmark account to post a transaction owns it: if account A buys while offline, signs out and account B signs in on the device, B's post claims it and A's later post gets 409. Accepted for launch; revisit with the binding of the Revisit list above.
+
+## Addendum (M4-T25, 2026-12-06): where Explore is entered
+
+- **Explore is a row in Settings, under Statistics, for now** (lead's decision, ADR 0014). Reason: the title screen and the shelf stay free of paid entries, so the free logging flow shows no paid door. Revisit when the paid tier launches.

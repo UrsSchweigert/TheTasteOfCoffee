@@ -11,14 +11,17 @@ struct ExploreBeanScreen: View {
     /// The title the list showed, until the page has read the bean.
     let shownTitle: String?
     @State private var model: ExploreBeanModel
+    /// Counts the reasons to read again (an entitlement change, Try Again): the task's id, so a running read is
+    /// cancelled and replaced, never doubled.
+    @State private var reloads = 0
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.locale) private var locale
 
-    init(route: ExploreBeanRoute, reader: (any ExploreReading)?, vocabulary: VocabularyStore, language: VocabularyLanguage) {
+    init(route: ExploreBeanRoute, reader: (any ExploreReading)?, names: ExploreNames, vocabulary: VocabularyStore, language: VocabularyLanguage) {
         self.vocabulary = vocabulary
         self.language = language
         shownTitle = route.title
-        _model = State(initialValue: ExploreBeanModel(beanID: route.beanID, reader: reader))
+        _model = State(initialValue: ExploreBeanModel(beanID: route.beanID, reader: reader, names: names))
     }
 
     var body: some View {
@@ -31,27 +34,27 @@ struct ExploreBeanScreen: View {
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("explore-bean")
-        .task {
+        .task(id: reloads) {
             await reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
-            Task {
-                await reload()
-            }
+            reloads += 1
         }
     }
 
     private func reload() async {
         let entitlement = await entitlementProvider?.current()
+        guard !Task.isCancelled else {
+            return
+        }
         await model.load(entitlement: entitlement)
     }
 
-    /// The bean's name once read, else the list's title, else a plain word.
+    /// The list's title, else the shelf's or the read bean's, else a plain word.
     private var title: String {
-        if let bean = model.bean {
-            return bean.title(vocabulary: vocabulary, language: language)
-        }
-        return shownTitle ?? L10n.exploreCoffeeFallback
+        shownTitle
+            ?? model.names.title(of: model.beanID, vocabulary: vocabulary, language: language)
+            ?? L10n.exploreCoffeeFallback
     }
 
     @ViewBuilder
@@ -94,9 +97,7 @@ struct ExploreBeanScreen: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("explore-bean-failed")
                 Button {
-                    Task {
-                        await reload()
-                    }
+                    reloads += 1
                 } label: {
                     Text(L10n.lookupRetry)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

@@ -14336,13 +14336,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ranglisten und alle Kriterien der Community gibt es mit einem Abo. Bewertete Kaffees zeigen unten ihren Gesamtwert."
+            "value" : "Ranglisten und alle Kriterien der Community gibt es mit einem Abo. Bewertete Kaffees zeigen ihren Gesamtwert, wenn du sie öffnest."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rankings and every criterion of the community come with a subscription. Coffees you rated show their overall below."
+            "value" : "Rankings and every criterion of the community come with a subscription. Coffees you rated show their overall when you open them."
           }
         }
       }
