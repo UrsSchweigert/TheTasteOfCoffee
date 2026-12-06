@@ -815,6 +815,19 @@ enum L10n {
     static func bagNameCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "bag_name.counter.spoken \(count) \(limit)") }
     static func bagNameCatalogue(_ name: String) -> String { String(localized: "bag_name.catalogue \(name)") }
     static func bagMakerCatalogue(_ maker: String) -> String { String(localized: "bag_maker.catalogue \(maker)") }
+    // A coffee picked from CoffeeDB and its roaster on the bean screens (M7-T16, ADR 0053 point 6, ADR 0067).
+    static var catalogueCoffeeHeader: LocalizedStringKey { "catalogue.header.coffee" }
+    static var catalogueRoasterHeader: LocalizedStringKey { "catalogue.header.roaster" }
+    static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
+    /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
+    static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
+    static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }
+    static var catalogueRoasterCreditHint: LocalizedStringKey { "catalogue.roaster_credit.hint" }
+    static var catalogueWebsite: LocalizedStringKey { "catalogue.website" }
+    static var catalogueWebsiteHint: LocalizedStringKey { "catalogue.website.hint" }
+    /// VoiceOver's "Roaster, <name>" and "Roaster, <name>, <city>". `bundle` is the app bundle; tests pass a language's `.lproj`.
+    static func catalogueRoasterAccessibility(name: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility \(name)", bundle: bundle) }
+    static func catalogueRoasterCityAccessibility(name: String, city: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility_city \(name) \(city)", bundle: bundle) }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }

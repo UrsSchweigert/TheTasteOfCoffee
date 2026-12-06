@@ -19,6 +19,8 @@ import Foundation
 /// - With `UITestFixtures.rankingsArgument` (M4-T25), `GET /rankings` answers the fixed page of the mode
 ///   (`UITestRankingsMode`) and `GET /beans/<catalogue bean>` and `GET /beans/<described bean>` the fixture beans.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
+/// - With `UITestFixtures.catalogueCoffeeArgument` (M7-T16), `GET /beans/<described bean>` answers the bean from the
+///   made-up catalogue coffee, with its made-up roaster or without one (`UITestCatalogueMode`).
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -92,6 +94,11 @@ enum UITestAPI {
         if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: false)
+        }
+        // The bean from a made-up catalogue coffee (M7-T16), read when its bag is shown: with or without its roaster.
+        if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)", let mode = UITestCatalogueMode.ofProcess,
+           let body = try? JSONEncoder().encode(UITestFixtures.describedBean(withRoaster: mode == .roaster)) {
+            return (200, body)
         }
         // Explore (M4-T25): the ranking page of the mode, whatever the filter, and the fixture beans for their names.
         if method == "GET", let mode = UITestRankingsMode.ofProcess {
@@ -244,6 +251,21 @@ enum UITestRankingsMode: String, Sendable {
             page = API.RankingPage(status: .notAvailable, items: [])
         }
         return (200, (try? JSONEncoder().encode(page)) ?? Data())
+    }
+}
+/// The CoffeeDB mode of a UI-test launch (M7-T16).
+enum UITestCatalogueMode: String, Sendable {
+    /// The bean's read answers its roaster.
+    case roaster
+    /// The bean's read answers no roaster (the lookup switched off or not reachable).
+    case noRoaster = "no-roaster"
+
+    static var ofProcess: UITestCatalogueMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.catalogueCoffeeArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestCatalogueMode(rawValue: arguments[index + 1])
     }
 }
 #endif

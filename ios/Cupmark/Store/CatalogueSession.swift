@@ -68,6 +68,30 @@ final class CatalogueSession {
         fresh(roasters[beanID]) != nil
     }
 
+    // MARK: - The read when a bean is shown (M7-T16)
+
+    /// How long a read of a bean that was started on display (and got no answer: offline, 503, 429) keeps the next
+    /// one back. A screen that is shown again, or bags swiped back and forth, then make no stream of reads.
+    static let displayReadInterval: TimeInterval = 60
+
+    /// By bean id: when a screen last started a read of the bean.
+    private var displayReads: [String: Date] = [:]
+
+    /// Whether a screen that shows the bean with this server id may read it now, and if so, notes the read. No: the
+    /// bean has an answer held (the pull's, or an earlier screen's), or a read of it started less than
+    /// `displayReadInterval` ago. So a bean is read at most once per screen showing and never in a loop; other beans
+    /// are never read ahead.
+    func beginDisplayRead(ofBean beanID: String) -> Bool {
+        if hasAnswer(forBean: beanID) {
+            return false
+        }
+        if let started = displayReads[beanID], now().timeIntervalSince(started) < CatalogueSession.displayReadInterval {
+            return false
+        }
+        displayReads[beanID] = now()
+        return true
+    }
+
     // MARK: - The pick lists (M7-T27)
 
     /// `GET /roaster_countries`, as last answered.
@@ -118,6 +142,7 @@ final class CatalogueSession {
     /// Drops everything held.
     func removeAll() {
         roasters = [:]
+        displayReads = [:]
         dropPickLists()
     }
 

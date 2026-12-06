@@ -92,3 +92,12 @@ Read from CoffeeDB's public API description (`https://www.coffeedb.pro/api` and 
 ### Still open (unchanged)
 
 CoffeeDB's written reply (#242): the agreement for an app that charges money, whether a saved coffee's name may show to others, the quota, and now the question of a country facet.
+
+## Addendum (M7-T16, ios-engineer under the lead's delegation, ADR 0014; no cloud cost)
+
+How the bean screens show a coffee picked from CoffeeDB.
+
+- **Names.** Wherever a bean is named, a bean with `catalogue_coffee` is named by the coffee's kept name; the person's own name and maker (ADR 0058) win over it, and it wins over Open Food Facts text, which such a bean does not show (ADR 0061 addendum of 2026-12-04). Such a bean never asks for an own name, also when the device has only the coffee's id. Where the person's own maker stands, the catalogue's roaster stays visible below it on the bag screen.
+- **The roaster when shown.** The roaster is never kept, so the bag screen reads the bean (`GET /beans/{bean_id}`) when it is shown and the session holds no answer for it. One read per bean at most every 60 seconds (also after a failure), only for the bean on screen, never ahead; the pull's once-per-session read of ADR 0025 Addendum M7-T26 stays, and its answer is used without a read. The answer refreshes the cached bean as the pull would (only a copy that waits for nothing), so the kept name follows CoffeeDB. A failed read, or an answer without a roaster, shows the kept name and its credit and no roaster, without an error.
+- **What is shown.** The coffee's name and the roaster's name, city and country (the system's region name in the app's language, from `country_code`), all CoffeeDB text with `Text(verbatim:)`; the roaster's website (https only, shown as its host) and "Data by coffeeDB" for the coffee and for the roaster, linked to their `coffeedb_url` (https on coffeedb.pro only). Links are SwiftUI `Link`s that open Safari only on a tap; the screens load nothing from coffeedb.pro and show no picture. VoiceOver reads "Roaster, <name>, <city>" with the country as the value.
+- **Credit wording.** "Data by coffeeDB" stays in CoffeeDB's own words in German too, until the owner accepts a wording at the device check (M7-T28).

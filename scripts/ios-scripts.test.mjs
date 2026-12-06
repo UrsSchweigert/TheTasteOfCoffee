@@ -3605,3 +3605,22 @@ test('community and Explore data stay off the store and the outbox (M4-T24, M4-T
     assert.doesNotMatch(code, /AccountStore|ModelContext|import SwiftData|@Model\b|Outbox|UserDefaults|FileManager/, `${rel} stores nothing`);
   }
 });
+
+test('the CoffeeDB views load nothing by themselves: no picture, no remote image URL, links only on a tap (M7-T16)', () => {
+  const sources = iosCupmarkSources();
+  const files = Object.keys(sources).filter((name) => name.startsWith('Catalogue/'));
+  assert.ok(files.length >= 3, 'the catalogue sources are found');
+  for (const rel of files) {
+    const code = stripSwiftComments(sources[rel]);
+    // No picture of any kind and no request of their own: CoffeeDB pictures are never shown (ADR 0067 addendum).
+    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|imageId|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // A link opens only on a tap: `Link`, never `openURL` or `UIApplication.shared.open` called by the code.
+    assert.doesNotMatch(code, /openURL|UIApplication\.shared\.open/, `${rel} opens nothing by itself`);
+    // CoffeeDB text is shown verbatim only.
+    assert.doesNotMatch(code, /Text\((?:roaster|coffee|record|place|host|name)\b/, `${rel} shows CoffeeDB text with Text(verbatim:)`);
+  }
+  const section = stripSwiftComments(sources['Catalogue/CatalogueRecordSection.swift']);
+  assert.match(section, /Link\(destination: url\)/);
+  assert.match(section, /Text\(verbatim: coffee\.name\)/);
+  assert.match(section, /Text\(verbatim: roaster\.name\)/);
+});

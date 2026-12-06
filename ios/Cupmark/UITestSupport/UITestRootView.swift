@@ -271,7 +271,7 @@ final class UITestHarness {
             }
         case .beanDetail:
             NavigationStack {
-                BeanDetailView(bean: UITestFixtures.catalogueBean(), vocabulary: vocabulary, language: language, loadImage: { _ in nil })
+                BeanDetailView(bean: UITestFixtures.beanDetailBean(), vocabulary: vocabulary, language: language, loadImage: { _ in nil })
             }
         case .brewForm:
             BrewSheet(store: seeded.store, route: BrewRoute(shelfEntryLocalID: seeded.shelfEntry), vocabulary: vocabulary, language: language)

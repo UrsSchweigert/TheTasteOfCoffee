@@ -124,6 +124,8 @@ final class ShelfEntryEditorModel {
     private(set) var averages = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
     /// The server id of the entry's bean, for the community read (M4-T23); nil while the bean has none yet.
     private(set) var beanServerID: String?
+    /// The bean's catalogue coffee and where its roaster comes from (M7-T16).
+    private(set) var catalogue = BeanCatalogueSource()
 
     /// The bean whose community numbers the screen reads (M4-T24): the stored bag's bean, or on the confirm screen of
     /// a coffee the catalogue already has, that catalogue bean; nil for every other add mode (a coffee the catalogue
@@ -187,14 +189,13 @@ final class ShelfEntryEditorModel {
         switch mode {
         case .add(let apiBean):
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
-            bean = ShelfBeanSummary(
-                name: apiBean.openFoodFacts?.name,
-                brand: apiBean.openFoodFacts?.brand,
-                attributes: apiBean.attributeRows
-            )
+            bean = ShelfBeanSummary(apiBean: apiBean)
+            catalogue = BeanCatalogueSource(answered: apiBean)
         case .addScanned(let barcode):
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
-            bean = ShelfBeanSummary(try? store.bean(barcode: barcode.digits))
+            let scanned = try? store.bean(barcode: barcode.digits)
+            bean = ShelfBeanSummary(scanned)
+            catalogue = BeanCatalogueSource(stored: scanned)
         case .addConfirming:
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
             bean = ShelfBeanSummary(nil)
@@ -202,6 +203,7 @@ final class ShelfEntryEditorModel {
             draft = ShelfEntryDraft.new(today: now(), calendar: calendar)
             if let stored = try? store.bean(localID: beanID) {
                 bean = ShelfBeanSummary(stored)
+                catalogue = BeanCatalogueSource(stored: stored)
             } else {
                 bean = ShelfBeanSummary(nil)
                 failure = .notFound
@@ -211,6 +213,7 @@ final class ShelfEntryEditorModel {
             if let entry, entry.syncState != .pendingDelete {
                 draft = ShelfEntryDraft(entry)
                 bean = ShelfBeanSummary(entry.bean)
+                catalogue = BeanCatalogueSource(stored: entry.bean)
                 beanLocalID = entry.bean?.localID
                 beanServerID = entry.bean?.serverID
                 brewCount = entry.liveBrewCount
@@ -403,9 +406,10 @@ final class ShelfEntryEditorModel {
         }
         if case .addConfirming = mode {
             // Until the screen says which product it confirms, nothing is asked.
-            return confirmingProduct.map { product in product.catalogueName == nil } ?? false
+            return confirmingProduct.map { product in product.needsOwnName } ?? false
         }
-        return bean.catalogueName == nil
+        // A bean from a catalogue coffee has CoffeeDB's name and never asks for one (M7-T16).
+        return bean.needsOwnName
     }
 
     /// Tells the one confirm screen's bag which product it confirms.
@@ -706,6 +710,7 @@ final class ShelfEntryEditorModel {
     private func take(_ entry: StoredShelfEntry) {
         draft = ShelfEntryDraft(entry)
         bean = ShelfBeanSummary(entry.bean)
+        catalogue = BeanCatalogueSource(stored: entry.bean)
         beanLocalID = entry.bean?.localID
         beanServerID = entry.bean?.serverID
         brewCount = entry.liveBrewCount

@@ -349,9 +349,12 @@ enum UITestFixtures {
         )
     }
 
-    /// A bean without a barcode or Open Food Facts text, described with pick lists.
-    static func describedBean() -> API.Bean {
-        API.Bean(
+    /// A bean without a barcode or Open Food Facts text, described with pick lists. With `catalogueCoffeeArgument`
+    /// (M7-T16) it is a bean from a made-up catalogue coffee instead, and `withRoaster` gives it the made-up roaster
+    /// as the server joins it at read time (never kept on the device).
+    static func describedBean(withRoaster: Bool = false) -> API.Bean {
+        let isCatalogue = UITestCatalogueMode.ofProcess != nil
+        return API.Bean(
             beanId: describedBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -361,8 +364,51 @@ enum UITestFixtures {
                 roastLevel: Vocabulary.RoastLevel.allCases.last,
                 origin: Vocabulary.Origin.allCases.first
             ),
-            operatorAttributes: API.BeanAttributes()
+            operatorAttributes: API.BeanAttributes(),
+            roaster: isCatalogue && withRoaster ? catalogueRoaster() : nil,
+            catalogueCoffee: isCatalogue ? catalogueCoffee() : nil
         )
+    }
+
+    // MARK: - A coffee picked from CoffeeDB (M7-T16), made up
+
+    /// Launch argument (M7-T16): `-CupmarkUITestCatalogueCoffee <mode>` makes the described bean (the second bag) a bean
+    /// from a made-up catalogue coffee, and the stub answers `GET /beans/<describedBeanID>` with it, with the made-up
+    /// roaster (`roaster`) or without one (`no-roaster`: the lookup switched off). The bean detail launch then shows
+    /// that bean too. Off by default: the second bag is the described bean, as before.
+    static let catalogueCoffeeArgument = "-CupmarkUITestCatalogueCoffee"
+    static let catalogueCoffeeName = "Cupmark Test Lot"
+    static let catalogueRoasterName = "Cupmark Test Roasters"
+    static let catalogueRoasterCity = "Testville"
+
+    static func catalogueCoffee() -> API.BeanCatalogueCoffee {
+        API.BeanCatalogueCoffee(
+            catalogueCoffeeId: "01JD00000000000000000000C1",
+            name: catalogueCoffeeName,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000c1"
+        )
+    }
+
+    static func catalogueRoaster() -> API.Roaster {
+        API.Roaster(
+            roasterId: "01JD00000000000000000000R1",
+            name: catalogueRoasterName,
+            city: catalogueRoasterCity,
+            website: "https://roaster.example",
+            countryId: "01JD00000000000000000000K1",
+            countryCode: "de",
+            coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-test-roasters",
+            linkSource: .catalogue
+        )
+    }
+
+    /// The bean of the bean detail launch: the catalogue bean, or with `catalogueCoffeeArgument` the bean from the
+    /// made-up catalogue coffee, with its roaster in the `roaster` mode.
+    static func beanDetailBean() -> API.Bean {
+        guard let mode = UITestCatalogueMode.ofProcess else {
+            return catalogueBean()
+        }
+        return describedBean(withRoaster: mode == .roaster)
     }
 
     // MARK: - Values

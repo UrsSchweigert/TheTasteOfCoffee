@@ -775,6 +775,186 @@
         }
       }
     },
+    "catalogue.header.coffee" : {
+      "comment" : "Header of the section of a bean screen that shows the coffee picked from CoffeeDB, when no roaster is known right now (M7-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee"
+          }
+        }
+      }
+    },
+    "catalogue.header.roaster" : {
+      "comment" : "Header of the section of a bean screen that shows the roaster and the coffee picked from CoffeeDB (M7-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei und Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster and coffee"
+          }
+        }
+      }
+    },
+    "catalogue.coffee" : {
+      "comment" : "Label of the row with the name of the coffee picked from CoffeeDB (M7-T16); the name itself is CoffeeDB's text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee"
+          }
+        }
+      }
+    },
+    "catalogue.credit" : {
+      "comment" : "The per-record credit CoffeeDB's terms ask for, next to each coffee and roaster from CoffeeDB, linked to its page on coffeedb.pro (M7-T16, ADR 0053 point 6). Kept in CoffeeDB's own words in every language until the owner accepts a translation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data by coffeeDB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data by coffeeDB"
+          }
+        }
+      }
+    },
+    "catalogue.coffee_credit.hint" : {
+      "comment" : "VoiceOver hint of the credit link of a coffee from CoffeeDB (M7-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite des Kaffees auf coffeedb.pro in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the coffee's page on coffeedb.pro in Safari."
+          }
+        }
+      }
+    },
+    "catalogue.roaster_credit.hint" : {
+      "comment" : "VoiceOver hint of the credit link of a roaster from CoffeeDB (M7-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite der Rösterei auf coffeedb.pro in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the roaster's page on coffeedb.pro in Safari."
+          }
+        }
+      }
+    },
+    "catalogue.website" : {
+      "comment" : "VoiceOver label of the link to a roaster's website (M7-T16); the website's address is read as its value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        }
+      }
+    },
+    "catalogue.website.hint" : {
+      "comment" : "VoiceOver hint of the link to a roaster's website (M7-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Website der Rösterei in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the roaster's website in Safari."
+          }
+        }
+      }
+    },
+    "catalogue.roaster.accessibility %@" : {
+      "comment" : "What VoiceOver reads for a roaster from CoffeeDB without a city (M7-T16); %@ is the roaster's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster, %@"
+          }
+        }
+      }
+    },
+    "catalogue.roaster.accessibility_city %@ %@" : {
+      "comment" : "What VoiceOver reads for a roaster from CoffeeDB (M7-T16); the first %@ is the roaster's name, the second its city.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei, %1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster, %1$@, %2$@"
+          }
+        }
+      }
+    },
     "bag_name.counter.label" : {
       "comment" : "VoiceOver label of the character counter of the name field.",
       "extractionState" : "manual",

@@ -3959,7 +3959,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - jsdom tests. Not deployed.
 
 ### M7-T16 iOS: the catalogue name and roaster on the bean screens, with the per-record credit (free)
-- status: todo
+- status: in-progress (2026-12-06: built on `task/m7-t16-catalogue-on-screens`, first task of a six-task iOS batch; display model `Catalogue/CatalogueRecord`, the roaster read when shown (`CatalogueRoasterReader`, at most once a minute per bean), the section on the bag, confirm and bean detail screens; ADR 0067 Addendum M7-T16. Unit tests of the touched areas and the T16 UI tests passed on the Mac; waits for review and the lead's full UI run)
 - owner: ios-engineer
 - depends: M7-T26
 - implements: ADR 0053 points 3 and 6; ADR 0067 points 3 and 4; ADR 0061 addendum (order of precedence); ADR 0058
