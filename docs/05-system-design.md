@@ -6,6 +6,7 @@ The backend is six managed, pay-per-use services in one region (eu-central-1, Fr
 flowchart LR
   app["iPhone app<br/>SwiftUI, VisionKit scan<br/>StoreKit 2, local store"]
   off["Open Food Facts<br/>public barcode database"]
+  cdb["CoffeeDB<br/>roaster and coffee catalogue<br/>behind a switch, ADR 0067"]
   apple["Apple<br/>Sign in with Apple<br/>App Store notifications"]
 
   subgraph aws["AWS eu-central-1 (Frankfurt)"]
@@ -23,6 +24,7 @@ flowchart LR
   gw --> api
   api --> ddb
   api -- unknown barcode, image copy --> off
+  api -- pick flow lookups --> cdb
   api -- catalogue images --> s3
   ddb -- nightly scan --> agg
   agg -- rebuilt aggregates --> ddb
@@ -38,11 +40,11 @@ Every request passes the token check and server-side validation before it reache
 | Client | Native iOS: SwiftUI, SwiftData local store, VisionKit scanner, StoreKit 2 | Scanning and offline storage run on the device at no cloud cost |
 | Identity | Cognito user pool, Lite tier, Sign in with Apple as the only provider | First 10,000 monthly active users are free; no passwords or emails to store |
 | API | API Gateway HTTP API with its built-in JWT authorizer | Cheaper than REST API; token check needs no extra Lambda |
-| Compute | Lambda on arm64, one API function plus three small workers: the health check, the Apple identity provider function (`apple-idp`) and the nightly aggregates job (`nightly-aggregates`) | Billed per request; large permanent free allowance |
+| Compute | Lambda on arm64, one API function plus three small workers: the health check, the Apple identity provider function (`apple-idp`) and the nightly aggregates job (`nightly-aggregates`). The CoffeeDB pick flow (ADR 0067) runs in the API function: four routes, no function, schedule, table or bucket of its own (M7-T25) | Billed per request; large permanent free allowance |
 | Data | DynamoDB, one table, on-demand capacity | No minimum fee; multi-AZ by default; encrypted at rest |
 | Files | S3, two private buckets: label photos and catalogue image copies, backups | Cents per GB; lifecycle rules delete or archive automatically |
 | Jobs | EventBridge Scheduler | The nightly aggregates and rankings rebuild (a Lambda) and the weekly table export (a direct DynamoDB call, no Lambda), effectively free |
-| Secrets | Systems Manager Parameter Store (SecureString) | Free standard tier, unlike Secrets Manager |
+| Secrets | Systems Manager Parameter Store (SecureString), standard tier: per stage the cursor key (ADR 0013), the Apple sign-in key, and the CoffeeDB key `/cupmark/<stage>/coffeedb-api-key` with its switch `/cupmark/<stage>/coffeedb-enabled` (a plain standard parameter; ADR 0067). The owner creates every value by hand; CDK creates none of them, so a deploy never turns the CoffeeDB switch on or off (M7-T25) | Free standard tier, unlike Secrets Manager |
 | Deploy | AWS CDK from GitHub Actions via OIDC | No long-lived access keys anywhere |
 
 Deliberately left out at launch: WAF, NAT gateway, RDS or Aurora, OpenSearch, ElastiCache, a customer-managed KMS key. Each adds a fixed monthly fee.
@@ -178,7 +180,9 @@ The phone sends only the barcode and, later, the user's confirmation. The backen
 | Authorisation | Partition key derived from the token; paid checks in the API function; give-to-get (ADR 0046 point 4) is derived by the API function from the caller's own brews (a rated brew of the bean), never from a request field |
 | Input | Every field validated server-side against a closed list or a numeric range. With no text fields there is nothing to inject or moderate |
 | Abuse | API Gateway throttling; per-user daily write cap; App Attest on write routes |
-| Encryption | TLS in transit; DynamoDB encrypted at rest with the AWS-owned key and S3 with SSE-S3, both at no charge and with no KMS key (owner decision, 2026-11-25). The only KMS use is the AWS-managed `aws/ssm` key behind the cursor-signing SecureString (ADR 0013, owner-approved): no monthly fee, and decryption stays in the free tier |
+| Encryption | TLS in transit; DynamoDB encrypted at rest with the AWS-owned key and S3 with SSE-S3, both at no charge and with no KMS key (owner decision, 2026-11-25). The only KMS use is the AWS-managed `aws/ssm` key behind the SecureStrings (the cursor key, ADR 0013, owner-approved; the Apple key; the CoffeeDB key, ADR 0053 point 4): no monthly fee, no KMS grant in any role, and decryption stays in the free tier |
+| Parameters | Each function's role may `ssm:GetParameter` only on the exact ARNs it reads, never a wildcard. The API role alone reads the cursor key and the two CoffeeDB parameters (the switch and the key); it gets their names, never their values, in its environment (`CURSOR_KEY_PARAMETER`, `COFFEEDB_SWITCH_PARAMETER`, `COFFEEDB_KEY_PARAMETER`). Template tests in `infra/test/api.test.ts` hold this (M7-T25) |
+| Outbound hosts | The functions run outside any VPC (no NAT gateway, no fixed fee) and reach the internet through Lambda's own access. Only the API function calls hosts outside AWS (the `apple-idp` custom resource answers CloudFormation's presigned S3 URL only), over HTTPS, to fixed origins in its code: `world.openfoodfacts.org` and `images.openfoodfacts.org` (barcode lookup and image copy) and `www.coffeedb.pro` (the pick flow, only while the switch is on and a key is set; the key goes only there). The list is documented, not enforced by the infrastructure: egress filtering would need a VPC and a NAT gateway or a firewall, each with a fixed fee (invariant 5) |
 | Access to AWS | Shared account isolated by ADR 0002 and 0009 (a separate account remains the later option); root with MFA and no keys; least-privilege role per function; CloudTrail on. Deploys only from GitHub Actions through OIDC (ADR 0018): dev after CI passed on `main`, prod by hand with the owner's approval in the `prod` environment (ADR 0019) |
 | Privacy | Aggregates only above 5 raters; in-app export and account deletion; no third-party SDKs; data stays in the EU |
 | Account deletion | `DELETE /account` runs in the request (ADR 0017): a tombstone first, then every version of the user's label photos of beans that are not verified (and the raw uploads of all their photos) with the beans' records of them, then every item of `USER#<id>`, then an ids-only entry in the deletion log bucket, then the Cognito user. 204 only when all succeeded; any failure is 500 and a retry repeats every step safely. The tombstone makes every write with a token issued before the deletion fail (401) for 2 hours, longer than any token lives. Details: `backend/README.md`, Account deletion |
