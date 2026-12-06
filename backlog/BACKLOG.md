@@ -4786,6 +4786,155 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
 - **A roaster on a scanned coffee by lookup** (operator brand links without the name matching of T11; the contract of T4 and T70 exists).
 - **One roaster's current offers by lookup** (a smaller re-plan of T50 and T52 to T56).
 - **Roaster logos:** not used; they belong to the roasters.
+- **Hide roasters with nothing on offer** if CoffeeDB's roaster record carries a count of offered coffees (ADR 0070 point 1.5; M7-T81 reports whether it does).
+- **The roaster's website on the browse roaster page** (needs a one-roaster route; ADR 0070 point 2.3).
+- **"Put on my shelf" from "Browse roasters"** (the pick flow's confirm screen from a browsed coffee; browse is read-only by ADR 0070).
+
+### M7 Offered coffees, Explore on the title screen, browse and near me (owner, 2026-12-06; ADR 0070)
+
+The owner's three requests of 2026-12-06, after the pick flow on his phone in dev: only offered coffees; Explore as a section of the title screen that browses specialty roasters; roasters within 100 km. Design: ADR 0070 (lead, ADR 0014; pay-per-request cents, no owner cost decision). Every task names its batch (`- batch:`), as in M8 (ADR 0063):
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (contract) | M7-T80 | first; everything below waits for it |
+| server-browse | M7-T81, T82, T83 | offered-only coffee lists, roaster pages of 200, the GeoNames city table |
+| alone (deploy) | M7-T84 | dev deploy of the server by the Mac lead (ADR 0054) |
+| ios-browse | M7-T85 to T88, M7-T79, M2-T171 | one full UI run for the batch (`scripts/local-check.sh --ui-full`) |
+| alone (store and sync) | M7-T78 | unchanged, not in a batch |
+| alone (human) | M7-T89, T90 | the phone check; #37 and #242 |
+
+### M7-T80 Contract: offered-only coffee lists; roaster pages up to 200
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0070 points 1.1, 1.2 and 3.4
+- acceptance:
+  - `GET /roasters/{roaster_id}/coffees`: the description says only coffees the roaster offers are listed (not available and archived are left out), pages are full except at the end of the list or after the server's bounded read-on (ADR 0070 point 1.3, with `next_cursor` set), and `available` is always `true` in a list answer (kept so 0.22.0 clients decode). A roaster with nothing on offer answers an empty page.
+  - `GET /catalogue_coffees/{id}` keeps answering `available: false` for a coffee no longer offered or archived; its wording says so explicitly.
+  - `GET /roasters` takes its own `limit` parameter, 1 to 200 (default 50); `RoasterPage.items` `maxItems` 200. The shared `LimitQuery` is unchanged for every other route.
+  - The version is the next minor after `main` (M8-T1 took 0.23.0); `CHANGELOG` entry; the contract lint, `findAggregateCounters` and `scripts/check-no-free-text.sh` pass. Generated types (backend zod, iOS) regenerated with `check:generated`. Stands alone (contract).
+
+### M7-T81 Backend: only offered coffees in a roaster's list, pages filled
+- status: todo
+- owner: backend-engineer
+- batch: server-browse
+- depends: M7-T80
+- implements: ADR 0070 points 1.1 to 1.4 and 1.6; ADR 0067 addendum of 2026-12-06 (the `available` filter of the source)
+- acceptance:
+  - The source call of a roaster's coffee list sends `available=true` (test with a fake source asserting the query). Anything archived or `available: false` that still arrives is dropped; every listed item has `available: true` (test).
+  - Page filling: when dropping leaves a page short and the source says more follow, the server reads the next source page in the same request, at most two extra source calls; the answer is then full, or ends the list, or carries `next_cursor` after the two extra calls (tests for each with a counting fake). No call beyond that and no prefetch (test).
+  - Cache: offered-only pages under the sort key `OFFERED#<offset>` (fixed offsets of 200), never the old `COFFEES#…` items (test that an old item is not served); TTL at most 24 h as before.
+  - The log line gains a `dropped` count (a number only; no name or id).
+  - The PR says, from CoffeeDB's published API description, whether the roaster record has a field with a count of offered coffees (input for the proposed addition "hide roasters with nothing on offer"); nothing is built on it here.
+  - `GET /catalogue_coffees/{id}` and `POST /beans` with a catalogue coffee are unchanged (`available: false` still answered; existing tests pass).
+  - docs/05 Data model (the cache rows) and `backend/README.md` updated.
+
+### M7-T82 Backend: roaster pages read at fixed offsets of 200 and cut for any limit
+- status: todo
+- owner: backend-engineer
+- batch: server-browse
+- depends: M7-T80
+- implements: ADR 0070 point 3.4; ADR 0067 addendum of 2026-12-06 (limits and the 1,000 cap)
+- acceptance:
+  - `GET /roasters` reads CoffeeDB only in pages of 200 at offsets 0, 200, 400, 600 and 800 (`order=name`), cached per source page under `CDB#COUNTRY#<code>` / `ROASTERS200#<offset>` for at most 24 h; app pages of any `limit` 1 to 200 and any cursor are cut from them (tests: limit 50, 100 and 200 over a fake country of 450 roasters make 3 source calls in all, and the same request twice makes none).
+  - A country with more than 1,000 roasters ends at 1,000 without an error (test); nothing beyond offset 800 is asked.
+  - The order across pages stays CoffeeDB's A to Z (test); the cursor stays signed and opaque.
+  - The pick flow's existing tests pass unchanged; the per-user cap and the hourly budget count only real source calls (test).
+  - docs/05 Data model updated (the old `ROASTERS#<offset>#<limit>` row replaced).
+
+### M7-T83 Data: the GeoNames city table for "Roasters near me"
+- status: todo
+- owner: infra-engineer (scripts and data)
+- batch: server-browse
+- depends: none
+- implements: ADR 0070 point 3.5; ADR 0053 open item 5 (licence check before commit)
+- acceptance:
+  - Before anything is committed, the PR body records the GeoNames licence text as published on geonames.org (CC BY 4.0), the date read and the exact file (`cities1000.zip`, its size and sha256). If the licence is not CC BY 4.0, the task stops and asks the lead.
+  - `scripts/geonames/convert.mjs <path-to-cities1000.txt>` (the dump stays outside the repository) writes `contracts/reference/cities.v1.tsv` (or a compact JSON, chosen and justified in the PR): per place name, ASCII name, country code, latitude and longitude rounded to 0.01 degrees, population; Latin-script alternate names only for places of 50,000 people or more, deduplicated after normalisation. A header line names the source, licence and credit.
+  - Size reported in the PR; at most 6 MB (else alternate names below 100,000 people are dropped, and the PR says so). The converter is deterministic (same input, same bytes) and has a node test over a small made-up sample (rounding, the alternate-name rule, deduplication, the header).
+  - `contracts/reference/README.md` (or the nearest index) lists the file as reference data, not vocabulary; a new GeoNames file becomes `cities.v2`, never an edit.
+
+### M7-T84 Dev: deploy the offered-only lists and the roaster pages
+- status: todo
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M7-T81, M7-T82
+- implements: ADR 0054; CLAUDE.md invariants 6 and 9
+- acceptance:
+  - `cdk diff` of the dev stage shows only `cupmark-` code changes (no new route or resource); anything else stops the task. Any deploy hold the lead has recorded applies.
+  - After the deploy the existing smoke checks pass; with the switch as the owner left it, a roaster's list in the dev app shows no "no longer offered" coffee (checked on the phone in M7-T89).
+  - The task note records the commit, the time and the result. Prod is not touched.
+
+### M7-T85 iOS: Explore as a section of the title screen; its row leaves Settings
+- status: todo
+- owner: ios-engineer
+- batch: ios-browse
+- depends: M7-T80
+- implements: ADR 0070 points 2.1, 2.2 and 2.4; reverses the ADR 0046 addendum of 2026-12-06 (owner request 2)
+- acceptance:
+  - In `Shelf/ShelfScreen.swift`, between `NearbySection` and the "Your bags" header: a `ThemeSectionHeader` "Explore" / "Entdecken" (`home-explore-header`) and card rows "Browse roasters" (`home-explore-browse`), "Roasters near me" (`home-explore-near`) and "Rankings and community numbers" (`home-explore-community`, opens `ExploreRoute`, unchanged locked state for free and expired users).
+  - The first two rows show only when `GET /roaster_countries` answered `ok` with at least one country (the pick flow's rule and its session answer, no second request); `not_available`, an error or no answer within 8 s hides them and nothing waits (tests per case). The community row is always shown.
+  - Settings no longer has the Explore row (`settings-explore` gone; Statistics stays first). Existing Explore UI tests start from the title screen.
+  - VoiceOver order top to bottom, 44 pt targets, Dynamic Type, Reduce Transparency; no new colour pairing (or it is pinned in `check-ios-colours.mjs`). `docs/design/title-screen-look.md` (layers list) and docs/04 F4 ("In the app") updated.
+  - UI test `ExploreSectionUITests.testTheTitleScreenHasExploreAndSettingsDoesNot`. Strings en and de.
+
+### M7-T86 iOS: "Browse roasters", and offered-only lists in the pick flow
+- status: todo
+- owner: ios-engineer
+- batch: ios-browse
+- depends: M7-T80, M7-T85
+- implements: ADR 0070 points 1.5, 1.7 and 2.3; docs/04 F1 and F4
+- acceptance:
+  - "Browse roasters" opens the pick flow's country and roaster lists (`Catalogue/`, reused, not copied) in a browse mode; a roaster opens a read-only roaster page: name, city, the country (system region name), and its offered coffees, each with name, the mapped origin, process and roast level as vocabulary labels and "Data by coffeeDB" linked to its `coffeedb_url` (Safari only on a tap). Nothing is picked, saved, stored or queued (test over the store and the outbox).
+  - Pick flow: the "no longer offered" tag is gone from coffee lists; a roaster with no offered coffee says "This roaster offers no coffees at CoffeeDB right now." with "Describe the coffee instead" (pick flow) or nothing more (browse). A saved bean of a coffee no longer offered keeps its name and credit (existing tests pass).
+  - Paging, failures and "Try Again" as in the pick flow; no search field (`check-no-free-text.sh`).
+  - Tests: `CatalogueBrowseTests`; UI test `CatalogueBrowseUITests.testBrowseACountryARoasterAndItsOfferedCoffees` with made-up fixtures. Strings en and de; VoiceOver reads "Roaster, <name>, <city>". docs/04 F1 says the pick flow lists offered coffees only.
+
+### M7-T87 iOS: the city table and the roaster-city matcher (pure)
+- status: todo
+- owner: ios-engineer
+- batch: ios-browse
+- depends: M7-T83
+- implements: ADR 0070 points 3.2, 3.5 and 3.6
+- acceptance:
+  - `contracts/reference/cities.v1.*` is bundled like the other reference files; a loader reads it lazily off the main thread, once per session, and an unreadable file means "near me not available" without a crash (test).
+  - `Nearby/RoasterCityMatcher.swift` (pure, no CoreLocation, no UI): the normalisation and lookup rules of ADR 0070 point 3.6 (case and diacritics, ß, digits and parentheses dropped, the separator rule both ways, St./Sankt, most people wins, no fuzzy guess), only within the given country. Unit tests over a small fixture table: München/Munich/Muenchen, Nürnberg/Nuremberg, "Berlin-Kreuzberg", "80331 München", "Frankfurt" (most people), "St. Gallen"/"Sankt Gallen", a miss, a city in the wrong country.
+  - `NearbyRules` gains the 100 km constant, pinned by a unit test to `km_100` of `roaster_radii` in the bundled vocabulary (invariant 2), and "the countries within 100 km of a position" from the table (test: a Munich point gives DE and AT).
+  - Performance: matching 1,000 roasters takes under 200 ms on the simulator (test with a measured bound).
+
+### M7-T88 iOS: "Roasters near me"
+- status: todo
+- owner: ios-engineer
+- batch: ios-browse
+- depends: M7-T82, M7-T85, M7-T86, M7-T87
+- implements: ADR 0070 points 3.1, 3.3, 3.7 and 3.8; ADR 0045 (when in use only); ADR 0053 point 10 (100 km)
+- acceptance:
+  - Opening the screen takes one position through the existing location service (when in use; the system prompt if not determined; denied shows one sentence and a button to the Settings app; no background location, no region monitoring, no notification). The Nearby switch does not hide it.
+  - It reads `GET /roasters` with `limit` 200 to the end of the list for each country within 100 km that `GET /roaster_countries` lists, requests carrying only `country_id`; nothing is written to disk and nothing is read in the background or ahead (tests). A test over every API request made fails if any carries a coordinate or anything derived from the position.
+  - Shows "Within 100 km", nearest first, "<city>, about 12 km" (under 5 km "in or near <city>"), the city-centre line, "Data by coffeeDB" per row; a tap opens the roaster page of M7-T86. Then "Town not recognised": the own country's unmatched roasters and those without a city, A to Z, no distance. Always the line "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section."; with none within 100 km "CoffeeDB lists no roaster within 100 km of you."; a list cut at 1,000 says it is incomplete (tests over the display model).
+  - The Sources page gains "Contains data from GeoNames (geonames.org), CC BY 4.0", linked. `site/index.html` and `site/de/index.html` get the sentence of ADR 0070 point 3.8 and name browse and near-me in the CoffeeDB paragraph; `docs/design/privacy-lawyer-checklist.md` gets the lines for #37. The permission prompt is unchanged.
+  - Tests: `RoastersNearMeTests`; UI test `RoastersNearMeUITests.testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart` with a fake position and fixtures. Strings en and de; VoiceOver reads "<name>, <city>, about 12 kilometres". docs/04 F4 updated.
+
+### M7-T89 Human: check browse, near me and offered-only lists on the phone
+- status: blocked (owner action; waits for M7-T84 and the ios-browse batch)
+- owner: human
+- batch: alone (human)
+- needs: human. On a TestFlight build with the dev switch on: the Explore section's place on the title screen and its three rows; "Browse roasters" to a roaster's offered coffees; a pick-flow coffee list without "no longer offered" entries; "Roasters near me" in Munich (Germany and Austria read; distances; the unrecognised group); Settings without Explore; en and de. Also say whether your local roasters are in CoffeeDB's Germany list at all. A `human` issue with this checklist is opened when actionable.
+- depends: M7-T84, M7-T85, M7-T86, M7-T88
+- implements: ADR 0070
+- acceptance:
+  - The owner reports each step as pass, or a fix task exists for each failure.
+
+### M7-T90 Human: the privacy delta to the lawyer (#37) and the near-me question to CoffeeDB (#242)
+- status: blocked (owner action; actionable when M7-T88 is merged)
+- owner: human
+- batch: alone (human)
+- needs: human. (1) Pass the lines of `docs/design/privacy-lawyer-checklist.md` added by M7-T88 (the near-me sentence, browse and near-me in the CoffeeDB paragraph, the GeoNames credit) to the lawyer on #37. (2) Add to the next message to CoffeeDB on #242: may the app read one country's full roaster list when a person opens "Roasters near me", held for that screen only, through our 24-hour cache (ADR 0070 point 3.3)? Neither blocks dev work; both are needed before the production switch (M7-T77).
+- depends: M7-T88
+- implements: ADR 0070 points 3.3 and 3.8
+- acceptance:
+  - The lawyer's answer and CoffeeDB's reply are recorded on the issues and in ADR 0070; each change they ask for becomes a task.
 
 ## M8 Own coffee database
 
@@ -5201,6 +5350,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### M2-T171 iOS: the bag screen title swipe keeps quick vertical flicks
 - status: todo
 - owner: ios-engineer
+- batch: ios-browse (ADR 0070 plan, 2026-12-06; its own files, `Shelf/BagPaging.swift`)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
 - implements: review of M2-T170 (2026-12-06); stands alone
 - acceptance:
@@ -5212,6 +5362,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: todo
 - owner: ios-engineer
+- batch: alone (store and sync)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
 - implements: review of M7-T16 and M7-T27 (2026-12-06); store and sync, stands alone (not batched with other tasks)
 - acceptance:
@@ -5223,6 +5374,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### M7-T79 iOS: shorter text for the CoffeeDB part of the Sources page
 - status: todo
 - owner: ios-engineer
+- batch: ios-browse (ADR 0070 plan, 2026-12-06; the same Sources page as M7-T88's GeoNames credit, built before it)
 - depends: M7-T17
 - implements: owner phone check of 2026-12-06 ("the text is very clunky. make it much shorter")
 - acceptance:

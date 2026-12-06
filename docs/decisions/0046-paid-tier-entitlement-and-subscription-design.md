@@ -149,3 +149,4 @@ The route handler for every paid route calls one shared check that reads the pro
 ## Addendum (M4-T25, 2026-12-06): where Explore is entered
 
 - **Explore is a row in Settings, under Statistics, for now** (lead's decision, ADR 0014). Reason: the title screen and the shelf stay free of paid entries, so the free logging flow shows no paid door. Revisit when the paid tier launches.
+- **Reversed 2026-12-06 by [ADR 0070](0070-offered-coffees-explore-on-the-title-screen-and-roasters-near-me.md)** at the owner's request ("i want the explore that is now in settings as a section in the title screen"): Explore is a section of the title screen; the paid part keeps its locked state and paywall entry.
