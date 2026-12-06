@@ -7,7 +7,7 @@ import XCTest
 /// lists live in `CatalogueSession` and never reach the disk.
 @MainActor
 final class CatalogueSessionTests: XCTestCase {
-    private var folders: [URL] = []
+    nonisolated(unsafe) private var folders: [URL] = []
 
     override func tearDownWithError() throws {
         for folder in folders {

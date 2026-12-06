@@ -138,7 +138,8 @@ extension AccountStore {
     /// queue folder), all in one save. A bean already on the device with the same barcode, or
     /// from the same catalogue coffee, is used instead:
     /// - without a server id, it takes the picks (an unsent create sends them; a pending scan
-    ///   becomes a create, without its Open Food Facts question);
+    ///   becomes a create, without its Open Food Facts question), and a bean from the same
+    ///   catalogue coffee takes the newer name and link in `catalogueCoffee`;
     /// - with one, the server's bean cannot take them: `picksKept` is false, so the screen can
     ///   say so. The photos are queued for it all the same.
     ///
@@ -196,6 +197,10 @@ extension AccountStore {
             bean = existing
             if existing.serverID == nil {
                 existing.pickedAttributeIDs = BeanAttributeIDs(create.attributes)
+                if let catalogueCoffee, let coffeeID = existing.catalogueCoffeeID, catalogueCoffee.catalogueCoffeeId == coffeeID {
+                    // The pick flow's newer read of the same coffee: its name and link replace the kept ones.
+                    existing.catalogueCoffee = catalogueCoffee
+                }
                 if let scan = try pendingScanOperation(of: existing.localID) {
                     // The user described it: no Open Food Facts question any more.
                     existing.openFoodFactsConfirmed = false

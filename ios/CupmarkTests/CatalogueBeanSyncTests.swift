@@ -17,6 +17,20 @@ final class CatalogueBeanSyncTests: XCTestCase {
         let clock: TestClock
     }
 
+    /// Counts calls across threads.
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+
+        /// The count before this call.
+        func next() -> Int {
+            lock.withLock {
+                defer { value += 1 }
+                return value
+            }
+        }
+    }
+
     /// The bean from the coffee, its bag and a brew of it, made on the device.
     private struct Picked {
         let bean: StoredBean
@@ -156,6 +170,30 @@ final class CatalogueBeanSyncTests: XCTestCase {
         XCTAssertEqual(try store.bean(catalogueCoffeeID: coffeeID)?.localID, first.localID)
     }
 
+    /// The pick flow read the coffee again (a renamed coffee, a new link): the bean still waiting
+    /// for its create keeps the newer name and link.
+    func testAPickedCoffeeThatIsOnTheDeviceWithoutAServerIdTakesTheNewerNameAndLink() throws {
+        let store = try AccountStore.inMemory()
+        let bean = try store.addOfflineBean(try create(), catalogueCoffee: coffee).bean
+        var newer = coffee
+        newer.name = "Made-up Washed Lot, renamed"
+        newer.coffeedbUrl = "https://coffeedb.pro/coffees/00000000-0000-4000-8000-000000000802"
+
+        let again = try store.addOfflineBean(try create(), catalogueCoffee: newer)
+
+        XCTAssertEqual(again.bean.localID, bean.localID)
+        XCTAssertTrue(again.picksKept)
+        XCTAssertEqual(bean.catalogueCoffee, newer)
+        XCTAssertEqual(try queue(store), ["create bean"])
+
+        // Another coffee's answer never lands on this bean.
+        var other = newer
+        other.catalogueCoffeeId = id(810)
+        other.name = "Made-up Other Lot"
+        _ = try store.addOfflineBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, attributes: API.BeanAttributes(), catalogueCoffeeId: coffeeID), catalogueCoffee: other)
+        XCTAssertEqual(bean.catalogueCoffee, newer)
+    }
+
     // MARK: - 409
 
     func testA409ReadsTheCoffeeAndAdoptsItsBean() async throws {
@@ -238,6 +276,33 @@ final class CatalogueBeanSyncTests: XCTestCase {
         XCTAssertNil(picked.bean.serverID)
     }
 
+    /// The coffee names a bean the server no longer gives (rejected between the two reads): the
+    /// create is parked as `rejected`, and only what needs the bean waits.
+    func testA404ReadingTheCoffeesBeanAfterA409ParksTheCreateAsRejected() async throws {
+        let harness = try makeHarness()
+        harness.server.backend.seed(catalogueCoffee: coffee, roaster: roaster)
+        harness.server.backend.seed(bean: serverBean(id(900)))
+        harness.server.backend.setOverride { request in
+            request.method == "GET" && request.path == "/beans/\(FakeSyncBackend.id(900))" ? StubResponse(status: 404) : nil
+        }
+        let picked = try pickShelveAndBrew(harness)
+        try addRecipe(harness)
+
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, [
+            "POST /beans", "GET /catalogue_coffees/\(coffeeID)", "GET /beans/\(id(900))", "POST /recipes",
+        ])
+        let operations = try harness.store.outboxOperations()
+        XCTAssertEqual(operations.map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, ["create bean", "create shelf_entry", "create brew"])
+        XCTAssertTrue(operations.allSatisfy(\.parked))
+        XCTAssertEqual(operations.map(\.parkReason), [.rejected, .missingReference, .missingReference])
+        XCTAssertNil(picked.bean.serverID)
+        XCTAssertEqual(picked.bean.syncIssue, .rejected)
+        XCTAssertEqual(harness.server.backend.storedRecipes.count, 1)
+    }
+
     // MARK: - 503 and 429
 
     func testA503OrA429BacksOffAndOnlyWhatNeedsTheBeanWaits() async throws {
@@ -285,6 +350,96 @@ final class CatalogueBeanSyncTests: XCTestCase {
             XCTAssertNotNil(picked.bean.serverID, "\(status)")
             XCTAssertTrue(try harness.store.outboxOperations().isEmpty, "\(status)")
         }
+    }
+
+    /// A 503 on either read after a 409 backs off like the create's own 503, holds nothing else,
+    /// and the next attempt adopts the coffee's bean: nothing is lost and no second bean is made.
+    func testA503OnTheReadsAfterA409BacksOffAndRetriesWithoutLoss() async throws {
+        for failing in ["/catalogue_coffees/\(coffeeID)", "/beans/\(id(900))"] {
+            let harness = try makeHarness()
+            harness.server.backend.seed(catalogueCoffee: coffee, roaster: roaster)
+            harness.server.backend.seed(bean: serverBean(id(900)))
+            harness.server.backend.setOverride { request in
+                request.method == "GET" && request.path == failing ? StubResponse(status: 503) : nil
+            }
+            let picked = try pickShelveAndBrew(harness)
+            try addRecipe(harness)
+
+            let first = await harness.engine.drain()
+
+            XCTAssertEqual(first, .idle, "\(failing): the rest of the queue is not held")
+            XCTAssertEqual(harness.server.log.first, "POST /beans", failing)
+            XCTAssertTrue(harness.server.log.contains("GET \(failing)"), failing)
+            XCTAssertEqual(harness.server.log.last, "POST /recipes", failing)
+            XCTAssertFalse(harness.server.log.contains("POST /shelf"), failing)
+            XCTAssertEqual(try queue(harness.store), ["create bean", "create shelf_entry", "create brew"], failing)
+            let operation = try XCTUnwrap(harness.store.outboxOperations(for: picked.bean.localID).first)
+            XCTAssertFalse(operation.parked, failing)
+            XCTAssertEqual(operation.attemptCount, 1, failing)
+            let wait = SyncBackoff().delay(afterAttempt: 1, jitter: 1)
+            XCTAssertEqual(operation.nextAttemptAt, harness.clock.now.addingTimeInterval(wait), failing)
+            XCTAssertNil(picked.bean.syncIssue, failing)
+            XCTAssertNil(picked.bean.serverID, failing)
+
+            harness.server.backend.setOverride(nil)
+            harness.clock.advance(wait)
+            let sent = harness.server.log.count
+            let last = await harness.engine.drain()
+
+            XCTAssertEqual(last, .idle, failing)
+            XCTAssertEqual(Array(harness.server.log.dropFirst(sent)), [
+                "POST /beans", "GET /catalogue_coffees/\(coffeeID)", "GET /beans/\(id(900))", "POST /shelf", "POST /brews",
+            ], failing)
+            XCTAssertEqual(picked.bean.serverID, id(900), failing)
+            XCTAssertEqual(picked.bean.catalogueCoffee, coffee, failing)
+            XCTAssertEqual(harness.server.backend.storedBeans.count, 1, "\(failing): no second bean for the coffee")
+            XCTAssertEqual(harness.server.backend.shelfEntries.values.first?.beanId, id(900), failing)
+            XCTAssertEqual(harness.server.backend.storedBrews.count, 1, failing)
+            XCTAssertTrue(try harness.store.outboxOperations().isEmpty, failing)
+        }
+    }
+
+    /// The server made the bean but its answer was lost on the way back: the create waits without
+    /// holding the queue, and its retry gets a 409 and adopts the bean the first send made.
+    func testARetryAfterALostAnswerGetsA409AndAdoptsTheBean() async throws {
+        let harness = try makeHarness()
+        harness.server.backend.seed(catalogueCoffee: coffee, roaster: roaster)
+        let backend = harness.server.backend
+        let made = serverBean(id(900))
+        let creates = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST", request.path == "/beans", creates.next() == 0 else {
+                return nil
+            }
+            // The server writes the bean, then the connection drops before the answer.
+            backend.seed(bean: made)
+            throw URLError(.networkConnectionLost)
+        }
+        let picked = try pickShelveAndBrew(harness)
+        try addRecipe(harness)
+
+        let first = await harness.engine.drain()
+
+        XCTAssertEqual(first, .idle, "the rest of the queue is not held")
+        XCTAssertEqual(harness.server.log, ["POST /beans", "POST /recipes"])
+        let operation = try XCTUnwrap(harness.store.outboxOperations(for: picked.bean.localID).first)
+        XCTAssertFalse(operation.parked)
+        XCTAssertTrue(operation.sentWithoutAnswer)
+        XCTAssertNil(picked.bean.serverID)
+        XCTAssertEqual(try queue(harness.store), ["create bean", "create shelf_entry", "create brew"])
+
+        harness.clock.advance(SyncBackoff().maximum)
+        let last = await harness.engine.drain()
+
+        XCTAssertEqual(last, .idle)
+        XCTAssertEqual(Array(harness.server.log.dropFirst(2)), [
+            "POST /beans", "GET /catalogue_coffees/\(coffeeID)", "GET /beans/\(id(900))", "POST /shelf", "POST /brews",
+        ])
+        XCTAssertEqual(picked.bean.serverID, id(900))
+        XCTAssertEqual(picked.bean.syncState, .synced)
+        XCTAssertEqual(harness.server.backend.storedBeans.count, 1, "the retry made no second bean")
+        XCTAssertEqual(harness.server.backend.shelfEntries.values.first?.beanId, id(900))
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
 
     // MARK: - 404
