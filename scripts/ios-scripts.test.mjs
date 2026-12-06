@@ -2877,6 +2877,9 @@ const SCREEN_STRUCTS = {
   'Subscription/PaywallSheet.swift': ['PaywallSheet'],
   'Notes/PlaceSheet.swift': ['PlaceSheet'],
   'RootView.swift': ['RootView'],
+  // M7-T27: the pick flow of a bag without a barcode (countries, roasters, coffees) and its confirm screen.
+  'Catalogue/CataloguePickScreens.swift': ['RoasterCountryListScreen', 'RoasterListScreen', 'CatalogueCoffeeListScreen'],
+  'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
@@ -3224,8 +3227,18 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.popover\(isPresented: menuIsPresented\(for: id\)/, 'the tap menu is a popover at the tile');
   assert.match(carousel, /\.presentationCompactAdaptation\(\.popover\)/, 'a popover on a phone too');
   assert.match(carousel, /HomeBagMenuItem\.items\(isPrimary: isPrimary\)/);
-  assert.match(carousel, /\.simultaneousGesture\(pageSwipe\)/, 'the list still scrolls from the scene');
-  assert.doesNotMatch(carousel, /\.gesture\(|highPriorityGesture/, 'nothing takes the touch from the list');
+  // M2-T170: the scene's swipe goes through ShelfPageSwipe. On iOS 17 a simultaneous SwiftUI drag; from iOS 18 a UIKit
+  // pan that begins only when the finger moves clearly sideways, so a vertical drag, also a quick flick, scrolls the list.
+  assert.match(carousel, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the list still scrolls from the scene');
+  assert.match(carousel, /onBegan: \{ start in dragClock\.begin\(at: start\) \}/, 'a drag the pan began is the shelf\'s from its start');
+  assert.doesNotMatch(carousel, /\.gesture\(|\.simultaneousGesture\(|highPriorityGesture/, 'the scene attaches no gesture of its own past ShelfPageSwipe');
+  const swipe = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/ShelfPageSwipe.swift'), 'utf8')).masked;
+  assert.match(swipe, /if #available\(iOS 18\.0, \*\) \{\s*content\.gesture\(ShelfSidewaysPan\([\s\S]*\} else \{\s*content\.simultaneousGesture\(drag\)\s*\}/, 'iOS 18 the pan, iOS 17 the simultaneous drag');
+  assert.doesNotMatch(swipe, /highPriorityGesture/, 'nothing takes the touch from the list');
+  assert.match(swipe, /func gestureRecognizerShouldBegin[\s\S]*return HomeShelfSwipe\.panBegins\(velocity:/, 'the pan begins only by the horizontal-dominance rule');
+  assert.match(swipe, /case \.began:[\s\S]*onBegan\(start\)[\s\S]*case \.changed:/, 'the pan\'s start decides the drag is the shelf\'s');
+  const rules = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeShelfGestures.swift'), 'utf8')).masked;
+  assert.match(rules, /static func panBegins\([\s\S]*?sideways >= horizontalDominance \* upright/, 'the same 1.5 to 1 rule as isHorizontal');
   assert.match(carousel, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/);
   assert.match(carousel, /HomeShelfSwipe\.step\(\s*across:/);
   assert.match(carousel, /move \{ model\.goNext\(\) \}[\s\S]*move \{ model\.goPrevious\(\) \}/, 'the animation of the arrows');
@@ -3604,4 +3617,23 @@ test('community and Explore data stay off the store and the outbox (M4-T24, M4-T
     // No store, no SwiftData, no outbox, no defaults and no file: the numbers live in memory for the session only.
     assert.doesNotMatch(code, /AccountStore|ModelContext|import SwiftData|@Model\b|Outbox|UserDefaults|FileManager/, `${rel} stores nothing`);
   }
+});
+
+test('the CoffeeDB views load nothing by themselves: no picture, no remote image URL, links only on a tap (M7-T16)', () => {
+  const sources = iosCupmarkSources();
+  const files = Object.keys(sources).filter((name) => name.startsWith('Catalogue/'));
+  assert.ok(files.length >= 3, 'the catalogue sources are found');
+  for (const rel of files) {
+    const code = stripSwiftComments(sources[rel]);
+    // No picture of any kind and no request of their own: CoffeeDB pictures are never shown (ADR 0067 addendum).
+    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|imageId|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // A link opens only on a tap: `Link`, never `openURL` or `UIApplication.shared.open` called by the code.
+    assert.doesNotMatch(code, /openURL|UIApplication\.shared\.open/, `${rel} opens nothing by itself`);
+    // CoffeeDB text is shown verbatim only.
+    assert.doesNotMatch(code, /Text\((?:roaster|coffee|record|place|host|name)\b/, `${rel} shows CoffeeDB text with Text(verbatim:)`);
+  }
+  const section = stripSwiftComments(sources['Catalogue/CatalogueRecordSection.swift']);
+  assert.match(section, /Link\(destination: url\)/);
+  assert.match(section, /Text\(verbatim: coffee\.name\)/);
+  assert.match(section, /Text\(verbatim: roaster\.name\)/);
 });

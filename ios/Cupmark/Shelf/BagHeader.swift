@@ -8,7 +8,7 @@ import UIKit
 /// `photo` stands to the left of the texts: on the bag screen the package photo of M2-T129 (`BagPackagePhotoView`),
 /// empty on the confirm screen, whose picture is in its "Bean" section.
 ///
-/// The name and the brand are untrusted Open Food Facts text (ADR 0005): `Text(verbatim:)` only. Without them the bean's
+/// The name and the brand are untrusted CoffeeDB or Open Food Facts text (ADR 0005, ADR 0053 point 3): `Text(verbatim:)` only. Without them the bean's
 /// attribute labels are the name, or "Bean without details" (the rule of `BeanSummaryView`).
 ///
 /// A bag with the person's own name or maker (M2-T128, ADR 0058) shows those, and the catalogue's stay below them.
@@ -91,8 +91,8 @@ struct BagTitleView<Photo: View, Details: View>: View {
                 if summary.ownName != nil, let name = summary.name {
                     catalogueLine(L10n.bagNameCatalogue(name), identifier: "bag-catalogue-name")
                 }
-                if summary.ownMaker != nil, let brand = summary.brand {
-                    catalogueLine(L10n.bagMakerCatalogue(brand), identifier: "bag-catalogue-maker")
+                if summary.ownMaker != nil, let catalogueMaker = summary.catalogueMaker {
+                    catalogueLine(L10n.bagMakerCatalogue(catalogueMaker), identifier: "bag-catalogue-maker")
                 }
                 details
             }

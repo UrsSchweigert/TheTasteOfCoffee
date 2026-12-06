@@ -1,17 +1,21 @@
 import SwiftUI
 
-/// The licence texts the Sources page links to. A tap opens the browser; the app itself loads nothing from them. There
+/// The pages the Sources page links to: the licence texts of Open Food Facts and CoffeeDB's own site for its credit
+/// "Powered by coffeeDB" (M7-T17, ADR 0067). A tap opens the browser; the app itself loads nothing from them. There
 /// is no link to Open Food Facts itself: the app names none of its hosts (ADR 0011).
 enum SourceLicence: CaseIterable {
     /// The Open Food Facts database.
     case openDatabase
     /// The Open Food Facts pictures.
     case attributionShareAlike
+    /// CoffeeDB: "Powered by coffeeDB", once in the app, as CoffeeDB's terms ask (ADR 0053 point 6).
+    case coffeeDB
 
     var url: URL? {
         switch self {
         case .openDatabase: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")
         case .attributionShareAlike: URL(string: "https://creativecommons.org/licenses/by-sa/3.0/")
+        case .coffeeDB: URL(string: "https://coffeedb.pro")
         }
     }
 
@@ -19,6 +23,7 @@ enum SourceLicence: CaseIterable {
         switch self {
         case .openDatabase: L10n.sourcesLinkOpenDatabase
         case .attributionShareAlike: L10n.sourcesLinkAttributionShareAlike
+        case .coffeeDB: L10n.sourcesLinkCoffeeDB
         }
     }
 
@@ -26,12 +31,14 @@ enum SourceLicence: CaseIterable {
         switch self {
         case .openDatabase: "sources-link-odbl"
         case .attributionShareAlike: "sources-link-cc-by-sa"
+        case .coffeeDB: "sources-link-coffeedb"
         }
     }
 }
 
 /// "Sources" in Settings (M2-T146, ADR 0011): where the catalogue's data and pictures come from, with their licences.
-/// It is the one place that credits them; no credit line stands under a photo. Read-only.
+/// It is the one place that credits Open Food Facts; no credit line stands under a photo. It also carries CoffeeDB's
+/// "Powered by coffeeDB" once (M7-T17), beside the "Data by coffeeDB" of each record on the bean screens. Read-only.
 struct SourcesScreen: View {
     var body: some View {
         List {
@@ -42,6 +49,15 @@ struct SourcesScreen: View {
                     .accessibilityIdentifier("sources-open-food-facts")
                 paragraph(L10n.sourcesOpenFoodFactsData, licence: .openDatabase, identifier: "sources-data")
                 paragraph(L10n.sourcesOpenFoodFactsPictures, licence: .attributionShareAlike, identifier: "sources-pictures")
+            }
+            .cardRow()
+            // CoffeeDB (M7-T17, ADR 0067): what is asked of it and when, and its credit, linked and opened only on a tap.
+            Section {
+                Text(L10n.sourcesCoffeeDBName)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sources-coffeedb")
+                paragraph(L10n.sourcesCoffeeDBData, licence: .coffeeDB, identifier: "sources-coffeedb-data")
             }
             .cardRow()
         }

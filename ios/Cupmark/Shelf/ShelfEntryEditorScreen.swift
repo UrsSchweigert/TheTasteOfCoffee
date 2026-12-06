@@ -74,6 +74,8 @@ struct ShelfEntryEditorScreen: View {
     private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
     /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
     @State private var community = CommunityModel()
+    /// The roaster of a bean from a catalogue coffee, read when the screen shows it (M7-T16); never stored.
+    @State private var roasterReader = CatalogueRoasterReader()
     @Environment(\.communityLoader) private var communityLoader
     @Environment(\.entitlementProvider) private var entitlementProvider
 
@@ -128,6 +130,10 @@ struct ShelfEntryEditorScreen: View {
             if model.isAdding, model.needsName {
                 BagNameSection(model: model)
             }
+            // The coffee picked from CoffeeDB and its roaster, with the credits (M7-T16): on the confirm screen here.
+            if brewRoute == nil {
+                CatalogueRecordSection(record: catalogueRecord)
+            }
             if let route = brewRoute {
                 actionsSection(route)
             }
@@ -165,6 +171,8 @@ struct ShelfEntryEditorScreen: View {
                 } wrongCoffee: {
                     wrongCoffeeButton
                 }
+                // The coffee picked from CoffeeDB and its roaster, with the credits (M7-T16).
+                CatalogueRecordSection(record: catalogueRecord)
                 // The taste reference (M2-T130): its own card under "Information", no header; nothing without a match.
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
             }
@@ -312,6 +320,16 @@ struct ShelfEntryEditorScreen: View {
         .task(id: communityReadKey) {
             await loadCommunity()
         }
+        // The roaster of a bean from a catalogue coffee, read when shown (M7-T16): once per showing at most, only this
+        // bean, never in a loop; nothing without a catalogue coffee.
+        .task(id: model.catalogue.readBeanID) {
+            await roasterReader.show(
+                beanServerID: model.catalogue.readBeanID,
+                isFromCatalogueCoffee: model.catalogue.isFromCatalogueCoffee,
+                store: model.store,
+                read: beanRead
+            )
+        }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             Task {
                 await loadCommunity()
@@ -384,6 +402,26 @@ struct ShelfEntryEditorScreen: View {
         return nil
     }
 
+    /// `GET /beans/{bean_id}` of the app's client; nil without one (no stage configured).
+    private var beanRead: CatalogueRoasterReader.Read? {
+        guard let apiClient else {
+            return nil
+        }
+        return { beanID in
+            try await apiClient.getBean(beanID)
+        }
+    }
+
+    /// The roaster to name: the one the server answered with the confirm screen's bean, else the one read now.
+    private var shownRoaster: API.Roaster? {
+        model.catalogue.answeredRoaster ?? roasterReader.roaster
+    }
+
+    /// The CoffeeDB parts of the screen's bean (M7-T16), in the app's language for the country's name.
+    private var catalogueRecord: CatalogueRecord {
+        model.catalogue.record(sessionRoaster: roasterReader.roaster, locale: BeanEntryScreen.locale(for: language))
+    }
+
     private func loadCommunity() async {
         guard let bean = communityReadKey else {
             return
@@ -416,7 +454,7 @@ struct ShelfEntryEditorScreen: View {
 
     private func titleView(scrollTo proxy: ScrollViewProxy) -> some View {
         BagTitleView(
-            summary: model.titleSummary,
+            summary: model.titleSummary.withCatalogueRoaster(shownRoaster?.name),
             vocabulary: vocabulary,
             language: language,
             isAwaitingName: model.isAwaitingName,

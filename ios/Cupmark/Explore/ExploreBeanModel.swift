@@ -183,8 +183,36 @@ enum BeanPageState: Equatable, Sendable {
     }
 }
 
+/// The community part of the recipe section for one method (M4-T26): the server's answer of
+/// `GET /beans/{bean_id}/recipes/top`, kept for as long as the page is open.
+enum TopRecipesRead: Equatable, Sendable {
+    case loading
+    /// A 200 answer; only `ok` holds ranges, the other statuses hold none.
+    case loaded(API.TopRecipes)
+    /// 403: the server does not see paid access; the section shows the paywall entry and no range.
+    case locked
+    /// Offline or a failed read: the reference still shows with a "could not load" line and Try Again; the next pick
+    /// of the method, or Try Again, reads again.
+    case failed
+
+    /// The state for a failed read: 403 is locked, anything else failed.
+    static func state(from error: Error) -> TopRecipesRead {
+        if let error = error as? APIError, error == .entitlementRequired {
+            return .locked
+        }
+        return .failed
+    }
+}
+
+/// The id of the recipe section's read task: a new method or a Try Again starts a new read.
+struct RecipeReadKey: Hashable {
+    let method: Vocabulary.Method?
+    let retries: Int
+}
+
 /// The bean page of Explore (M4-T25): reads `GET /beans/{bean_id}/community` and, for its name when not known yet,
-/// `GET /beans/{bean_id}`.
+/// `GET /beans/{bean_id}`. For paid access, the recipe section (M4-T26) reads `GET /beans/{bean_id}/recipes/top` for
+/// the method picked from the method breakdown, one method at a time, and shows it beside the bundled reference.
 /// Kept in memory for as long as the page is open; nothing is stored or queued.
 @MainActor
 @Observable
@@ -193,12 +221,21 @@ final class ExploreBeanModel {
     private(set) var state: BeanPageState = .loading
     /// The names of the session: the shelf's titles and the beans read (`ExploreNames`).
     let names: ExploreNames
+    /// The method whose recipe ranges show; one of `recipeMethods`, nil when there is none.
+    private(set) var recipeMethod: Vocabulary.Method?
+    /// The top recipes read on this page, by method.
+    private(set) var topRecipes: [Vocabulary.Method: TopRecipesRead] = [:]
+    /// Counts Try Again in the recipe section: part of the view's task id, so a tap reads the failed method again.
+    private(set) var recipeRetries = 0
     private let reader: (any ExploreReading)?
+    /// The published reference recipes (ADR 0034): their typical ranges, never community data.
+    private let references: ReferenceRecipeSet
 
-    init(beanID: String, reader: (any ExploreReading)?, names: ExploreNames) {
+    init(beanID: String, reader: (any ExploreReading)?, names: ExploreNames, references: ReferenceRecipeSet = .bundled) {
         self.beanID = beanID
         self.reader = reader
         self.names = names
+        self.references = references
     }
 
     func load(entitlement: Entitlement?) async {
@@ -217,7 +254,106 @@ final class ExploreBeanModel {
             return
         }
         state = read
+        topRecipes = [:]
+        // Keep the picked method across a reload while the breakdown still offers it; else the best one.
+        let methods = recipeMethods
+        if !methods.contains(where: { method in method == recipeMethod }) {
+            recipeMethod = methods.first
+        }
+        await loadRecipes()
         // The name only when the shelf and this session do not have it yet.
         await names.read([beanID], with: reader)
+    }
+
+    // MARK: - The recipe section (M4-T26)
+
+    /// The methods the recipe section offers: the method breakdown's, in the server's order, and only for a full
+    /// answer (paid access). Empty for the overall only, a locked page or a page without a breakdown, so a free user
+    /// never sees a reference range here (they keep the starting points of M2-T47).
+    var recipeMethods: [Vocabulary.Method] {
+        guard case .numbers(let numbers) = state, !numbers.isOverallOnly, let methods = numbers.methods else {
+            return []
+        }
+        return methods.map(\.method)
+    }
+
+    /// Picks the method whose ranges show; a method the breakdown does not offer is ignored.
+    func pickRecipeMethod(_ method: Vocabulary.Method) {
+        guard recipeMethods.contains(method) else {
+            return
+        }
+        recipeMethod = method
+    }
+
+    /// Reads the top recipes of the picked method unless this page has them or is reading them; a failed read is
+    /// read again. A read that is cancelled (the page reloads, another method is picked) leaves no answer behind.
+    func loadRecipes() async {
+        guard let reader, let method = recipeMethod, let id = ResourceID(beanID) else {
+            return
+        }
+        switch topRecipes[method] {
+        case .loading, .loaded, .locked:
+            return
+        case .failed, nil:
+            break
+        }
+        topRecipes[method] = .loading
+        let read: TopRecipesRead
+        do {
+            read = .loaded(try await reader.getBeanTopRecipes(id, method: method))
+        } catch {
+            read = TopRecipesRead.state(from: error)
+        }
+        guard !Task.isCancelled else {
+            topRecipes[method] = nil
+            return
+        }
+        topRecipes[method] = read
+    }
+
+    /// The community read of the picked method, nil before it starts.
+    var recipeRead: TopRecipesRead? {
+        guard let method = recipeMethod else {
+            return nil
+        }
+        return topRecipes[method]
+    }
+
+    /// The community read of the picked method failed (offline, a server error): the section says it could not load
+    /// the community's ranges, so the page does not look like "not enough ratings", and offers Try Again.
+    var recipeReadFailed: Bool {
+        recipeRead == .failed
+    }
+
+    /// What the recipe section's read task waits on: the picked method and the number of Try Again taps.
+    var recipeReadKey: RecipeReadKey {
+        RecipeReadKey(method: recipeMethod, retries: recipeRetries)
+    }
+
+    /// Try Again after a failed community read: the task reads the picked method again (`loadRecipes` reads a failed
+    /// method again). Does nothing while a read runs or after a good answer.
+    func retryRecipes() {
+        guard recipeReadFailed else {
+            return
+        }
+        recipeRetries += 1
+    }
+
+    /// What the recipe section shows for the picked method: the community parts the server returned and the reference
+    /// ranges of the method, each its own row. Nil without a method to show, and on a 403 (no reference either: the
+    /// server says the user has no paid access).
+    var recipeDisplay: RecipeRangesDisplay? {
+        guard let method = recipeMethod, recipeMethods.contains(method) else {
+            return nil
+        }
+        let read = topRecipes[method]
+        if read == .locked {
+            return nil
+        }
+        var top: API.TopRecipes?
+        if case .loaded(let body) = read {
+            top = body
+        }
+        return RecipeRangesDisplay.make(method: method, top: top, reference: references.typicalRange(for: method))
     }
 }

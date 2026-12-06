@@ -15,10 +15,16 @@ import Foundation
 ///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
 /// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
 ///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403); the described bean's route
-///   (M4-T24) answers the same with `verified: false`.
+///   (M4-T24) answers the same with `verified: false`. `GET /beans/<either bean>/recipes/top` (M4-T26) answers the
+///   mode's top recipes: in `full`, a ratio and a temperature for espresso and no number for any other method.
 /// - With `UITestFixtures.rankingsArgument` (M4-T25), `GET /rankings` answers the fixed page of the mode
 ///   (`UITestRankingsMode`) and `GET /beans/<catalogue bean>` and `GET /beans/<described bean>` the fixture beans.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
+/// - With `UITestFixtures.catalogueCoffeeArgument` (M7-T16), `GET /beans/<described bean>` answers the bean from the
+///   made-up catalogue coffee, with its made-up roaster or without one (`UITestCatalogueMode`).
+/// - With `UITestFixtures.cataloguePickArgument` (M7-T27), the pick flow's routes answer the mode
+///   (`UITestCataloguePickMode`): made-up countries, a roaster list in two pages, a roaster's coffees, the coffee's
+///   detail, and `POST /beans` the bean from the picked coffee; or `not_available`; or 503.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -53,8 +59,16 @@ enum UITestAPI {
         return headers
     }
 
-    /// The status and body for a request.
+    /// The status and body for a request without a query.
     static func answer(method: String, path: String) -> (status: Int, body: Data) {
+        answer(method: method, path: path, query: [])
+    }
+
+    /// The status and body for a request; `query` is read by the paged pick-flow routes only (M7-T27).
+    static func answer(method: String, path: String, query: [URLQueryItem]) -> (status: Int, body: Data) {
+        if let mode = UITestCataloguePickMode.ofProcess, let answer = mode.answer(method: method, path: path, query: query) {
+            return answer
+        }
         if method == "GET", ProcessInfo.processInfo.arguments.contains(UITestFixtures.openFoodFactsHitArgument) {
             if path == "/barcodes/\(UITestFixtures.barcode)" {
                 return (404, Data())
@@ -88,10 +102,21 @@ enum UITestAPI {
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: true)
         }
+        // The top recipes of either fixture bean (M4-T26), by the `method` of the query.
+        let topPaths = [UITestFixtures.catalogueBeanID, UITestFixtures.describedBeanID].map { id in "/beans/\(id)/recipes/top" }
+        if method == "GET", topPaths.contains(path), let mode = UITestCommunityMode.ofProcess {
+            let picked = query.first { item in item.name == "method" }?.value
+            return mode.topRecipes(method: picked.flatMap(Vocabulary.Method.init(rawValue:)))
+        }
         // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`.
         if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: false)
+        }
+        // The bean from a made-up catalogue coffee (M7-T16), read when its bag is shown: with or without its roaster.
+        if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)", let mode = UITestCatalogueMode.ofProcess,
+           let body = try? JSONEncoder().encode(UITestFixtures.describedBean(withRoaster: mode == .roaster)) {
+            return (200, body)
         }
         // Explore (M4-T25): the ranking page of the mode, whatever the filter, and the fixture beans for their names.
         if method == "GET", let mode = UITestRankingsMode.ofProcess {
@@ -143,7 +168,8 @@ final class UITestStubURLProtocol: URLProtocol {
         }
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: true)
-        let answer = UITestAPI.answer(method: method, path: path)
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let answer = UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
@@ -180,6 +206,21 @@ enum UITestCommunityMode: String, Sendable {
             return nil
         }
         return UITestCommunityMode(rawValue: arguments[index + 1])
+    }
+
+    /// The answer of the top recipes route (M4-T26): in `full`, espresso has a community ratio (1:2.0 to 1:2.5) and
+    /// temperature (from 92 degrees), every other method no number; the other modes are not entitled (403).
+    func topRecipes(method: Vocabulary.Method?) -> (status: Int, body: Data) {
+        guard self == .full, let method else {
+            return (403, Data())
+        }
+        let body: API.TopRecipes
+        if method == .espresso {
+            body = API.TopRecipes(status: .ok, ratio: API.RatioRange(low: 20, high: 25), waterTempC: API.TemperatureRange(low: 92))
+        } else {
+            body = API.TopRecipes(status: .notEnoughRatings)
+        }
+        return (200, (try? JSONEncoder().encode(body)) ?? Data())
     }
 
     /// The answer for a bean; `verified` is the server's flag of that bean.
@@ -244,6 +285,91 @@ enum UITestRankingsMode: String, Sendable {
             page = API.RankingPage(status: .notAvailable, items: [])
         }
         return (200, (try? JSONEncoder().encode(page)) ?? Data())
+    }
+}
+/// The pick-flow mode of a UI-test launch (M7-T27).
+enum UITestCataloguePickMode: String, Sendable {
+    /// The lookup is on: the made-up countries, roasters and coffees.
+    case ok
+    /// The lookup is off: `GET /roaster_countries` answers `not_available`.
+    case off
+    /// CoffeeDB cannot be asked: the pick-flow routes answer 503.
+    case unreachable
+
+    static var ofProcess: UITestCataloguePickMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.cataloguePickArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestCataloguePickMode(rawValue: arguments[index + 1])
+    }
+
+    /// The answer of a pick-flow route in this mode; nil for every other request.
+    func answer(method: String, path: String, query: [URLQueryItem]) -> (status: Int, body: Data)? {
+        let parts = path.split(separator: "/").map(String.init)
+        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees"
+        // Only the lookup that is on makes a bean from a coffee; otherwise `POST /beans` answers as before.
+        let isCreate = self == .ok && method == "POST" && path == "/beans"
+        guard isPickRoute || isCreate else {
+            return nil
+        }
+        switch self {
+        case .unreachable:
+            return (503, Data())
+        case .off:
+            if parts.first == "roaster_countries" {
+                return UITestCataloguePickMode.encoded(API.RoasterCountryList(status: .notAvailable, items: []))
+            }
+            return parts.first == "roasters" && parts.count == 1 ? UITestCataloguePickMode.encoded(API.RoasterPage(items: [])) : (404, Data())
+        case .ok:
+            return UITestCataloguePickMode.answerOn(method: method, parts: parts, query: query)
+        }
+    }
+
+    private static func answerOn(method: String, parts: [String], query: [URLQueryItem]) -> (status: Int, body: Data) {
+        let value = { (name: String) in query.first { item in item.name == name }?.value }
+        switch (method, parts.first ?? "", parts.count) {
+        case ("GET", "roaster_countries", 1):
+            return encoded(UITestFixtures.pickCountries())
+        case ("GET", "roasters", 1):
+            return encoded(UITestFixtures.pickRoasters(country: value("country_id"), cursor: value("cursor")))
+        case ("GET", "roasters", 3) where parts[1] == UITestFixtures.pickRoasterID:
+            return encoded(UITestFixtures.pickCoffees())
+        case ("GET", "roasters", 3):
+            return encoded(API.CatalogueCoffeePage(items: []))
+        case ("GET", "catalogue_coffees", 2):
+            guard let detail = UITestFixtures.pickCoffeeDetail(parts[1]) else {
+                return (404, Data())
+            }
+            return encoded(detail)
+        case ("POST", "beans", 1):
+            return encoded(UITestFixtures.pickBean(), status: 201)
+        default:
+            return (404, Data())
+        }
+    }
+
+    private static func encoded<Value: Encodable>(_ value: Value, status: Int = 200) -> (status: Int, body: Data) {
+        guard let body = try? JSONEncoder().encode(value) else {
+            return (500, Data())
+        }
+        return (status, body)
+    }
+}
+
+/// The CoffeeDB mode of a UI-test launch (M7-T16).
+enum UITestCatalogueMode: String, Sendable {
+    /// The bean's read answers its roaster.
+    case roaster
+    /// The bean's read answers no roaster (the lookup switched off or not reachable).
+    case noRoaster = "no-roaster"
+
+    static var ofProcess: UITestCatalogueMode? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: UITestFixtures.catalogueCoffeeArgument), index + 1 < arguments.endIndex else {
+            return nil
+        }
+        return UITestCatalogueMode(rawValue: arguments[index + 1])
     }
 }
 #endif

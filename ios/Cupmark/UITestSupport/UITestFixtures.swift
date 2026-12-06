@@ -349,9 +349,12 @@ enum UITestFixtures {
         )
     }
 
-    /// A bean without a barcode or Open Food Facts text, described with pick lists.
-    static func describedBean() -> API.Bean {
-        API.Bean(
+    /// A bean without a barcode or Open Food Facts text, described with pick lists. With `catalogueCoffeeArgument`
+    /// (M7-T16) it is a bean from a made-up catalogue coffee instead, and `withRoaster` gives it the made-up roaster
+    /// as the server joins it at read time (never kept on the device).
+    static func describedBean(withRoaster: Bool = false) -> API.Bean {
+        let isCatalogue = UITestCatalogueMode.ofProcess != nil
+        return API.Bean(
             beanId: describedBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -361,7 +364,153 @@ enum UITestFixtures {
                 roastLevel: Vocabulary.RoastLevel.allCases.last,
                 origin: Vocabulary.Origin.allCases.first
             ),
-            operatorAttributes: API.BeanAttributes()
+            operatorAttributes: API.BeanAttributes(),
+            roaster: isCatalogue && withRoaster ? catalogueRoaster() : nil,
+            catalogueCoffee: isCatalogue ? catalogueCoffee() : nil
+        )
+    }
+
+    // MARK: - A coffee picked from CoffeeDB (M7-T16), made up
+
+    /// Launch argument (M7-T16): `-CupmarkUITestCatalogueCoffee <mode>` makes the described bean (the second bag) a bean
+    /// from a made-up catalogue coffee, and the stub answers `GET /beans/<describedBeanID>` with it, with the made-up
+    /// roaster (`roaster`) or without one (`no-roaster`: the lookup switched off). The bean detail launch then shows
+    /// that bean too. Off by default: the second bag is the described bean, as before.
+    static let catalogueCoffeeArgument = "-CupmarkUITestCatalogueCoffee"
+    static let catalogueCoffeeName = "Cupmark Test Lot"
+    static let catalogueRoasterName = "Cupmark Test Roasters"
+    static let catalogueRoasterCity = "Testville"
+
+    static func catalogueCoffee() -> API.BeanCatalogueCoffee {
+        API.BeanCatalogueCoffee(
+            catalogueCoffeeId: "01JD00000000000000000000C1",
+            name: catalogueCoffeeName,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000c1"
+        )
+    }
+
+    static func catalogueRoaster() -> API.Roaster {
+        API.Roaster(
+            roasterId: "01JD00000000000000000000R1",
+            name: catalogueRoasterName,
+            city: catalogueRoasterCity,
+            website: "https://roaster.example",
+            countryId: "01JD00000000000000000000K1",
+            countryCode: "de",
+            coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-test-roasters",
+            linkSource: .catalogue
+        )
+    }
+
+    /// The bean of the bean detail launch: the catalogue bean, or with `catalogueCoffeeArgument` the bean from the
+    /// made-up catalogue coffee, with its roaster in the `roaster` mode.
+    static func beanDetailBean() -> API.Bean {
+        guard let mode = UITestCatalogueMode.ofProcess else {
+            return catalogueBean()
+        }
+        return describedBean(withRoaster: mode == .roaster)
+    }
+
+    // MARK: - The pick flow of a bag without a barcode (M7-T27), made up
+
+    /// Launch argument (M7-T27): `-CupmarkUITestCataloguePick <mode>` makes the stub answer the four pick-flow routes
+    /// and `POST /beans` with made-up countries, roasters and coffees (`UITestCataloguePickMode`). Off by default: the
+    /// routes answer 503, so the add flow offers no pick entry, as before.
+    static let cataloguePickArgument = "-CupmarkUITestCataloguePick"
+    static let pickCountryID = "01JD00000000000000000000K5"
+    static let pickEmptyCountryID = "01JD00000000000000000000K6"
+    static let pickRoasterID = "01JD00000000000000000000R5"
+    static let pickSecondRoasterID = "01JD00000000000000000000R6"
+    static let pickCoffeeID = "01JD00000000000000000000P1"
+    static let pickOldCoffeeID = "01JD00000000000000000000P2"
+    static let pickBeanID = "01JD00000000000000000000B7"
+    static let pickRoasterName = "Cupmark Pick Roasters"
+    static let pickSecondRoasterName = "Cupmark Second Roastery"
+    static let pickCoffeeName = "Cupmark Pick Lot"
+    static let pickOldCoffeeName = "Cupmark Old Lot"
+    /// The cursor of the roaster list's second page.
+    static let pickSecondPageCursor = "page-2"
+
+    static func pickCountries() -> API.RoasterCountryList {
+        API.RoasterCountryList(status: .ok, items: [
+            API.RoasterCountry(countryId: pickEmptyCountryID, label: "Kenya", countryCode: "ke"),
+            API.RoasterCountry(countryId: pickCountryID, label: "Germany", countryCode: "de"),
+        ])
+    }
+
+    /// The roasters of the first country, in two pages; the other country has none.
+    static func pickRoasters(country: String?, cursor: String?) -> API.RoasterPage {
+        guard country == pickCountryID else {
+            return API.RoasterPage(items: [])
+        }
+        if cursor == pickSecondPageCursor {
+            return API.RoasterPage(items: [
+                API.RoasterSummary(roasterId: pickSecondRoasterID, name: pickSecondRoasterName, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-second-roastery"),
+            ])
+        }
+        return API.RoasterPage(
+            items: [
+                API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
+            ],
+            nextCursor: pickSecondPageCursor
+        )
+    }
+
+    /// The prefilled picks of the coffee: the first origin and the last process.
+    static func pickPrefill() -> API.BeanAttributes {
+        API.BeanAttributes(process: Vocabulary.Process.allCases.last, origin: Vocabulary.Origin.allCases.first)
+    }
+
+    static func pickCoffees() -> API.CatalogueCoffeePage {
+        API.CatalogueCoffeePage(items: [
+            API.CatalogueCoffee(
+                catalogueCoffeeId: pickOldCoffeeID,
+                name: pickOldCoffeeName,
+                available: false,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: API.BeanAttributes(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a2"
+            ),
+            API.CatalogueCoffee(
+                catalogueCoffeeId: pickCoffeeID,
+                name: pickCoffeeName,
+                available: true,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: pickPrefill(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a1"
+            ),
+        ])
+    }
+
+    /// The coffee's detail: no bean yet.
+    static func pickCoffeeDetail(_ coffeeID: String) -> API.CatalogueCoffeeDetail? {
+        guard let coffee = pickCoffees().items.first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
+            return nil
+        }
+        return API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: coffee.catalogueCoffeeId,
+            name: coffee.name,
+            available: coffee.available,
+            vocabularyVersion: coffee.vocabularyVersion,
+            prefillAttributes: coffee.prefillAttributes,
+            coffeedbUrl: coffee.coffeedbUrl
+        )
+    }
+
+    /// The bean `POST /beans` makes from the picked coffee, as the server answers it.
+    static func pickBean() -> API.Bean {
+        API.Bean(
+            beanId: pickBeanID,
+            vocabularyVersion: Vocabulary.version,
+            verified: false,
+            openFoodFactsMatch: false,
+            pickedAttributes: pickPrefill(),
+            operatorAttributes: API.BeanAttributes(),
+            catalogueCoffee: API.BeanCatalogueCoffee(
+                catalogueCoffeeId: pickCoffeeID,
+                name: pickCoffeeName,
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a1"
+            )
         )
     }
 

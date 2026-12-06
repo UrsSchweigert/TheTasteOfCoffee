@@ -53,6 +53,10 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// 404, and a bean read answers the kept coffee without the roaster.
     private var catalogueCoffees: [String: (coffee: API.BeanCatalogueCoffee, roaster: API.Roaster?)] = [:]
     private var catalogueOff = false
+    /// The pick lists (M7-T27): the countries, the roasters by country id, the listed coffees by roaster id.
+    private var roasterCountries: [API.RoasterCountry] = []
+    private var roastersByCountry: [String: [API.RoasterSummary]] = [:]
+    private var coffeesByRoaster: [String: [API.CatalogueCoffee]] = [:]
 
     func setOverride(_ override: Override?) {
         lock.withLock { self.override = override }
@@ -105,6 +109,22 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// A catalogue coffee of the pick flow with its roaster (M7-T26).
     func seed(catalogueCoffee coffee: API.BeanCatalogueCoffee, roaster: API.Roaster?) {
         lock.withLock { catalogueCoffees[coffee.catalogueCoffeeId] = (coffee, roaster) }
+    }
+
+    /// The countries of `GET /roaster_countries` (M7-T27).
+    func seed(roasterCountries countries: [API.RoasterCountry]) {
+        lock.withLock { roasterCountries = countries }
+    }
+
+    /// The roasters of a country, in the order `GET /roasters` pages them (M7-T27).
+    func seed(roasters: [API.RoasterSummary], country countryID: String) {
+        lock.withLock { roastersByCountry[countryID] = roasters }
+    }
+
+    /// The coffees of a roaster, in the order `GET /roasters/{id}/coffees` pages them (M7-T27). The detail of a
+    /// listed coffee that is also seeded with `seed(catalogueCoffee:roaster:)` answers its prefill and availability.
+    func seed(coffees: [API.CatalogueCoffee], roaster roasterID: String) {
+        lock.withLock { coffeesByRoaster[roasterID] = coffees }
     }
 
     /// Turns the CoffeeDB lookup off (true) or on (false), as the server-side switch does.
@@ -182,16 +202,32 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 404)
                 }
                 let beanID = beans.values.first { bean in bean.catalogueCoffee?.catalogueCoffeeId == parts[1] }?.beanId
+                let listed = coffeesByRoaster.values.joined().first { coffee in coffee.catalogueCoffeeId == parts[1] }
                 let detail = API.CatalogueCoffeeDetail(
                     catalogueCoffeeId: known.coffee.catalogueCoffeeId,
                     name: known.coffee.name,
-                    available: true,
+                    available: listed?.available ?? true,
                     vocabularyVersion: Vocabulary.version,
-                    prefillAttributes: API.BeanAttributes(),
+                    prefillAttributes: listed?.prefillAttributes ?? API.BeanAttributes(),
                     coffeedbUrl: known.coffee.coffeedbUrl,
                     beanId: beanID
                 )
                 return try reply(200, detail)
+            // The pick lists (M7-T27), as the backend answers them while the switch is on or off (M7-T22).
+            case ("GET", "roaster_countries", 1):
+                let items = catalogueOff ? [] : roasterCountries
+                return try reply(200, API.RoasterCountryList(status: catalogueOff ? .notAvailable : .ok, items: items))
+            case ("GET", "roasters", 1):
+                let countryID = request.queryItems.first { item in item.name == "country_id" }?.value ?? ""
+                let all = catalogueOff ? [] : roastersByCountry[countryID] ?? []
+                let page = try FakeSyncBackend.page(all, request)
+                return try reply(200, API.RoasterPage(items: page.items, nextCursor: page.next))
+            case ("GET", "roasters", 3) where parts[2] == "coffees":
+                guard !catalogueOff, let all = coffeesByRoaster[parts[1]] else {
+                    return StubResponse(status: 404)
+                }
+                let page = try FakeSyncBackend.page(all, request)
+                return try reply(200, API.CatalogueCoffeePage(items: page.items, nextCursor: page.next))
             case ("GET", "barcodes", 2):
                 return try beans.values.first { bean in bean.barcode == parts[1] }.map { bean in try reply(200, bean) } ?? StubResponse(status: 404)
             case ("GET", "barcodes", 3) where parts[2] == "open_food_facts":

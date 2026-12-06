@@ -283,6 +283,8 @@ struct PendingBeanView: View {
 /// The pick-list entry (`BeanEntryScreen`, M2-T22) is pushed from either screen: from the
 /// scanner's "Describe the bean instead" without a barcode, from the lookup's fallback or its
 /// Reject with the scanned barcode. The scanner stops its camera while the entry covers it.
+/// With a shelf, "No barcode? Pick the roaster" (M7-T27) stands beside the scanner's describe entry once the server
+/// offers the pick flow, and pushes it (`RoasterCountryListScreen`).
 struct ScanFlowView: View {
     let client: APIClient
     let vocabulary: VocabularyStore
@@ -295,6 +297,10 @@ struct ScanFlowView: View {
     var shelf: ShelfAddContext? = nil
     @State private var lookup: LookupModel? = nil
     @State private var entry: BeanEntryModel? = nil
+    /// Whether "No barcode? Pick the roaster" is offered (M7-T27): asked when the flow opens, never waited for.
+    @State private var pickEntry = CataloguePickEntry()
+    /// The pick flow (country, roaster, coffee) is pushed.
+    @State private var isPicking = false
     /// The signed-in account, whose folder holds the entry's label photos (M2-T24).
     @Environment(AuthModel.self) private var auth: AuthModel?
 
@@ -305,6 +311,48 @@ struct ScanFlowView: View {
                     BeanEntryScreen(model: entry, vocabulary: vocabulary, language: language, shelf: shelf)
                 }
             }
+            .navigationDestination(isPresented: $isPicking) {
+                if let pickFlow {
+                    RoasterCountryListScreen(flow: pickFlow)
+                }
+            }
+            // The check runs beside the scanner; nothing of the add flow waits for it (M7-T27). Once per opening of the
+            // add flow: popping back to the scanner runs this task again, and it asks nothing (`checkOnce`).
+            .task {
+                await checkPickEntry()
+            }
+    }
+
+    /// The pick flow needs a shelf to put the bag on (its confirm screen is the add flow's one).
+    private var pickFlow: CataloguePickFlow? {
+        guard let shelf else {
+            return nil
+        }
+        return CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
+            makeEntry(barcode: nil, picks: picks)
+        }
+    }
+
+    private func checkPickEntry() async {
+        guard let shelf else {
+            await pickEntry.checkOnce(read: nil, session: nil)
+            return
+        }
+        let client = self.client
+        let read: CataloguePickEntry.Read = {
+            try await client.listRoasterCountries()
+        }
+        await pickEntry.checkOnce(read: read, session: shelf.store.catalogueSession)
+    }
+
+    /// The pick flow's entry beside "Describe the coffee instead", once the server offers it.
+    private var pickRoaster: (@MainActor () -> Void)? {
+        guard pickEntry.isOffered, pickFlow != nil else {
+            return nil
+        }
+        return {
+            isPicking = true
+        }
     }
 
     @ViewBuilder
@@ -320,7 +368,8 @@ struct ScanFlowView: View {
                 },
                 onPickListEntry: {
                     openEntry(barcode: nil)
-                }
+                },
+                onPickRoaster: pickRoaster
             )
         }
     }
@@ -340,10 +389,15 @@ struct ScanFlowView: View {
     }
 
     private func openEntry(barcode: CanonicalBarcode?) {
+        entry = makeEntry(barcode: barcode, picks: API.BeanAttributes())
+        onPickListEntry()
+    }
+
+    /// The describe screen's model; from the pick flow (M7-T27) it starts with the picks already made.
+    private func makeEntry(barcode: CanonicalBarcode?, picks: API.BeanAttributes) -> BeanEntryModel {
         let labelPhotos = auth.flatMap { auth in
             auth.accountID.map { LabelPhotoAccount.live(account: $0, session: auth.session) }
         }
-        entry = BeanEntryModel(barcode: barcode, client: client, labelPhotos: labelPhotos, offlineStore: shelf?.store)
-        onPickListEntry()
+        return BeanEntryModel(barcode: barcode, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: shelf?.store)
     }
 }

@@ -216,10 +216,11 @@ final class ExploreRankingsModel {
     }
 }
 
-/// The name of a catalogue bean as the shelf would show it: the Open Food Facts name (untrusted text, shown verbatim
-/// only), else its brand, else its attributes in words (`ShelfBeanSummary.title`).
+/// The name of a catalogue bean as the shelf would show it: its catalogue coffee's name (CoffeeDB, M7-T16), else the
+/// Open Food Facts name (untrusted text, shown verbatim only), else its brand, else its attributes in words
+/// (`ShelfBeanSummary.title`).
 enum ExploreBeanTitle {
     static func summary(of bean: API.Bean) -> ShelfBeanSummary {
-        ShelfBeanSummary(name: bean.openFoodFacts?.name, brand: bean.openFoodFacts?.brand, attributes: bean.attributeRows)
+        ShelfBeanSummary(apiBean: bean)
     }
 }

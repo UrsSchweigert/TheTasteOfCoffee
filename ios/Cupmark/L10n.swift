@@ -448,6 +448,23 @@ enum L10n {
     static func exploreLevelShare(_ level: String, _ share: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.level_share \(level) \(share)", bundle: bundle)
     }
+    // The recipe section of the bean page (M4-T26, ADR 0047 point 8): community and reference ranges, never merged.
+    static var exploreRecipesHeader: LocalizedStringKey { "explore.recipes.header" }
+    static var exploreRecipesMethod: LocalizedStringKey { "explore.recipes.method" }
+    static var exploreRecipesNone: LocalizedStringKey { "explore.recipes.none" }
+    static var exploreRecipesFooter: LocalizedStringKey { "explore.recipes.footer" }
+    static var exploreRecipesNote: LocalizedStringKey { "explore.recipes.note" }
+    static var exploreRecipesFailed: LocalizedStringKey { "explore.recipes.failed" }
+    static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
+    static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.reference", bundle: bundle) }
+    static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
+    }
+    static func exploreRecipeFrom(_ low: String, bundle: Bundle = .main) -> String { String(localized: "explore.recipe.from \(low)", bundle: bundle) }
+    static func exploreRecipeUpTo(_ high: String, bundle: Bundle = .main) -> String { String(localized: "explore.recipe.up_to \(high)", bundle: bundle) }
+    static func exploreRecipeRowSpoken(_ parameter: String, _ source: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.recipe.row_spoken \(parameter) \(source)", bundle: bundle)
+    }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }
@@ -755,6 +772,10 @@ enum L10n {
     static var sourcesOpenFoodFactsPictures: LocalizedStringKey { "sources.open_food_facts.pictures" }
     static var sourcesLinkOpenDatabase: LocalizedStringKey { "sources.link.odbl" }
     static var sourcesLinkAttributionShareAlike: LocalizedStringKey { "sources.link.cc_by_sa" }
+    // CoffeeDB on the Sources page (M7-T17, ADR 0067).
+    static var sourcesCoffeeDBName: LocalizedStringKey { "sources.coffeedb.name" }
+    static var sourcesCoffeeDBData: LocalizedStringKey { "sources.coffeedb.data" }
+    static var sourcesLinkCoffeeDB: LocalizedStringKey { "sources.link.coffeedb" }
     // The swipe to the neighbouring bag on the bag screen (M2-T144).
     static var bagPrevious: LocalizedStringKey { "bag.previous" }
     static var bagNext: LocalizedStringKey { "bag.next" }
@@ -815,6 +836,33 @@ enum L10n {
     static func bagNameCounterSpoken(_ count: String, _ limit: String) -> String { String(localized: "bag_name.counter.spoken \(count) \(limit)") }
     static func bagNameCatalogue(_ name: String) -> String { String(localized: "bag_name.catalogue \(name)") }
     static func bagMakerCatalogue(_ maker: String) -> String { String(localized: "bag_maker.catalogue \(maker)") }
+    // A coffee picked from CoffeeDB and its roaster on the bean screens (M7-T16, ADR 0053 point 6, ADR 0067).
+    static var catalogueCoffeeHeader: LocalizedStringKey { "catalogue.header.coffee" }
+    static var catalogueRoasterHeader: LocalizedStringKey { "catalogue.header.roaster" }
+    static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
+    /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
+    static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
+    static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }
+    static var catalogueRoasterCreditHint: LocalizedStringKey { "catalogue.roaster_credit.hint" }
+    static var catalogueWebsite: LocalizedStringKey { "catalogue.website" }
+    static var catalogueWebsiteHint: LocalizedStringKey { "catalogue.website.hint" }
+    /// VoiceOver's "Roaster, <name>" and "Roaster, <name>, <city>". `bundle` is the app bundle; tests pass a language's `.lproj`.
+    static func catalogueRoasterAccessibility(name: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility \(name)", bundle: bundle) }
+    static func catalogueRoasterCityAccessibility(name: String, city: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility_city \(name) \(city)", bundle: bundle) }
+    // The pick flow of a bag without a barcode: country, roaster, coffee (M7-T27, ADR 0067).
+    static var cataloguePickEntry: LocalizedStringKey { "catalogue_pick.entry" }
+    static var cataloguePickEntryHint: LocalizedStringKey { "catalogue_pick.entry.hint" }
+    static var cataloguePickCountriesTitle: LocalizedStringKey { "catalogue_pick.countries.title" }
+    static var cataloguePickCountriesCreditHint: LocalizedStringKey { "catalogue_pick.countries.credit_hint" }
+    static var cataloguePickLoading: LocalizedStringKey { "catalogue_pick.loading" }
+    static var cataloguePickLoadingMore: LocalizedStringKey { "catalogue_pick.loading_more" }
+    static var cataloguePickListUnreachable: LocalizedStringKey { "catalogue_pick.list.unreachable" }
+    static var cataloguePickListUnavailable: LocalizedStringKey { "catalogue_pick.list.unavailable" }
+    static var cataloguePickCoffeeUnreachable: LocalizedStringKey { "catalogue_pick.coffee.unreachable" }
+    static var cataloguePickCoffeeUnavailable: LocalizedStringKey { "catalogue_pick.coffee.unavailable" }
+    static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
+    static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
+    static var cataloguePickNotOffered: LocalizedStringKey { "catalogue_pick.not_offered" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }

@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The reads of Explore (M4-T25, docs/04 F4): rankings, a bean's community numbers and the bean itself for its name. A
-/// seam, so the tests and the UI-test launches give fixed answers; `APIClient` is the real one. Every request carries
-/// ids only (vocabulary ids and the server's bean ids), never text.
+/// The reads of Explore (M4-T25, docs/04 F4): rankings, a bean's community numbers, the bean itself for its name and
+/// (M4-T26) the top recipes of a bean and method. A seam, so the tests and the UI-test launches give fixed answers;
+/// `APIClient` is the real one. Every request carries ids only (vocabulary ids and the server's bean ids), never text.
 protocol ExploreReading: CommunityReading {
     func listRankings(filter: APIClient.RankingFilter?, cursor: API.Cursor?, limit: Int?) async throws -> API.RankingPage
     func getBean(_ beanID: ResourceID) async throws -> API.Bean
+    func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes
 }
 
 extension APIClient: ExploreReading {}
