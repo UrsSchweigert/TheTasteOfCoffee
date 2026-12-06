@@ -4178,7 +4178,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Not deployed.
 
 ### M7-T26 iOS: types, store and sync for a bean from a catalogue coffee
-- status: in-progress
+- status: done (2026-12-06: schema version 10, catalogue create with 409 adoption, 404 parking, 503 and 429 back-off without holding the queue; reviewed; unit tests and the full local UI run passed)
 - owner: ios-engineer (the stronger model, as store and sync tasks are)
 - depends: M7-T72
 - implements: ADR 0067 points 3 and 4; ADR 0053 point 7; ADR 0025
