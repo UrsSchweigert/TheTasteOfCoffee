@@ -38,8 +38,19 @@ interface ContractOperation {
 /**
  * Contract-first operations that no handler serves yet (CLAUDE.md). Empty since M4-T17: every operation of the contract has a route. A new contract-only operation is listed here until its backend and infra tasks are done.
  */
-// Empty again since M7-T25 wired the pick-flow reads of M7-T20.
-const CONTRACT_ONLY: string[] = [];
+// Empty again since M7-T25 wired the pick-flow reads of M7-T20. The curated and contributor
+// operations of contract 0.23.0 (M8-T1, ADR 0069) wait for M8-T15, which wires them and empties
+// this list again.
+const CONTRACT_ONLY: string[] = [
+  'GET /curated_makers',
+  'GET /curated_makers/{maker_id}/coffees',
+  'GET /contributor',
+  'PUT /contributor/consent',
+  'GET /contributions',
+  'POST /contributions',
+  'DELETE /contributions/{contribution_id}',
+  'POST /contributions/{contribution_id}/photos',
+];
 
 function contractOperations(): ContractOperation[] {
   const file = fileURLToPath(new URL('../../contracts/openapi.yaml', import.meta.url));

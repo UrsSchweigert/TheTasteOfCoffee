@@ -4968,7 +4968,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Done before M8-T1.
 
 ### M8-T1 Design and contract: curated entries, contributor role, review
-- status: in-progress (2026-12-06: ADR 0069, API 0.23.0, admin API 0.4.0, audit v3 on task/m8-t1-design-contract; review findings fixed (export, refresh, photo retention, M8-T8 to T29 references); awaiting re-review)
+- status: in-progress (2026-12-06: ADR 0069, API 0.23.0, admin API 0.4.0, audit v3 on task/m8-t1-design-contract; first and second review findings fixed (export, refresh, photo retention, M8-T8 to T29 references, infra contract-only list); awaiting re-review)
 - owner: contract-keeper
 - depends: M4-T34, M8-T0
 - implements: ADR 0060.
@@ -5046,7 +5046,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - implements: ADR 0060; ADR 0061 addendum of 2026-12-04 (order of precedence); M8-T1's ADR (precedence per field)
 - acceptance:
   - `GET /barcodes/{barcode}` and `GET /beans/{bean_id}` (also as the pull calls it) carry the `curated` group of a published entry with its revision; an unpublished entry or a pending submission is in no app answer (table test).
-  - Every shelf entry the server answers (`GET /shelf`, `GET /shelf/{shelf_entry_id}`, the `POST` and `PUT` answers) carries `curated_revision` of its bean's published entry, read with one eventually consistent `BatchGetItem` per page (ADR 0069 point 7); absent when there is none (test, including after an unpublish).
+  - Every shelf entry the server answers (`GET /shelf`, `GET /shelf/{shelf_entry_id}`, the `POST` and `PUT` answers) carries `curated_revision` of its bean's published entry, read with one eventually consistent `BatchGetItem` per page whose `UnprocessedKeys` are retried with backoff until answered or the request fails (ADR 0069 point 7); absent when there is none (test, including after an unpublish).
   - The groups stay apart in the answer; where M8-T1 has the server pick a field, it follows the order per field (name and maker: CoffeeDB, own database, Open Food Facts; properties: CoffeeDB mapping, operator, user picks; picture: operator, Open Food Facts copy). The person's own values (ADR 0052, 0058) stay on the phone. One test per field.
   - A curated value never replaces a CoffeeDB value (test with a bean made from a catalogue coffee).
   - Tests: `backend/test/api/curated-reads.test.ts`; the existing tests of `catalogue.test.ts` and `catalogue-coffees.test.ts` pass unchanged. docs/05 Barcode lookup updated.
@@ -5101,7 +5101,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - The submission route of `contracts/openapi.yaml` (M8-T1) accepts a submission only from an account with the role and given consent (403 otherwise); the user id comes from the token only; typed text only in the two marked fields within their limits, every other field a vocabulary id or a server id (400 otherwise); the day cap is 30 (ADR 0069 point 4). Photos use the contribution photo upload of the contract (the presigned upload and completion of ADR 0016), stored under `contributions/`.
   - A submission is in the admin review queue (M8-T10) and in no app answer to another account until an admin publishes it (test with a second account).
-  - `DELETE /account` deletes the code, role and consent, every submission of the account (pending or decided) and every version of their photos, and keeps published entries and promoted pictures without a link, as ADR 0069 point 8 and the contract's `deleteAccount` say; withdrawing consent or a submission deletes the pending ones with their photos; a retry repeats every step safely (tests in `backend/test/api/account.test.ts`). `GET /export` fills the `contributor`, `contribution` and `contribution_photo` rows of the contract, `name` and `maker` by `messageCell`'s rule (test in `backend/test/api/export.test.ts`).
+  - `DELETE /account` deletes the code, role and consent, every submission of the account (pending or decided) and every version of their photos, and keeps published entries and promoted pictures without a link, as ADR 0069 point 8 and the contract's `deleteAccount` say; withdrawing a submission deletes it with its photos; withdrawing consent deletes the pending and rejected submissions with their typed text and photos and the records of accepted ones (ADR 0069 points 4 and 8); a retry repeats every step safely (tests in `backend/test/api/account.test.ts`). `GET /export` fills the `contributor`, `contribution` and `contribution_photo` rows of the contract, `name` and `maker` by `messageCell`'s rule (test in `backend/test/api/export.test.ts`).
   - The submission route is not enabled in prod until the export rows and the deletion steps above pass (ADR 0069 point 8).
   - A submission and its publication are audit records with ids only.
   - Tests: `backend/test/api/contributor-submissions.test.ts`. docs/05 Security (account deletion, export) updated.
@@ -5125,8 +5125,8 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - depends: M8-T10, M8-T11, M8-T12, M8-T13, M8-T14, M4-T38
 - implements: ADR 0060; ADR 0048; CLAUDE.md invariants 5, 6, 8 and 9
 - acceptance:
-  - The new app routes use the app authorizer and the new admin routes the operator authorizer only (template test: no admin route on the app authorizer and the reverse); the contract-only lists in `infra/test/` are emptied for them.
-  - The function that writes curated pictures may write only under `catalogue/` and read only what M8-T11 needs in the existing photo bucket (template test). Contribution photos go under `contributions/`, with a lifecycle rule that expires them 180 days after the upload and their noncurrent versions 1 day later (ADR 0069 point 8; template test). No new bucket, table or fixed-fee resource; `cupmark-` names and `project=cupmark` tags (template test).
+  - The new app routes use the app authorizer and the new admin routes the operator authorizer only (template test: no admin route on the app authorizer and the reverse); `CONTRACT_ONLY` in `infra/test/api.test.ts` (the eight curated and contributor operations of contract 0.23.0) is emptied again, as `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` is by M8-T12 to T14.
+  - The function that writes curated pictures may write only under `catalogue/` and read only what M8-T11 needs in the existing photo bucket (template test). The admin function may read `labels/` and `contributions/` (`GET /admin/photos/{photo_id}`) and may `DeleteObject` and `DeleteObjectVersion` on `contributions/*` (deletion on decision, withdrawal and account deletion, ADR 0069 point 8); the account deletion function gets the same delete rights on `contributions/*` (template test). Contribution photos go under `contributions/`, with a lifecycle rule that expires them 180 days after the upload and their noncurrent versions 1 day later (ADR 0069 point 8; template test). No new bucket, table or fixed-fee resource; `cupmark-` names and `project=cupmark` tags (template test).
   - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
 
 ### M8-T16 Admin page: review queue
@@ -5195,6 +5195,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - depends: M8-T12
 - implements: ADR 0060 (a code the app shows); M8-T1's ADR
 - acceptance:
+  - The Settings entry "Help build the coffee database" is the only place that calls `GET /contributor` (ADR 0069 point 4: the code is made on that first call, so an account that never opens it has no code); no other screen, launch step or sync calls it (test).
   - Settings shows the account's code from the route of M8-T12, read-only, with one sentence of what it is for; held in memory for the session, not stored (test); offline or a failure says so in one sentence with "Try Again".
   - Tests: `ContributorCodeTests`; UI test `ContributorUITests.testSettingsShowsTheCode`. Strings en and de.
 
@@ -5228,7 +5229,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - depends: M8-T13, M8-T22, M8-T23
 - implements: ADR 0060 (contributors may enter everything the app offers for a coffee); M8-T1's ADR
 - acceptance:
-  - From a scanned barcode or a bag, as M8-T1 settles, a contributor picks the properties from the vocabulary as the describe screen does, adds photos through the contribution photo upload, scaled to a long edge of at most 1600 px first (ADR 0069 point 6), types name and maker (M8-T23) or picks a curated maker, and sends the submission. It is sent online; if M8-T1 puts submissions in the outbox, that part is a separate store and sync task that stands alone and comes first.
+  - From a scanned barcode (the known bean's id, or the new barcode) or from a bag on the shelf (its bean id), as ADR 0069 point 4 settles, a contributor picks the properties from the vocabulary as the describe screen does, adds photos through the contribution photo upload, scaled to a long edge of at most 1600 px first (ADR 0069 point 6), types name and maker (M8-T23) or picks a curated maker, and sends the submission. Submissions are sent online only and never enter the outbox (ADR 0069 point 4).
   - 403 hides the contributor screens; 400 marks the field; 429 says to try tomorrow; offline says so and keeps what was entered on screen (tests).
   - Tests: `ContributorSubmissionTests` (the body has no string field but the two marked ones and ids); UI test `ContributorUITests.testAContributorSendsAnEntry` with a stubbed API. Strings en and de.
 
@@ -5239,7 +5240,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - depends: M8-T14, M8-T20
 - implements: M8-T1's ADR (the gap of `docs/design/m7-review-2026-12-04.md`); CLAUDE.md invariant 1
 - acceptance:
-  - An entry in the add flow, placed as M8-T1 settles beside "Describe the coffee instead" (and the CoffeeDB entry while that is on), opens lists from the route of M8-T14: picks only, no search field (`.searchable` is refused by the check). The picked coffee goes on a bag through the existing shelf flow.
+  - One "no barcode" entry in the add flow, not a second one (ADR 0069 point 3): the existing "No barcode? Pick the roaster" entry beside "Describe the coffee instead" gets, on its first screen, a section of curated makers above the CoffeeDB roaster countries when `GET /curated_makers` has any; the entry shows when either source has something and reads "No barcode? Find the coffee" when only curated makers exist. The curated lists come from the routes of M8-T14: picks only, no search field (`.searchable` is refused by the check). The picked coffee goes on a bag through the existing shelf flow.
   - Lists read the next page as the last row shows; a failure says so with "Try Again"; offline hides the entry (tests).
   - Tests: `CuratedPickTests`; UI test `CuratedPickUITests.testACoffeeWithoutBarcodeIsPickedAndPutOnABag`. Strings en and de.
 
@@ -5278,7 +5279,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - status: blocked (owner action)
 - owner: human
 - batch: alone (human)
-- needs: human. The owner asks the lawyer (the lawyer item #37 gets the lines; docs/07 D5): entries typed from the package beside Open Food Facts data (ODbL share-alike), own photos of packs whose design belongs to the brand, contributor text and photos published to other users, and the App Store rules for user-submitted content as M8-T1 records them. From the proposal, "What the owner can do now".
+- needs: human. The owner asks the lawyer (the lawyer item #37 gets the lines; docs/07 D5): entries typed from the package beside Open Food Facts data (ODbL share-alike), own photos of packs whose design belongs to the brand, contributor text and photos published to other users, the App Store rules for user-submitted content as ADR 0069 point 9 records them, and whether consent (Art. 6(1)(a) GDPR) is the right legal basis for contributions when published content stays after the consent is withdrawn (ADR 0069 points 4 and 8). From the proposal, "What the owner can do now".
 - depends: M8-T1
 - implements: ADR 0060; proposal, Licences; docs/07 D5
 - acceptance:

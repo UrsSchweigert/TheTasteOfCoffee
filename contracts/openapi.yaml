@@ -607,10 +607,11 @@ paths:
       description: >-
         true records the consent and its time; it is allowed only with the
         contributor role (403 otherwise). false withdraws it at any time, with
-        or without the role: every pending submission of the caller is
-        deleted with its photos at once, and no new one is accepted until
-        consent is given again. Published entries stay, without a link to the
-        caller. Answers the new state.
+        or without the role: every pending and rejected submission of the
+        caller is deleted at once with its typed text and photos, and the
+        records of accepted ones too; no new one is accepted until consent is
+        given again. Published entries stay, without a link to the caller.
+        Answers the new state.
       requestBody:
         required: true
         content:
