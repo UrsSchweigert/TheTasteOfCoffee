@@ -58,6 +58,10 @@ The owner added a bean with no species and saw no reference. Decided:
 - Robusta stays "Standard robusta" (species level, never an origin or process match).
 - The card shows wherever the bean's attributes are shown or edited (confirm, manual entry, bean detail, add-bag, saved bag even before a brew), following the picks live.
 
+## Addendum 2026-12-06 (M2-T141, ADR 0057)
+
+The rating screen also shows the reference, as one line of text under each criterion once it is set ("Cuppers: 3.8 (3.6 to 4.0)", converted to beans, no marker), free and offline; there it stands beside the community ring and is not replaced by it, because it is a different kind of number and the line says which.
+
 ## Consequences
 
 - A scanned bag shows a useful, honest taste reference on day one, with no invented rating or rater.

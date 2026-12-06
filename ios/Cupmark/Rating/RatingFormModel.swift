@@ -84,6 +84,8 @@ final class RatingFormModel {
     private(set) var communityValues: [Vocabulary.Criterion: CommunityValue] = [:]
     /// The user's other rated brews of this shelf entry (M2-T48).
     private(set) var otherBrews = CoffeeAverages(ratedBrews: 0, rows: [], methods: [])
+    /// The cupping reference of the brew's bag (M2-T141), from the bundled file: nil when nothing matches.
+    private(set) var reference: TasteReferenceMatch?
 
     /// Stores the rating and saves (`AccountStore.rateBrew`). Tests replace it to make the
     /// write fail.
@@ -132,6 +134,7 @@ final class RatingFormModel {
             failure = .notFound
         }
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: localID, store: store)
+        reference = RatingReferenceLine.match(for: brew?.shelfEntry)
     }
 
     /// The averages of the other rated brews of `brewLocalID`'s shelf entry; empty when the
@@ -281,6 +284,16 @@ final class RatingFormModel {
         return RatingMarkers(own: own, community: community)
     }
 
+    /// The cupping reference under a criterion's row (M2-T141): nil while the draft has no score for it (so it
+    /// does not anchor the rating, like the markers), for sweetness, and for a criterion or bag without a
+    /// reference. Text only, the same for free and paid users, offline.
+    func referenceLine(for criterion: Vocabulary.Criterion) -> RatingReferenceLine? {
+        guard draft.score(for: criterion) != nil, let reference, let spread = reference.range(for: criterion) else {
+            return nil
+        }
+        return RatingReferenceLine(spread: spread, assumedArabica: reference.assumedArabica)
+    }
+
     /// Sets the community's values (M4-T23, from `CommunityState.values`, never stored). The bean row then
     /// shows a ring for each, once its score is set.
     func setCommunityValues(_ values: [Vocabulary.Criterion: CommunityValue]) {
@@ -378,6 +391,7 @@ final class RatingFormModel {
         method = brew.method
         brewedAt = brew.brewedAt
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: brewLocalID, store: store)
+        reference = RatingReferenceLine.match(for: brew.shelfEntry)
         if RatingFormModel.isNewer(brew) {
             isReadOnly = true
             lastRating = nil

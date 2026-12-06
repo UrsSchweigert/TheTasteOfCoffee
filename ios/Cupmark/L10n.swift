@@ -417,6 +417,12 @@ enum L10n {
     static func ratingMarkerOwnSpoken(_ mean: String) -> String { String(localized: "rating.marker.own_spoken \(mean)") }
     /// VoiceOver for the community's value, "Community average 3.7 of 5, from 12 raters" (M4-T23); `%1$@` is the mean on the scale, `%2$@` the raters.
     static func ratingMarkerCommunitySpoken(_ mean: String, raters: String, bundle: Bundle = .main) -> String { String(localized: "rating.marker.community_spoken \(mean) \(raters)", bundle: bundle) }
+    /// The cupping reference under a rating criterion (M2-T141): "Cuppers: 3.8 (3.6 to 4.0)", text only, never community.
+    static func ratingReference(median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference \(median) \(low) \(high)", bundle: bundle) }
+    static func ratingReferenceAssumed(median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.assumed \(median) \(low) \(high)", bundle: bundle) }
+    /// VoiceOver for it: "Cupping reference, 3.8 of 5, range 3.6 to 4.0"; the first value is already on the scale.
+    static func ratingReferenceSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.spoken \(median) \(low) \(high)", bundle: bundle) }
+    static func ratingReferenceAssumedSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String { String(localized: "rating.reference.assumed_spoken \(median) \(low) \(high)", bundle: bundle) }
     // Recipes and repeats (M2-T27).
     static var brewRepeatLast: LocalizedStringKey { "brew.repeat_last" }
     static var brewRepeatHint: LocalizedStringKey { "brew.repeat.hint" }

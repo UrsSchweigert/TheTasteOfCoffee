@@ -14166,6 +14166,78 @@
           }
         }
       }
+    },
+    "rating.reference %@ %@ %@" : {
+      "comment" : "Under a rating criterion's row of beans, once its score is set (M2-T141): the cupping reference of coffees like the bag, from the bundled reference file, never community data or raters. %1$@ is the cuppers' median, %2$@ and %3$@ the range (p10 to p90), one decimal on the bean scale.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupper: %1$@ (%2$@ bis %3$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuppers: %1$@ (%2$@ to %3$@)"
+          }
+        }
+      }
+    },
+    "rating.reference.assumed %@ %@ %@" : {
+      "comment" : "The cupping reference under a rating criterion when the bag has no species, so the arabica reference is shown (M2-T141, ADR 0050). %1$@ is the median, %2$@ and %3$@ the range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupper (Arabica angenommen): %1$@ (%2$@ bis %3$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuppers (assumed arabica): %1$@ (%2$@ to %3$@)"
+          }
+        }
+      }
+    },
+    "rating.reference.spoken %@ %@ %@" : {
+      "comment" : "VoiceOver reading of the cupping reference under a rating criterion (M2-T141); %1$@ is the median on the scale, for example 3.8 of 5, %2$@ and %3$@ the range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping-Referenz, %1$@, Bereich %2$@ bis %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping reference, %1$@, range %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "rating.reference.assumed_spoken %@ %@ %@" : {
+      "comment" : "VoiceOver reading of the cupping reference under a rating criterion when the arabica reference is assumed (M2-T141); %1$@ is the median on the scale, %2$@ and %3$@ the range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping-Referenz, Arabica angenommen, %1$@, Bereich %2$@ bis %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cupping reference, assumed arabica, %1$@, range %2$@ to %3$@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
