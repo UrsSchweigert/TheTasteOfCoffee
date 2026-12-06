@@ -4227,7 +4227,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - The owner reports the checks, with the switch on and off; the lead reports the lookup log's counts and the quota left; fix tasks for failures.
 
 ### M7-T76 Dev: deploy the lookup with the switch off
-- status: todo
+- status: done (2026-12-06: the server code deployed to dev at f711125 and the infra at ffb76af, both Deploy runs successful; `cdk diff` showed only cupmark- changes: four routes with invoke permissions, one IAM statement on the two parameter names, two environment values, code. Neither CoffeeDB parameter exists in dev (checked with a read-only describe), so the lookup is off. Not run: a call to `GET /roaster_countries` with a token, as the lead has no test token; the off state follows from the missing parameters and is covered by tests. Prod untouched.)
 - owner: infra-engineer (run by the Mac lead under ADR 0054; approval of the Deploy run as the owner allowed on 2026-12-05)
 - depends: M7-T25, M2-T136
 - implements: ADR 0067 point 4; ADR 0054; CLAUDE.md invariants 6 and 9
