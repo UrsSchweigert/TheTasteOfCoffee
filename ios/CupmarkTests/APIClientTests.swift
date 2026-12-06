@@ -299,9 +299,29 @@ final class APIClientTests: XCTestCase {
 
     // MARK: - Routes
 
+    /// Operations the contract has but the app does not call yet. Each one names the task that
+    /// adds its client method; that task moves it from here into `makeRoutes()`. Any other
+    /// operation the client misses, or one listed here and covered too, fails the test below.
+    private let operationsNotYetUsedByTheApp: Set<API.Endpoint> = [
+        // Contract 0.23.0 (M8-T1): curated makers and their coffees, M8-T19, M8-T20 and M8-T25.
+        .listCuratedMakers,
+        .listCuratedMakerCoffees,
+        // Contract 0.23.0 (M8-T1): the contributor code and consent, M8-T21 and M8-T22.
+        .getContributor,
+        .putContributorConsent,
+        // Contract 0.23.0 (M8-T1): contributor submissions and their photos, M8-T24.
+        .listContributions,
+        .createContribution,
+        .deleteContribution,
+        .createContributionPhotoUpload,
+    ]
+
     func testEveryRouteIsCoveredOnce() throws {
         let routes = try makeRoutes()
-        XCTAssertEqual(routes.map(\.endpoint).sorted { $0.rawValue < $1.rawValue }, API.Endpoint.allCases.sorted { $0.rawValue < $1.rawValue })
+        let covered = routes.map(\.endpoint)
+        XCTAssertTrue(Set(covered).isDisjoint(with: operationsNotYetUsedByTheApp), "an operation listed as not yet used is covered; remove it from the list")
+        let expected = API.Endpoint.allCases.filter { !operationsNotYetUsedByTheApp.contains($0) }
+        XCTAssertEqual(covered.sorted { $0.rawValue < $1.rawValue }, expected.sorted { $0.rawValue < $1.rawValue })
         for route in routes {
             XCTAssertEqual(route.method, route.endpoint.method.rawValue, route.endpoint.rawValue)
         }
