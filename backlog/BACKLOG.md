@@ -5219,3 +5219,13 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Sync stays idempotent and survives app termination; the existing outbox and pull tests pass, and a test shows a pull makes no catalogue read.
   - The privacy wording (site/index.html, site/de/index.html, `sources.coffeedb.data` en and de) may then drop or narrow the "when the app refreshes a coffee you saved" sentence; if changed, a line in docs/design/privacy-lawyer-checklist.md for issue #37.
   - Mac: the `ios` job.
+
+### M7-T79 iOS: shorter text for the CoffeeDB part of the Sources page
+- status: todo
+- owner: ios-engineer
+- depends: M7-T17
+- implements: owner phone check of 2026-12-06 ("the text is very clunky. make it much shorter")
+- acceptance:
+  - `sources.coffeedb.data` is two short sentences at most, in en and de, plain wording. Proposal (en): "Coffee and roaster names can come from CoffeeDB. Our server asks it only for ids and a country, nothing about you, and keeps answers for 24 hours." (de): "Namen von Kaffees und Röstereien können von CoffeeDB stammen. Unser Server fragt dort nur Kennungen und ein Land ab, nichts über Sie, und behält Antworten höchstens 24 Stunden."
+  - The longer account of when the server asks CoffeeDB stays on the privacy page (site/), which the lawyer reviews (issue #37); the app text must not contradict it. `SourcesTests` and `SourcesUITests` follow the new text.
+  - Mac: the `ios` job.
