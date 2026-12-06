@@ -4968,7 +4968,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Done before M8-T1.
 
 ### M8-T1 Design and contract: curated entries, contributor role, review
-- status: in-progress (2026-12-06: ADR 0069, API 0.23.0, admin API 0.4.0, audit v3 on task/m8-t1-design-contract; first and second review findings fixed (export, refresh, photo retention, M8-T8 to T29 references, infra contract-only list); awaiting re-review)
+- status: done (2026-12-06: ADR 0069, API 0.23.0, admin API 0.4.0, audit v3; two independent reviews, all blocking findings fixed; contract, backend, infra, script and iOS generated-type checks pass) — before: in-progress (2026-12-06: ADR 0069, API 0.23.0, admin API 0.4.0, audit v3 on task/m8-t1-design-contract; first and second review findings fixed (export, refresh, photo retention, M8-T8 to T29 references, infra contract-only list); awaiting re-review)
 - owner: contract-keeper
 - depends: M4-T34, M8-T0
 - implements: ADR 0060.
