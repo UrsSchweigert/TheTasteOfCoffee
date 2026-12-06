@@ -37,6 +37,10 @@ struct ExploreBeanScreen: View {
         .task(id: reloads) {
             await reload()
         }
+        // A method picked in the recipe section is read once (M4-T26); the load reads the first one itself.
+        .task(id: model.recipeMethod) {
+            await model.loadRecipes()
+        }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
             reloads += 1
         }
@@ -79,6 +83,7 @@ struct ExploreBeanScreen: View {
                 notesAndBuyAgainSection(numbers)
                 intensitiesSection(numbers.intensities)
                 methodsSection(numbers.methods)
+                recipesSection
             }
         case .notEnoughRatings:
             messageSection(L10n.coffeeAveragesCommunityNotEnough, identifier: "explore-bean-not-enough")
@@ -271,6 +276,120 @@ struct ExploreBeanScreen: View {
                 ThemeBeanFormHeader(title: L10n.exploreMethodsHeader, icon: Theme.Art.iconStatistics)
             }
             .cardRow()
+        }
+    }
+
+    // MARK: - The recipe section (M4-T26)
+
+    /// The ranges of one method picked from the method breakdown: the community's (the top-scoring quarter of cups,
+    /// labelled so) for the parameters the server returned, and the published reference's, labelled "Reference", each
+    /// in its own row and never merged. Only for paid access (`recipeMethods` is empty otherwise).
+    @ViewBuilder
+    private var recipesSection: some View {
+        let methods = model.recipeMethods
+        if !methods.isEmpty {
+            Section {
+                Picker(selection: recipeMethodBinding) {
+                    ForEach(methods, id: \.self) { method in
+                        Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
+                            .tag(Optional(method))
+                    }
+                } label: {
+                    Text(L10n.exploreRecipesMethod)
+                }
+                .pickerStyle(.menu)
+                .tint(Theme.accent)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("explore-recipes-method")
+                recipeRows
+            } header: {
+                ThemeBeanFormHeader(title: L10n.exploreRecipesHeader, icon: Theme.Art.iconStatistics)
+            } footer: {
+                Text(L10n.exploreRecipesFooter)
+                    .font(.footnote)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("explore-recipes-footer")
+            }
+            .cardRow()
+        }
+    }
+
+    private var recipeMethodBinding: Binding<Vocabulary.Method?> {
+        Binding {
+            model.recipeMethod
+        } set: { method in
+            if let method {
+                model.pickRecipeMethod(method)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recipeRows: some View {
+        if model.recipeRead == .locked {
+            UpgradeEntry(text: L10n.exploreBeanOverallOnly, access: .allowed, identifier: "explore-recipes-upgrade")
+        } else if let display = model.recipeDisplay {
+            if model.recipeRead == .loading {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityLabel(Text(L10n.exploreLoading))
+                    .accessibilityIdentifier("explore-recipes-loading")
+            }
+            if display.isEmpty, model.recipeRead != .loading {
+                Text(L10n.exploreRecipesNone)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("explore-recipes-none")
+            }
+            ForEach(display.parameters) { row in
+                if let community = row.community {
+                    recipeRow(row.parameter, community, source: .community)
+                }
+                if let reference = row.reference {
+                    recipeRow(row.parameter, reference, source: .reference)
+                }
+            }
+        }
+    }
+
+    /// "Ratio" over "Community, top quarter" or "Reference", and the range; VoiceOver "Ratio, Reference", "15.1 to 16.7".
+    private func recipeRow(_ parameter: RecipeParameter, _ range: RecipeRange, source: RecipeRangeSource) -> some View {
+        let name = parameterName(parameter)
+        let sourceLabel = source == .community ? L10n.exploreRecipeCommunity() : L10n.exploreRecipeReference()
+        let identifier = source == .community ? "explore-recipe-community" : "explore-recipe-reference"
+        return LabeledContent {
+            Text(verbatim: RecipeRangeFormat.text(range, of: parameter, locale: locale))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Theme.textPrimary)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: name)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: sourceLabel)
+                    .font(.footnote)
+                    .secondaryText()
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(name, sourceLabel)))
+        .accessibilityValue(Text(verbatim: RecipeRangeFormat.text(range, of: parameter, spoken: true, locale: locale)))
+        .accessibilityIdentifier("\(identifier)-\(parameter.rawValue)")
+    }
+
+    private func parameterName(_ parameter: RecipeParameter) -> String {
+        switch parameter {
+        case .ratio:
+            return L10n.startingPointFieldRatio()
+        case .temperature:
+            return L10n.startingPointFieldTemperature()
+        case .grind:
+            return L10n.startingPointFieldGrind()
+        case .time:
+            return L10n.startingPointFieldTime()
         }
     }
 

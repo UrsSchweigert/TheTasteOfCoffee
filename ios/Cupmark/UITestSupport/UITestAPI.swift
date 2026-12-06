@@ -15,7 +15,8 @@ import Foundation
 ///   `Retry-After: 7200`, the daily limit. The body is never read or kept.
 /// - With `UITestFixtures.communityArgument` (M4-T23), `GET /beans/<catalogue bean>/community` answers the fixed body of
 ///   the mode (`UITestCommunityMode`: 12 raters, the overall only, 4 raters, or 403); the described bean's route
-///   (M4-T24) answers the same with `verified: false`.
+///   (M4-T24) answers the same with `verified: false`. `GET /beans/<either bean>/recipes/top` (M4-T26) answers the
+///   mode's top recipes: in `full`, a ratio and a temperature for espresso and no number for any other method.
 /// - With `UITestFixtures.rankingsArgument` (M4-T25), `GET /rankings` answers the fixed page of the mode
 ///   (`UITestRankingsMode`) and `GET /beans/<catalogue bean>` and `GET /beans/<described bean>` the fixture beans.
 /// - With `UITestFixtures.labelPhotoArgument` (M2-T129), `GET /catalogue_images/<catalogueImageID>` answers a JPEG.
@@ -100,6 +101,12 @@ enum UITestAPI {
         if method == "GET", path == "/beans/\(UITestFixtures.catalogueBeanID)/community",
            let mode = UITestCommunityMode.ofProcess {
             return mode.answer(verified: true)
+        }
+        // The top recipes of either fixture bean (M4-T26), by the `method` of the query.
+        let topPaths = [UITestFixtures.catalogueBeanID, UITestFixtures.describedBeanID].map { id in "/beans/\(id)/recipes/top" }
+        if method == "GET", topPaths.contains(path), let mode = UITestCommunityMode.ofProcess {
+            let picked = query.first { item in item.name == "method" }?.value
+            return mode.topRecipes(method: picked.flatMap(Vocabulary.Method.init(rawValue:)))
         }
         // The second bag's bean, which has no brews and is not verified (M4-T24): the same mode, `verified: false`.
         if method == "GET", path == "/beans/\(UITestFixtures.describedBeanID)/community",
@@ -199,6 +206,21 @@ enum UITestCommunityMode: String, Sendable {
             return nil
         }
         return UITestCommunityMode(rawValue: arguments[index + 1])
+    }
+
+    /// The answer of the top recipes route (M4-T26): in `full`, espresso has a community ratio (1:2.0 to 1:2.5) and
+    /// temperature (from 92 degrees), every other method no number; the other modes are not entitled (403).
+    func topRecipes(method: Vocabulary.Method?) -> (status: Int, body: Data) {
+        guard self == .full, let method else {
+            return (403, Data())
+        }
+        let body: API.TopRecipes
+        if method == .espresso {
+            body = API.TopRecipes(status: .ok, ratio: API.RatioRange(low: 20, high: 25), waterTempC: API.TemperatureRange(low: 92))
+        } else {
+            body = API.TopRecipes(status: .notEnoughRatings)
+        }
+        return (200, (try? JSONEncoder().encode(body)) ?? Data())
     }
 
     /// The answer for a bean; `verified` is the server's flag of that bean.

@@ -448,6 +448,21 @@ enum L10n {
     static func exploreLevelShare(_ level: String, _ share: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.level_share \(level) \(share)", bundle: bundle)
     }
+    // The recipe section of the bean page (M4-T26, ADR 0047 point 8): community and reference ranges, never merged.
+    static var exploreRecipesHeader: LocalizedStringKey { "explore.recipes.header" }
+    static var exploreRecipesMethod: LocalizedStringKey { "explore.recipes.method" }
+    static var exploreRecipesNone: LocalizedStringKey { "explore.recipes.none" }
+    static var exploreRecipesFooter: LocalizedStringKey { "explore.recipes.footer" }
+    static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
+    static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "reference.label", bundle: bundle) }
+    static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
+    }
+    static func exploreRecipeFrom(_ low: String, bundle: Bundle = .main) -> String { String(localized: "explore.recipe.from \(low)", bundle: bundle) }
+    static func exploreRecipeUpTo(_ high: String, bundle: Bundle = .main) -> String { String(localized: "explore.recipe.up_to \(high)", bundle: bundle) }
+    static func exploreRecipeRowSpoken(_ parameter: String, _ source: String, bundle: Bundle = .main) -> String {
+        String(localized: "explore.recipe.row_spoken \(parameter) \(source)", bundle: bundle)
+    }
     // Averages in context (M2-T48): the summary row on a coffee's screen, the brew list rows and
     // the markers on the rating's bean rows. Placeholders are positional; no plural forms.
     static var coffeeSummaryLabel: LocalizedStringKey { "coffee_summary.label" }

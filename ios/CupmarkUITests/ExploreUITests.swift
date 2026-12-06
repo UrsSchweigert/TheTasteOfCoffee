@@ -102,6 +102,8 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(overall.label.hasPrefix("Community average 3.7 of 5, from 12 raters"), "the overall reads '\(overall.label)'")
         XCTAssertTrue(app.buttons["explore-bean-upgrade"].waitForExistence(timeout: 10), "no paywall entry under the overall")
         XCTAssertFalse(element("explore-bean-criterion", in: app).exists, "a free user sees a criterion")
+        XCTAssertFalse(element("explore-recipes-method", in: app).exists, "a free user sees the recipe section")
+        XCTAssertFalse(element("explore-recipe-reference-ratio", in: app).exists, "a free user sees a reference range")
     }
 
     /// A free user who has not rated the coffee (403) sees the locked bean page, no number.
@@ -148,6 +150,45 @@ final class ExploreUITests: XCTestCase {
         app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "not-available"])
         XCTAssertTrue(element("explore-not-available", in: app).waitForExistence(timeout: 30), "no 'not available'")
         XCTAssertEqual(rankRows(app).count, 0)
+    }
+
+    /// The recipe section (M4-T26): for the best method of the breakdown (espresso in the fixture) the community's ratio
+    /// and the reference's ratio are two rows with their own labels; picking V60, whose top recipes have no number,
+    /// leaves the reference rows only. A free user's page has no recipe section.
+    @MainActor
+    func testTheRecipeSectionShowsCommunityAndReferenceApart() throws {
+        let app = UITestKit.launch(screen: "explore", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
+        let coffee = app.buttons.matching(identifier: "explore-coffee").firstMatch
+        XCTAssertTrue(coffee.waitForExistence(timeout: 30), "no coffee of the shelf")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(coffee, in: app))
+        coffee.tap()
+        XCTAssertTrue(element("explore-bean-overall", in: app).waitForExistence(timeout: 15), "the bean page did not open")
+
+        let community = element("explore-recipe-community-ratio", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipes-method", in: app), in: app), "no recipe section")
+        if !community.waitForExistence(timeout: 15) {
+            attachTree(app, "missing: the community ratio")
+        }
+        XCTAssertTrue(UITestKit.scrollToMiddle(community, in: app), "no community ratio")
+        XCTAssertEqual(community.label, "Ratio, Community, top quarter")
+        XCTAssertEqual(community.value as? String, "2.0 to 2.5")
+        let reference = element("explore-recipe-reference-ratio", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(reference, in: app), "no reference ratio")
+        XCTAssertEqual(reference.label, "Ratio, Reference")
+        XCTAssertTrue(element("explore-recipe-community-temperature", in: app).exists, "no community temperature")
+        XCTAssertFalse(element("explore-recipe-community-grind", in: app).exists, "a part the server did not return")
+
+        let picker = app.buttons["explore-recipes-method"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "no method picker")
+        picker.tap()
+        let v60 = app.buttons["V60"]
+        XCTAssertTrue(v60.waitForExistence(timeout: 10), "the method menu did not open")
+        v60.tap()
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipe-reference-ratio", in: app), in: app), "no reference ratio for V60")
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: element("explore-recipe-community-ratio", in: app))
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipes-footer", in: app), in: app), "no line on the two kinds of range")
     }
 
     /// The Settings row opens Explore.

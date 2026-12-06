@@ -15128,13 +15128,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Kriterien, die Aromen und die Methoden gibt es mit einem Abo."
+            "value" : "Alle Kriterien, die Aromen, die Methoden und die Rezeptbereiche gibt es mit einem Abo."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every criterion, the flavour notes and the methods come with a subscription."
+            "value" : "Every criterion, the flavour notes, the methods and the recipe ranges come with a subscription."
           }
         }
       }
@@ -15351,6 +15351,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "explore.recipes.header" : {
+      "comment" : "Bean page, section header of the recipe ranges per method (top recipes, M4-T26). At most 24 characters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top-Rezepte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top Recipes"
+          }
+        }
+      }
+    },
+    "explore.recipes.method" : {
+      "comment" : "Bean page, recipe section: label of the picker of the method whose ranges are shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Methode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Method"
+          }
+        }
+      }
+    },
+    "explore.recipes.none" : {
+      "comment" : "Bean page, recipe section: the picked method has neither a community range nor a reference range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Methode gibt es keine Bereiche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ranges for this method."
+          }
+        }
+      }
+    },
+    "explore.recipes.footer" : {
+      "comment" : "Bean page, under the recipe section: what the two kinds of range are. They are never merged.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 5 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 5 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
+          }
+        }
+      }
+    },
+    "explore.recipe.community" : {
+      "comment" : "Bean page, recipe section: label of a range from the community's top-scoring quarter of cups (ADR 0047). The server sends no rater count for it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, bestes Viertel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, top quarter"
+          }
+        }
+      }
+    },
+    "explore.recipe.range %@ %@" : {
+      "comment" : "Bean page, recipe section: a range; the first %@ is the low end, the second the high end, each with its unit.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "explore.recipe.from %@" : {
+      "comment" : "Bean page, recipe section: a range with only a low end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ab %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %1$@"
+          }
+        }
+      }
+    },
+    "explore.recipe.up_to %@" : {
+      "comment" : "Bean page, recipe section: a range with only a high end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bis %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "up to %1$@"
+          }
+        }
+      }
+    },
+    "explore.recipe.row_spoken %@ %@" : {
+      "comment" : "VoiceOver label of a range row: the parameter (Ratio, Temperature, Grind, Brew Time), then the source (Community, top quarter, or Reference).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
           }
         }
       }

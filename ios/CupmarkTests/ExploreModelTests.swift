@@ -24,18 +24,30 @@ final class ExploreModelTests: XCTestCase {
         private(set) var rankingCalls: [RankingCall] = []
         private(set) var beanCalls: [String] = []
         private(set) var communityCalls: [String] = []
+        private(set) var topCalls: [Vocabulary.Method] = []
         private var pages: [Result<API.RankingPage, Error>]
         private let community: Result<API.Community, Error>
         private let beans: [String: API.Bean]
+        private let top: [Vocabulary.Method: Result<API.TopRecipes, Error>]
 
         init(
             pages: [Result<API.RankingPage, Error>] = [],
             community: Result<API.Community, Error> = .failure(APIError.serviceUnavailable),
-            beans: [String: API.Bean] = [:]
+            beans: [String: API.Bean] = [:],
+            top: [Vocabulary.Method: Result<API.TopRecipes, Error>] = [:]
         ) {
             self.pages = pages
             self.community = community
             self.beans = beans
+            self.top = top
+        }
+
+        func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
+            topCalls.append(method)
+            guard let answer = top[method] else {
+                return API.TopRecipes(status: .notEnoughRatings)
+            }
+            return try answer.get()
         }
 
         func listRankings(filter: APIClient.RankingFilter?, cursor: API.Cursor?, limit: Int?) async throws -> API.RankingPage {
@@ -233,6 +245,10 @@ final class ExploreModelTests: XCTestCase {
         func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
             throw APIError.serviceUnavailable
         }
+
+        func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
+            throw APIError.serviceUnavailable
+        }
     }
 
     private func beanIDs(_ range: Range<Int>) -> [String] {
@@ -416,6 +432,87 @@ final class ExploreModelTests: XCTestCase {
         let badID = ExploreBeanModel(beanID: "not an id", reader: FakeReader(community: .success(fullBody())), names: ExploreNames())
         await badID.load(entitlement: subscribed)
         XCTAssertEqual(badID.state, .failed)
+    }
+
+    // MARK: - The recipe section (M4-T26)
+
+    /// A reference set with ranges for v60 only: espresso, like cold brew, has none here.
+    private func references() -> ReferenceRecipeSet {
+        let spread = { (low: Double, high: Double) in ReferenceSpread(p10: low, median: (low + high) / 2, p90: high) }
+        let v60 = ReferenceRange(
+            recipes: 72, doseG: spread(13, 30), waterG: spread(200, 500), ratioWaterPerDose: spread(15, 16.7),
+            waterTempC: spread(88, 96), brewTimeS: nil, grindNormalised: spread(4.5, 7)
+        )
+        return ReferenceRecipeSet(recipes: [], ranges: [.v60: v60], skippedRecipes: 0)
+    }
+
+    func testThePageReadsTheTopRecipesOfTheBestMethodAndShowsBothSourcesApart() async throws {
+        let top = API.TopRecipes(status: .ok, ratio: API.RatioRange(low: 150, high: 160), brewTimeS: API.BrewTimeRange(high: 210))
+        let reader = FakeReader(community: .success(fullBody()), top: [.v60: .success(top)])
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        XCTAssertEqual(model.recipeMethods, [.v60, .espresso], "the breakdown's methods, in the server's order")
+        XCTAssertEqual(model.recipeMethod, .v60, "the best method first")
+        let display = try XCTUnwrap(model.recipeDisplay)
+        XCTAssertEqual(display.parameters.map(\.parameter), [.ratio, .temperature, .grind, .time])
+        let ratio = display.parameters[0]
+        XCTAssertEqual(ratio.community, RecipeRange(low: 15, high: 16), "the community's tenths, as sent")
+        XCTAssertEqual(ratio.reference, RecipeRange(low: 15, high: 16.7), "the reference's p10 to p90, its own row")
+        XCTAssertNil(display.parameters[1].community)
+        XCTAssertEqual(display.parameters[3].community, RecipeRange(low: nil, high: 210))
+        XCTAssertNil(display.parameters[3].reference, "the reference has no time for this method")
+        let calls = await reader.topCalls
+        XCTAssertEqual(calls, [.v60], "one read for the picked method")
+    }
+
+    func testPickingAMethodReadsItOnceAndAMethodWithoutRangesShowsNothing() async throws {
+        let reader = FakeReader(community: .success(fullBody()))
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        model.pickRecipeMethod(.espresso)
+        await model.loadRecipes()
+        await model.loadRecipes()
+        XCTAssertEqual(model.recipeMethod, .espresso)
+        let display = try XCTUnwrap(model.recipeDisplay)
+        XCTAssertTrue(display.isEmpty, "no community number and no reference: no range")
+        model.pickRecipeMethod(.coldBrew)
+        XCTAssertEqual(model.recipeMethod, .espresso, "a method the breakdown does not offer is not picked")
+        let calls = await reader.topCalls
+        XCTAssertEqual(calls, [.v60, .espresso])
+    }
+
+    func testAFailedReadKeepsTheReferenceAndIsReadAgain() async throws {
+        let reader = FakeReader(community: .success(fullBody()), top: [.v60: .failure(APIError.serviceUnavailable)])
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        XCTAssertEqual(model.recipeRead, .failed)
+        let display = try XCTUnwrap(model.recipeDisplay)
+        XCTAssertNil(display.parameters.first?.community)
+        XCTAssertEqual(display.parameters.first?.reference, RecipeRange(low: 15, high: 16.7))
+        await model.loadRecipes()
+        let calls = await reader.topCalls
+        XCTAssertEqual(calls, [.v60, .v60])
+    }
+
+    func testAForbiddenTopRecipesReadShowsNoRangeAtAll() async {
+        let reader = FakeReader(community: .success(fullBody()), top: [.v60: .failure(APIError.entitlementRequired)])
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        XCTAssertEqual(model.recipeRead, .locked)
+        XCTAssertNil(model.recipeDisplay, "no reference either: the server says there is no paid access")
+    }
+
+    func testAFreeOrExpiredUserGetsNoRecipeSectionAndNoRead() async {
+        for entitlement in [free, expired, nil] as [Entitlement?] {
+            let reader = FakeReader(community: .success(fullBody()))
+            let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+            await model.load(entitlement: entitlement)
+            XCTAssertTrue(model.recipeMethods.isEmpty)
+            XCTAssertNil(model.recipeMethod)
+            XCTAssertNil(model.recipeDisplay, "a free user sees no reference range here")
+            let calls = await reader.topCalls
+            XCTAssertTrue(calls.isEmpty, "no request without paid access")
+        }
     }
 
     // MARK: - The coffees of the shelf and the texts
