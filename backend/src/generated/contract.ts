@@ -566,7 +566,7 @@ export const RoasterSummarySchema = z.strictObject({
 export type RoasterSummary = z.infer<typeof RoasterSummarySchema>;
 
 export const RoasterPageSchema = z.strictObject({
-  items: z.array(RoasterSummarySchema).max(100),
+  items: z.array(RoasterSummarySchema).max(200),
   next_cursor: CursorSchema.optional(),
 });
 export type RoasterPage = z.infer<typeof RoasterPageSchema>;

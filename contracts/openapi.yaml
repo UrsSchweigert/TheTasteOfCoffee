@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.23.0
+  version: 0.24.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -414,7 +414,12 @@ paths:
         and 3). A country_id that names no country with roasters answers an
         empty page, and so does every country_id while lookups are off or not
         set up (GET /roaster_countries then answers not_available). 503 when
-        CoffeeDB cannot be asked.
+        CoffeeDB cannot be asked. Since 0.24.0 (ADR 0070 point 3.4) limit is
+        this route's own parameter, 1 to 200 (default 50), so one page of 200
+        costs one lookup at CoffeeDB; every other list keeps 1 to 100. The
+        server reads CoffeeDB in pages of 200 at fixed offsets and cuts the
+        app's page, of any limit, from them. A country's list ends after 1,000
+        roasters (CoffeeDB's cap), without an error.
       parameters:
         - name: country_id
           in: query
@@ -422,7 +427,7 @@ paths:
           schema:
             $ref: '#/components/schemas/Id'
         - $ref: '#/components/parameters/CursorQuery'
-        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/RoasterLimitQuery'
       responses:
         '200':
           description: One page of roasters.
@@ -442,17 +447,25 @@ paths:
   /roasters/{roaster_id}/coffees:
     get:
       operationId: listRoasterCoffees
-      summary: The coffees of one roaster, A to Z within each page (pick flow, ADR 0053 point 7, ADR 0067).
+      summary: The coffees one roaster offers, A to Z within each page (pick flow and browse, ADR 0053 point 7, ADR 0067, ADR 0070).
       description: >-
-        Free. The roaster's coffees, looked up at CoffeeDB as the app asks (no
-        copy of the list), and paged with the cursor. CoffeeDB states no order
-        for them, so the server sorts what it read from A to Z by a
+        Free. The coffees the roaster offers, looked up at CoffeeDB as the app
+        asks (no copy of the list), and paged with the cursor. Since 0.24.0
+        (ADR 0070 point 1.1) only offered coffees are listed: coffees the
+        roaster no longer offers and archived coffees are left out, so
+        available is always true in this answer (the field stays so that
+        clients built on 0.22.0 still decode). Pages are full (limit items)
+        except at the end of the list, or when the server has used up its
+        bounded read-on (ADR 0070 point 1.3: when leaving coffees out made a
+        page short, it reads at most two more source pages in the same
+        request); such a short page carries next_cursor, so nothing is lost.
+        A page without next_cursor ends the list. CoffeeDB states no order
+        for the coffees, so the server sorts what it read from A to Z by a
         locale-independent normalised name with a stable tie-break. The
         promise is A to Z within each page only: for a roaster with more
         coffees than one lookup returns, a later page may start with a name
-        that sorts before the end of an earlier page. Coffees the roaster no
-        longer offers are listed with available false; archived coffees are
-        left out. A roaster without coffees answers an empty page. 404 when
+        that sorts before the end of an earlier page. A roaster with no coffee
+        on offer, or without coffees, answers an empty page. 404 when
         the roaster_id is unknown or no longer known to the server (the app
         then reads GET /roasters again), when CoffeeDB has no such roaster,
         or when lookups are off or not set up. 503 when CoffeeDB cannot be
@@ -489,10 +502,12 @@ paths:
         Free. The fields of one item of the roaster's coffee list, looked up at
         CoffeeDB (or taken from the server's cache of at most 24 hours), plus
         bean_id when a bean already exists for this coffee. After a 409 of
-        POST /beans the app reads this again and uses bean_id. A coffee
-        CoffeeDB has archived but still answers is answered here, with
-        available false. 404 when the id is unknown or no longer known to the
-        server (an id of a coffee nobody saved is known for at most 24 hours
+        POST /beans the app reads this again and uses bean_id. Unlike the
+        roaster's list, which since 0.24.0 holds only offered coffees, this
+        read keeps answering a coffee the roaster no longer offers, and one
+        CoffeeDB has archived but still answers, with available false (ADR
+        0070 point 1.2); that is how a saved bean keeps its name. 404 when
+        the id is unknown or no longer known to the server (an id of a coffee nobody saved is known for at most 24 hours
         after it was listed; the app then reads the roaster's list again), when
         CoffeeDB has no such coffee, or when lookups are off or not set up. 503
         when CoffeeDB cannot be asked.
@@ -1840,6 +1855,19 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    RoasterLimitQuery:
+      description: >-
+        The page size of GET /roasters only (since 0.24.0, ADR 0070 point
+        3.4): up to 200, one lookup page at CoffeeDB. Every other list takes
+        LimitQuery.
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
 
   schemas:
     # ---- Identifiers and plain values ----
@@ -2761,13 +2789,16 @@ components:
           $ref: '#/components/schemas/CoffeeDbUrl'
 
     RoasterPage:
+      description: >-
+        One page of GET /roasters: at most limit items, and limit may be up to
+        200 there (since 0.24.0, ADR 0070 point 3.4).
       type: object
       additionalProperties: false
       required: [items]
       properties:
         items:
           type: array
-          maxItems: 100
+          maxItems: 200
           items:
             $ref: '#/components/schemas/RoasterSummary'
         next_cursor:
@@ -2801,7 +2832,12 @@ components:
           readOnly: true
           x-free-text-from: coffeedb
         available:
-          description: False when the roaster no longer offers the coffee.
+          description: >-
+            Whether the roaster still offers the coffee. Always true in
+            GET /roasters/{roaster_id}/coffees since 0.24.0 (ADR 0070 point
+            1.1), which lists only offered coffees; kept so that clients built
+            on 0.22.0 still decode. GET /catalogue_coffees/{catalogue_coffee_id}
+            answers false for a coffee no longer offered or archived.
           type: boolean
         vocabulary_version:
           description: The vocabulary version the ids in prefill_attributes belong to.
@@ -2838,7 +2874,10 @@ components:
           readOnly: true
           x-free-text-from: coffeedb
         available:
-          description: False when the roaster no longer offers the coffee, or CoffeeDB has archived it.
+          description: >-
+            False when the roaster no longer offers the coffee, or CoffeeDB has
+            archived it but still answers it; this read keeps answering such a
+            coffee (ADR 0070 point 1.2), unlike the roaster's list.
           type: boolean
         vocabulary_version:
           description: The vocabulary version the ids in prefill_attributes belong to.

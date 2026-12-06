@@ -1996,7 +1996,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.23.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.24.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2358,7 +2358,8 @@ test('direct lookup wording: no import; not_available means off or not set up; w
   assert.match(op('/roasters/{roaster_id}/coffees').description, /CoffeeDB states no order/);
   assert.match(op('/roasters/{roaster_id}/coffees').description, /A to Z within each page only/);
   assert.match(op('/roasters/{roaster_id}/coffees').description, /archived coffees are\s+left out/);
-  assert.match(op('/catalogue_coffees/{catalogue_coffee_id}').description, /archived but still answers is answered here, with\s+available false/);
+  // Since 0.24.0 the wording names both cases explicitly (ADR 0070 point 1.2); see the 0.24.0 section.
+  assert.match(op('/catalogue_coffees/{catalogue_coffee_id}').description, /archived but still answers, with available false/);
   // Off or not set up: an empty roaster page, 404 for the coffee reads and the create.
   for (const route of ['/roasters/{roaster_id}/coffees', '/catalogue_coffees/{catalogue_coffee_id}']) {
     assert.match(op(route).responses['404'].description, /lookups are off or not set up/, route);
@@ -2496,8 +2497,9 @@ const ULID_A = '01JDQ6Y8Z5W4V3T2S1R0P9N8M1';
 const ULID_B = '01JDQ6Y8Z5W4V3T2S1R0P9N8M2';
 const curatedRef = (name) => ({ $ref: `#/components/schemas/${name}` });
 
-test('0.23.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.23.0');
+test('0.23.0: the curated-entry changes are kept by later minors', () => {
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 23, doc.info.version);
 });
 
 test('curated text: the two typed fields are marked, length-limited and taken by POST /contributions only', () => {
@@ -2734,4 +2736,80 @@ test('account deletion names the submissions, their photos and the contributor c
   const complete = doc.paths['/label_photos/{photo_id}/complete'].post;
   assert.match(complete.description, /contribution photo/);
   assert.match(complete.description, /promotes/);
+});
+
+// ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
+
+test('0.24.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.24.0');
+});
+
+test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
+  const params = doc.components.parameters;
+  assert.deepEqual(params.LimitQuery, { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 50 } });
+  const { description, ...own } = params.RoasterLimitQuery;
+  assert.match(description, /GET \/roasters only/);
+  assert.deepEqual(own, { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 200, default: 50 } });
+  const users = { LimitQuery: [], RoasterLimitQuery: [] };
+  for (const [route, item] of Object.entries(doc.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      for (const p of op?.parameters ?? []) {
+        const resolved = p.$ref ? params[p.$ref.split('/').pop()] : p;
+        if (resolved.name !== 'limit') continue;
+        assert.ok(p.$ref, `${method} ${route}: limit is a shared parameter, not inline`);
+        users[p.$ref.split('/').pop()].push(`${method.toUpperCase()} ${route}`);
+      }
+    }
+  }
+  assert.deepEqual(users.RoasterLimitQuery, ['GET /roasters']);
+  assert.ok(users.LimitQuery.length > 5 && !users.LimitQuery.includes('GET /roasters'), users.LimitQuery.join(', '));
+  assert.ok(users.LimitQuery.includes('GET /roasters/{roaster_id}/coffees'), 'the coffee list keeps 1 to 100');
+});
+
+test('RoasterPage holds up to 200 roasters; CatalogueCoffeePage and the other pages stay at 100', () => {
+  const s = schemas(doc);
+  assert.equal(s.RoasterPage.properties.items.maxItems, 200);
+  assert.equal(s.CatalogueCoffeePage.properties.items.maxItems, 100);
+  for (const [name, schema] of Object.entries(s)) {
+    if (!name.endsWith('Page') || name === 'RoasterPage') continue;
+    const max = schema.properties?.items?.maxItems;
+    if (max !== undefined) assert.ok(max <= 100, `${name}: maxItems ${max}`);
+  }
+  const validate = compileComponentSchemas(doc);
+  const roaster = (i) => ({ roaster_id: ID, name: `R${i}`, coffeedb_url: 'https://coffeedb.pro/roasters/r' });
+  const page = (n) => ({ items: Array.from({ length: n }, (_, i) => roaster(i)) });
+  assert.deepEqual(validate('RoasterPage', page(200)), []);
+  assert.notDeepEqual(validate('RoasterPage', page(201)), []);
+});
+
+test('a roaster\'s coffee list: only offered coffees, full pages, available always true, an empty page when nothing is on offer', () => {
+  const op = doc.paths['/roasters/{roaster_id}/coffees'].get;
+  const text = op.description;
+  assert.match(op.summary, /The coffees one roaster offers/);
+  assert.match(text, /only offered coffees are listed/);
+  assert.match(text, /coffees the\s+roaster no longer offers and archived coffees are left out/);
+  assert.match(text, /available is always true in this answer/);
+  assert.match(text, /clients built on 0\.22\.0 still decode/);
+  assert.match(text, /Pages are full \(limit items\)\s+except at the end of the list/);
+  assert.match(text, /at most two more source pages in the same\s+request/);
+  assert.match(text, /such a short page carries next_cursor/);
+  assert.match(text, /A roaster with no coffee\s+on offer, or without coffees, answers an empty page/);
+  assert.doesNotMatch(text, /listed with available false/);
+  // The field stays a plain boolean, so 0.22.0 clients decode; its description says when it is true.
+  const available = schemas(doc).CatalogueCoffee.properties.available;
+  assert.equal(available.type, 'boolean');
+  assert.equal(available.enum, undefined);
+  assert.match(available.description, /Always true in\s+GET \/roasters\/\{roaster_id\}\/coffees since 0\.24\.0/);
+});
+
+test('GET /catalogue_coffees/{id} keeps answering available false for a coffee no longer offered or archived', () => {
+  const text = doc.paths['/catalogue_coffees/{catalogue_coffee_id}'].get.description;
+  assert.match(text, /keeps answering a coffee the roaster no longer offers, and one\s+CoffeeDB has archived but still answers, with available false/);
+  assert.match(schemas(doc).CatalogueCoffeeDetail.properties.available.description, /this read keeps answering such a\s+coffee/);
+  assert.equal(schemas(doc).CatalogueCoffeeDetail.properties.available.type, 'boolean');
+});
+
+test('0.24.0 keeps the lint and the counter check clean', () => {
+  assert.deepEqual(checkOpenApi(doc, context), []);
+  assert.deepEqual(findAggregateCounters(doc), []);
 });

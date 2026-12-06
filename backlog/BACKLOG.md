@@ -4804,7 +4804,8 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 | alone (human) | M7-T89, T90 | the phone check; #37 and #242 |
 
 ### M7-T80 Contract: offered-only coffee lists; roaster pages up to 200
-- status: todo
+- status: in-progress
+- note: contract-keeper, 2026-12-06: API 0.24.0 on `task/m7-t80-contract-offered`. Offered-only wording on `GET /roasters/{roaster_id}/coffees`, `GET /catalogue_coffees/{id}` keeps `available: false` and says so, `GET /roasters` takes its own `RoasterLimitQuery` (1 to 200, default 50), `RoasterPage.items` `maxItems` 200; `LimitQuery` unchanged. Backend zod and Swift types regenerated. Additive, no vocabulary change. Waits for the `reviewer`. The server's `parseLimit` and the app's `APIClient.limitRange` still stop at 100 until M7-T82 and the ios-browse tasks.
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
@@ -4840,7 +4841,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `GET /roasters` reads CoffeeDB only in pages of 200 at offsets 0, 200, 400, 600 and 800 (`order=name`), cached per source page under `CDB#COUNTRY#<code>` / `ROASTERS200#<offset>` for at most 24 h; app pages of any `limit` 1 to 200 and any cursor are cut from them (tests: limit 50, 100 and 200 over a fake country of 450 roasters make 3 source calls in all, and the same request twice makes none).
   - A country with more than 1,000 roasters ends at 1,000 without an error (test); nothing beyond offset 800 is asked.
   - The order across pages stays CoffeeDB's A to Z (test); the cursor stays signed and opaque.
-  - The pick flow's existing tests pass unchanged; the per-user cap and the hourly budget count only real source calls (test).
+  - `parseLimit` becomes specific to each route: `LIMIT_QUERY` stays at 100 for every other route (router.test.ts:497 holds). The tests that pin `/roasters?limit=101` to 400 and the source call at offset 990 change (201 becomes the new 400 case); the `planPage` comment in catalogue-coffees.ts and backend/README.md ("`limit` 1 to 100") are updated. The per-user cap and the hourly budget count only real source calls (test).
   - docs/05 Data model updated (the old `ROASTERS#<offset>#<limit>` row replaced).
 
 ### M7-T83 Data: the GeoNames city table for "Roasters near me"
@@ -4911,6 +4912,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - implements: ADR 0070 points 3.1, 3.3, 3.7 and 3.8; ADR 0045 (when in use only); ADR 0053 point 10 (100 km)
 - acceptance:
   - Opening the screen takes one position through the existing location service (when in use; the system prompt if not determined; denied shows one sentence and a button to the Settings app; no background location, no region monitoring, no notification). The Nearby switch does not hide it.
+  - `APIClient.limitRange` and the `pageQuery` guard allow 200 for `listRoasters` only and keep 100 elsewhere (APIClientTests unchanged for other routes).
   - It reads `GET /roasters` with `limit` 200 to the end of the list for each country within 100 km that `GET /roaster_countries` lists, requests carrying only `country_id`; nothing is written to disk and nothing is read in the background or ahead (tests). A test over every API request made fails if any carries a coordinate or anything derived from the position.
   - Shows "Within 100 km", nearest first, "<city>, about 12 km" (under 5 km "in or near <city>"), the city-centre line, "Data by coffeeDB" per row; a tap opens the roaster page of M7-T86. Then "Town not recognised": the own country's unmatched roasters and those without a city, A to Z, no distance. Always the line "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section."; with none within 100 km "CoffeeDB lists no roaster within 100 km of you."; a list cut at 1,000 says it is incomplete (tests over the display model).
   - The Sources page gains "Contains data from GeoNames (geonames.org), CC BY 4.0", linked. `site/index.html` and `site/de/index.html` get the sentence of ADR 0070 point 3.8 and name browse and near-me in the CoffeeDB paragraph; `docs/design/privacy-lawyer-checklist.md` gets the lines for #37. The permission prompt is unchanged.
