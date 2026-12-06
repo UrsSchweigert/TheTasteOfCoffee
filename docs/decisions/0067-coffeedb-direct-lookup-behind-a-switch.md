@@ -81,7 +81,7 @@ Read from CoffeeDB's public API description (`https://www.coffeedb.pro/api` and 
 
 - The switch is the Parameter Store value `/cupmark/<stage>/coffeedb-enabled`, on only when it is exactly `on`; the server re-reads it at most 60 seconds later, so no deploy or app update is needed. A standard parameter has no monthly fee. No key (the key is a secret that is not in the repository) also means off.
 - The lookups run in the existing API function with a 3 second deadline per source call.
-- Limits: a shared budget of 800 source calls per clock hour (UTC) per stage (the free plan allows 1,000 per hour per key, shared by everyone, and the answer carries `X-RateLimit-Remaining` and `X-RateLimit-Reset`), 100 per user and UTC day, and a pause as long as `Retry-After` after a 429; during the pause the routes answer "not available" and nothing else is affected.
+- Limits: a shared budget of 800 source calls per clock hour (UTC) per stage (the free plan allows 1,000 per hour per key, shared by everyone, and the answer carries `X-RateLimit-Remaining` and `X-RateLimit-Reset`), 100 per user and UTC day, and a pause as long as `Retry-After` after a 429; during the pause the routes answer 503 (not "not available", which means off or not set up) and nothing else is affected.
 
 ### Caching, backups, pictures, credit
 

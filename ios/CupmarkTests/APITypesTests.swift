@@ -140,6 +140,11 @@ final class APITypesTests: XCTestCase {
             coffeedbUrl: "https://coffeedb.pro/roasters/example-roaster",
             linkSource: XCTUnwrap(API.RoasterLinkSource.allCases.first)
         )
+        let beanCoffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: id(9),
+            name: "Example coffee",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        )
         let bean = API.Bean(
             beanId: id(2),
             vocabularyVersion: Vocabulary.version,
@@ -149,7 +154,8 @@ final class APITypesTests: XCTestCase {
             openFoodFacts: product,
             pickedAttributes: attributes,
             operatorAttributes: API.BeanAttributes(),
-            roaster: roaster
+            roaster: roaster,
+            catalogueCoffee: beanCoffee
         )
         let create = API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
@@ -280,6 +286,7 @@ final class APITypesTests: XCTestCase {
         all.append(API.BeanAttributes())
         all.append(create)
         all.append(bean)
+        all.append(beanCoffee)
         all.append(roaster)
         all.append(product)
         all.append(fields)
@@ -396,7 +403,7 @@ final class APITypesTests: XCTestCase {
 
     func testPropertyNamesMatchTheContractShape() {
         let types: [any APIObject.Type] = [
-            API.BeanAttributes.self, API.BeanCreate.self, API.Bean.self, API.Roaster.self, API.OpenFoodFactsProduct.self,
+            API.BeanAttributes.self, API.BeanCreate.self, API.Bean.self, API.BeanCatalogueCoffee.self, API.Roaster.self, API.OpenFoodFactsProduct.self,
             API.LabelPhotoUpload.self, API.LabelPhotoUploadForm.self, API.LabelPhotoUploadFields.self,
             API.ShelfEntryInput.self, API.ShelfEntry.self, API.ShelfEntryPage.self,
             API.BrewParameters.self, API.Scores.self, API.Intensities.self, API.Rating.self,

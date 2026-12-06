@@ -68,8 +68,17 @@ export const FREE_TEXT_MAX_LENGTH = 200;
  * request reaches that schema, a property of that name or a parameter of that
  * name. `readOnly` stays reserved for free text, so the generators are
  * unchanged; the lint is what keeps the value out of requests.
+ *
+ * Since 0.22.0 (M7-T72, ADR 0067): a bean's `catalogue_coffee` (the kept id
+ * and name of the coffee it was made from, read-only) and every
+ * `coffeedb_url` (the credit link, built by the server for each answer and
+ * not stored). The admin contract passes its own table (lib/admin.mjs).
  */
-export const RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode' };
+export const RESPONSE_ONLY_FIELDS = {
+  country_code: 'CountryCode',
+  catalogue_coffee: 'BeanCatalogueCoffee',
+  coffeedb_url: 'CoffeeDbUrl',
+};
 /**
  * 3. Feedback free text: the feedback message (ADR 0043, CLAUDE.md
  *    invariant 1), in the request of POST /feedback and, since 0.16.0, in the
@@ -506,8 +515,10 @@ export function lintSchemas(doc) {
  * even when unused), follows every `$ref` to its target, and reports each
  * schema with `x-free-text-from` it reaches. The walk visits every nested
  * value, not only the keywords the lint allows, so no keyword can hide one.
+ * It also reports every response-only field of `responseOnly` (by property
+ * name, parameter name or `$ref` to its schema) that a request reaches.
  */
-export function findRequestFreeText(doc) {
+export function findRequestFreeText(doc, responseOnly = RESPONSE_ONLY_FIELDS) {
   const problems = new Set();
   const walkFrom = (start, path, label) => {
     const seen = new Set();
@@ -522,18 +533,18 @@ export function findRequestFreeText(doc) {
       }
       if (isMap(node.properties)) {
         for (const name of Object.keys(node.properties)) {
-          if (Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) {
+          if (Object.hasOwn(responseOnly, toSnakeCase(name))) {
             problems.add(`${pointerOf([...where, 'properties', name])}: the response-only field ${name} is reachable from ${label}; requests carry only ids`);
           }
         }
       }
-      if (typeof node.name === 'string' && typeof node.in === 'string' && Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(node.name))) {
+      if (typeof node.name === 'string' && typeof node.in === 'string' && Object.hasOwn(responseOnly, toSnakeCase(node.name))) {
         problems.add(`${pointerOf(where)}: the response-only parameter ${node.name} is reachable from ${label}; requests carry only ids`);
       }
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
-          const responseOnly = Object.values(RESPONSE_ONLY_FIELDS).find((schema) => child === SCHEMAS_PREFIX + schema);
-          if (responseOnly) problems.add(`${pointerOf(where)}: the response-only schema ${responseOnly} is reachable from ${label}; requests carry only ids`);
+          const reached = Object.values(responseOnly).find((schema) => child === SCHEMAS_PREFIX + schema);
+          if (reached) problems.add(`${pointerOf(where)}: the response-only schema ${reached} is reachable from ${label}; requests carry only ids`);
           if (seen.has(child)) continue;
           seen.add(child);
           const target = resolveRef(doc, child);
@@ -650,20 +661,65 @@ export function checkPickFlowRequests(doc) {
 }
 
 /**
+ * The answers of the direct lookup (M7-T72, ADR 0067): "CoffeeDB could not be
+ * asked" and "the caller's own limit" are two different shared responses.
+ */
+export const PICK_FLOW_RESPONSES = { '429': 'CatalogueTooManyRequests', '503': 'CoffeeDbUnavailable' };
+
+/**
+ * Every operation of PICK_FLOW_ROUTES answers 429 and 503 with exactly a
+ * `$ref` to PICK_FLOW_RESPONSES; no other operation uses those responses;
+ * both exist and have no body. So 503 stays "CoffeeDB could not be asked" on
+ * the routes that ask it, and nowhere else.
+ */
+export function checkPickFlowResponses(doc) {
+  const problems = [];
+  const prefix = '#/components/responses/';
+  for (const name of Object.values(PICK_FLOW_RESPONSES)) {
+    const response = doc?.components?.responses?.[name];
+    if (!isMap(response)) problems.push(`components.responses.${name} is missing`);
+    else if (response.content !== undefined || response.headers !== undefined) problems.push(`components.responses.${name} has no body and no headers`);
+  }
+  const pick = new Set(PICK_FLOW_ROUTES.map(({ method, route }) => `${method} ${route}`));
+  const ours = new Set(Object.values(PICK_FLOW_RESPONSES).map((name) => prefix + name));
+  for (const [route, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    for (const method of HTTP_METHODS) {
+      const op = item?.[method];
+      if (!isMap(op)) continue;
+      const label = `${method.toUpperCase()} ${route}`;
+      const responses = isMap(op.responses) ? op.responses : {};
+      if (pick.has(`${method} ${route}`)) {
+        for (const [code, name] of Object.entries(PICK_FLOW_RESPONSES)) {
+          const r = responses[code];
+          if (!isMap(r) || r.$ref !== prefix + name || Object.keys(r).length !== 1) {
+            problems.push(`${label}: ${code} must be exactly a $ref to ${prefix}${name}`);
+          }
+        }
+      } else {
+        for (const [code, r] of Object.entries(responses)) {
+          if (isMap(r) && ours.has(r.$ref)) problems.push(`${label}: ${code} uses ${r.$ref}, which only the pick-flow routes answer`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
  * Each RESPONSE_ONLY_FIELDS property is exactly a `$ref` to its schema
  * (a `description` aside), wherever it is defined, so the request check of
  * findRequestFreeText sees every use. The schema itself must exist.
  */
-export function checkResponseOnlyFields(doc) {
+export function checkResponseOnlyFields(doc, responseOnly = RESPONSE_ONLY_FIELDS) {
   const problems = [];
-  for (const [field, schema] of Object.entries(RESPONSE_ONLY_FIELDS)) {
+  for (const [field, schema] of Object.entries(responseOnly)) {
     if (!isMap(doc?.components?.schemas?.[schema])) problems.push(`the response-only schema ${schema} of ${field} is missing`);
   }
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
     for (const [name, child] of Object.entries(schema.properties)) {
-      if (!Object.hasOwn(RESPONSE_ONLY_FIELDS, toSnakeCase(name))) continue;
-      const target = RESPONSE_ONLY_FIELDS[toSnakeCase(name)];
+      if (!Object.hasOwn(responseOnly, toSnakeCase(name))) continue;
+      const target = responseOnly[toSnakeCase(name)];
       const extra = isMap(child) ? Object.keys(child).filter((k) => !['$ref', 'description'].includes(k)) : [];
       if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + target || extra.length > 0) {
         problems.push(`${pointerOf([...path, 'properties', name])}: ${name} must be exactly a $ref to ${SCHEMAS_PREFIX}${target} (response only)`);
@@ -1655,6 +1711,7 @@ export function checkOpenApi(doc, context) {
     ...findRequestFreeText(doc),
     ...checkResponseOnlyFields(doc),
     ...checkPickFlowRequests(doc),
+    ...checkPickFlowResponses(doc),
     ...checkFeedbackText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),

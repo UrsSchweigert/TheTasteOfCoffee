@@ -28,6 +28,12 @@ import {
 } from './openapi.mjs';
 
 export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
+/**
+ * The response-only fields of the admin contract (see RESPONSE_ONLY_FIELDS in
+ * lib/openapi.mjs): the country code, and the credit link, which here is the
+ * roaster form only.
+ */
+export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
 export const AUDIT_VERSION = 2;
@@ -515,7 +521,7 @@ export function checkAdminCatalogueText(doc) {
       }
     }
   }
-  return [...new Set([...problems, ...findRequestFreeText(doc), ...checkResponseOnlyFields(doc)])];
+  return [...new Set([...problems, ...findRequestFreeText(doc, ADMIN_RESPONSE_ONLY_FIELDS), ...checkResponseOnlyFields(doc, ADMIN_RESPONSE_ONLY_FIELDS)])];
 }
 
 /**

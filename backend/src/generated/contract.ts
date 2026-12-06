@@ -427,6 +427,13 @@ export const RoasterSchema = z.strictObject({
 });
 export type Roaster = z.infer<typeof RoasterSchema>;
 
+export const BeanCatalogueCoffeeSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }),
+  coffeedb_url: CoffeeDbUrlSchema,
+});
+export type BeanCatalogueCoffee = z.infer<typeof BeanCatalogueCoffeeSchema>;
+
 export const BeanSchema = z.strictObject({
   bean_id: IdSchema,
   vocabulary_version: VocabularyVersionSchema,
@@ -437,6 +444,7 @@ export const BeanSchema = z.strictObject({
   picked_attributes: BeanAttributesSchema,
   operator_attributes: BeanAttributesSchema,
   roaster: RoasterSchema.optional(),
+  catalogue_coffee: BeanCatalogueCoffeeSchema.optional(),
 });
 export type Bean = z.infer<typeof BeanSchema>;
 
@@ -861,6 +869,7 @@ export const componentSchemas = {
   BeanAttributes: BeanAttributesSchema,
   BeanCreate: BeanCreateSchema,
   Bean: BeanSchema,
+  BeanCatalogueCoffee: BeanCatalogueCoffeeSchema,
   Roaster: RoasterSchema,
   CountryCode: CountryCodeSchema,
   CoffeeDbUrl: CoffeeDbUrlSchema,
