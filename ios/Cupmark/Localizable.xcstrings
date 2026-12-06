@@ -15624,6 +15624,402 @@
           }
         }
       }
+    },
+    "near.within.header" : {
+      "comment" : "Roasters near me: heading of the list of roasters within 100 km (M7-T88, ADR 0070 point 3.7). The 100 km is the fixed radius of NearbyRules.roasterListRadiusMeters.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Umkreis von 100 km"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within 100 km"
+          }
+        }
+      }
+    },
+    "near.row.distance %@ %@" : {
+      "comment" : "Roasters near me: second line of a row, the town and the whole-number distance to its centre (\"Munich, about 12 km\") (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, etwa %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, about %2$@"
+          }
+        }
+      }
+    },
+    "near.row.close %@" : {
+      "comment" : "Roasters near me: second line of a row under 5 km from the town centre (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In oder bei %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In or near %@"
+          }
+        }
+      }
+    },
+    "near.row.spoken %@ %@ %@" : {
+      "comment" : "Roasters near me: VoiceOver label of a row: name, town, spelled-out distance (\"about 12 kilometres\") (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, etwa %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, about %3$@"
+          }
+        }
+      }
+    },
+    "near.row.spoken_close %@ %@" : {
+      "comment" : "Roasters near me: VoiceOver label of a row under 5 km from the town centre (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, in oder bei %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, in or near %2$@"
+          }
+        }
+      }
+    },
+    "near.centre" : {
+      "comment" : "Roasters near me: the line under the list (M7-T88, ADR 0070 point 3.7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Entfernung gilt bis zum Ortszentrum, nicht bis zur Rösterei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distances are to the town centre, not to the shop."
+          }
+        }
+      }
+    },
+    "near.unrecognised.header" : {
+      "comment" : "Roasters near me: heading of the roasters of the own country whose town could not be placed (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ort nicht erkannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Town not recognised"
+          }
+        }
+      }
+    },
+    "near.unrecognised.explain" : {
+      "comment" : "Roasters near me: the line under the unrecognised group (M7-T88, ADR 0070 point 3.7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten die Orte dieser Röstereien nicht zuordnen, daher können sie in deiner Nähe sein oder nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We could not place these roasters' towns, so they may or may not be near you."
+          }
+        }
+      }
+    },
+    "near.honest" : {
+      "comment" : "Roasters near me: the honest line, always shown (M7-T88, ADR 0070 point 3.7).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Röstereien, die CoffeeDB listet. Apple Karten findet weitere im Bereich „In der Nähe“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section."
+          }
+        }
+      }
+    },
+    "near.none" : {
+      "comment" : "Roasters near me: nothing within 100 km (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB listet keine Rösterei im Umkreis von 100 km."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB lists no roaster within 100 km of you."
+          }
+        }
+      }
+    },
+    "near.incomplete" : {
+      "comment" : "Roasters near me: a country's list reached the 1,000 cap (M7-T88, ADR 0070 point 3.4).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste von CoffeeDB für ein Land endet bei 1.000 Röstereien, daher ist diese Liste unvollständig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB's list for a country is cut at 1,000 roasters, so this list is incomplete."
+          }
+        }
+      }
+    },
+    "near.locating" : {
+      "comment" : "Roasters near me: while the one position is taken (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position wird bestimmt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finding your position…"
+          }
+        }
+      }
+    },
+    "near.permission.ask" : {
+      "comment" : "Roasters near me: the location is not decided yet (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um Röstereien nach Entfernung zu sortieren, nutzt Cupmark deine Position, solange die App geöffnet ist. Sie bleibt auf diesem Telefon und wird nie an Cupmark gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To sort roasters by distance, Cupmark uses your position while the app is open. It stays on this phone and is never sent to Cupmark."
+          }
+        }
+      }
+    },
+    "near.permission.ask_button" : {
+      "comment" : "Roasters near me: button that shows the system prompt (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standort erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow location"
+          }
+        }
+      }
+    },
+    "near.permission.denied" : {
+      "comment" : "Roasters near me: the location is refused (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Standort ist für Cupmark ausgeschaltet, daher können Röstereien in deiner Nähe nicht gefunden werden. Du kannst ihn in der Einstellungen-App erlauben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location is off for Cupmark, so roasters near you cannot be found. You can allow it in the Settings app."
+          }
+        }
+      }
+    },
+    "near.permission.settings_button" : {
+      "comment" : "Roasters near me: button to the Settings app after a refusal (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "near.position_failed" : {
+      "comment" : "Roasters near me: no position (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Position konnte nicht bestimmt werden. Versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your position could not be found. Try again."
+          }
+        }
+      }
+    },
+    "near.unavailable" : {
+      "comment" : "Roasters near me: the lookup is off or the town table cannot be read (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien in meiner Nähe sind gerade nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters near me is not available right now."
+          }
+        }
+      }
+    },
+    "sources.geonames.name" : {
+      "comment" : "Sources page: heading of the GeoNames part (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoNames"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoNames"
+          }
+        }
+      }
+    },
+    "sources.geonames.data" : {
+      "comment" : "Sources page: what the GeoNames table is used for (M7-T88, ADR 0070 point 3.5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent."
+          }
+        }
+      }
+    },
+    "sources.link.geonames" : {
+      "comment" : "Sources page: the credit of GeoNames, linked to geonames.org and opened only on a tap (M7-T88, ADR 0070 point 3.5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthält Daten von GeoNames (geonames.org), CC BY 4.0"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contains data from GeoNames (geonames.org), CC BY 4.0"
+          }
+        }
+      }
+    },
+    "sources.link.cc_by" : {
+      "comment" : "Sources page: link to the text of the licence of the GeoNames table (M7-T88).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Lizenz CC BY 4.0 lesen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the CC BY 4.0 licence"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

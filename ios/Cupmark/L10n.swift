@@ -997,4 +997,27 @@ enum L10n {
     static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
+    // Roasters near me (M7-T88) and the GeoNames credit on the Sources page.
+    static var nearMeWithinHeader: LocalizedStringKey { "near.within.header" }
+    static func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.distance \(city) \(distance)", bundle: bundle) }
+    static func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.close \(city)", bundle: bundle) }
+    static func nearMeRowSpoken(_ name: String, _ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken \(name) \(city) \(distance)", bundle: bundle) }
+    static func nearMeRowSpokenClose(_ name: String, _ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken_close \(name) \(city)", bundle: bundle) }
+    static var nearMeCentre: LocalizedStringKey { "near.centre" }
+    static var nearMeUnrecognisedHeader: LocalizedStringKey { "near.unrecognised.header" }
+    static var nearMeUnrecognisedExplain: LocalizedStringKey { "near.unrecognised.explain" }
+    static var nearMeHonest: LocalizedStringKey { "near.honest" }
+    static var nearMeNone: LocalizedStringKey { "near.none" }
+    static var nearMeIncomplete: LocalizedStringKey { "near.incomplete" }
+    static var nearMeLocating: LocalizedStringKey { "near.locating" }
+    static var nearMePermissionAsk: LocalizedStringKey { "near.permission.ask" }
+    static var nearMePermissionAskButton: LocalizedStringKey { "near.permission.ask_button" }
+    static var nearMePermissionDenied: LocalizedStringKey { "near.permission.denied" }
+    static var nearMePermissionSettingsButton: LocalizedStringKey { "near.permission.settings_button" }
+    static var nearMePositionFailed: LocalizedStringKey { "near.position_failed" }
+    static var nearMeUnavailable: LocalizedStringKey { "near.unavailable" }
+    static var sourcesGeoNamesName: LocalizedStringKey { "sources.geonames.name" }
+    static var sourcesGeoNamesData: LocalizedStringKey { "sources.geonames.data" }
+    static var sourcesLinkGeoNames: LocalizedStringKey { "sources.link.geonames" }
+    static var sourcesLinkAttribution: LocalizedStringKey { "sources.link.cc_by" }
 }

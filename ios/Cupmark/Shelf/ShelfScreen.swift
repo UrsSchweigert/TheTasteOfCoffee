@@ -159,8 +159,12 @@ struct ShelfScreen: View {
     /// The logo beside the app's name in the top row (M2-T123).
     @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
+    /// The position, for "Roasters near me" (M7-T88): made only when that screen opens.
+    private let nearbyServices: NearbyServices
+
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
         let services = services ?? NearbyServices.live()
+        self.nearbyServices = services
         _nearby = State(initialValue: NearbyModel(settings: services.settings, makeLocation: services.makeLocation, search: services.search))
         self.store = store
         self.vocabulary = vocabulary
@@ -464,6 +468,15 @@ struct ShelfScreen: View {
         .navigationDestination(for: BrowseRoastersRoute.self) { _ in
             if let apiClient {
                 RoasterCountryListScreen(context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language))
+            }
+        }
+        // "Roasters near me" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
+        .navigationDestination(for: NearMeRoute.self) { _ in
+            if let apiClient {
+                RoastersNearMeScreen(
+                    context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language),
+                    services: nearbyServices
+                )
             }
         }
         .navigationDestination(for: ExploreBeanRoute.self) { route in

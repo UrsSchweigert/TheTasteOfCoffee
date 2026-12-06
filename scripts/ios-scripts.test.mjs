@@ -2924,6 +2924,7 @@ const SCREEN_STRUCTS = {
   'RootView.swift': ['RootView'],
   // M7-T27: the pick flow of a bag without a barcode (countries, roasters, coffees) and its confirm screen.
   'Catalogue/CataloguePickScreens.swift': ['RoasterCountryListScreen', 'RoasterListScreen', 'CatalogueCoffeeListScreen'],
+  'Nearby/RoastersNearMeScreen.swift': ['RoastersNearMeScreen'],
   'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
   // M7-T86: a roaster's page in Browse roasters.
   'Catalogue/CatalogueBrowse.swift': ['CatalogueRoasterPageScreen'],

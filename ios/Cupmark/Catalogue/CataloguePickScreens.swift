@@ -386,7 +386,7 @@ struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where 
 
 /// One roaster or coffee of a list: its name (CoffeeDB text, verbatim), an optional line under it, an optional tag,
 /// and its credit "Data by coffeeDB" as a link of its own. Both targets are at least 44 points high.
-private struct CataloguePickRecordRow: View {
+struct CataloguePickRecordRow: View {
     let title: String
     let subtitle: String?
     /// What VoiceOver reads instead of the title and subtitle, when they read better as one sentence.

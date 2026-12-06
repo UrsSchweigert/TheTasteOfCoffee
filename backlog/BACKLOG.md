@@ -4909,7 +4909,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Performance: matching 1,000 roasters takes under 200 ms on the simulator (test with a measured bound).
 
 ### M7-T88 iOS: "Roasters near me"
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T82, M7-T85, M7-T86, M7-T87
@@ -4927,7 +4927,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - status: blocked (owner action; waits for M7-T84 and the ios-browse batch)
 - owner: human
 - batch: alone (human)
-- needs: human. On a TestFlight build with the dev switch on: the Explore section's place on the title screen and its three rows; "Browse roasters" to a roaster's offered coffees; a pick-flow coffee list without "no longer offered" entries; "Roasters near me" in Munich (Germany and Austria read; distances; the unrecognised group); Settings without Explore; en and de. Also say whether your local roasters are in CoffeeDB's Germany list at all. A `human` issue with this checklist is opened when actionable.
+- needs: human. On a TestFlight build with the dev switch on: the Explore section's place on the title screen and its three rows; "Browse roasters" to a roaster's offered coffees; a pick-flow coffee list without "no longer offered" entries; "Roasters near me" in Munich (Germany and Austria read; distances; the unrecognised group); Settings without Explore; en and de. Also say whether your local roasters are in CoffeeDB's Germany list at all. Also: swipe back from the left edge, starting on the bag title, still goes back (M2-T171). A `human` issue with this checklist is opened when actionable.
 - depends: M7-T84, M7-T85, M7-T86, M7-T88
 - implements: ADR 0070
 - acceptance:

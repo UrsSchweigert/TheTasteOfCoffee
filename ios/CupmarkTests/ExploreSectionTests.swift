@@ -39,7 +39,7 @@ final class ExploreSectionTests: XCTestCase {
         let model = ExploreSectionModel()
         await check(model, with: client, store: store)
         XCTAssertTrue(model.showsBrowse)
-        XCTAssertEqual(model.showsNearMe, ExploreSectionModel.hasNearMeScreen, "near me follows the same rule once its screen exists")
+        XCTAssertTrue(model.showsNearMe, "near me follows the same rule as browse now that its screen exists (M7-T88)")
         XCTAssertEqual(store.catalogueSession.roasterCountries, list, "the country list reads this answer without a second request")
     }
 

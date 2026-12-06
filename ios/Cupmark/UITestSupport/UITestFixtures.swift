@@ -456,6 +456,32 @@ enum UITestFixtures {
         )
     }
 
+    // "Roasters near me" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
+    // the German country; the browse and pick lists above are unchanged. The position of the launch is Berlin.
+    static let nearMeLimit = "200"
+    static let nearMePotsdamRoasterID = "01JD00000000000000000000R7"
+    static let nearMeLeipzigRoasterID = "01JD00000000000000000000R8"
+    static let nearMeUnplacedRoasterID = "01JD00000000000000000000R9"
+    static let nearMeCitylessRoasterID = "01JD00000000000000000000RA"
+    static let nearMePotsdamRoasterName = "Cupmark Potsdam Roastery"
+    static let nearMeUnplacedRoasterName = "Cupmark Unplaced Roastery"
+    static let nearMeCitylessRoasterName = "Cupmark Cityless Roastery"
+
+    /// Germany's roasters for the near-me read, deliberately out of order: Potsdam (about 26 km from Berlin), Leipzig
+    /// (about 150 km, outside), a town the table does not know, no town, and the pick roaster in Berlin.
+    static func nearMeRoasters(country: String?) -> API.RoasterPage {
+        guard country == pickCountryID else {
+            return API.RoasterPage(items: [])
+        }
+        return API.RoasterPage(items: [
+            API.RoasterSummary(roasterId: nearMePotsdamRoasterID, name: nearMePotsdamRoasterName, city: "Potsdam", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-potsdam-roastery"),
+            API.RoasterSummary(roasterId: nearMeLeipzigRoasterID, name: "Cupmark Leipzig Roastery", city: "Leipzig", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-leipzig-roastery"),
+            API.RoasterSummary(roasterId: nearMeUnplacedRoasterID, name: nearMeUnplacedRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-unplaced-roastery"),
+            API.RoasterSummary(roasterId: nearMeCitylessRoasterID, name: nearMeCitylessRoasterName, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-cityless-roastery"),
+            API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: "Berlin", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
+        ])
+    }
+
     /// The prefilled picks of the coffee: the first origin, the last process and the first roast level.
     static func pickPrefill() -> API.BeanAttributes {
         API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)

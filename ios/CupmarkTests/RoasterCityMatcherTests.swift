@@ -25,6 +25,7 @@ final class RoasterCityMatcherTests: XCTestCase {
     Munich\t\t47.00\t8.00\t300
     =FR
     Paris\t\t48.85\t2.35\t2138551
+    Saint-Denis\t\t48.94\t2.36\t110000
     broken row
     """
 
@@ -40,7 +41,7 @@ final class RoasterCityMatcherTests: XCTestCase {
 
     func testParsesCountrySectionsAndColumns() throws {
         let table = try table()
-        XCTAssertEqual(table.placesByCountry.keys.sorted(), ["AT", "CH", "DE", "FR"])
+        XCTAssertEqual(table.countries, ["AT", "CH", "DE", "FR"])
         XCTAssertEqual(table.places(inCountry: "DE").count, 8)
         let munich = try XCTUnwrap(table.places(inCountry: "DE").first)
         XCTAssertEqual(munich.name, "Munich")
@@ -59,7 +60,7 @@ final class RoasterCityMatcherTests: XCTestCase {
 
     func testTheBundledTableParsesAndHoldsMunichAndVienna() throws {
         let table = try CityTable.load(from: Bundle(for: AppBundleToken.self))
-        XCTAssertGreaterThan(table.placesByCountry.count, 200)
+        XCTAssertGreaterThan(table.countries.count, 200)
         let german = RoasterCityMatcher(places: table.places(inCountry: "DE"))
         XCTAssertEqual(german.match("München")?.coordinate.latitude ?? 0, 48.14, accuracy: 0.2)
         XCTAssertEqual(german.match("Nürnberg")?.name, "Nuremberg")
@@ -147,6 +148,14 @@ final class RoasterCityMatcherTests: XCTestCase {
         XCTAssertEqual(RoasterCityMatcher(places: places).match("same")?.population, 900)
     }
 
+    func testSaintIsTheSameWordAsStAndSankt() throws {
+        let french = try matcher("FR")
+        XCTAssertEqual(french.match("Saint-Denis")?.name, "Saint-Denis")
+        XCTAssertEqual(french.match("St. Denis")?.name, "Saint-Denis")
+        XCTAssertEqual(french.match("Sankt Denis")?.name, "Saint-Denis")
+        XCTAssertEqual(try matcher("CH").match("Saint Gallen")?.name, "St. Gallen")
+    }
+
     func testStAndSanktAreTheSameWord() throws {
         let swiss = try matcher("CH")
         XCTAssertEqual(swiss.match("St. Gallen")?.name, "St. Gallen")
@@ -205,6 +214,49 @@ final class RoasterCityMatcherTests: XCTestCase {
         let codes = table.countryCodes(near: munich, radiusMeters: Double(NearbyRules.roasterListRadiusMeters))
         XCTAssertEqual(codes, ["AT", "DE"])
         XCTAssertEqual(table.nearestCountryCode(to: munich), "DE")
+    }
+
+    // MARK: - The lazy table
+
+    func testTheHeaderLineIsSkippedWhereverItStandsAndARowIsNotTakenForIt() throws {
+        let text = "=DE\nname\tascii_name\tlat\tlon\nname\t\t10.00\t20.00\t5\nBerlin\t\t52.52\t13.41\t3426354\n"
+        let table = try CityTable.parse(text)
+        XCTAssertEqual(table.places(inCountry: "DE").map(\.name), ["Berlin"], "a line starting with name and a tab is the header, even for a place of that name")
+        XCTAssertEqual(table.countryCodes(near: NearbyCoordinate(latitude: 52.52, longitude: 13.41), radiusMeters: 1000), ["DE"])
+        XCTAssertEqual(table.countryCodes(near: NearbyCoordinate(latitude: 10, longitude: 20), radiusMeters: 1000), [])
+    }
+
+    func testTheScannedCoordinatesAgreeWithThePlacesOfEveryCountry() throws {
+        let table = try table()
+        for code in table.countries {
+            for place in table.places(inCountry: code) {
+                XCTAssertTrue(table.countryCodes(near: place.coordinate, radiusMeters: 2000).contains(code), "\(place.name) in \(code)")
+            }
+        }
+        XCTAssertEqual(table.nearestCountryCode(to: NearbyCoordinate(latitude: 48.9, longitude: 2.4)), "FR")
+        XCTAssertNil(CityTable.empty.nearestCountryCode(to: NearbyCoordinate(latitude: 0, longitude: 0)))
+        XCTAssertEqual(table.places(inCountry: "ZZ"), [])
+    }
+
+    func testOpeningTheScreenTakesUnderOneSecondWithTheGermanMatcherBuilt() throws {
+        // What opening "Roasters near me" does for Munich: read the bundled table, find the countries, make the places of
+        // Germany and Austria, build the matcher of each and match a thousand roasters.
+        let start = Date()
+        let table = try CityTable.load(from: Bundle(for: AppBundleToken.self))
+        let munich = NearbyCoordinate(latitude: 48.137, longitude: 11.575)
+        let codes = table.countryCodes(near: munich, radiusMeters: Double(NearbyRules.roasterListRadiusMeters))
+        _ = table.nearestCountryCode(to: munich)
+        var matchers: [String: RoasterCityMatcher] = [:]
+        for code in codes {
+            matchers[code] = RoasterCityMatcher(places: table.places(inCountry: code))
+        }
+        let german = try XCTUnwrap(matchers["DE"])
+        for index in 0..<1000 {
+            _ = german.match(index % 2 == 0 ? "München" : "Atlantis")
+        }
+        let elapsed = Date().timeIntervalSince(start)
+        XCTAssertEqual(codes, ["AT", "DE"])
+        XCTAssertLessThan(elapsed, 1.0)
     }
 
     // MARK: - Performance

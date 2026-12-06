@@ -1,0 +1,351 @@
+import Foundation
+import Observation
+
+/// Pushes "Roasters near me" (M7-T88, ADR 0070 point 3).
+struct NearMeRoute: Hashable {}
+
+/// One roaster of the near-me screen. `distanceMeters` is the distance from the person to the roaster's town centre; it is
+/// nil for a roaster whose town was not recognised. The position itself is never part of a row.
+struct NearMeRow: Identifiable, Hashable, Sendable {
+    let roaster: API.RoasterSummary
+    let country: RoasterCountryRow
+    /// The town as shown: the roaster's own text from CoffeeDB when it has one, else the matched place's name.
+    let city: String?
+    let distanceMeters: Double?
+
+    var id: String { roaster.roasterId }
+}
+
+/// What one country read gave: the country and every roaster read (to the end of the list, or to the cap).
+struct NearMeCountryRead: Sendable {
+    let country: RoasterCountryRow
+    let roasters: [API.RoasterSummary]
+}
+
+/// What the loaded screen shows (ADR 0070 point 3.7).
+struct NearMeContent: Equatable, Sendable {
+    /// Matched roasters within 100 km, nearest first.
+    let within: [NearMeRow]
+    /// The own country's roasters whose town did not match or that have none, A to Z.
+    let unrecognised: [NearMeRow]
+    /// A country's list was cut at the server's 1,000-result cap.
+    let isIncomplete: Bool
+}
+
+/// The pure rules of "Roasters near me": which countries to read, how to arrange them and how to write the distance.
+enum NearMeRules {
+    /// CoffeeDB lists stop at 1,000 results; a list that reached it may be incomplete (ADR 0070 point 3.4).
+    static let listCap = 1000
+    /// A page holds at most 200 (the `/roasters` limit, `APIClient.roasterLimitRange`).
+    static let pageSize = 200
+    /// Under this a roaster is "in or near" its town.
+    static let nearMeters = 5000.0
+
+    /// The listed countries within `radiusMeters` of `position`, in the order the server listed them. The table gives the
+    /// codes; `GET /roaster_countries` decides which of them can be read.
+    static func countriesToRead(listed: [RoasterCountryRow], table: CityTable, position: NearbyCoordinate, radiusMeters: Double) -> [RoasterCountryRow] {
+        let codes = Set(table.countryCodes(near: position, radiusMeters: radiusMeters))
+        return listed.filter { row in codes.contains(row.countryCode.uppercased()) }
+    }
+
+    /// Arranges what was read. Matching runs only inside a roaster's own country. `ownCountryCode` is the country of the
+    /// place nearest to the position: only its roasters can be "not recognised".
+    static func arrange(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?, radiusMeters: Double) -> NearMeContent {
+        var within: [NearMeRow] = []
+        var unrecognised: [NearMeRow] = []
+        var incomplete = false
+        for read in reads {
+            let code = read.country.countryCode.uppercased()
+            if read.roasters.count >= listCap {
+                incomplete = true
+            }
+            let matcher = RoasterCityMatcher(places: table.places(inCountry: code))
+            let isOwn = code == ownCountryCode?.uppercased()
+            for roaster in read.roasters {
+                let own = shownCity(roaster.city)
+                var place: CityPlace?
+                if own != nil {
+                    place = matcher.match(roaster.city ?? "")
+                }
+                guard let place else {
+                    if isOwn {
+                        unrecognised.append(NearMeRow(roaster: roaster, country: read.country, city: own, distanceMeters: nil))
+                    }
+                    continue
+                }
+                let meters = NearbyRules.distance(from: position, to: place.coordinate)
+                if meters <= radiusMeters {
+                    within.append(NearMeRow(roaster: roaster, country: read.country, city: own ?? place.name, distanceMeters: meters))
+                }
+            }
+        }
+        within.sort { left, right in
+            let leftMeters = left.distanceMeters ?? 0
+            let rightMeters = right.distanceMeters ?? 0
+            if leftMeters != rightMeters {
+                return leftMeters < rightMeters
+            }
+            return alphabetical(left, right)
+        }
+        unrecognised.sort { left, right in alphabetical(left, right) }
+        return NearMeContent(within: within, unrecognised: unrecognised, isIncomplete: incomplete)
+    }
+
+    private static func alphabetical(_ left: NearMeRow, _ right: NearMeRow) -> Bool {
+        let leftName = NearbyRules.normalizedName(left.roaster.name)
+        let rightName = NearbyRules.normalizedName(right.roaster.name)
+        if leftName != rightName {
+            return leftName < rightName
+        }
+        return left.id < right.id
+    }
+
+    /// The roaster's town text without surrounding white space; nil when it has none.
+    static func shownCity(_ city: String?) -> String? {
+        guard let trimmed = city?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+
+    // MARK: - Text
+
+    /// "12 km" or, in a locale with miles (the US and the UK system), "7 mi": whole units, as the row says "about".
+    static func wholeDistanceText(meters: Double, locale: Locale) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        let nonBreaking = "\u{00A0}"
+        if locale.measurementSystem == .metric {
+            let value = (max(meters, 0) / 1000).rounded()
+            return (formatter.string(from: NSNumber(value: value)) ?? String(Int(value))) + nonBreaking + "km"
+        }
+        let value = (max(meters, 0) / 1609.344).rounded()
+        return (formatter.string(from: NSNumber(value: value)) ?? String(Int(value))) + nonBreaking + "mi"
+    }
+
+    /// The same for VoiceOver, with the unit spelled out ("12 kilometres").
+    static func spokenDistanceText(meters: Double, locale: Locale) -> String {
+        let formatter = MeasurementFormatter()
+        formatter.locale = locale
+        formatter.unitStyle = .long
+        formatter.unitOptions = .providedUnit
+        formatter.numberFormatter.maximumFractionDigits = 0
+        if locale.measurementSystem == .metric {
+            return formatter.string(from: Measurement(value: (max(meters, 0) / 1000).rounded(), unit: UnitLength.kilometers))
+        }
+        return formatter.string(from: Measurement(value: (max(meters, 0) / 1609.344).rounded(), unit: UnitLength.miles))
+    }
+
+    /// "<city>, about 12 km", or "In or near <city>" under 5 km.
+    static func line(city: String, meters: Double, locale: Locale, bundle: Bundle = .main) -> String {
+        if meters < nearMeters {
+            return L10n.nearMeRowClose(city, bundle: bundle)
+        }
+        return L10n.nearMeRowDistance(city, wholeDistanceText(meters: meters, locale: locale), bundle: bundle)
+    }
+
+    /// What VoiceOver reads: "<name>, <city>, about 12 kilometres", or "<name>, in or near <city>" under 5 km.
+    static func spokenLabel(name: String, city: String, meters: Double, locale: Locale, bundle: Bundle = .main) -> String {
+        if meters < nearMeters {
+            return L10n.nearMeRowSpokenClose(name, city, bundle: bundle)
+        }
+        return L10n.nearMeRowSpoken(name, city, spokenDistanceText(meters: meters, locale: locale), bundle: bundle)
+    }
+}
+
+/// The model of the screen: one position when it opens, then the lists of the countries around it, then the display model.
+/// Everything is held in memory for the screen; nothing is written to disk, nothing is read in the background or ahead, and
+/// the position never leaves this object (the requests carry only a `country_id`, a `limit` and a `cursor`).
+@MainActor
+@Observable
+final class RoastersNearMeModel {
+    enum Problem: Equatable, Sendable {
+        /// No position could be taken.
+        case position
+        /// A list could not be read.
+        case lists(CataloguePickProblem)
+    }
+
+    enum Phase: Equatable, Sendable {
+        /// The position is not allowed: the prompt (not determined) or one sentence and the Settings button (denied).
+        case needsPermission(NearbyAuthorization)
+        case locating
+        case loading
+        case loaded(NearMeContent)
+        case failed(Problem)
+        /// The city table cannot be read, or the lookup is off: near me is not available.
+        case unavailable
+    }
+
+    /// `GET /roasters?country_id=&cursor=&limit=200`, one page.
+    typealias RoasterRead = @MainActor (ResourceID, String?) async throws -> API.RoasterPage
+    typealias CountryRead = @MainActor () async throws -> API.RoasterCountryList
+
+    private(set) var phase: Phase = .locating
+
+    private let makeLocation: @MainActor () -> NearbyLocationProviding
+    private var location: NearbyLocationProviding?
+    private let tables: CityTableStore
+    private let readCountries: CountryRead
+    private let readRoasters: RoasterRead
+    private let session: CatalogueSession
+    private let locale: Locale
+    private var task: Task<Void, Never>?
+
+    init(
+        makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
+        tables: CityTableStore = .shared,
+        session: CatalogueSession,
+        locale: Locale,
+        readCountries: @escaping CountryRead,
+        readRoasters: @escaping RoasterRead
+    ) {
+        self.makeLocation = makeLocation
+        self.tables = tables
+        self.session = session
+        self.locale = locale
+        self.readCountries = readCountries
+        self.readRoasters = readRoasters
+    }
+
+    /// The screen opened: takes the position (the system prompt first when it is not determined) and reads the lists.
+    func open() {
+        let provider = location ?? makeLocation()
+        if location == nil {
+            location = provider
+            provider.onAuthorizationChange = { [weak self] _ in
+                self?.start()
+            }
+        }
+        start()
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+
+    /// The button of the permission state: the prompt while not determined; the Settings link is the view's.
+    func requestAuthorization() {
+        location?.requestWhenInUseAuthorization()
+    }
+
+    /// "Try Again".
+    func retry() {
+        start()
+    }
+
+    private func start() {
+        guard let location else {
+            return
+        }
+        let authorization = location.authorization
+        if authorization != .allowed {
+            stop()
+            phase = .needsPermission(authorization)
+            if authorization == .notDetermined {
+                location.requestWhenInUseAuthorization()
+            }
+            return
+        }
+        // A run already going keeps going: an authorisation change that arrives twice does not read twice.
+        if task != nil, phase == .locating || phase == .loading {
+            return
+        }
+        task?.cancel()
+        phase = .locating
+        task = Task { [weak self] in
+            await self?.run(location)
+        }
+    }
+
+    private func run(_ location: NearbyLocationProviding) async {
+        let position: NearbyCoordinate
+        do {
+            position = try await location.currentCoordinate()
+        } catch {
+            if !Task.isCancelled {
+                phase = .failed(.position)
+            }
+            return
+        }
+        if Task.isCancelled { return }
+        phase = .loading
+        guard let table = await tables.table() else {
+            phase = .unavailable
+            return
+        }
+        let listed: API.RoasterCountryList
+        do {
+            listed = try await countryList()
+        } catch {
+            if !Task.isCancelled {
+                phase = .failed(.lists(CataloguePickProblem(error)))
+            }
+            return
+        }
+        guard CataloguePickEntry.offers(listed) else {
+            phase = .unavailable
+            return
+        }
+        let rows = listed.items.compactMap { item in RoasterCountryRows.row(item, locale: locale) }
+        let radius = Double(NearbyRules.roasterListRadiusMeters)
+        let near = NearMeRules.countriesToRead(listed: rows, table: table, position: position, radiusMeters: radius)
+        var reads: [NearMeCountryRead] = []
+        for country in near {
+            if Task.isCancelled { return }
+            do {
+                reads.append(NearMeCountryRead(country: country, roasters: try await roasters(of: country)))
+            } catch {
+                if !Task.isCancelled {
+                    phase = .failed(.lists(CataloguePickProblem(error)))
+                }
+                return
+            }
+        }
+        let own = table.nearestCountryCode(to: position)
+        let content = await Task.detached(priority: .userInitiated) {
+            NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: own, radiusMeters: radius)
+        }.value
+        if Task.isCancelled { return }
+        phase = .loaded(content)
+    }
+
+    /// The session's answer when it holds one (the title screen's check), else one `GET /roaster_countries`.
+    private func countryList() async throws -> API.RoasterCountryList {
+        if let held = session.roasterCountries, CataloguePickEntry.offers(held) {
+            return held
+        }
+        let list = try await readCountries()
+        if CataloguePickEntry.offers(list) {
+            session.hold(list)
+        }
+        return list
+    }
+
+    /// One country's roasters to the end of the list, page by page, but not past the cap. Held in memory by the caller only.
+    private func roasters(of country: RoasterCountryRow) async throws -> [API.RoasterSummary] {
+        guard let id = ResourceID(country.countryID) else {
+            return []
+        }
+        var items: [API.RoasterSummary] = []
+        var known = Set<String>()
+        var readCursors = Set<String>()
+        var cursor: String?
+        let maximumPages = NearMeRules.listCap / NearMeRules.pageSize + 2
+        for _ in 0..<maximumPages {
+            let page = try await readRoasters(id, cursor)
+            for item in page.items where known.insert(item.roasterId).inserted {
+                items.append(item)
+            }
+            guard let next = page.nextCursor, !readCursors.contains(next), next != cursor, items.count < NearMeRules.listCap else {
+                break
+            }
+            readCursors.insert(next)
+            cursor = next
+        }
+        return items
+    }
+}

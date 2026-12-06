@@ -14,9 +14,8 @@ struct BrowseRoastersRoute: Hashable {}
 @MainActor
 @Observable
 final class ExploreSectionModel {
-    /// Whether the "Roasters near me" screen exists in this build. M7-T88 builds it and sets this; until then the row
-    /// would lead nowhere, so it stays away.
-    static let hasNearMeScreen = false
+    /// Whether the "Roasters near me" screen exists in this build (M7-T88 built it).
+    static let hasNearMeScreen = true
 
     private let entry: CataloguePickEntry
 
@@ -83,8 +82,10 @@ struct ExploreSection: View {
         }
         if model.showsNearMe {
             Section {
-                row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
-                    .accessibilityIdentifier("home-explore-near")
+                NavigationLink(value: NearMeRoute()) {
+                    row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
+                }
+                .accessibilityIdentifier("home-explore-near")
             }
             .cardRow()
         }

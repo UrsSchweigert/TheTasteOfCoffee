@@ -94,7 +94,7 @@ struct RoasterCityMatcher: Sendable {
     }
 
     /// Trim, fold case and diacritics, "ß" to "ss", digits dropped, parentheses with their content dropped (or only the
-    /// brackets), every other sign and hyphen as a space, spaces collapsed, "St." the same word as "Sankt".
+    /// brackets), every other sign and hyphen as a space, spaces collapsed, "St." and "Saint" the same word as "Sankt".
     static func normalize(_ text: String, dropParentheses: Bool) -> String {
         var source = text
         if dropParentheses {
@@ -111,7 +111,7 @@ struct RoasterCityMatcher: Sendable {
         }
         let folded = NearbyRules.normalizedName(letters)
         let words = folded.split(separator: " ").map { word -> String in
-            word == "st" ? "sankt" : String(word)
+            word == "st" || word == "saint" ? "sankt" : String(word)
         }
         return words.joined(separator: " ")
     }
