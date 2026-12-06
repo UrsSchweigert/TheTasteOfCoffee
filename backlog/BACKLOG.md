@@ -4032,7 +4032,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Generated types updated; the contract lint and `scripts/check-no-free-text.sh` pass. Stands alone (contract).
 
 ### M7-T71 Decision: how the direct lookup works (addendum to ADR 0067)
-- status: todo
+- status: done (2026-12-06: addendum to ADR 0067 from CoffeeDB's public API description. All four reads have a source call and the roaster list sorts by name at the source; coffees of a roaster have no stated sort, so the server sorts them. No source call lists the countries that have roasters: the default is the countries call plus one probe per country, once a day, cached; the question of a facet goes to CoffeeDB with #242. No code, no contract change)
 - owner: planner (the lead, ADR 0014)
 - needs: human, only if CoffeeDB's public API description cannot be read from the Mac without a key; then the owner supplies the file (it is not committed).
 - depends: M7-T20
