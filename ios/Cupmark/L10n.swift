@@ -245,6 +245,9 @@ enum L10n {
     static var syncIssuesBeanChangeRevertedMessage: LocalizedStringKey { "sync_issues.bean_change_reverted.message" }
     static var syncIssuesDeleteRestoredTitle: LocalizedStringKey { "sync_issues.delete_restored.title" }
     static var syncIssuesDeleteRestoredMessage: LocalizedStringKey { "sync_issues.delete_restored.message" }
+    // A bean from a catalogue coffee the server could not look up (M7-T26).
+    static var syncIssuesCatalogueCoffeeNotFoundTitle: LocalizedStringKey { "sync_issues.catalogue_coffee_not_found.title" }
+    static var syncIssuesCatalogueCoffeeNotFoundMessage: LocalizedStringKey { "sync_issues.catalogue_coffee_not_found.message" }
     // Brew form (M2-T19).
     static var brewStart: LocalizedStringKey { "brew.start" }
     static var brewTitle: LocalizedStringKey { "brew.title" }

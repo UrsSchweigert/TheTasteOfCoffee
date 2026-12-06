@@ -859,6 +859,10 @@ extension StoredBean: SavedValuesRestorable {
             .attribute("operatorOriginID", \.operatorOriginID),
             .attribute("operatorSpeciesID", \.operatorSpeciesID),
             .attribute("operatorVarietyID", \.operatorVarietyID),
+            // The catalogue coffee (version 10, M7-T26).
+            .attribute("catalogueCoffeeID", \.catalogueCoffeeID),
+            .attribute("catalogueCoffeeName", \.catalogueCoffeeName),
+            .attribute("catalogueCoffeeURL", \.catalogueCoffeeURL),
             // The inverse of `StoredShelfEntry.bean`: an entry inserted by the failed write
             // leaves it, one it moved away or deleted comes back.
             .toMany("shelfEntries", \.shelfEntries, id: \StoredShelfEntry.localID) { store, saved in store.liveShelfEntry(saved) },

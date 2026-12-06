@@ -48,6 +48,11 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// A server before ADR 0064 (M2-T150): `PUT /shelf/{id}` answers 409 when the coffee would change while brews
     /// reference the entry. The app keeps its revert for such a server (ADR 0064 point 18).
     private var locksBeanWithBrews = false
+    /// The catalogue coffees the pick flow knows (M7-T26), by id, each with its roaster, and the
+    /// lookup's switch (ADR 0067 point 4). Off: the coffee routes and a create with a coffee answer
+    /// 404, and a bean read answers the kept coffee without the roaster.
+    private var catalogueCoffees: [String: (coffee: API.BeanCatalogueCoffee, roaster: API.Roaster?)] = [:]
+    private var catalogueOff = false
 
     func setOverride(_ override: Override?) {
         lock.withLock { self.override = override }
@@ -97,6 +102,16 @@ final class FakeSyncBackend: @unchecked Sendable {
         lock.withLock { openFoodFacts[barcode] = product }
     }
 
+    /// A catalogue coffee of the pick flow with its roaster (M7-T26).
+    func seed(catalogueCoffee coffee: API.BeanCatalogueCoffee, roaster: API.Roaster?) {
+        lock.withLock { catalogueCoffees[coffee.catalogueCoffeeId] = (coffee, roaster) }
+    }
+
+    /// Turns the CoffeeDB lookup off (true) or on (false), as the server-side switch does.
+    func setCatalogueSwitchedOff(_ off: Bool) {
+        lock.withLock { catalogueOff = off }
+    }
+
     /// Removes an item as another device would (M2-T17).
     func remove(shelfEntry id: String) {
         lock.withLock { shelf[id] = nil }
@@ -128,6 +143,9 @@ final class FakeSyncBackend: @unchecked Sendable {
             switch (request.method, parts.first ?? "", parts.count) {
             case ("POST", "beans", 1):
                 let create = try decode(API.BeanCreate.self, request)
+                if let coffeeID = create.catalogueCoffeeId {
+                    return try createCatalogueBean(create, coffeeID)
+                }
                 // As the backend: a barcode has one bean, and a confirmation needs a cached hit.
                 if let barcode = create.barcode, beans.values.contains(where: { bean in bean.barcode == barcode }) {
                     return StubResponse(status: 409)
@@ -152,7 +170,28 @@ final class FakeSyncBackend: @unchecked Sendable {
                 beans[bean.beanId] = bean
                 return try reply(201, bean)
             case ("GET", "beans", 2):
-                return try beans[parts[1]].map { bean in try reply(200, bean) } ?? StubResponse(status: 404)
+                guard var bean = beans[parts[1]] else {
+                    return StubResponse(status: 404)
+                }
+                if catalogueOff {
+                    bean.roaster = nil
+                }
+                return try reply(200, bean)
+            case ("GET", "catalogue_coffees", 2):
+                guard !catalogueOff, let known = catalogueCoffees[parts[1]] else {
+                    return StubResponse(status: 404)
+                }
+                let beanID = beans.values.first { bean in bean.catalogueCoffee?.catalogueCoffeeId == parts[1] }?.beanId
+                let detail = API.CatalogueCoffeeDetail(
+                    catalogueCoffeeId: known.coffee.catalogueCoffeeId,
+                    name: known.coffee.name,
+                    available: true,
+                    vocabularyVersion: Vocabulary.version,
+                    prefillAttributes: API.BeanAttributes(),
+                    coffeedbUrl: known.coffee.coffeedbUrl,
+                    beanId: beanID
+                )
+                return try reply(200, detail)
             case ("GET", "barcodes", 2):
                 return try beans.values.first { bean in bean.barcode == parts[1] }.map { bean in try reply(200, bean) } ?? StubResponse(status: 404)
             case ("GET", "barcodes", 3) where parts[2] == "open_food_facts":
@@ -279,6 +318,30 @@ final class FakeSyncBackend: @unchecked Sendable {
         let start = min(offset, all.count)
         let end = min(start + max(1, limit), all.count)
         return (Array(all[start..<end]), end < all.count ? "o\(end)" : nil)
+    }
+
+    /// `POST /beans` with `catalogue_coffee_id`, as the backend (M7-T23): 404 while the lookup is
+    /// off or for an unknown coffee, 409 when the coffee has a bean, else a new bean with the
+    /// coffee and its roaster. Called with the lock held.
+    private func createCatalogueBean(_ create: API.BeanCreate, _ coffeeID: String) throws -> StubResponse {
+        guard !catalogueOff, let known = catalogueCoffees[coffeeID] else {
+            return StubResponse(status: 404)
+        }
+        if beans.values.contains(where: { bean in bean.catalogueCoffee?.catalogueCoffeeId == coffeeID }) {
+            return StubResponse(status: 409)
+        }
+        let bean = API.Bean(
+            beanId: nextServerID(),
+            vocabularyVersion: create.vocabularyVersion,
+            verified: false,
+            openFoodFactsMatch: false,
+            pickedAttributes: create.attributes,
+            operatorAttributes: API.BeanAttributes(),
+            roaster: known.roaster,
+            catalogueCoffee: known.coffee
+        )
+        beans[bean.beanId] = bean
+        return try reply(201, bean)
     }
 
     /// Called with the lock held.

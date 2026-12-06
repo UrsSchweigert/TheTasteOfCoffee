@@ -193,6 +193,7 @@ extension ShelfRowView {
 enum SyncIssueTexts {
     static func title(for kind: SyncIssueItem.Kind) -> LocalizedStringKey {
         switch kind {
+        case .parked(_, .some(.catalogueCoffeeNotFound)): L10n.syncIssuesCatalogueCoffeeNotFoundTitle
         case .parked(.some(.create), _), .parked(.some(.lookUp), _), .parked(.some(.awaitConfirmation), _), .parked(.some(.awaitDescription), _): L10n.syncIssuesRejectedCreateTitle
         case .parked(.some(.update), _), .parked(.some(.changeBean), _): L10n.syncIssuesRejectedUpdateTitle
         case .parked(.some(.delete), _): L10n.syncIssuesRejectedDeleteTitle
@@ -204,6 +205,7 @@ enum SyncIssueTexts {
 
     static func message(for kind: SyncIssueItem.Kind) -> LocalizedStringKey {
         switch kind {
+        case .parked(_, .some(.catalogueCoffeeNotFound)): L10n.syncIssuesCatalogueCoffeeNotFoundMessage
         case .parked(.some(.create), _), .parked(.some(.lookUp), _), .parked(.some(.awaitConfirmation), _), .parked(.some(.awaitDescription), _): L10n.syncIssuesRejectedCreateMessage
         case .parked(.some(.update), _), .parked(.some(.changeBean), _): L10n.syncIssuesRejectedUpdateMessage
         case .parked(.some(.delete), _): L10n.syncIssuesRejectedDeleteMessage

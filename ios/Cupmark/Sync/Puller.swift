@@ -36,8 +36,10 @@ struct PullReport: Equatable, Sendable {
 /// here.
 ///
 /// - It fetches, to the last page, `GET /shelf`, `/brews` and `/recipes`, then `GET /profile`,
-///   then `GET /beans/{bean_id}` for every shelf bean that is not cached and for every cached
-///   one that is not verified yet.
+///   then `GET /beans/{bean_id}` for every shelf bean that is not cached, for every cached
+///   one that is not verified yet, and once per session for every cached bean from a catalogue
+///   coffee (M7-T26), whose roaster is held for the session only (`CatalogueSession`) and whose
+///   kept name is refreshed (ADR 0067 point 3).
 /// - Nothing is written until every request has answered; then the merge runs in one go on
 ///   the main actor and saves once. A failed request writes nothing.
 /// - The merge, per item:
@@ -166,6 +168,8 @@ final class Puller {
             do {
                 let bean = try await call { try await self.client.getBean(resource) }
                 beans[bean.beanId] = bean
+                // Held for the session only, never stored (M7-T26).
+                store.catalogueSession.take(bean)
             } catch Stop.failed(.notFound) {
                 // Gone or not visible to this account: a cached copy stays as it is, an entry
                 // without one is not stored.
@@ -190,7 +194,8 @@ final class Puller {
     }
 
     /// The beans of the server's and the device's shelf entries that are not cached, or are
-    /// cached and not verified yet, in a fixed order.
+    /// cached and not verified yet, or are from a catalogue coffee and were not answered in this
+    /// session (M7-T26), in a fixed order.
     private func beansToFetch(shelf: [API.ShelfEntry]) throws -> [String] {
         let localBeans: [StoredBean]
         let localEntries: [StoredShelfEntry]
@@ -201,9 +206,13 @@ final class Puller {
             throw Stop.store
         }
         var verified: [String: Bool] = [:]
+        var catalogueBeans = Set<String>()
         for bean in localBeans {
             if let id = bean.serverID {
                 verified[id] = (verified[id] ?? false) || bean.verified
+                if bean.isFromCatalogueCoffee, !store.catalogueSession.hasAnswer(forBean: id) {
+                    catalogueBeans.insert(id)
+                }
             }
         }
         var shelfBeans = Set(shelf.map { entry in entry.values.beanId })
@@ -213,7 +222,7 @@ final class Puller {
             }
         }
         return shelfBeans
-            .filter { id in verified[id] != true }
+            .filter { id in verified[id] != true || catalogueBeans.contains(id) }
             .sorted()
     }
 
@@ -263,7 +272,8 @@ final class Puller {
         }
         for (beanID, server) in fetched.beans.sorted(by: { lhs, rhs in lhs.key < rhs.key }) {
             if let local = beans[beanID] {
-                if !isPending(local), (try? local.apiBean()) != server {
+                // The roaster is not part of what is stored, so it is not a change (M7-T26).
+                if !isPending(local), (try? local.apiBean()) != server.storedPart {
                     local.apply(server)
                 }
             } else {

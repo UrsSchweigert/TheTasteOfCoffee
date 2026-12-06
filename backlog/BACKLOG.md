@@ -4178,11 +4178,11 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Not deployed.
 
 ### M7-T26 iOS: types, store and sync for a bean from a catalogue coffee
-- status: todo
+- status: in-progress
 - owner: ios-engineer (the stronger model, as store and sync tasks are)
 - depends: M7-T72
 - implements: ADR 0067 points 3 and 4; ADR 0053 point 7; ADR 0025
-- note: re-planned 2026-12-05.
+- note: re-planned 2026-12-05. 2026-12-06: built on `task/m7-t26-catalogue-bean-store` (store schema 10, `CatalogueSession`, the engine's 409/404/503/429 rules, ADR 0025 Addendum M7-T26); unit tests of Store, Sync and API types run on the Mac; waits for review and the lead's full `--ui-full` run.
 - acceptance:
   - Generated types include `Bean.catalogue_coffee`.
   - The cached bean in the store keeps `catalogue_coffee` (id, name, `coffeedb_url`), in a new schema version with a migration test. `Bean.roaster` and the pick lists are held for the session only, never written to disk (test).

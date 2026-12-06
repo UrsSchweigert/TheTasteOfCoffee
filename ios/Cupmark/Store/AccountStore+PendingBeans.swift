@@ -135,26 +135,64 @@ extension AccountStore {
 
     /// A bean described with pick lists while it could not be sent (`BeanEntryModel`), saved
     /// with its `create` and the label photos in `labelPhotoFiles` (file names in the account's
-    /// queue folder), all in one save. A bean already on the device with the same barcode is
-    /// used instead:
+    /// queue folder), all in one save. A bean already on the device with the same barcode, or
+    /// from the same catalogue coffee, is used instead:
     /// - without a server id, it takes the picks (an unsent create sends them; a pending scan
     ///   becomes a create, without its Open Food Facts question);
     /// - with one, the server's bean cannot take them: `picksKept` is false, so the screen can
     ///   say so. The photos are queued for it all the same.
     ///
+    /// A body with `catalogue_coffee_id` (the pick flow, M7-T26) is a bean from that catalogue
+    /// coffee: the outbox sends its create with the id, and a 409 adopts the coffee's existing
+    /// bean as a barcode's (`SyncEngine`). `catalogueCoffee` is the coffee's name and credit link
+    /// as the pick flow read them, kept with the bean (ADR 0067 point 3). The pick flow needs the
+    /// network, so such a bean only gets here when its `POST /beans` could not be answered; there
+    /// is no offline path into it.
+    ///
     /// On failure nothing is changed: an existing bean and its operation get their saved
     /// values back (`write`).
     @discardableResult
-    func addOfflineBean(_ create: API.BeanCreate, labelPhotoFiles: [String] = []) throws -> OfflineBeanResult {
+    func addOfflineBean(
+        _ create: API.BeanCreate,
+        catalogueCoffee: API.BeanCatalogueCoffee? = nil,
+        labelPhotoFiles: [String] = []
+    ) throws -> OfflineBeanResult {
         try write {
-            try storeOfflineBean(create, labelPhotoFiles: labelPhotoFiles)
+            try storeOfflineBean(create, catalogueCoffee: catalogueCoffee, labelPhotoFiles: labelPhotoFiles)
         }
     }
 
-    private func storeOfflineBean(_ create: API.BeanCreate, labelPhotoFiles: [String]) throws -> OfflineBeanResult {
+    /// The bean on the device made from this catalogue coffee (M7-T26), if any: one that has the
+    /// server's answer, or one whose create is still queued.
+    func bean(catalogueCoffeeID: String) throws -> StoredBean? {
+        let id: String? = catalogueCoffeeID
+        var descriptor = FetchDescriptor<StoredBean>(
+            predicate: #Predicate<StoredBean> { bean in bean.catalogueCoffeeID == id }
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    /// The bean on the device that stands for the bean `create` would make: the same barcode, or
+    /// the same catalogue coffee.
+    private func existingBean(for create: API.BeanCreate) throws -> StoredBean? {
+        if let coffeeID = create.catalogueCoffeeId {
+            return try bean(catalogueCoffeeID: coffeeID)
+        }
+        if let barcode = create.barcode {
+            return try bean(barcode: barcode)
+        }
+        return nil
+    }
+
+    private func storeOfflineBean(
+        _ create: API.BeanCreate,
+        catalogueCoffee: API.BeanCatalogueCoffee?,
+        labelPhotoFiles: [String]
+    ) throws -> OfflineBeanResult {
         let bean: StoredBean
         var picksKept = true
-        if let barcode = create.barcode, let existing = try self.bean(barcode: barcode) {
+        if let existing = try existingBean(for: create) {
             bean = existing
             if existing.serverID == nil {
                 existing.pickedAttributeIDs = BeanAttributeIDs(create.attributes)
@@ -170,7 +208,7 @@ extension AccountStore {
                 picksKept = create.attributes == API.BeanAttributes()
             }
         } else {
-            bean = StoredBean(create)
+            bean = StoredBean(create, catalogueCoffee: catalogueCoffee)
             bean.syncState = .pendingCreate
             context.insert(bean)
             try enqueue(.create, .bean, localID: bean.localID)

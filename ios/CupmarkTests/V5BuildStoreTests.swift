@@ -163,6 +163,42 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertFalse(store.context.hasChanges)
     }
 
+    /// The fixture was written with store schema 9 by a real build; this build opens it with schema 10 (M7-T26)
+    /// through the lightweight stage. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
+    /// nothing, and a catalogue coffee given to the bean then is stored.
+    func testTheStoreOfAV5BuildOpensWithSchema10AndItsBeanHasNoCatalogueCoffee() throws {
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV10.self)
+        let coffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: id(801),
+            name: "Made-up Washed Lot",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-000000000801"
+        )
+        let folder: URL
+        do {
+            let (store, opened) = try openFixture()
+            folder = opened
+
+            let beans = try store.beans()
+            XCTAssertEqual(beans.map(\.serverID), [id(901)])
+            let bean = try XCTUnwrap(beans.first)
+            XCTAssertNil(bean.catalogueCoffee)
+            XCTAssertNil(bean.catalogueCoffeeID)
+            XCTAssertNil(bean.catalogueCoffeeName)
+            XCTAssertNil(bean.catalogueCoffeeURL)
+            XCTAssertTrue(try store.catalogueBeansAwaitingCreate().isEmpty)
+            XCTAssertEqual(try queue(store), ["update brew", "create brew"])
+            XCTAssertFalse(store.context.hasChanges, "opening rewrites nothing")
+
+            try store.write {
+                bean.catalogueCoffee = coffee
+                try store.save()
+            }
+        }
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try reopened.bean(serverID: id(901))?.catalogueCoffee, coffee)
+        XCTAssertEqual(try queue(reopened), ["update brew", "create brew"])
+    }
+
     func testThePendingWritesOfAV5BuildAreSentWithVersion5AndTheirOwnValues() async throws {
         let (store, _) = try openFixture()
         let server = try FakeSyncServer()

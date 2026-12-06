@@ -142,6 +142,8 @@ extension AccountStore {
     /// values; a copy with local changes keeps them. Does not save: the caller saves it with
     /// the shelf entry that names it, so both are on disk together or not at all.
     func catalogueBean(_ bean: API.Bean) throws -> StoredBean {
+        // Its roaster is held for the session only (M7-T26).
+        catalogueSession.take(bean)
         if let local = try self.bean(serverID: bean.beanId) {
             if local.syncState == .synced, try outboxOperations(for: local.localID).isEmpty {
                 local.apply(bean)
