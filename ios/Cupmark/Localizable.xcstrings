@@ -15974,13 +15974,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie gesendet."
+            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent."
+            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark."
           }
         }
       }

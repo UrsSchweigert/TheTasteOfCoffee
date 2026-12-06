@@ -41,6 +41,11 @@ struct CityTable: Sendable {
 
     var isEmpty: Bool { coordinates.isEmpty }
 
+    /// How many places with a readable position the scan found in a country (for tests: it must equal `places(inCountry:)`).
+    func scannedPlaceCount(inCountry code: String) -> Int {
+        (coordinates[code.uppercased()]?.count ?? 0) / 2
+    }
+
     /// The codes of the countries the table has places for, sorted.
     var countries: [String] { coordinates.keys.sorted() }
 
@@ -141,6 +146,9 @@ struct CityTable: Sendable {
     /// the places of country XX, every other line is a row. A row that cannot be read is left out; a file without any place
     /// throws.
     static func parse(data: Data) throws -> CityTable {
+        // The ranges are byte offsets: a slice with another start index is copied to one that starts at 0 (a whole file,
+        // possibly memory-mapped, is not copied).
+        let data = data.startIndex == 0 ? data : Data(data)
         let scan = data.withUnsafeBytes { bytes in
             CityTable.scan(bytes)
         }

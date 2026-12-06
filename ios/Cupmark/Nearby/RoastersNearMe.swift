@@ -20,6 +20,8 @@ struct NearMeRow: Identifiable, Hashable, Sendable {
 struct NearMeCountryRead: Sendable {
     let country: RoasterCountryRow
     let roasters: [API.RoasterSummary]
+    /// The read stopped with a further page still pending (the page limit), so the list may be incomplete.
+    var isCut = false
 }
 
 /// What the loaded screen shows (ADR 0070 point 3.7).
@@ -56,7 +58,7 @@ enum NearMeRules {
         var incomplete = false
         for read in reads {
             let code = read.country.countryCode.uppercased()
-            if read.roasters.count >= listCap {
+            if read.isCut || read.roasters.count >= listCap {
                 incomplete = true
             }
             let matcher = RoasterCityMatcher(places: table.places(inCountry: code))
@@ -212,6 +214,13 @@ final class RoastersNearMeModel {
 
     /// The screen opened: takes the position (the system prompt first when it is not determined) and reads the lists.
     func open() {
+        // A result that was read stays when the screen comes back (a roaster page closed): no new position, no new reads.
+        switch phase {
+        case .loaded, .failed(.lists), .unavailable:
+            return
+        default:
+            break
+        }
         let provider = location ?? makeLocation()
         if location == nil {
             location = provider
@@ -222,7 +231,11 @@ final class RoastersNearMeModel {
         start()
     }
 
+    /// The screen went away: a run still going is cancelled; a finished result is kept for when it comes back.
     func stop() {
+        guard task != nil, phase == .locating || phase == .loading else {
+            return
+        }
         task?.cancel()
         task = nil
     }
@@ -292,12 +305,15 @@ final class RoastersNearMeModel {
         }
         let rows = listed.items.compactMap { item in RoasterCountryRows.row(item, locale: locale) }
         let radius = Double(NearbyRules.roasterListRadiusMeters)
-        let near = NearMeRules.countriesToRead(listed: rows, table: table, position: position, radiusMeters: radius)
+        let near = await Task.detached(priority: .userInitiated) {
+            NearMeRules.countriesToRead(listed: rows, table: table, position: position, radiusMeters: radius)
+        }.value
         var reads: [NearMeCountryRead] = []
         for country in near {
             if Task.isCancelled { return }
             do {
-                reads.append(NearMeCountryRead(country: country, roasters: try await roasters(of: country)))
+                let read = try await roasters(of: country)
+                reads.append(NearMeCountryRead(country: country, roasters: read.items, isCut: read.isCut))
             } catch {
                 if !Task.isCancelled {
                     phase = .failed(.lists(CataloguePickProblem(error)))
@@ -305,9 +321,10 @@ final class RoastersNearMeModel {
                 return
             }
         }
-        let own = table.nearestCountryCode(to: position)
+        let snapshot = reads
         let content = await Task.detached(priority: .userInitiated) {
-            NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: own, radiusMeters: radius)
+            let own = table.nearestCountryCode(to: position)
+            return NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: radius)
         }.value
         if Task.isCancelled { return }
         phase = .loaded(content)
@@ -326,16 +343,17 @@ final class RoastersNearMeModel {
     }
 
     /// One country's roasters to the end of the list, page by page, but not past the cap. Held in memory by the caller only.
-    private func roasters(of country: RoasterCountryRow) async throws -> [API.RoasterSummary] {
+    private func roasters(of country: RoasterCountryRow) async throws -> (items: [API.RoasterSummary], isCut: Bool) {
         guard let id = ResourceID(country.countryID) else {
-            return []
+            return ([], false)
         }
         var items: [API.RoasterSummary] = []
+        var isCut = false
         var known = Set<String>()
         var readCursors = Set<String>()
         var cursor: String?
         let maximumPages = NearMeRules.listCap / NearMeRules.pageSize + 2
-        for _ in 0..<maximumPages {
+        for pageNumber in 0..<maximumPages {
             let page = try await readRoasters(id, cursor)
             for item in page.items where known.insert(item.roasterId).inserted {
                 items.append(item)
@@ -345,7 +363,10 @@ final class RoastersNearMeModel {
             }
             readCursors.insert(next)
             cursor = next
+            if pageNumber == maximumPages - 1 {
+                isCut = true
+            }
         }
-        return items
+        return (items, isCut)
     }
 }

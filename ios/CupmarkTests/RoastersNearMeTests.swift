@@ -89,7 +89,7 @@ final class RoastersNearMeTests: XCTestCase {
             roaster(22, "Austrian Miss", city: "Nowhere"),
         ])
         let content = NearMeRules.arrange(reads: [germany, austria], table: try table(), position: munich, ownCountryCode: "DE", radiusMeters: 100_000)
-        XCTAssertEqual(content.within.map(\.roaster.name), ["Alpha Roastery", "Beta Roastery", "Zeta Roastery", "Inn Roastery"], "ties by name, then by distance")
+        XCTAssertEqual(content.within.map(\.roaster.name), ["Alpha Roastery", "Beta Roastery", "Zeta Roastery", "Inn Roastery"], "nearest first, ties by name")
         XCTAssertEqual(content.unrecognised.map(\.roaster.name), ["Blank Roastery", "Cityless Roastery", "Unplaced Roastery"], "A to Z, own country only; a neighbour's miss is noise")
         XCTAssertFalse(content.isIncomplete)
         XCTAssertNil(content.unrecognised.first?.distanceMeters, "no distance for the unrecognised")
@@ -315,6 +315,57 @@ final class RoastersNearMeTests: XCTestCase {
         XCTAssertEqual(recorder.roasterReads.filter { line in line.hasPrefix(id(1)) }.count, 2, "the cursor read twice is not asked for again")
         // Austria's list is endless: it stops at the cap of 1,000 roasters, that is five pages of 200.
         XCTAssertEqual(recorder.roasterReads.filter { line in line.hasPrefix(id(2)) }.count, 5)
+        guard case .loaded(let content) = model.phase else {
+            return XCTFail("not loaded: \(model.phase)")
+        }
+        XCTAssertTrue(content.isIncomplete)
+    }
+
+    func testComingBackFromARoasterPageKeepsTheListAndMakesNoNewPositionOrRequest() async throws {
+        let recorder = Recorder()
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let model = makeModel(location, table: try table(), recorder: recorder, session: try AccountStore.inMemory().catalogueSession) { _, _ in
+            self.page([self.roaster(11, "Alpha Roastery", city: "München")])
+        }
+        model.open()
+        await wait(model, until: isFinished)
+        guard case .loaded(let before) = model.phase else {
+            return XCTFail("not loaded: \(model.phase)")
+        }
+        let reads = recorder.roasterReads.count
+        // What the screen does when a roaster page opens over it and closes again.
+        model.stop()
+        model.open()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(model.phase, .loaded(before), "the list is still shown")
+        XCTAssertEqual(recorder.roasterReads.count, reads, "no new roaster request")
+        XCTAssertEqual(recorder.countryReads, 1)
+        XCTAssertEqual(location.positionCount, 1, "no new position")
+    }
+
+    func testLeavingWhileReadingCancelsAndComingBackStartsAgain() async throws {
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession) { _, _ in
+            try await Task.sleep(for: .seconds(5))
+            return self.page([])
+        }
+        model.open()
+        await wait(model, until: { phase in phase == .loading })
+        model.stop()
+        model.open()
+        await wait(model, until: { phase in phase == .loading })
+        XCTAssertEqual(model.phase, .loading, "a run that was cancelled starts again")
+        model.stop()
+    }
+
+    func testAListThatStopsAtThePageLimitWithACursorPendingIsIncomplete() async throws {
+        let model = makeModel(FakeNearbyLocation(authorization: .allowed, coordinate: munich), table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession) { _, cursor in
+            // Endless fresh cursors and a single new roaster per page: only the page limit stops it, far below the cap.
+            let number = cursor.flatMap { text in Int(text.dropFirst(1)) } ?? 0
+            return self.page([self.roaster(7000 + number, "R\(number)", city: nil)], next: "c\(number + 1)")
+        }
+        model.open()
+        await wait(model, until: isFinished)
         guard case .loaded(let content) = model.phase else {
             return XCTFail("not loaded: \(model.phase)")
         }

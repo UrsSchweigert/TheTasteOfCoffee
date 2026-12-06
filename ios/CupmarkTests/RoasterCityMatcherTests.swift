@@ -229,6 +229,7 @@ final class RoasterCityMatcherTests: XCTestCase {
     func testTheScannedCoordinatesAgreeWithThePlacesOfEveryCountry() throws {
         let table = try table()
         for code in table.countries {
+            XCTAssertEqual(table.scannedPlaceCount(inCountry: code), table.places(inCountry: code).count, "\(code): the scan and the rows agree")
             for place in table.places(inCountry: code) {
                 XCTAssertTrue(table.countryCodes(near: place.coordinate, radiusMeters: 2000).contains(code), "\(place.name) in \(code)")
             }
@@ -236,6 +237,21 @@ final class RoasterCityMatcherTests: XCTestCase {
         XCTAssertEqual(table.nearestCountryCode(to: NearbyCoordinate(latitude: 48.9, longitude: 2.4)), "FR")
         XCTAssertNil(CityTable.empty.nearestCountryCode(to: NearbyCoordinate(latitude: 0, longitude: 0)))
         XCTAssertEqual(table.places(inCountry: "ZZ"), [])
+    }
+
+    func testTheScanAndTheRowsAgreeOnTheBundledTableToo() throws {
+        let table = try CityTable.load(from: Bundle(for: AppBundleToken.self))
+        for code in table.countries {
+            XCTAssertEqual(table.scannedPlaceCount(inCountry: code), table.places(inCountry: code).count, code)
+        }
+    }
+
+    func testASliceWithAnotherStartIndexIsReadLikeTheWholeFile() throws {
+        let padded = Data("xxxx".utf8) + Data("=DE\nBerlin\t\t52.52\t13.41\t3426354\n".utf8)
+        let slice = padded.dropFirst(4)
+        XCTAssertNotEqual(slice.startIndex, 0)
+        let table = try CityTable.parse(data: slice)
+        XCTAssertEqual(table.places(inCountry: "DE").map(\.name), ["Berlin"])
     }
 
     func testOpeningTheScreenTakesUnderOneSecondWithTheGermanMatcherBuilt() throws {

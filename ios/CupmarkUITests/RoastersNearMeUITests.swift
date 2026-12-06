@@ -65,5 +65,12 @@ final class RoastersNearMeUITests: XCTestCase {
         berlin.tap()
         let page = UITestKit.element("catalogue-browse-roaster", in: app)
         XCTAssertTrue(page.waitForExistence(timeout: 15), "the roaster page did not open")
+
+        // Back: the list is still there at once, not read again (no spinner, no new position).
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(UITestKit.element("near-me-within-header", in: app).waitForExistence(timeout: 5), "the list is shown again")
+        XCTAssertFalse(UITestKit.element("near-me-loading", in: app).exists, "no new read")
+        XCTAssertFalse(UITestKit.element("near-me-locating", in: app).exists, "no new position")
+        XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].exists || UITestKit.scrollUntilHittable(app.buttons["near-me-roaster-\(potsdamRoaster)"], in: app))
     }
 }
