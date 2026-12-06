@@ -2334,7 +2334,7 @@ Planning notes (planned 2026-11-25):
   - The folders already on the Mac are not deleted by this task; the note says how the owner can remove them.
 
 ### M2-T168 iOS: a stored bag saves every change at once
-- status: in-progress (2026-12-05: built and tested on the Mac; the reviewer, the `ios` job and the owner's phone check are open)
+- status: done (2026-12-06: reviewer approved; full local run with all UI tests: unit tests passed, 148 of 149 UI tests passed, the one failure is a known flaky test that also fails without this change (#364); merged once ci-ok is green; the owner's phone check is open, #310)
 - owner: ios-engineer
 - depends: M2-T140
 - implements: owner, 2026-12-05 ("add it", to the lead's proposal): on the bag screen some things saved at once and others waited for "Save".
@@ -2652,7 +2652,7 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 - note (2026-12-05, contract-keeper, branch `task/m2-t135-bean-bounds`): built. API 0.21.0: `ScoreMean` 1 to 5, `ScoreSpread` 0 to 2, tied to the latest `criteria.scale` by a contract test; `Score` unchanged (1 to 10). Backend: only the generated file and tests (community and rankings answer 500 with no body for a mean of 7.5 or a spread of 2.1). `API.swift` differs in doc comments and the contract version only. An installed app does not check response bounds (both are plain `Double`), so nothing changes for it with this task; what it shows once the bean backend is deployed is gate 2 of M2-T126 (beans labelled "of 10" until M2-T140). Not breaking. Waits for review and CI.
 
 ### M2-T136 Dev: deploy the bean-rating backend and rebuild the aggregates
-- status: todo
+- status: done (2026-12-06: run by the lead under ADR 0054. `cdk diff` of the dev stage, read before the deploy, showed only the code of the two `cupmark-` dev functions (API and nightly job) changing, no resource added, replaced or removed. The deploy run 47554043999 (main 9cd6215) was approved by the lead and finished at 03:36 UTC with the health smoke test green; the nightly job's dry run on dev then logged status OK with counts only. The deployed commit holds the v6 contract and backend of M2-T132 to M2-T135 (their tests passed in ci-ok); the token-based API smoke check was not run. An old never-approved deploy run (47510738690) blocked the queue and was cancelled by the owner. Prod is not touched)
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - depends: M2-T133, M2-T134, M2-T135
 - implements: M2-T126; the proposal, "Compatibility" (backend first, dev, one step); CLAUDE.md invariants 6 and 9.
