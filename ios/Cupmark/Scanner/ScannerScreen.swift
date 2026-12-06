@@ -8,19 +8,24 @@ import UIKit
 /// `onScanned` gets the first valid barcode, once (M2-T14 connects the lookup).
 /// `onPickListEntry` opens the pick-list entry (`BeanEntryScreen`, M2-T22). The camera stops
 /// while that screen covers the scanner.
+/// `onPickRoaster` (M7-T27) opens the pick flow (country, roaster, coffee); it stands beside "Describe the coffee
+/// instead" only while it is set, which the caller does once the server offers the flow (`CataloguePickEntry`).
 struct ScannerScreen: View {
     @State private var model: ScannerViewModel
     @State private var source: DataScannerBarcodeSource?
     @Environment(\.openURL) private var openURL
     private let onPickListEntry: @MainActor () -> Void
+    private let onPickRoaster: (@MainActor () -> Void)?
 
     init(
         environment: any ScannerEnvironment = LiveScannerEnvironment(),
         onScanned: @escaping @MainActor (CanonicalBarcode) -> Void,
-        onPickListEntry: @escaping @MainActor () -> Void
+        onPickListEntry: @escaping @MainActor () -> Void,
+        onPickRoaster: (@MainActor () -> Void)? = nil
     ) {
         _model = State(initialValue: ScannerViewModel(environment: environment, onScanned: onScanned))
         self.onPickListEntry = onPickListEntry
+        self.onPickRoaster = onPickRoaster
     }
 
     var body: some View {
@@ -62,6 +67,7 @@ struct ScannerScreen: View {
                 Text(Self.message(for: reason))
             } actions: {
                 pickListPill
+                pickRoasterButton(kind: .dark)
                 settingsPill
             }
         case .scanned(let barcode):
@@ -88,6 +94,7 @@ struct ScannerScreen: View {
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                 pickListButton
+                pickRoasterButton(kind: .dark)
             }
             .padding()
             .frame(maxWidth: .infinity)
@@ -117,6 +124,21 @@ struct ScannerScreen: View {
         }
         .buttonStyle(.titlePill(.amber))
         .accessibilityIdentifier("scanner-pick-list")
+    }
+
+    /// "No barcode? Pick the roaster" (M7-T27), beside the describe entry; nothing while the flow is not offered.
+    @ViewBuilder
+    private func pickRoasterButton(kind: TitlePillKind) -> some View {
+        if let onPickRoaster {
+            Button {
+                onPickRoaster()
+            } label: {
+                ThemePillLabel(kind: kind, title: L10n.cataloguePickEntry)
+            }
+            .buttonStyle(.titlePill(kind))
+            .accessibilityHint(Text(L10n.cataloguePickEntryHint))
+            .accessibilityIdentifier("scanner-pick-roaster")
+        }
     }
 
     private var settingsPill: some View {

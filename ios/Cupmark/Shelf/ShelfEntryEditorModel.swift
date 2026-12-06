@@ -614,7 +614,18 @@ final class ShelfEntryEditorModel {
         return commit(confirmedBean: confirmedBean)
     }
 
-    private func commit(confirmedBean: API.Bean?) -> UUID? {
+    /// Saves a new entry for a bean the one confirm screen has just saved on the device because its `POST /beans` could
+    /// not be answered (the pick flow, M7-T27): the same one write, on the stored bean with that local id. Nil for any
+    /// other mode.
+    @discardableResult
+    func save(confirmedStoredBean beanID: UUID) -> UUID? {
+        guard case .addConfirming = mode else {
+            return nil
+        }
+        return commit(confirmedBean: nil, storedBean: beanID)
+    }
+
+    private func commit(confirmedBean: API.Bean?, storedBean: UUID? = nil) -> UUID? {
         guard canSave else {
             return nil
         }
@@ -629,6 +640,13 @@ final class ShelfEntryEditorModel {
                 case .addScanned(let barcode):
                     return try add(try store.pendingBean(barcode: barcode))
                 case .addConfirming:
+                    if let storedBean {
+                        guard let stored = try store.bean(localID: storedBean) else {
+                            failure = .notFound
+                            return nil
+                        }
+                        return try add(stored)
+                    }
                     guard let confirmedBean else {
                         return nil
                     }

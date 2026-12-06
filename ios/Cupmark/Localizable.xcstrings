@@ -955,6 +955,240 @@
         }
       }
     },
+    "catalogue_pick.entry" : {
+      "comment" : "Button beside 'Describe the coffee instead' in the add flow (M7-T27): opens the pick flow of a country, a roaster and a coffee from coffeeDB. Shown only when the server offers it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Barcode? Rösterei wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No barcode? Pick the roaster"
+          }
+        }
+      }
+    },
+    "catalogue_pick.entry.hint" : {
+      "comment" : "VoiceOver hint of the pick-flow entry (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählt Land, Rösterei und Kaffee aus coffeeDB."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks the country, the roaster and the coffee from coffeeDB."
+          }
+        }
+      }
+    },
+    "catalogue_pick.countries.title" : {
+      "comment" : "Title of the pick flow's first screen, the countries that have roasters (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Land der Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roaster's Country"
+          }
+        }
+      }
+    },
+    "catalogue_pick.countries.credit_hint" : {
+      "comment" : "VoiceOver hint of the 'Data by coffeeDB' link under the country list (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet coffeedb.pro in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens coffeedb.pro in Safari."
+          }
+        }
+      }
+    },
+    "catalogue_pick.loading" : {
+      "comment" : "Shown while a list of the pick flow is read (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading…"
+          }
+        }
+      }
+    },
+    "catalogue_pick.loading_more" : {
+      "comment" : "VoiceOver label of the row that reads the next page of a pick-flow list (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere werden geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading more"
+          }
+        }
+      }
+    },
+    "catalogue_pick.list.unreachable" : {
+      "comment" : "One sentence when a list of the pick flow cannot be read now: no network, the server or coffeeDB busy (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste kann gerade nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list cannot be loaded right now."
+          }
+        }
+      }
+    },
+    "catalogue_pick.list.unavailable" : {
+      "comment" : "One sentence when a list of the pick flow is gone: the lookup was switched off, or the server no longer knows the roaster (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Liste ist nicht mehr verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is not available any more."
+          }
+        }
+      }
+    },
+    "catalogue_pick.coffee.unreachable" : {
+      "comment" : "One sentence when a picked coffee cannot be looked up now (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee kann gerade nicht abgerufen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee cannot be looked up right now."
+          }
+        }
+      }
+    },
+    "catalogue_pick.coffee.unavailable" : {
+      "comment" : "One sentence when a picked coffee cannot be looked up any more: the lookup was switched off, or the coffee is no longer known (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee ist nicht mehr verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee is not available any more."
+          }
+        }
+      }
+    },
+    "catalogue_pick.no_roasters" : {
+      "comment" : "One sentence for a country whose roaster list is empty (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Land sind keine Röstereien gelistet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No roasters are listed for this country."
+          }
+        }
+      }
+    },
+    "catalogue_pick.no_coffees" : {
+      "comment" : "One sentence for a roaster whose coffee list is empty (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Rösterei sind keine Kaffees gelistet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coffees are listed for this roaster."
+          }
+        }
+      }
+    },
+    "catalogue_pick.not_offered" : {
+      "comment" : "Tag on a coffee of a roaster's list that the roaster no longer offers (M7-T27).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr im Angebot"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No longer offered"
+          }
+        }
+      }
+    },
     "bag_name.counter.label" : {
       "comment" : "VoiceOver label of the character counter of the name field.",
       "extractionState" : "manual",

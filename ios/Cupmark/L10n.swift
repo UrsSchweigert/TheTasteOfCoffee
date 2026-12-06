@@ -832,6 +832,20 @@ enum L10n {
     /// VoiceOver's "Roaster, <name>" and "Roaster, <name>, <city>". `bundle` is the app bundle; tests pass a language's `.lproj`.
     static func catalogueRoasterAccessibility(name: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility \(name)", bundle: bundle) }
     static func catalogueRoasterCityAccessibility(name: String, city: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.roaster.accessibility_city \(name) \(city)", bundle: bundle) }
+    // The pick flow of a bag without a barcode: country, roaster, coffee (M7-T27, ADR 0067).
+    static var cataloguePickEntry: LocalizedStringKey { "catalogue_pick.entry" }
+    static var cataloguePickEntryHint: LocalizedStringKey { "catalogue_pick.entry.hint" }
+    static var cataloguePickCountriesTitle: LocalizedStringKey { "catalogue_pick.countries.title" }
+    static var cataloguePickCountriesCreditHint: LocalizedStringKey { "catalogue_pick.countries.credit_hint" }
+    static var cataloguePickLoading: LocalizedStringKey { "catalogue_pick.loading" }
+    static var cataloguePickLoadingMore: LocalizedStringKey { "catalogue_pick.loading_more" }
+    static var cataloguePickListUnreachable: LocalizedStringKey { "catalogue_pick.list.unreachable" }
+    static var cataloguePickListUnavailable: LocalizedStringKey { "catalogue_pick.list.unavailable" }
+    static var cataloguePickCoffeeUnreachable: LocalizedStringKey { "catalogue_pick.coffee.unreachable" }
+    static var cataloguePickCoffeeUnavailable: LocalizedStringKey { "catalogue_pick.coffee.unavailable" }
+    static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
+    static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
+    static var cataloguePickNotOffered: LocalizedStringKey { "catalogue_pick.not_offered" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
     static var noteEditorTextLabel: LocalizedStringKey { "note.editor.text_label" }
     static var noteCancel: LocalizedStringKey { "note.cancel" }

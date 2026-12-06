@@ -87,6 +87,24 @@ struct CatalogueRecord: Equatable, Sendable {
         )
     }
 
+    /// The confirm screen of the pick flow (M7-T27): the picked coffee and the roaster of the list it was picked from,
+    /// with the country of the country list. The list's roaster has no website.
+    init(picked coffee: API.CatalogueCoffeeDetail, roaster: API.RoasterSummary?, countryCode: String?, locale: Locale) {
+        let name = CatalogueRecord.shown(coffee.name)
+        self.coffee = name.map { name in Coffee(name: name, creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl)) }
+        self.roaster = roaster.flatMap { summary in
+            CatalogueRecord.shown(summary.name).map { name in
+                Roaster(
+                    name: name,
+                    city: CatalogueRecord.shown(summary.city),
+                    country: CatalogueRecord.countryName(code: countryCode, locale: locale),
+                    website: nil,
+                    creditURL: CatalogueRecord.creditURL(summary.coffeedbUrl)
+                )
+            }
+        }
+    }
+
     /// VoiceOver's reading of the roaster: "Roaster, <name>, <city>", or "Roaster, <name>" without a city. `bundle`
     /// is the app bundle; tests pass a language's `.lproj`.
     static func roasterAccessibilityLabel(_ roaster: Roaster, bundle: Bundle = .main) -> String {

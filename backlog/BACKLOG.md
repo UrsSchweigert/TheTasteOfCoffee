@@ -4193,7 +4193,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
   - Stands alone (store and sync). Mac: the `ios` job.
 
 ### M7-T27 iOS: pick a country, a roaster and a coffee into the confirm screen (free)
-- status: todo
+- status: in-progress (2026-12-06, branch `task/m7-t16-catalogue-on-screens`: entry check, country/roaster/coffee screens with paging and credits, confirm screen with create, 409 read-then-use, 404 and offline paths, ADR 0067 addendum M7-T27; `CataloguePickTests` (31) and the related unit suites pass on the Mac, `CataloguePickUITests` (2) and the two describe tests of `AddBagFlowUITests` pass with the fixture API; waits for review and the lead's UI run. Taps from the shelf: 6, screens 5.)
 - owner: ios-engineer
 - depends: M7-T26, M7-T16, M2-T101
 - implements: ADR 0067 points 4 and 5; ADR 0053 point 7; docs/04 F1; owner request of 2026-12-01
