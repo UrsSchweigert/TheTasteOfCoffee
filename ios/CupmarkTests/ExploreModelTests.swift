@@ -28,7 +28,7 @@ final class ExploreModelTests: XCTestCase {
         private var pages: [Result<API.RankingPage, Error>]
         private let community: Result<API.Community, Error>
         private let beans: [String: API.Bean]
-        private let top: [Vocabulary.Method: Result<API.TopRecipes, Error>]
+        private var top: [Vocabulary.Method: Result<API.TopRecipes, Error>]
 
         init(
             pages: [Result<API.RankingPage, Error>] = [],
@@ -40,6 +40,11 @@ final class ExploreModelTests: XCTestCase {
             self.community = community
             self.beans = beans
             self.top = top
+        }
+
+        /// The next answer for `method` (the server is back after a failed read).
+        func answerTop(_ answer: Result<API.TopRecipes, Error>, for method: Vocabulary.Method) {
+            top[method] = answer
         }
 
         func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
@@ -492,6 +497,34 @@ final class ExploreModelTests: XCTestCase {
         await model.loadRecipes()
         let calls = await reader.topCalls
         XCTAssertEqual(calls, [.v60, .v60])
+    }
+
+    func testAFailedReadSaysItCouldNotLoadAndTryAgainReadsAgain() async throws {
+        let reader = FakeReader(community: .success(fullBody()), top: [.v60: .failure(APIError.serviceUnavailable)])
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        XCTAssertTrue(model.recipeReadFailed, "a failed read is said, not shown as too few ratings")
+        let before = model.recipeReadKey
+        model.retryRecipes()
+        XCTAssertNotEqual(model.recipeReadKey, before, "Try Again starts a new read task")
+        XCTAssertEqual(model.recipeReadKey.method, .v60, "for the same method")
+        let top = API.TopRecipes(status: .ok, ratio: API.RatioRange(low: 150, high: 160))
+        await reader.answerTop(.success(top), for: .v60)
+        await model.loadRecipes()
+        XCTAssertFalse(model.recipeReadFailed)
+        XCTAssertEqual(try XCTUnwrap(model.recipeDisplay).parameters.first?.community, RecipeRange(low: 15, high: 16))
+        let after = model.recipeReadKey
+        model.retryRecipes()
+        XCTAssertEqual(model.recipeReadKey, after, "no Try Again after a good answer")
+        let calls = await reader.topCalls
+        XCTAssertEqual(calls, [.v60, .v60])
+    }
+
+    func testTooFewRatingsIsNotAFailedRead() async {
+        let reader = FakeReader(community: .success(fullBody()))
+        let model = ExploreBeanModel(beanID: firstBean, reader: reader, names: ExploreNames(), references: references())
+        await model.load(entitlement: subscribed)
+        XCTAssertFalse(model.recipeReadFailed, "a 200 with not enough ratings is an answer")
     }
 
     func testAForbiddenTopRecipesReadShowsNoRangeAtAll() async {

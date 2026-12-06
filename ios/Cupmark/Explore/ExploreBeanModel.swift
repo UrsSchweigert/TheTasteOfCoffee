@@ -191,7 +191,8 @@ enum TopRecipesRead: Equatable, Sendable {
     case loaded(API.TopRecipes)
     /// 403: the server does not see paid access; the section shows the paywall entry and no range.
     case locked
-    /// Offline or a failed read: the reference still shows; the next pick of the method reads again.
+    /// Offline or a failed read: the reference still shows with a "could not load" line and Try Again; the next pick
+    /// of the method, or Try Again, reads again.
     case failed
 
     /// The state for a failed read: 403 is locked, anything else failed.
@@ -201,6 +202,12 @@ enum TopRecipesRead: Equatable, Sendable {
         }
         return .failed
     }
+}
+
+/// The id of the recipe section's read task: a new method or a Try Again starts a new read.
+struct RecipeReadKey: Hashable {
+    let method: Vocabulary.Method?
+    let retries: Int
 }
 
 /// The bean page of Explore (M4-T25): reads `GET /beans/{bean_id}/community` and, for its name when not known yet,
@@ -218,6 +225,8 @@ final class ExploreBeanModel {
     private(set) var recipeMethod: Vocabulary.Method?
     /// The top recipes read on this page, by method.
     private(set) var topRecipes: [Vocabulary.Method: TopRecipesRead] = [:]
+    /// Counts Try Again in the recipe section: part of the view's task id, so a tap reads the failed method again.
+    private(set) var recipeRetries = 0
     private let reader: (any ExploreReading)?
     /// The published reference recipes (ADR 0034): their typical ranges, never community data.
     private let references: ReferenceRecipeSet
@@ -308,6 +317,26 @@ final class ExploreBeanModel {
             return nil
         }
         return topRecipes[method]
+    }
+
+    /// The community read of the picked method failed (offline, a server error): the section says it could not load
+    /// the community's ranges, so the page does not look like "not enough ratings", and offers Try Again.
+    var recipeReadFailed: Bool {
+        recipeRead == .failed
+    }
+
+    /// What the recipe section's read task waits on: the picked method and the number of Try Again taps.
+    var recipeReadKey: RecipeReadKey {
+        RecipeReadKey(method: recipeMethod, retries: recipeRetries)
+    }
+
+    /// Try Again after a failed community read: the task reads the picked method again (`loadRecipes` reads a failed
+    /// method again). Does nothing while a read runs or after a good answer.
+    func retryRecipes() {
+        guard recipeReadFailed else {
+            return
+        }
+        recipeRetries += 1
     }
 
     /// What the recipe section shows for the picked method: the community parts the server returned and the reference

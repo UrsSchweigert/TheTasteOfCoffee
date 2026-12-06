@@ -10,6 +10,8 @@ import UIKit
 struct ShelfPageSwipe: ViewModifier {
     /// The SwiftUI drag of iOS 17.
     let drag: AnyGesture<Void>
+    /// The pan of iOS 18 began where the finger went down, in the window: the drag is the shelf's from here.
+    let onBegan: @MainActor (CGPoint) -> Void
     /// The finger moved: its translation and where the drag started, in the window.
     let onChanged: @MainActor (CGSize, CGPoint) -> Void
     /// The finger lifted: translation, start and sideways speed in points a second.
@@ -19,7 +21,7 @@ struct ShelfPageSwipe: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.gesture(ShelfSidewaysPan(onChanged: onChanged, onEnded: onEnded, onCancelled: onCancelled))
+            content.gesture(ShelfSidewaysPan(onBegan: onBegan, onChanged: onChanged, onEnded: onEnded, onCancelled: onCancelled))
         } else {
             // Simultaneous, so the list still scrolls when the finger starts on the scene.
             content.simultaneousGesture(drag)
@@ -30,6 +32,7 @@ struct ShelfPageSwipe: ViewModifier {
 /// A pan that begins only when it moves clearly sideways (`ShelfPageSwipe`).
 @available(iOS 18.0, *)
 private struct ShelfSidewaysPan: UIGestureRecognizerRepresentable {
+    let onBegan: @MainActor (CGPoint) -> Void
     let onChanged: @MainActor (CGSize, CGPoint) -> Void
     let onEnded: @MainActor (CGSize, CGPoint, CGFloat) -> Void
     let onCancelled: @MainActor () -> Void
@@ -50,9 +53,14 @@ private struct ShelfSidewaysPan: UIGestureRecognizerRepresentable {
         let location = recognizer.location(in: nil)
         switch recognizer.state {
         case .began:
-            // Where the pan begins; its translation starts at zero here, so the first move decides the direction
-            // (a zero translation would read as "not sideways" and lose the swipe).
-            context.coordinator.start = CGPoint(x: location.x - moved.x, y: location.y - moved.y)
+            // Where the finger went down: the pan begins after it has moved, so take the movement back off. The pan
+            // begins only when `gestureRecognizerShouldBegin` found it sideways, and the touch is the pan's from now
+            // on (the list cannot scroll any more), so the drag is the shelf's from here, as the bean rows' pan
+            // trusts its own start (BeanRatingControl, M2-T140); its first move does not decide again.
+            let start = CGPoint(x: location.x - moved.x, y: location.y - moved.y)
+            context.coordinator.start = start
+            onBegan(start)
+            onChanged(translation, start)
         case .changed:
             onChanged(translation, context.coordinator.start)
         case .ended:
@@ -73,12 +81,8 @@ private struct ShelfSidewaysPan: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else {
                 return true
             }
-            let velocity = pan.velocity(in: pan.view)
-            let moved = pan.translation(in: pan.view)
-            let sideways = abs(velocity.x) + abs(moved.x)
-            let upright = abs(velocity.y) + abs(moved.y)
             // The shelf's own rule for a swipe (`HomeShelfSwipe.isHorizontal`): clearly sideways, else the list's.
-            return sideways > 0 && sideways >= HomeShelfSwipe.horizontalDominance * upright
+            return HomeShelfSwipe.panBegins(velocity: pan.velocity(in: pan.view), moved: pan.translation(in: pan.view))
         }
     }
 }

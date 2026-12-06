@@ -36,6 +36,28 @@ final class ShelfDragClock {
     var allowsTap: Bool {
         isHorizontal != true && HomeShelfSwipe.allowsTap(lastDragAt: lastDragAt, now: Date())
     }
+
+    /// The UIKit pan of iOS 18 began at `start` (M2-T170). It begins only when `HomeShelfSwipe.panBegins` said
+    /// sideways, and from then on the touch is the pan's and not the list's, so the drag is the shelf's from its start:
+    /// a jittery or slightly diagonal first move must not hand it to a list that can no longer scroll.
+    func begin(at start: CGPoint, now: Date = Date()) {
+        lastDragAt = now
+        self.start = start
+        isHorizontal = true
+    }
+
+    /// The finger moved by `translation` from `start`: whether the shelf follows it. The first move of a drag that no
+    /// pan decided (the SwiftUI drag of iOS 17) decides its direction once, by `HomeShelfSwipe.isHorizontal`.
+    func moved(_ translation: CGSize, start: CGPoint, now: Date = Date()) -> Bool {
+        lastDragAt = now
+        if self.start != start {
+            self.start = start
+            isHorizontal = nil
+        }
+        let decided = isHorizontal ?? HomeShelfSwipe.isHorizontal(translation)
+        isHorizontal = decided
+        return decided
+    }
 }
 
 /// One request to move VoiceOver's focus to the bag made primary; `count` makes a repeat a new request.
@@ -302,6 +324,7 @@ struct HomeCarouselView: View {
         // Only a sideways drag is the shelf's; a vertical one, also a quick flick, scrolls the list (M2-T170).
         .modifier(ShelfPageSwipe(
             drag: pageSwipe,
+            onBegan: { start in dragClock.begin(at: start) },
             onChanged: { translation, start in dragChanged(translation, start: start) },
             onEnded: { translation, start, speed in dragEnded(translation, start: start, speed: speed) },
             onCancelled: { dragCancelled() }
@@ -326,14 +349,7 @@ struct HomeCarouselView: View {
 
     /// The finger moved by `translation` from `start` (window coordinates).
     private func dragChanged(_ translation: CGSize, start: CGPoint) {
-        dragClock.lastDragAt = Date()
-        if dragClock.start != start {
-            dragClock.start = start
-            dragClock.isHorizontal = nil
-        }
-        let isHorizontal = dragClock.isHorizontal ?? HomeShelfSwipe.isHorizontal(translation)
-        dragClock.isHorizontal = isHorizontal
-        if isHorizontal {
+        if dragClock.moved(translation, start: start) {
             follow(translation.width)
         }
     }

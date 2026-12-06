@@ -37,8 +37,9 @@ struct ExploreBeanScreen: View {
         .task(id: reloads) {
             await reload()
         }
-        // A method picked in the recipe section is read once (M4-T26); the load reads the first one itself.
-        .task(id: model.recipeMethod) {
+        // A method picked in the recipe section is read once (M4-T26), and again on Try Again after a failed read;
+        // the load reads the first one itself.
+        .task(id: model.recipeReadKey) {
             await model.loadRecipes()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification)) { _ in
@@ -303,11 +304,14 @@ struct ExploreBeanScreen: View {
                 .accessibilityIdentifier("explore-recipes-method")
                 recipeRows
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreRecipesHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(
+                    title: L10n.exploreRecipesHeader,
+                    icon: Theme.Art.iconStatistics,
+                    info: InfoSpec(L10n.exploreRecipesNote, identifier: "info-explore-recipes")
+                )
             } footer: {
                 Text(L10n.exploreRecipesFooter)
-                    .font(.footnote)
-                    .secondaryText()
+                    .sectionNotePlate()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("explore-recipes-footer")
             }
@@ -336,7 +340,22 @@ struct ExploreBeanScreen: View {
                     .accessibilityLabel(Text(L10n.exploreLoading))
                     .accessibilityIdentifier("explore-recipes-loading")
             }
-            if display.isEmpty, model.recipeRead != .loading {
+            if model.recipeReadFailed {
+                Text(L10n.exploreRecipesFailed)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("explore-recipes-failed")
+                Button {
+                    model.retryRecipes()
+                } label: {
+                    Text(L10n.lookupRetry)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("explore-recipes-retry")
+            }
+            if display.isEmpty, model.recipeRead != .loading, !model.recipeReadFailed {
                 Text(L10n.exploreRecipesNone)
                     .secondaryText()
                     .fixedSize(horizontal: false, vertical: true)
@@ -356,7 +375,7 @@ struct ExploreBeanScreen: View {
 
     /// "Ratio" over "Community, top quarter" or "Reference", and the range; VoiceOver "Ratio, Reference", "15.1 to 16.7".
     private func recipeRow(_ parameter: RecipeParameter, _ range: RecipeRange, source: RecipeRangeSource) -> some View {
-        let name = parameterName(parameter)
+        let parameterLabel = parameterName(parameter)
         let sourceLabel = source == .community ? L10n.exploreRecipeCommunity() : L10n.exploreRecipeReference()
         let identifier = source == .community ? "explore-recipe-community" : "explore-recipe-reference"
         return LabeledContent {
@@ -366,7 +385,7 @@ struct ExploreBeanScreen: View {
                 .foregroundStyle(Theme.textPrimary)
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: name)
+                Text(verbatim: parameterLabel)
                     .foregroundStyle(Theme.textPrimary)
                 Text(verbatim: sourceLabel)
                     .font(.footnote)
@@ -375,7 +394,7 @@ struct ExploreBeanScreen: View {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(name, sourceLabel)))
+        .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(parameterLabel, sourceLabel)))
         .accessibilityValue(Text(verbatim: RecipeRangeFormat.text(range, of: parameter, spoken: true, locale: locale)))
         .accessibilityIdentifier("\(identifier)-\(parameter.rawValue)")
     }

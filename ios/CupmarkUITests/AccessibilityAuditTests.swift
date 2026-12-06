@@ -581,20 +581,36 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
         // stepper, so the element itself is never hittable; the button that is tapped is.
         let byIdentifier = app.buttons["brew-dose-Increment"]
+        let tapPlus: () throws -> Void
         if byIdentifier.waitForExistence(timeout: 5) {
             try scrollUntilHittable(byIdentifier, in: app)
-            byIdentifier.tap()
+            tapPlus = { byIdentifier.tap() }
         } else {
-            // The plus without its button: the stepper's control (its first child, minus then plus) is in the
-            // middle of the window when the form opens; its trailing quarter is the plus.
-            let control = stepper.children(matching: .any).firstMatch
-            XCTAssertTrue(control.exists, "the dose stepper has no control")
+            // The plus without its button: the stepper's children are the minus, then the plus (or one control with
+            // both, minus leading). The last child, counted once, at its trailing quarter is the plus either way.
+            let children = stepper.children(matching: .any)
+            let count = children.count
+            XCTAssertGreaterThan(count, 0, "the dose stepper has no control")
+            let plus = children.element(boundBy: count - 1)
             let window = app.windows.firstMatch.frame
-            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(control.frame), "the dose stepper is not in reach: \(control.frame)")
-            control.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(plus.frame), "the dose stepper's plus is not in reach: \(plus.frame)")
+            tapPlus = { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap() }
         }
+        try tapPlus()
         let value = try XCTUnwrap(stepper.value as? String)
         XCTAssertTrue(value.hasSuffix(" g"), "the dose is not read with its unit: \(value)")
+        // A second tap raises the number: the plus was tapped, not the minus (from "Not set" either sets a dose).
+        let first = try XCTUnwrap(Self.leadingNumber(value), "no number in \(value)")
+        try tapPlus()
+        let raised = try XCTUnwrap(stepper.value as? String)
+        let second = try XCTUnwrap(Self.leadingNumber(raised), "no number in \(raised)")
+        XCTAssertGreaterThan(second, first, "the second tap did not raise the dose: \(value), then \(raised)")
+    }
+
+    /// The number a stepper's value starts with ("18 g", "18.5 g", German "18,5 g").
+    private static func leadingNumber(_ value: String) -> Double? {
+        let number = value.prefix { character in character.isNumber || character == "." || character == "," }
+        return Double(number.replacingOccurrences(of: ",", with: "."))
     }
 
     /// A pick list reads its title as the label and the pick as the value.

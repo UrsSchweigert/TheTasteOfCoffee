@@ -15409,8 +15409,8 @@
         }
       }
     },
-    "explore.recipes.footer" : {
-      "comment" : "Bean page, under the recipe section: what the two kinds of range are. They are never merged.",
+    "explore.recipes.note" : {
+      "comment" : "Bean page, behind the info icon of the recipe section's header: what the two kinds of range are. They are never merged.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15423,6 +15423,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 5 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
+          }
+        }
+      }
+    },
+    "explore.recipes.footer" : {
+      "comment" : "Bean page, under the recipe section: the community ranges need at least 5 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Bereiche stammen von jeweils mindestens 5 Bewertenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community ranges come from at least 5 raters each."
+          }
+        }
+      }
+    },
+    "explore.recipes.failed" : {
+      "comment" : "Bean page, recipe section: the community's ranges of the picked method could not be read (offline or a server error); a Try Again button follows. Not the same as too few ratings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Community-Bereiche konnten nicht geladen werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the community's ranges."
           }
         }
       }
@@ -15441,6 +15477,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Community, top quarter"
+          }
+        }
+      }
+    },
+    "explore.recipe.reference" : {
+      "comment" : "Bean page, recipe section: label of a range from published reference recipes (ADR 0034), never community data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Referenz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
           }
         }
       }

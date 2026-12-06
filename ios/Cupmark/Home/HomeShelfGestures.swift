@@ -33,6 +33,15 @@ enum HomeShelfSwipe {
         return across > 0 && across >= horizontalDominance * abs(translation.height)
     }
 
+    /// Whether the UIKit pan of iOS 18 (`ShelfPageSwipe`, M2-T170) may begin: the same rule as `isHorizontal`, on the
+    /// finger's speed and its way so far together, so a quick flick is judged by where it is going. Once this said
+    /// yes, the whole drag is the shelf's (`ShelfDragClock.begin`).
+    static func panBegins(velocity: CGPoint, moved: CGPoint) -> Bool {
+        let sideways = abs(velocity.x) + abs(moved.x)
+        let upright = abs(velocity.y) + abs(moved.y)
+        return sideways > 0 && sideways >= horizontalDominance * upright
+    }
+
     /// The page a finger moving by `across` points is pulling towards: to the leading side the next one.
     static func step(towards across: CGFloat, rightToLeft: Bool) -> Step? {
         guard across != 0 else {

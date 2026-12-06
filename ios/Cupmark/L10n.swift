@@ -453,8 +453,10 @@ enum L10n {
     static var exploreRecipesMethod: LocalizedStringKey { "explore.recipes.method" }
     static var exploreRecipesNone: LocalizedStringKey { "explore.recipes.none" }
     static var exploreRecipesFooter: LocalizedStringKey { "explore.recipes.footer" }
+    static var exploreRecipesNote: LocalizedStringKey { "explore.recipes.note" }
+    static var exploreRecipesFailed: LocalizedStringKey { "explore.recipes.failed" }
     static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
-    static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "reference.label", bundle: bundle) }
+    static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.reference", bundle: bundle) }
     static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
     }

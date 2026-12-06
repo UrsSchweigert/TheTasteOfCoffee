@@ -3227,8 +3227,18 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.popover\(isPresented: menuIsPresented\(for: id\)/, 'the tap menu is a popover at the tile');
   assert.match(carousel, /\.presentationCompactAdaptation\(\.popover\)/, 'a popover on a phone too');
   assert.match(carousel, /HomeBagMenuItem\.items\(isPrimary: isPrimary\)/);
-  assert.match(carousel, /\.simultaneousGesture\(pageSwipe\)/, 'the list still scrolls from the scene');
-  assert.doesNotMatch(carousel, /\.gesture\(|highPriorityGesture/, 'nothing takes the touch from the list');
+  // M2-T170: the scene's swipe goes through ShelfPageSwipe. On iOS 17 a simultaneous SwiftUI drag; from iOS 18 a UIKit
+  // pan that begins only when the finger moves clearly sideways, so a vertical drag, also a quick flick, scrolls the list.
+  assert.match(carousel, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the list still scrolls from the scene');
+  assert.match(carousel, /onBegan: \{ start in dragClock\.begin\(at: start\) \}/, 'a drag the pan began is the shelf\'s from its start');
+  assert.doesNotMatch(carousel, /\.gesture\(|\.simultaneousGesture\(|highPriorityGesture/, 'the scene attaches no gesture of its own past ShelfPageSwipe');
+  const swipe = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/ShelfPageSwipe.swift'), 'utf8')).masked;
+  assert.match(swipe, /if #available\(iOS 18\.0, \*\) \{\s*content\.gesture\(ShelfSidewaysPan\([\s\S]*\} else \{\s*content\.simultaneousGesture\(drag\)\s*\}/, 'iOS 18 the pan, iOS 17 the simultaneous drag');
+  assert.doesNotMatch(swipe, /highPriorityGesture/, 'nothing takes the touch from the list');
+  assert.match(swipe, /func gestureRecognizerShouldBegin[\s\S]*return HomeShelfSwipe\.panBegins\(velocity:/, 'the pan begins only by the horizontal-dominance rule');
+  assert.match(swipe, /case \.began:[\s\S]*onBegan\(start\)[\s\S]*case \.changed:/, 'the pan\'s start decides the drag is the shelf\'s');
+  const rules = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeShelfGestures.swift'), 'utf8')).masked;
+  assert.match(rules, /static func panBegins\([\s\S]*?sideways >= horizontalDominance \* upright/, 'the same 1.5 to 1 rule as isHorizontal');
   assert.match(carousel, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/);
   assert.match(carousel, /HomeShelfSwipe\.step\(\s*across:/);
   assert.match(carousel, /move \{ model\.goNext\(\) \}[\s\S]*move \{ model\.goPrevious\(\) \}/, 'the animation of the arrows');

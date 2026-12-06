@@ -48,6 +48,37 @@ final class HomeShelfGesturesTests: XCTestCase {
         XCTAssertFalse(HomeShelfSwipe.isHorizontal(.zero))
     }
 
+    /// M2-T170: the iOS 18 pan begins only when clearly sideways, judged on speed and way together.
+    func testThePanBeginsOnlyWhenClearlySideways() {
+        XCTAssertTrue(HomeShelfSwipe.panBegins(velocity: CGPoint(x: -600, y: 100), moved: CGPoint(x: -12, y: 2)))
+        XCTAssertFalse(HomeShelfSwipe.panBegins(velocity: CGPoint(x: 40, y: -1_500), moved: CGPoint(x: 2, y: -18)), "a quick vertical flick is the list's")
+        XCTAssertFalse(HomeShelfSwipe.panBegins(velocity: CGPoint(x: 300, y: 300), moved: CGPoint(x: 10, y: 10)), "a diagonal is the list's")
+        XCTAssertFalse(HomeShelfSwipe.panBegins(velocity: .zero, moved: .zero))
+    }
+
+    /// M2-T170: once the pan began, a jittery or slightly diagonal first move does not hand the drag to the list,
+    /// which can no longer scroll: the whole drag is the shelf's.
+    func testADragThePanBeganStaysTheShelfsAfterADiagonalFirstMove() {
+        let clock = ShelfDragClock()
+        let start = CGPoint(x: 100, y: 300)
+        clock.begin(at: start)
+        XCTAssertEqual(clock.isHorizontal, true)
+        XCTAssertFalse(HomeShelfSwipe.isHorizontal(CGSize(width: -4, height: 6)), "the first move alone reads as the list's")
+        XCTAssertTrue(clock.moved(CGSize(width: -4, height: 6), start: start), "the shelf follows anyway")
+        XCTAssertTrue(clock.moved(CGSize(width: -80, height: 10), start: start))
+        XCTAssertFalse(clock.allowsTap, "the end of a swipe is no tap")
+    }
+
+    /// The SwiftUI drag of iOS 17 has no pan to decide: its first move decides once per drag, and a new drag decides again.
+    func testADragNoPanDecidedTakesItsDirectionFromTheFirstMove() {
+        let clock = ShelfDragClock()
+        let first = CGPoint(x: 100, y: 300)
+        XCTAssertFalse(clock.moved(CGSize(width: 2, height: -20), start: first), "a vertical drag is the list's")
+        XCTAssertFalse(clock.moved(CGSize(width: -120, height: -22), start: first), "decided once for the drag")
+        let second = CGPoint(x: 120, y: 280)
+        XCTAssertTrue(clock.moved(CGSize(width: -20, height: 3), start: second), "another drag decides again")
+    }
+
     func testTheRowFollowsTheFingerAtMostOnePage() {
         XCTAssertEqual(HomeShelfSwipe.followed(across: -50, pageWidth: 360, hasPage: true), -50)
         XCTAssertEqual(HomeShelfSwipe.followed(across: 120, pageWidth: 360, hasPage: true), 120)
