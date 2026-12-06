@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Lints contracts/admin.openapi.yaml and contracts/audit/v2/audit.json: the
+// Lints contracts/admin.openapi.yaml and contracts/audit/v3/audit.json: the
 // same no-free-text rules as the app's API (the feedback message is the one
-// marked, read-only exception; catalogue text only in its listed
-// response-only fields), the dry-run and confirmation_id protocol on
+// marked, read-only exception; the typed curated text only in its listed
+// writes and reads; catalogue text only in its listed response-only fields), the dry-run and confirmation_id protocol on
 // every write, and enums equal to the audit lists. Exit code 1 on any problem.
 // Used by scripts/check-no-free-text.sh; the same checks run in `npm test`.
 
@@ -25,7 +25,7 @@ try {
     ...checkAuditLists(audit),
     ...checkMirroredLists(audit, context.lists),
     ...checkSettingsAgainstConfig(audit, readFileSync(config, 'utf8')),
-    ...checkAdminOpenApi(loadAdminOpenApi(), audit, context.languages),
+    ...checkAdminOpenApi(loadAdminOpenApi(), audit, context.languages, context),
   ];
 } catch (error) {
   problems = [`cannot read the admin contract: ${error.message}`];

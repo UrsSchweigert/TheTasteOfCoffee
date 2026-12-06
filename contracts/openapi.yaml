@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.22.0
+  version: 0.23.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -10,13 +10,20 @@ info:
     ISO date. There are two kinds of text. One is response-only: the product name and
     brand the server fetched from Open Food Facts, and the roaster's name, city
     and website, the roaster countries' names and the catalogue coffees' names the
-    server looked up at CoffeeDB, each length-limited and marked
-    x-free-text-from with its source (ADR 0005, ADR 0053, ADR 0067). The other is request-only: the feedback
+    server looked up at CoffeeDB, and, since 0.23.0, a published curated
+    entry's name and maker (ADR 0060, ADR 0069), each length-limited and marked
+    x-free-text-from with its source (ADR 0005, ADR 0053, ADR 0067, source
+    curated). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
-    x-free-text: feedback; no route returns it to any user. The one place it comes back is the
+    x-free-text: feedback, and, since 0.23.0, the product name and maker a
+    trusted contributor types in POST /contributions, marked x-free-text:
+    curated (CuratedName, CuratedMakerName); no route returns either to any user. The one place the feedback message comes back is the
     caller's own CSV export (GET /export, ADR 0043, ADR 0017): the `message` column of the
     `feedback` item type, marked the same way on the export's text/csv media type. It never
-    appears in any other response, any request or any aggregate. Open Food Facts images are served from the
+    appears in any other response, any request or any aggregate. Likewise the one place a
+    submission's typed name and maker come back is the same export of the caller's own
+    data: the `name` and `maker` columns of the `contribution` item type, named by
+    x-csv-curated-text-columns on that media type (ADR 0069 point 8). Open Food Facts images are served from the
     server's own stored copy (ADR 0011); the app never contacts Open Food
     Facts. Label photos (M1-T4d, ADR 0016) are uploaded straight to S3 with
     a server-generated presigned POST, then stripped of metadata by the API;
@@ -28,9 +35,11 @@ info:
     answer from a direct lookup at CoffeeDB, made by the server when the app
     asks and cached for at most 24 hours; there is no copy of the catalogue:
     roaster countries, roasters, a roaster's coffees and one catalogue coffee.
+    The curated makers and their coffees (the browse path without a barcode)
+    and the trusted contributor routes are in since 0.23.0 (M8-T1, ADR 0069).
     The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
     other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
-    extensions and both exceptions, are in contracts/README.md.
+    extensions and the exceptions, are in contracts/README.md.
 
 security:
   - bearerAuth: []
@@ -509,6 +518,263 @@ paths:
         '503':
           $ref: '#/components/responses/CoffeeDbUnavailable'
 
+  /curated_makers:
+    get:
+      operationId: listCuratedMakers
+      summary: The makers that have published curated coffees, A to Z (ADR 0069 point 3).
+      description: >-
+        Free. The browse path to a curated coffee without a barcode (there is
+        no typed search, invariant 1): every maker with at least one
+        published curated entry, sorted A to Z by a locale-independent
+        normalised name with a stable tie-break, and paged with the cursor.
+        name is curated text (x-free-text-from: curated), shown as plain text
+        only. An empty page when nothing is published.
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of makers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratedMakerPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /curated_makers/{maker_id}/coffees:
+    get:
+      operationId: listCuratedMakerCoffees
+      summary: The published curated coffees of one maker, A to Z (ADR 0069 point 3).
+      description: >-
+        Free. The maker's published curated coffees as catalogue beans, each
+        with its curated group, sorted A to Z by the curated name
+        (locale-independent normalised, stable tie-break), and paged. The app
+        adds a bag with POST /shelf and the bean_id; no bean is created. An
+        unpublished draft is never listed. 404 when no maker with a published
+        entry has this id.
+      parameters:
+        - $ref: '#/components/parameters/MakerIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of the maker's curated coffees.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratedCoffeePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /contributor:
+    get:
+      operationId: getContributor
+      summary: The caller's contributor code, role and consent (ADR 0060, ADR 0069 point 4).
+      description: >-
+        Every account may read it. The contributor code is made by the server
+        on the first read and kept with the account; it is random and is not
+        the account id. The person gives it to an admin, who switches the
+        trusted contributor role on with it on the admin page. The role is
+        set only by an admin, never by this API. The account deletion removes
+        the code, the role and the consent.
+      responses:
+        '200':
+          description: The caller's contributor state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContributorStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /contributor/consent:
+    put:
+      operationId: putContributorConsent
+      summary: Give or withdraw the contributor's consent to publication (ADR 0069 point 4).
+      description: >-
+        true records the consent and its time; it is allowed only with the
+        contributor role (403 otherwise). false withdraws it at any time, with
+        or without the role: every pending and rejected submission of the
+        caller is deleted at once with its typed text and photos, and the
+        records of accepted ones too; no new one is accepted until consent is
+        given again. Published entries stay, without a link to the caller.
+        Answers the new state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributorConsent'
+      responses:
+        '200':
+          description: The caller's contributor state after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContributorStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: publication_consent true without the contributor role.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /contributions:
+    get:
+      operationId: listContributions
+      summary: The caller's own submissions, newest first, without their text (ADR 0069 point 4).
+      description: >-
+        The caller's own submissions only: ids, state, time and photo ids.
+        No JSON route of this API returns a submission's typed text; the
+        caller gets it back only in their own CSV export (GET /export, item
+        type contribution), and published text reaches users only as
+        Bean.curated. Decided submissions are listed for 90 days after the
+        decision.
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: One page of the caller's submissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContributionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createContribution
+      summary: Submit a coffee for the curated catalogue (trusted contributors only, ADR 0060, ADR 0069 point 4).
+      description: >-
+        The one route that takes the typed name and maker (ADR 0060, CLAUDE.md
+        invariant 1 as M8 changes it): ContributionInput.name and .maker,
+        marked x-free-text: curated, at most 80 and 60 Unicode code points,
+        one line. The server trims the ends and normalises to NFC, refuses
+        empty text and every control character (400) and never cuts; it
+        never logs them. Allowed only with the contributor role and the
+        consent (403 otherwise). bean_id names an existing bean, barcode a
+        new one; never both (the schema refuses both). maker_id picks an
+        existing curated maker instead of a typed maker; never both (the
+        schema refuses both).
+        A submission must hold at least one of name, maker, maker_id or a
+        picked attribute (400). Nothing of it is shown to anyone before an
+        admin has checked and published it. 409 when the bean was made from a
+        catalogue coffee (CoffeeDB stays apart, ADR 0061) or when barcode
+        already belongs to a bean (send its bean_id). 404 for an unknown
+        bean_id or maker_id. 429 over 30 submissions per caller and UTC day,
+        or throttled. The answer holds no text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionInput'
+      responses:
+        '201':
+          description: The new pending submission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller has no contributor role, or has not given the consent.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The bean was made from a catalogue coffee, or the barcode already
+            belongs to a bean. No body.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /contributions/{contribution_id}:
+    delete:
+      operationId: deleteContribution
+      summary: Withdraw one of the caller's pending submissions.
+      description: >-
+        Deletes the pending submission with its photos. 409 once an admin has
+        decided it (accepted or rejected); 404 if it is not the caller's or
+        does not exist. A repeated call after a 204 is 404.
+      parameters:
+        - $ref: '#/components/parameters/ContributionIdPath'
+      responses:
+        '204':
+          description: Withdrawn and deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The submission is already decided.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /contributions/{contribution_id}/photos:
+    post:
+      operationId: createContributionPhotoUpload
+      summary: Start the upload of one package photo for a pending submission (ADR 0069 point 6).
+      description: >-
+        The same presigned POST as POST /beans/{bean_id}/label_photos (ADR
+        0016): a new photo_id, the S3 form fields, 10 minutes, JPEG only,
+        1 byte to max_bytes. After the upload the app calls POST
+        /label_photos/{photo_id}/complete, which strips the metadata and
+        records the photo with the submission. Allowed only for the caller's
+        own pending submission, with the role and the consent (403), and at
+        most 3 photos per submission (409). Only an admin can make one of
+        them a curated picture, by promoting it (a new catalogue image is
+        made from it); it is never shown to anyone else before that. The
+        app scales the photo to a long edge of at most 1600 pixels before
+        the upload; a larger one is stored but cannot be promoted. The
+        submission's photos themselves are deleted, every version, when an
+        admin decides the submission (after any promoted copy is made), when
+        it is withdrawn or its consent withdrawn, and with the account; a
+        storage expiry removes any left 180 days after the upload (ADR 0069
+        point 8). No request body.
+      parameters:
+        - $ref: '#/components/parameters/ContributionIdPath'
+      responses:
+        '201':
+          description: The photo id and the presigned POST for its upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelPhotoUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The caller has no contributor role, or has not given the consent.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The submission is not pending, or already has 3 photos.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /catalogue_images/{image_id}:
     get:
       operationId: getCatalogueImage
@@ -545,15 +811,20 @@ paths:
   /label_photos/{photo_id}/complete:
     post:
       operationId: completeLabelPhoto
-      summary: Check, strip and store an uploaded label photo (ADR 0016).
+      summary: Check, strip and store an uploaded label photo or contribution photo (ADR 0016, ADR 0069).
       description: >-
         Call after the presigned POST from POST /beans/{bean_id}/label_photos
-        succeeded. The server reads the upload, accepts only a baseline or
-        progressive 8-bit JPEG of at most 8 MiB and at most 4096 pixels on
-        each side, strips all metadata (EXIF, XMP, GPS, ICC, IPTC, comments;
-        D12) and stores the stripped copy for the operator's private review
-        queue. Only then is the photo recorded. Label photos are never shown
-        to other users. No request body.
+        or POST /contributions/{contribution_id}/photos succeeded. The server
+        reads the upload, accepts only a baseline or progressive 8-bit JPEG
+        of at most 8 MiB and at most 4096 pixels on each side, strips all
+        metadata (EXIF, XMP, GPS, ICC, IPTC, comments; D12) and stores the
+        stripped copy for the admins' private review. Only then is the photo
+        recorded, with its bean or its submission. A label photo is never
+        shown to other users and never becomes a curated picture. A
+        contribution photo (since 0.23.0) is never shown to other users
+        either, unless an admin promotes it: then a new catalogue image is
+        made from it and published with the curated entry (ADR 0069 point
+        6). No request body.
       parameters:
         - $ref: '#/components/parameters/PhotoIdPath'
       responses:
@@ -577,7 +848,8 @@ paths:
           description: >-
             The photo is already completed, the bean is no longer unverified
             (verified or rejected meanwhile), or the caller already has 3 label
-            photos for this bean.
+            photos for this bean; for a contribution photo, the submission is
+            no longer pending or already has 3 photos.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1107,10 +1379,12 @@ paths:
       description: |-
         All of the caller's items as one CSV file (ADR 0017). Every value is an
         id, a vocabulary id, a number, a boolean, a date or a timestamp, with
-        one exception: the `message` column of the `feedback` item type holds
-        the caller's own feedback text (ADR 0043). It is the only free text in
-        the file, it is the caller's own, and it is never in any other
-        response.
+        two exceptions: the `message` column of the `feedback` item type holds
+        the caller's own feedback text (ADR 0043), and, since 0.23.0, the
+        `name` and `maker` columns of the `contribution` item type hold the
+        name and maker the caller typed in their own submissions (ADR 0069
+        point 8). They are the only free text in the file, they are the
+        caller's own, and no other response returns them.
 
         Format:
 
@@ -1119,10 +1393,12 @@ paths:
         - The first row is the header. Every row, the last one included, ends
           with CRLF.
         - Every field is enclosed in double quotes, the header too. No value
-          can contain a double quote, comma, CR or LF, except `message` (next
-          bullet).
+          can contain a double quote, comma, CR or LF, except `message`,
+          `name` and `maker` (next bullet).
         - `message` (item type `feedback`) is written as follows, in this
-          order. First, if its first character is `=`, `+`, `-`, `@`, TAB,
+          order; `name` and `maker` (item type `contribution`) are written by
+          the same rule (they never hold a line break, because POST
+          /contributions refuses every control character). First, if its first character is `=`, `+`, `-`, `@`, TAB,
           CR or the apostrophe `'`, one single quote character `'` (U+0027)
           is put in front of it, so a spreadsheet cannot read it as a formula
           and the rule can be undone exactly. Second, every double quote in
@@ -1145,8 +1421,10 @@ paths:
         - One row per item. The column `item_type` says which kind of item a
           row is. Rows come in the order of `item_types` below, and each type
           is sorted by ascending id (`feedback` rows, which have no id, by
-          ascending `created_at`). The profile row is left out while there
-          is no profile. A caller with no items gets the header row only.
+          ascending `created_at`; `contribution_photo` rows by ascending
+          `photo_id`). The profile row is left out while there is no
+          profile, and the contributor row while the caller has no
+          contributor code. A caller with no items gets the header row only.
         - A field that the row's item type does not have, or that the item
           leaves out, is the empty string `""`.
         - Values are written as in the JSON body of the same resource. Ids and
@@ -1178,9 +1456,9 @@ paths:
           and that it holds exactly one column for every field of the
           exported resources (contracts/README.md, "CSV export").
 
-        item_types: profile,shelf_entry,brew,recipe,label_photo,feedback
+        item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message
+        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -1198,18 +1476,31 @@ paths:
           `created_at`, equal times in the order they were stored. The app
           version is not exported. Feedback past its retention (12 months)
           or removed with the account is not in the file.
+        - `contributor`: the caller's contributor code, role and consent
+          (ADR 0069 point 4). There is at most one row, and none while the
+          caller has no code.
+        - `contribution`: one of the caller's own submissions (POST
+          /contributions) that is still kept: pending, or decided less than
+          90 days ago (ADR 0069 point 8). The row holds what the caller sent
+          (vocabulary_version, bean_id or barcode, name, maker, maker_id and
+          the picks) with its contribution_id, state and created_at. `name`
+          and `maker` are the caller's own typed text. A curated entry an
+          admin made from it is catalogue data and is not in the file.
+        - `contribution_photo`: a photo of one of those submissions that is
+          still stored. The row holds its photo_id and contribution_id only;
+          the image bytes are not in the file.
 
         The columns, the item types that fill each one, and the value
         each one holds:
 
         | column | item types | value |
         |---|---|---|
-        | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback | one of the item types |
+        | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo | one of the item types |
         | `locale` | profile | Locale |
         | `contribute_to_aggregates` | profile | boolean |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
-        | `vocabulary_version` | shelf_entry, brew, recipe | VocabularyVersion of the item |
-        | `bean_id` | shelf_entry, label_photo | Id |
+        | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
+        | `bean_id` | shelf_entry, label_photo, contribution | Id |
         | `purchase_date` | shelf_entry | CalendarDate |
         | `roast_date` | shelf_entry | CalendarDate |
         | `bag_size` | shelf_entry | BagSize |
@@ -1248,14 +1539,31 @@ paths:
         | `flavour_notes` | brew | FlavourNote ids joined by `;` |
         | `buy_again` | brew | boolean |
         | `recipe_id` | recipe | Id |
-        | `photo_id` | label_photo | Id |
-        | `created_at` | feedback | Timestamp (the server's time when the message was stored) |
+        | `photo_id` | label_photo, contribution_photo | Id |
+        | `created_at` | feedback, contribution | Timestamp (the server's time when the message or the submission was stored) |
         | `topic` | feedback | FeedbackTopic |
         | `satisfaction` | feedback | FeedbackSatisfaction (empty when not answered) |
-        | `message` | feedback | The caller's own feedback text, the one free-text column; quoted as described above |
+        | `message` | feedback | The caller's own feedback text, free text; quoted as described above |
+        | `contributor_code` | contributor | ContributorCode (the caller's code, GET /contributor) |
+        | `contributor` | contributor | boolean (true while an admin has given the caller the role) |
+        | `publication_consent` | contributor | boolean (the caller's consent, PUT /contributor/consent) |
+        | `role_granted_at` | contributor | Timestamp (when the role was given; empty without the role) |
+        | `consent_given_at` | contributor | Timestamp (when the consent was given; empty without it) |
+        | `contribution_id` | contribution, contribution_photo | Id. For a photo, its submission. |
+        | `state` | contribution | ContributionState |
+        | `barcode` | contribution | Barcode (empty when the submission names a bean) |
+        | `name` | contribution | The name the caller typed (CuratedName), free text; quoted as described above |
+        | `maker` | contribution | The maker the caller typed (CuratedMakerName), free text; quoted as described above |
+        | `maker_id` | contribution | Id of a curated maker the caller picked instead |
+        | `attributes_process` | contribution | Process (the caller's pick in the submission) |
+        | `attributes_roast_level` | contribution | RoastLevel (as above) |
+        | `attributes_origin` | contribution | Origin (as above) |
+        | `attributes_species` | contribution | Species (as above) |
+        | `attributes_variety` | contribution | Variety (as above) |
 
         Not exported: the app version of a feedback message, the daily lookup counters, the feedback and placement caps, the label-photo cap
-        counters, pending label photo uploads and any other server state.
+        counters, the daily submission counter, pending label photo and contribution photo uploads, the curated_revision a
+        shelf entry is answered with (catalogue data, ADR 0069 point 7) and any other server state.
         Rate-limit state and unfinished uploads are not the caller's data.
       responses:
         '200':
@@ -1267,9 +1575,10 @@ paths:
               schema:
                 type: string
                 contentMediaType: text/csv
-              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo, feedback]
+              x-csv-item-types: [profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo]
               x-free-text: feedback
               x-csv-free-text-column: message
+              x-csv-curated-text-columns: [name, maker]
               x-csv-columns:
                 - item_type
                 - locale
@@ -1320,6 +1629,22 @@ paths:
                 - topic
                 - satisfaction
                 - message
+                - contributor_code
+                - contributor
+                - publication_consent
+                - role_granted_at
+                - consent_given_at
+                - contribution_id
+                - state
+                - barcode
+                - name
+                - maker
+                - maker_id
+                - attributes_process
+                - attributes_roast_level
+                - attributes_origin
+                - attributes_species
+                - attributes_variety
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -1328,24 +1653,30 @@ paths:
   /account:
     delete:
       operationId: deleteAccount
-      summary: Delete the caller's account, every item of the caller and the caller's label photos.
+      summary: Delete the caller's account, every item of the caller, the caller's label photos and the caller's submissions with their photos.
       description: |-
-        Deletes the account in the request (D2, D10, D11, ADR 0017). The steps
-        run in this order:
+        Deletes the account in the request (D2, D10, D11, ADR 0017, ADR 0069
+        point 8). The steps run in this order:
 
         1. Every version of the caller's label photos of beans that are not
            verified yet is deleted at once, both the stored and the uploaded
            copy, along with the catalogue's record of each such photo. Photos
            of verified beans stay in the catalogue but lose their link to the
-           caller (D10).
+           caller (D10). Every version of every photo of the caller's
+           submissions (pending or decided) is deleted the same way. A
+           curated picture an admin made from one of them is a separate
+           catalogue image without a link to the caller, and stays.
         2. Every item of the caller is deleted: the profile, shelf entries,
-           brews, recipes, label photo links, pending uploads and counters.
-           The aggregator (M3) subtracts each deleted brew, as it does for
-           any deleted brew (D2).
+           brews, recipes, label photo links, pending uploads, counters, every
+           submission of the caller (pending, accepted or rejected, with its
+           typed name and maker) and the caller's contributor code, role and
+           consent. What an admin already took into a curated entry stays in
+           the catalogue without a link to the caller. The aggregator (M3)
+           subtracts each deleted brew, as it does for any deleted brew (D2).
         3. An entry is written to the deletion log. It holds ids only: the
-           caller's user id and the ids of the deleted photos. Every restore
-           from a backup re-applies the log before the restored data is used
-           (D11).
+           caller's user id and the ids of the deleted photos and
+           submissions. Every restore from a backup re-applies the log before
+           the restored data is used (D11).
         4. The caller's sign-in account is deleted last. After that, no new
            token can be issued for it.
 
@@ -1454,6 +1785,18 @@ components:
         $ref: '#/components/schemas/Id'
     CatalogueCoffeeIdPath:
       name: catalogue_coffee_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    MakerIdPath:
+      name: maker_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ContributionIdPath:
+      name: contribution_id
       in: path
       required: true
       schema:
@@ -1961,6 +2304,253 @@ components:
             whether or not CoffeeDB can be asked right now. Catalogue data, not
             the user's: it is not in the CSV export.
           $ref: '#/components/schemas/BeanCatalogueCoffee'
+        curated:
+          description: >-
+            Added in 0.23.0 (ADR 0060, ADR 0069), additive: older apps ignore
+            it. The published curated entry of this bean: the name, maker and
+            picture an admin published. Absent when the bean has none, or its
+            entry is unpublished; a draft is never answered. Never present
+            together with catalogue_coffee (CoffeeDB stays apart, ADR 0061).
+            The bean's properties of the entry are operator_attributes.
+            Precedence in the app (ADR 0069 point 2): the person's own name
+            and maker (ADR 0058), then CoffeeDB, then this group, then Open
+            Food Facts. Read-only: no request reaches it (the lint checks).
+            Catalogue data, not the user's: it is not in the CSV export.
+          $ref: '#/components/schemas/BeanCurated'
+      not:
+        required: [catalogue_coffee, curated]
+
+    BeanCurated:
+      description: >-
+        The published curated entry of a bean (ADR 0069 point 1). name and
+        maker were typed by an admin or by a trusted contributor and checked
+        and published by an admin; they are text from the source curated,
+        shown as plain text only (never as markup) and never logged.
+        Response-only: no request body or parameter may reach this schema or
+        a property named curated (RESPONSE_ONLY_FIELDS). revision grows with
+        every publish and unpublish; ShelfEntry.curated_revision carries it
+        so the pull knows when to re-read the bean (ADR 0069 point 7).
+      type: object
+      additionalProperties: false
+      required: [name, maker_id, maker, revision]
+      properties:
+        name:
+          description: The coffee's product name, as on the package.
+          type: string
+          minLength: 1
+          maxLength: 80
+          readOnly: true
+          x-free-text-from: curated
+        maker_id:
+          description: The server's id of the maker, as in GET /curated_makers.
+          $ref: '#/components/schemas/Id'
+        maker:
+          description: The maker's name (the roaster or brand), as on the package.
+          type: string
+          minLength: 1
+          maxLength: 60
+          readOnly: true
+          x-free-text-from: curated
+        image_id:
+          description: >-
+            The curated picture, a catalogue image: fetch the bytes with GET
+            /catalogue_images/{image_id}. A new picture always has a new id.
+            Left out when the entry has no picture.
+          $ref: '#/components/schemas/Id'
+        revision:
+          description: The published revision, 1 for the first publish.
+          $ref: '#/components/schemas/CuratedRevision'
+
+    CuratedRevision:
+      description: >-
+        The revision of a bean's curated entry (ADR 0069 points 1 and 7). It
+        grows by one with every publish and every unpublish and never goes
+        down, so a republished entry always has a higher revision than the
+        one an app cached. Response-only.
+      type: integer
+      minimum: 1
+      maximum: 1000000
+
+    CuratedMaker:
+      description: A maker with at least one published curated coffee (ADR 0069 point 3).
+      type: object
+      additionalProperties: false
+      required: [maker_id, name]
+      properties:
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The maker's name, the same text as BeanCurated.maker.
+          type: string
+          minLength: 1
+          maxLength: 60
+          readOnly: true
+          x-free-text-from: curated
+
+    CuratedMakerPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CuratedMaker'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CuratedCoffeePage:
+      description: Published curated coffees of one maker; every item has curated.
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Bean'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    # ---- Trusted contributors (ADR 0060, ADR 0069 point 4) ----
+
+    ContributorCode:
+      description: >-
+        The caller's contributor code: 10 characters of Crockford base32,
+        random, made by the server; not the account id. Shown in the app so
+        the person can give it to an admin. Response-only in this API.
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{10}$'
+
+    ContributorStatus:
+      type: object
+      additionalProperties: false
+      required: [contributor_code, contributor, publication_consent]
+      properties:
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        contributor:
+          description: True when an admin has given the caller the trusted contributor role.
+          type: boolean
+        publication_consent:
+          description: >-
+            True when the caller has agreed that what they submit may be
+            published to every user after an admin's check, without their
+            name or code (ADR 0069 point 4).
+          type: boolean
+
+    ContributorConsent:
+      type: object
+      additionalProperties: false
+      required: [publication_consent]
+      properties:
+        publication_consent:
+          type: boolean
+
+    CuratedName:
+      description: >-
+        A coffee's product name typed by a trusted contributor (ADR 0060).
+        Request-only: only the body of POST /contributions reaches it, and
+        no response returns it (checkCuratedText). At most 80 Unicode code
+        points, one line; the server trims the ends, normalises to NFC and
+        refuses empty text and control characters (400).
+      type: string
+      minLength: 1
+      maxLength: 80
+      x-free-text: curated
+
+    CuratedMakerName:
+      description: >-
+        A maker's name typed by a trusted contributor (ADR 0060), with the
+        rules of CuratedName and at most 60 Unicode code points.
+      type: string
+      minLength: 1
+      maxLength: 60
+      x-free-text: curated
+
+    ContributionInput:
+      description: >-
+        One submission of a trusted contributor. bean_id and barcode exclude
+        each other; maker and maker_id too (the schema refuses both of
+        either pair, 400).
+        name and maker are the only typed text (CuratedName,
+        CuratedMakerName); everything else is an id, a barcode or a
+        vocabulary id. No photo here: photos follow with POST
+        /contributions/{contribution_id}/photos.
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, attributes]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        bean_id:
+          description: The existing bean the submission is about.
+          $ref: '#/components/schemas/Id'
+        barcode:
+          description: The barcode of a coffee the catalogue does not know yet.
+          $ref: '#/components/schemas/Barcode'
+        name:
+          $ref: '#/components/schemas/CuratedName'
+        maker:
+          $ref: '#/components/schemas/CuratedMakerName'
+        maker_id:
+          description: An existing curated maker, picked from GET /curated_makers instead of typing one.
+          $ref: '#/components/schemas/Id'
+        attributes:
+          $ref: '#/components/schemas/BeanAttributes'
+      not:
+        anyOf:
+          - required: [bean_id, barcode]
+          - required: [maker, maker_id]
+
+    ContributionState:
+      description: >-
+        pending until an admin decides; accepted when an admin took it into a
+        curated entry (which is published separately); rejected otherwise. A
+        withdrawn submission is deleted, so it has no state.
+      type: string
+      enum: [pending, accepted, rejected]
+      x-api-enum: contribution_state
+
+    Contribution:
+      description: One of the caller's own submissions, without its text.
+      type: object
+      additionalProperties: false
+      required: [contribution_id, state, created_at, photo_ids]
+      properties:
+        contribution_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/ContributionState'
+        created_at:
+          description: The server's time when the submission was stored.
+          $ref: '#/components/schemas/Timestamp'
+        bean_id:
+          description: The bean the submission names; left out for a new barcode until an admin creates the bean.
+          $ref: '#/components/schemas/Id'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        photo_ids:
+          description: The submission's completed photos, at most 3; the app never reads them back.
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Id'
+
+    ContributionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Contribution'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
 
     BeanCatalogueCoffee:
       description: >-
@@ -2496,6 +3086,17 @@ components:
           $ref: '#/components/schemas/Id'
         values:
           $ref: '#/components/schemas/ShelfEntryInput'
+        curated_revision:
+          description: >-
+            Added in 0.23.0 (ADR 0069 point 7), additive: older apps ignore
+            it. The revision of the published curated entry of this entry's
+            bean (Bean.curated.revision), joined by the server when it answers
+            a shelf entry; absent when the bean has no published entry. The
+            pull compares it with the cached bean and re-reads the bean (GET
+            /beans/{bean_id}) when presence differs or this value is higher.
+            Response-only (the lint checks) and catalogue data, not the
+            user's: it is not in the CSV export.
+          $ref: '#/components/schemas/CuratedRevision'
 
     ShelfEntryPage:
       type: object

@@ -69,6 +69,19 @@ const ORACLE: Record<string, Record<string, string>> = {
   label_photo: { photo_id: 'photo_id', bean_id: 'bean_id' },
   // Contract 0.16.0: the caller's own feedback; the rows and their test come with M4-T15 (no feedback exists in this harness).
   feedback: { created_at: 'created_at', topic: 'topic', satisfaction: 'satisfaction', message: 'message' },
+  // Contract 0.23.0 (ADR 0069 point 8): the contributor row, submissions and their photos; nothing
+  // stores them until M8-T13, which adds their rows and tests.
+  contributor: {
+    contributor_code: 'contributor_code', contributor: 'contributor', publication_consent: 'publication_consent',
+    role_granted_at: 'role_granted_at', consent_given_at: 'consent_given_at',
+  },
+  contribution: {
+    contribution_id: 'contribution_id', state: 'state', created_at: 'created_at', vocabulary_version: 'vocabulary_version',
+    bean_id: 'bean_id', barcode: 'barcode', name: 'name', maker: 'maker', maker_id: 'maker_id',
+    attributes_process: 'attributes_process', attributes_roast_level: 'attributes_roast_level', attributes_origin: 'attributes_origin',
+    attributes_species: 'attributes_species', attributes_variety: 'attributes_variety',
+  },
+  contribution_photo: { photo_id: 'photo_id', contribution_id: 'contribution_id' },
 };
 
 function at(value: unknown, path: string): unknown {

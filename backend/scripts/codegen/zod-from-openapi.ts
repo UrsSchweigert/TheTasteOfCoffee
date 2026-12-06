@@ -13,19 +13,22 @@
 //   type string         enum (strings only) | pattern (compiled with the `u` flag, as
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
-//                       | response-only free text: `x-free-text-from: open_food_facts`
-//                       or `coffeedb` with `readOnly: true` and `maxLength` (ADR 0005,
-//                       ADR 0053), emitted as a
+//                       | response-only free text: `x-free-text-from: open_food_facts`,
+//                       `coffeedb` or `curated` with `readOnly: true` and `maxLength`
+//                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
-//                       (ADR 0043), emitted the same way; without a marker a string
+//                       (ADR 0043), and the typed curated name and maker,
+//                       `x-free-text: curated` with `maxLength` 80 or 60 (ADR 0069),
+//                       emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
 //                       dyadic steps only, as the contract lint requires)
 //   type number         z.number(); minimum, maximum (inclusive), multipleOf (as above)
 //   type boolean        z.boolean(); `default: false` is accepted as documentation only (absent reads as false)
 //   type object         z.strictObject (additionalProperties must be false);
-//                       properties, required, dependentRequired, not: { required }
+//                       properties, required, dependentRequired, not: { required } or
+//                       not: { anyOf: [{ required }, ...] }
 //   type array          items (one schema), minItems, maxItems, uniqueItems
 //   annotations         description, title, the x-vocabulary* tags, x-api-enum and x-health-status
 //                       (checked by the contracts tests, nothing to enforce at runtime)
@@ -65,11 +68,14 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb']);
-/** The one request-only free text, the feedback message (contracts/lib/openapi.mjs, FEEDBACK_*). */
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated']);
+/**
+ * Request-only typed text, by marker, with the lengths it may have
+ * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
+ * curated name and maker. Where each may sit is the contract lint's job.
+ */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const FEEDBACK_MARKER = 'feedback';
-const FEEDBACK_MAX_LENGTH = 1000;
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -179,12 +185,18 @@ class Emitter {
     const isFreeText = FREE_TEXT_KEYWORD in schema;
     if ('readOnly' in schema && !isFreeText) fail(path, `readOnly is only supported on response-only free text (${FREE_TEXT_KEYWORD})`);
     if (FEEDBACK_KEYWORD in schema) {
-      if (schema[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) fail(path, `${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
+      const marker = schema[FEEDBACK_KEYWORD];
+      const lengths = typeof marker === 'string' && Object.hasOwn(TYPED_TEXT_LENGTHS, marker) ? TYPED_TEXT_LENGTHS[marker] : undefined;
+      if (lengths === undefined || typeof marker !== 'string') {
+        fail(path, `${FEEDBACK_KEYWORD} must be ${Object.keys(TYPED_TEXT_LENGTHS).join(' or ')}`);
+      }
       if (isFreeText || 'readOnly' in schema) fail(path, `${FEEDBACK_KEYWORD} is request-only text; it takes no ${FREE_TEXT_KEYWORD} or readOnly`);
       for (const key of ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FEEDBACK_KEYWORD} together with ${key} is not supported`);
       }
-      if (schema.maxLength !== FEEDBACK_MAX_LENGTH) fail(path, `feedback text needs maxLength ${String(FEEDBACK_MAX_LENGTH)}`);
+      if (typeof schema.maxLength !== 'number' || !lengths.includes(schema.maxLength)) {
+        fail(path, `${marker} text needs maxLength ${lengths.join(' or ')}`);
+      }
       return this.lengths(path, schema, 'z.string()');
     }
     if (isFreeText) {
@@ -308,16 +320,30 @@ class Emitter {
     }
     if ('not' in schema) {
       const not = schema.not;
-      if (!isObject(not) || Object.keys(not).length !== 1 || !('required' in not)) {
-        fail(path, 'not is only supported as { required: [...] }');
+      // { required: [...] }, or several such pairs as { anyOf: [{ required }, { required }, ...] }
+      // (ContributionInput, contract 0.23.0): each pair becomes one check.
+      let pairs: { where: string; names: unknown }[];
+      if (isObject(not) && Object.keys(not).length === 1 && 'required' in not) {
+        pairs = [{ where: 'not.required', names: not.required }];
+      } else if (isObject(not) && Object.keys(not).length === 1 && Array.isArray(not.anyOf) && not.anyOf.length >= 2) {
+        pairs = not.anyOf.map((entry, i) => {
+          if (!isObject(entry) || Object.keys(entry).length !== 1 || !('required' in entry)) {
+            fail(path, 'not.anyOf entries are only supported as { required: [...] }');
+          }
+          return { where: `not.anyOf.${String(i)}.required`, names: entry.required };
+        });
+      } else {
+        fail(path, 'not is only supported as { required: [...] } or { anyOf: [{ required: [...] }, ...] }');
       }
-      const together = nameList(path, 'not.required', not.required, defined);
-      const condition = together.map((name) => `isPresent(value, ${literal(name)})`).join(' && ');
-      checks.push(
-        `${inner}if (${condition}) {\n` +
-          `${inner}  ctx.addIssue({ code: 'custom', message: ${literal(`${together.join(', ')} exclude each other`)}, path: [] });\n` +
-          `${inner}}`,
-      );
+      for (const pair of pairs) {
+        const together = nameList(path, pair.where, pair.names, defined);
+        const condition = together.map((name) => `isPresent(value, ${literal(name)})`).join(' && ');
+        checks.push(
+          `${inner}if (${condition}) {\n` +
+            `${inner}  ctx.addIssue({ code: 'custom', message: ${literal(`${together.join(', ')} exclude each other`)}, path: [] });\n` +
+            `${inner}}`,
+        );
+      }
     }
     if (checks.length > 0) {
       this.helpers.add('isPresent');

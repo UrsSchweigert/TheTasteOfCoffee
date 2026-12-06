@@ -2608,6 +2608,136 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "catalogue_coffee": {
         "ref": "BeanCatalogueCoffee"
+      },
+      "curated": {
+        "ref": "BeanCurated"
+      }
+    }
+  },
+  "BeanCurated": {
+    "properties": {
+      "name": {},
+      "maker_id": {
+        "ref": "Id"
+      },
+      "maker": {},
+      "image_id": {
+        "ref": "Id"
+      },
+      "revision": {
+        "ref": "CuratedRevision"
+      }
+    }
+  },
+  "CuratedRevision": {},
+  "CuratedMaker": {
+    "properties": {
+      "maker_id": {
+        "ref": "Id"
+      },
+      "name": {}
+    }
+  },
+  "CuratedMakerPage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "CuratedMaker"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  },
+  "CuratedCoffeePage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "Bean"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
+      }
+    }
+  },
+  "ContributorCode": {},
+  "ContributorStatus": {
+    "properties": {
+      "contributor_code": {
+        "ref": "ContributorCode"
+      },
+      "contributor": {},
+      "publication_consent": {}
+    }
+  },
+  "ContributorConsent": {
+    "properties": {
+      "publication_consent": {}
+    }
+  },
+  "CuratedName": {},
+  "CuratedMakerName": {},
+  "ContributionInput": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "bean_id": {
+        "ref": "Id"
+      },
+      "barcode": {
+        "ref": "Barcode"
+      },
+      "name": {
+        "ref": "CuratedName"
+      },
+      "maker": {
+        "ref": "CuratedMakerName"
+      },
+      "maker_id": {
+        "ref": "Id"
+      },
+      "attributes": {
+        "ref": "BeanAttributes"
+      }
+    }
+  },
+  "ContributionState": {},
+  "Contribution": {
+    "properties": {
+      "contribution_id": {
+        "ref": "Id"
+      },
+      "state": {
+        "ref": "ContributionState"
+      },
+      "created_at": {
+        "ref": "Timestamp"
+      },
+      "bean_id": {
+        "ref": "Id"
+      },
+      "barcode": {
+        "ref": "Barcode"
+      },
+      "photo_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      }
+    }
+  },
+  "ContributionPage": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "Contribution"
+        }
+      },
+      "next_cursor": {
+        "ref": "Cursor"
       }
     }
   },
@@ -2834,6 +2964,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "values": {
         "ref": "ShelfEntryInput"
+      },
+      "curated_revision": {
+        "ref": "CuratedRevision"
       }
     }
   },

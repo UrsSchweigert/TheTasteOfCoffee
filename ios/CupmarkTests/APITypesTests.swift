@@ -280,6 +280,48 @@ final class APITypesTests: XCTestCase {
         )
         let placementItem = try API.PlacementEventItem(placementId: "roaster_one", event: first(Vocabulary.PlacementEvent.self))
         let placementBatch = API.PlacementEventsRequest(vocabularyVersion: Vocabulary.version, items: [placementItem])
+        // Curated entries and trusted contributors (M8-T1, ADR 0069). A curated bean has no catalogue coffee.
+        let curated = API.BeanCurated(name: "Example espresso", makerId: id(4), maker: "Example roaster", imageId: id(1), revision: 2)
+        let curatedBean = API.Bean(
+            beanId: id(3),
+            vocabularyVersion: Vocabulary.version,
+            verified: true,
+            openFoodFactsMatch: false,
+            pickedAttributes: attributes,
+            operatorAttributes: attributes,
+            curated: curated
+        )
+        let curatedMaker = API.CuratedMaker(makerId: id(4), name: "Example roaster")
+        let curatedMakers = API.CuratedMakerPage(items: [curatedMaker], nextCursor: "page_8")
+        let curatedCoffees = API.CuratedCoffeePage(items: [curatedBean], nextCursor: "page_9")
+        let contributor = API.ContributorStatus(contributorCode: "7K3M9Q2XRT", contributor: true, publicationConsent: true)
+        let contributorConsent = API.ContributorConsent(publicationConsent: false)
+        let contribution = API.ContributionInput(
+            vocabularyVersion: Vocabulary.version,
+            barcode: "4006381333931",
+            name: "Example espresso",
+            maker: "Example roaster",
+            attributes: attributes
+        )
+        // A bean and a barcode exclude each other, and a picked maker replaces a typed one, so a second request holds them.
+        let contributionForBean = API.ContributionInput(
+            vocabularyVersion: Vocabulary.version,
+            beanId: id(2),
+            makerId: id(4),
+            attributes: API.BeanAttributes()
+        )
+        let submitted = try API.Contribution(
+            contributionId: id(8),
+            state: XCTUnwrap(API.ContributionState.allCases.first),
+            createdAt: timestamp("2026-12-06T10:00:00.000Z"),
+            beanId: id(2),
+            barcode: "4006381333931",
+            photoIds: [id(9)]
+        )
+        let submissions = API.ContributionPage(items: [submitted], nextCursor: "page_10")
+        // A shelf entry whose bean has a published curated entry carries its revision (ADR 0069 point 7).
+        var shelfEntryWithRevision = shelfEntry
+        shelfEntryWithRevision.curatedRevision = 2
 
         var all: [any APIObject] = []
         all.append(attributes)
@@ -337,6 +379,18 @@ final class APITypesTests: XCTestCase {
         all.append(coffee)
         all.append(coffeePage)
         all.append(coffeeDetail)
+        all.append(curated)
+        all.append(curatedBean)
+        all.append(curatedMaker)
+        all.append(curatedMakers)
+        all.append(curatedCoffees)
+        all.append(contributor)
+        all.append(contributorConsent)
+        all.append(contribution)
+        all.append(contributionForBean)
+        all.append(submitted)
+        all.append(submissions)
+        all.append(shelfEntryWithRevision)
         return all
     }
 
@@ -417,6 +471,9 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
+            API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
+            API.ContributorStatus.self, API.ContributorConsent.self,
+            API.ContributionInput.self, API.Contribution.self, API.ContributionPage.self,
         ]
         XCTAssertEqual(Set(types.map { $0.schemaName }), Set(API.Schemas.properties.keys))
         for type in types {
