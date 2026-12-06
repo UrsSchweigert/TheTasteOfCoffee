@@ -79,6 +79,10 @@ export const EXCLUSIVE_GROUPS = [
 export const SERVER_CHECKED_EXCLUSIONS = [
   // A bean is created from a barcode or from a catalogue coffee (M7-T20).
   { schema: 'BeanCreate', properties: ['barcode', 'catalogue_coffee_id'] },
+  // A bean from a catalogue coffee never has a curated entry (ADR 0069 point 1); a response, so the app never sends it.
+  { schema: 'Bean', properties: ['catalogue_coffee', 'curated'] },
+  // A submission names an existing bean or a new barcode (ADR 0069 point 4).
+  { schema: 'ContributionInput', properties: ['bean_id', 'barcode'] },
 ];
 
 /** The components that become hand-written support structs, by their format. */

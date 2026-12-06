@@ -2,25 +2,32 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.3.0
+  version: 0.4.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
     contracts/openapi.yaml; no Swift is generated from it. Every route needs
-    the bearer token of the operator pool (a separate Cognito pool, one
-    operator, TOTP); a token of the app's pool is refused. Read routes come
+    the bearer token of the operator pool (a separate Cognito pool of
+    admins, ADR 0060 addendum, TOTP); a token of the app's pool is refused. Read routes come
     first. Every write is two calls: POST <route>/dry_run validates the
     request, changes nothing and returns the exact effect and a
     confirmation_id; POST <route> with the same body fields and that
     confirmation_id applies it. The confirmation_id is single use, valid for
     10 minutes and bound to the operator, the action and the body (a replayed,
-    expired or mismatched one is 409). No request carries free text. Responses
-    carry it in two documented kinds only: the feedback message, on GET
-    /admin/feedback, marked x-free-text: feedback; and catalogue text marked
-    x-free-text-from (the brand from Open Food Facts on GET /admin/brands, a
-    roaster's name and city from CoffeeDB on GET /admin/brands and GET
-    /admin/roasters; ADR 0053 points 3 and 6). Every other string is an id
-    from contracts/audit/v2/audit.json (or an API enum of contracts/openapi.yaml),
+    expired or mismatched one is 409). The only free text a request carries
+    is a curated entry's product name and a maker's name, typed by an admin
+    (ADR 0060, ADR 0069), marked x-free-text: curated (CuratedName,
+    CuratedMakerName) and taken only by the maker and entry writes. Responses
+    carry free text in three documented kinds only: the feedback message, on
+    GET /admin/feedback, marked x-free-text: feedback; curated text (the
+    same two schemas) on the review queue, maker and entry reads; and
+    catalogue text marked x-free-text-from (the brand from Open Food Facts
+    on GET /admin/brands, a roaster's name and city from CoffeeDB on GET
+    /admin/brands and GET /admin/roasters; ADR 0053 points 3 and 6). One
+    route, GET /admin/photos/{photo_id}, answers a JPEG; every other answer
+    is JSON. Every other string is an id
+    from contracts/audit/v3/audit.json (or an API enum of contracts/openapi.yaml,
+    or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
 
@@ -351,6 +358,253 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contributions:
+    get:
+      operationId: adminListContributions
+      summary: The review queue of trusted contributors' submissions, oldest first (ADR 0069 point 5).
+      description: >-
+        Submissions by state (default pending), oldest first. name and maker
+        are the contributor's typed text (x-free-text: curated); the page
+        renders them as text content, never as markup. The contributor is
+        named by the contributor code only, never by account id, name or
+        email. Photos are fetched with GET /admin/photos/{photo_id}.
+      parameters:
+        - $ref: '#/components/parameters/ContributionStateFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of submissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminContributionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/photos/{photo_id}:
+    get:
+      operationId: adminGetPhoto
+      summary: The JPEG of a submission's photo or of a curated picture.
+      description: >-
+        The stored, metadata-stripped copy (ADR 0016, ADR 0069 point 6) of a
+        contributor's photo or a curated picture, by its server id. Ordinary
+        users' label photos are not served here. The one admin route whose
+        answer is not JSON.
+      parameters:
+        - $ref: '#/components/parameters/PhotoIdPath'
+      responses:
+        '200':
+          description: The JPEG bytes.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_makers:
+    get:
+      operationId: adminListCuratedMakers
+      summary: Every curated maker, A to Z, with its entry numbers.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of makers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCuratedMakerPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminSaveCuratedMaker
+      summary: Create a curated maker or rename one, confirmed by a dry run.
+      description: >-
+        Without maker_id a new maker is created (Applied names it in
+        created_id); with maker_id the maker is renamed, which changes every
+        published entry of it at its next read. name is typed text
+        (x-free-text: curated, at most 60 code points, one line; trimmed, NFC,
+        control characters refused with 400). Audit: subject kind
+        curated_maker, decision curated_maker_saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedMakerEditConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_entries:
+    get:
+      operationId: adminListCuratedEntries
+      summary: Curated entries, drafts and published, A to Z by name, optionally of one maker.
+      parameters:
+        - $ref: '#/components/parameters/MakerFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCuratedEntryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminSaveCuratedEntry
+      summary: Save a curated entry as a draft, confirmed by a dry run (ADR 0069 point 1).
+      description: >-
+        Creates an entry on a new bean (no bean_id) or on an existing bean
+        (bean_id), or changes an entry's draft. Nothing reaches the app until
+        POST /admin/curated_publications publishes it. name is typed text
+        (x-free-text: curated, at most 80 code points, one line; trimmed, NFC,
+        control characters refused with 400). barcode adds a barcode to a new
+        bean or to a bean without one; a barcode another bean has is 409.
+        picture_photo_id promotes a contributor's photo to the curated picture
+        (a new image id); remove_picture: true removes it; never both (the
+        schema refuses both); neither keeps it. contribution_id takes a
+        pending submission over: it becomes accepted when this applies.
+        expected_revision is required when the bean already has an entry and
+        must equal its revision (409 otherwise, so two admins cannot overwrite
+        each other). 409 for a bean made from a catalogue coffee (ADR 0061).
+        404 for an unknown bean, maker, photo or submission. The audit record
+        has subject kind bean and decision curated_entry_saved; Applied names
+        the bean in created_id when a new bean was made.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedEntryEditConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The confirmation is refused (see ConfirmationRefused), the
+            revision is stale, the barcode belongs to another bean, or the bean
+            was made from a catalogue coffee. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contributors:
+    get:
+      operationId: adminListContributors
+      summary: The accounts with the trusted contributor role, by contributor code.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of contributors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminContributorPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminSetContributor
+      summary: Give or take back the trusted contributor role, by contributor code, confirmed by a dry run.
+      description: >-
+        grant true gives the role, false takes it back (new submissions are
+        refused at once; pending ones stay in the queue). An unknown code is
+        404. The audit record has subject kind user (the account's opaque id)
+        and decision contributor_granted or contributor_revoked. Only an admin
+        sets the role; the app API cannot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributorChangeConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -723,6 +977,240 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/curated_makers/dry_run:
+    post:
+      operationId: adminSaveCuratedMakerDryRun
+      summary: Dry run of a maker create or rename; changes nothing.
+      description: >-
+        The effect is the number of published entries whose maker name would
+        change (0 for a new maker).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedMakerEdit'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_entries/dry_run:
+    post:
+      operationId: adminSaveCuratedEntryDryRun
+      summary: Dry run of an entry save; changes nothing.
+      description: >-
+        Same body rules as the write. The effect names the revision the draft
+        would get (to_revision).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedEntryEdit'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The revision is stale, the barcode belongs to another bean, or the bean was made from a catalogue coffee.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_publications:
+    post:
+      operationId: adminPublishCuratedEntry
+      summary: Publish a curated entry's draft, or unpublish the entry, confirmed by a dry run (ADR 0069 point 1).
+      description: >-
+        publish true copies the draft into the bean's curated group and its
+        operator attributes, sets verified and makes it visible to every user
+        at their next read; publish false removes the curated group (the bean
+        and its operator attributes stay). expected_revision must equal the
+        entry's revision (409 otherwise), so an admin publishes what they
+        saw. Audit: subject kind bean, decision curated_entry_published or
+        curated_entry_unpublished.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedPublicationConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The confirmation is refused (see ConfirmationRefused), or the revision is stale. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_publications/dry_run:
+    post:
+      operationId: adminPublishCuratedEntryDryRun
+      summary: Dry run of a publish or unpublish; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratedPublication'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The revision is stale.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contribution_rejections:
+    post:
+      operationId: adminRejectContribution
+      summary: Reject a pending submission, confirmed by a dry run (ADR 0069 point 5).
+      description: >-
+        The submission becomes rejected and its photos are deleted; nothing of
+        it is published. Only a pending submission can be rejected (409
+        otherwise). A submission is accepted by POST /admin/curated_entries
+        with its contribution_id, never here. Audit: subject kind
+        contribution, decision contribution_rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionRejectionConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The confirmation is refused (see ConfirmationRefused), or the submission is not pending. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contribution_rejections/dry_run:
+    post:
+      operationId: adminRejectContributionDryRun
+      summary: Dry run of a rejection; changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionRejection'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The submission is not pending.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/contributors/dry_run:
+    post:
+      operationId: adminSetContributorDryRun
+      summary: Dry run of a role change; changes nothing.
+      description: >-
+        The effect is the number of the account's pending submissions (they
+        stay in the queue either way).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributorChange'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -829,6 +1317,25 @@ components:
       required: false
       schema:
         $ref: '#/components/schemas/BeanState'
+    ContributionStateFilter:
+      name: state
+      in: query
+      required: false
+      description: The state to list; pending when left out.
+      schema:
+        $ref: '#/components/schemas/ContributionState'
+    MakerFilter:
+      name: maker_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Id'
+    PhotoIdPath:
+      name: photo_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
 
   schemas:
     Id:
@@ -912,7 +1419,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v2/audit.json settings, and the server answers
+        its own bounds in audit/v3/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -957,7 +1464,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v2/audit.json actors.
+      description: Closed list audit/v3/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -968,7 +1475,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v2/audit.json processes.
+      description: Closed list audit/v3/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -984,7 +1491,7 @@ components:
         - brand_roaster_matching
 
     SubjectKind:
-      description: Closed list audit/v2/audit.json subject_kinds.
+      description: Closed list audit/v3/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -995,9 +1502,11 @@ components:
         - setting
         - brand
         - roaster
+        - curated_maker
+        - contribution
 
     Mode:
-      description: Closed list audit/v2/audit.json modes.
+      description: Closed list audit/v3/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -1005,7 +1514,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v2/audit.json decisions.
+      description: Closed list audit/v3/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -1034,9 +1543,16 @@ components:
         - suggest_roaster_link
         - link_roaster
         - unlink_roaster
+        - curated_maker_saved
+        - curated_entry_saved
+        - curated_entry_published
+        - curated_entry_unpublished
+        - contribution_rejected
+        - contributor_granted
+        - contributor_revoked
 
     Reason:
-      description: Closed list audit/v2/audit.json reasons.
+      description: Closed list audit/v3/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -1064,9 +1580,11 @@ components:
         - restored
         - exact_name_match
         - suffix_name_match
+        - copied_text
+        - not_coffee
 
     BeanState:
-      description: Closed list audit/v2/audit.json bean_states.
+      description: Closed list audit/v3/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -1075,7 +1593,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v2/audit.json placement_kinds.
+      description: Closed list audit/v3/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -1083,7 +1601,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v2/audit.json feedback_topics.
+      description: Closed list audit/v3/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -1093,7 +1611,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v2/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v3/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -1105,7 +1623,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v2/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v3/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -1468,6 +1986,9 @@ components:
         to_roaster_id:
           description: The linked roaster after the change; absent after an unlink.
           $ref: '#/components/schemas/Id'
+        to_revision:
+          description: The revision a curated entry would have after the write.
+          $ref: '#/components/schemas/Revision'
 
     DryRun:
       description: The answer of every dry-run route.
@@ -1489,6 +2010,9 @@ components:
       required: [audit_id]
       properties:
         audit_id:
+          $ref: '#/components/schemas/Id'
+        created_id:
+          description: The id of the bean or maker the write created; absent when it created none.
           $ref: '#/components/schemas/Id'
 
     PlacementEdit:
@@ -1812,3 +2336,439 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
       not:
         required: [roaster_id, unlink]
+
+    # ---- Curated entries, makers and trusted contributors (ADR 0060, ADR 0069; API 0.4.0) ----
+
+    Barcode:
+      description: EAN-13 (13 digits) or UPC-A (12 digits), as in contracts/openapi.yaml; the server checks the check digit.
+      type: string
+      pattern: '^[0-9]{12,13}$'
+
+    VocabularyVersion:
+      description: The published vocabulary version the attribute ids belong to.
+      type: integer
+      minimum: 1
+      maximum: 6
+      x-vocabulary-version: true
+
+    CoffeeProcess:
+      description: Processing method, the vocabulary list processes (as Process in contracts/openapi.yaml).
+      type: string
+      enum: [washed, natural, honey, pulped_natural, wet_hulled, anaerobic, carbonic_maceration, other, unknown]
+      x-vocabulary: processes
+
+    RoastLevel:
+      type: string
+      enum: [light, medium_light, medium, medium_dark, dark]
+      x-vocabulary: roast_levels
+
+    Origin:
+      type: string
+      enum: [ethiopia, kenya, rwanda, burundi, tanzania, uganda, democratic_republic_of_the_congo, malawi, zambia, zimbabwe, madagascar, cameroon, cote_d_ivoire, togo, yemen, brazil, colombia, peru, ecuador, bolivia, venezuela, guatemala, honduras, el_salvador, nicaragua, costa_rica, panama, mexico, jamaica, dominican_republic, cuba, haiti, puerto_rico, usa, hawaii, india, indonesia, sumatra, java, sulawesi, bali, flores, papua_new_guinea, vietnam, laos, thailand, myanmar, china, timor_leste, philippines, nepal, taiwan, australia, blend, other, unknown]
+      x-vocabulary: origins
+
+    Species:
+      type: string
+      enum: [arabica, robusta, liberica, excelsa, arabica_robusta_blend, unknown, other]
+      x-vocabulary: species
+
+    Variety:
+      type: string
+      enum: [typica, bourbon, red_bourbon, yellow_bourbon, pink_bourbon, caturra, catuai, catucai, mundo_novo, pacas, villa_sarchi, maragogipe, pacamara, geisha, java, sl14, sl28, sl34, ruiru_11, batian, castillo, catimor, sarchimor, parainema, obata, marsellesa, heirloom, ethiopia_74110, ethiopia_74112, s795, wush_wush, sidra, laurina, mixed, other, unknown]
+      x-vocabulary: varieties
+
+    CuratedAttributes:
+      description: >-
+        A curated entry's properties, vocabulary ids only; on publish they
+        become the bean's operator_attributes (BeanAttributes of
+        contracts/openapi.yaml, same property names).
+      type: object
+      additionalProperties: false
+      properties:
+        process:
+          $ref: '#/components/schemas/CoffeeProcess'
+        roast_level:
+          $ref: '#/components/schemas/RoastLevel'
+        origin:
+          $ref: '#/components/schemas/Origin'
+        species:
+          $ref: '#/components/schemas/Species'
+        variety:
+          $ref: '#/components/schemas/Variety'
+
+    Revision:
+      description: The revision of a curated entry; every save adds one.
+      type: integer
+      minimum: 1
+      maximum: 1000000
+
+    ContributorCode:
+      description: >-
+        A contributor code as the app shows it (contracts/openapi.yaml):
+        10 characters of Crockford base32, random, not the account id.
+      type: string
+      pattern: '^[0-9A-HJKMNP-TV-Z]{10}$'
+
+    ContributionState:
+      type: string
+      x-api-enum: contribution_state
+      enum:
+        - pending
+        - accepted
+        - rejected
+
+    CuratedName:
+      description: >-
+        A coffee's product name typed by an admin or a trusted contributor
+        (ADR 0060). At most 80 Unicode code points, one line; the server trims
+        the ends, normalises to NFC and refuses empty text and control
+        characters (400). The page renders it as text, never as markup.
+      type: string
+      minLength: 1
+      maxLength: 80
+      x-free-text: curated
+
+    CuratedMakerName:
+      description: A maker's name, typed as CuratedName, at most 60 Unicode code points.
+      type: string
+      minLength: 1
+      maxLength: 60
+      x-free-text: curated
+
+    AdminContribution:
+      description: >-
+        One submission of a trusted contributor, as the review queue shows it.
+        The contributor is named by the code only.
+      type: object
+      additionalProperties: false
+      required: [contribution_id, state, created_at, contributor_code, vocabulary_version, attributes, photo_ids]
+      properties:
+        contribution_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/ContributionState'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        name:
+          $ref: '#/components/schemas/CuratedName'
+        maker:
+          $ref: '#/components/schemas/CuratedMakerName'
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        attributes:
+          $ref: '#/components/schemas/CuratedAttributes'
+        photo_ids:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Id'
+
+    AdminContributionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminContribution'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminCuratedMaker:
+      type: object
+      additionalProperties: false
+      required: [maker_id, name, entries, published]
+      properties:
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedMakerName'
+        entries:
+          description: The number of the maker's entries, drafts included.
+          $ref: '#/components/schemas/Counter'
+        published:
+          description: The number of the maker's published entries.
+          $ref: '#/components/schemas/Counter'
+
+    AdminCuratedMakerPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminCuratedMaker'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminCuratedEntry:
+      description: >-
+        One curated entry: its draft and, if published, the revision the app
+        shows. published_revision below revision means the draft has changes
+        not yet published.
+      type: object
+      additionalProperties: false
+      required: [bean_id, maker_id, name, revision, vocabulary_version, attributes, updated_at]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedName'
+        revision:
+          $ref: '#/components/schemas/Revision'
+        published_revision:
+          description: The revision the app shows; absent while unpublished.
+          $ref: '#/components/schemas/Revision'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        attributes:
+          $ref: '#/components/schemas/CuratedAttributes'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        image_id:
+          description: The draft's picture, a curated image (GET /admin/photos/{photo_id} with this id).
+          $ref: '#/components/schemas/Id'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
+
+    AdminCuratedEntryPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminCuratedEntry'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    AdminContributor:
+      type: object
+      additionalProperties: false
+      required: [contributor_code, since, publication_consent, pending]
+      properties:
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        since:
+          description: When the role was given.
+          $ref: '#/components/schemas/Timestamp'
+        publication_consent:
+          type: boolean
+        pending:
+          description: The number of the account's pending submissions.
+          $ref: '#/components/schemas/Counter'
+
+    AdminContributorPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminContributor'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CuratedEntryEdit:
+      description: >-
+        A curated entry draft (ADR 0069 point 1). Without bean_id a new bean is made. picture_photo_id and remove_picture exclude each other; remove_picture takes true only.
+      type: object
+      additionalProperties: false
+      required: [maker_id, name, vocabulary_version, attributes]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedName'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        attributes:
+          $ref: '#/components/schemas/CuratedAttributes'
+        picture_photo_id:
+          description: A contributor's photo to promote to the curated picture.
+          $ref: '#/components/schemas/Id'
+        remove_picture:
+          description: Only true is accepted.
+          type: boolean
+        contribution_id:
+          description: The pending submission this save takes over; it becomes accepted.
+          $ref: '#/components/schemas/Id'
+        expected_revision:
+          description: The entry's revision as the admin saw it; required when the bean already has an entry.
+          $ref: '#/components/schemas/Revision'
+      not:
+        required: [picture_photo_id, remove_picture]
+
+    CuratedEntryEditConfirmed:
+      description: >-
+        A curated entry draft (ADR 0069 point 1). Without bean_id a new bean is made. picture_photo_id and remove_picture exclude each other; remove_picture takes true only. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [maker_id, name, vocabulary_version, attributes, confirmation_id]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        barcode:
+          $ref: '#/components/schemas/Barcode'
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedName'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        attributes:
+          $ref: '#/components/schemas/CuratedAttributes'
+        picture_photo_id:
+          description: A contributor's photo to promote to the curated picture.
+          $ref: '#/components/schemas/Id'
+        remove_picture:
+          description: Only true is accepted.
+          type: boolean
+        contribution_id:
+          description: The pending submission this save takes over; it becomes accepted.
+          $ref: '#/components/schemas/Id'
+        expected_revision:
+          description: The entry's revision as the admin saw it; required when the bean already has an entry.
+          $ref: '#/components/schemas/Revision'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+      not:
+        required: [picture_photo_id, remove_picture]
+
+    CuratedMakerEdit:
+      description: >-
+        Create a maker (no maker_id) or rename one.
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedMakerName'
+
+    CuratedMakerEditConfirmed:
+      description: >-
+        Create a maker (no maker_id) or rename one. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [name, confirmation_id]
+      properties:
+        maker_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/CuratedMakerName'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    CuratedPublication:
+      description: >-
+        Publish (true) or unpublish (false) the entry of a bean.
+      type: object
+      additionalProperties: false
+      required: [bean_id, publish, expected_revision, reason_id]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        publish:
+          type: boolean
+        expected_revision:
+          $ref: '#/components/schemas/Revision'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    CuratedPublicationConfirmed:
+      description: >-
+        Publish (true) or unpublish (false) the entry of a bean. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [bean_id, publish, expected_revision, reason_id, confirmation_id]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        publish:
+          type: boolean
+        expected_revision:
+          $ref: '#/components/schemas/Revision'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    ContributionRejection:
+      description: >-
+        Reject a pending submission, with a reason id (for example copied_text, not_coffee, duplicate_barcode, data_error).
+      type: object
+      additionalProperties: false
+      required: [contribution_id, reason_id]
+      properties:
+        contribution_id:
+          $ref: '#/components/schemas/Id'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    ContributionRejectionConfirmed:
+      description: >-
+        Reject a pending submission, with a reason id (for example copied_text, not_coffee, duplicate_barcode, data_error). With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [contribution_id, reason_id, confirmation_id]
+      properties:
+        contribution_id:
+          $ref: '#/components/schemas/Id'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    ContributorChange:
+      description: >-
+        Give (grant true) or take back (false) the trusted contributor role of the account with this code.
+      type: object
+      additionalProperties: false
+      required: [contributor_code, grant, reason_id]
+      properties:
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        grant:
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    ContributorChangeConfirmed:
+      description: >-
+        Give (grant true) or take back (false) the trusted contributor role of the account with this code. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [contributor_code, grant, reason_id, confirmation_id]
+      properties:
+        contributor_code:
+          $ref: '#/components/schemas/ContributorCode'
+        grant:
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'

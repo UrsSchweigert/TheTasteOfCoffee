@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v2/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v3/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -7,15 +7,21 @@
 // The generic schema rules (no free string, bounded numbers, closed objects,
 // anchored patterns) are those of lib/openapi.mjs: lintSchemas runs on the
 // admin document too. What differs here, on purpose:
-//   - the one free-text field is marked `x-free-text: feedback` (ADR 0043),
+//   - the feedback message is marked `x-free-text: feedback` (ADR 0043),
 //     is response-only and lives in exactly one place (checkAdminFreeText);
+//   - the typed curated text (ADR 0060, ADR 0069) is marked `x-free-text:
+//     curated` on the schemas of ADMIN_CURATED_TEXT, taken only by the maker
+//     and entry writes and returned only by the listed reads
+//     (checkAdminCuratedText);
+//   - one route answers a JPEG (ADMIN_RAW_RESPONSES), every other one JSON;
 //   - catalogue text (`x-free-text-from`, ADR 0053 point 6) is response-only
 //     and lives in the fields of ADMIN_CATALOGUE_TEXT only
 //     (checkAdminCatalogueText);
 //   - every write route is a pair: POST <route>/dry_run, then POST <route>
 //     with a required confirmation_id (checkAdminStructure);
-//   - enums bind to the audit lists (`x-audit-list`), not the coffee
-//     vocabulary (checkAdminBindings).
+//   - enums bind to the audit lists (`x-audit-list`), and the attribute ids of
+//     a curated entry to the coffee vocabulary (`x-vocabulary`,
+//     checkAdminBindings).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,8 +29,8 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, checkResponseOnlyFields, findRequestFreeText,
-  forEachSchema, lintSchemas, parseOpenApi, resolveRef,
+  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, checkResponseOnlyFields, findRequestFreeText,
+  forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
 export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
@@ -36,7 +42,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 2;
+export const AUDIT_VERSION = 3;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -45,6 +51,28 @@ export const ADMIN_FREE_TEXT_MAX_LENGTH = 1000;
 export const FEEDBACK_SCHEMA = 'FeedbackItem';
 export const FEEDBACK_PROPERTY = 'message';
 export const FEEDBACK_OPERATION = 'adminListFeedback';
+
+/**
+ * The typed curated text of the admin API (ADR 0060, ADR 0069): component
+ * string schemas marked `x-free-text: curated` with their exact maxLength. Only
+ * the request bodies of `requests` may reach them, and only the responses of
+ * `responses`. Admins type and read them; the app never sees this API.
+ */
+export const ADMIN_CURATED_TEXT = [
+  {
+    schema: 'CuratedName', maxLength: 80,
+    requests: ['adminSaveCuratedEntry', 'adminSaveCuratedEntryDryRun'],
+    responses: ['adminListContributions', 'adminListCuratedEntries'],
+  },
+  {
+    schema: 'CuratedMakerName', maxLength: 60,
+    requests: ['adminSaveCuratedMaker', 'adminSaveCuratedMakerDryRun'],
+    responses: ['adminListContributions', 'adminListCuratedMakers'],
+  },
+];
+
+/** The one admin route that answers something other than JSON: a stored JPEG (ADR 0069 point 6). */
+export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
 
 /**
  * The only fields of the admin API that carry catalogue text (response-only,
@@ -65,6 +93,8 @@ export const APPLIED_SCHEMA = 'Applied';
 
 /** Keywords that bind a schema to the audit lists. */
 export const AUDIT_KEYWORDS = ['x-audit-list', 'x-audit-keys', 'x-audit-settings-range'];
+/** Vocabulary keywords the admin API may use (curated entry attributes, ADR 0069). */
+export const ADMIN_VOCABULARY_KEYWORDS = ['x-vocabulary', 'x-vocabulary-version'];
 
 /** Lists of audit.json that a schema binds by `x-audit-list` (enum) or `x-audit-keys` (property names). */
 export const AUDIT_LISTS = [
@@ -84,7 +114,11 @@ export const MIRRORED_VOCABULARY_LISTS = ['feedback_topics', 'placement_events']
 /** Property names a request body may never carry: the server owns them or they name an identity. */
 export const SERVER_OWNED_REQUEST_FIELDS = ['operator_id', 'operator', 'actor', 'audit_id', 'at', 'version', 'expires_at', 'user_id', 'user', 'sub'];
 
-/** Property names that suggest typed text. Allowed only as FeedbackItem.message. */
+/**
+ * Property names that suggest typed text. Allowed only as FeedbackItem.message,
+ * the catalogue text fields, and a property that is exactly a `$ref` to a
+ * schema of ADMIN_CURATED_TEXT.
+ */
 export const TEXT_LIKE_NAMES = ['message', 'text', 'note', 'notes', 'comment', 'comments', 'name', 'email', 'address', 'label', 'title', 'body', 'reason', 'description'];
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
@@ -339,6 +373,7 @@ export function checkAdminStructure(doc) {
 
     const responses = isMap(op.responses) ? op.responses : {};
     if (!Object.keys(responses).some((code) => /^2\d\d$/.test(code))) problems.push(`${where}: no success response`);
+    if (ADMIN_RAW_RESPONSES[op.operationId] !== undefined && method !== 'get') problems.push(`${where}: only a GET may answer ${ADMIN_RAW_RESPONSES[op.operationId]}`);
     for (const code of ENDPOINT_CODES) if (!(code in responses)) problems.push(`${where}: no ${code} response`);
     for (const [code, raw] of Object.entries(responses)) {
       const response = derefNode(doc, raw);
@@ -348,8 +383,14 @@ export function checkAdminStructure(doc) {
         continue;
       }
       for (const [mediaType, media] of Object.entries(isMap(response.content) ? response.content : {})) {
-        if (mediaType !== JSON_MEDIA_TYPE) problems.push(`${where} ${code}: media type ${mediaType} is not allowed`);
+        const raw = ADMIN_RAW_RESPONSES[op.operationId];
+        const isRaw = raw !== undefined && mediaType === raw && method === 'get' && /^2\d\d$/.test(code);
+        if (mediaType !== JSON_MEDIA_TYPE && !isRaw) problems.push(`${where} ${code}: media type ${mediaType} is not allowed`);
         if (!isMap(media) || media.schema === undefined) problems.push(`${where} ${code}: ${mediaType} has no schema`);
+        const schema = media?.schema;
+        if (isRaw && !(isMap(schema) && Object.keys(schema).sort().join() === 'contentMediaType,type' && schema.type === 'string' && schema.contentMediaType === raw)) {
+          problems.push(`${where} ${code}: a ${raw} body must be exactly { type: string, contentMediaType: ${raw} }`);
+        }
       }
     }
   }
@@ -415,13 +456,13 @@ export function checkAdminStructure(doc) {
   return problems;
 }
 
-/** Every schema node that holds the free-text marker, with its path. */
+/** Every node that holds the free-text marker with a value other than curated (checkAdminCuratedText's), with its path. */
 function markedNodes(doc) {
   const found = [];
   const walk = (node, path) => {
     if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
     else if (isMap(node)) {
-      if (ADMIN_FREE_TEXT_KEYWORD in node) found.push({ node, path });
+      if (ADMIN_FREE_TEXT_KEYWORD in node && node[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER) found.push({ node, path });
       for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
     }
   };
@@ -475,11 +516,13 @@ export function checkAdminFreeText(doc) {
   if (!feedbackRoute || feedbackRoute.method !== 'get') problems.push(`${FEEDBACK_OPERATION} must be a GET route`);
 
   // No other property is named like text.
+  const curatedRefs = ADMIN_CURATED_TEXT.map((f) => SCHEMAS_PREFIX + f.schema);
   forEachSchema(doc, (schema, path) => {
     if (!isMap(schema?.properties)) return;
-    for (const name of Object.keys(schema.properties)) {
+    for (const [name, child] of Object.entries(schema.properties)) {
       const isCatalogueText = path.length === 1 && ADMIN_CATALOGUE_TEXT.some((f) => path[0] === SCHEMAS_PREFIX + f.schema && name === f.property);
-      if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
+      const isCuratedText = isMap(child) && curatedRefs.includes(child.$ref) && Object.keys(child).every((k) => ['$ref', 'description'].includes(k));
+      if (TEXT_LIKE_NAMES.includes(name) && !isCatalogueText && !isCuratedText && !(path[0] === SCHEMAS_PREFIX + FEEDBACK_SCHEMA && name === FEEDBACK_PROPERTY)) {
         problems.push(`${path.join('/')}: property ${name} is named like text; the feedback message is the only text`);
       }
     }
@@ -525,6 +568,69 @@ export function checkAdminCatalogueText(doc) {
 }
 
 /**
+ * The typed curated text (ADR 0060, ADR 0069). Fails if
+ * - `x-free-text: curated` sits anywhere but on the schemas of
+ *   ADMIN_CURATED_TEXT, or one of them lacks it, or one is not a string of
+ *   exactly its maxLength, minLength 1, without enum, pattern, format, readOnly
+ *   or `x-free-text-from`;
+ * - a request body of any operation not in its `requests` reaches it, or any
+ *   parameter, callback or components.requestBodies/parameters/callbacks entry;
+ * - a response of any operation not in its `responses` reaches it, or a
+ *   components.responses entry does.
+ */
+export function checkAdminCuratedText(doc) {
+  const problems = [];
+  const pointers = ADMIN_CURATED_TEXT.map((f) => `components/schemas/${f.schema}`);
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      if (node[ADMIN_FREE_TEXT_KEYWORD] === CURATED_MARKER && !pointers.includes(path.join('/'))) {
+        problems.push(`#/${path.join('/')}: ${ADMIN_FREE_TEXT_KEYWORD}: ${CURATED_MARKER} is allowed only on ${pointers.map((p) => `#/${p}`).join(', ')}`);
+      }
+      for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+    }
+  };
+  scan(doc, []);
+  for (const field of ADMIN_CURATED_TEXT) {
+    const schema = doc?.components?.schemas?.[field.schema];
+    const where = `#/components/schemas/${field.schema}`;
+    if (!isMap(schema)) {
+      problems.push(`${where}: missing (the typed curated text of ADR 0069)`);
+      continue;
+    }
+    if (schema[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER) problems.push(`${where}: must carry ${ADMIN_FREE_TEXT_KEYWORD}: ${CURATED_MARKER}`);
+    if (schema.type !== 'string') problems.push(`${where}: curated text is a string`);
+    if (schema.maxLength !== field.maxLength) problems.push(`${where}: curated text needs maxLength ${field.maxLength}`);
+    if (schema.minLength !== 1) problems.push(`${where}: curated text needs minLength 1`);
+    for (const key of ['enum', 'pattern', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in schema) problems.push(`${where}: curated text takes no ${key}`);
+    }
+  }
+  const reaches = (node, name) => reachableSchemas(doc, node).has(name);
+  for (const { op, where } of operations(doc)) {
+    for (const field of ADMIN_CURATED_TEXT) {
+      if (op.requestBody !== undefined && reaches(op.requestBody, field.schema) && !field.requests.includes(op.operationId)) {
+        problems.push(`${where}: its request body reaches ${field.schema}; only ${field.requests.join(', ')} take it`);
+      }
+      for (const key of ['parameters', 'callbacks']) {
+        if (op[key] !== undefined && reaches(op[key], field.schema)) problems.push(`${where}: its ${key} reach ${field.schema}`);
+      }
+      if (op.responses !== undefined && reaches(op.responses, field.schema) && !field.responses.includes(op.operationId)) {
+        problems.push(`${where}: its responses reach ${field.schema}; only ${field.responses.join(', ')} return it`);
+      }
+    }
+  }
+  for (const kind of ['requestBodies', 'parameters', 'callbacks', 'responses']) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      for (const field of ADMIN_CURATED_TEXT) {
+        if (reaches(value, field.schema)) problems.push(`components.${kind}.${name}: reaches ${field.schema}`);
+      }
+    }
+  }
+  return [...new Set(problems)];
+}
+
+/**
  * The generic schema lint of lib/openapi.mjs on the admin document. The one
  * valid free-text node is rewritten to the shape that lint already accepts
  * (checkAdminFreeText proves it is the right node), and the audit keywords are
@@ -550,7 +656,9 @@ export function lintAdminSchemas(doc) {
     if (Number.isInteger(message.maxLength)) message.maxLength = Math.min(message.maxLength, FREE_TEXT_MAX_LENGTH);
   }
   walk(copy);
-  return lintSchemas(copy);
+  // The typed curated text: lintSchemas' own table, with the admin's schemas.
+  const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
+  return lintSchemas(copy, typedText);
 }
 
 /**
@@ -563,19 +671,38 @@ export function lintAdminSchemas(doc) {
  *   every setting (the server checks each setting's own bounds);
  * - no unknown `x-audit-*` keyword; every audit list is used by some schema.
  */
-export function checkAdminBindings(doc, audit, languages = ['de', 'en']) {
+export function checkAdminBindings(doc, audit, languages = ['de', 'en'], vocabulary = undefined) {
   const problems = [];
   const used = new Set();
   const listIds = (name) => (Object.hasOwn(audit.lists, name) ? idsOf(audit.lists[name]) : undefined);
+  let context = vocabulary;
+  const vocabularyContext = () => {
+    context ??= loadVocabularyContext();
+    return context;
+  };
 
   forEachSchema(doc, (schema, path, context) => {
     if (!isMap(schema) || context.inNot) return;
     const where = path.join('/');
     for (const key of Object.keys(schema)) {
       if (key.startsWith('x-audit') && !AUDIT_KEYWORDS.includes(key)) problems.push(`${where}: unknown keyword ${key}`);
+      if (key.startsWith('x-vocabulary') && !ADMIN_VOCABULARY_KEYWORDS.includes(key)) problems.push(`${where}: keyword ${key} is not used in the admin API`);
+    }
+    if (schema['x-vocabulary-version'] !== undefined) {
+      const latest = vocabularyContext().latestPublished;
+      if (schema['x-vocabulary-version'] !== true) problems.push(`${where}: x-vocabulary-version must be true`);
+      if (schema.type !== 'integer' || schema.minimum !== 1 || schema.maximum !== latest) {
+        problems.push(`${where}: vocabulary version must be an integer from 1 to the latest published version ${latest}`);
+      }
     }
     if ('enum' in schema) {
-      if (schema['x-audit-list'] !== undefined) {
+      if (schema['x-vocabulary'] !== undefined) {
+        const name = schema['x-vocabulary'];
+        const expected = vocabularyContext().lists[name];
+        if (!expected) problems.push(`${where}: x-vocabulary ${JSON.stringify(name)} is not a published vocabulary list`);
+        else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) problems.push(`${where}: enum differs from vocabulary ${name}`);
+        if (schema['x-audit-list'] !== undefined || schema[API_ENUM_KEYWORD] !== undefined) problems.push(`${where}: x-vocabulary together with another binding`);
+      } else if (schema['x-audit-list'] !== undefined) {
         const name = schema['x-audit-list'];
         const expected = listIds(name);
         used.add(name);
@@ -593,10 +720,12 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en']) {
       } else if (schema['x-i18n-languages'] === true) {
         if (JSON.stringify([...(schema.enum ?? [])].sort()) !== JSON.stringify([...languages].sort())) problems.push(`${where}: enum differs from the i18n languages ${languages.join(', ')}`);
       } else {
-        problems.push(`${where}: enum without x-audit-list; every enum must be drawn from the audit lists (or be an ${API_ENUM_KEYWORD} list, or the i18n languages)`);
+        problems.push(`${where}: enum without x-audit-list; every enum must be drawn from the audit lists (or be an ${API_ENUM_KEYWORD} list, the i18n languages, or an x-vocabulary list)`);
       }
     } else if (schema['x-audit-list'] !== undefined) {
       problems.push(`${where}: x-audit-list without enum`);
+    } else if (schema['x-vocabulary'] !== undefined) {
+      problems.push(`${where}: x-vocabulary without enum`);
     }
 
     if (schema['x-audit-keys'] !== undefined) {
@@ -627,7 +756,7 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en']) {
 /** Compiles the component schemas with ajv in strict mode; returns `validate(name, value)`. */
 export function compileAdminSchemas(doc) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-  for (const keyword of [...AUDIT_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
+  for (const keyword of [...AUDIT_KEYWORDS, ...ADMIN_VOCABULARY_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
   ajv.addFormat('date', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   ajv.addFormat('date-time', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/);
   const schemas = JSON.parse(JSON.stringify(doc.components?.schemas ?? {}).replaceAll(`"${SCHEMAS_PREFIX}`, '"#/$defs/'));
@@ -643,13 +772,14 @@ export function compileAdminSchemas(doc) {
 }
 
 /** All checks together, as used by bin/lint-admin.mjs. */
-export function checkAdminOpenApi(doc, audit, languages) {
+export function checkAdminOpenApi(doc, audit, languages, vocabulary = undefined) {
   const problems = [
     ...checkAdminStructure(doc),
     ...checkAdminFreeText(doc),
+    ...checkAdminCuratedText(doc),
     ...checkAdminCatalogueText(doc),
     ...lintAdminSchemas(doc),
-    ...checkAdminBindings(doc, audit, languages),
+    ...checkAdminBindings(doc, audit, languages, vocabulary),
   ];
   try {
     compileAdminSchemas(doc);

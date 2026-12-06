@@ -93,4 +93,5 @@ What this costs, what it rules out, when to revisit.
 - [0066 A bag's photo can be taken after saving, and a photo is checked for the shelf label](0066-bag-photo-after-saving.md)
 - [0067 CoffeeDB by direct lookup, behind a switch; no copy of the catalogue](0067-coffeedb-direct-lookup-behind-a-switch.md)
 - [0068 A stored bag saves every change at once](0068-stored-bag-saves-every-change-at-once.md)
+- [0069 Curated coffee entries, trusted contributors and review: the design](0069-curated-entries-contributors-and-review.md)
 - [0070 Only offered coffees in the lists, Explore on the title screen with "Browse roasters", and "Roasters near me" on the device](0070-offered-coffees-explore-on-the-title-screen-and-roasters-near-me.md)

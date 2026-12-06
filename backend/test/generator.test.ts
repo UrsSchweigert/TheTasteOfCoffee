@@ -58,6 +58,19 @@ describe('generator', () => {
     );
   });
 
+  it('emits the request-only curated name and maker (ADR 0069) like the feedback message, only with maxLength 80 or 60', () => {
+    for (const maxLength of [80, 60]) {
+      const source = generate({ A: { type: 'string', minLength: 1, maxLength, 'x-free-text': 'curated' } });
+      expect(source).toContain(`.refine((value) => codePointLength(value) <= ${String(maxLength)}, { error: 'Too long' });`);
+    }
+    expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 1000, 'x-free-text': 'curated' } })).toThrow(/curated text needs maxLength 80 or 60/);
+    expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 80, 'x-free-text': 'feedback' } })).toThrow(/feedback text needs maxLength 1000/);
+    expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 80, readOnly: true, 'x-free-text': 'curated' } })).toThrow(/readOnly is only supported/);
+    // The published text is response-only text of the source curated.
+    expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 80, readOnly: true, 'x-free-text-from': 'curated' } })).not.toThrow();
+    expect(() => generate({ A: { type: 'string', minLength: 1, maxLength: 80, readOnly: true, 'x-free-text-from': 'contributor' } })).toThrow(/must be one of/);
+  });
+
   it.each([
     ['another marker value', { type: 'string', maxLength: 1000, 'x-free-text': 'note' }, /must be feedback/],
     ['another length', { type: 'string', maxLength: 5000, 'x-free-text': 'feedback' }, /needs maxLength 1000/],

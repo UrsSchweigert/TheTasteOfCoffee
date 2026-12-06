@@ -434,6 +434,15 @@ export const BeanCatalogueCoffeeSchema = z.strictObject({
 });
 export type BeanCatalogueCoffee = z.infer<typeof BeanCatalogueCoffeeSchema>;
 
+export const BeanCuratedSchema = z.strictObject({
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 80, { error: 'Too long' }),
+  maker_id: IdSchema,
+  maker: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' }),
+  image_id: IdSchema.optional(),
+  revision: z.int().min(1).max(1000000),
+});
+export type BeanCurated = z.infer<typeof BeanCuratedSchema>;
+
 export const BeanSchema = z.strictObject({
   bean_id: IdSchema,
   vocabulary_version: VocabularyVersionSchema,
@@ -445,8 +454,86 @@ export const BeanSchema = z.strictObject({
   operator_attributes: BeanAttributesSchema,
   roaster: RoasterSchema.optional(),
   catalogue_coffee: BeanCatalogueCoffeeSchema.optional(),
+  curated: BeanCuratedSchema.optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'catalogue_coffee') && isPresent(value, 'curated')) {
+    ctx.addIssue({ code: 'custom', message: 'catalogue_coffee, curated exclude each other', path: [] });
+  }
 });
 export type Bean = z.infer<typeof BeanSchema>;
+
+export const CuratedMakerSchema = z.strictObject({
+  maker_id: IdSchema,
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' }),
+});
+export type CuratedMaker = z.infer<typeof CuratedMakerSchema>;
+
+export const CuratedMakerPageSchema = z.strictObject({
+  items: z.array(CuratedMakerSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type CuratedMakerPage = z.infer<typeof CuratedMakerPageSchema>;
+
+export const CuratedCoffeePageSchema = z.strictObject({
+  items: z.array(BeanSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type CuratedCoffeePage = z.infer<typeof CuratedCoffeePageSchema>;
+
+export const ContributorCodeSchema = z.string().regex(new RegExp('^[0-9A-HJKMNP-TV-Z]{10}$', 'u'));
+export type ContributorCode = z.infer<typeof ContributorCodeSchema>;
+
+export const ContributorStatusSchema = z.strictObject({
+  contributor_code: ContributorCodeSchema,
+  contributor: z.boolean(),
+  publication_consent: z.boolean(),
+});
+export type ContributorStatus = z.infer<typeof ContributorStatusSchema>;
+
+export const ContributorConsentSchema = z.strictObject({
+  publication_consent: z.boolean(),
+});
+export type ContributorConsent = z.infer<typeof ContributorConsentSchema>;
+
+export const CuratedNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 80, { error: 'Too long' });
+export type CuratedName = z.infer<typeof CuratedNameSchema>;
+
+export const CuratedMakerNameSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 60, { error: 'Too long' });
+export type CuratedMakerName = z.infer<typeof CuratedMakerNameSchema>;
+
+export const ContributionInputSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  bean_id: IdSchema.optional(),
+  barcode: BarcodeSchema.optional(),
+  name: CuratedNameSchema.optional(),
+  maker: CuratedMakerNameSchema.optional(),
+  maker_id: IdSchema.optional(),
+  attributes: BeanAttributesSchema,
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'bean_id') && isPresent(value, 'barcode')) {
+    ctx.addIssue({ code: 'custom', message: 'bean_id, barcode exclude each other', path: [] });
+  }
+});
+export type ContributionInput = z.infer<typeof ContributionInputSchema>;
+
+export const ContributionStateSchema = z.enum(['pending', 'accepted', 'rejected']);
+export type ContributionState = z.infer<typeof ContributionStateSchema>;
+
+export const ContributionSchema = z.strictObject({
+  contribution_id: IdSchema,
+  state: ContributionStateSchema,
+  created_at: TimestampSchema,
+  bean_id: IdSchema.optional(),
+  barcode: BarcodeSchema.optional(),
+  photo_ids: z.array(IdSchema).max(3),
+});
+export type Contribution = z.infer<typeof ContributionSchema>;
+
+export const ContributionPageSchema = z.strictObject({
+  items: z.array(ContributionSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type ContributionPage = z.infer<typeof ContributionPageSchema>;
 
 export const PickListStatusSchema = z.enum(['ok', 'not_available']);
 export type PickListStatus = z.infer<typeof PickListStatusSchema>;
@@ -869,6 +956,19 @@ export const componentSchemas = {
   BeanAttributes: BeanAttributesSchema,
   BeanCreate: BeanCreateSchema,
   Bean: BeanSchema,
+  BeanCurated: BeanCuratedSchema,
+  CuratedMaker: CuratedMakerSchema,
+  CuratedMakerPage: CuratedMakerPageSchema,
+  CuratedCoffeePage: CuratedCoffeePageSchema,
+  ContributorCode: ContributorCodeSchema,
+  ContributorStatus: ContributorStatusSchema,
+  ContributorConsent: ContributorConsentSchema,
+  CuratedName: CuratedNameSchema,
+  CuratedMakerName: CuratedMakerNameSchema,
+  ContributionInput: ContributionInputSchema,
+  ContributionState: ContributionStateSchema,
+  Contribution: ContributionSchema,
+  ContributionPage: ContributionPageSchema,
   BeanCatalogueCoffee: BeanCatalogueCoffeeSchema,
   Roaster: RoasterSchema,
   CountryCode: CountryCodeSchema,

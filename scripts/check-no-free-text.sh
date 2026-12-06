@@ -9,8 +9,12 @@
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
 # - contracts/admin.openapi.yaml (the operator API, ADR 0048) follows the same
-#   rules; its one free-text field is the read-only feedback message marked
-#   `x-free-text: feedback`. Every write route needs a confirmation_id.
+#   rules; its free text is the read-only feedback message marked
+#   `x-free-text: feedback` and the curated name and maker an admin types
+#   (`x-free-text: curated`, ADR 0069). Every write route needs a confirmation_id.
+# - The app's typed curated fields (ADR 0060, ADR 0069) are allowed in the
+#   contract since 0.23.0; their one input directory in ios/ is added here with
+#   M8-T6.
 # Run from anywhere; exits 1 on any finding.
 set -euo pipefail
 

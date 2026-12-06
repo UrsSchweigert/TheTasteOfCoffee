@@ -13,12 +13,14 @@
 //   type string         enum (strings only) | pattern (compiled with the `u` flag, as
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
-//                       | response-only free text: `x-free-text-from: open_food_facts`
-//                       or `coffeedb` with `readOnly: true` and `maxLength` (ADR 0005,
-//                       ADR 0053), emitted as a
+//                       | response-only free text: `x-free-text-from: open_food_facts`,
+//                       `coffeedb` or `curated` with `readOnly: true` and `maxLength`
+//                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
-//                       (ADR 0043), emitted the same way; without a marker a string
+//                       (ADR 0043), and the typed curated name and maker,
+//                       `x-free-text: curated` with `maxLength` 80 or 60 (ADR 0069),
+//                       emitted the same way; without a marker a string
 //                       with no enum, pattern or format throws
 //   type integer        z.int(); minimum, maximum (inclusive), multipleOf (exact `%`,
 //                       dyadic steps only, as the contract lint requires)
@@ -65,11 +67,14 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb']);
-/** The one request-only free text, the feedback message (contracts/lib/openapi.mjs, FEEDBACK_*). */
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated']);
+/**
+ * Request-only typed text, by marker, with the lengths it may have
+ * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
+ * curated name and maker. Where each may sit is the contract lint's job.
+ */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const FEEDBACK_MARKER = 'feedback';
-const FEEDBACK_MAX_LENGTH = 1000;
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),
@@ -179,12 +184,18 @@ class Emitter {
     const isFreeText = FREE_TEXT_KEYWORD in schema;
     if ('readOnly' in schema && !isFreeText) fail(path, `readOnly is only supported on response-only free text (${FREE_TEXT_KEYWORD})`);
     if (FEEDBACK_KEYWORD in schema) {
-      if (schema[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) fail(path, `${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
+      const marker = schema[FEEDBACK_KEYWORD];
+      const lengths = typeof marker === 'string' && Object.hasOwn(TYPED_TEXT_LENGTHS, marker) ? TYPED_TEXT_LENGTHS[marker] : undefined;
+      if (lengths === undefined || typeof marker !== 'string') {
+        fail(path, `${FEEDBACK_KEYWORD} must be ${Object.keys(TYPED_TEXT_LENGTHS).join(' or ')}`);
+      }
       if (isFreeText || 'readOnly' in schema) fail(path, `${FEEDBACK_KEYWORD} is request-only text; it takes no ${FREE_TEXT_KEYWORD} or readOnly`);
       for (const key of ['enum', 'pattern', 'format']) {
         if (key in schema) fail(path, `${FEEDBACK_KEYWORD} together with ${key} is not supported`);
       }
-      if (schema.maxLength !== FEEDBACK_MAX_LENGTH) fail(path, `feedback text needs maxLength ${String(FEEDBACK_MAX_LENGTH)}`);
+      if (typeof schema.maxLength !== 'number' || !lengths.includes(schema.maxLength)) {
+        fail(path, `${marker} text needs maxLength ${lengths.join(' or ')}`);
+      }
       return this.lengths(path, schema, 'z.string()');
     }
     if (isFreeText) {

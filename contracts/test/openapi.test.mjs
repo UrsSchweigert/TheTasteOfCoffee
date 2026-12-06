@@ -4,6 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CURATED_PUBLISHED_TEXT,
+  CURATED_SUBMISSION,
+  CURATED_TYPED_TEXT,
+  TYPED_TEXT_FIELDS,
+  checkCuratedText,
   FEEDBACK_MAX_LENGTH,
   FREE_TEXT_MAX_LENGTH,
   FREE_TEXT_SOURCES,
@@ -100,6 +105,10 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'GET /beans/{bean_id}/recipes/top',
     'POST /feedback', 'POST /placement_events',
     'GET /roaster_countries', 'GET /roasters', 'GET /roasters/{roaster_id}/coffees', 'GET /catalogue_coffees/{catalogue_coffee_id}',
+    // M8-T1, ADR 0069: the curated browse path and the trusted contributor routes.
+    'GET /curated_makers', 'GET /curated_makers/{maker_id}/coffees',
+    'GET /contributor', 'PUT /contributor/consent',
+    'GET /contributions', 'POST /contributions', 'DELETE /contributions/{contribution_id}', 'POST /contributions/{contribution_id}/photos',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
     ['get', 'put', 'post', 'delete', 'patch'].filter((m) => item[m]).map((m) => `${m.toUpperCase()} ${route}`));
@@ -1741,7 +1750,8 @@ const coffeedbText = (extra = {}) => freeText({ 'x-free-text-from': 'coffeedb', 
 const ROASTER_URL = '^https://coffeedb\\.pro/(roasters/[a-z0-9-]{1,120}|coffees/[0-9a-f-]{36})$';
 
 test('coffeedb is the second response-only text source, with the rules of open_food_facts', () => {
-  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb']);
+  // curated is the third since 0.23.0 (ADR 0069); its own tests are in the 0.23.0 section.
+  assert.deepEqual(FREE_TEXT_SOURCES, ['open_food_facts', 'coffeedb', 'curated']);
   // Added in 0.15.0; later minors keep it.
   const [major, minor] = doc.info.version.split('.').map(Number);
   assert.ok(major === 0 && minor >= 15, doc.info.version);
@@ -1982,7 +1992,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.22.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.23.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2267,8 +2277,9 @@ test('ScoreMean and ScoreSpread are bounded by the latest rating scale; Score ke
 
 // ---- 0.22.0: the pick flow follows direct lookup (M7-T72, ADR 0067 and its addendum of 2026-12-06) ----
 
-test('0.22.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.22.0');
+test('0.22.0: the direct-lookup changes are kept by later minors', () => {
+  const [major, minor] = doc.info.version.split('.').map(Number);
+  assert.ok(major === 0 && minor >= 22, doc.info.version);
 });
 
 const PICK_OPERATIONS = PICK_FLOW_ROUTES.map(({ method, route }) => [`${method.toUpperCase()} ${route}`, doc.paths[route][method]]);
@@ -2399,7 +2410,7 @@ test('Bean gains an optional read-only catalogue_coffee: our id, the kept name a
 });
 
 test('catalogue_coffee and coffeedb_url are response-only: no request body or parameter reaches them', () => {
-  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode', catalogue_coffee: 'BeanCatalogueCoffee', coffeedb_url: 'CoffeeDbUrl' });
+  assert.deepEqual(RESPONSE_ONLY_FIELDS, { country_code: 'CountryCode', catalogue_coffee: 'BeanCatalogueCoffee', coffeedb_url: 'CoffeeDbUrl', curated: 'BeanCurated' });
   assert.deepEqual(findRequestFreeText(doc), []);
   assert.deepEqual(checkResponseOnlyFields(doc), []);
   const problems = findRequestFreeText(broken((d) => {
@@ -2468,3 +2479,172 @@ test('the CSV export is unchanged by the catalogue coffee: no column, no exporte
     assert.ok(!reached.has(`#/components/schemas/${name}`), `the export reaches ${name}`);
   }
 });
+
+// ---- 0.23.0: curated entries and trusted contributors (M8-T1, ADR 0060, ADR 0069) ----
+
+const ULID_A = '01JDQ6Y8Z5W4V3T2S1R0P9N8M1';
+const ULID_B = '01JDQ6Y8Z5W4V3T2S1R0P9N8M2';
+const curatedRef = (name) => ({ $ref: `#/components/schemas/${name}` });
+
+test('0.23.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.23.0');
+});
+
+test('curated text: the two typed fields are marked, length-limited and taken by POST /contributions only', () => {
+  assert.deepEqual(checkCuratedText(doc), []);
+  assert.deepEqual(CURATED_TYPED_TEXT, [{ schema: 'CuratedName', maxLength: 80 }, { schema: 'CuratedMakerName', maxLength: 60 }]);
+  for (const { schema, maxLength } of CURATED_TYPED_TEXT) {
+    assert.deepEqual(
+      Object.fromEntries(Object.entries(schemas(doc)[schema]).filter(([key]) => key !== 'description')),
+      { type: 'string', minLength: 1, maxLength, 'x-free-text': 'curated' },
+      schema,
+    );
+  }
+  assert.deepEqual(CURATED_SUBMISSION.fields, { name: 'CuratedName', maker: 'CuratedMakerName' });
+  // The feedback message and the two curated schemas are the only places the marker may sit.
+  assert.deepEqual(Object.keys(TYPED_TEXT_FIELDS), [
+    '#/components/schemas/FeedbackRequest/properties/message', '#/components/schemas/CuratedName', '#/components/schemas/CuratedMakerName',
+  ]);
+  const text = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
+  assert.equal(text.match(/^\s+x-free-text: curated$/gm).length, 2);
+  assert.equal(text.match(/^\s+x-free-text-from: curated$/gm).length, CURATED_PUBLISHED_TEXT.length);
+});
+
+test('curated text: the published name and maker are response-only text of the source curated, bounded like the typed fields', () => {
+  assert.deepEqual(CURATED_PUBLISHED_TEXT.map(({ schema, property }) => `${schema}.${property}`), ['BeanCurated.name', 'BeanCurated.maker', 'CuratedMaker.name']);
+  for (const { schema, property, maxLength } of CURATED_PUBLISHED_TEXT) {
+    const node = schemas(doc)[schema].properties[property];
+    assert.equal(node['x-free-text-from'], 'curated');
+    assert.equal(node.readOnly, true);
+    assert.equal(node.maxLength, maxLength);
+  }
+  assert.equal(schemas(doc).Bean.properties.curated.$ref, '#/components/schemas/BeanCurated');
+  assert.deepEqual(schemas(doc).Bean.not, { required: ['catalogue_coffee', 'curated'] });
+});
+
+test('curated lint fails: any other free-text field, typed or response-only', () => {
+  // A plain free string anywhere stays a defect.
+  assertProblem(lintSchemas(broken((d) => { schemas(d).ContributionInput.properties.notes = { type: 'string', maxLength: 200 }; })), 'string without enum, pattern or format');
+  // The curated marker on another field: a defect in both checks, and the string stays free text.
+  const third = broken((d) => { schemas(d).ContributionInput.properties.origin_text = { type: 'string', minLength: 1, maxLength: 60, 'x-free-text': 'curated' }; });
+  assertProblem(checkCuratedText(third), 'x-free-text: curated is allowed only on components/schemas/CuratedName, components/schemas/CuratedMakerName');
+  assertProblem(lintSchemas(third), 'x-free-text is only allowed on');
+  assertProblem(lintSchemas(third), 'string without enum, pattern or format');
+  // A third typed schema.
+  const another = broken((d) => { schemas(d).CuratedNote = { type: 'string', minLength: 1, maxLength: 60, 'x-free-text': 'curated' }; schemas(d).ContributionInput.properties.note = curatedRef('CuratedNote'); });
+  assertProblem(checkCuratedText(another), 'components/schemas/CuratedNote: x-free-text: curated is allowed only on');
+  assertProblem(lintSchemas(another), 'string without enum, pattern or format');
+  // The feedback marker on a curated field, or the curated marker on the feedback message.
+  assertProblem(lintSchemas(broken((d) => { schemas(d).CuratedName['x-free-text'] = 'feedback'; })), 'x-free-text must be curated');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).CuratedName['x-free-text'] = 'feedback'; })), 'must carry x-free-text: curated');
+  assertProblem(lintSchemas(broken((d) => { schemas(d).FeedbackRequest.properties.message['x-free-text'] = 'curated'; })), 'x-free-text must be feedback');
+  // Response-only curated text on another field.
+  const published = broken((d) => { schemas(d).RoasterSummary.properties.nickname = { type: 'string', maxLength: 60, readOnly: true, 'x-free-text-from': 'curated' }; });
+  assertProblem(checkCuratedText(published), 'x-free-text-from: curated is allowed only on');
+});
+
+test('curated lint fails: a typed field without its limit, longer, with a pattern, or read-only', () => {
+  assertProblem(lintSchemas(broken((d) => { schemas(d).CuratedName.maxLength = 81; })), 'curated text needs maxLength 80');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).CuratedName.maxLength = 81; })), 'curated text needs maxLength 80');
+  assertProblem(lintSchemas(broken((d) => { delete schemas(d).CuratedMakerName.maxLength; })), 'curated text needs maxLength 60');
+  assertProblem(checkCuratedText(broken((d) => { delete schemas(d).CuratedMakerName.minLength; })), 'needs minLength 1');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).CuratedName.pattern = '^[a-z]{1,80}$'; })), 'takes no pattern');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).CuratedName.readOnly = true; })), 'takes no readOnly');
+  assertProblem(lintSchemas(broken((d) => { delete schemas(d).CuratedName['x-free-text']; })), 'string without enum, pattern or format');
+  assertProblem(checkCuratedText(broken((d) => { delete schemas(d).CuratedName; })), 'components/schemas/CuratedName: missing');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).BeanCurated.properties.name.maxLength = 150; })), 'published curated text needs maxLength 80');
+});
+
+test('curated lint fails: the typed text in any response, so no other user (and not the sender) ever reads a submission', () => {
+  // The caller's own list.
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).Contribution.properties.name = curatedRef('CuratedName'); })), 'GET /contributions: a response reaches the curated text');
+  // Another user's read of a bean, however deep.
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).BeanCurated.properties.suggested = curatedRef('CuratedMakerName'); })), 'GET /beans/{bean_id}: a response reaches the curated text');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).CuratedMaker.properties.alias = curatedRef('CuratedMakerName'); })), 'GET /curated_makers: a response reaches the curated text');
+  // The submission's own answer.
+  assertProblem(checkCuratedText(broken((d) => {
+    d.paths['/contributions'].post.responses['201'].content['application/json'].schema = curatedRef('ContributionInput');
+  })), 'POST /contributions: a response reaches the curated text');
+  // A shared response, and the CSV export.
+  assertProblem(checkCuratedText(broken((d) => {
+    d.components.responses.Echo = { description: 'x', content: { 'application/json': { schema: curatedRef('ContributionInput') } } };
+  })), 'components.responses.Echo: a response reaches the curated text');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).ShelfEntry.properties.maker = curatedRef('CuratedMakerName'); })), 'the export schema ShelfEntry (shelf_entry) reaches the curated text');
+});
+
+test('curated lint fails: the typed text in any other request', () => {
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).ShelfEntryInput.properties.name = curatedRef('CuratedName'); })), 'POST /shelf: the request body reaches the curated text; only POST /contributions takes it');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).BeanCreate.properties.maker = curatedRef('CuratedMakerName'); })), 'POST /beans: the request body reaches the curated text');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).FeedbackRequest.properties.coffee = curatedRef('CuratedName'); })), 'POST /feedback: the request body reaches the curated text');
+  assertProblem(checkCuratedText(broken((d) => {
+    d.paths['/curated_makers'].get.parameters.push({ name: 'q', in: 'query', schema: curatedRef('CuratedMakerName') });
+  })), 'GET /curated_makers: parameters reach the curated text');
+  assertProblem(checkCuratedText(broken((d) => { d.components.parameters.Search = { name: 'q', in: 'query', schema: curatedRef('CuratedName') }; })), 'components.parameters.Search: a parameter reaches the curated text');
+  // The one route must take exactly its body, with exact $refs.
+  assertProblem(checkCuratedText(broken((d) => { delete d.paths['/contributions'].post; })), 'POST /contributions is missing');
+  assertProblem(checkCuratedText(broken((d) => { d.paths['/contributions'].post.requestBody.content['application/json'].schema = curatedRef('BeanCreate'); })), 'the request body must be application/json with $ref #/components/schemas/ContributionInput');
+  assertProblem(checkCuratedText(broken((d) => { schemas(d).ContributionInput.properties.name = { type: 'string', minLength: 1, maxLength: 80, 'x-free-text': 'curated' }; })), 'ContributionInput/properties/name: must be exactly a $ref to #/components/schemas/CuratedName');
+});
+
+test('curated lint fails: the published text or the curated group reachable from a request', () => {
+  const problems = findRequestFreeText(broken((d) => {
+    schemas(d).ContributionInput.properties.curated = curatedRef('BeanCurated');
+    schemas(d).ShelfEntryInput.properties.maker = curatedRef('CuratedMaker');
+  }));
+  assertProblem(problems, 'the response-only field curated is reachable from the POST /contributions request body');
+  assertProblem(problems, 'free text from curated is reachable from the POST /shelf request body');
+  assertProblem(checkResponseOnlyFields(broken((d) => { schemas(d).Bean.properties.curated = { $ref: '#/components/schemas/CuratedMaker' }; })), 'curated must be exactly a $ref to #/components/schemas/BeanCurated');
+  // The whole lint (checkOpenApi) fails on each kind.
+  assertProblem(checkOpenApi(broken((d) => { schemas(d).Contribution.properties.name = curatedRef('CuratedName'); }), context), 'a response reaches the curated text');
+  assertProblem(checkOpenApi(broken((d) => { schemas(d).ShelfEntryInput.properties.note = { type: 'string', maxLength: 80 }; }), context), 'string without enum, pattern or format');
+});
+
+test('curated schemas accept what ADR 0069 allows and reject what it forbids', () => {
+  const attributes = {};
+  const ok = { vocabulary_version: 6, barcode: '4006381333931', name: 'Example Espresso', maker: 'Example Roastery', attributes };
+  assert.deepEqual(validate('ContributionInput', ok), []);
+  assert.deepEqual(validate('ContributionInput', { vocabulary_version: 6, bean_id: ULID_A, maker_id: ULID_B, attributes }), []);
+  assert.deepEqual(validate('ContributionInput', { ...ok, name: 'x'.repeat(80), maker: 'y'.repeat(60) }), []);
+  const rejects = (value, why) => assert.notDeepEqual(validate('ContributionInput', value), [], why);
+  rejects({ ...ok, name: 'x'.repeat(81) }, 'name over 80');
+  rejects({ ...ok, maker: 'y'.repeat(61) }, 'maker over 60');
+  rejects({ ...ok, name: '' }, 'empty name');
+  rejects({ ...ok, bean_id: ULID_A }, 'bean_id and barcode together');
+  rejects({ ...ok, user_id: ULID_A }, 'no user id');
+  rejects({ ...ok, notes: 'more text' }, 'no third text field');
+  rejects({ ...ok, attributes: { process: 'sun dried' } }, 'attributes are ids');
+  rejects({ ...ok, maker_id: 'Example Roastery' }, 'maker_id is an id');
+  const curated = { name: 'Example Espresso', maker_id: ULID_B, maker: 'Example Roastery', image_id: ULID_A, revision: 1 };
+  const bean = { bean_id: ULID_A, vocabulary_version: 6, verified: true, open_food_facts_match: false, picked_attributes: {}, operator_attributes: {}, curated };
+  assert.deepEqual(validate('Bean', bean), []);
+  assert.notDeepEqual(validate('Bean', { ...bean, curated: { ...curated, revision: 0 } }), []);
+  assert.notDeepEqual(validate('Bean', { ...bean, catalogue_coffee: { catalogue_coffee_id: ULID_B, name: 'x', coffeedb_url: 'https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000' } }), [], 'never with catalogue_coffee');
+  assert.deepEqual(validate('CuratedMakerPage', { items: [{ maker_id: ULID_B, name: 'Example Roastery' }], next_cursor: 'abc' }), []);
+  assert.deepEqual(validate('CuratedCoffeePage', { items: [bean] }), []);
+  assert.deepEqual(validate('ContributorStatus', { contributor_code: '7K3M9Q2XRT', contributor: true, publication_consent: false }), []);
+  for (const code of ['7k3m9q2xrt', '7K3M9Q2XR', 'ILOU000000', ULID_A]) assert.notDeepEqual(validate('ContributorStatus', { contributor_code: code, contributor: false, publication_consent: false }), [], code);
+  assert.deepEqual(validate('Contribution', { contribution_id: ULID_A, state: 'pending', created_at: '2026-12-06T10:00:00Z', photo_ids: [ULID_B] }), []);
+  assert.notDeepEqual(validate('Contribution', { contribution_id: ULID_A, state: 'withdrawn', created_at: '2026-12-06T10:00:00Z', photo_ids: [] }), []);
+  assert.notDeepEqual(validate('Contribution', { contribution_id: ULID_A, state: 'pending', created_at: '2026-12-06T10:00:00Z', photo_ids: [ULID_A, ULID_A, ULID_A, ULID_A] }), []);
+  assert.notDeepEqual(validate('Contribution', { contribution_id: ULID_A, state: 'pending', created_at: '2026-12-06T10:00:00Z', photo_ids: [], name: 'x' }), [], 'no text in the answer');
+  assert.deepEqual(validate('ContributorConsent', { publication_consent: true }), []);
+  assert.notDeepEqual(validate('ContributorConsent', { publication_consent: true, contributor: true }), [], 'the role is never sent');
+});
+
+test('the contributor routes: the role is read, never written; every route needs the token; the answers hold no typed text', () => {
+  const s = schemas(doc);
+  assert.deepEqual(Object.keys(s.ContributorConsent.properties), ['publication_consent']);
+  assert.deepEqual(Object.keys(doc.paths['/contributor']), ['get']);
+  assert.deepEqual(Object.keys(doc.paths['/contributor/consent']), ['put']);
+  for (const route of ['/contributor', '/contributor/consent', '/contributions', '/contributions/{contribution_id}', '/contributions/{contribution_id}/photos', '/curated_makers', '/curated_makers/{maker_id}/coffees']) {
+    for (const op of Object.values(doc.paths[route])) {
+      assert.equal(op.security, undefined, route);
+      assert.ok('401' in op.responses, route);
+    }
+  }
+  for (const route of ['/contributions']) assert.ok('403' in doc.paths[route].post.responses);
+  assert.ok('403' in doc.paths['/contributions/{contribution_id}/photos'].post.responses);
+  assert.equal(doc.paths['/contributions/{contribution_id}/photos'].post.responses['201'].content['application/json'].schema.$ref, '#/components/schemas/LabelPhotoUpload');
+  assert.deepEqual(API_ENUMS.contribution_state, ['pending', 'accepted', 'rejected']);
+});
+

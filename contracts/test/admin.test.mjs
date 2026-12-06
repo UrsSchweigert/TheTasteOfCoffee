@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ADMIN_CATALOGUE_TEXT,
+  ADMIN_CURATED_TEXT,
+  ADMIN_RAW_RESPONSES,
+  checkAdminCuratedText,
   ADMIN_RESPONSE_ONLY_FIELDS,
   AUDIT_LISTS,
   AUDIT_VERSION,
@@ -78,14 +81,15 @@ test('lists that the vocabulary also defines are equal to it (none yet: v5 is M4
 });
 
 test('admin.openapi.yaml: every check together, as the CLI runs them', () => {
-  assert.deepEqual(checkAdminOpenApi(doc, audit, context.languages), []);
+  assert.deepEqual(checkAdminOpenApi(doc, audit, context.languages, context), []);
 });
 
 test('admin.openapi.yaml: structure, free text, schema lint and bindings each pass on their own', () => {
   assert.deepEqual(checkAdminStructure(doc), []);
   assert.deepEqual(checkAdminFreeText(doc), []);
   assert.deepEqual(lintAdminSchemas(doc), []);
-  assert.deepEqual(checkAdminBindings(doc, audit, context.languages), []);
+  assert.deepEqual(checkAdminCuratedText(doc), []);
+  assert.deepEqual(checkAdminBindings(doc, audit, context.languages, context), []);
 });
 
 test('the admin routes are separate: none is in the app contract, and the app contract is not an admin contract', () => {
@@ -102,8 +106,13 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/data_requests/{lookup_id}', 'GET /admin/rebuild_status', 'GET /admin/audit', 'GET /admin/proposals',
     'GET /admin/moderated_beans', 'GET /admin/thresholds', 'GET /admin/brands', 'GET /admin/roasters',
     'GET /admin/roaster_countries',
+    // M8-T1, ADR 0069.
+    'GET /admin/contributions', 'GET /admin/photos/{photo_id}', 'GET /admin/curated_makers', 'GET /admin/curated_entries', 'GET /admin/contributors',
   ];
-  const writes = ['/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link'];
+  const writes = [
+    '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
+    '/admin/curated_makers', '/admin/curated_entries', '/admin/curated_publications', '/admin/contribution_rejections', '/admin/contributors',
+  ];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
   assert.deepEqual(
     found.filter((r) => r.startsWith('POST')).sort(),
@@ -116,7 +125,7 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
   const writes = ops(doc).filter(({ method, route }) => method !== 'get' && !route.endsWith('/dry_run'));
-  assert.equal(writes.length, 6);
+  assert.equal(writes.length, 11);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
     assert.ok(body.required.includes('confirmation_id'), route);
@@ -141,8 +150,10 @@ test('the feedback message is the only free-text field, read only, and only GET 
   assert.equal(text['x-free-text'], 'feedback');
   assert.equal(text.readOnly, true);
   assert.equal(text.maxLength, 1000);
-  const marked = JSON.stringify(doc).split('"x-free-text"').length - 1;
+  // The curated text (ADR 0069) carries the same keyword with the value curated; see its own tests.
+  const marked = JSON.stringify(doc).split('"x-free-text":"feedback"').length - 1;
   assert.equal(marked, 1);
+  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length);
   const returning = ops(doc).filter(({ op }) => JSON.stringify(op.responses).includes('FeedbackPage') || JSON.stringify(op.responses).includes('FeedbackItem'));
   assert.deepEqual(returning.map(({ op }) => op.operationId), [FEEDBACK_OPERATION]);
 });
@@ -304,7 +315,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing unlink_roaster');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing contributor_revoked');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -366,7 +377,7 @@ test('the lint is wired into scripts/check-no-free-text.sh and the README docume
   const script = readFileSync(join(CONTRACTS_DIR, '..', 'scripts', 'check-no-free-text.sh'), 'utf8');
   assert.ok(script.includes('lint-admin.mjs'));
   const readme = readFileSync(join(CONTRACTS_DIR, 'README.md'), 'utf8');
-  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'audit/v2/audit.json', 'x-free-text-from', 'GET /admin/brands', 'x-free-text: feedback', 'confirmation_id', 'dry_run', 'x-audit-list']) {
+  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'audit/v2/audit.json', 'audit/v3/audit.json', 'x-free-text-from', 'GET /admin/brands', 'x-free-text: feedback', 'x-free-text: curated', 'GET /admin/contributions', 'confirmation_id', 'dry_run', 'x-audit-list']) {
     assert.ok(readme.includes(needle), needle);
   }
   for (const name of AUDIT_LISTS) assert.ok(readme.includes(`\`${name}\``), name);
@@ -384,17 +395,21 @@ test('audit/v1 is untouched', () => {
   assert.deepEqual(validateAudit(loadAudit(1), auditSchema), []);
 });
 
-test('audit/v2 is the bound version: v1 plus exactly the ids of M7-T4', () => {
-  assert.equal(AUDIT_VERSION, 2);
-  assert.equal(audit.version, 2);
+const addedIds = (previous, next) => Object.fromEntries(
+  Object.keys(next.lists)
+    .map((name) => [name, ids(next.lists[name]).slice(previous.lists[name].length)])
+    .filter(([, list]) => list.length > 0),
+);
+
+test('audit/v2 is untouched: v1 plus exactly the ids of M7-T4', () => {
+  const bytes = readFileSync(join(CONTRACTS_DIR, 'audit', 'v2', 'audit.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), 'd5e20839993c5a774c3ee794afbdbe4d25eb845e6380e53b18ec443c13f2b21f');
   const v1 = loadAudit(1);
-  assert.deepEqual(checkAuditSuccession(v1, audit), []);
-  const added = Object.fromEntries(
-    Object.keys(audit.lists)
-      .map((name) => [name, ids(audit.lists[name]).slice(v1.lists[name].length)])
-      .filter(([, list]) => list.length > 0),
-  );
-  assert.deepEqual(added, {
+  const v2 = loadAudit(2);
+  assert.equal(v2.version, 2);
+  assert.deepEqual(validateAudit(v2, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v1, v2), []);
+  assert.deepEqual(addedIds(v1, v2), {
     processes: ['coffeedb_import', 'brand_roaster_matching'],
     subject_kinds: ['brand', 'roaster'],
     decisions: ['suggest_roaster_link', 'link_roaster', 'unlink_roaster'],
@@ -402,13 +417,25 @@ test('audit/v2 is the bound version: v1 plus exactly the ids of M7-T4', () => {
   });
 });
 
+test('audit/v3 is the bound version: v2 plus exactly the ids of M8-T1 (ADR 0069)', () => {
+  assert.equal(AUDIT_VERSION, 3);
+  assert.equal(audit.version, 3);
+  const v2 = loadAudit(2);
+  assert.deepEqual(checkAuditSuccession(v2, audit), []);
+  assert.deepEqual(addedIds(v2, audit), {
+    subject_kinds: ['curated_maker', 'contribution'],
+    decisions: ['curated_maker_saved', 'curated_entry_saved', 'curated_entry_published', 'curated_entry_unpublished', 'contribution_rejected', 'contributor_granted', 'contributor_revoked'],
+    reasons: ['copied_text', 'not_coffee'],
+  });
+});
+
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v1 = loadAudit(1);
-  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 2 does not start');
-  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 2');
-  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 2');
-  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 2');
-  assertProblem(checkAuditSuccession(v1, brokenAudit((a) => { a.version = 3; })), 'does not follow');
+  const v2 = loadAudit(2);
+  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 3 does not start');
+  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 3');
+  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 3');
+  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 3');
+  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.version = 4; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -518,4 +545,121 @@ test('the credit link is response-only in the admin contract too, in its roaster
   assertProblem(checkAdminCatalogueText(broken((d) => {
     schemas(d).AdminRoaster.properties.coffeedb_url = { $ref: '#/components/schemas/Id' };
   })), 'coffeedb_url must be exactly a $ref to #/components/schemas/CoffeeDbRoasterUrl');
+});
+
+// ---- Curated entries, makers and trusted contributors (M8-T1, ADR 0060, ADR 0069; admin API 0.4.0) ----
+
+const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
+
+test('admin 0.4.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.4.0');
+});
+
+test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
+  assert.deepEqual(checkAdminCuratedText(doc), []);
+  assert.deepEqual(ADMIN_CURATED_TEXT.map(({ schema, maxLength }) => [schema, maxLength]), [['CuratedName', 80], ['CuratedMakerName', 60]]);
+  for (const { schema, maxLength } of ADMIN_CURATED_TEXT) {
+    const node = schemas(doc)[schema];
+    assert.deepEqual([node.type, node.minLength, node.maxLength, node['x-free-text'], node.readOnly], ['string', 1, maxLength, 'curated', undefined], schema);
+  }
+  // The same bounds as the app's typed fields, so an admin cannot publish what the app could not take.
+  const app = loadOpenApi();
+  for (const { schema } of ADMIN_CURATED_TEXT) {
+    for (const key of ['type', 'minLength', 'maxLength', 'x-free-text']) assert.equal(schemas(doc)[schema][key], app.components.schemas[schema][key], `${schema}.${key}`);
+  }
+  for (const name of ['BeanCurated', 'CuratedMaker']) {
+    for (const [property, node] of Object.entries(app.components.schemas[name].properties)) {
+      if (node['x-free-text-from'] === 'curated') assert.equal(node.maxLength, schemas(doc)[property === 'name' && name === 'BeanCurated' ? 'CuratedName' : 'CuratedMakerName'].maxLength, `${name}.${property}`);
+    }
+  }
+});
+
+test('curated text fails: another typed field, a wrong bound, a pattern or readOnly', () => {
+  const third = broken((d) => { schemas(d).Placement.properties.title = { type: 'string', minLength: 1, maxLength: 60, 'x-free-text': 'curated' }; });
+  assertProblem(checkAdminCuratedText(third), 'x-free-text: curated is allowed only on');
+  assertProblem(lintAdminSchemas(third), 'string without enum, pattern or format');
+  assertProblem(lintAdminSchemas(broken((d) => { schemas(d).Placement.properties.title = { type: 'string', maxLength: 60 }; })), 'string without enum, pattern or format');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).CuratedName.maxLength = 200; })), 'curated text needs maxLength 80');
+  assertProblem(lintAdminSchemas(broken((d) => { schemas(d).CuratedName.maxLength = 200; })), 'curated text needs maxLength 80');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).CuratedMakerName.pattern = '^[a-z]{1,60}$'; })), 'takes no pattern');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).CuratedMakerName.readOnly = true; })), 'takes no readOnly');
+  assertProblem(checkAdminCuratedText(broken((d) => { delete schemas(d).CuratedName['x-free-text']; })), 'must carry x-free-text: curated');
+  // The curated value does not count as a second feedback message, and the feedback value is not curated text.
+  assert.deepEqual(checkAdminFreeText(doc), []);
+  assertProblem(checkAdminFreeText(broken((d) => { schemas(d).CuratedName['x-free-text'] = 'feedback'; })), '2 fields carry x-free-text');
+});
+
+test('curated text fails: reachable from another write, a parameter, or a read that is not listed', () => {
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).BeanStateChange.properties.name = ref('CuratedName'); })), 'POST /admin/bean_states/dry_run: its request body reaches CuratedName');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).ContributorChange.properties.name = ref('CuratedName'); })), 'its request body reaches CuratedName');
+  // A maker name in the entry write, which takes the entry name only.
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).CuratedEntryEdit.properties.maker = ref('CuratedMakerName'); })), 'POST /admin/curated_entries/dry_run: its request body reaches CuratedMakerName');
+  assertProblem(checkAdminCuratedText(broken((d) => { d.components.parameters.Cursor.schema = ref('CuratedName'); })), 'reach CuratedName');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).AuditRecord.properties.name = ref('CuratedName'); })), 'GET /admin/audit: its responses reach CuratedName');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).AdminContributor.properties.maker = ref('CuratedMakerName'); })), 'GET /admin/contributors: its responses reach CuratedMakerName');
+  assertProblem(checkAdminCuratedText(broken((d) => { schemas(d).Applied.properties.name = ref('CuratedName'); })), 'its responses reach CuratedName');
+  // A text-like name is allowed only as an exact $ref to a curated schema.
+  assertProblem(checkAdminFreeText(broken((d) => { schemas(d).AdminCuratedEntry.properties.name = { type: 'string', pattern: '^[a-z]{1,80}$' }; })), 'property name is named like text');
+  assert.deepEqual(checkAdminFreeText(broken((d) => { schemas(d).AdminCuratedEntry.properties.name = { $ref: '#/components/schemas/CuratedName', description: 'x' }; })), []);
+});
+
+test('the one JPEG route: GET /admin/photos/{photo_id}, a raw body, and no other non-JSON answer', () => {
+  assert.deepEqual(ADMIN_RAW_RESPONSES, { adminGetPhoto: 'image/jpeg' });
+  assert.deepEqual(doc.paths['/admin/photos/{photo_id}'].get.responses['200'].content, { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/jpeg' } } });
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/contributions'].get.responses['200'].content['image/jpeg'] = { schema: { type: 'string', contentMediaType: 'image/jpeg' } }; })), 'media type image/jpeg is not allowed');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/photos/{photo_id}'].get.responses['200'].content['image/jpeg'].schema = { type: 'string', contentMediaType: 'image/jpeg', maxLength: 5 }; })), 'must be exactly { type: string, contentMediaType: image/jpeg }');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/photos/{photo_id}'].get.responses['200'].content = { 'text/csv': { schema: { type: 'string', contentMediaType: 'text/csv' } } }; })), 'media type text/csv is not allowed');
+});
+
+test('curated attributes are vocabulary ids, bound to the published lists', () => {
+  const app = loadOpenApi();
+  for (const [admin, appName] of [['CoffeeProcess', 'Process'], ['RoastLevel', 'RoastLevel'], ['Origin', 'Origin'], ['Species', 'Species'], ['Variety', 'Variety']]) {
+    assert.deepEqual(schemas(doc)[admin].enum, app.components.schemas[appName].enum, admin);
+    assert.equal(schemas(doc)[admin]['x-vocabulary'], app.components.schemas[appName]['x-vocabulary'], admin);
+  }
+  assert.deepEqual(Object.keys(schemas(doc).CuratedAttributes.properties), Object.keys(app.components.schemas.BeanAttributes.properties));
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin.enum.push('atlantis'); }), audit, context.languages, context), 'enum differs from vocabulary origins');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary'] = 'oceans'; }), audit, context.languages, context), 'is not a published vocabulary list');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 9; }), audit, context.languages, context), 'latest published version 6');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary-range'] = 'brew.ranges.dose'; }), audit, context.languages, context), 'is not used in the admin API');
+  assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Origin['x-vocabulary']; }), audit, context.languages, context), 'enum without x-audit-list');
+  // The contribution state is the app's API enum.
+  assert.deepEqual(schemas(doc).ContributionState.enum, app.components.schemas.ContributionState.enum);
+  assert.equal(schemas(doc).ContributorCode.pattern, app.components.schemas.ContributorCode.pattern);
+});
+
+test('curated schemas accept what ADR 0069 allows and reject what it forbids', () => {
+  const validate = compileAdminSchemas(doc);
+  const edit = { maker_id: ULID, name: 'Example Espresso', vocabulary_version: 6, attributes: { process: 'washed' } };
+  assert.deepEqual(validate('CuratedEntryEdit', edit), []);
+  assert.deepEqual(validate('CuratedEntryEdit', { ...edit, bean_id: ULID, barcode: '4006381333931', picture_photo_id: OTHER_ULID, contribution_id: OTHER_ULID, expected_revision: 3 }), []);
+  assert.ok(validate('CuratedEntryEdit', { ...edit, picture_photo_id: ULID, remove_picture: true }).length > 0, 'promote and remove together');
+  assert.ok(validate('CuratedEntryEdit', { ...edit, name: 'x'.repeat(81) }).length > 0);
+  assert.ok(validate('CuratedEntryEdit', { ...edit, attributes: { process: 'sun dried' } }).length > 0);
+  assert.ok(validate('CuratedEntryEdit', { ...edit, maker: 'Example Roastery' }).length > 0, 'the maker is an id here');
+  assert.ok(validate('CuratedEntryEdit', { ...edit, operator_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f' }).length > 0);
+  assert.ok(validate('CuratedEntryEditConfirmed', edit).length > 0, 'the write needs its confirmation');
+  assert.deepEqual(validate('CuratedEntryEditConfirmed', { ...edit, confirmation_id: ULID }), []);
+  assert.deepEqual(validate('CuratedMakerEdit', { name: 'Example Roastery' }), []);
+  assert.ok(validate('CuratedMakerEdit', { name: 'y'.repeat(61) }).length > 0);
+  assert.deepEqual(validate('CuratedPublication', { bean_id: ULID, publish: true, expected_revision: 2, reason_id: 'owner_decision' }), []);
+  assert.ok(validate('CuratedPublication', { bean_id: ULID, publish: true, reason_id: 'owner_decision' }).length > 0, 'publish what the admin saw');
+  assert.deepEqual(validate('ContributionRejection', { contribution_id: ULID, reason_id: 'copied_text' }), []);
+  assert.ok(validate('ContributionRejection', { contribution_id: ULID, reason_id: 'looks copied' }).length > 0);
+  assert.deepEqual(validate('ContributorChange', { contributor_code: '7K3M9Q2XRT', grant: true, reason_id: 'owner_decision' }), []);
+  assert.ok(validate('ContributorChange', { contributor_code: 'someone@example.com', grant: true, reason_id: 'owner_decision' }).length > 0);
+  assert.ok(validate('ContributorChange', { lookup_id: '3f2b8c1e-5d7a-4e9b-8c3d-2a1b4c5d6e7f', grant: true, reason_id: 'owner_decision' }).length > 0);
+  const contribution = {
+    contribution_id: ULID, state: 'pending', created_at: '2026-12-06T10:00:00Z', contributor_code: '7K3M9Q2XRT',
+    barcode: '4006381333931', name: '<b>Example</b>', maker: 'Example Roastery', vocabulary_version: 6, attributes: {}, photo_ids: [OTHER_ULID],
+  };
+  assert.deepEqual(validate('AdminContributionPage', { items: [contribution] }), []);
+  assert.ok(validate('AdminContribution', { ...contribution, user_id: ULID }).length > 0);
+  assert.ok(validate('AdminContribution', { ...contribution, email: 'a@b.c' }).length > 0);
+  assert.deepEqual(validate('AdminCuratedMakerPage', { items: [{ maker_id: ULID, name: 'Example Roastery', entries: 3, published: 2 }] }), []);
+  assert.deepEqual(validate('AdminCuratedEntryPage', { items: [{ bean_id: ULID, maker_id: OTHER_ULID, name: 'Example', revision: 2, published_revision: 1, vocabulary_version: 6, attributes: {}, updated_at: '2026-12-06T10:00:00Z' }] }), []);
+  assert.deepEqual(validate('AdminContributorPage', { items: [{ contributor_code: '7K3M9Q2XRT', since: '2026-12-06T10:00:00Z', publication_consent: true, pending: 0 }] }), []);
+  assert.deepEqual(validate('Applied', { audit_id: ULID, created_id: OTHER_ULID }), []);
+  const record = { audit_id: ULID, at: '2026-12-06T10:00:00Z', actor: 'operator', process_id: 'operator_write', subject_kind: 'contribution', subject_id: OTHER_ULID, mode: 'decided', decision_id: 'contribution_rejected', reason_id: 'copied_text', version: 'none' };
+  assert.deepEqual(validate('AuditRecord', record), []);
 });

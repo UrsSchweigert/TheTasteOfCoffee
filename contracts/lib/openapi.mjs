@@ -57,7 +57,10 @@ export const VOCABULARY_KEYWORDS = [
  *    `x-health-status: true` holding only HEALTH_STATUS_VALUES.
  */
 export const FREE_TEXT_KEYWORD = 'x-free-text-from';
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb'];
+// `curated` since 0.23.0 (ADR 0060, ADR 0069): a published curated entry's
+// name and maker, typed by an admin or a trusted contributor and published by
+// an admin. Only on the fields of CURATED_PUBLISHED_TEXT (checkCuratedText).
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated'];
 export const FREE_TEXT_MAX_LENGTH = 200;
 /**
  * Response-only values that are not free text (ADR 0053 point 3): a roaster's
@@ -78,6 +81,8 @@ export const RESPONSE_ONLY_FIELDS = {
   country_code: 'CountryCode',
   catalogue_coffee: 'BeanCatalogueCoffee',
   coffeedb_url: 'CoffeeDbUrl',
+  // Since 0.23.0 (ADR 0069): the published curated entry of a bean.
+  curated: 'BeanCurated',
 };
 /**
  * 3. Feedback free text: the feedback message (ADR 0043, CLAUDE.md
@@ -97,6 +102,35 @@ export const FEEDBACK_MARKER = 'feedback';
 export const FEEDBACK_MAX_LENGTH = 1000;
 export const FEEDBACK_FIELD = { schema: 'FeedbackRequest', property: 'message', method: 'post', route: '/feedback' };
 const FEEDBACK_POINTER = `#/components/schemas/${FEEDBACK_FIELD.schema}/properties/${FEEDBACK_FIELD.property}`;
+/**
+ * 4. Curated text a trusted contributor types (ADR 0060, ADR 0069, since
+ *    0.23.0): the product name and the maker, request-only. Each is a
+ *    component string schema marked `x-free-text: curated` with its exact
+ *    `maxLength` (CURATED_TYPED_TEXT); only the request body of
+ *    CURATED_SUBMISSION reaches them, and no response does (checkCuratedText).
+ *    What an admin publishes comes back to users only as response-only text
+ *    with `x-free-text-from: curated`, on the fields of CURATED_PUBLISHED_TEXT.
+ */
+export const CURATED_MARKER = 'curated';
+export const CURATED_TYPED_TEXT = [
+  { schema: 'CuratedName', maxLength: 80 },
+  { schema: 'CuratedMakerName', maxLength: 60 },
+];
+export const CURATED_SUBMISSION = { method: 'post', route: '/contributions', schema: 'ContributionInput', fields: { name: 'CuratedName', maker: 'CuratedMakerName' } };
+export const CURATED_PUBLISHED_TEXT = [
+  { schema: 'BeanCurated', property: 'name', maxLength: 80 },
+  { schema: 'BeanCurated', property: 'maker', maxLength: 60 },
+  { schema: 'CuratedMaker', property: 'name', maxLength: 60 },
+];
+/**
+ * Where `x-free-text: <marker>` may sit in a document, with the marker and the
+ * exact maxLength: the feedback message and the two typed curated fields.
+ * lintSchemas takes this table; the admin contract passes its own.
+ */
+export const TYPED_TEXT_FIELDS = {
+  [FEEDBACK_POINTER]: { marker: FEEDBACK_MARKER, maxLength: FEEDBACK_MAX_LENGTH, label: 'feedback text' },
+  ...Object.fromEntries(CURATED_TYPED_TEXT.map(({ schema, maxLength }) => [`${SCHEMAS_PREFIX}${schema}`, { marker: CURATED_MARKER, maxLength, label: 'curated text' }])),
+};
 export const HEALTH_STATUS_KEYWORD = 'x-health-status';
 export const HEALTH_STATUS_VALUES = ['ok'];
 /** The one property of the health body. */
@@ -144,6 +178,8 @@ export const API_ENUMS = {
   // Whether the server holds imported roasters to pick from (ADR 0053 points 7 and 12).
   pick_list_status: ['ok', 'not_available'],
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
+  // The review state of a trusted contributor's submission (ADR 0069 point 5).
+  contribution_state: ['pending', 'accepted', 'rejected'],
 };
 
 /**
@@ -378,7 +414,7 @@ export function patternProblems(pattern) {
  * - any keyword not in SCHEMA_KEYWORDS;
  * - a pattern that is wide or unbounded (see patternProblems).
  */
-export function lintSchemas(doc) {
+export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS) {
   const problems = [];
   const add = (path, message) => problems.push(`${pointerOf(path)}: ${message}`);
 
@@ -453,20 +489,20 @@ export function lintSchemas(doc) {
           }
           if (schema.readOnly !== true) add(path, 'free text needs readOnly: true (it is response-only)');
         }
-        // Only the one field accepts the marker; on any other string it is an extra defect, and the string is free text.
-        const isFeedbackText = FEEDBACK_KEYWORD in schema && pointerOf(path) === FEEDBACK_POINTER;
-        if (FEEDBACK_KEYWORD in schema && !isFeedbackText) add(path, `${FEEDBACK_KEYWORD} is only allowed on ${FEEDBACK_POINTER}`);
-        if (isFeedbackText) {
-          if (schema[FEEDBACK_KEYWORD] !== FEEDBACK_MARKER) add(path, `${FEEDBACK_KEYWORD} must be ${FEEDBACK_MARKER}`);
+        // Only the fields of `typedText` accept the marker; on any other string it is an extra defect, and the string is free text.
+        const typed = FEEDBACK_KEYWORD in schema && Object.hasOwn(typedText, pointerOf(path)) ? typedText[pointerOf(path)] : undefined;
+        if (FEEDBACK_KEYWORD in schema && !typed) add(path, `${FEEDBACK_KEYWORD} is only allowed on ${Object.keys(typedText).join(', ')}`);
+        if (typed) {
+          if (schema[FEEDBACK_KEYWORD] !== typed.marker) add(path, `${FEEDBACK_KEYWORD} must be ${typed.marker}`);
           if (hasEnum || hasPattern || hasFormat || isFreeText || 'contentMediaType' in schema) {
             add(path, `${FEEDBACK_KEYWORD} is only for a string without enum, pattern, format, contentMediaType or ${FREE_TEXT_KEYWORD}`);
           }
-          if (schema.maxLength !== FEEDBACK_MAX_LENGTH) add(path, `feedback text needs maxLength ${FEEDBACK_MAX_LENGTH}`);
+          if (schema.maxLength !== typed.maxLength) add(path, `${typed.label} needs maxLength ${typed.maxLength}`);
           if ('minLength' in schema && (!Number.isInteger(schema.minLength) || schema.minLength < 0 || schema.minLength > schema.maxLength)) {
-            add(path, 'feedback text minLength must be an integer from 0 to maxLength');
+            add(path, `${typed.label} minLength must be an integer from 0 to maxLength`);
           }
         }
-        if (!hasEnum && !hasPattern && !hasFormat && !isRawBody && !isFreeText && !isFeedbackText) add(path, 'string without enum, pattern or format');
+        if (!hasEnum && !hasPattern && !hasFormat && !isRawBody && !isFreeText && !typed) add(path, 'string without enum, pattern or format');
         break;
       }
       case 'number':
@@ -757,7 +793,8 @@ export function checkFeedbackText(doc) {
     if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
     else if (isMap(node)) {
       for (const [key, child] of Object.entries(node)) {
-        if (key === FEEDBACK_KEYWORD) marked.push(path.join('/'));
+        // The curated marker is checkCuratedText's; every other value counts here.
+        if (key === FEEDBACK_KEYWORD && child !== CURATED_MARKER) marked.push(path.join('/'));
         scan(child, [...path, key]);
       }
     }
@@ -780,7 +817,7 @@ export function checkFeedbackText(doc) {
       if (Array.isArray(node)) return node.forEach(walk);
       if (!isMap(node)) return;
       // The export's media type object is the one marked place a response may reach.
-      if (FEEDBACK_KEYWORD in node && !(exempt && node === exportMedia)) found = true;
+      if (FEEDBACK_KEYWORD in node && node[FEEDBACK_KEYWORD] !== CURATED_MARKER && !(exempt && node === exportMedia)) found = true;
       for (const [key, child] of Object.entries(node)) {
         if (key === '$ref' && typeof child === 'string') {
           if (seen.has(child)) continue;
@@ -841,6 +878,146 @@ export function checkFeedbackText(doc) {
     }
   }
   return problems;
+}
+
+/**
+ * Curated text (ADR 0060, ADR 0069, since 0.23.0). Fails if
+ * - `x-free-text: curated` sits anywhere but on the component schemas of
+ *   CURATED_TYPED_TEXT, or one of them lacks it, or one is not a string of
+ *   exactly its maxLength, minLength 1, without enum, pattern, format,
+ *   readOnly or `x-free-text-from`;
+ * - any request body, parameter or callback reaches a typed field, except the
+ *   JSON body of CURATED_SUBMISSION; or a components.requestBodies,
+ *   components.parameters or components.callbacks entry reaches one;
+ * - any response (every status of every operation, components.responses,
+ *   webhooks) or a schema the CSV export flattens reaches a typed field: a
+ *   submission's text is never returned, to its sender or to anyone else;
+ * - CURATED_SUBMISSION is missing, takes another body, or its body does not
+ *   hold the typed fields as exact `$ref`s;
+ * - `x-free-text-from: curated` sits anywhere but on the fields of
+ *   CURATED_PUBLISHED_TEXT, or one of them lacks it or has another maxLength.
+ *   That published text is response-only (findRequestFreeText) and is what
+ *   ADR 0060 lets other users see, after an admin's check.
+ */
+export function checkCuratedText(doc) {
+  const problems = [];
+  const typedPointers = CURATED_TYPED_TEXT.map(({ schema }) => `components/schemas/${schema}`);
+  const publishedPointers = CURATED_PUBLISHED_TEXT.map(({ schema, property }) => `components/schemas/${schema}/properties/${property}`);
+
+  // Where the markers sit, in the raw document.
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      const at = path.join('/');
+      if (node[FEEDBACK_KEYWORD] === CURATED_MARKER && !typedPointers.includes(at)) {
+        problems.push(`${at}: ${FEEDBACK_KEYWORD}: ${CURATED_MARKER} is allowed only on ${typedPointers.join(', ')}`);
+      }
+      if (node[FREE_TEXT_KEYWORD] === CURATED_MARKER && !publishedPointers.includes(at)) {
+        problems.push(`${at}: ${FREE_TEXT_KEYWORD}: ${CURATED_MARKER} is allowed only on ${publishedPointers.join(', ')}`);
+      }
+      for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+    }
+  };
+  scan(doc, []);
+
+  for (const { schema: name, maxLength } of CURATED_TYPED_TEXT) {
+    const schema = doc?.components?.schemas?.[name];
+    const where = `components/schemas/${name}`;
+    if (!isMap(schema)) {
+      problems.push(`${where}: missing (the typed curated text of ADR 0069)`);
+      continue;
+    }
+    if (schema[FEEDBACK_KEYWORD] !== CURATED_MARKER) problems.push(`${where}: must carry ${FEEDBACK_KEYWORD}: ${CURATED_MARKER}`);
+    if (schema.type !== 'string') problems.push(`${where}: curated text is a string`);
+    if (schema.maxLength !== maxLength) problems.push(`${where}: curated text needs maxLength ${maxLength}`);
+    if (schema.minLength !== 1) problems.push(`${where}: curated text needs minLength 1`);
+    for (const key of ['enum', 'pattern', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in schema) problems.push(`${where}: curated text takes no ${key} (it is request-only typed text)`);
+    }
+  }
+  for (const { schema, property, maxLength } of CURATED_PUBLISHED_TEXT) {
+    const node = doc?.components?.schemas?.[schema]?.properties?.[property];
+    const where = `components/schemas/${schema}/properties/${property}`;
+    if (!isMap(node) || node[FREE_TEXT_KEYWORD] !== CURATED_MARKER) problems.push(`${where}: must carry ${FREE_TEXT_KEYWORD}: ${CURATED_MARKER}`);
+    else if (node.maxLength !== maxLength) problems.push(`${where}: published curated text needs maxLength ${maxLength}, the bound of the typed field`);
+  }
+
+  // What a start node reaches, through $ref.
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!isMap(node)) return;
+      if (node[FEEDBACK_KEYWORD] === CURATED_MARKER) found = true;
+      for (const [key, child] of Object.entries(node)) {
+        if (key === '$ref' && typeof child === 'string') {
+          if (CURATED_TYPED_TEXT.some(({ schema }) => child === SCHEMAS_PREFIX + schema)) found = true;
+          if (seen.has(child)) continue;
+          seen.add(child);
+          const target = resolveRef(doc, child);
+          if (target !== undefined) walk(target);
+          continue;
+        }
+        walk(child);
+      }
+    };
+    walk(start);
+    return found;
+  };
+
+  const sub = CURATED_SUBMISSION;
+  const label = `${sub.method.toUpperCase()} ${sub.route}`;
+  const submission = doc?.paths?.[sub.route]?.[sub.method];
+  if (!isMap(submission)) problems.push(`${label} is missing (the one route that takes curated text)`);
+  else {
+    const content = isMap(submission.requestBody?.content) ? submission.requestBody.content : {};
+    if (Object.keys(content).join() !== JSON_MEDIA_TYPE || content[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + sub.schema) {
+      problems.push(`${label}: the request body must be ${JSON_MEDIA_TYPE} with $ref ${SCHEMAS_PREFIX}${sub.schema}`);
+    }
+    const properties = doc?.components?.schemas?.[sub.schema]?.properties ?? {};
+    for (const [property, target] of Object.entries(sub.fields)) {
+      const node = properties[property];
+      const extra = isMap(node) ? Object.keys(node).filter((k) => !['$ref', 'description'].includes(k)) : [];
+      if (!isMap(node) || node.$ref !== SCHEMAS_PREFIX + target || extra.length > 0) {
+        problems.push(`components/schemas/${sub.schema}/properties/${property}: must be exactly a $ref to ${SCHEMAS_PREFIX}${target}`);
+      }
+    }
+  }
+
+  for (const top of ['paths', 'webhooks']) {
+    for (const [route, item] of Object.entries(isMap(doc?.[top]) ? doc[top] : {})) {
+      if (!isMap(item)) continue;
+      if (top === 'webhooks') {
+        if (reaches(item)) problems.push(`webhooks.${route}: reaches the curated text`);
+        continue;
+      }
+      if (item.parameters !== undefined && reaches(item.parameters)) problems.push(`${route} parameters: reach the curated text; only the ${label} body takes it`);
+      for (const method of HTTP_METHODS) {
+        const op = item[method];
+        if (!isMap(op)) continue;
+        const where = `${method.toUpperCase()} ${route}`;
+        if (op.responses !== undefined && reaches(op.responses)) problems.push(`${where}: a response reaches the curated text; no route returns a submission's text`);
+        if (op.callbacks !== undefined && reaches(op.callbacks)) problems.push(`${where}: callbacks reach the curated text`);
+        if (op.parameters !== undefined && reaches(op.parameters)) problems.push(`${where}: parameters reach the curated text`);
+        const isSubmission = route === sub.route && method === sub.method;
+        if (!isSubmission && op.requestBody !== undefined && reaches(op.requestBody)) {
+          problems.push(`${where}: the request body reaches the curated text; only ${label} takes it`);
+        }
+      }
+    }
+  }
+  for (const [kind, what] of [['responses', 'a response'], ['requestBodies', 'a request body'], ['parameters', 'a parameter'], ['callbacks', 'a callback']]) {
+    for (const [name, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reaches(value)) problems.push(`components.${kind}.${name}: ${what} reaches the curated text`);
+    }
+  }
+  for (const [itemType, { schema }] of Object.entries(CSV_EXPORT.itemTypes)) {
+    if (schema !== undefined && reaches({ $ref: `${SCHEMAS_PREFIX}${schema}` })) {
+      problems.push(`the export schema ${schema} (${itemType}) reaches the curated text`);
+    }
+  }
+  return [...new Set(problems)];
 }
 
 function pointerOf(path) {
@@ -1713,6 +1890,7 @@ export function checkOpenApi(doc, context) {
     ...checkPickFlowRequests(doc),
     ...checkPickFlowResponses(doc),
     ...checkFeedbackText(doc),
+    ...checkCuratedText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),
