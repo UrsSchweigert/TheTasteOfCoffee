@@ -143,6 +143,8 @@ export interface LogEntry {
   readonly reason?: string;
   /** What happened to the front image of a fetched Open Food Facts hit: a fixed code (ImageLogCode). */
   readonly image?: string;
+  /** How many source coffees a pick-flow list left out (a number; never a name or id). */
+  readonly dropped?: number;
 }
 
 export interface ApiDependencies {
@@ -214,6 +216,7 @@ interface Outcome {
   readonly error?: string;
   readonly reason?: string;
   readonly image?: string;
+  readonly dropped?: number;
 }
 
 interface Route {
@@ -905,6 +908,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
         ...(outcome.error === undefined ? {} : { error: outcome.error }),
         ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
         ...(outcome.image === undefined ? {} : { image: outcome.image }),
+        ...(outcome.dropped === undefined ? {} : { dropped: outcome.dropped }),
       });
       return outcome.result;
     };

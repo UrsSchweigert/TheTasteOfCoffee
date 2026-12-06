@@ -30,7 +30,7 @@ const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
 const BOB = verifiedUserId('9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
 const T0 = Date.parse('2026-12-06T10:20:30.000Z');
 const HOUR = 3600 * 1000;
-const FIRST = { offset: 0, limit: 50 } as const;
+const FIRST = 0;
 const COFFEE_OUR_ID = catalogueCoffeeId(COFFEE_ID);
 const ROASTER_OUR_ID = roasterId(ROASTER_SLUG);
 const DE = countryId('de');
@@ -115,12 +115,12 @@ function delegate(store: CoffeeDbStore, overrides: Partial<LookupStore> = {}): L
   return {
     readCountries: () => store.readCountries(),
     writeCountries: (countries, at) => store.writeCountries(countries, at),
-    readRoasterPage: (code, position) => store.readRoasterPage(code, position),
-    writeRoasterPage: (code, position, result, at) => store.writeRoasterPage(code, position, result, at),
+    readRoasterPage: (code, offset) => store.readRoasterPage(code, offset),
+    writeRoasterPage: (code, offset, result, at) => store.writeRoasterPage(code, offset, result, at),
     readRoaster: (id) => store.readRoaster(id),
     writeRoaster: (id, result, at) => store.writeRoaster(id, result, at),
-    readRoasterCoffees: (id, position) => store.readRoasterCoffees(id, position),
-    writeRoasterCoffees: (id, position, result, at) => store.writeRoasterCoffees(id, position, result, at),
+    readRoasterCoffees: (id, offset) => store.readRoasterCoffees(id, offset),
+    writeRoasterCoffees: (id, offset, result, at) => store.writeRoasterCoffees(id, offset, result, at),
     readCoffee: (id) => store.readCoffee(id),
     writeCoffee: (id, result, at) => store.writeCoffee(id, result, at),
     writeRefs: (refs, at) => store.writeRefs(refs, at),
@@ -137,7 +137,7 @@ function delegate(store: CoffeeDbStore, overrides: Partial<LookupStore> = {}): L
 const EVERY: readonly [string, (lookup: CoffeeDbLookup) => Promise<{ kind: string }>][] = [
   ['roasterCountries', (l) => l.roasterCountries(ALICE)],
   ['roastersOfCountry', (l) => l.roastersOfCountry(ALICE, DE, FIRST)],
-  ['coffeesOfRoaster', (l) => l.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)],
+  ['offeredCoffeesOfRoaster', (l) => l.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)],
   ['coffee', (l) => l.coffee(ALICE, COFFEE_OUR_ID)],
   ['roaster', (l) => l.roaster(ALICE, ROASTER_OUR_ID)],
 ];
@@ -313,7 +313,7 @@ describe('the way back (M7-T75)', () => {
   it.each<[string, (lookup: CoffeeDbLookup) => Promise<{ kind: string }>]>([
     ['an unknown coffee', (l) => l.coffee(ALICE, catalogueCoffeeId(OTHER_COFFEE_ID))],
     ['an unknown roaster', (l) => l.roaster(ALICE, roasterId('nobody'))],
-    ['the coffees of an unknown roaster', (l) => l.coffeesOfRoaster(ALICE, roasterId('nobody'), FIRST)],
+    ['the coffees of an unknown roaster', (l) => l.offeredCoffeesOfRoaster(ALICE, roasterId('nobody'), FIRST)],
     ['an id that names no country', (l) => l.roastersOfCountry(ALICE, ROASTER_OUR_ID, FIRST)],
     ['an id of the wrong form', (l) => l.coffee(ALICE, 'not-an-id')],
   ])('%s is not_found with no call and nothing counted', async (_name, run) => {
@@ -344,7 +344,7 @@ describe('the way back (M7-T75)', () => {
         hasMore: true,
       },
     });
-    const coffees = await lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, { offset: 0, limit: 200 });
+    const coffees = await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, 0);
     expect(coffees.kind === 'ok' ? coffees.value.items.map((coffee) => coffee.catalogueCoffeeId) : []).toEqual([COFFEE_OUR_ID, catalogueCoffeeId(OTHER_COFFEE_ID)]);
     const coffee = await lookup.coffee(ALICE, catalogueCoffeeId(OTHER_COFFEE_ID));
     expect(coffee).toStrictEqual({
@@ -403,7 +403,7 @@ describe('the way back (M7-T75)', () => {
     await listed(store);
     clock.now = T0 + 24 * HOUR;
     expect(await lookup.coffee(ALICE, COFFEE_OUR_ID)).toStrictEqual({ kind: 'not_found' });
-    expect(await lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)).toStrictEqual({ kind: 'not_found' });
+    expect(await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)).toStrictEqual({ kind: 'not_found' });
     expect(calls).toEqual([]);
   });
 
@@ -411,7 +411,7 @@ describe('the way back (M7-T75)', () => {
     const { lookup, store } = setup();
     await listed(store);
     const roasters = await lookup.roastersOfCountry(ALICE, DE, FIRST);
-    const coffees = await lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST);
+    const coffees = await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST);
     const coffee = await lookup.coffee(ALICE, COFFEE_OUR_ID);
     const outward = JSON.stringify([roasters, coffees, coffee], (key, value: unknown) => (key === 'source' || key === 'coffeedbUrl' ? undefined : value));
     expect(outward).not.toContain(ROASTER_SLUG);
@@ -422,7 +422,7 @@ describe('the way back (M7-T75)', () => {
 describe('the way back is written before the page is cached', () => {
   it.each<[string, (lookup: CoffeeDbLookup) => Promise<unknown>, string]>([
     ['a roaster page', (l) => l.roastersOfCountry(ALICE, DE, FIRST), 'CDB#COUNTRY#de'],
-    ['a coffee page', (l) => l.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST), `CDB#ROASTER#${ROASTER_OUR_ID}`],
+    ['a coffee page', (l) => l.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST), `CDB#ROASTER#${ROASTER_OUR_ID}`],
     ['a coffee', (l) => l.coffee(ALICE, COFFEE_OUR_ID), `CDB#COFFEE#${COFFEE_OUR_ID}`],
   ])('%s: a failed way-back write caches nothing, and the next request asks again', async (_name, run, pk) => {
     let refsFail = false;
@@ -442,14 +442,57 @@ describe('the way back is written before the page is cached', () => {
 });
 
 describe('only what was asked is fetched', () => {
-  it('one page of roasters is one call with that position, and more pages are not fetched', async () => {
+  it('one page of roasters is one call for a whole source page of 200, and more pages are not fetched', async () => {
     const { lookup, calls } = setup();
-    const result = await lookup.roastersOfCountry(ALICE, DE, { offset: 100, limit: 50 });
+    const result = await lookup.roastersOfCountry(ALICE, DE, 200);
     expect(result.kind === 'ok' && result.value.hasMore).toBe(true);
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.searchParams.get('offset')).toBe('100');
-    expect(calls[0]?.searchParams.get('limit')).toBe('50');
+    expect(calls[0]?.searchParams.get('offset')).toBe('200');
+    expect(calls[0]?.searchParams.get('limit')).toBe('200');
     expect(calls[0]?.searchParams.get('country')).toBe('de');
+    expect(calls[0]?.searchParams.get('order')).toBe('name');
+  });
+
+  it('the coffees of a roaster are asked for offered ones only, in a source page of 200', async () => {
+    const { lookup, calls, store } = setup();
+    await listed(store);
+    await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, 400);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.searchParams.get('available')).toBe('true');
+    expect(calls[0]?.searchParams.get('offset')).toBe('400');
+    expect(calls[0]?.searchParams.get('limit')).toBe('200');
+  });
+
+  it('a cached source page serves every app page: the second read makes no call, another offset one', async () => {
+    const { lookup, calls, store } = setup();
+    await listed(store);
+    await lookup.roastersOfCountry(ALICE, DE, 0);
+    await lookup.roastersOfCountry(ALICE, DE, 0);
+    expect(calls).toHaveLength(1);
+    await lookup.roastersOfCountry(ALICE, DE, 200);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('caches under the fixed-offset sort keys, and never reads an item of the old formats', async () => {
+    const { lookup, calls, store, table } = setup();
+    await listed(store);
+    await lookup.roastersOfCountry(ALICE, DE, 200);
+    await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, 0);
+    expect(table.keys('CDB#COUNTRY#de')).toEqual(['CDB#COUNTRY#de | ROASTERS200#0200']);
+    expect(table.keys(`CDB#ROASTER#${ROASTER_OUR_ID}`).filter((key) => key.includes('OFFERED#'))).toEqual([`CDB#ROASTER#${ROASTER_OUR_ID} | OFFERED#0000`]);
+    // An item cached before the change, with an old sort key, is not served: the next read goes to the source.
+    const oldRoasters = table.get('CDB#COUNTRY#de', 'ROASTERS200#0200');
+    const oldCoffees = table.get(`CDB#ROASTER#${ROASTER_OUR_ID}`, 'OFFERED#0000');
+    expect(oldRoasters).toBeDefined();
+    expect(oldCoffees).toBeDefined();
+    table.items.delete('CDB#COUNTRY#de\u0000ROASTERS200#0200');
+    table.items.delete(`CDB#ROASTER#${ROASTER_OUR_ID}\u0000OFFERED#0000`);
+    table.put({ ...oldRoasters, sk: 'ROASTERS#0200#200' });
+    table.put({ ...oldCoffees, sk: 'COFFEES#0000#200' });
+    const before = calls.length;
+    await lookup.roastersOfCountry(ALICE, DE, 200);
+    await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, 0);
+    expect(calls).toHaveLength(before + 2);
   });
 
   it.each(EVERY.slice(1))('%s makes at most one call', async (_name, run) => {
@@ -461,8 +504,10 @@ describe('only what was asked is fetched', () => {
 
   it('refuses a page position the source cannot give', async () => {
     const { lookup, calls } = setup();
-    await expect(lookup.roastersOfCountry(ALICE, DE, { offset: 990, limit: 20 })).rejects.toThrow(RangeError);
-    await expect(lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, { offset: 0, limit: 201 })).rejects.toThrow(RangeError);
+    for (const offset of [990, 1000, 100, -200, 1.5, 200.5]) {
+      await expect(lookup.roastersOfCountry(ALICE, DE, offset)).rejects.toThrow(RangeError);
+      await expect(lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, offset)).rejects.toThrow(RangeError);
+    }
     expect(calls).toEqual([]);
   });
 });
@@ -474,9 +519,9 @@ describe('limits', () => {
     expect((await lookup.coffee(ALICE, COFFEE_OUR_ID)).kind).toBe('ok');
     expect((await lookup.coffee(ALICE, COFFEE_OUR_ID)).kind).toBe('ok');
     expect((await lookup.roaster(ALICE, ROASTER_OUR_ID)).kind).toBe('ok');
-    expect(await lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)).toStrictEqual({ kind: 'caller_cap' });
+    expect(await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST)).toStrictEqual({ kind: 'caller_cap' });
     expect(calls).toHaveLength(2);
-    expect((await lookup.coffeesOfRoaster(BOB, ROASTER_OUR_ID, FIRST)).kind).toBe('ok');
+    expect((await lookup.offeredCoffeesOfRoaster(BOB, ROASTER_OUR_ID, FIRST)).kind).toBe('ok');
   });
 
   it('a spent shared budget is not_reachable, not the caller cap', async () => {
@@ -731,7 +776,7 @@ describe('the log', () => {
     const { lookup, logs, calls } = setup();
     await lookup.roasterCountries(ALICE);
     await lookup.roastersOfCountry(ALICE, DE, FIRST);
-    await lookup.coffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST);
+    await lookup.offeredCoffeesOfRoaster(ALICE, ROASTER_OUR_ID, FIRST);
     await lookup.coffee(ALICE, COFFEE_OUR_ID);
     await lookup.roaster(ALICE, roasterId(OTHER_ROASTER_SLUG));
     expect(logs).toHaveLength(calls.length);

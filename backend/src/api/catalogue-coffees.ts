@@ -31,8 +31,8 @@
 // router logs the operation, the status and a fixed error name only.
 import type { UserId } from '../auth/user-id.ts';
 import { coffeeCoffeeDbUrl } from '../coffeedb/ids.ts';
-import { MAX_LIST_POSITION } from '../coffeedb/lookup.ts';
-import type { CoffeeDbLookup, LookupCoffee, LookupResult, LookupRoaster } from '../coffeedb/lookup.ts';
+import { MAX_LIST_POSITION, SOURCE_PAGE } from '../coffeedb/lookup.ts';
+import type { CoffeeDbLookup, LookupCoffee, LookupResult, LookupRoaster, LookupRoasterSummary } from '../coffeedb/lookup.ts';
 import { countryLabel, prefillOf } from '../coffeedb/prefill.ts';
 import {
   BeanCatalogueCoffeeSchema,
@@ -73,7 +73,12 @@ export type CatalogueCoffeeBeanStore = Pick<Repository, 'findBeanIdByCatalogueCo
 export interface PickFlowOutcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** How many source coffees a list left out (logged as a number only). */
+  readonly dropped?: number;
 }
+
+/** The most extra source pages one coffee list request reads to fill a page (ADR 0070 point 1.3). */
+export const MAX_EXTRA_SOURCE_PAGES = 2;
 
 /** CoffeeDB could not be asked (down, slow, our shared budget, its 429): 503. */
 export class CoffeeDbNotReachableError extends Error {
@@ -101,10 +106,18 @@ function answer(status: number, schema: { safeParse(value: unknown): { success: 
   return { result: privateJson(status, checked.data) };
 }
 
-// ---- paging: our signed cursor over the source's offset ----
+// ---- paging: our signed cursor over fixed source pages ----
 
-/** The inner cursor is the next offset, a decimal number below MAX_LIST_POSITION. */
-const OFFSET = /^[1-9][0-9]{0,3}$/;
+/**
+ * The source is read in fixed pages of 200 at offsets 0 to 800 (ADR 0070
+ * points 1.3 and 3.4); the app's pages, of any `limit`, are cut from them.
+ * The roasters' inner cursor is the next position in the list, a decimal
+ * number below MAX_LIST_POSITION; the coffees' is `<source page offset>-<items
+ * of that page already served>` (the page after leaving out what is not
+ * offered, sorted), both signed for this list and caller.
+ */
+const OFFSET = /^[1-9][0-9]{0,2}$/;
+const COFFEE_POSITION = /^(0|[1-9][0-9]{0,2})-(0|[1-9][0-9]{0,2})$/;
 
 interface PagePlan {
   readonly offset: number;
@@ -112,8 +125,8 @@ interface PagePlan {
 }
 
 /**
- * The source position of a request: the offset from our cursor (signed for
- * this list and caller), the limit from the query (1 to 100, default 50),
+ * The position of a roaster-list request: the offset from our cursor (signed
+ * for this list and caller), the limit from the query (1 to 100, default 50),
  * shortened so that `offset + limit` stays within the source's 1,000. Anything
  * else is 400 before any lookup.
  */
@@ -132,10 +145,31 @@ function isPlan(value: PagePlan | PickFlowOutcome): value is PagePlan {
   return 'offset' in value;
 }
 
-/** The next cursor, when the source has more and the next position is still one the source takes. */
-function nextCursor(signer: CursorSigner, list: CursorList, user: UserId, plan: PagePlan, hasMore: boolean): { next_cursor?: string } {
-  const next = plan.offset + plan.limit;
-  return hasMore && next < MAX_LIST_POSITION ? { next_cursor: signer.sign(list, user, String(next)) } : {};
+/** Where a coffee list request starts: a source page and the items of it already served. */
+interface CoffeeStart {
+  readonly pageOffset: number;
+  readonly skip: number;
+}
+
+function planCoffeePage(
+  signer: CursorSigner,
+  list: CursorList,
+  user: UserId,
+  query: ReadonlyMap<string, string>,
+): { readonly limit: number; readonly start: CoffeeStart } | PickFlowOutcome {
+  const limit = parseLimit(query.get('limit'));
+  if (limit === undefined) return BAD_REQUEST;
+  const given = query.get('cursor');
+  if (given === undefined) return { limit, start: { pageOffset: 0, skip: 0 } };
+  const inner = signer.verify(list, user, given);
+  const match = inner === undefined ? null : COFFEE_POSITION.exec(inner);
+  const pageOffset = match?.[1] === undefined ? undefined : Number(match[1]);
+  const skip = match?.[2] === undefined ? undefined : Number(match[2]);
+  // Only a cursor this server issues: a page offset of the fixed pages, a count within one page, and never the start.
+  if (pageOffset === undefined || skip === undefined || pageOffset % SOURCE_PAGE !== 0 || pageOffset + SOURCE_PAGE > MAX_LIST_POSITION || skip >= SOURCE_PAGE || (pageOffset === 0 && skip === 0)) {
+    return { result: empty(400), error: InvalidCursorError.name };
+  }
+  return { limit, start: { pageOffset, skip } };
 }
 
 function refused(found: { readonly kind: 'not_reachable' } | { readonly kind: 'caller_cap' }): PickFlowOutcome {
@@ -148,7 +182,12 @@ function roasterSummaryOf(roaster: { readonly roasterId: string; readonly name: 
   return { roaster_id: roaster.roasterId, name: roaster.name, ...(roaster.city === undefined ? {} : { city: roaster.city }), coffeedb_url: roaster.coffeedbUrl };
 }
 
-/** A coffee as an item of a roaster's list. `available` is false for an archived coffee too (only the detail shows those). */
+/** Offered: on sale and not archived. The source is asked for offered coffees only; this is the second check. */
+function isOffered(coffee: LookupCoffee): boolean {
+  return coffee.available && !coffee.archived;
+}
+
+/** A coffee as an item of a list (always `available: true` there, ADR 0070) or of the detail, where `available` is false for an archived coffee too. */
 function catalogueCoffeeOf(coffee: LookupCoffee): CatalogueCoffee {
   const prefill = prefillOf(coffee);
   return {
@@ -204,9 +243,14 @@ export async function listRoasterCountries(coffeeDb: CoffeeDbDependencies | unde
 }
 
 /**
- * GET /roasters?country_id=: one page in CoffeeDB's A-to-Z order. A country id
- * that names no country, and every id while lookups are off or not set up, is
- * an empty page (the contract has no 404 here).
+ * GET /roasters?country_id=: one page in CoffeeDB's A-to-Z order (M7-T82). The
+ * source is read in fixed pages of 200 (cached per page), and the app's page,
+ * of any limit up to 200 and from any cursor, is cut from them: at most two
+ * source pages per request, none when they are cached. A list ends at the
+ * source's 1,000. A country id that names no country, and every id while
+ * lookups are off or not set up, is an empty page (the contract has no 404
+ * here). A later source page that cannot be had fails the whole request (503
+ * or 429), so a page is never short for that reason.
  */
 export async function listRoasters(coffeeDb: CoffeeDbDependencies | undefined, signer: CursorSigner, user: UserId, query: ReadonlyMap<string, string>): Promise<PickFlowOutcome> {
   const countryId = IdSchema.safeParse(query.get('country_id'));
@@ -217,22 +261,42 @@ export async function listRoasters(coffeeDb: CoffeeDbDependencies | undefined, s
   const emptyPage = (): PickFlowOutcome => answer(200, RoasterPageSchema, { items: [] });
   const lookup = coffeeDb?.lookup;
   if (lookup === undefined) return emptyPage();
-  const found = await lookup.roastersOfCountry(user, countryId.data, plan);
-  switch (found.kind) {
-    case 'not_available':
-    case 'not_found':
-      return emptyPage();
-    case 'not_reachable':
-    case 'caller_cap':
-      return refused(found);
-    case 'ok':
-      return answer(200, RoasterPageSchema, { items: found.value.items.map(roasterSummaryOf), ...nextCursor(signer, list, user, plan, found.value.hasMore) });
+  const firstPage = plan.offset - (plan.offset % SOURCE_PAGE);
+  const lastPage = plan.offset + plan.limit - 1 - ((plan.offset + plan.limit - 1) % SOURCE_PAGE);
+  const loaded: LookupRoasterSummary[] = [];
+  let sourceHasMore = false;
+  for (let pageOffset = firstPage; pageOffset <= lastPage; pageOffset += SOURCE_PAGE) {
+    const found = await lookup.roastersOfCountry(user, countryId.data, pageOffset);
+    if (found.kind === 'not_reachable' || found.kind === 'caller_cap') return refused(found);
+    if (found.kind !== 'ok') {
+      // Off, or no such country: an empty page. A later page the source no longer has ends the list.
+      if (pageOffset === firstPage) return emptyPage();
+      sourceHasMore = false;
+      break;
+    }
+    loaded.push(...found.value.items);
+    // A short page that claims more would shift every later position: it is the end.
+    sourceHasMore = found.value.hasMore && found.value.items.length === SOURCE_PAGE;
+    if (!sourceHasMore) break;
   }
+  const from = plan.offset - firstPage;
+  const to = from + plan.limit;
+  const more = loaded.length > to || (loaded.length === to && sourceHasMore && plan.offset + plan.limit < MAX_LIST_POSITION);
+  const next = more ? { next_cursor: signer.sign(list, user, String(plan.offset + plan.limit)) } : {};
+  return answer(200, RoasterPageSchema, { items: loaded.slice(from, to).map(roasterSummaryOf), ...next });
 }
 
 /**
- * GET /roasters/{roaster_id}/coffees: one page, archived coffees left out, the
- * rest sorted A to Z within the page. Unknown, not at CoffeeDB, or off: 404.
+ * GET /roasters/{roaster_id}/coffees: one page of the coffees the roaster
+ * offers (M7-T81; ADR 0070 point 1). The source is asked with `available=true`
+ * in fixed pages of 200 (cached per page); anything archived or not available
+ * that still arrives is dropped, and each source page is sorted A to Z. The
+ * app's page is cut from the sorted pages. When dropping leaves a page short
+ * and the source says more follow, the next source page is read in the same
+ * request, at most MAX_EXTRA_SOURCE_PAGES times; then the answer is full, ends
+ * the list, or carries `next_cursor` (nothing is lost). Nothing is read ahead
+ * of that. Unknown, not at CoffeeDB, or off: 404. If a page after the first
+ * cannot be had, the page so far is answered with a cursor to it.
  */
 export async function listRoasterCoffees(
   coffeeDb: CoffeeDbDependencies | undefined,
@@ -242,23 +306,52 @@ export async function listRoasterCoffees(
   query: ReadonlyMap<string, string>,
 ): Promise<PickFlowOutcome> {
   const list: CursorList = `coffees#${roasterId}`;
-  const plan = planPage(signer, list, user, query);
-  if (!isPlan(plan)) return plan;
+  const plan = planCoffeePage(signer, list, user, query);
+  if (!('limit' in plan)) return plan;
   const lookup = coffeeDb?.lookup;
   if (lookup === undefined) return NOT_FOUND;
-  const found = await lookup.coffeesOfRoaster(user, roasterId, plan);
-  switch (found.kind) {
-    case 'not_available':
-    case 'not_found':
-      return NOT_FOUND;
-    case 'not_reachable':
-    case 'caller_cap':
-      return refused(found);
-    case 'ok': {
-      const items = found.value.items.filter((coffee) => !coffee.archived).map(catalogueCoffeeOf).sort(compareCoffees);
-      return answer(200, CatalogueCoffeePageSchema, { items, ...nextCursor(signer, list, user, plan, found.value.hasMore) });
+  const { limit } = plan;
+  const sign = (pageOffset: number, skip: number): { next_cursor: string } => ({ next_cursor: signer.sign(list, user, [pageOffset, skip].join('-')) });
+  const items: CatalogueCoffee[] = [];
+  let dropped = 0;
+  let extra = 0;
+  let pageOffset = plan.start.pageOffset;
+  let skip = plan.start.skip;
+  let next: { next_cursor?: string } = {};
+  for (;;) {
+    const found = await lookup.offeredCoffeesOfRoaster(user, roasterId, pageOffset);
+    if (found.kind !== 'ok') {
+      if (items.length === 0 && pageOffset === plan.start.pageOffset) {
+        if (found.kind === 'not_reachable' || found.kind === 'caller_cap') return refused(found);
+        return NOT_FOUND;
+      }
+      // A read-on that failed: answer what is full so far, and point at the page that was not read.
+      next = found.kind === 'not_reachable' || found.kind === 'caller_cap' ? sign(pageOffset, 0) : {};
+      break;
     }
+    const offered = found.value.items.filter(isOffered);
+    dropped += found.value.items.length - offered.length;
+    const sorted = offered.map(catalogueCoffeeOf).sort(compareCoffees);
+    const taken = sorted.slice(skip, skip + (limit - items.length));
+    items.push(...taken);
+    const served = skip + taken.length;
+    if (served < sorted.length) {
+      next = sign(pageOffset, served);
+      break;
+    }
+    // This source page is used up.
+    const nextOffset = pageOffset + SOURCE_PAGE;
+    if (!found.value.hasMore || nextOffset + SOURCE_PAGE > MAX_LIST_POSITION) break;
+    if (items.length >= limit || extra >= MAX_EXTRA_SOURCE_PAGES) {
+      next = sign(nextOffset, 0);
+      break;
+    }
+    extra += 1;
+    pageOffset = nextOffset;
+    skip = 0;
   }
+  const outcome = answer(200, CatalogueCoffeePageSchema, { items, ...next });
+  return { ...outcome, dropped };
 }
 
 /** GET /catalogue_coffees/{id}: the coffee (archived ones too, with available false) and its bean, if one was made. */

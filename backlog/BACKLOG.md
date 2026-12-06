@@ -4817,10 +4817,11 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The version is the next minor after `main` (M8-T1 took 0.23.0); `CHANGELOG` entry; the contract lint, `findAggregateCounters` and `scripts/check-no-free-text.sh` pass. Generated types (backend zod, iOS) regenerated with `check:generated`. Stands alone (contract).
 
 ### M7-T81 Backend: only offered coffees in a roaster's list, pages filled
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-browse
 - depends: M7-T80
+- note: backend-engineer, 2026-12-06 (CoffeeDB offered-count answer, from the published API description at https://www.coffeedb.pro/api/openapi.json, read 2026-12-06): yes. The `Roaster` schema has `coffee_lot_count` and `coffee_lot_available_count` (integers), but both are described as "Single-record endpoint only": `GET /v1/roasters/{slug}`, not the country list. So hiding roasters with nothing on offer would need one call per roaster (or a `fields=` request on the list that the description says does not carry them; the build did not test that against the live service). Nothing is built on it.
 - implements: ADR 0070 points 1.1 to 1.4 and 1.6; ADR 0067 addendum of 2026-12-06 (the `available` filter of the source)
 - acceptance:
   - The source call of a roaster's coffee list sends `available=true` (test with a fake source asserting the query). Anything archived or `available: false` that still arrives is dropped; every listed item has `available: true` (test).

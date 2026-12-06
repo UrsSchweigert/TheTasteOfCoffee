@@ -32,6 +32,7 @@ const OTHER_COFFEE = catalogueCoffeeId(OTHER_COFFEE_ID);
 const ARCHIVED_COFFEE_ID = '00000000-0000-4000-8000-000000000003';
 const ARCHIVED_COFFEE = catalogueCoffeeId(ARCHIVED_COFFEE_ID);
 const ROASTER = roasterId(ROASTER_SLUG);
+const OTHER_ROASTER_ID = roasterId(OTHER_ROASTER_SLUG);
 const DE = countryId('de');
 const ET = countryId('et');
 const UNKNOWN_ID = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
@@ -46,24 +47,62 @@ function json(body: unknown, status = 200): Response {
 
 const page = (data: unknown[], hasMore = false): Response => json({ data, pagination: { has_more: hasMore } });
 
-/** Made-up CoffeeDB: de and et have roasters, fr none; the first roaster has three coffees, one archived, listed out of order. */
-function source(names: { coffee?: string } = {}): Respond {
+const SOLD_OUT_COFFEE_ID = '00000000-0000-4000-8000-000000000004';
+
+/** The made-up uuid of the n-th generated coffee (clear of the fixed ones above). */
+const lotId = (n: number): string => `00000000-0000-4000-8000-${String(n + 1000).padStart(12, '0')}`;
+const pad = (n: number): string => String(n).padStart(4, '0');
+
+/** A made-up country of `count` roasters, named so that their A to Z order is their number. */
+function generatedRoasters(count: number, url: URL): Response {
+  const offset = Number(url.searchParams.get('offset'));
+  const limit = Number(url.searchParams.get('limit'));
+  // The source's own cap on plans with a catalogue limit.
+  if (offset + limit > 1000) return json({ error: { code: 'bad_request' } }, 400);
+  const items = [];
+  for (let n = offset; n < Math.min(count, offset + limit); n += 1) {
+    items.push(roasterRecord({ slug: `roaster-${pad(n)}`, name: `Roaster ${pad(n)}` }));
+  }
+  return page(items, offset + limit < count);
+}
+
+/** The lots a source answers: the `available` filter honoured as the real source does, then the page cut. */
+function generatedLots(lots: readonly Record<string, unknown>[], url: URL): Response {
+  const offset = Number(url.searchParams.get('offset'));
+  const limit = Number(url.searchParams.get('limit'));
+  const wanted = url.searchParams.get('available') === 'true' ? lots.filter((lot) => lot.available === true) : lots;
+  return page(wanted.slice(offset, offset + limit), offset + limit < wanted.length);
+}
+
+/**
+ * Made-up CoffeeDB: de and et have roasters, fr none; the first roaster has
+ * four coffees listed out of order, one archived (and still marked available)
+ * and one sold out, which this source returns even when asked for available
+ * ones only (a source that does not filter; the server drops them).
+ * `roasters` makes the country de a list of that many roasters; `lots` makes
+ * the first roaster's coffee list those records, with the source's filter.
+ */
+function source(names: { coffee?: string; roasters?: number; lots?: readonly Record<string, unknown>[] } = {}): Respond {
   return (url) => {
     const path = url.pathname.replace('/api/v1', '');
     if (path === '/countries') return page([countryRecord(), countryRecord({ iso_code: 'ET', name: 'Otherland' }), countryRecord({ iso_code: 'FR', name: 'Thirdland' })]);
     if (path === '/roasters' && url.searchParams.get('limit') === '1') return page(url.searchParams.get('country') === 'fr' ? [] : [{ id: '00000000-0000-4000-8000-0000000000a1' }]);
-    if (path === '/roasters') return page([roasterRecord(), roasterRecord({ slug: OTHER_ROASTER_SLUG, name: 'Other Roasters', city: null })], true);
+    if (path === '/roasters' && names.roasters !== undefined) return generatedRoasters(names.roasters, url);
+    if (path === '/roasters') return page([roasterRecord(), roasterRecord({ slug: OTHER_ROASTER_SLUG, name: 'Other Roasters', city: null })], false);
+    if (path === `/roasters/${ROASTER_SLUG}/coffee-lots` && names.lots !== undefined) return generatedLots(names.lots, url);
     if (path === `/roasters/${ROASTER_SLUG}/coffee-lots`) {
       return page(
         [
           coffeeRecord({ roaster_slug: undefined, name: 'Zebra Lot' }),
           coffeeRecord({ id: ARCHIVED_COFFEE_ID, name: 'Archived Lot', archived: true, roaster_slug: undefined }),
-          coffeeRecord({ id: OTHER_COFFEE_ID, name: 'Éclair Lot', available: false, roaster_slug: undefined, process_id: 'black-honey', roast_level: 'omni', country_code: 'DE' }),
+          coffeeRecord({ id: SOLD_OUT_COFFEE_ID, name: 'Sold Out Lot', available: false, roaster_slug: undefined }),
+          coffeeRecord({ id: OTHER_COFFEE_ID, name: 'Éclair Lot', roaster_slug: undefined, process_id: 'black-honey', roast_level: 'omni', country_code: 'DE' }),
         ],
         false,
       );
     }
     if (path === `/roasters/${ROASTER_SLUG}`) return json({ data: roasterRecord() });
+    if (path === `/coffee-lots/${SOLD_OUT_COFFEE_ID}`) return json({ data: coffeeRecord({ id: SOLD_OUT_COFFEE_ID, name: 'Sold Out Lot', available: false }) });
     if (path === `/coffee-lots/${COFFEE_ID}`) return json({ data: coffeeRecord({ name: names.coffee ?? 'Zebra Lot' }) });
     if (path === `/coffee-lots/${OTHER_COFFEE_ID}`) return json({ data: coffeeRecord({ id: OTHER_COFFEE_ID, name: 'Éclair Lot' }) });
     if (path === `/coffee-lots/${ARCHIVED_COFFEE_ID}`) return json({ data: coffeeRecord({ id: ARCHIVED_COFFEE_ID, name: 'Archived Lot', archived: true }) });
@@ -238,27 +277,38 @@ describe('GET /roasters (M7-T22)', () => {
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0]?.searchParams.get('country')).toBe('de');
     expect(s.calls[0]?.searchParams.get('offset')).toBe('0');
-    expect(s.calls[0]?.searchParams.get('limit')).toBe('2');
+    // The source is always read in a page of 200, whatever the app asked for.
+    expect(s.calls[0]?.searchParams.get('limit')).toBe('200');
+    expect(s.calls[0]?.searchParams.get('order')).toBe('name');
+    expect(body.next_cursor).toBeUndefined();
     expectNoSourceIds(first);
-
-    const cursor = body.next_cursor ?? '';
-    expect(cursor).not.toBe('');
-    const second = await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=2&cursor=${cursor}` });
-    expect(second.status).toBe(200);
-    expect(s.calls).toHaveLength(2);
-    expect(s.calls[1]?.searchParams.get('offset')).toBe('2');
     expectNoTextInLogs(s);
+  });
+
+  it('a smaller limit gives a signed cursor to the rest, which is cut from the cached source page', async () => {
+    const s = setup();
+    const first = RoasterPageSchema.parse((await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=1` })).body);
+    expect(first.items.map((item) => item.name)).toEqual(['Example Roasters']);
+    const cursor = first.next_cursor ?? '';
+    expect(cursor).not.toBe('');
+    const second = await s.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=1&cursor=${cursor}` });
+    expect(RoasterPageSchema.parse(second.body).items.map((item) => item.name)).toEqual(['Other Roasters']);
+    expect(RoasterPageSchema.parse(second.body).next_cursor).toBeUndefined();
+    expect(s.calls).toHaveLength(1);
   });
 
   it('keeps offset + limit within the source\'s 1,000 and issues no cursor past it', async () => {
     const s = setup();
+    s.state.respond = source({ roasters: 1200 });
     const cursor = s.h.signer.sign(`roasters#${DE}`, ALICE, '990');
     const response = await s.h.call('GET', '/roasters', { query: `country_id=${DE}&cursor=${cursor}` });
     expect(response.status).toBe(200);
-    expect(s.calls[0]?.searchParams.get('offset')).toBe('990');
-    expect(s.calls[0]?.searchParams.get('limit')).toBe('10');
+    // The source's page at 800 holds the last of the 1,000 it gives; nothing beyond it is asked.
+    expect(s.calls.map((url) => [url.searchParams.get('offset'), url.searchParams.get('limit')])).toEqual([['800', '200']]);
+    const body = RoasterPageSchema.parse(response.body);
+    expect(body.items.map((item) => item.name)).toEqual(Array.from({ length: 10 }, (_, n) => `Roaster ${pad(990 + n)}`));
     // The source says more follow, but 1,000 is its end.
-    expect(RoasterPageSchema.parse(response.body).next_cursor).toBeUndefined();
+    expect(body.next_cursor).toBeUndefined();
   });
 
   it.each([
@@ -284,6 +334,7 @@ describe('GET /roasters (M7-T22)', () => {
       s.h.signer.sign(`coffees#${DE}`, ALICE, '50'),
       s.h.signer.sign('shelf', ALICE, '50'),
       s.h.signer.sign(`roasters#${DE}`, ALICE, '1000'),
+      s.h.signer.sign(`roasters#${DE}`, ALICE, '1001'),
       s.h.signer.sign(`roasters#${DE}`, ALICE, '0'),
       s.h.signer.sign(`roasters#${DE}`, ALICE, 'abc'),
     ];
@@ -312,14 +363,17 @@ describe('GET /roasters (M7-T22)', () => {
     expect((await s.h.call('GET', `/beans/${plain.bean_id}`)).status).toBe(200);
 
     const capped = setup({ limits: { hourlyBudget: 800, userDailyCap: 1 } });
+    capped.state.respond = source({ roasters: 450 });
+    const second = `country_id=${DE}&cursor=${capped.h.signer.sign(`roasters#${DE}`, ALICE, '200')}`;
     expect((await capped.h.call('GET', '/roasters', { query: `country_id=${DE}` })).status).toBe(200);
-    // The cached page costs nothing; a new page is a new lookup over the cap.
-    expect((await capped.h.call('GET', '/roasters', { query: `country_id=${DE}` })).status).toBe(200);
-    const over = await capped.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=7` });
+    // The cached page costs nothing, whatever the limit; a new source page is a new lookup over the cap.
+    expect((await capped.h.call('GET', '/roasters', { query: `country_id=${DE}&limit=7` })).status).toBe(200);
+    const over = await capped.h.call('GET', '/roasters', { query: second });
     expect(over.status).toBe(429);
     expect(over.result.body).toBeUndefined();
     // Another caller has a day of their own.
-    expect((await capped.h.call('GET', '/roasters', { sub: BOB_SUB, query: `country_id=${DE}&limit=7` })).status).toBe(200);
+    const bobsCursor = capped.h.signer.sign(`roasters#${DE}`, verifiedUserId(BOB_SUB), '200');
+    expect((await capped.h.call('GET', '/roasters', { sub: BOB_SUB, query: `country_id=${DE}&cursor=${bobsCursor}` })).status).toBe(200);
   });
 
   it('the shared hourly budget spent is 503, not 429', async () => {
@@ -343,7 +397,7 @@ describe('GET /roasters/{roaster_id}/coffees (M7-T22)', () => {
         {
           catalogue_coffee_id: OTHER_COFFEE,
           name: 'Éclair Lot',
-          available: false,
+          available: true,
           vocabulary_version: 5,
           // black-honey maps to honey; omni and de are unmapped.
           prefill_attributes: { process: 'honey' },
@@ -361,6 +415,10 @@ describe('GET /roasters/{roaster_id}/coffees (M7-T22)', () => {
       ],
     });
     expect(s.calls.map((url) => url.pathname)).toEqual(['/api/v1/roasters', `/api/v1/roasters/${ROASTER_SLUG}/coffee-lots`]);
+    // Asked for offered coffees only, in the source page of 200; the archived and the sold-out one that still arrived are dropped (a count in the log).
+    const asked = s.calls[1]?.searchParams;
+    expect([asked?.get('available'), asked?.get('offset'), asked?.get('limit')]).toEqual(['true', '0', '200']);
+    expect(s.h.logs.at(-1)).toMatchObject({ operation: 'listRoasterCoffees', status: 200, dropped: 2 });
     expectNoSourceIds(response);
     expectNoTextInLogs(s);
   });
@@ -380,8 +438,10 @@ describe('GET /roasters/{roaster_id}/coffees (M7-T22)', () => {
     await listRoasters(s);
     s.state.respond = () => json({ error: { code: 'not_found' } }, 404);
     expect((await s.h.call('GET', `/roasters/${ROASTER}/coffees`)).status).toBe(404);
+    // A source 404 is cached for at most an hour.
+    s.clock.now += 2 * HOUR;
     s.state.respond = down;
-    expect((await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: 'limit=3' })).status).toBe(503);
+    expect((await s.h.call('GET', `/roasters/${ROASTER}/coffees`)).status).toBe(503);
   });
 
   it('a path id that is not an Id is 400', async () => {
@@ -683,5 +743,257 @@ describe('bean reads with a catalogue coffee (M7-T13)', () => {
     const response = await h.call('GET', `/beans/${bean}`);
     expect(response.status).toBe(200);
     expect(BeanSchema.parse(response.body).catalogue_coffee?.name).toBe('Zebra Lot');
+  });
+});
+
+/** Reads a whole list by following next_cursor; `query` is the part before the cursor. */
+async function readAll(s: Setup, path: string, query: string, field: 'roaster_id' | 'catalogue_coffee_id'): Promise<{ ids: string[]; names: string[]; pages: number[] }> {
+  const ids: string[] = [];
+  const names: string[] = [];
+  const pages: number[] = [];
+  let cursor: string | undefined;
+  for (let guard = 0; guard < 120; guard += 1) {
+    const response = await s.h.call('GET', path, { query: cursor === undefined ? query : `${query}&cursor=${cursor}` });
+    expect(response.status).toBe(200);
+    const body = path === '/roasters' ? RoasterPageSchema.parse(response.body) : CatalogueCoffeePageSchema.parse(response.body);
+    for (const item of body.items) {
+      ids.push(field === 'roaster_id' ? (item as { roaster_id: string }).roaster_id : (item as { catalogue_coffee_id: string }).catalogue_coffee_id);
+      names.push(item.name);
+    }
+    pages.push(body.items.length);
+    cursor = body.next_cursor;
+    if (cursor === undefined) return { ids, names, pages };
+  }
+  throw new Error('a list that does not end');
+}
+
+/** Coffee records for a generated roaster list: `n` numbers the lot, `fields` overrides. */
+function lot(n: number, fields: Record<string, unknown> = {}): Record<string, unknown> {
+  return coffeeRecord({ id: lotId(n), name: `Lot ${pad(n)}`, roaster_slug: undefined, ...fields });
+}
+/** Offered, with `archived: true` (the source marks it available; the server drops it). */
+const archived = (n: number): Record<string, unknown> => lot(n, { archived: true });
+const soldOut = (n: number): Record<string, unknown> => lot(n, { available: false });
+
+describe('only offered coffees, pages filled (M7-T81)', () => {
+  const withLots = (lots: readonly Record<string, unknown>[]): Setup => {
+    const s = setup();
+    s.state.respond = source({ lots });
+    return s;
+  };
+  const lotsCalls = (s: Setup): URL[] => s.calls.filter((url) => url.pathname.endsWith('/coffee-lots'));
+  const offsetsAsked = (s: Setup): (string | null)[] => lotsCalls(s).map((url) => url.searchParams.get('offset'));
+  const ask = async (s: Setup, query = ''): Promise<{ names: string[]; next: string | undefined; status: number }> => {
+    await listRoasters(s);
+    const response = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query });
+    const body = CatalogueCoffeePageSchema.parse(response.body);
+    return { names: body.items.map((item) => item.name), next: body.next_cursor, status: response.status };
+  };
+
+  it('asks the source for offered coffees only, and every listed item has available true', async () => {
+    const s = withLots([lot(1), soldOut(2), lot(3)]);
+    const { names } = await ask(s);
+    expect(names).toEqual(['Lot 0001', 'Lot 0003']);
+    expect(lotsCalls(s)).toHaveLength(1);
+    expect(lotsCalls(s)[0]?.searchParams.get('available')).toBe('true');
+    const items = CatalogueCoffeePageSchema.parse((await s.h.call('GET', `/roasters/${ROASTER}/coffees`)).body).items;
+    expect(items.every((item) => item.available)).toBe(true);
+  });
+
+  it('anything archived or not available that still arrives is dropped, and the log counts it (a number only)', async () => {
+    const s = setup();
+    await listRoasters(s);
+    const response = await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    const body = CatalogueCoffeePageSchema.parse(response.body);
+    expect(body.items.map((item) => item.name)).toEqual(['Éclair Lot', 'Zebra Lot']);
+    expect(body.items.every((item) => item.available)).toBe(true);
+    const line = s.h.logs.at(-1);
+    expect(line).toMatchObject({ operation: 'listRoasterCoffees', status: 200, dropped: 2 });
+    expect(Object.keys(line ?? {}).sort()).toEqual(['dropped', 'operation', 'request_id', 'status']);
+    expectNoTextInLogs(s);
+  });
+
+  it('nothing dropped logs dropped 0', async () => {
+    const s = withLots([lot(1), lot(2)]);
+    await ask(s);
+    expect(s.h.logs.at(-1)).toMatchObject({ operation: 'listRoasterCoffees', dropped: 0 });
+  });
+
+  it('a full page after dropping: one source call, no read-on, no prefetch', async () => {
+    const s = withLots([archived(1), lot(2), lot(3), archived(4), lot(5), lot(6)]);
+    const { names, next } = await ask(s, 'limit=3');
+    expect(names).toEqual(['Lot 0002', 'Lot 0003', 'Lot 0005']);
+    // More offered coffees follow in the same source page: a cursor into it, and not a call more.
+    expect(next).toBeDefined();
+    expect(offsetsAsked(s)).toEqual(['0']);
+    const rest = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=3&cursor=${next ?? ''}` });
+    expect(CatalogueCoffeePageSchema.parse(rest.body).items.map((item) => item.name)).toEqual(['Lot 0006']);
+    expect(CatalogueCoffeePageSchema.parse(rest.body).next_cursor).toBeUndefined();
+    // The cached source page serves the second request.
+    expect(offsetsAsked(s)).toEqual(['0']);
+  });
+
+  it('a short page is filled from the next source page in the same request (one extra call)', async () => {
+    // 300 lots: in the first source page of 200, 120 are archived; the second holds 100 offered.
+    const lots = [...Array.from({ length: 200 }, (_, i) => (i < 120 ? archived(i) : lot(i))), ...Array.from({ length: 100 }, (_, i) => lot(200 + i))];
+    const s = withLots(lots);
+    const { names, next } = await ask(s, 'limit=100');
+    // The source filter in the fake drops nothing here (archived are marked available), the server does: 80 offered in page 0, 20 from page 200.
+    expect(names).toHaveLength(100);
+    expect(offsetsAsked(s)).toEqual(['0', '200']);
+    expect(next).toBeDefined();
+    // Reading on from the cursor finishes the list without a further source call (both pages are cached).
+    const rest = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=100&cursor=${next ?? ''}` });
+    const after = CatalogueCoffeePageSchema.parse(rest.body);
+    expect(after.items).toHaveLength(80);
+    expect(after.next_cursor).toBeUndefined();
+    expect(offsetsAsked(s)).toEqual(['0', '200']);
+  });
+
+  it('a short page whose read-on ends the list has no cursor', async () => {
+    const lots = [...Array.from({ length: 200 }, (_, i) => (i < 190 ? archived(i) : lot(i))), ...Array.from({ length: 50 }, (_, i) => archived(200 + i))];
+    const s = withLots(lots);
+    const { names, next } = await ask(s, 'limit=50');
+    expect(names).toHaveLength(10);
+    expect(next).toBeUndefined();
+    expect(offsetsAsked(s)).toEqual(['0', '200']);
+  });
+
+  it('after two extra source calls the page is short and carries next_cursor; no third call', async () => {
+    // 1,000 lots; only the first 10 are offered, the rest archived.
+    const lots = Array.from({ length: 1000 }, (_, i) => (i < 10 ? lot(i) : archived(i)));
+    const s = withLots(lots);
+    const { names, next } = await ask(s, 'limit=50');
+    expect(names).toHaveLength(10);
+    expect(next).toBeDefined();
+    expect(offsetsAsked(s)).toEqual(['0', '200', '400']);
+    // The cursor points at the next source page: following it reads that page and two more.
+    const more = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=50&cursor=${next ?? ''}` });
+    const body = CatalogueCoffeePageSchema.parse(more.body);
+    expect(body.items).toEqual([]);
+    expect(offsetsAsked(s)).toEqual(['0', '200', '400', '600', '800']);
+    // The page at 800 is the source's last (1,000): the list ends there, with no cursor.
+    expect(body.next_cursor).toBeUndefined();
+  });
+
+  it('a page that is full exactly at the end of a source page points at the next one, with no call for it', async () => {
+    const lots = Array.from({ length: 300 }, (_, i) => lot(i));
+    const s = withLots(lots);
+    const first = await ask(s, 'limit=100');
+    const second = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=100&cursor=${first.next ?? ''}` });
+    const secondBody = CatalogueCoffeePageSchema.parse(second.body);
+    expect(secondBody.items).toHaveLength(100);
+    expect(offsetsAsked(s)).toEqual(['0']);
+    const third = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=100&cursor=${secondBody.next_cursor ?? ''}` });
+    const thirdBody = CatalogueCoffeePageSchema.parse(third.body);
+    expect(thirdBody.items).toHaveLength(100);
+    expect(offsetsAsked(s)).toEqual(['0', '200']);
+    // The source said nothing more follows the page at 200: the list ends.
+    expect(thirdBody.next_cursor).toBeUndefined();
+  });
+
+  it('a whole list of 450 offered coffees reads each source page once, in pages of any limit', async () => {
+    const lots = Array.from({ length: 450 }, (_, i) => lot(i));
+    for (const limit of [25, 100]) {
+      const s = withLots(lots);
+      await listRoasters(s);
+      const all = await readAll(s, `/roasters/${ROASTER}/coffees`, `limit=${String(limit)}`, 'catalogue_coffee_id');
+      expect(all.names).toHaveLength(450);
+      expect(new Set(all.ids).size).toBe(450);
+      expect(offsetsAsked(s)).toEqual(['0', '200', '400']);
+    }
+  });
+
+  it('the cache holds for 24 hours: a page is read again after that', async () => {
+    const s = withLots([lot(1)]);
+    await ask(s);
+    await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(lotsCalls(s)).toHaveLength(1);
+    s.clock.now += 23 * HOUR;
+    await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(lotsCalls(s)).toHaveLength(1);
+    s.clock.now += 2 * HOUR;
+    await listRoasters(s);
+    await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(lotsCalls(s)).toHaveLength(2);
+  });
+
+  it('an item cached under the old sort key is not served as an offered-only page', async () => {
+    const s = withLots([lot(1)]);
+    await ask(s);
+    const key = `CDB#ROASTER#${ROASTER}`;
+    const stored = s.table.get(key, 'OFFERED#0000');
+    expect(stored).toBeDefined();
+    s.table.items.delete(`${key}\u0000OFFERED#0000`);
+    s.table.put({ ...stored, sk: 'COFFEES#0000#200' });
+    await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(lotsCalls(s)).toHaveLength(2);
+  });
+
+  it('a read-on that fails answers the page so far with a cursor to the page it could not read', async () => {
+    const lots = [...Array.from({ length: 200 }, (_, i) => (i < 190 ? archived(i) : lot(i))), ...Array.from({ length: 50 }, (_, i) => lot(200 + i))];
+    const s = withLots(lots);
+    await listRoasters(s);
+    const respond = s.state.respond;
+    s.state.respond = (url) => (url.pathname.endsWith('/coffee-lots') && url.searchParams.get('offset') === '200' ? new Response('', { status: 500 }) : respond(url));
+    const response = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: 'limit=50' });
+    expect(response.status).toBe(200);
+    const body = CatalogueCoffeePageSchema.parse(response.body);
+    expect(body.items).toHaveLength(10);
+    expect(body.next_cursor).toBeDefined();
+    // The cursor leads on once the source answers again.
+    s.state.respond = respond;
+    const again = CatalogueCoffeePageSchema.parse((await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `limit=50&cursor=${body.next_cursor ?? ''}` })).body);
+    expect(again.items).toHaveLength(50);
+  });
+
+  it('a first page that cannot be read is 503 or 429, not an empty page', async () => {
+    const s = withLots([lot(1)]);
+    await listRoasters(s);
+    s.state.respond = down;
+    expect((await s.h.call('GET', `/roasters/${ROASTER}/coffees`)).status).toBe(503);
+  });
+
+  it('a cursor that this server did not issue for this list is 400 before any lookup', async () => {
+    const s = withLots([lot(1)]);
+    await listRoasters(s);
+    const before = s.calls.length;
+    const bad = [
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '50'),
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '0-0'),
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '100-5'),
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '200-200'),
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '1000-0'),
+      s.h.signer.sign(`coffees#${ROASTER}`, ALICE, '200-x'),
+      s.h.signer.sign(`coffees#${ROASTER}`, verifiedUserId(BOB_SUB), '200-5'),
+      s.h.signer.sign(`coffees#${OTHER_ROASTER_ID}`, ALICE, '200-5'),
+      s.h.signer.sign(`roasters#${DE}`, ALICE, '200-5'),
+      'AAAA',
+    ];
+    for (const cursor of bad) {
+      const response = await s.h.call('GET', `/roasters/${ROASTER}/coffees`, { query: `cursor=${cursor}` });
+      expect(response.status, cursor).toBe(400);
+    }
+    expect(s.calls).toHaveLength(before);
+  });
+
+  it('GET /catalogue_coffees/{id} still answers a coffee that is no longer offered, with available false', async () => {
+    const s = setup();
+    await listRoasters(s);
+    await listCoffees(s);
+    const sold = await s.h.call('GET', `/catalogue_coffees/${catalogueCoffeeId(SOLD_OUT_COFFEE_ID)}`);
+    expect(sold.status).toBe(200);
+    expect(CatalogueCoffeeDetailSchema.parse(sold.body).available).toBe(false);
+    const archivedOne = await s.h.call('GET', `/catalogue_coffees/${ARCHIVED_COFFEE}`);
+    expect(CatalogueCoffeeDetailSchema.parse(archivedOne.body).available).toBe(false);
+  });
+
+  it('POST /beans with a coffee that is no longer offered still works', async () => {
+    const s = setup();
+    await listRoasters(s);
+    await listCoffees(s);
+    const created = await createFromCoffee(s, ALICE_SUB, catalogueCoffeeId(SOLD_OUT_COFFEE_ID));
+    expect(created.status).toBe(201);
+    expect(BeanSchema.parse(created.body).catalogue_coffee?.name).toBe('Sold Out Lot');
   });
 });

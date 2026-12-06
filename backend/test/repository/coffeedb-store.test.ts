@@ -102,13 +102,13 @@ describe('cache items', () => {
   it('pages and countries round-trip', async () => {
     const { store } = setup();
     const page = { items: [ROASTER], hasMore: true };
-    await store.writeRoasterPage('de', { offset: 0, limit: 50 }, { kind: 'ok', value: page }, new Date(T0));
-    expect(await store.readRoasterPage('de', { offset: 0, limit: 50 })).toStrictEqual({ kind: 'ok', value: page });
-    expect(await store.readRoasterPage('de', { offset: 50, limit: 50 })).toBeUndefined();
+    await store.writeRoasterPage('de', 0, { kind: 'ok', value: page }, new Date(T0));
+    expect(await store.readRoasterPage('de', 0)).toStrictEqual({ kind: 'ok', value: page });
+    expect(await store.readRoasterPage('de', 200)).toBeUndefined();
     await store.writeCountries([{ code: 'de', name: 'Exampleland' }], new Date(T0));
     expect(await store.readCountries()).toStrictEqual({ kind: 'ok', value: [{ code: 'de', name: 'Exampleland' }] });
-    await store.writeRoasterCoffees(ROASTER_OUR_ID, { offset: 0, limit: 200 }, { kind: 'ok', value: { items: [COFFEE], hasMore: false } }, new Date(T0));
-    expect((await store.readRoasterCoffees(ROASTER_OUR_ID, { offset: 0, limit: 200 })).cache).toStrictEqual({
+    await store.writeRoasterCoffees(ROASTER_OUR_ID, 0, { kind: 'ok', value: { items: [COFFEE], hasMore: false } }, new Date(T0));
+    expect((await store.readRoasterCoffees(ROASTER_OUR_ID, 0)).cache).toStrictEqual({
       kind: 'ok',
       value: { items: [COFFEE], hasMore: false },
     });
