@@ -4902,3 +4902,24 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 
 ### Retailer listing and opt-in offers (direction: ADR 0059; not planned)
 - Plan in `docs/08-monetization-strategy.md`, "Retailers". Nothing is built before a chain or merchant shows interest, except a consent text that names retailers.
+
+### M2-T169 iOS tests: the brew water stepper test no longer flakes
+- status: todo
+- owner: ios-engineer
+- depends: M2-T168
+- implements: issue #364 (owner, 2026-12-06: batches of six, especially when they need iOS tests)
+- acceptance:
+  - `AccessibilityVoiceOverTests.testABrewStepperHasALabelAndAValueAndIncrements` finds the water stepper's buttons reliably: after scrolling, it waits until the button is hittable (or scrolls it into view) instead of failing at once.
+  - Cause found and written in the PR: the test, or the app (a real accessibility problem would be fixed in the app).
+  - The test passes 20 runs in a row on the Mac (`-test-iterations 20`). No other test is weakened.
+  - Mac: the `ios` job and the UI run.
+
+### M2-T170 iOS tests: the shelf swipe test no longer flakes
+- status: todo
+- owner: ios-engineer
+- depends: M2-T168
+- implements: issue #360 (owner, 2026-12-06)
+- acceptance:
+  - The shelf swipe UI test (a vertical swipe from a bag must scroll the shelf) is reliable: the cause is found (the test's start point, a gesture that begins on a tile, or the app) and written in the PR.
+  - The test passes 20 runs in a row on the Mac (`-test-iterations 20`). No other test is weakened.
+  - Mac: the `ios` job and the UI run.
