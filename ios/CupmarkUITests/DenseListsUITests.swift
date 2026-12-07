@@ -75,8 +75,8 @@ final class DenseListsUITests: XCTestCase {
     func testRowsOnTheNearMeScreen() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "many"])
         let near = app.buttons["home-explore-near"]
-        XCTAssertTrue(near.waitForExistence(timeout: 30))
-        XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app))
+        // The "New today" cards sit above Explore (M7-T102), so the row is not built until it is scrolled to.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app, attempts: 25))
         near.tap()
         XCTAssertTrue(UITestKit.element("near-me-within-header", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["near-me-roaster-\(roasterID)"].waitForExistence(timeout: 10))
