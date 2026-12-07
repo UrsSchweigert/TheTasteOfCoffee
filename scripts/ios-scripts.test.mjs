@@ -414,7 +414,7 @@ test('the app vocabulary is pinned to v6: the types, the bundled folder and --ch
   assert.match(source, /static let version = 6\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.25\.0/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.26\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
   // A folder reference moved to the latest version disagrees with the pin.
@@ -989,6 +989,25 @@ test('generate-ios-api: --check exits 1 on a stale or missing file and 0 on a fr
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('generate-ios-api: several raw media types on one 2xx give a joined Accept value; JSON mixed with raw, or a mismatched raw schema, is refused (M7-T92)', () => {
+  const raw = (type, claimed = type) => ({ schema: { type: 'string', contentMediaType: claimed } });
+  const withContent = (content) => {
+    const doc = apiFixture();
+    doc.paths['/picture'].get.responses[200].content = content;
+    return doc;
+  };
+  const ok = describeOperations(withContent({ 'image/jpeg': raw('image/jpeg'), 'image/webp': raw('image/webp') }), apiOptions.excluded);
+  assert.equal(ok.find((o) => o.operationId === 'getPicture').responseContentType, 'image/jpeg, image/webp');
+  assert.throws(
+    () => describeOperations(withContent({ 'application/json': { schema: { $ref: '#/components/schemas/Unused' } }, 'image/webp': raw('image/webp') }), apiOptions.excluded),
+    /more than one media type/,
+  );
+  assert.throws(
+    () => describeOperations(withContent({ 'image/jpeg': raw('image/jpeg'), 'image/webp': raw('image/webp', 'image/jpeg') }), apiOptions.excluded),
+    /a image\/webp body must be a string with that contentMediaType/,
+  );
 });
 
 test('generate-ios-api: each route lists its documented error statuses, and Timestamp caches its formatters (M2-T8)', () => {

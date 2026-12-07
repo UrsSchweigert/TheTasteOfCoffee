@@ -5074,7 +5074,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Names the privacy delta for the lawyer and for CoffeeDB (#37, #242) and the default taken if they object (switch the pictures off with the lookup switch).
 
 ### M7-T92 Contract: the picture of catalogue coffees (option A2)
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M7-T91

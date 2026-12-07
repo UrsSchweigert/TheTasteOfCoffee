@@ -93,7 +93,7 @@ export const DATE_COMPONENTS = { date: 'CalendarDate', 'date-time': 'Timestamp' 
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const JSON_MEDIA_TYPE = 'application/json';
-const RAW_MEDIA_TYPES = ['image/jpeg', 'text/csv'];
+const RAW_MEDIA_TYPES = ['image/jpeg', 'image/webp', 'text/csv'];
 const SCHEMAS_PREFIX = '#/components/schemas/';
 const PARAMETERS_PREFIX = '#/components/parameters/';
 
@@ -163,13 +163,25 @@ export function describeOperations(doc, excluded = EXCLUDED_OPERATIONS) {
       const [code, response] = success[0];
       if (response.$ref !== undefined) throw new Error(`${where}: a referenced 2xx response is not supported`);
       const contentTypes = Object.keys(response.content ?? {});
-      if (contentTypes.length > 1) throw new Error(`${where}: the 2xx response has more than one media type`);
+      // More than one media type is allowed only for raw bodies (the catalogue picture, jpeg or webp);
+      // the Accept header then lists them all.
+      if (contentTypes.length > 1 && !contentTypes.every((type) => RAW_MEDIA_TYPES.includes(type))) {
+        throw new Error(`${where}: the 2xx response has more than one media type`);
+      }
       let responseSchema = null;
       let responseContentType = null;
-      if (contentTypes.length === 1) {
+      if (contentTypes.length >= 1) {
         responseContentType = contentTypes[0];
         const schema = response.content[responseContentType].schema;
-        if (responseContentType === JSON_MEDIA_TYPE) {
+        if (contentTypes.length > 1) {
+          for (const type of contentTypes) {
+            const raw = response.content[type].schema;
+            if (raw?.type !== 'string' || raw?.contentMediaType !== type) {
+              throw new Error(`${where}: a ${type} body must be a string with that contentMediaType`);
+            }
+          }
+          responseContentType = contentTypes.join(', ');
+        } else if (responseContentType === JSON_MEDIA_TYPE) {
           responseSchema = refName(schema?.$ref);
         } else if (RAW_MEDIA_TYPES.includes(responseContentType)) {
           if (schema?.type !== 'string' || schema?.contentMediaType !== responseContentType) {
@@ -976,7 +988,7 @@ export function generateSwift({ doc, vocabularyVersion, vocabularyFiles, options
   switchProperty('The status code of success.', 'successStatus', 'Int', (op) => String(op.successStatus));
   switchProperty('`schemaName` of the JSON request body, or nil when the request has no body.', 'requestSchema', 'String?', (op) => optionalString(op.requestSchema));
   switchProperty('`schemaName` of the JSON success body, or nil when it is not JSON or empty.', 'responseSchema', 'String?', (op) => optionalString(op.responseSchema));
-  switchProperty('Media type of the success body, or nil when it has none.', 'responseContentType', 'String?', (op) => optionalString(op.responseContentType));
+  switchProperty('Accept value: the success body\'s media type(s), comma-separated when it has several, or nil when it has none.', 'responseContentType', 'String?', (op) => optionalString(op.responseContentType));
   switchProperty('The error statuses the contract lists for the route, ascending. Any 5xx can also occur.', 'documentedErrorStatuses', '[Int]', (op) => `[${op.errorStatuses.join(', ')}]`);
   line('    }');
 

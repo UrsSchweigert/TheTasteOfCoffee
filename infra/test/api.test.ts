@@ -50,6 +50,8 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // Contract 0.26.0 (M7-T92, ADR 0072): the picture copy waits for M7-T93 and M7-T104.
+  'GET /catalogue_pictures/{image_id}',
 ];
 
 function contractOperations(): ContractOperation[] {

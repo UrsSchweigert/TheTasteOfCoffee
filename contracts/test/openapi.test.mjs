@@ -94,6 +94,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'POST /beans', 'GET /beans/{bean_id}',
     'POST /beans/{bean_id}/label_photos', 'POST /label_photos/{photo_id}/complete',
     'GET /catalogue_images/{image_id}',
+    'GET /catalogue_pictures/{image_id}',
     'GET /shelf', 'POST /shelf', 'GET /shelf/{shelf_entry_id}', 'PUT /shelf/{shelf_entry_id}', 'DELETE /shelf/{shelf_entry_id}',
     'GET /brews', 'POST /brews', 'GET /brews/{brew_id}', 'PUT /brews/{brew_id}', 'DELETE /brews/{brew_id}',
     'GET /recipes', 'POST /recipes', 'GET /recipes/{recipe_id}', 'PUT /recipes/{recipe_id}', 'DELETE /recipes/{recipe_id}',
@@ -1239,12 +1240,17 @@ test('raw body check fails: another media type, a JPEG body with more than its m
     d.paths['/export'].get.responses['200'].content['text/csv'].schema = { type: 'string', contentMediaType: 'text/csv', maxLength: 10 };
     d.paths['/profile'].get.responses['200'].content = { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/png' } } };
     d.paths['/profile'].put.requestBody.content = { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/jpeg' } } };
+    // image/webp is restricted like image/jpeg: exactly { type, contentMediaType }, never a request body.
+    d.paths['/catalogue_pictures/{image_id}'].get.responses['200'].content['image/webp'].schema = { type: 'string', contentMediaType: 'image/webp', maxLength: 10 };
+    d.paths['/profile'].post = { ...d.paths['/profile'].put, operationId: 'webpUpload', requestBody: { required: true, content: { 'image/webp': { schema: { type: 'string', contentMediaType: 'image/webp' } } } } };
   }));
   for (const fragment of [
     'GET /catalogue_images/{image_id} 200: media type image/png is not allowed',
     'GET /export 200: a text/csv body must be exactly { type: string, contentMediaType: text/csv }',
     'GET /profile 200: a image/jpeg body must be exactly { type: string, contentMediaType: image/jpeg }',
     'PUT /profile: requestBody must be application/json only',
+    'GET /catalogue_pictures/{image_id} 200: a image/webp body must be exactly { type: string, contentMediaType: image/webp }',
+    'POST /profile: requestBody must be application/json only',
   ]) assertProblem(problems, fragment);
   // contentMediaType that is not the body's own media type is a plain string, which the lint refuses.
   const lint = lintSchemas(broken((d) => {
@@ -1255,7 +1261,7 @@ test('raw body check fails: another media type, a JPEG body with more than its m
 
 test('raw body check fails: a JPEG or CSV body anywhere a client sends data (requestBodies, callbacks, webhooks)', () => {
   const op = () => ({ operationId: 'x', responses: { 204: { description: 'x' }, 401: { $ref: '#/components/responses/Unauthorized' } } });
-  for (const mediaType of ['image/jpeg', 'text/csv']) {
+  for (const mediaType of ['image/jpeg', 'image/webp', 'text/csv']) {
     const raw = () => ({ required: true, content: { [mediaType]: { schema: { type: 'string', contentMediaType: mediaType } } } });
     const cases = [
       ['an unused components.requestBodies entry', (d) => { d.components.requestBodies = { Upload: raw() }; },
@@ -1996,7 +2002,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.25.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.26.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2369,9 +2375,10 @@ test('direct lookup wording: no import; not_available means off or not set up; w
   assert.match(s.RoasterCountry.properties.country_id.description, /derived from the\s+country by the server, so it is the same for life/);
   assert.match(s.RoasterSummary.properties.roaster_id.description, /same roaster always has the same id/);
   assert.match(s.CatalogueCoffee.properties.catalogue_coffee_id.description, /at most\s+24 hours after it last listed the coffee, and for good once a bean\s+is made from it/);
-  // No picture: image_id stays (older clients decode) but is never set.
-  for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) assert.match(s[name].properties.image_id.description, /^Not set/, name);
+  // Pictures: image_id is a server copy's id since 0.26.0 (ADR 0072), never an address; see the 0.26.0 section.
+  for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) assert.match(s[name].properties.image_id.description, /^(Since 0\.26\.0|The picture id)/, name);
   assert.match(doc.paths['/catalogue_images/{image_id}'].get.description, /No image of\s+CoffeeDB is copied or served here/);
+  assert.match(doc.paths['/catalogue_images/{image_id}'].get.description, /GET \/catalogue_pictures\/\{image_id\}/);
   // Bean.roaster: from a lookup or the cache only, the roaster's name is not kept.
   assert.match(s.Bean.properties.roaster.description, /lookup at CoffeeDB or its cache of at most 24 hours/);
   assert.match(s.Bean.properties.roaster.description, /The roaster's name is not kept with the\s+bean/);
@@ -2741,7 +2748,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.25.0 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.26.0 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2816,8 +2823,8 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
-test('0.25.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.25.0');
+test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
+  assert.ok(['0.25.0', '0.26.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.26.0 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2870,6 +2877,39 @@ test('0.25.0: the top recipes answer gains the two step parts, each an id of its
 });
 
 test('0.25.0 keeps the lint and the counter check clean', () => {
+  assert.deepEqual(checkOpenApi(doc, context), []);
+  assert.deepEqual(findAggregateCounters(doc), []);
+});
+
+// ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
+
+test('0.26.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.26.0');
+});
+
+test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
+  const s = schemas(doc);
+  for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) {
+    const schema = s[name];
+    assert.equal(schema.properties.image_id.$ref, '#/components/schemas/Id', name);
+    assert.ok(!schema.required.includes('image_id'), name);
+    assert.ok(!('image_url' in schema.properties), name);
+  }
+  assert.match(s.Id.pattern, /\{26\}/);
+});
+
+test('0.26.0: GET /catalogue_pictures/{image_id} needs the token and answers jpeg or webp, 404, 503, 429', () => {
+  const op = doc.paths['/catalogue_pictures/{image_id}'].get;
+  assert.equal(op.operationId, 'getCataloguePicture');
+  assert.equal(op.security, undefined);
+  assert.equal(op.requestBody, undefined);
+  assert.deepEqual(Object.keys(op.responses['200'].content).sort(), ['image/jpeg', 'image/webp']);
+  for (const code of ['400', '401', '404', '429', '503']) assert.ok(op.responses[code], code);
+  assert.deepEqual(op.responses['429'], { $ref: '#/components/responses/TooManyRequests' });
+  assert.deepEqual(op.parameters, [{ $ref: '#/components/parameters/ImageIdPath' }]);
+});
+
+test('0.26.0 keeps the lint and the counter check clean', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
   assert.deepEqual(findAggregateCounters(doc), []);
 });
