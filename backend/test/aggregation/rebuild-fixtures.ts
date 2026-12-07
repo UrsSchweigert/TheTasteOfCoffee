@@ -25,7 +25,7 @@ export interface BrewOptions {
   readonly parameters?: Partial<BrewParameters> | undefined;
   readonly rating?: Rating | null;
   /** The brew's `vocabulary_version`, which names the scale of its scores. Default 3. */
-  readonly version?: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
 }
 
 export function brew(o: BrewOptions): RebuildBrew {

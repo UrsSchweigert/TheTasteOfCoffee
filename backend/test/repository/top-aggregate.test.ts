@@ -355,3 +355,65 @@ describe('end to end: scan, rebuild, write, read', () => {
     expect(table.writes.length).toBe(writes);
   });
 });
+
+describe('readTopRecipes: the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () => {
+  const strength = counts({ machine_strength_mild: 2, machine_strength_strong: 2, machine_strength_extra_strong: 1 });
+  const amount = counts({ machine_amount_ristretto: 1, machine_amount_long: 4 });
+  const item = (raters: number, parts: { strength?: number; amount?: number }, method: TopItem['method'] = 'pod_machine'): TopItem =>
+    topItem({
+      method,
+      raters,
+      over: {
+        histograms: { machine_strength: strength, machine_amount: amount },
+        raters_by_part: { histograms: { ...(parts.strength === undefined ? {} : { machine_strength: parts.strength }), ...(parts.amount === undefined ? {} : { machine_amount: parts.amount }) } },
+      },
+    });
+
+  it('0 raters (no item) give nothing', async () => {
+    expect(await repoOf(new FakeTable()).readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
+  });
+
+  it('4 raters of the group give nothing, even though both wheels claim 5', async () => {
+    const { repo } = withTop(item(4, { strength: 5, amount: 5 }));
+    expect(await repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
+  });
+
+  it('5 raters of each wheel give the most chosen step of each; a tie goes to the smaller order (mild before strong)', async () => {
+    const { repo } = withTop(item(5, { strength: 5, amount: 5 }));
+    expect(await repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_strength: 'mild', machine_amount: 'long' } });
+  });
+
+  it('a wheel with 4 raters is absent and the other stays; both below 5 is not enough raters', async () => {
+    expect(await withTop(item(9, { strength: 4, amount: 5 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_amount: 'long' } });
+    expect(await withTop(item(9, { strength: 5, amount: 4 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_strength: 'mild' } });
+    expect(await withTop(item(9, { strength: 4, amount: 4 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
+    expect(await withTop(item(9, {})).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
+  });
+
+  it('a fully_automatic item with old gram cups answers its gram parts next to the steps', async () => {
+    const table = new FakeTable();
+    table.put(
+      storedTop(
+        topItem({
+          method: 'fully_automatic',
+          raters: 9,
+          over: {
+            histograms: { water_temp_c: counts({ water_temp_c_hot_from_92: 8 }), machine_strength: strength },
+            raters_by_part: { histograms: { water_temp_c: 5, machine_strength: 5 } },
+          },
+        }),
+      ),
+    );
+    expect(await repoOf(table).readTopRecipes(BEAN, 'fully_automatic')).toEqual({ kind: 'served', ranges: { water_temp_c: { low: 92, high: 94 } }, steps: { machine_strength: 'mild' } });
+  });
+
+  it('a method that is not a machine method never carries a step: an item that has one is corrupt, nothing is served', async () => {
+    const { repo } = withTop(item(9, { strength: 9, amount: 9 }, 'v60'));
+    await expect(repo.readTopRecipes(BEAN, 'v60')).rejects.toBeInstanceOf(CorruptItemError);
+  });
+
+  it('a step of the other wheel under a wheel is corrupt', async () => {
+    const wrong = topItem({ method: 'pod_machine', raters: 9, over: { histograms: { machine_strength: counts({ machine_amount_long: 5 }) }, raters_by_part: { histograms: { machine_strength: 5 } } } });
+    await expect(withTop(wrong).repo.readTopRecipes(BEAN, 'pod_machine')).rejects.toBeInstanceOf(CorruptItemError);
+  });
+});

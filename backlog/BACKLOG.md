@@ -5649,7 +5649,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - As ADR 0071 settles: `grind_normalised` is also dropped for the two machine methods in new brews; the labels "Espresso (portafilter)" and "Filter coffee" change in `contracts/i18n/` (not in a published vocabulary file); the ADR leaves it to this task whether the step counts need `contracts/aggregation/v2`; check the generators cope with `espresso` as an id in both `methods` and `machine_amount`; `fully_automatic` keeps its reference gram ranges, shown only for old gram brews.
 
 ### M9-T3 Backend: machine settings in brews and aggregates
-- status: todo
+- status: done (steps counted in the nightly rebuild and the top item, served by `TopRecipes`; tests in `test/aggregation/machine-steps.test.ts`, `test/repository/machine-night.test.ts`, `test/repository/top-aggregate.test.ts`, `test/api/machine-brews.test.ts`, `test/api/top-recipes.test.ts`, `test/api/account.test.ts`)
 - owner: backend-engineer
 - depends: M9-T2
 - implements: ADR 0071; invariants 2 to 4

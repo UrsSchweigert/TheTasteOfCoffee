@@ -3,9 +3,9 @@
 // types. Used to check what the rebuild hands over before it is written, and to
 // decode what the Scan and the read find. No key is built or read here.
 import { z } from 'zod';
-import { HISTOGRAM_PARAMETER_IDS } from '../generated/aggregation.ts';
 import { CalendarDateSchema, FlavourNoteSchema, IdSchema, IntensitiesSchema, IntensityLevelSchema, MethodSchema, ScoresSchema } from '../generated/contract.ts';
 import { BUCKET_IDS } from '../aggregation/rebuild/buckets.ts';
+import { AGGREGATE_PARAMETER_IDS } from '../aggregation/rebuild/steps.ts';
 import type { FoundAggregateItem, TopItem } from '../aggregation/rebuild/types.ts';
 
 /** `type` attribute of the two stored item kinds, as ITEM_TYPE does for the others. */
@@ -15,7 +15,7 @@ export const RANKING_ITEM_TYPE = 'RANKING';
 const Count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const Criterion = ScoresSchema.keyof();
 const Dimension = IntensitiesSchema.keyof();
-const Parameter = z.enum(HISTOGRAM_PARAMETER_IDS);
+const Parameter = z.enum(AGGREGATE_PARAMETER_IDS);
 
 const CriterionTotals = z.strictObject({ weighted_count: Count, sum: Count, sum_of_squares: Count });
 
@@ -44,7 +44,7 @@ export const AggregateBody = z
   })
   .superRefine((item, context) => {
     if ((item.kind === 'method') !== (item.method !== undefined)) context.addIssue({ code: 'custom', message: 'method is present exactly when kind is method' });
-    for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+    for (const parameter of AGGREGATE_PARAMETER_IDS) {
       const buckets = item.histograms[parameter];
       if (buckets === undefined) continue;
       const allowed = new Set(BUCKET_IDS[parameter]);
@@ -63,7 +63,7 @@ export const TopBody = z
     cut_overall: Count,
   })
   .superRefine((item, context) => {
-    for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+    for (const parameter of AGGREGATE_PARAMETER_IDS) {
       const buckets = item.histograms[parameter];
       if (buckets === undefined) continue;
       const allowed = new Set(BUCKET_IDS[parameter]);

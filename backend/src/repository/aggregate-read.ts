@@ -20,6 +20,7 @@ import { isServable, utcDay } from '../aggregation/age.ts';
 import { meanBeanTenths, spreadBeanTenths } from '../aggregation/arithmetic.ts';
 import { MIN_RATERS, SCORE_UNITS_PER_BEAN, WEIGHT_DENOMINATOR } from '../aggregation/config.ts';
 import { CRITERIA, INTENSITY_DIMENSIONS } from '../aggregation/rebuild/item-builder.ts';
+import { STEP_PARAMETER_IDS, methodHasSteps, mostChosenStep, type StepParameterId } from '../aggregation/rebuild/steps.ts';
 import type { Criterion, FoundAggregateItem, IntensityDimension } from '../aggregation/rebuild/types.ts';
 import type { HistogramParameterId } from '../generated/aggregation.ts';
 import { HISTOGRAM_PARAMETER_IDS, HISTOGRAM_PARAMETERS } from '../generated/aggregation.ts';
@@ -165,7 +166,12 @@ export type TopRead =
   /** The item is older than MAX_AGE_DAYS. Carries nothing. */
   | { readonly kind: 'not_available' }
   /** At least one part with a range; each part has its own MIN_RATERS. Never a count, a cut score or a bucket id. */
-  | { readonly kind: 'served'; readonly ranges: Readonly<Partial<Record<HistogramParameterId, ServedRange>>> };
+  | {
+      readonly kind: 'served';
+      readonly ranges: Readonly<Partial<Record<HistogramParameterId, ServedRange>>>;
+      /** The most chosen step of a wheel (a machine method only), each with its own MIN_RATERS. */
+      readonly steps?: Readonly<Partial<Record<StepParameterId, string>>>;
+    };
 
 /**
  * The middle half of one parameter's weighted bucket counts (ADR 0047 point 7):
@@ -227,5 +233,20 @@ export async function readTopAggregate(client: DynamoDBDocumentClient, table: st
     const range = middleHalf(parameter, method, counts);
     if (range !== undefined) ranges[parameter] = range;
   }
-  return Object.keys(ranges).length === 0 ? { kind: 'not_enough_raters' } : { kind: 'served', ranges };
+  // A wheel's most chosen step (ADR 0071 point 6.3): only a machine method has one, each wheel with its own raters.
+  const steps: Partial<Record<StepParameterId, string>> = {};
+  for (const parameter of STEP_PARAMETER_IDS) {
+    const counts = item.histograms[parameter];
+    if (counts === undefined) continue;
+    if (!methodHasSteps(parameter, method)) throw new CorruptItemError('a stored top item has a wheel that its method does not take');
+    if ((item.raters_by_part.histograms[parameter] ?? 0) < MIN_RATERS) continue;
+    let step: string | undefined;
+    try {
+      step = mostChosenStep(parameter, counts);
+    } catch {
+      throw new CorruptItemError('a stored top item has a step of another wheel');
+    }
+    if (step !== undefined) steps[parameter] = step;
+  }
+  return Object.keys(ranges).length === 0 && Object.keys(steps).length === 0 ? { kind: 'not_enough_raters' } : { kind: 'served', ranges, ...(Object.keys(steps).length === 0 ? {} : { steps }) };
 }
