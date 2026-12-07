@@ -22,6 +22,7 @@
 import { request } from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import type { TcpSocketConnectOpts } from 'node:net';
 import { parseImageUrl } from '../coffeedb/schemas.ts';
 import { withDeadline } from '../openfoodfacts/fetching.ts';
 import { isPublicAddress } from './address.ts';
@@ -81,7 +82,7 @@ const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
 const defaultResolve: Resolver = async (hostname) => (await lookup(hostname, { all: true, order: 'verbatim' })).map((entry) => entry.address);
 
 /** A `lookup` for node:net that answers the checked address whatever the name; it serves both forms Node calls it in (one address, or `all: true`). */
-export function pinnedLookup(address: string, family: 4 | 6): NonNullable<import('node:net').TcpSocketConnectOpts['lookup']> {
+export function pinnedLookup(address: string, family: 4 | 6): NonNullable<TcpSocketConnectOpts['lookup']> {
   return (_hostname, options, callback) => {
     if (options.all === true) (callback as (error: Error | null, addresses: { address: string; family: number }[]) => void)(null, [{ address, family }]);
     else (callback as (error: Error | null, address: string, family: number) => void)(null, address, family);

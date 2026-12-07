@@ -41,7 +41,9 @@ describe('createHttpsTransport', () => {
       await expect(transport({ url: new URL('https://unresolvable.invalid/a.jpg'), address: '127.0.0.1', signal: AbortSignal.timeout(2000) })).rejects.toBeDefined();
       expect(connections).toHaveLength(1);
     } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await new Promise<void>((resolve) => server.close(() => {
+        resolve();
+      }));
     }
   });
 });
