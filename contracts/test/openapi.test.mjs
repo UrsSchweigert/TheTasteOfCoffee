@@ -1240,12 +1240,17 @@ test('raw body check fails: another media type, a JPEG body with more than its m
     d.paths['/export'].get.responses['200'].content['text/csv'].schema = { type: 'string', contentMediaType: 'text/csv', maxLength: 10 };
     d.paths['/profile'].get.responses['200'].content = { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/png' } } };
     d.paths['/profile'].put.requestBody.content = { 'image/jpeg': { schema: { type: 'string', contentMediaType: 'image/jpeg' } } };
+    // image/webp is restricted like image/jpeg: exactly { type, contentMediaType }, never a request body.
+    d.paths['/catalogue_pictures/{image_id}'].get.responses['200'].content['image/webp'].schema = { type: 'string', contentMediaType: 'image/webp', maxLength: 10 };
+    d.paths['/profile'].post = { ...d.paths['/profile'].put, operationId: 'webpUpload', requestBody: { required: true, content: { 'image/webp': { schema: { type: 'string', contentMediaType: 'image/webp' } } } } };
   }));
   for (const fragment of [
     'GET /catalogue_images/{image_id} 200: media type image/png is not allowed',
     'GET /export 200: a text/csv body must be exactly { type: string, contentMediaType: text/csv }',
     'GET /profile 200: a image/jpeg body must be exactly { type: string, contentMediaType: image/jpeg }',
     'PUT /profile: requestBody must be application/json only',
+    'GET /catalogue_pictures/{image_id} 200: a image/webp body must be exactly { type: string, contentMediaType: image/webp }',
+    'POST /profile: requestBody must be application/json only',
   ]) assertProblem(problems, fragment);
   // contentMediaType that is not the body's own media type is a plain string, which the lint refuses.
   const lint = lintSchemas(broken((d) => {
@@ -1256,7 +1261,7 @@ test('raw body check fails: another media type, a JPEG body with more than its m
 
 test('raw body check fails: a JPEG or CSV body anywhere a client sends data (requestBodies, callbacks, webhooks)', () => {
   const op = () => ({ operationId: 'x', responses: { 204: { description: 'x' }, 401: { $ref: '#/components/responses/Unauthorized' } } });
-  for (const mediaType of ['image/jpeg', 'text/csv']) {
+  for (const mediaType of ['image/jpeg', 'image/webp', 'text/csv']) {
     const raw = () => ({ required: true, content: { [mediaType]: { schema: { type: 'string', contentMediaType: mediaType } } } });
     const cases = [
       ['an unused components.requestBodies entry', (d) => { d.components.requestBodies = { Upload: raw() }; },
@@ -2373,6 +2378,7 @@ test('direct lookup wording: no import; not_available means off or not set up; w
   // Pictures: image_id is a server copy's id since 0.26.0 (ADR 0072), never an address; see the 0.26.0 section.
   for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) assert.match(s[name].properties.image_id.description, /^(Since 0\.26\.0|The picture id)/, name);
   assert.match(doc.paths['/catalogue_images/{image_id}'].get.description, /No image of\s+CoffeeDB is copied or served here/);
+  assert.match(doc.paths['/catalogue_images/{image_id}'].get.description, /GET \/catalogue_pictures\/\{image_id\}/);
   // Bean.roaster: from a lookup or the cache only, the roaster's name is not kept.
   assert.match(s.Bean.properties.roaster.description, /lookup at CoffeeDB or its cache of at most 24 hours/);
   assert.match(s.Bean.properties.roaster.description, /The roaster's name is not kept with the\s+bean/);
@@ -2885,7 +2891,7 @@ test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a serve
   const s = schemas(doc);
   for (const name of ['CatalogueCoffee', 'CatalogueCoffeeDetail']) {
     const schema = s[name];
-    assert.deepEqual(schema.properties.image_id.$ref ?? schema.properties.image_id.allOf?.[0]?.$ref ?? '#/components/schemas/Id', '#/components/schemas/Id');
+    assert.equal(schema.properties.image_id.$ref, '#/components/schemas/Id', name);
     assert.ok(!schema.required.includes('image_id'), name);
     assert.ok(!('image_url' in schema.properties), name);
   }

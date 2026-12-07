@@ -801,7 +801,8 @@ paths:
         in OpenFoodFactsProduct names that copy. This route returns its
         bytes, so the app never contacts Open Food Facts. No image of
         CoffeeDB is copied or served here (ADR 0067), and the app never loads
-        an image from CoffeeDB. Catalogue images are
+        an image from CoffeeDB; the small picture copies of CoffeeDB coffees
+        are GET /catalogue_pictures/{image_id} (ADR 0072). Catalogue images are
         shared catalogue data, readable by every signed-in user and tied to
         no user, so account deletion does not remove them (D10).
       parameters:
@@ -832,9 +833,10 @@ paths:
         roaster's picture once, makes it small (about 30 KB), strips all
         metadata and keeps the copy for at most 24 hours; this route returns
         its bytes, so the app never contacts the roasters' shop hosts and the
-        picture address never reaches the app. 404 when the copy has expired
-        or never existed (the app shows the placeholder tile), 503 when the
-        copy cannot be made now, 429 over the per-caller picture cap. No
+        picture address never reaches the app. 404 when the id is unknown or its
+        record's cache (at most 24 hours) has expired (the app shows the
+        placeholder tile); a known id without a copy yet triggers the fetch,
+        not a 404. 503 when the copy cannot be made now, 429 over the per-caller picture cap. No
         request body, no roaster logo. Show it with the per-record credit
         "Data by coffeeDB" of the coffee. Not stored by the app.
       parameters:
@@ -856,7 +858,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: No copy of this picture exists, or it has expired.
+          description: The id is unknown, or its record's cache (at most 24 hours) has expired.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':

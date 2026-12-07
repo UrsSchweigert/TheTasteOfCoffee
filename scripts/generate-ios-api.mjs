@@ -988,7 +988,7 @@ export function generateSwift({ doc, vocabularyVersion, vocabularyFiles, options
   switchProperty('The status code of success.', 'successStatus', 'Int', (op) => String(op.successStatus));
   switchProperty('`schemaName` of the JSON request body, or nil when the request has no body.', 'requestSchema', 'String?', (op) => optionalString(op.requestSchema));
   switchProperty('`schemaName` of the JSON success body, or nil when it is not JSON or empty.', 'responseSchema', 'String?', (op) => optionalString(op.responseSchema));
-  switchProperty('Media type of the success body, or nil when it has none.', 'responseContentType', 'String?', (op) => optionalString(op.responseContentType));
+  switchProperty('Accept value: the success body\'s media type(s), comma-separated when it has several, or nil when it has none.', 'responseContentType', 'String?', (op) => optionalString(op.responseContentType));
   switchProperty('The error statuses the contract lists for the route, ascending. Any 5xx can also occur.', 'documentedErrorStatuses', '[Int]', (op) => `[${op.errorStatuses.join(', ')}]`);
   line('    }');
 

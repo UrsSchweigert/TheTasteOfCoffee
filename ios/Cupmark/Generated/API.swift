@@ -399,7 +399,7 @@ enum API {
             }
         }
 
-        /// Media type of the success body, or nil when it has none.
+        /// Accept value: the success body's media type(s), comma-separated when it has several, or nil when it has none.
         var responseContentType: String? {
             switch self {
             case .lookupBarcode: return "application/json"

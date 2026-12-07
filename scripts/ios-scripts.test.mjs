@@ -991,6 +991,25 @@ test('generate-ios-api: --check exits 1 on a stale or missing file and 0 on a fr
   }
 });
 
+test('generate-ios-api: several raw media types on one 2xx give a joined Accept value; JSON mixed with raw, or a mismatched raw schema, is refused (M7-T92)', () => {
+  const raw = (type, claimed = type) => ({ schema: { type: 'string', contentMediaType: claimed } });
+  const withContent = (content) => {
+    const doc = apiFixture();
+    doc.paths['/picture'].get.responses[200].content = content;
+    return doc;
+  };
+  const ok = describeOperations(withContent({ 'image/jpeg': raw('image/jpeg'), 'image/webp': raw('image/webp') }), apiOptions.excluded);
+  assert.equal(ok.find((o) => o.operationId === 'getPicture').responseContentType, 'image/jpeg, image/webp');
+  assert.throws(
+    () => describeOperations(withContent({ 'application/json': { schema: { $ref: '#/components/schemas/Unused' } }, 'image/webp': raw('image/webp') }), apiOptions.excluded),
+    /more than one media type/,
+  );
+  assert.throws(
+    () => describeOperations(withContent({ 'image/jpeg': raw('image/jpeg'), 'image/webp': raw('image/webp', 'image/jpeg') }), apiOptions.excluded),
+    /a image\/webp body must be a string with that contentMediaType/,
+  );
+});
+
 test('generate-ios-api: each route lists its documented error statuses, and Timestamp caches its formatters (M2-T8)', () => {
   const ops = describeOperations(apiFixture(), apiOptions.excluded);
   assert.deepEqual(ops.map((o) => [o.operationId, o.errorStatuses]), [
