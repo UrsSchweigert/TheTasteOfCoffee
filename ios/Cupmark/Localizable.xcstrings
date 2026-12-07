@@ -6139,6 +6139,96 @@
         }
       }
     },
+    "radar.label" : {
+      "comment" : "VoiceOver label of the criteria diagram (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen dieses Kaffees, als Diagramm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings of this coffee, as a diagram"
+          }
+        }
+      }
+    },
+    "radar.legend.community" : {
+      "comment" : "Legend of the criteria diagram: the community's shape (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "radar.legend.you" : {
+      "comment" : "Legend of the criteria diagram: the user's own shape (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        }
+      }
+    },
+    "radar.value.community %@ %@" : {
+      "comment" : "Spoken community value of one criterion in the criteria diagram, e.g. Community Aroma 3.7 of 5 (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "radar.value.own %@ %@" : {
+      "comment" : "Spoken value of one criterion in the criteria diagram: the criterion, then its score on the scale, e.g. Aroma 3.5 of 5 (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "rating.brew_header" : {
       "comment" : "Header of the section that shows which brew is rated.",
       "extractionState" : "manual",

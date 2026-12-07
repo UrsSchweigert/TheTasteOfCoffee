@@ -754,6 +754,16 @@ enum L10n {
     static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
     /// The spoken range of a criterion: "reference range 3.5 to 4.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
+    // The criteria diagram (M2-T181).
+    /// VoiceOver label of the diagram.
+    static var radarLabel: String { String(localized: "radar.label") }
+    /// Legend entries: the own shape and the community shape.
+    static var radarLegendYou: String { String(localized: "radar.legend.you") }
+    static var radarLegendCommunity: String { String(localized: "radar.legend.community") }
+    /// One criterion of the diagram's spoken value: "Aroma 3.5 of 5" (the score is already spoken on the scale).
+    static func radarValueOwn(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.own \(criterion) \(score)", bundle: bundle) }
+    /// "Community Aroma 3.7 of 5".
+    static func radarValueCommunity(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.community \(criterion) \(score)", bundle: bundle) }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
