@@ -7046,16 +7046,19 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | ios-design-2 (home entry, wording) | M14-T8 to T13 | Q9, Q10, Q6, Q7, N9, N7; one full UI run |
 | alone (design) | M14-T14 | N5 rating in two layers (ADR) |
 | ios-design-3 (brew form and rating) | M14-T15 to T18 | N4, N6, N1, N5; one full UI run |
-| alone (design, owner) | M14-T19 | N2 with N3 (home diet) |
-| ios-design-4 (home structure, onboarding, settings) | M14-T20 to T22 | N2 with N3, N8, N10; T20 alone in its pull request if it grows past the soft goal |
+| alone (design, decided) | M14-T19 | N2 with N3 (home diet); unblocked 2026-12-07 |
+| ios-design-4 (home structure, onboarding, settings) | M14-T20 to T22 | N2 with N3, N8, N10; T20 alone in its pull request if it grows past the soft goal; T21 and T22 unblocked 2026-12-07, T20 waits for T19 |
 | alone | M14-T23 | B1 "Same again" |
-| alone (design, owner), then charts | M14-T24, T25 | B6 |
+| alone (design, decided), then charts | M14-T24, T25 | B6; T24 unblocked 2026-12-07 (weekly and bag charts free, coffee year paid) |
 | alone | M14-T26 | B4 Live Activity |
-| alone (design, owner), then iOS | M14-T27, T28 | B2 bottom bar |
-| alone (design, owner) | M14-T29 | B3 quick rating, follow-up tasks only after the answer |
-| alone (design, owner), then iOS | M14-T30, T31 | B5 local filter |
+| alone (design, decided), then iOS | M14-T27, T28 | B2 bottom bar; yes (owner, 2026-12-07); T27 only after M14-T20 has been seen on the phone |
+| dropped | M14-T29 | B3 quick rating: no for now (owner, 2026-12-07); revisit with more community data |
+| dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
+| next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
 
-Owner decisions in this milestone (the lead opens one GitHub issue with the label `human`, "M14 design decisions", when M14-T1 is merged, one checkbox per question, and keeps it current): M14-T19 (home order), M14-T22 (Settings headings), M14-T21 (consent page layout, lawyer), M14-T24 (free or paid charts), M14-T27 (bottom bar), M14-T29 (rating with Overall only), M14-T30 (typed text in a list filter).
+**Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
+
+Owner decisions in this milestone (the lead opened one GitHub issue with the label `human`, "M14 design decisions"): all answered on 2026-12-07: M14-T19 yes (home order), M14-T22 yes (Settings headings), M14-T21 yes (consent page layout; only the lawyer-checklist entry stays `needs: human`, not a blocker), M14-T24 decided (weekly and bag charts free, coffee year paid), M14-T27 yes (bottom bar, after M14-T20), M14-T29 no for now (dropped), M14-T30 no for now (dropped, replaced by M14-T32). The lead ticks and closes the issue.
 
 ### M14-T1 ADR and docs: the quick wins of the design review (addenda and the word table)
 - status: todo
@@ -7269,17 +7272,17 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
 ## Next batch, home structure, onboarding and settings
 
 ### M14-T19 ADR: the home screen diet and "Your week"
-- status: blocked (needs: owner decision)
+- status: todo
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: M14-T13
 - implements: review N2 and N3; ADR 0070 (addendum: placement of Explore and the nearby strips), ADR 0073 (addendum: New today moves to the end), docs/04 home screen
-- needs: owner decision. One question: should the home screen become a fixed order of shelf, Add Brew, "Your week", one Explore card (near me, all roasters, rankings) and New today, with the nearby strips moved into "Roasters near me", Brew Shots reduced to a row that opens the Gallery, and "Your bags" opened from an "All bags" link? (The lead recommends yes.)
+- decided (owner, 2026-12-07): yes, the home screen becomes a fixed order of shelf, Add Brew, "Your week", one Explore card (near me, all roasters, rankings) and New today, with the nearby strips moved into "Roasters near me", Brew Shots reduced to a row (one tap behind a link) that opens the Gallery, and the full bag list one tap behind an "All bags" link.
 - acceptance:
   - The ADR records the fixed order, what moves where, that the Statistics row leaves Settings (the card opens Statistics), the "Your week" card (brews this week, average overall, top note; on-device numbers; an invitation when empty), and the tap counts before and after; invariant checks 1 to 9, no cost.
 
 ### M14-T20 iOS: the home screen diet with "Your week" (Statistics in one tap)
-- status: blocked (waits for M14-T19)
+- status: blocked (waits for M14-T19, which is todo; the order is decided)
 - owner: ios-engineer
 - batch: ios-design-4 (with M14-T21, T22)
 - depends: M14-T19, M14-T12, M14-T13
@@ -7297,18 +7300,19 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
 - depends: M14-T10
 - implements: review N8; `Onboarding/OnboardingScreen.swift`; `docs/design/privacy-lawyer-checklist.md`
 - taps: onboarding 3 (Next, Next, Get Started) before, 2 after (Get started, then the consent page's Continue), plus the consent switch if the person wants it; first launch to first rated brew about 23 before, 21 after together with M14-T8.
-- needs: human (owner, a lawyer question, not blocking the merge): the consent page is shown in a new layout (three icon bullets: what is shared, who sees it, what never leaves) with the full current text one tap away behind an (i); the meaning of the words does not change and consent stays off by default. A new entry in `docs/design/privacy-lawyer-checklist.md` records the layout change; the lead opens a `human` issue; the owner decides whether to ship it before the answer.
+- decided (owner, 2026-12-07): yes, the consent page is three short lines with icons and the full text one tap away.
+- needs: human (only the lawyer-checklist entry, not a blocker; the owner's layout decision is made): the consent page is shown in a new layout (three icon bullets: what is shared, who sees it, what never leaves) with the full current text one tap away behind an (i); the meaning of the words does not change and consent stays off by default. A new entry in `docs/design/privacy-lawyer-checklist.md` records the layout change; the lead opens a `human` issue; the owner decides whether to ship it before the answer.
 - acceptance:
   - Page one: three icon lines (log, private, offline) and "Get started"; page two: the consent page as above; the existing consent states and the Settings switch behave as before; strings en and de; the full old text is reachable.
   - Tests: the page flow, consent off by default, consent on stores what it stored before; a UI test of the two-tap path; the audit tests pass.
 
 ### M14-T22 iOS: Settings in four headed groups
-- status: blocked (needs: owner decision)
+- status: todo
 - owner: ios-engineer
 - batch: ios-design-4
 - depends: M14-T20 (the Statistics row has left), M14-T10 (the welcome row)
 - implements: review N10; reverses the "Settings has no section headings" wish of M2-T122
-- needs: owner decision. One question: may Settings get four headings (Your data, Privacy, Subscription, About) although you earlier asked for none? (The lead recommends yes: it was twelve unlabelled groups.)
+- decided (owner, 2026-12-07): yes, Settings gets four headings (Your data, Privacy, Subscription, About), reversing the earlier wish for none.
 - acceptance:
   - Four headed groups; every existing row appears exactly once (a test lists the rows before and after); headings are in the strings en and de and are VoiceOver headings; the test "Settings has no section headings" becomes "Settings has exactly the four headings".
   - Tests: the model of the grouping, the UI test, the audit test.
@@ -7328,17 +7332,17 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
   - Tests: the pure "usual brew" builder (bag with and without a brew, finished bag, second call within a minute makes a second brew only after a second tap), the stored brew equals the last numbers, the intent calls the same function; UI test of 3 taps and of "Later"; no store schema change (if one is needed, stop and split).
 
 ### M14-T24 ADR: trends and charts, what stays free
-- status: blocked (needs: owner decision)
+- status: todo
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: M12-T17 (the ADR that splits free and paid personal features)
 - implements: review B6; M12-T24 (paid coffee year and trends); docs/03 tiers
-- needs: owner decision. One question: which of weekly brews, score over the life of a bag (days since roast against overall) and method comparison are free, and which belong to the paid coffee year? (The lead recommends weekly brews and the bag chart free, method comparison paid.)
+- decided (owner, 2026-12-07): the weekly brews chart and the per-bag chart (days since roast against overall) are FREE; the full coffee-year overview is PAID. The ADR still records it, and says where method comparison sits (inside the paid coffee year, as the lead proposed, unless the ADR finds a reason otherwise).
 - acceptance:
-  - The ADR records the split, uses Apple's Swift Charts (a system framework, not a third-party SDK), keeps "statistics, export and sync stay free" as M12-T17 states it, and says that nothing free today moves behind the paywall.
+  - The ADR records the split above, uses Apple's Swift Charts (a system framework, not a third-party SDK), keeps "statistics, export and sync stay free" as M12-T17 states it, and says that nothing free today moves behind the paywall.
 
 ### M14-T25 iOS: charts for the personal log
-- status: blocked (waits for M14-T24)
+- status: blocked (waits for M14-T24, which is todo; the split is decided: weekly brews and bag chart free, coffee-year overview paid)
 - owner: ios-engineer
 - batch: alone
 - depends: M14-T24, M14-T20, M2-T182
@@ -7360,17 +7364,18 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
   - Tests: the activity content model, start and end on timer events with a fake activity client, no own-name field in the model; Mac: the `ios` job; the device look is part of the owner's phone check. needs: human only if M12-T27 is not done (the extension target and its identifier are the owner's).
 
 ### M14-T27 ADR: a bottom bar with Shelf, Explore and Me
-- status: blocked (needs: owner decision)
+- status: todo
 - owner: planner (the lead writes it under ADR 0014)
-- batch: alone (design)
+- batch: alone (design); written only after M14-T20 (the shorter home) has been seen on the phone, because both restructure navigation
 - depends: M14-T20, M14-T22
 - implements: review B2; ADR 0070 (replaced in part), the no-tab-bar choice of the shelf design
-- needs: owner decision. One question: do you want a bottom bar with three places (Shelf, Explore, Me for statistics, year and export), keeping the shelf the first and branded screen, or is the single long home screen with M14-T20 enough? (The lead recommends waiting for the phone check of M14-T20 before deciding.)
+- decided (owner, 2026-12-07): yes, the owner wants a bottom bar with Shelf, Explore and Me (statistics, year and export), the shelf staying the first and branded screen. The lead's plan: build it after M14-T20 has been seen on the phone.
 - acceptance:
-  - The ADR records the answer; for a yes it records what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts; for a no M14-T28 is dropped.
+  - The ADR records the yes, what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts.
+  - The ADR settles how the bar interacts with the new home of M14-T19 and M14-T20: what the home screen keeps once the bar exists (for example whether the Explore card and "Your week" stay on the shelf or move to Explore and Me), so no destination is lost and nothing is shown twice without reason.
 
 ### M14-T28 iOS: bottom bar with three places
-- status: blocked (waits for M14-T27)
+- status: blocked (waits for M14-T27, which is todo; becomes todo when that ADR is merged)
 - owner: ios-engineer
 - batch: alone (a navigation change touching every screen's tests)
 - depends: M14-T27
@@ -7380,7 +7385,7 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
   - The bar and the three places as the ADR says; the shelf stays first and branded; every screen reachable before is reachable after (a test walks the old destinations); the repeat path is not longer; Reduce Motion, large text and small phone tests pass; UI tests follow, not weakened; one full UI run.
 
 ### M14-T29 ADR: saving a rating with Overall alone
-- status: blocked (needs: owner decision)
+- status: dropped (owner, 2026-12-07; revisit when there is more community data)
 - owner: planner (the lead writes it under ADR 0014; contract-keeper reads it before the follow-up)
 - batch: alone (design)
 - depends: M14-T18
@@ -7390,7 +7395,7 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
   - The ADR records the answer and the effects (contract fields optional, per-criterion counts against the community threshold, the straight-lining rule, export, deletion); for a yes it lists the follow-up tasks in contract-keeper, backend-engineer, ios-engineer order and the planner writes them then with `/plan-milestone`; for a no it is closed. No code in this task.
 
 ### M14-T30 ADR: a local filter in long lists (fourth typed-text exception)
-- status: blocked (needs: owner decision)
+- status: dropped (owner, 2026-12-07: no for now, no fourth typed-text exception; invariant 1 stays as it is. M14-T32 is the replacement)
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: M14-T20
@@ -7400,7 +7405,7 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
   - The ADR records the answer; for a yes it lists the directory (`ios/Cupmark/ListFilter/`), the rules (not stored, sent, logged, exported or restored; length limit; cleared on leaving) and the exact one-sentence edit the owner approves for CLAUDE.md invariant 1 (the lead makes it, not an agent); for a no it is closed and M14-T31 is dropped.
 
 ### M14-T31 iOS: the local list filter
-- status: blocked (waits for M14-T30)
+- status: dropped (owner, 2026-12-07: M14-T30 answered no for now; M14-T32 is the replacement)
 - owner: ios-engineer
 - batch: alone
 - depends: M14-T30
@@ -7409,3 +7414,16 @@ Owner decisions in this milestone (the lead opens one GitHub issue with the labe
 - acceptance:
   - A filter field in the lists the ADR names, in `ios/Cupmark/ListFilter/` only; the text exists only in view state; autocorrect, suggestions and dictation settings as the ADR says; no logging, no analytics, no state restoration, not read by anything but the filter function; `scripts/check-no-free-text.sh` is changed to allow exactly that directory and a test shows it still fails for any other typed field.
   - Tests: the pure filter function (case, diacritics, empty, no match), the clear on leaving, a UI test; the string audit passes.
+
+### M14-T32 iOS: an A to Z index rail and recents in the roaster and coffee lists (no typed text)
+- status: todo
+- owner: ios-engineer
+- batch: the next app batch after ios-design-3 (own batch, or with the tasks that touch the same lists)
+- depends: M14-T18 (end of ios-design-3)
+- implements: review B5 without typed text (owner, 2026-12-07: M14-T30 and M14-T31 dropped); the proposed addition named in M14-T30; invariant 1 unchanged
+- taps: finding a roaster in a long list: a tap on a rail letter (1) instead of a long scroll; a recent roaster or coffee is 0 extra taps (visible at the top of the list); the add path counts are unchanged.
+- acceptance:
+  - The roaster list and the coffee list show a vertical A to Z index rail (letters from the names already in the list, `#` for the rest, sections only for letters that exist); a tap or drag on a letter jumps to its section; the rail is hidden when the list is short (a constant, not a literal in the view); VoiceOver reaches the sections by the rotor and the rail has an accessibility label from the strings en and de.
+  - A "Recent" section at the top of each list shows the roasters and coffees the person last opened or used for a bag (at most a constant number, newest first), built from ids already in the local store (no new store schema; if one is needed, stop and split); empty until there is a first use, then the section does not show; recents are never sent, logged or exported beyond what the store already does.
+  - No typed text anywhere: no text field, search bar or `searchable` in these lists; `scripts/check-no-free-text.sh` passes unchanged.
+  - Tests: the pure sectioning function (letters, diacritics and case folding, umlauts, digits to `#`, empty, one item), the recents function (order, cap, duplicates, ids no longer in the vocabulary dropped), a UI test of the letter jump and of a recent entry, the string audit and the accessibility audit.
