@@ -63,6 +63,10 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - Not proven: gestures that passed in the simulator have failed on the owner's phone before (M2-T78, M2-T85). The task is done only after the owner has tried it on the phone.
 
 
+## Addendum 2026-12-07 (ADR 0074 c, M14-T6): a tap opens the bag
+
+- The small tap menu of the section "Swipe and tap menu replace the long press" is removed: a tap on a bag tile opens the bag screen. "Set as primary" is on the bag screen (M2-T178) and stays a VoiceOver and Voice Control action on the tile, with "Open bag", "Move up" and "Move down". The swipe, the scan tile and the cost of 1 tap to open a bag (2 since M2-T123) are as stated in ADR 0074. Costs nothing.
+
 ## The shelf follows the finger (2026-12-04, M2-T143)
 
 - Owner, 2026-12-04 (issue #310): the slide started only after the gesture ended and felt slow. Costs nothing.

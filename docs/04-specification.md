@@ -14,6 +14,26 @@ The app and the website use one word for each thing (M2-T148).
 
 "Zubereitungsart" stays where it means the method. This is about the words people read: this document, the data model, the API and the code keep "bean" for the catalogue entry.
 
+## One word per action
+
+Decided in ADR 0074 (M14-T1). One word for each action or place, in user text only (strings, VoiceOver labels, the website). Code, ids, file names and comments keep their names. M14-T11 removes the retired variants and a test keeps them out.
+
+| Thing | English | German | Retired variants (must not appear in user text) |
+| --- | --- | --- | --- |
+| Start a brew (home pill, bag action, swipe, VoiceOver, form title) | Add Brew | Brew hinzufügen | "Log a Brew", "Brew erfassen", "Brew" or "Erfassen" as the action label, "New Brew", "Neuer Brew" |
+| The offers of the subscription | Plans | Abos | "Pläne", "Tarife", "Abo-Tarife" ("Abo" for the subscription itself stays) |
+| A bag that is used up | Finished | Leer | "aufgebraucht", "aufgebrauchte Packung", "Als aufgebraucht markieren" (now "Als leer markieren") |
+| Voice | Your | Deine | "My", "Meine", "Mein" in labels ("My brews", "Meine Brews", "Meine Daten exportieren") |
+| The first screen | Home | Start | "title screen", "Startbildschirm", "Titelbildschirm" ("Startbildschirm" means the iPhone's own) |
+| Pictures taken from the home pill, and their list | Brew Shot, Gallery | Brew Shot, Galerie | "brew photos", "Fotos von Brews" for these pictures |
+| The bag menu entry that opened the bag | (removed, a tap opens the bag) | (entfällt) | "More", "Mehr", "Details" as a menu entry ("Details" stays the name of a group on the bag screen) |
+
+Notes:
+
+- "Erfassen" stays where it names the free tier's job in a sentence ("Erfassen, Bewerten, Fotos ..."); only the action label is retired. "Photo" and "Foto" stay for the camera actions inside the brew form and the bag screen.
+- German sentences that named the screen read "auf Start" or "unter „Start“", not "auf dem Startbildschirm".
+- Places that change in `ios/Cupmark/Localizable.xcstrings` (and `L10n.swift`, VoiceOver labels): the home Add Brew pill and its hint; the swipe action, the bag action row and the form title ("Log a Brew", "Brew", "New Brew"); the trial banner button, the Settings row, the paywall loading text and the banner hint ("Pläne ansehen", "Abos ansehen", "Tarife werden geladen", "Abo-Tarife"); the Finished action and the finished-bag text ("aufgebrauchte Packung"); "My brews" and "Export my data"; every string that says "title screen" or "Startbildschirm" (shelf, nearby switch, finished-bag text, coffee not shown text, section comments); the bag tile menu strings (go with M14-T6); "Fotos von Brews" captions.
+
 ## Input model
 
 | Allowed control | Used for |
