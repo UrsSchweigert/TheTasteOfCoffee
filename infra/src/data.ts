@@ -226,8 +226,8 @@ export class CupmarkData extends Construct {
 
     // The server copy of the CoffeeDB pictures (ADR 0072 addendum, option A2, M7-T104): small
     // tiles the API fetches, shrinks and keeps for a day, served only through
-    // `GET /catalogue_pictures/{image_id}`. A cache, not data: unversioned, objects expire after
-    // 1 day (the 24 h record cache), so there is nothing to keep or restore. Versioning stays on
+    // `GET /catalogue_pictures/{image_id}`. A cache, not data: objects expire after
+    // 1 day (the 24 h record cache), so there is nothing to keep or restore. Versioning is on
     // because the stateful guard requires it for every bucket; noncurrent versions and delete
     // markers go after 1 day too, so no copy outlives its day by more than a day. The name has
     // no account suffix, as the owner specified it.

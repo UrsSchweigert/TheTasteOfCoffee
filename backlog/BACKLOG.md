@@ -5139,7 +5139,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T92
 - implements: ADR 0072 addendum of 2026-12-07 (option A2); invariant 5 (pay-per-use only)
 - acceptance:
-  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, deletes with the stack only for dev as the other buckets do), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
+  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, retained in every stage like the other buckets, versioned as the stateful guard requires), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
 
 ## M8 Own coffee database
 
