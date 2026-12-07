@@ -5084,7 +5084,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `CatalogueCoffee` (list and detail answers) gains `image_id` (optional, a server-generated id, response only; the picture address never reaches the app). New route `GET /catalogue_pictures/{image_id}` (token required): answers the small picture (`image/jpeg` or `image/webp`, about 30 KB), 404 when the copy has expired or never existed, 503 when it cannot be made, 429 like the pick flow. No roaster logo. API version bumped; generated backend and iOS types updated; lints and tests pass; the route is listed as not yet wired until M7-T104 (CONTRACT_ONLY).
 
 ### M7-T93 Backend: fetch, shrink, keep for a day and serve the pictures
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-images
 - depends: M7-T92, M7-T104
@@ -5582,6 +5582,21 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - VoiceOver: the buttons are announced as dimmed ("Take photo, dimmed") with the sentence as the hint, so a VoiceOver user hears why without tapping; a tap reads or shows the sentence. Strings reuse `brewPhotosLimitReached`; en and de unchanged.
   - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
   - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
+### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
+- status: todo
+- owner: ios-engineer
+- batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching
+- depends: none
+- implements: owner request of 2026-12-07 ("photos taken get stored and sized efficiently rather than as large pngs")
+- acceptance:
+  - Findings to confirm first (put them in the pull request): cup photos (`BrewPhotoLimits.encoding`, 2048 px, up to 2 MiB) and label photos (`LabelPhotoEncoder.Limits.upload`, 4096 px, up to 8 MiB) are already baseline JPEGs without metadata; the large PNGs are the bag look made from the package photo (`BagLookMaker`: the tinted bag and the backdrop are encoded `.png`, the label `.jpeg`).
+  - Bag look: the bag and the backdrop are stored as lossy files at the pixel size they are shown at (the display's pixel size, at most 1200 px on the long side), HEIC or JPEG with the alpha where the cut-out needs it (WebP or HEIC with alpha, or a PNG only where a transparent edge cannot be kept otherwise, at a reduced size and 8 bit); a test shows the stored size of a typical bag look is at most 25 percent of today's.
+  - Cup photos: longest side 1600 px and at most 600 KB (qualities 0.8 down to 0.45); label photos keep what the server accepts (contract, ADR 0016) but are encoded at 2048 px and at most 1 MiB, which stays readable for the label check. State the numbers and the reason in the pull request.
+  - Existing files stay readable and are not rewritten on open; an optional one-time background re-encode on the free-space clean-up may shrink old files (a decision for the pull request, only if it is safe offline and idempotent; never delete an original before the new file is verified).
+  - Backup and export carry the smaller files; the privacy wording does not change.
+  - Tests: encoder size limits with fixed fixture images, orientation and metadata stay stripped, old large files still load, bag look size test.
+  - Mac: the `ios` job.
+
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
 - owner: ios-engineer

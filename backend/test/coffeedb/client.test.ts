@@ -98,10 +98,13 @@ describe('requests', () => {
     expect(COFFEEDB_BASE_URL).toBe('https://www.coffeedb.pro/api/v1');
   });
 
-  it('asks for no price, picture, note or description field', () => {
+  it('asks for no price, logo, note or description field, and for a picture address on coffees only', () => {
     for (const list of Object.values(FIELDS)) {
-      expect(list).not.toMatch(/price|image|logo|note|description|url|instagram/);
+      expect(list).not.toMatch(/price|logo|note|description|instagram|(?<!image_)url/);
     }
+    expect(FIELDS.coffee.split(',')).toContain('image_url');
+    expect(FIELDS.coffeeList.split(',')).toContain('image_url');
+    for (const list of [FIELDS.probe, FIELDS.roasterList, FIELDS.roaster]) expect(list).not.toContain('image');
   });
 
   it.each(EVERY_CALL)('%s sends only the fixed headers: the key, accept, nothing about a user', async (_name, run) => {
@@ -240,6 +243,7 @@ describe('each call', () => {
             varietyId: 'example-variety',
             processId: 'washed',
             roastLevel: 'light',
+            imageUrl: 'https://images.example/coffee.jpg',
           },
         ],
         hasMore: false,

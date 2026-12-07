@@ -3,7 +3,7 @@
 //
 // - An id is derived by a hash from the kind and the source's identifier: a
 //   country from its ISO code, a roaster from its slug (the source's roaster
-//   route takes the slug), a coffee from its UUID. The same record always gets
+//   route takes the slug), a coffee from its UUID, a picture from its checked address. The same record always gets
 //   the same id, without a stored list, and the kinds never share one.
 // - It has the contract's `Id` form: 26 characters of Crockford base32, 128
 //   bits of SHA-256 with the two top bits clear, so it is also a well-formed
@@ -18,18 +18,20 @@
 // ids and the URL only.
 import { createHash } from 'node:crypto';
 import { CoffeeDbUrlSchema, IdSchema } from '../generated/contract.ts';
-import { COFFEEDB_UUID, COUNTRY_CODE, ROASTER_SLUG } from './schemas.ts';
+import { COFFEEDB_UUID, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from './schemas.ts';
 
-export type CoffeeDbRecordKind = 'country' | 'roaster' | 'coffee';
+export type CoffeeDbRecordKind = 'country' | 'roaster' | 'coffee' | 'picture';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 /** Changing this changes every id: a new version needs a decision and a migration of the kept records. */
 const DOMAIN = 'cupmark-coffeedb-id-v1';
 
-const SOURCE_ID: Readonly<Record<CoffeeDbRecordKind, RegExp>> = {
-  country: COUNTRY_CODE,
-  roaster: ROASTER_SLUG,
-  coffee: COFFEEDB_UUID,
+/** The `picture` kind (M7-T93) hashes the address checked by parseImageUrl, in its normalised form; the id is never the address. */
+const SOURCE_ID: Readonly<Record<CoffeeDbRecordKind, (sourceId: string) => boolean>> = {
+  country: (sourceId) => COUNTRY_CODE.test(sourceId),
+  roaster: (sourceId) => ROASTER_SLUG.test(sourceId),
+  coffee: (sourceId) => COFFEEDB_UUID.test(sourceId),
+  picture: (sourceId) => parseImageUrl(sourceId) === sourceId,
 };
 
 /** A source identifier of the wrong form. The message is fixed: the value is never echoed. */
@@ -43,7 +45,7 @@ export class InvalidCoffeeDbSourceIdError extends Error {
 
 /** Whether `sourceId` is a valid identifier of a record of `kind` (lower-case ISO code, slug or UUID). */
 export function isCoffeeDbSourceId(kind: CoffeeDbRecordKind, sourceId: string): boolean {
-  return SOURCE_ID[kind].test(sourceId);
+  return SOURCE_ID[kind](sourceId);
 }
 
 /** 128 bits as 26 base32 symbols: the first carries the top 3 bits (2 of them padding), the rest 5 each. */
@@ -75,6 +77,8 @@ export function coffeeDbId(kind: CoffeeDbRecordKind, sourceId: string): string {
 export const countryId = (countryCode: string): string => coffeeDbId('country', countryCode);
 export const roasterId = (roasterSlug: string): string => coffeeDbId('roaster', roasterSlug);
 export const catalogueCoffeeId = (coffeeUuid: string): string => coffeeDbId('coffee', coffeeUuid);
+/** The id of a picture (contract `image_id`): from its checked address, so a new address is a new picture. */
+export const pictureId = (imageUrl: string): string => coffeeDbId('picture', imageUrl);
 
 let countryCodes: ReadonlyMap<string, string> | undefined;
 
