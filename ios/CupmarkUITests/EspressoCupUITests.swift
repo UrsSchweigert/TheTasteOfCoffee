@@ -29,7 +29,7 @@ final class EspressoCupUITests: XCTestCase {
     func testTheWaterFieldOfAnEspressoIsNamedInTheCup() throws {
         let app = UITestKit.launch(screen: "brew-form")
         XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 30), "the brew form did not appear")
-        pick("Espresso", in: app)
+        pick("Espresso (portafilter)", in: app)
         XCTAssertTrue(waterLabel(app, startsWith: "In the cup"), "espresso: \(app.steppers["brew-water"].label)")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "brew-form-espresso"
