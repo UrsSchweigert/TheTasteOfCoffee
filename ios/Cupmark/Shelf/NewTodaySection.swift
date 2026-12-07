@@ -86,6 +86,7 @@ struct NewTodayCardView: View {
     private var art: some View {
         if card.imageID != nil {
             CataloguePictureView(imageID: card.imageID, loader: pictures, style: .tile)
+                .frame(height: NewTodayCardView.artHeight)
         } else {
             Image(decorative: card.artName)
                 .resizable()
@@ -111,5 +112,20 @@ struct NewTodayCardView: View {
         }
         .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .center)
         .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .center)
+    }
+}
+
+/// What a card's page shows when the day's answer is no longer held (M7-T102): one line, no error.
+struct NewTodayGoneScreen: View {
+    var body: some View {
+        List {
+            Section {
+                Text(L10n.homeNewTodayGone)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("home-new-today-gone")
+            }
+            .surfaceRow()
+        }
+        .marbleScreen()
     }
 }

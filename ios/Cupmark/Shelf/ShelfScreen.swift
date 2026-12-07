@@ -510,6 +510,9 @@ struct ShelfScreen: View {
                         pictures: context.pictures
                     )
                 )
+            } else {
+                // The day ended while the card was open, or the answer is gone: one line instead of an empty page.
+                NewTodayGoneScreen()
             }
         }
         .navigationDestination(for: ExploreBeanRoute.self) { route in

@@ -52,6 +52,9 @@ final class NewTodayModel {
     static let retryInterval: TimeInterval = 60
 
     private(set) var answer: API.CatalogueDaily?
+    /// Until when the held answer is used: the earlier of its `next_change_at` and 24 hours after the request that got it
+    /// (`CatalogueSession.maximumAge`), so a wrong or far-away `next_change_at` cannot keep CoffeeDB text longer.
+    private var heldUntil: Date?
     private var lastRead: Date?
     private var isReading = false
     private let now: () -> Date
@@ -98,7 +101,10 @@ final class NewTodayModel {
     }
 
     private func isCurrent(_ answer: API.CatalogueDaily) -> Bool {
-        now() < answer.nextChangeAt.date
+        guard let heldUntil else {
+            return false
+        }
+        return now() < heldUntil
     }
 
     /// Reads the day's coffees when there is no current answer and none was asked for within `retryInterval`. At most one
@@ -131,6 +137,9 @@ final class NewTodayModel {
         }
         lastRead = started
         answer = result
+        heldUntil = result.map { daily in
+            min(daily.nextChangeAt.date, started.addingTimeInterval(CatalogueSession.maximumAge))
+        }
     }
 
     /// The answer of `read`, or nil when it failed or took longer than `deadline` (the request is then cancelled).

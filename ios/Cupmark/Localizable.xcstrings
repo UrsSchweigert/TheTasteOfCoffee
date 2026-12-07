@@ -14941,6 +14941,24 @@
         }
       }
     },
+    "home.new_today.gone" : {
+      "comment" : "Shown on the page of a New today card when the day's coffees are no longer held (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee wird nicht mehr angezeigt. Wähle einen anderen auf dem Startbildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee is not shown any more. Pick another one on the title screen."
+          }
+        }
+      }
+    },
     "home.explore.header" : {
       "comment" : "Header of the Explore section on the title screen (M7-T85).",
       "extractionState" : "manual",

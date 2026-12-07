@@ -416,6 +416,7 @@ enum L10n {
     // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
     static var exploreTitle: LocalizedStringKey { "explore.title" }
     // The New today section of the title screen (M7-T102).
+    static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The Explore section of the title screen (M7-T85).

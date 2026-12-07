@@ -206,6 +206,19 @@ final class NewTodayTests: XCTestCase {
 
     // MARK: - Nothing is stored
 
+    func testAFarAwayNextChangeAtNeverHoldsTheAnswerBeyond24Hours() async throws {
+        var current = start
+        let model = NewTodayModel(now: { current })
+        let daily = try answer([item(1)], endsAt: start.addingTimeInterval(30 * 24 * 3600))
+        await model.load(read: { daily })
+        current = start.addingTimeInterval(CatalogueSession.maximumAge - 60)
+        XCTAssertEqual(model.cards.count, 1)
+        current = start.addingTimeInterval(CatalogueSession.maximumAge + 60)
+        XCTAssertTrue(model.cards.isEmpty, "CoffeeDB text is not kept longer than 24 hours")
+    }
+
+    /// Holds by design: `NewTodayModel` has no store, outbox or session to write to; the test keeps it that way by
+    /// checking that a store beside it stays empty.
     func testNothingGoesToTheStoreTheOutboxOrTheSessionsHeldLists() async throws {
         let store = try AccountStore.inMemory()
         let daily = try answer([item(1), item(2), item(3)])
