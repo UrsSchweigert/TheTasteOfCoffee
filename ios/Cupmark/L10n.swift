@@ -816,6 +816,7 @@ enum L10n {
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
     static var settingsNearbyToggle: LocalizedStringKey { "settings.nearby.toggle" }
     static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
+    static var settingsNearbyNearMeDistance: LocalizedStringKey { "settings.nearby.near_me_distance" }
     static var settingsNearbyCoffeeShopRadius: LocalizedStringKey { "settings.nearby.coffee_shop_radius" }
     static var settingsNearbyFooter: LocalizedStringKey { "settings.nearby.footer" }
     // Private notes (M4-T20).
@@ -1020,7 +1021,8 @@ enum L10n {
     static var nearMeUnrecognisedHeader: LocalizedStringKey { "near.unrecognised.header" }
     static var nearMeUnrecognisedExplain: LocalizedStringKey { "near.unrecognised.explain" }
     static var nearMeHonest: LocalizedStringKey { "near.honest" }
-    static var nearMeNone: LocalizedStringKey { "near.none" }
+    static func nearMeNone(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.none \(distance)", bundle: bundle) }
+    static var nearMeDistanceLabel: LocalizedStringKey { "near.distance.label" }
     static var nearMeIncomplete: LocalizedStringKey { "near.incomplete" }
     static var nearMeLocating: LocalizedStringKey { "near.locating" }
     static var nearMePermissionAsk: LocalizedStringKey { "near.permission.ask" }

@@ -3280,7 +3280,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.doesNotMatch(appSource.slice(appSource.indexOf('init() {'), appSource.indexOf('var body: some Scene')), /applyControlAppearance/, 'not in App.init');
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
-      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
+      // M7-T105: the near-me distance switch; the amber selected segment was checked on the simulator (the appearance is global).
+      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift', 'Nearby/RoastersNearMeScreen.swift'].includes(rel), `${rel}: a segmented control outside the screens the appearance was checked for`);
     }
   }
   // Every toggle is tinted with the accent.

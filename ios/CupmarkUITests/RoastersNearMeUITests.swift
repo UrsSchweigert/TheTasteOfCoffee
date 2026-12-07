@@ -15,6 +15,7 @@ final class RoastersNearMeUITests: XCTestCase {
     private let leipzigRoaster = "01JD00000000000000000000R8"
     private let unplacedRoaster = "01JD00000000000000000000R9"
     private let citylessRoaster = "01JD00000000000000000000RA"
+    private let frankfurtRoaster = "01JD00000000000000000000RB"
 
     @MainActor
     private func openNearMe(_ app: XCUIApplication) {
@@ -40,6 +41,7 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(berlin.label.contains("in or near Berlin"), "VoiceOver reads '\(berlin.label)'")
         XCTAssertTrue(potsdam.label.hasPrefix("Cupmark Potsdam Roastery, Potsdam, about 16 mile"), "VoiceOver reads '\(potsdam.label)'")
         XCTAssertFalse(app.buttons["near-me-roaster-\(leipzigRoaster)"].exists, "Leipzig is more than 100 km away")
+        XCTAssertFalse(app.buttons["near-me-roaster-\(frankfurtRoaster)"].exists, "Frankfurt (Oder) is about 80 km away: not within the standard 50 km")
         XCTAssertTrue(UITestKit.element("near-me-roaster-\(potsdamRoaster)-credit", in: app).exists, "Data by coffeeDB per row")
         XCTAssertTrue(UITestKit.element("near-me-centre", in: app).exists, "the line about the town centre")
 
@@ -72,5 +74,40 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertFalse(UITestKit.element("near-me-loading", in: app).exists, "no new read")
         XCTAssertFalse(UITestKit.element("near-me-locating", in: app).exists, "no new position")
         XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].exists || UITestKit.scrollUntilHittable(app.buttons["near-me-roaster-\(potsdamRoaster)"], in: app))
+    }
+
+    /// The distance switch (M7-T105): 50 km is on first; one tap on "100 km" shows the roaster 80 km away without a new
+    /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: Roasters near me (1), "100 km" (2).
+    @MainActor
+    func testTheDistanceSwitchChangesTheListAndIsKeptInSettings() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        let control = app.segmentedControls["near-me-distance"]
+        XCTAssertTrue(control.waitForExistence(timeout: 20), "the distance control is at the top")
+        XCTAssertEqual(control.label, "Distance for roasters near me")
+        let fifty = control.buttons["50 km"]
+        let hundred = control.buttons["100 km"]
+        XCTAssertTrue(fifty.exists && hundred.exists)
+        XCTAssertTrue(fifty.isSelected, "50 km is the standard")
+        XCTAssertGreaterThanOrEqual(hundred.frame.height, 28)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["near-me-roaster-\(frankfurtRoaster)"].exists)
+        XCTAssertTrue(UITestKit.element("near-me-none", in: app).exists == false)
+
+        hundred.tap()
+        let frankfurt = app.buttons["near-me-roaster-\(frankfurtRoaster)"]
+        XCTAssertTrue(frankfurt.waitForExistence(timeout: 10), "100 km shows the roaster in Frankfurt (Oder)")
+        XCTAssertFalse(UITestKit.element("near-me-loading", in: app).exists, "switching reads nothing")
+        XCTAssertTrue(hundred.isSelected)
+        XCTAssertTrue(frankfurt.label.hasPrefix("Cupmark Frankfurt Roastery, Frankfurt (Oder), about 5"), "VoiceOver reads '\(frankfurt.label)'")
+
+        // Settings shows the same choice.
+        app.navigationBars.buttons.firstMatch.tap()
+        let gear = app.buttons["shelf-settings"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(gear, in: app))
+        gear.tap()
+        let picker = UITestKit.element("settings-nearby-near-me-distance", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "the Settings row is out of reach")
+        XCTAssertEqual(picker.value as? String, "100 km")
     }
 }

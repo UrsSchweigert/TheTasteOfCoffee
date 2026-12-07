@@ -48,6 +48,34 @@ struct CatalogueListContext {
     }
 }
 
+// MARK: - Dense rows (M7-T105)
+
+extension View {
+    /// The insets of a dense row: the system's side margin and no extra height, so a row is as high as its own content
+    /// (at least 44 pt where it is a button) and the thin divider under it is all that separates it from the next.
+    func denseRowInsets() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+    }
+
+    /// A dense list (M7-T105): the plain style with thin dividers, no card boxes, and no minimum row height of its own,
+    /// so a row is as high as its content (a button row is 44 pt by its own frame).
+    func denseList() -> some View {
+        listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 1)
+    }
+
+    /// The letter above a group of countries: a small plate, as low as its text allows.
+    func denseSectionLetter() -> some View {
+        font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.cream)
+            .textCase(nil)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .marblePlate(cornerRadius: 8)
+    }
+}
+
 // MARK: - Countries
 
 /// The first screen of the pick flow (M7-T27): the countries that have roasters at CoffeeDB, named and sorted for the
@@ -59,6 +87,11 @@ struct RoasterCountryListScreen: View {
     @State private var country: RoasterCountryRow?
     @State private var describing: BeanEntryModel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The id of a letter's row, the target of the A to Z index.
+    private static func letterID(_ letter: String) -> String {
+        "letter-" + letter
+    }
 
     init(flow: CataloguePickFlow) {
         self.init(context: flow.listContext)
@@ -84,16 +117,17 @@ struct RoasterCountryListScreen: View {
                     }
                 }
             }
+            .denseList()
             .marbleScreen()
             .safeAreaInset(edge: .trailing, spacing: 0) {
                 // At accessibility text sizes the letters would not fit; the section headers remain.
                 if !dynamicTypeSize.isAccessibilitySize, case .loaded(let sections) = model.phase {
                     CataloguePickIndex(letters: sections.map(\.letter)) { letter in
-                        guard let first = sections.first(where: { section in section.letter == letter })?.rows.first else {
+                        guard sections.contains(where: { section in section.letter == letter }) else {
                             return
                         }
                         withAnimation {
-                            proxy.scrollTo(first.id, anchor: .top)
+                            proxy.scrollTo(Self.letterID(letter), anchor: .top)
                         }
                     }
                 }
@@ -124,6 +158,15 @@ struct RoasterCountryListScreen: View {
         case .loaded(let sections):
             ForEach(sections) { section in
                 Section {
+                    // The letter is a small row of its own, not a section header: a plain list's header takes far more
+                    // height than its text (M7-T105).
+                    Text(verbatim: section.letter)
+                        .denseSectionLetter()
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+                        .id(Self.letterID(section.letter))
                     ForEach(section.rows) { row in
                         Button {
                             country = row
@@ -134,11 +177,9 @@ struct RoasterCountryListScreen: View {
                             .frame(minHeight: 44)
                         }
                         .accessibilityIdentifier("catalogue-country-\(row.countryID)")
+                        .denseRowInsets()
                         .id(row.id)
                     }
-                } header: {
-                    Text(verbatim: section.letter)
-                        .sectionNotePlate()
                 }
                 .surfaceRow()
             }
@@ -204,6 +245,7 @@ struct RoasterListScreen: View {
                 }
             }
         }
+        .denseList()
         .marbleScreen()
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -265,10 +307,11 @@ struct CatalogueCoffeeListScreen: View {
                 }
             }
             CataloguePagedRows(list: list, emptyMessage: L10n.cataloguePickNoCoffees) { coffee in
+                let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: flow.vocabulary, language: flow.language)
                 CataloguePickRecordRow(
                     title: coffee.name,
-                    subtitle: nil,
-                    spokenLabel: nil,
+                    subtitle: CatalogueBrowse.secondLine(labels),
+                    spokenLabel: CatalogueBrowse.line([coffee.name] + labels),
                     creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl),
                     creditHint: L10n.catalogueCoffeeCreditHint,
                     identifier: "catalogue-coffee-\(coffee.catalogueCoffeeId)",
@@ -286,6 +329,7 @@ struct CatalogueCoffeeListScreen: View {
                 describing = flow.makeEntry(choice.failure?.coffee.prefillAttributes ?? API.BeanAttributes())
             }
         }
+        .denseList()
         .marbleScreen()
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -360,6 +404,7 @@ struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where 
             Section {
                 ForEach(list.items) { item in
                     row(item)
+                        .denseRowInsets()
                 }
                 if list.hasMore, list.problem == nil {
                     loadingMoreRow
@@ -396,8 +441,11 @@ struct CataloguePictureSpec {
     let loader: CataloguePictureLoader?
 }
 
-/// One roaster or coffee of a list: its name (CoffeeDB text, verbatim), an optional line under it, an optional tag,
-/// and its credit "Data by coffeeDB" as a link of its own. Both targets are at least 44 points high.
+/// One roaster or coffee of a list, as a dense row (M7-T105): its name (CoffeeDB text, verbatim) on one line, an optional
+/// small second line under it, an optional small picture (40 pt) to the left, and its credit "Data by coffeeDB" as a small
+/// link of its own at the trailing edge (two short lines), so the row is as high as its button, at least 44 pt. At
+/// accessibility text sizes the credit stands under the button instead, full width. No card box; the list's thin dividers
+/// separate the rows. The button and the credit keep their identifiers and their 44 pt targets.
 struct CataloguePickRecordRow: View {
     let title: String
     let subtitle: String?
@@ -411,42 +459,50 @@ struct CataloguePickRecordRow: View {
     /// stays the one tap.
     var picture: CataloguePictureSpec? = nil
     let onPick: @MainActor () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                onPick()
-            } label: {
-                HStack(spacing: 8) {
-                    if let picture {
-                        CataloguePictureView(imageID: picture.imageID, loader: picture.loader, style: .tile)
-                    }
-                    texts
-                    Spacer(minLength: 8)
-                    if isWorking {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .secondaryText()
-                            .accessibilityHidden(true)
-                    }
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                pickButton
+                if let creditURL {
+                    CataloguePickCredit(url: creditURL, hint: creditHint, identifier: "\(identifier)-credit")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .minimumTapTarget()
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: spokenLabel ?? title))
-            .accessibilityIdentifier(identifier)
-            if let creditURL {
-                CataloguePickCredit(url: creditURL, hint: creditHint, identifier: "\(identifier)-credit")
+        } else {
+            HStack(alignment: .center, spacing: 8) {
+                pickButton
+                if let creditURL {
+                    CatalogueCompactCredit(url: creditURL, hint: creditHint, identifier: "\(identifier)-credit")
+                }
             }
         }
     }
 
+    private var pickButton: some View {
+        Button {
+            onPick()
+        } label: {
+            HStack(spacing: 8) {
+                if let picture {
+                    CataloguePictureView(imageID: picture.imageID, loader: picture.loader, style: .tile)
+                }
+                texts
+                Spacer(minLength: 4)
+                if isWorking {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(verbatim: spokenLabel ?? title))
+        .accessibilityIdentifier(identifier)
+    }
+
     private var texts: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: title)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -477,6 +533,55 @@ struct CataloguePickCredit: View {
         .buttonStyle(.borderless)
         .accessibilityHint(Text(hint))
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// "Data by coffeeDB" as a small link in a dense row (M7-T105). Two short lines at the trailing edge of a roaster or pick
+/// row (about 32 pt high, in a row that is at least 44 pt high anyway); `isInline` on one line of footnote text, at the
+/// trailing end of the coffee row's label line, with its hit area (at least 44 pt high) taken back from the layout with
+/// negative padding. Safari opens the record's page only on a tap.
+struct CatalogueCompactCredit: View {
+    let url: URL
+    let hint: LocalizedStringKey
+    let identifier: String
+    var isInline = false
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 64
+
+    /// Hit area above and below a single line of footnote text: 16 + 2 x 14 = 44 pt.
+    private static let hitInset: CGFloat = 14
+
+    var body: some View {
+        Link(destination: url) {
+            label
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint(Text(hint))
+        .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if isInline {
+            Text(L10n.catalogueCredit)
+                .font(.footnote)
+                .accentText()
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.vertical, CatalogueCompactCredit.hitInset)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .padding(.vertical, -CatalogueCompactCredit.hitInset)
+                .padding(.horizontal, -4)
+        } else {
+            Text(L10n.catalogueCredit)
+                .font(.footnote)
+                .accentText()
+                .multilineTextAlignment(.trailing)
+                .frame(width: width, alignment: .trailing)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
     }
 }
 

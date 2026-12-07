@@ -6,7 +6,7 @@ import SwiftUI
 /// only the rows on screen load.
 struct CataloguePictureView: View {
     enum Style {
-        /// The 56 pt square beside a row's text; 44 pt at accessibility text sizes.
+        /// The 40 pt square beside a dense row's text (M7-T105; it was 56 pt, 44 pt at accessibility text sizes).
         case tile
         /// The picture at the top of the coffee page: full width, 240 pt high (at most 280), shown whole.
         case page
@@ -14,8 +14,8 @@ struct CataloguePictureView: View {
         case confirm
     }
 
-    static let tileSide: CGFloat = 56
-    static let tileSideAtAccessibilitySizes: CGFloat = 44
+    static let tileSide: CGFloat = 40
+    static let tileSideAtAccessibilitySizes: CGFloat = 40
     static let pageHeight: CGFloat = 240
     static let pageHeightAtAccessibilitySizes: CGFloat = 140
     static let confirmHeight: CGFloat = 120

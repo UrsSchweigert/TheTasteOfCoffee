@@ -5625,7 +5625,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
 ### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: app batch (touches the same screens as M7-T94: build after it is merged)
 - depends: M7-T94, M7-T97

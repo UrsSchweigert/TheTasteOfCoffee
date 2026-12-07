@@ -26,7 +26,7 @@ struct NearMeCountryRead: Sendable {
 
 /// What the loaded screen shows (ADR 0070 point 3.7).
 struct NearMeContent: Equatable, Sendable {
-    /// Matched roasters within 100 km, nearest first.
+    /// Matched roasters within the chosen distance (50 or 100 km), nearest first.
     let within: [NearMeRow]
     /// The own country's roasters whose town did not match or that have none, A to Z.
     let unrecognised: [NearMeRow]
@@ -148,6 +148,11 @@ enum NearMeRules {
         return L10n.nearMeRowDistance(city, wholeDistanceText(meters: meters, locale: locale), bundle: bundle)
     }
 
+    /// "CoffeeDB lists no roaster within 50 km of you." for the distance as the vocabulary writes it.
+    static func noneText(_ distance: String, bundle: Bundle = .main) -> String {
+        L10n.nearMeNone(distance, bundle: bundle)
+    }
+
     /// What VoiceOver reads: "<name>, <city>, about 12 kilometres", or "<name>, in or near <city>" under 5 km.
     static func spokenLabel(name: String, city: String, meters: Double, locale: Locale, bundle: Bundle = .main) -> String {
         if meters < nearMeters {
@@ -195,15 +200,24 @@ final class RoastersNearMeModel {
     private let session: CatalogueSession
     private let locale: Locale
     private var task: Task<Void, Never>?
+    private var arrangeTask: Task<Void, Never>?
+    private var lastTable: CityTable?
+    /// The distance on (M7-T105): 50 km, the standard, or 100 km. The lists are always read for the larger one, so a switch
+    /// arranges what is held again and reads nothing.
+    private(set) var distance: Vocabulary.RoasterRadius
+    /// What the last read gave, kept in memory for the screen so a switch of the distance needs no new read.
+    private var held: (reads: [NearMeCountryRead], position: NearbyCoordinate, ownCountryCode: String?)?
 
     init(
         makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
         tables: CityTableStore = .shared,
         session: CatalogueSession,
         locale: Locale,
+        distance: Vocabulary.RoasterRadius = Vocabulary.RoasterRadius.nearMeDefault,
         readCountries: @escaping CountryRead,
         readRoasters: @escaping RoasterRead
     ) {
+        self.distance = distance
         self.makeLocation = makeLocation
         self.tables = tables
         self.session = session
@@ -243,6 +257,29 @@ final class RoastersNearMeModel {
     /// The button of the permission state: the prompt while not determined; the Settings link is the view's.
     func requestAuthorization() {
         location?.requestWhenInUseAuthorization()
+    }
+
+    /// The one-tap switch between the two distances: arranges what is held again for the new one (no new position, no new
+    /// read). Before anything is held it only keeps the choice for the run that is going.
+    func select(distance newDistance: Vocabulary.RoasterRadius) {
+        guard newDistance != distance else {
+            return
+        }
+        distance = newDistance
+        guard let held, case .loaded = phase else {
+            return
+        }
+        let table = lastTable
+        let radius = Double(newDistance.meters)
+        arrangeTask?.cancel()
+        arrangeTask = Task { [weak self] in
+            guard let table else { return }
+            let content = await Task.detached(priority: .userInitiated) {
+                NearMeRules.arrange(reads: held.reads, table: table, position: held.position, ownCountryCode: held.ownCountryCode, radiusMeters: radius)
+            }.value
+            guard let self, !Task.isCancelled, self.distance == newDistance else { return }
+            self.phase = .loaded(content)
+        }
     }
 
     /// "Try Again".
@@ -290,6 +327,7 @@ final class RoastersNearMeModel {
             phase = .unavailable
             return
         }
+        lastTable = table
         let listed: API.RoasterCountryList
         do {
             listed = try await countryList()
@@ -304,6 +342,7 @@ final class RoastersNearMeModel {
             return
         }
         let rows = listed.items.compactMap { item in RoasterCountryRows.row(item, locale: locale) }
+        // The lists are read for the larger distance whichever is on; the arranging below uses the one on.
         let radius = Double(NearbyRules.roasterListRadiusMeters)
         let near = await Task.detached(priority: .userInitiated) {
             NearMeRules.countriesToRead(listed: rows, table: table, position: position, radiusMeters: radius)
@@ -322,11 +361,21 @@ final class RoastersNearMeModel {
             }
         }
         let snapshot = reads
-        let content = await Task.detached(priority: .userInitiated) {
+        let shown = Double(distance.meters)
+        let (content, own) = await Task.detached(priority: .userInitiated) {
             let own = table.nearestCountryCode(to: position)
-            return NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: radius)
+            let content = NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: shown)
+            return (content, own)
         }.value
         if Task.isCancelled { return }
+        held = (snapshot, position, own)
+        // The distance may have been switched while the lists were read: arrange for the one on now.
+        if Double(distance.meters) != shown {
+            let latest = Double(distance.meters)
+            let again = NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: latest)
+            phase = .loaded(again)
+            return
+        }
         phase = .loaded(content)
     }
 

@@ -9,6 +9,7 @@ struct NearbySettings: @unchecked Sendable {
     static let coffeeShopKey = "nearbyCoffeeShopRadius"
     static let hiddenKey = "nearbyHidden"
     static let askedKey = "nearbyAskedForLocation"
+    static let nearMeKey = "nearbyNearMeDistance"
 
     static let standard = NearbySettings(defaults: .standard)
 
@@ -25,6 +26,22 @@ struct NearbySettings: @unchecked Sendable {
                 ?? Vocabulary.RoasterRadius.defaultValue
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: NearbySettings.roasterKey) }
+    }
+
+    /// The distance of "Roasters near me" (M7-T105): 50 km (the standard) or 100 km, two entries of `roaster_radii`. Any
+    /// other id, or none, gives 50 km. Kept on this phone only.
+    var nearMeDistance: Vocabulary.RoasterRadius {
+        get {
+            let kept = defaults.string(forKey: NearbySettings.nearMeKey).flatMap(Vocabulary.RoasterRadius.init(rawValue:))
+            if let kept, Vocabulary.RoasterRadius.nearMeChoices.contains(kept) {
+                return kept
+            }
+            return Vocabulary.RoasterRadius.nearMeDefault
+        }
+        nonmutating set {
+            guard Vocabulary.RoasterRadius.nearMeChoices.contains(newValue) else { return }
+            defaults.set(newValue.rawValue, forKey: NearbySettings.nearMeKey)
+        }
     }
 
     var coffeeShopRadius: Vocabulary.CoffeeShopRadius {
@@ -55,6 +72,24 @@ extension Vocabulary.RoasterRadius {
     }
 }
 
+extension Vocabulary.RoasterRadius {
+    /// The two distances "Roasters near me" offers (M7-T105): the 50 and the 100 km entries of `roaster_radii`, by their
+    /// metres, so the labels and the metres come from the vocabulary. 100 km is also the most the lists are read for.
+    static var nearMeChoices: [Vocabulary.RoasterRadius] {
+        allCases.filter { radius in radius.meters == 50_000 || radius.meters == 100_000 }
+    }
+
+    /// 50 km.
+    static var nearMeDefault: Vocabulary.RoasterRadius {
+        nearMeChoices.first(where: { radius in radius.meters == 50_000 }) ?? defaultValue
+    }
+
+    /// The most of the two choices: the lists of the countries are read for it, whichever is on.
+    static var nearMeLargest: Vocabulary.RoasterRadius {
+        nearMeChoices.max(by: { left, right in left.meters < right.meters }) ?? defaultValue
+    }
+}
+
 extension Vocabulary.CoffeeShopRadius {
     static var defaultValue: Vocabulary.CoffeeShopRadius {
         allCases.first(where: \.isDefault) ?? allCases[0]
@@ -67,6 +102,7 @@ extension Vocabulary.CoffeeShopRadius {
 final class NearbySettingsModel {
     private(set) var roasterRadius: Vocabulary.RoasterRadius
     private(set) var coffeeShopRadius: Vocabulary.CoffeeShopRadius
+    private(set) var nearMeDistance: Vocabulary.RoasterRadius
     private(set) var isShown: Bool
 
     @ObservationIgnored private let settings: NearbySettings
@@ -75,6 +111,7 @@ final class NearbySettingsModel {
         self.settings = settings
         roasterRadius = settings.roasterRadius
         coffeeShopRadius = settings.coffeeShopRadius
+        nearMeDistance = settings.nearMeDistance
         isShown = settings.isShown
     }
 
@@ -86,6 +123,11 @@ final class NearbySettingsModel {
     func selectCoffeeShopRadius(_ radius: Vocabulary.CoffeeShopRadius) {
         settings.coffeeShopRadius = radius
         coffeeShopRadius = radius
+    }
+
+    func selectNearMeDistance(_ distance: Vocabulary.RoasterRadius) {
+        settings.nearMeDistance = distance
+        nearMeDistance = settings.nearMeDistance
     }
 
     func setShown(_ value: Bool) {

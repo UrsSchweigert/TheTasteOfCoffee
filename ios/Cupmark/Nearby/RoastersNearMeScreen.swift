@@ -1,24 +1,29 @@
 import SwiftUI
 import UIKit
 
-/// "Roasters near me" (M7-T88, ADR 0070 point 3): the CoffeeDB roasters within 100 km, sorted by the distance of their town
-/// from the position of the phone, which stays on the phone. Identifiers: `near-me-permission`, `near-me-permission-button`,
+/// "Roasters near me" (M7-T88, ADR 0070 point 3): the CoffeeDB roasters within 50 km (the standard) or 100 km, sorted by
+/// the distance of their town from the position of the phone, which stays on the phone. A small segmented control at the
+/// top switches the distance (M7-T105); the choice is kept on the phone only (`NearbySettings`). Rows are dense: one
+/// compact row per roaster. Identifiers: `near-me-distance` (the control), `near-me-permission`, `near-me-permission-button`,
 /// `near-me-locating`, `near-me-loading`, `near-me-problem`, `near-me-within-header`, `near-me-roaster-<id>`,
 /// `near-me-none`, `near-me-centre`, `near-me-unrecognised-header`, `near-me-honest`, `near-me-incomplete`.
 struct RoastersNearMeScreen: View {
     let context: CatalogueListContext
     @State private var model: RoastersNearMeModel
     @State private var selected: NearMeRow?
+    private let settings: NearbySettingsModel
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
 
     init(context: CatalogueListContext, services: NearbyServices) {
         self.context = context
+        settings = services.settings
         let client = context.client
         _model = State(initialValue: RoastersNearMeModel(
             makeLocation: services.makeLocation,
             session: context.session,
             locale: context.locale,
+            distance: services.settings.nearMeDistance,
             readCountries: { try await client.listRoasterCountries() },
             readRoasters: { id, cursor in
                 try await client.listRoasters(countryID: id, cursor: cursor, limit: NearMeRules.pageSize)
@@ -28,8 +33,10 @@ struct RoastersNearMeScreen: View {
 
     var body: some View {
         List {
+            distancePicker
             content
         }
+        .denseList()
         .marbleScreen()
         .navigationTitle(Text(L10n.homeExploreNear))
         .navigationBarTitleDisplayMode(.inline)
@@ -42,6 +49,39 @@ struct RoastersNearMeScreen: View {
         .navigationDestination(item: $selected) { row in
             CatalogueRoasterPageScreen(context: context, country: row.country, roaster: row.roaster)
         }
+    }
+
+    /// The one-tap switch between the two distances, at the top (not while the permission is missing: nothing to switch yet).
+    @ViewBuilder
+    private var distancePicker: some View {
+        if case .needsPermission = model.phase {
+            EmptyView()
+        } else {
+            Section {
+                Picker(selection: Binding(
+                    get: { model.distance },
+                    set: { choice in
+                        settings.selectNearMeDistance(choice)
+                        model.select(distance: choice)
+                    }
+                )) {
+                    ForEach(Vocabulary.RoasterRadius.nearMeChoices) { radius in
+                        Text(verbatim: VocabularyLabels.label(for: radius, in: context.vocabulary, language: context.language))
+                            .tag(radius)
+                    }
+                } label: {
+                    Text(L10n.nearMeDistanceLabel)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(Text(L10n.nearMeDistanceLabel))
+                .accessibilityIdentifier("near-me-distance")
+            }
+            .marbleRow(horizontal: 16, top: 6, bottom: 6)
+        }
+    }
+
+    private var distanceText: String {
+        VocabularyLabels.label(for: model.distance, in: context.vocabulary, language: context.language)
     }
 
     @ViewBuilder
@@ -123,7 +163,7 @@ struct RoastersNearMeScreen: View {
         }
         if content.within.isEmpty {
             Section {
-                Text(L10n.nearMeNone)
+                Text(verbatim: L10n.nearMeNone(distanceText))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("near-me-none")
             }
@@ -188,6 +228,7 @@ struct RoastersNearMeScreen: View {
         ) {
             selected = row
         }
+        .denseRowInsets()
     }
 
     private func unrecognisedRow(_ row: NearMeRow) -> some View {
@@ -202,5 +243,6 @@ struct RoastersNearMeScreen: View {
         ) {
             selected = row
         }
+        .denseRowInsets()
     }
 }

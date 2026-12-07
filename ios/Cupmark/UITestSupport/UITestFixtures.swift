@@ -433,17 +433,39 @@ enum UITestFixtures {
     /// The cursor of the roaster list's second page.
     static let pickSecondPageCursor = "page-2"
 
-    static func pickCountries() -> API.RoasterCountryList {
-        API.RoasterCountryList(status: .ok, items: [
+    static func pickCountries(many: Bool = false) -> API.RoasterCountryList {
+        var items = [
             API.RoasterCountry(countryId: pickEmptyCountryID, label: "Kenya", countryCode: "ke"),
             API.RoasterCountry(countryId: pickCountryID, label: "Germany", countryCode: "de"),
-        ])
+        ]
+        if many {
+            // Made-up ids; the system's names of these codes are shown (M7-T105: long lists for counting rows).
+            let codes = ["at", "be", "ch", "dk", "es", "fr", "gb", "it", "nl", "no", "pl", "se", "us", "jp"]
+            for (index, code) in codes.enumerated() {
+                items.append(API.RoasterCountry(countryId: "01JD0000000000000000000M" + String(format: "%02d", index), label: code.uppercased(), countryCode: code))
+            }
+        }
+        return API.RoasterCountryList(status: .ok, items: items)
+    }
+
+    /// Made-up id of the n-th extra roaster or coffee of the long lists: `01JD` + zeros + a letter + two digits.
+    static func manyID(_ letter: String, _ index: Int) -> String {
+        "01JD0000000000000000000" + letter + String(format: "%02d", index)
     }
 
     /// The roasters of the first country, in two pages; the other country has none.
-    static func pickRoasters(country: String?, cursor: String?) -> API.RoasterPage {
+    static func pickRoasters(country: String?, cursor: String?, many: Bool = false) -> API.RoasterPage {
         guard country == pickCountryID else {
             return API.RoasterPage(items: [])
+        }
+        if many {
+            var items = [
+                API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
+            ]
+            for index in 1..<24 {
+                items.append(API.RoasterSummary(roasterId: manyID("R", index), name: "Cupmark Roastery \(index)", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
+            }
+            return API.RoasterPage(items: items)
         }
         if cursor == pickSecondPageCursor {
             return API.RoasterPage(items: [
@@ -465,17 +487,29 @@ enum UITestFixtures {
     static let nearMeLeipzigRoasterID = "01JD00000000000000000000R8"
     static let nearMeUnplacedRoasterID = "01JD00000000000000000000R9"
     static let nearMeCitylessRoasterID = "01JD00000000000000000000RA"
+    /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km (M7-T105).
+    static let nearMeFrankfurtRoasterID = "01JD00000000000000000000RB"
+    static let nearMeFrankfurtRoasterName = "Cupmark Frankfurt Roastery"
     static let nearMePotsdamRoasterName = "Cupmark Potsdam Roastery"
     static let nearMeUnplacedRoasterName = "Cupmark Unplaced Roastery"
     static let nearMeCitylessRoasterName = "Cupmark Cityless Roastery"
 
     /// Germany's roasters for the near-me read, deliberately out of order: Potsdam (about 26 km from Berlin), Leipzig
     /// (about 150 km, outside), a town the table does not know, no town, and the pick roaster in Berlin.
-    static func nearMeRoasters(country: String?) -> API.RoasterPage {
+    static func nearMeRoasters(country: String?, many: Bool = false) -> API.RoasterPage {
         guard country == pickCountryID else {
             return API.RoasterPage(items: [])
         }
-        return API.RoasterPage(items: [
+        var extra: [API.RoasterSummary] = []
+        if many {
+            // Towns within 50 km of Berlin (Oranienburg, Eberswalde, Berlin, Potsdam), for a long list (M7-T105).
+            let towns = ["Oranienburg", "Eberswalde", "Berlin", "Potsdam"]
+            for index in 1..<20 {
+                extra.append(API.RoasterSummary(roasterId: manyID("N", index), name: "Cupmark Roastery \(index)", city: towns[index % towns.count], coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
+            }
+        }
+        return API.RoasterPage(items: extra + [
+            API.RoasterSummary(roasterId: nearMeFrankfurtRoasterID, name: nearMeFrankfurtRoasterName, city: "Frankfurt (Oder)", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-frankfurt-roastery"),
             API.RoasterSummary(roasterId: nearMePotsdamRoasterID, name: nearMePotsdamRoasterName, city: "Potsdam", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-potsdam-roastery"),
             API.RoasterSummary(roasterId: nearMeLeipzigRoasterID, name: "Cupmark Leipzig Roastery", city: "Leipzig", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-leipzig-roastery"),
             API.RoasterSummary(roasterId: nearMeUnplacedRoasterID, name: nearMeUnplacedRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-unplaced-roastery"),
@@ -490,8 +524,21 @@ enum UITestFixtures {
     }
 
     /// The offered coffees of the first roaster: since contract 0.24.0 a list holds offered coffees only.
-    static func pickCoffees() -> API.CatalogueCoffeePage {
-        API.CatalogueCoffeePage(items: [
+    static func pickCoffees(many: Bool = false) -> API.CatalogueCoffeePage {
+        var extra: [API.CatalogueCoffee] = []
+        if many {
+            for index in 1..<12 {
+                extra.append(API.CatalogueCoffee(
+                    catalogueCoffeeId: manyID("C", index),
+                    name: "Cupmark Lot \(index)",
+                    available: true,
+                    vocabularyVersion: Vocabulary.version,
+                    prefillAttributes: pickPrefill(),
+                    coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000001\(String(format: "%02d", index))"
+                ))
+            }
+        }
+        return API.CatalogueCoffeePage(items: [
             API.CatalogueCoffee(
                 catalogueCoffeeId: pickCoffeeID,
                 name: pickCoffeeName,
@@ -501,7 +548,7 @@ enum UITestFixtures {
                 imageId: pickPictureID,
                 coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a1"
             ),
-        ])
+        ] + extra)
     }
 
     /// The coffee the roaster no longer offers: not in any list, but its detail is still answered (`available: false`).
@@ -517,8 +564,8 @@ enum UITestFixtures {
     }
 
     /// The coffee's detail: no bean yet.
-    static func pickCoffeeDetail(_ coffeeID: String) -> API.CatalogueCoffeeDetail? {
-        guard let coffee = (pickCoffees().items + [pickOldCoffee()]).first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
+    static func pickCoffeeDetail(_ coffeeID: String, many: Bool = false) -> API.CatalogueCoffeeDetail? {
+        guard let coffee = (pickCoffees(many: many).items + [pickOldCoffee()]).first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
             return nil
         }
         return API.CatalogueCoffeeDetail(

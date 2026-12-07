@@ -25,12 +25,24 @@ enum CatalogueBrowse {
         parts.joined(separator: ", ")
     }
 
+    /// The small second line of a coffee row (M7-T105): the mapped labels (origin, process, roast level) on one line, nil
+    /// without any.
+    static func secondLine(_ labels: [String]) -> String? {
+        labels.isEmpty ? nil : line(labels)
+    }
+
     /// The roaster's place on one line ("Munich, Germany"); nil without both. The country is the system's name.
     static func place(city: String?, countryCode: String, locale: Locale) -> String? {
         let name = CatalogueRecord.countryName(code: countryCode, locale: locale)
         let parts = [city, name].compactMap { part in part }.filter { part in !part.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return parts.isEmpty ? nil : line(parts)
     }
+}
+
+/// Sizes of the coffee row on the roaster page.
+enum CatalogueBrowseMetrics {
+    /// The room kept at the end of the label line for the inline "Data by coffeeDB" (about 95 pt at the standard size).
+    static let inlineCreditWidth: CGFloat = 104
 }
 
 /// A roaster's page in "Browse roasters": its name, city and country, its credit, and its offered coffees, each with
@@ -44,6 +56,7 @@ struct CatalogueRoasterPageScreen: View {
     /// The pick flow's reads for "Add to shelf"; nil when the opener offers no way to save.
     @State private var choice: CatalogueCoffeeChoice?
     @State private var learning: API.CatalogueCoffee?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(context: CatalogueListContext, country: RoasterCountryRow, roaster: API.RoasterSummary) {
         self.context = context
@@ -78,6 +91,7 @@ struct CatalogueRoasterPageScreen: View {
             }
             coffees
         }
+        .denseList()
         .marbleScreen()
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -137,52 +151,76 @@ struct CatalogueRoasterPageScreen: View {
         }
     }
 
+    /// The name and the label line of a coffee row, one VoiceOver element. "Data by coffeeDB" stands at the trailing end of
+    /// the label line (a link of its own beside that element, not inside it); at accessibility text sizes it stands under
+    /// the buttons instead.
+    private func coffeeTexts(_ coffee: API.CatalogueCoffee, labels: [String], spoken: String, identifier: String, creditURL: URL?) -> some View {
+        let inlineCredit = creditURL != nil && !dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: coffee.name)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let line = CatalogueBrowse.secondLine(labels) {
+                Text(verbatim: line)
+                    .font(.footnote)
+                    .secondaryText()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, inlineCredit ? CatalogueBrowseMetrics.inlineCreditWidth : 0)
+            } else if inlineCredit {
+                // No labels: an empty footnote line keeps the room for the credit at the end of it.
+                Text(verbatim: coffee.name)
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+        .accessibilityIdentifier(identifier)
+        .overlay(alignment: .bottomTrailing) {
+            if let url = creditURL, inlineCredit {
+                CatalogueCompactCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit", isInline: true)
+            }
+        }
+    }
+
+    /// One compact row (M7-T105): a 40 pt picture, the name, one small line of labels, then the two small capsule buttons
+    /// under the text with "Data by coffeeDB" at the trailing end of the same line (under the buttons at accessibility text
+    /// sizes). No card box; the list's thin dividers separate the rows.
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
         let spoken = CatalogueBrowse.line([coffee.name] + labels)
         let identifier = "catalogue-browse-coffee-\(coffee.catalogueCoffeeId)"
         let isWorking = choice?.pending == coffee.catalogueCoffeeId
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
-                CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
-                VStack(alignment: .leading, spacing: 4) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: coffee.name)
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !labels.isEmpty {
-                            Text(verbatim: CatalogueBrowse.line(labels))
-                                .font(.footnote)
-                                .secondaryText()
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: spoken))
-                    .accessibilityIdentifier(identifier)
-                    CatalogueCoffeeRowButtons(
-                        coffeeName: coffee.name,
-                        identifier: identifier,
-                        canAdd: choice != nil,
-                        isWorking: isWorking,
-                        isBusy: choice?.pending != nil,
-                        onLearnMore: {
-                            learning = coffee
-                        },
-                        onAdd: {
-                            Task {
-                                await choice?.choose(coffee)
-                            }
-                        }
-                    )
+        let creditURL = CatalogueRecord.creditURL(coffee.coffeedbUrl)
+        let buttons = CatalogueCoffeeRowButtons(
+            coffeeName: coffee.name,
+            identifier: identifier,
+            canAdd: choice != nil,
+            isWorking: isWorking,
+            isBusy: choice?.pending != nil,
+            onLearnMore: {
+                learning = coffee
+            },
+            onAdd: {
+                Task {
+                    await choice?.choose(coffee)
                 }
             }
-            if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
-                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
+        )
+        return HStack(alignment: .top, spacing: 8) {
+            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
+            VStack(alignment: .leading, spacing: 0) {
+                coffeeTexts(coffee, labels: labels, spoken: spoken, identifier: identifier, creditURL: creditURL)
+                buttons
+                if let url = creditURL, dynamicTypeSize.isAccessibilitySize {
+                    CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
+                }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }
 
