@@ -43,6 +43,14 @@ export function coffeeDbSwitchParameter(stage: StageName): string {
 }
 
 /**
+ * The "New today" switch (ADR 0073, M7-T101): a standard parameter the lead sets by hand;
+ * the daily coffees are on only while it is exactly `on`. CDK never creates it.
+ */
+export function coffeeDbDailySwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/coffeedb-daily-enabled`;
+}
+
+/**
  * The pictures switch (ADR 0072 addendum): a standard parameter the owner or lead sets by
  * hand; pictures are on only while it is exactly `on`. CDK never creates it (M7-T104).
  */
@@ -194,6 +202,8 @@ export class CupmarkApi extends Construct {
         // ADR 0067: the names only; the owner sets both values by hand.
         COFFEEDB_SWITCH_PARAMETER: coffeeDbSwitchParameter(stage),
         COFFEEDB_KEY_PARAMETER: coffeeDbKeyParameter(stage),
+        // ADR 0073 (M7-T101): the name of the daily coffees switch; the lead sets the value.
+        COFFEEDB_DAILY_SWITCH_PARAMETER: coffeeDbDailySwitchParameter(stage),
         // ADR 0072 addendum (M7-T93, M7-T104): the picture copy bucket and its switch name.
         PICTURES_BUCKET: data.picturesBucket.bucketName,
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
@@ -236,6 +246,11 @@ export class CupmarkApi extends Construct {
           sid: 'CoffeeDbParameters',
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(coffeeDbSwitchParameter(stage)), parameterArn(coffeeDbKeyParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'CoffeeDbDailySwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(coffeeDbDailySwitchParameter(stage))],
         }),
         new iam.PolicyStatement({
           sid: 'PicturesSwitch',
