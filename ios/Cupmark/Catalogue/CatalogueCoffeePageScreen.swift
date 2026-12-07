@@ -1,0 +1,302 @@
+import SwiftUI
+
+/// What a coffee page needs to know about where it was opened from (M7-T95, ADR 0072 point 3).
+struct CatalogueCoffeePageContext {
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+    /// The roaster's country (ISO code) when the opener knows it; the place line shows the city alone without it.
+    let countryCode: String?
+    /// The pick flow's steps for "Add to shelf"; nil hides the button (nothing to save to).
+    let addToShelf: CataloguePickFlow?
+
+    var locale: Locale { BeanEntryScreen.locale(for: language) }
+}
+
+/// One read-only fact of a coffee: the attribute and its vocabulary label.
+struct CatalogueCoffeeFact: Equatable {
+    let field: BeanAttributeField
+    let value: String
+}
+
+extension CatalogueBrowse {
+    /// The facts of the page's "details" rows in the order Origin, Process, Roast level; an attribute the server could
+    /// not map has no row. Nothing else is invented (ADR 0072 point 3).
+    static func facts(_ attributes: API.BeanAttributes, vocabulary: VocabularyStore, language: VocabularyLanguage) -> [CatalogueCoffeeFact] {
+        var facts: [CatalogueCoffeeFact] = []
+        if let origin = attributes.origin {
+            facts.append(CatalogueCoffeeFact(field: .origin, value: VocabularyLabels.label(for: origin, in: vocabulary, language: language)))
+        }
+        if let process = attributes.process {
+            facts.append(CatalogueCoffeeFact(field: .process, value: VocabularyLabels.label(for: process, in: vocabulary, language: language)))
+        }
+        if let roastLevel = attributes.roastLevel {
+            facts.append(CatalogueCoffeeFact(field: .roastLevel, value: VocabularyLabels.label(for: roastLevel, in: vocabulary, language: language)))
+        }
+        return facts
+    }
+}
+
+/// Opens the pick flow's confirm screen for a coffee, pushed on the current stack (M7-T95, ADR 0072 point 4): the same
+/// `CatalogueCoffeeDestinationView` as the pick flow, so the save, the 409 and 404 handling and the closing are its.
+struct CatalogueAddToShelfDestination: ViewModifier {
+    @Bindable var choice: CatalogueCoffeeChoice
+    let flow: CataloguePickFlow?
+    let roaster: API.RoasterSummary?
+    let countryCode: String?
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(item: $choice.destination) { destination in
+            if let flow, let roaster {
+                CatalogueCoffeeDestinationView(flow: flow, destination: destination, roaster: roaster, countryCode: countryCode ?? "")
+            }
+        }
+    }
+}
+
+extension View {
+    func catalogueAddToShelfDestination(choice: CatalogueCoffeeChoice, flow: CataloguePickFlow?, roaster: API.RoasterSummary?, countryCode: String?) -> some View {
+        modifier(CatalogueAddToShelfDestination(choice: choice, flow: flow, roaster: roaster, countryCode: countryCode))
+    }
+}
+
+/// The two buttons of a coffee row on the roaster page: "Learn more" and "Add to shelf" side by side with equal widths,
+/// stacked ("Add to shelf" first) at accessibility text sizes. Each is at least 44 pt high; neither makes the row a button.
+struct CatalogueCoffeeRowButtons: View {
+    let coffeeName: String
+    let identifier: String
+    let canAdd: Bool
+    /// This coffee is being read (a progress indicator); `isBusy`: any coffee is, so a second tap would be ignored.
+    let isWorking: Bool
+    let isBusy: Bool
+    let onLearnMore: @MainActor () -> Void
+    let onAdd: @MainActor () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                addButton
+                learnButton
+            }
+        } else {
+            HStack(spacing: 8) {
+                learnButton
+                addButton
+            }
+        }
+    }
+
+    private var learnButton: some View {
+        Button {
+            onLearnMore()
+        } label: {
+            Text(L10n.catalogueCoffeeLearnMore)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .tint(Theme.accent)
+        .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeLearnMoreSpoken(coffeeName)))
+        .accessibilityIdentifier("\(identifier)-learn")
+    }
+
+    @ViewBuilder
+    private var addButton: some View {
+        if canAdd {
+            Button {
+                onAdd()
+            } label: {
+                CatalogueAddToShelfLabel(isWorking: isWorking)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.prominent)
+            .disabled(isBusy)
+            .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeAddToShelfSpoken(coffeeName)))
+            .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))
+            .accessibilityIdentifier("\(identifier)-add")
+        }
+    }
+}
+
+/// The text of an "Add to shelf" button, with a progress indicator while the coffee is being read.
+struct CatalogueAddToShelfLabel: View {
+    let isWorking: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if isWorking {
+                ProgressView()
+                    .accessibilityHidden(true)
+            }
+            Text(L10n.catalogueCoffeeAddToShelf)
+                .multilineTextAlignment(.center)
+        }
+    }
+}
+
+/// The coffee page (M7-T95, ADR 0072 point 3): one read-only screen for a coffee the list already read. It makes no
+/// request of its own; everything shown is in the values it is given. "Add to shelf" at the end starts the pick flow's
+/// steps (a request only after the tap). Reused by the roaster page and, later, by "New today" (M7-T98) and the
+/// community cards (M4-T45). Every CoffeeDB text is shown verbatim.
+struct CatalogueCoffeePageScreen: View {
+    let coffee: API.CatalogueCoffee
+    let roaster: API.RoasterSummary?
+    let context: CatalogueCoffeePageContext
+    @State private var choice: CatalogueCoffeeChoice?
+
+    init(coffee: API.CatalogueCoffee, roaster: API.RoasterSummary?, context: CatalogueCoffeePageContext) {
+        self.coffee = coffee
+        self.roaster = roaster
+        self.context = context
+        if let flow = context.addToShelf {
+            _choice = State(initialValue: CatalogueCoffeeChoice(store: flow.store, reads: CatalogueCoffeeReads(client: flow.client)))
+        } else {
+            _choice = State(initialValue: nil)
+        }
+    }
+
+    var body: some View {
+        List {
+            // The picture goes here (M7-T94, ADR 0072 point 2): at the top, full width, left out without an image.
+            picture
+            nameSection
+            factsSection
+            creditSection
+            addSection
+        }
+        .marbleScreen()
+        .navigationTitle(screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .modifier(PageDestination(choice: choice, flow: context.addToShelf, roaster: roaster, countryCode: context.countryCode))
+    }
+
+    /// The coffee's name, CoffeeDB text, verbatim.
+    private var screenTitle: Text {
+        Text(verbatim: coffee.name)
+    }
+
+    /// "Add to shelf, <coffee>" for VoiceOver.
+    private var spokenAdd: String {
+        L10n.catalogueCoffeeAddToShelfSpoken(coffee.name)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        EmptyView()
+    }
+
+    private var nameSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: coffee.name)
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("catalogue-coffee-page-name")
+                if let roaster {
+                    Text(verbatim: roaster.name)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let place = placeLine(roaster) {
+                        Text(verbatim: place)
+                            .font(.footnote)
+                            .secondaryText()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .combine)
+        }
+        .surfaceRow()
+    }
+
+    private func placeLine(_ roaster: API.RoasterSummary) -> String? {
+        if let code = context.countryCode {
+            return CatalogueBrowse.place(city: roaster.city, countryCode: code, locale: context.locale)
+        }
+        let city = roaster.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return city.isEmpty ? nil : city
+    }
+
+    @ViewBuilder
+    private var factsSection: some View {
+        let facts = CatalogueBrowse.facts(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
+        if !facts.isEmpty {
+            Section {
+                ForEach(facts, id: \.field) { fact in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fact.field.title)
+                            .font(.footnote)
+                            .secondaryText()
+                        Text(verbatim: fact.value)
+                            .foregroundStyle(Theme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))")
+                }
+            }
+            .surfaceRow()
+        }
+    }
+
+    @ViewBuilder
+    private var creditSection: some View {
+        if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
+            Section {
+                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-coffee-page-credit")
+            }
+            .surfaceRow()
+        }
+    }
+
+    @ViewBuilder
+    private var addSection: some View {
+        if let choice, context.addToShelf != nil, roaster != nil {
+            if let failure = choice.failure {
+                CataloguePickProblemSection(message: CataloguePickTexts.coffeeMessage(for: failure.problem)) {
+                    Task {
+                        await choice.choose(coffee)
+                    }
+                }
+            }
+            Section {
+                Button {
+                    Task {
+                        await choice.choose(coffee)
+                    }
+                } label: {
+                    CatalogueAddToShelfLabel(isWorking: choice.pending == coffee.catalogueCoffeeId)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.prominent)
+                .controlSize(.large)
+                .disabled(choice.pending != nil)
+                .accessibilityLabel(Text(verbatim: spokenAdd))
+                .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))
+                .accessibilityIdentifier("catalogue-coffee-page-add")
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+}
+
+/// `catalogueAddToShelfDestination` for a choice that exists only when the page can add.
+private struct PageDestination: ViewModifier {
+    let choice: CatalogueCoffeeChoice?
+    let flow: CataloguePickFlow?
+    let roaster: API.RoasterSummary?
+    let countryCode: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let choice {
+            content.catalogueAddToShelfDestination(choice: choice, flow: flow, roaster: roaster, countryCode: countryCode)
+        } else {
+            content
+        }
+    }
+}

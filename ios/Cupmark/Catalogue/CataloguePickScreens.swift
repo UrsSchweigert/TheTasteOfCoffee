@@ -33,13 +33,16 @@ struct CatalogueListContext {
     let language: VocabularyLanguage
     /// The pick flow; nil for "Browse roasters", which picks, saves, stores and queues nothing.
     let pick: CataloguePickFlow?
+    /// "Browse roasters" only: what "Add to shelf" on a coffee needs (M7-T95, ADR 0072 point 4). Browsing makes no
+    /// request for it; the tap starts the pick flow's own steps. Nil: the roaster page offers no "Add to shelf".
+    var addToShelf: CataloguePickFlow? = nil
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
     var isBrowsing: Bool { pick == nil }
 
     /// "Browse roasters": read-only lists on the account's session.
-    static func browsing(client: APIClient, store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage) -> CatalogueListContext {
-        CatalogueListContext(client: client, session: store.catalogueSession, vocabulary: vocabulary, language: language, pick: nil)
+    static func browsing(client: APIClient, store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, addToShelf: CataloguePickFlow? = nil) -> CatalogueListContext {
+        CatalogueListContext(client: client, session: store.catalogueSession, vocabulary: vocabulary, language: language, pick: nil, addToShelf: addToShelf)
     }
 }
 
@@ -224,7 +227,7 @@ struct RoasterListScreen: View {
 // MARK: - Coffees
 
 /// The coffees of one roaster (M7-T27), A to Z within each page as the server gives them, read page by page as the
-/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). No picture (ADR 0067, addendum of 2026-12-05). A tap leads to the one confirm screen.
+/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). No picture (ADR 0067, addendum of 2026-12-05; pictures come with M7-T94). A tap leads to the one confirm screen.
 struct CatalogueCoffeeListScreen: View {
     let flow: CataloguePickFlow
     let country: RoasterCountryRow
