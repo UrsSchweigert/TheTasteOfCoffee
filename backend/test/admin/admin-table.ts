@@ -36,6 +36,8 @@ function holds(condition: Conditional, existing: Item | undefined): boolean {
     const left = attribute(m[1]);
     const right = values[m[3]];
     if (m[2] === '=') return left === right;
+    // A comparison with an attribute that is not there is false, `<>` included.
+    if (left === undefined) return false;
     if (m[2] === '<>') return left !== right;
     return typeof left === 'number' && typeof right === 'number' && left > right;
   };
@@ -84,7 +86,14 @@ export class AdminTable {
   /** All or nothing: every condition is checked against the table as it was, then the writes are made. */
   #transact(entries: NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]['TransactItems']>): unknown {
     this.transactions += 1;
+    this.beforeTransaction?.();
     const at = (key: Item | undefined): string => `${text(key?.pk)}\u0000${text(key?.sk)}`;
+    // DynamoDB refuses a transaction that names one item twice.
+    const targets = entries.map((entry) => {
+      const op = entry.Put ?? entry.Delete ?? entry.ConditionCheck;
+      return at(entry.Put === undefined ? (op as { Key?: Item }).Key : entry.Put.Item);
+    });
+    if (new Set(targets).size !== targets.length) throw Object.assign(new Error('Transaction request cannot include multiple operations on one item'), { name: 'ValidationException' });
     const reasons = entries.map((entry) => {
       const op = entry.Put ?? entry.Delete ?? entry.ConditionCheck;
       const key = entry.Put === undefined ? (op as { Key?: Item }).Key : entry.Put.Item;
@@ -102,6 +111,9 @@ export class AdminTable {
     }
     return {};
   }
+
+  /** Runs at the start of each transaction, before its conditions are checked: a test's way of letting another writer in between a read and the write. */
+  public beforeTransaction: (() => void) | undefined;
 
   /** Transactions sent, cancelled ones included. */
   public transactions = 0;

@@ -43,7 +43,9 @@ describe('the admin write code', () => {
     const app = code(join(SRC, 'repository', 'repository.ts'));
     expect(app).not.toMatch(/Item:\s*\{[^}]*moderatedBeanKey/);
     expect(app.match(/moderatedBeanKey/g)?.length).toBe(2);
-    expect(app.match(/ConditionCheck: \{ TableName: this\.#table, Key: moderatedBeanKey/g)?.length).toBe(1);
+    // The one use is the ConditionCheck builder, which only the shelf create and replace put into their transactions.
+    expect(app).toMatch(/Key: moderatedBeanKey\(beanId\),\s*ConditionExpression: 'attribute_not_exists\(pk\) OR #state <> :blocked'/);
+    expect(app.match(/ConditionCheck: this\.#beanNotBlocked\(/g)?.length).toBe(2);
   });
 
   it('only the write entry builds the write repository, and the app\'s router and handler know nothing of the admin write', () => {

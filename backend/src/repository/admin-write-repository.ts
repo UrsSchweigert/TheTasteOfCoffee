@@ -136,6 +136,11 @@ function isKnownReason(reason: string): reason is AuditReason {
   return (AUDIT_REASONS as readonly string[]).includes(reason);
 }
 
+/** A confirmed `suggest_hide` never lowers a blocked bean to hidden: the bean keeps its state and the proposal is only closed. */
+function effectiveTarget(from: BeanState, target: BeanState): BeanState {
+  return from === 'blocked' && target === 'hidden' ? 'blocked' : target;
+}
+
 function decisionFor(from: BeanState, to: BeanState): AuditDecision {
   if (to === 'blocked') return 'block';
   if (to === 'hidden') return 'hide';
@@ -477,11 +482,14 @@ export class AdminWriteRepository implements AdminWriteStore {
     // Nothing to decide on a proposal that is closed.
     if (plan.kind === 'closed') return { kind: 'invalid' };
     if (plan.kind !== 'ok') return plan;
+    // No confirmation for a record the write could not describe (a subject id that does not fit its kind).
+    if (this.#audit(operator, { decision: plan.target === undefined ? 'reject_proposal' : 'confirm_proposal', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: decision.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
     if (plan.target === undefined) return this.#issue(operator, binding, {}, { items_affected: 1 });
     if (!(await this.#beanExists(plan.record.subject_id))) return { kind: 'not_found' };
     const from = await this.#moderation(plan.record.subject_id);
-    // The proposal itself is closed; the bean changes only if it is not already in the proposed state.
-    return this.#issue(operator, binding, { from }, { items_affected: from === plan.target ? 1 : 2, from_state: from, to_state: plan.target });
+    const to = effectiveTarget(from, plan.target);
+    // The proposal itself is closed; the bean changes only if it is not already in the (effective) state.
+    return this.#issue(operator, binding, { from }, { items_affected: from === to ? 1 : 2, from_state: from, to_state: to });
   }
 
   public async applyProposal(operator: string, decision: ProposalDecisionBody, confirmationId: string, binding: Binding): Promise<ApplyResult> {
@@ -496,7 +504,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const confirmed = plan.target !== undefined;
     const written = this.#audit(operator, {
       decision: confirmed ? 'confirm_proposal' : 'reject_proposal',
-      subject: { kind: record.subject_kind as NewAuditRecord['subject_kind'], id: record.subject_id },
+      subject: { kind: record.subject_kind, id: record.subject_id },
       reason: decision.reason_id,
       overrides: record.audit_id,
     });
@@ -505,13 +513,14 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (plan.target !== undefined) {
       const from = guard.data.from;
       if (from === undefined) return { kind: 'refused' };
-      if (from === plan.target) {
+      const to = effectiveTarget(from, plan.target);
+      if (from === to) {
         // No change of state: only hold the guard so the dry run's picture is still true.
         const same = this.#moderationIs(from);
         items.push({ ConditionCheck: { TableName: this.#table, Key: moderatedBeanKey(record.subject_id), ConditionExpression: same.expression, ExpressionAttributeNames: same.names, ExpressionAttributeValues: same.values } });
       } else {
         // The state record names the audit record of this decision.
-        items.push(...this.#moderate(record.subject_id, from, plan.target, written.audit_id, written.at));
+        items.push(...this.#moderate(record.subject_id, from, to, written.audit_id, written.at));
       }
     }
     items.push(...this.#auditPuts(written));
@@ -533,6 +542,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const plan = await this.#overridable(override);
     if (plan.kind === 'closed') return { kind: 'invalid' };
     if (plan.kind !== 'ok') return plan;
+    if (this.#audit(operator, { decision: 'override', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: override.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
     return this.#issue(operator, binding, {}, { items_affected: 1 });
   }
 
@@ -544,7 +554,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const { record } = plan;
     const written = this.#audit(operator, {
       decision: 'override',
-      subject: { kind: record.subject_kind as NewAuditRecord['subject_kind'], id: record.subject_id },
+      subject: { kind: record.subject_kind, id: record.subject_id },
       reason: override.reason_id,
       overrides: record.audit_id,
     });

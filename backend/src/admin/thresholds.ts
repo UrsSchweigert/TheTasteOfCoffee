@@ -1,7 +1,9 @@
 // The plausibility thresholds the operator can see (ADR 0051, "Thresholds"): the
 // current values are the constants of src/aggregation/config.ts; the bounds are
 // contracts/audit/ `settings`. M4-T37 adds stored changes; until then the
-// current value is the code's.
+// current value is the code's. A stored change is shown here but is NOT yet in
+// force: the nightly rebuild still reads the constants (see BACKLOG, the task that
+// wires CONFIG#THRESHOLDS into it).
 import {
   BAG_DOSE_MARGIN_PERCENT,
   BURST_COUNT,

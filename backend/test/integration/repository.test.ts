@@ -214,6 +214,9 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       await moderated('blocked');
       await expect(repo.createShelfEntry(user, shelfInput({ bean_id: bean }))).rejects.toThrow(BeanNotFoundError);
       await expect(repo.replaceShelfEntry(user, kept.shelf_entry_id, shelfInput({ bean_id: bean, price_band: 'from_80' }))).resolves.toBeDefined();
+      // Moving another entry onto the blocked bean is refused too.
+      const other = await repo.createShelfEntry(user, shelfInput());
+      await expect(repo.replaceShelfEntry(user, other.shelf_entry_id, shelfInput({ bean_id: bean }))).rejects.toThrow(BeanNotFoundError);
     });
 
     it('keeps two purchases of the same bean on the same day apart (ADR 0010)', async () => {

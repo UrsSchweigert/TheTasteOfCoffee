@@ -39,6 +39,11 @@ const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>>
   run: (value) => ULID.test(value),
   placement: (value) => PLACEMENT_ID.test(value),
   setting: (value) => (AUDIT_SETTINGS as readonly string[]).includes(value),
+  // Server-generated ids (ADR 0053, ADR 0069).
+  brand: (value) => ULID.test(value),
+  roaster: (value) => ULID.test(value),
+  curated_maker: (value) => ULID.test(value),
+  contribution: (value) => ULID.test(value),
 };
 
 const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<

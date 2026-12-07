@@ -3534,7 +3534,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): decide BEFORE the first deploy (T31) whether each feedback item gets a `gsi1` key (existing index, no new resource; projection ALL copies the message into the index and it is removed with the base item), so the newest-first list needs no backfill.
 
 ### M4-T37 Backend: admin write routes with confirmation and audit
-- status: done (2026-12-07: ten POST routes (five actions, each with `/dry_run`) in `backend/src/admin/write-api.ts`, own entry `handlers/admin-write.ts`, writes in `repository/admin-write-repository.ts`; single-use 10-minute confirmation bound to operator, action and body hash, spent in the same transaction as the change and its audit record; stale guard; hidden beans leave `readAggregate`, top recipes and rankings, blocked beans take no new shelf entry. Not deployed: needs infra follow-up M4-T38b, a function and role for `dist/admin-write` with `GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`, see backend README. Not in this task: the nightly rebuild still reads the constants of `config.ts`, not the stored thresholds; `suggest_verify` is not confirmed here)
+- status: done (2026-12-07: ten POST routes (five actions, each with `/dry_run`) in `backend/src/admin/write-api.ts`, own entry `handlers/admin-write.ts`, writes in `repository/admin-write-repository.ts`; single-use 10-minute confirmation bound to operator, action and body hash, spent in the same transaction as the change and its audit record; stale guard; hidden beans leave `readAggregate`, top recipes and rankings, blocked beans take no new shelf entry. Not deployed: needs infra follow-up M4-T50, a function and role for `dist/admin-write` with `GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`, see backend README. Not in this task: the nightly rebuild still reads the constants of `config.ts`, not the stored thresholds; `suggest_verify` is not confirmed here)
 - owner: backend-engineer
 - depends: M4-T36
 - implements: ADR 0048
@@ -3581,6 +3581,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T35, M4-T37
 - implements: owner request of 2026-11-30 (validation by a small model started on demand); ADR 0048
 - acceptance:
+  - Adds the confirmation of a `suggest_verify` proposal to `POST /admin/proposal_decisions` (M4-T37 answers 400 for it, because verifying a bean is a catalogue write): the verify, the closing marker and the audit record in one transaction, tests for dry run, stale and replay.
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
 
@@ -3600,6 +3601,35 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - implements: ADR 0043; M4-T14 review
 - acceptance:
   - `contracts/openapi.yaml` declares an optional `Retry-After` header (integer, seconds) on the `/feedback` 429 response only (additive); must land before the iOS feedback screen (M4-T27) reads it.
+
+### M4-T50 Infra: the admin write Lambda and its ten POST routes
+- status: todo
+- owner: infra-engineer
+- needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval.
+- depends: M4-T37, M4-T38
+- implements: ADR 0048; M4-T37 notes
+- acceptance:
+  - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
+  - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`.
+  - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
+
+### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
+- status: todo
+- owner: backend-engineer (with infra-engineer for the role)
+- depends: M4-T37
+- implements: ADR 0048 point 6 (a threshold change must take effect); M4-T37 notes
+- acceptance:
+  - The nightly job reads `CONFIG#THRESHOLDS` (one `Query` of that partition) at the start of the run and passes the values to the plausibility rules and the arithmetic instead of the constants of `aggregation/config.ts`; absent items mean the constant; a value outside its bounds or a failed read fails the run closed (nothing written). A run on the same day with the same input stays idempotent.
+  - The nightly role gets a key-limited read (`dynamodb:Query` with `dynamodb:LeadingKeys` `CONFIG#THRESHOLDS`) and nothing else new; template test.
+  - ADR 0048 (the line "Reversible by the next run and by changing a threshold") and docs/05 say the change is in force from the next run; the "not yet in force" notes of M4-T37 are removed. Tests: a stored value changes a rule's outcome; absent value equals today's result (differential against the constants).
+
+### M4-T52 Contract: the admin write answers 409 and 400 in full
+- status: todo
+- owner: contract-keeper
+- depends: M4-T37
+- implements: M4-T37 review
+- acceptance:
+  - `ConfirmationRefused` (409) of `contracts/admin.openapi.yaml` also says "the state moved since the dry run" (a stale confirmation), and the write routes document that a write that changes nothing (the same bean state, threshold value or placement) is 400. Description only, no schema change; admin API version bumped as `contracts/README.md` asks.
 
 ### M4 Proposed additions (not in the queue; the owner or lead decides)
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.

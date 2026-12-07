@@ -265,7 +265,7 @@ describe('references under a race (ADR 0012)', () => {
     const values = { ...shelfValues, bean_id: ID };
     await expect(racing([], cancelled(0, 2)).repo.createShelfEntry(ALICE, values)).rejects.toThrow(BeanNotFoundError);
     await expect(racing([], cancelled(0, 2)).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(BeanNotFoundError);
-    await expect(racing([], cancelled(1, 2)).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
+    await expect(racing([], cancelled(2, 3)).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
   });
 
   it('a new shelf entry for a bean the operator blocked is BeanNotFoundError (M4-T37): the second check of the transaction', async () => {
@@ -288,25 +288,26 @@ describe('references under a race (ADR 0012)', () => {
     expect(sent).toHaveLength(1);
     const items = (sent[0]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
     // The bean check, the entry, and the account tombstone: no brew item.
-    expect(items).toHaveLength(3);
-    expect(items[1]?.Update).toMatchObject({
+    expect(items).toHaveLength(4);
+    expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: other } });
+    expect(items[2]?.Update).toMatchObject({
       Key: { pk: userPk(ALICE), sk: `SHELF#${ID}` },
       ConditionExpression: 'attribute_exists(pk)',
       ExpressionAttributeValues: { ':bean': other },
     });
-    expect(items[1]?.Update?.UpdateExpression).not.toContain('brewCount');
-    expect(Object.keys(items[1]?.Update?.ExpressionAttributeValues as object).sort()).toEqual([':bean', ':date', ':now', ':values']);
+    expect(items[2]?.Update?.UpdateExpression).not.toContain('brewCount');
+    expect(Object.keys(items[2]?.Update?.ExpressionAttributeValues as object).sort()).toEqual([':bean', ':date', ':now', ':values']);
   });
 
   it('a failed shelf replace condition: gone is 404, also with an unknown bean; no read and no second write', async () => {
     const values = { ...shelfValues, bean_id: ID };
-    const gone = racing([], cancelled(1, 2));
+    const gone = racing([], cancelled(2, 3));
     await expect(gone.repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
     expect(gone.sent).toHaveLength(1);
     const both = new TransactionCanceledException({
       message: 'cancelled',
       $metadata: {},
-      CancellationReasons: [{ Code: 'ConditionalCheckFailed' }, { Code: 'ConditionalCheckFailed' }],
+      CancellationReasons: [{ Code: 'ConditionalCheckFailed' }, { Code: 'None' }, { Code: 'ConditionalCheckFailed' }],
     });
     await expect(racing([], both).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
   });
@@ -325,12 +326,11 @@ describe('references under a race (ADR 0012)', () => {
     expect(sent).toHaveLength(2);
     for (const input of sent) {
       const items = (input.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
-      // A new entry also checks the bean is not blocked (M4-T37), after the bean check.
-      const creates = items.length === 4;
-      // The bean check, (the blocked check,) the write, then the caller's tombstone check (ADR 0017, Addendum).
-      expect(items).toHaveLength(creates ? 4 : 3);
+      // A new entry and a replace also check the bean is not blocked (M4-T37), after the bean check.
+      // The bean check, the blocked check, the write, then the caller's tombstone check (ADR 0017, Addendum).
+      expect(items).toHaveLength(4);
       expect(items[0]?.ConditionCheck).toMatchObject(usable);
-      if (creates) expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: ID } });
+      expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: ID } });
       expect(items.at(-1)?.ConditionCheck).toMatchObject({ Key: { pk: `DELETED#${ALICE.value}`, sk: 'META' } });
     }
   });
@@ -376,13 +376,13 @@ describe('references under a race (ADR 0012)', () => {
 
   it('the second write of a same-bean replace: gone is 404, a bean changed meanwhile is a conflict, a missing bean is 404', async () => {
     const values = { ...shelfValues, bean_id: ID };
-    await expect(scripted([cancelled(0, 2), cancelled(1, 2)], [shelfItem, {}]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
+    await expect(scripted([cancelled(0, 3), cancelled(1, 2)], [shelfItem, {}]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
       ItemNotFoundError,
     );
     await expect(
-      scripted([cancelled(0, 2), cancelled(1, 2)], [shelfItem, shelfItem]).repo.replaceShelfEntry(ALICE, ID, values),
+      scripted([cancelled(0, 3), cancelled(1, 2)], [shelfItem, shelfItem]).repo.replaceShelfEntry(ALICE, ID, values),
     ).rejects.toThrow(WriteConflictError);
-    await expect(scripted([cancelled(0, 2), cancelled(0, 2)], [shelfItem]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
+    await expect(scripted([cancelled(0, 3), cancelled(0, 2)], [shelfItem]).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(
       BeanNotFoundError,
     );
   });

@@ -4,12 +4,14 @@
 // expiring confirmation, a stale confirmation, the audit record written in the
 // same transaction, and who may call.
 import { createHash } from 'node:crypto';
+import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { describe, expect, it } from 'vitest';
 import { bodyHash, createAdminWriteApi } from '../../src/admin/write-api.ts';
 import { createAdminReadApi } from '../../src/admin/read-api.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import type { LogEntry } from '../../src/api/router.ts';
+import { AUDIT_REASONS } from '../../src/generated/audit.ts';
 import { newUlid } from '../../src/ids/ulid.ts';
 import { AdminRepository, AdminWriteRepository, AggregateRepository, CONFIRMATION_TTL_MS } from '../../src/repository/index.ts';
 import { BEAN, OTHER_BEAN, RUN_DAY, aggItem, beanItem, storedAggregate, storedRanking, storedTop } from '../repository/aggregate-fixtures.ts';
@@ -657,5 +659,145 @@ describe('who may call, and what a request may carry', () => {
     expect(bodyHash({ b: 1, a: { d: 1, c: 2 } })).toBe(bodyHash({ a: { c: 2, d: 1 }, b: 1, confirmation_id: 'x' }));
     expect(bodyHash({ a: 1 })).not.toBe(bodyHash({ a: 2 }));
     expect(bodyHash({ a: 1 })).toBe(createHash('sha256').update('{"a":1}').digest('hex'));
+  });
+});
+
+describe('every reason of the audit vocabulary the admin contract binds is writable', () => {
+  it('the vocabulary is v3: its four newest reasons are in the list', () => {
+    expect(AUDIT_REASONS).toEqual(expect.arrayContaining(['exact_name_match', 'suffix_name_match', 'copied_text', 'not_coffee']));
+  });
+
+  it.each(AUDIT_REASONS)('%s: bean state, threshold, proposal decision and override each dry run, write and record it', async (reason) => {
+    const w = world();
+    const state = { bean_id: BEAN, state: 'hidden', reason_id: reason };
+    expect((await w.post('/admin/bean_states', { ...state, confirmation_id: await w.dry('/admin/bean_states', state) })).statusCode).toBe(200);
+    const threshold = { setting_id: 'daily_cap', value: 4, reason_id: reason };
+    expect((await w.post('/admin/thresholds', { ...threshold, confirmation_id: await w.dry('/admin/thresholds', threshold) })).statusCode).toBe(200);
+    const proposalId = newUlid(PROPOSAL_TIME);
+    w.table.put(proposal(proposalId, 'suggest_hide', 'bean', OTHER_BEAN));
+    const decision = { proposal_id: proposalId, confirm: false, reason_id: reason };
+    expect((await w.post('/admin/proposal_decisions', { ...decision, confirmation_id: await w.dry('/admin/proposal_decisions', decision) })).statusCode).toBe(200);
+    const decidedId = newUlid(PROPOSAL_TIME + 1);
+    w.table.put({ ...proposal(decidedId, 'flag_unverified', 'bean', OTHER_BEAN), mode: 'decided' });
+    const override = { overrides: decidedId, reason_id: reason };
+    expect((await w.post('/admin/overrides', { ...override, confirmation_id: await w.dry('/admin/overrides', override) })).statusCode).toBe(200);
+    expect(w.auditItems().filter((item) => item.actor === 'operator').map((item) => item.reason_id)).toEqual([reason, reason, reason, reason]);
+  });
+
+  it.each([
+    ['user', ALICE],
+    ['bean', BEAN],
+    ['run', newUlid(PROPOSAL_TIME)],
+    ['brand', newUlid(PROPOSAL_TIME)],
+    ['roaster', newUlid(PROPOSAL_TIME)],
+    ['curated_maker', newUlid(PROPOSAL_TIME)],
+    ['contribution', newUlid(PROPOSAL_TIME)],
+  ])('an override of a record about a %s is written with that subject', async (kind, subject) => {
+    const w = world();
+    const id = newUlid(PROPOSAL_TIME + 5);
+    w.table.put({ ...proposal(id, 'flag_unverified', kind, subject), mode: 'decided' });
+    const body = { overrides: id, reason_id: 'false_positive' };
+    expect((await w.post('/admin/overrides', { ...body, confirmation_id: await w.dry('/admin/overrides', body) })).statusCode).toBe(200);
+    expect(w.auditItems().find((item) => item.decision_id === 'override')).toMatchObject({ subject_kind: kind, subject_id: subject });
+  });
+
+  it('a record whose subject id does not fit its kind gets no confirmation: the dry run is 400, as the write would be', async () => {
+    const w = world();
+    const id = newUlid(PROPOSAL_TIME + 6);
+    // A word id passes the contract's subject pattern, but a roaster's id is a server id.
+    w.table.put({ ...proposal(id, 'flag_unverified', 'roaster', 'some_word_id'), mode: 'decided' });
+    expect((await w.post('/admin/overrides/dry_run', { overrides: id, reason_id: 'false_positive' })).statusCode).toBe(400);
+    const open = newUlid(PROPOSAL_TIME + 7);
+    w.table.put(proposal(open, 'suggest_roaster_link', 'brand', 'some_word_id'));
+    expect((await w.post('/admin/proposal_decisions/dry_run', { proposal_id: open, confirm: false, reason_id: 'owner_decision' })).statusCode).toBe(400);
+    expect(w.pending()).toEqual([]);
+  });
+});
+
+describe('a suggest_hide on a bean that is already blocked', () => {
+  it('closes the proposal and keeps the bean blocked, and the dry run says so', async () => {
+    const w = world();
+    const block = { bean_id: BEAN, state: 'blocked', reason_id: 'owner_decision' };
+    await w.post('/admin/bean_states', { ...block, confirmation_id: await w.dry('/admin/bean_states', block) });
+    const id = newUlid(PROPOSAL_TIME);
+    w.table.put(proposal(id, 'suggest_hide'));
+    const body = { proposal_id: id, confirm: true, reason_id: 'confirmed_abuse' };
+    const dry = w.json(await w.post('/admin/proposal_decisions/dry_run', body));
+    expect(dry.effect).toEqual({ items_affected: 1, from_state: 'blocked', to_state: 'blocked' });
+    w.now = new Date(NOW.getTime() + 1000);
+    expect((await w.post('/admin/proposal_decisions', { ...body, confirmation_id: dry.confirmation_id })).statusCode).toBe(200);
+    expect(w.moderated()).toMatchObject([{ state: 'blocked' }]);
+    expect((await w.get('/admin/proposals')).items).toEqual([]);
+  });
+});
+
+describe('races inside the transaction', () => {
+  it('two applies of one confirmation at once: one wins, the other is 409, one audit record', async () => {
+    const w = world();
+    const id = await w.dry('/admin/bean_states', hide);
+    const body = { ...hide, confirmation_id: id };
+    const codes = (await Promise.all([w.post('/admin/bean_states', body), w.post('/admin/bean_states', body)])).map((result) => result.statusCode).sort();
+    expect(codes).toEqual([200, 409]);
+    expect(w.auditItems()).toHaveLength(1);
+    expect(w.moderated()).toHaveLength(1);
+  });
+
+  it('the confirmation is taken away between the check and the transaction: 409 and nothing written', async () => {
+    const w = world();
+    const id = await w.dry('/admin/bean_states', hide);
+    w.table.beforeTransaction = () => {
+      for (const key of [...w.table.items.keys()]) if (key.startsWith('ADMIN_CONFIRM#')) w.table.items.delete(key);
+      w.table.beforeTransaction = undefined;
+    };
+    expect((await w.post('/admin/bean_states', { ...hide, confirmation_id: id })).statusCode).toBe(409);
+    expect(w.auditItems()).toEqual([]);
+    expect(w.moderated()).toEqual([]);
+  });
+
+  it('another decision closes the record inside the window: the ADMIN_CLOSED condition fails, 409, and nothing is written', async () => {
+    const w = world();
+    const id = newUlid(PROPOSAL_TIME);
+    w.table.put({ ...proposal(id, 'flag_unverified'), mode: 'decided' });
+    const body = { overrides: id, reason_id: 'false_positive' };
+    const confirmation = await w.dry('/admin/overrides', body);
+    w.table.beforeTransaction = () => {
+      w.table.put({ pk: `ADMIN_CLOSED#${id}`, sk: 'META', type: 'ADMIN_CLOSED' });
+      w.table.beforeTransaction = undefined;
+    };
+    expect((await w.post('/admin/overrides', { ...body, confirmation_id: confirmation })).statusCode).toBe(409);
+    expect(w.auditItems().filter((item) => item.actor === 'operator')).toEqual([]);
+    expect(w.pending()).toHaveLength(1);
+  });
+
+  it('the bean is moderated by another write inside the window: the guard fails, 409, nothing written', async () => {
+    const w = world();
+    const id = await w.dry('/admin/bean_states', hide);
+    w.table.beforeTransaction = () => {
+      w.table.put({ pk: 'MODERATED_BEANS', sk: BEAN, state: 'blocked', auditId: newUlid(NOW.getTime()), since: NOW.toISOString() });
+      w.table.beforeTransaction = undefined;
+    };
+    expect((await w.post('/admin/bean_states', { ...hide, confirmation_id: id })).statusCode).toBe(409);
+    expect(w.auditItems()).toEqual([]);
+    expect(w.moderated()).toMatchObject([{ state: 'blocked' }]);
+  });
+});
+
+describe('the in-memory table behaves as DynamoDB does where these tests rely on it', () => {
+  it('refuses a transaction with two operations on one item', async () => {
+    const table = new AdminTable();
+    const put = { Put: { TableName: TABLE, Item: { pk: 'A', sk: 'B' } } };
+    await expect(table.client.send(new TransactWriteCommand({ TransactItems: [put, { ConditionCheck: { TableName: TABLE, Key: { pk: 'A', sk: 'B' }, ConditionExpression: 'attribute_exists(pk)' } }] }))).rejects.toThrow(/multiple operations/);
+  });
+
+  it('a `<>` on an attribute that is not there is false', async () => {
+    const table = new AdminTable();
+    const check = (key: string): Promise<unknown> =>
+      table.client.send(
+        new TransactWriteCommand({ TransactItems: [{ ConditionCheck: { TableName: TABLE, Key: { pk: key, sk: 'B' }, ConditionExpression: '#a <> :v', ExpressionAttributeNames: { '#a': 'a' }, ExpressionAttributeValues: { ':v': 'x' } } }] }),
+      );
+    table.put({ pk: 'has', sk: 'B', a: 'y' });
+    table.put({ pk: 'none', sk: 'B' });
+    await expect(check('has')).resolves.toBeDefined();
+    await expect(check('none')).rejects.toThrow(/cancelled/);
   });
 });
