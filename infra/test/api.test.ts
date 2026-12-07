@@ -51,6 +51,8 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // Contract 0.27.0 (M7-T99, ADR 0073): the daily coffees wait for M7-T100 and M7-T101.
+  'GET /catalogue_daily',
 ];
 
 function contractOperations(): ContractOperation[] {

@@ -497,3 +497,8 @@ Routes, read first: placements, placement counters per day, feedback, subscripti
 - `CatalogueCoffee` and `CatalogueCoffeeDetail` carry the optional, response-only `image_id` (an `Id`, 26-character ULID pattern): the server's own id of a small copy of the coffee's picture. It is never CoffeeDB's address; no address, no roaster logo and no request field is added. Left out when the coffee has no picture or pictures are off.
 - New `GET /catalogue_pictures/{image_id}` (`getCataloguePicture`, token required, no body): 200 `image/jpeg` or `image/webp` (about 30 KB, metadata stripped), 400, 401, 404 (copy expired or never existed), 429 (per-caller cap, like the pick flow), 503 (the copy cannot be made now). It is contract-only until M7-T93 (backend) and M7-T104 (infra); the app does not call it before M7-T94.
 - Additive and not breaking: an old client ignores the field. No vocabulary change.
+
+### The coffees of the day (API 0.27.0, M7-T99, ADR 0073)
+
+- New `GET /catalogue_daily` (`getCatalogueDaily`, token required, no query parameter, no body): 200 `CatalogueDaily` with `date` (`CalendarDate`, the UTC day), `next_change_at` (`date-time`) and `coffees` (at most 3 `CatalogueDailyItem`, each `{ coffee: CatalogueCoffee, roaster: RoasterSummary }`, so `image_id` comes with the coffee). 400, 401, 429 (`CatalogueTooManyRequests`, no `Retry-After`), 503 (`CoffeeDbUnavailable`: also when the daily switch is off or the lookup is paused). The strings are the CoffeeDB text `CatalogueCoffee` and `RoasterSummary` already carry; no new free text, no request field.
+- Contract-only until M7-T100 (backend) and M7-T101 (infra); the app uses it from M7-T102. Additive and not breaking. No vocabulary change.

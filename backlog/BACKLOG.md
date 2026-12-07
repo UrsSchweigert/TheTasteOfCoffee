@@ -5017,7 +5017,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - It says what "random" means for fairness to roasters (at most one per roaster; a coffee shown today is not shown again within 14 days, which needs a small stored list of ids for 14 days, or is left out if it costs a table: ADR decides), and the default taken for each open point.
 
 ### M7-T99 Contract: the daily coffees
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M7-T98, M7-T92
