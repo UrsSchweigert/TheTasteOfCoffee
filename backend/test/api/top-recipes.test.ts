@@ -382,3 +382,89 @@ describe('one read path (ADR 0035 point 10)', () => {
     expect(code).toMatch(/TopRecipesSchema\.safeParse/);
   });
 });
+
+describe('the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () => {
+  const machine = (method: 'pod_machine' | 'fully_automatic', raters: number, parts: { strength?: number; amount?: number; temp?: number }): TopItem => ({
+    bean_id: BEAN,
+    method,
+    run_day: RUN_DAY,
+    weight_denominator: L,
+    raters,
+    histograms: {
+      machine_strength: counts({ machine_strength_mild: 2, machine_strength_strong: 2, machine_strength_extra_strong: 1 }),
+      machine_amount: counts({ machine_amount_ristretto: 1, machine_amount_long: 4 }),
+      ...(parts.temp === undefined ? {} : { water_temp_c: counts({ water_temp_c_hot_from_92: 8, water_temp_c_hot_from_94: 12 }) }),
+    },
+    raters_by_part: {
+      histograms: {
+        ...(parts.strength === undefined ? {} : { machine_strength: parts.strength }),
+        ...(parts.amount === undefined ? {} : { machine_amount: parts.amount }),
+        ...(parts.temp === undefined ? {} : { water_temp_c: parts.temp }),
+      },
+    },
+    cut_overall: 18,
+  });
+
+  it('serves the step ids and nothing else; a tie goes to the smaller order', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(machine('pod_machine', 12, { strength: 12, amount: 12 }));
+    const response = await w.get({}, `${PATH}?method=pod_machine`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ok', machine_strength: 'mild', machine_amount: 'long' });
+    expect(recipes(response).machine_strength).toBe('mild');
+    expect(response.result.body).not.toMatch(FORBIDDEN);
+  });
+
+  it('a wheel is served at exactly 5 raters of its own and withheld at 4; the other stays', async () => {
+    for (const [strength, expected] of [
+      [4, undefined],
+      [5, 'mild'],
+    ] as const) {
+      const w = world();
+      w.entitle('trial');
+      w.put(machine('pod_machine', 40, { strength, amount: 40 }));
+      const body = (await w.get({}, `${PATH}?method=pod_machine`)).body as TopRecipes;
+      expect(body.machine_strength, `strength at ${String(strength)}`).toBe(expected);
+      expect(body.machine_amount).toBe('long');
+    }
+  });
+
+  it('4 raters of the group, or no item, or both wheels below 5, give not_enough_ratings with no field', async () => {
+    for (const item of [machine('pod_machine', 4, { strength: 40, amount: 40 }), machine('pod_machine', 40, { strength: 4, amount: 4 })]) {
+      const w = world();
+      w.entitle('trial');
+      w.put(item);
+      expect((await w.get({}, `${PATH}?method=pod_machine`)).result.body).toBe('{"status":"not_enough_ratings"}');
+    }
+    const empty = world();
+    empty.entitle('trial');
+    expect((await empty.get({}, `${PATH}?method=pod_machine`)).result.body).toBe('{"status":"not_enough_ratings"}');
+  });
+
+  it('a fully_automatic bean with old gram cups answers its gram part next to the step', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(machine('fully_automatic', 30, { strength: 30, temp: 30 }));
+    expect((await w.get({}, `${PATH}?method=fully_automatic`)).body).toEqual({ status: 'ok', water_temp_c: { low: 92, high: 96 }, machine_strength: 'mild' });
+  });
+
+  it('a method that is not a machine method never carries a step: a v60 request answers only its own parts', async () => {
+    const w = world();
+    w.entitle('trial');
+    w.put(top(30, { ratio: 12, temp: 12 }));
+    w.put(machine('pod_machine', 30, { strength: 30, amount: 30 }));
+    const body = (await w.get()).body as TopRecipes;
+    expect(body.machine_strength).toBeUndefined();
+    expect(body.machine_amount).toBeUndefined();
+  });
+
+  it('is still paid: a free user gets 403 and no body', async () => {
+    const w = world();
+    w.entitle('free');
+    w.put(machine('pod_machine', 30, { strength: 30, amount: 30 }));
+    const response = await w.get({}, `${PATH}?method=pod_machine`);
+    expect(response.status).toBe(403);
+    expect(response.result.body).toBeUndefined();
+  });
+});

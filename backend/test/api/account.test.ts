@@ -435,6 +435,21 @@ describe('DELETE /account', () => {
     expect((await w.call('GET', '/recipes', { sub: BOB_SUB })).body).toMatchObject({ items: [{}] });
   });
 
+  it('removes brews and recipes that carry machine settings (M9-T3), and leaves Bob\u2019s alone', async () => {
+    const w = world();
+    const shelf = ShelfEntrySchema.parse((await w.call('POST', '/shelf', { json: shelfBody() })).body);
+    const machine = { vocabulary_version: 7, shelf_entry_id: shelf.shelf_entry_id, brewed_at: '2026-11-25T07:30:00Z', parameters: { method: 'pod_machine', machine_strength: 'strong', machine_amount: 'long' } };
+    const brewId = BrewSchema.parse((await w.call('POST', '/brews', { json: machine })).body).brew_id;
+    expect((await w.call('POST', '/recipes', { json: { vocabulary_version: 7, parameters: machine.parameters } })).status).toBe(201);
+    const bobShelf = ShelfEntrySchema.parse((await w.call('POST', '/shelf', { sub: BOB_SUB, json: shelfBody() })).body);
+    const bobBrew = BrewSchema.parse((await w.call('POST', '/brews', { sub: BOB_SUB, json: { ...machine, shelf_entry_id: bobShelf.shelf_entry_id } })).body).brew_id;
+    expect(await w.del()).toBe(204);
+    expect(w.store.partitionIsEmpty(ALICE)).toBe(true);
+    expect(JSON.stringify(w.store.snapshot(ALICE))).not.toContain('machine_strength');
+    expect((await w.call('GET', `/brews/${brewId}`)).status).toBe(404);
+    expect((await w.call('GET', `/brews/${bobBrew}`, { sub: BOB_SUB })).status).toBe(200);
+  });
+
   it('runs the steps in the order of ADR 0017: tombstone, S3 and bean records, partition, log, Cognito', async () => {
     const w = world();
     await populate(w);

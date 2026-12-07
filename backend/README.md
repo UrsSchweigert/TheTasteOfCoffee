@@ -31,7 +31,7 @@ src/auth/user-id.ts    the caller's user id (`UserId`), from the token subject o
 src/repository/        the only module that talks to DynamoDB: key builders, typed reads and writes
 src/ids/ulid.ts        server-generated ids (ULIDs)
 src/contract/          runtime checks used by the generated schemas (dates, uniqueness)
-src/aggregation/       nightly rebuild: config.ts (every threshold), arithmetic.ts (exact integer sums), age.ts (stamp age)
+src/aggregation/       nightly rebuild: config.ts (every threshold), arithmetic.ts (exact integer sums), age.ts (stamp age), rebuild/steps.ts (the machine wheel steps: bucket ids `machine_strength_<id>` and `machine_amount_<id>`, most chosen step, ties to the smaller order; M9-T3)
 src/coffeedb/          the CoffeeDB lookup (M7-T73 to T75): client, ids, switch, key, lookup service, prefill from the mappings (M7-T22)
 src/generated/         generated from contracts/ (contract.ts, vocabulary.ts, export.ts, aggregation.ts, coffeedb-mappings.ts); never edit by hand
 scripts/codegen/       the OpenAPI-to-zod generator
@@ -250,6 +250,8 @@ Decisions (task M1-T4d):
 `Profile` has no `vocabulary_version` (locale is a contract enum, consent a boolean), so the body goes through `parseJsonBody` (content type, size, UTF-8, JSON, the generated schema with unknown properties rejected) without the vocabulary step. The repository writes it as an update of `values`, `type`, `updatedAt` and `createdAt` (if not set), so attributes added later (the entitlement, M4) are kept. The transaction returns no item; the answer is the values written.
 
 **For M3 (nightly rebuild; D1, D2; ADR 0035).** Consent is opt-in and false until the user agrees. The nightly job reads each user's profile as it is at run time and counts a user's rated brews only while `consent.contribute_to_aggregates` is true. Withdrawing consent therefore removes the user's ratings from the community numbers at the next successful run, and giving consent (again, or for the first time after declining at onboarding) counts all of the user's earlier rated brews; the user's own log never changes. Deleting an account deletes every brew item, and the next successful run no longer counts them: nothing is adjusted. The job reads only brews, shelf entries, profiles and bean `META` items and skips every other item (tombstones, counters, photo items) by key prefix.
+
+**Machine brews (M9-T3, ADR 0071).** Brew and recipe create and update take `machine_strength` and `machine_amount` (vocabulary 7 or later, machine methods only; the rules are in `src/vocabulary/method-rules.ts` and `test/api/method-rules.test.ts`) and store them in the item's `values.parameters` like every other parameter; the export writes them in the two columns after `milk`, and account deletion removes them with the partition. The nightly rebuild counts the steps of `fully_automatic` and `pod_machine` cups next to the gram buckets, in the same `histograms` map under the keys `machine_strength_<id>` and `machine_amount_<id>` (the `machine_strength` and `machine_amount` parts, each with its own distinct-rater count); `aggregation/v1` is unchanged, so old gram brews of `fully_automatic` keep counting in the v1 gram buckets. `GET /beans/{bean_id}/recipes/top` serves for a machine method the most chosen step of each wheel in the top group (a tie goes to the smaller `order`, each part needs 5 distinct raters); no other method carries a step, and a stored step on another method's top item is a corrupt item (500). The community numbers are unchanged.
 
 ### Export (M1-T6)
 

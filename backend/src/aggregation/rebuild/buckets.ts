@@ -5,6 +5,7 @@
 import { HISTOGRAM_PARAMETERS, HISTOGRAM_PARAMETER_IDS, type HistogramBucket, type HistogramParameterId, type HistogramSet } from '../../generated/aggregation.ts';
 import type { BrewParameters, Method } from '../../generated/contract.ts';
 import { DECIGRAMS_PER_GRAM } from '../config.ts';
+import { AGGREGATE_PARAMETER_IDS, isStepParameter, stepBucketIds, stepBucketOf, type AggregateParameterId } from './steps.ts';
 
 /** `parameter -> method -> set`: a method is in exactly one set per parameter, and in none where the parameter does not apply. */
 const SET_OF: ReadonlyMap<HistogramParameterId, ReadonlyMap<Method, HistogramSet>> = new Map(
@@ -16,11 +17,13 @@ const SET_OF: ReadonlyMap<HistogramParameterId, ReadonlyMap<Method, HistogramSet
 );
 
 /** Every bucket id of one parameter, in contract order (used to emit maps in a fixed order). */
-export const BUCKET_IDS: Readonly<Record<HistogramParameterId, readonly string[]>> = {
+export const BUCKET_IDS: Readonly<Record<AggregateParameterId, readonly string[]>> = {
   ratio: bucketIdsOf('ratio'),
   grind_normalised: bucketIdsOf('grind_normalised'),
   water_temp_c: bucketIdsOf('water_temp_c'),
   brew_time_s: bucketIdsOf('brew_time_s'),
+  machine_strength: stepBucketIds('machine_strength'),
+  machine_amount: stepBucketIds('machine_amount'),
 };
 
 function bucketIdsOf(id: HistogramParameterId): string[] {
@@ -56,10 +59,10 @@ export function bucketOf(parameter: HistogramParameterId, parameters: BrewParame
 }
 
 /** The (parameter, bucket id) pairs a cup adds to, in contract parameter order. */
-export function bucketsOf(parameters: BrewParameters): readonly (readonly [HistogramParameterId, string])[] {
-  const result: (readonly [HistogramParameterId, string])[] = [];
-  for (const parameter of HISTOGRAM_PARAMETER_IDS) {
-    const bucket = bucketOf(parameter, parameters);
+export function bucketsOf(parameters: BrewParameters): readonly (readonly [AggregateParameterId, string])[] {
+  const result: (readonly [AggregateParameterId, string])[] = [];
+  for (const parameter of AGGREGATE_PARAMETER_IDS) {
+    const bucket = isStepParameter(parameter) ? stepBucketOf(parameter, parameters) : bucketOf(parameter, parameters);
     if (bucket !== undefined) result.push([parameter, bucket]);
   }
   return result;

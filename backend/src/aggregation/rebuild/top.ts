@@ -5,11 +5,11 @@
 // are bucketed with the same buckets as the method item. Every comparison is on
 // exact integers (BigInt, so no product can lose precision); every addition goes
 // through the checked arithmetic, so an unsafe integer fails the run.
-import { HISTOGRAM_PARAMETER_IDS, type HistogramParameterId } from '../../generated/aggregation.ts';
 import type { Method } from '../../generated/contract.ts';
 import { addWeight, safeAdd } from '../arithmetic.ts';
 import { PERCENT_DENOMINATOR, TOP_MAX_SHARE_PERCENT, TOP_QUARTER_PERCENT, WEIGHT_DENOMINATOR } from '../config.ts';
 import { BUCKET_IDS } from './buckets.ts';
+import { AGGREGATE_PARAMETER_IDS, type AggregateParameterId } from './steps.ts';
 import type { CountedCup } from './item-builder.ts';
 import type { TopItem } from './types.ts';
 
@@ -59,7 +59,7 @@ export function topGroupOf(beanId: string, method: Method, cups: readonly Weight
   }
   const counts = new Map<string, number>();
   const raters = new Set<string>();
-  const ratersByParameter = new Map<HistogramParameterId, Set<string>>();
+  const ratersByParameter = new Map<AggregateParameterId, Set<string>>();
   for (const { cup, weight } of cups) {
     if (cup.units.overall < cut) continue;
     const total = totalOf.get(cup.userId) ?? 0;
@@ -75,9 +75,9 @@ export function topGroupOf(beanId: string, method: Method, cups: readonly Weight
       users.add(cup.userId);
     }
   }
-  const histograms: Partial<Record<HistogramParameterId, Record<string, number>>> = {};
-  const histogramRaters: Partial<Record<HistogramParameterId, number>> = {};
-  for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+  const histograms: Partial<Record<AggregateParameterId, Record<string, number>>> = {};
+  const histogramRaters: Partial<Record<AggregateParameterId, number>> = {};
+  for (const parameter of AGGREGATE_PARAMETER_IDS) {
     const buckets: Record<string, number> = {};
     for (const id of BUCKET_IDS[parameter]) {
       const count = counts.get(id);

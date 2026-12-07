@@ -2,13 +2,13 @@
 // goes through the checked arithmetic of ../arithmetic.ts, so an unsafe integer
 // fails the run. The builder remembers the distinct users per part as sets of
 // ids in memory only; the item it emits holds numbers, never a user id.
-import { HISTOGRAM_PARAMETER_IDS, type HistogramParameterId } from '../../generated/aggregation.ts';
 import { FlavourNoteSchema, IntensityLevelSchema, ScoresSchema, IntensitiesSchema } from '../../generated/contract.ts';
 import type { FlavourNote, IntensityLevel, Method, PriceBand } from '../../generated/contract.ts';
 import { SCORE_UNITS_PER_BEAN, WEIGHT_DENOMINATOR } from '../config.ts';
 import { addWeight, WeightedAccumulator } from '../arithmetic.ts';
 import type { ScoreUnits } from '../score.ts';
 import { BUCKET_IDS } from './buckets.ts';
+import { AGGREGATE_PARAMETER_IDS, type AggregateParameterId } from './steps.ts';
 import type { AggregateItem, Criterion, CriterionTotals, IntensityDimension } from './types.ts';
 
 export const CRITERIA: readonly Criterion[] = ScoresSchema.keyof().options;
@@ -29,7 +29,7 @@ export interface CountedCup {
   readonly intensities: Readonly<Partial<Record<IntensityDimension, IntensityLevel>>>;
   readonly notes: readonly FlavourNote[];
   readonly buyAgain: boolean | undefined;
-  readonly buckets: readonly (readonly [HistogramParameterId, string])[];
+  readonly buckets: readonly (readonly [AggregateParameterId, string])[];
 }
 
 function bump<K>(map: Map<K, number>, key: K, weight: number): void {
@@ -56,7 +56,7 @@ export class ItemBuilder {
   #buyNo = 0;
   readonly #buyRaters = new Set<string>();
   readonly #histograms = new Map<string, number>();
-  readonly #histogramRaters = new Map<HistogramParameterId, Set<string>>();
+  readonly #histogramRaters = new Map<AggregateParameterId, Set<string>>();
 
   /** Adds one counted cup with its weight `L / n` (from `weightOf`). */
   add(cup: CountedCup, weight: number): void {
@@ -119,9 +119,9 @@ export class ItemBuilder {
       if (count !== undefined) notes[note] = count;
     }
 
-    const histograms: Partial<Record<HistogramParameterId, Record<string, number>>> = {};
-    const histogramRaters: Partial<Record<HistogramParameterId, number>> = {};
-    for (const parameter of HISTOGRAM_PARAMETER_IDS) {
+    const histograms: Partial<Record<AggregateParameterId, Record<string, number>>> = {};
+    const histogramRaters: Partial<Record<AggregateParameterId, number>> = {};
+    for (const parameter of AGGREGATE_PARAMETER_IDS) {
       const buckets: Record<string, number> = {};
       for (const bucket of BUCKET_IDS[parameter]) {
         const count = this.#histograms.get(bucket);

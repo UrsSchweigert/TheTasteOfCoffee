@@ -2,7 +2,8 @@
 // types: the repository (M3-T7) decodes scanned items into the inputs and maps
 // the outputs to keys. Output attribute names are the snake_case names of
 // contracts/README.md (Aggregate item shapes). No output holds a user id.
-import type { HistogramParameterId, ReasonId } from '../../generated/aggregation.ts';
+import type { ReasonId } from '../../generated/aggregation.ts';
+import type { AggregateParameterId } from './steps.ts';
 import type { Bean, FlavourNote, Intensities, IntensityLevel, Method, Origin, PriceBand, Process, RoastLevel, Scores, ShelfEntry, Brew } from '../../generated/contract.ts';
 
 export type Criterion = keyof Scores;
@@ -51,12 +52,12 @@ export interface AggregateItem {
   readonly intensities: Readonly<Partial<Record<IntensityDimension, Readonly<Partial<Record<IntensityLevel, number>>>>>>;
   readonly notes: Readonly<Partial<Record<FlavourNote, number>>>;
   readonly buy_again: { readonly yes: number; readonly no: number };
-  readonly histograms: Readonly<Partial<Record<HistogramParameterId, Readonly<Record<string, number>>>>>;
+  readonly histograms: Readonly<Partial<Record<AggregateParameterId, Readonly<Record<string, number>>>>>;
   readonly raters_by_part: {
     readonly buy_again: number;
     readonly notes: number;
     readonly intensities: Readonly<Partial<Record<IntensityDimension, number>>>;
-    readonly histograms: Readonly<Partial<Record<HistogramParameterId, number>>>;
+    readonly histograms: Readonly<Partial<Record<AggregateParameterId, number>>>;
   };
 }
 
@@ -76,8 +77,8 @@ export interface TopItem {
   readonly weight_denominator: number;
   /** Distinct users with at least one cup in the top group. */
   readonly raters: number;
-  readonly histograms: Readonly<Partial<Record<HistogramParameterId, Readonly<Record<string, number>>>>>;
-  readonly raters_by_part: { readonly histograms: Readonly<Partial<Record<HistogramParameterId, number>>> };
+  readonly histograms: Readonly<Partial<Record<AggregateParameterId, Readonly<Record<string, number>>>>>;
+  readonly raters_by_part: { readonly histograms: Readonly<Partial<Record<AggregateParameterId, number>>> };
   readonly cut_overall: number;
 }
 

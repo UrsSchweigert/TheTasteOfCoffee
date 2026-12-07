@@ -16,6 +16,8 @@
 //    with none left the status is `not_enough_ratings`, an item older than
 //    MAX_AGE_DAYS is `not_available`, each with no other field.
 //
+// For a machine method a part may also be the most chosen wheel step (`machine_strength`,
+// `machine_amount`; ADR 0071 point 6.3): the step id only, never a count.
 // Served are `low` and `high` bucket edges in the scaled unit of the bucket
 // file, never a count, a rater number, a cut score or a bucket id. The body is
 // built field by field and checked against the contract schema; a body that
@@ -23,7 +25,7 @@
 import type { UserId } from '../auth/user-id.ts';
 import { TopRecipesSchema } from '../generated/contract.ts';
 import type { Method, TopRecipes } from '../generated/contract.ts';
-import { MethodSchema } from '../generated/contract.ts';
+import { MachineAmountSchema, MachineStrengthSchema, MethodSchema } from '../generated/contract.ts';
 import { CorruptItemError } from '../repository/index.ts';
 import type { TopRead } from '../repository/index.ts';
 import { getBean } from './catalogue.ts';
@@ -72,11 +74,14 @@ export async function getBeanTopRecipes(
   if (read.kind === 'not_enough_raters') return answer({ status: 'not_enough_ratings' });
   if (read.kind === 'not_available') return answer({ status: 'not_available' });
   const { ratio, water_temp_c: waterTemp, grind_normalised: grind, brew_time_s: brewTime } = read.ranges;
+  const { machine_strength: strength, machine_amount: amount } = read.steps ?? {};
   return answer({
     status: 'ok',
     ...(ratio === undefined ? {} : { ratio }),
     ...(waterTemp === undefined ? {} : { water_temp_c: waterTemp }),
     ...(grind === undefined ? {} : { grind_normalised: grind }),
     ...(brewTime === undefined ? {} : { brew_time_s: brewTime }),
+    ...(strength === undefined ? {} : { machine_strength: MachineStrengthSchema.parse(strength) }),
+    ...(amount === undefined ? {} : { machine_amount: MachineAmountSchema.parse(amount) }),
   });
 }
