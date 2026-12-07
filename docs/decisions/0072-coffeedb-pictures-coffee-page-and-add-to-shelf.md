@@ -1,0 +1,167 @@
+# 0072 CoffeeDB pictures loaded by the app from CoffeeDB's own address, a coffee page, and "Add to shelf" on the roaster page
+
+- Date: 2026-12-07
+- Status: accepted (lead, ADR 0014, on the planner's recommendation; no cloud cost). Production use waits for the lawyer (#37) and CoffeeDB's written reply (#242), as the lookup itself does (ADR 0067). Owner points are under "For the owner". None blocks the dev work.
+- Decided by: owner (the requests below, 2026-12-07); lead (the design, ADR 0014).
+- Amends: ADR 0067 (the addendum of 2026-12-05 "Coffees picked from CoffeeDB have no picture for now", and "No image is copied or re-hosted" stays true) and ADR 0070 point 2.3 (the roaster page is no longer one tap target per coffee and is no longer without a way to save).
+
+## Context
+
+The owner's words (2026-12-07): "most coffee pages have pictures: show them next to the coffee with a button Add to shelf", and for the row: it is no longer one big tap target; it has two buttons, "Learn more" and "Add to shelf".
+
+Facts:
+
+- **The source gives an address.** CoffeeDB's API description has `CoffeeLot.image_url` ("the image to render") and `Roaster.logo_image_url`. The server asks CoffeeDB with `fields=` and does not ask for either today (`backend/src/coffeedb/client.ts`, `FIELDS`), so the contract carries no picture. ADR 0067 point "pictures belong to the roasters" and its addendum of 2026-12-05 said no pictures for now.
+- **The terms.** Responses may be cached for 24 hours; the catalogue and the pictures must not be copied (ADR 0067). ADR 0011 copies Open Food Facts pictures into our bucket, which is allowed there by that source's licence and does not carry over.
+- **The host of the pictures is not known to this repo.** The description names the field, not the host. It is not hard-coded anywhere here and a guess would be wrong. Point 1.3 says how the server learns it.
+- **The brand page.** `https://coffeedb.pro/brand` and `/brand/manifest.json` hold CoffeeDB's rules for credit and marks. The planner session had no web tool and could not read them. Point 5 fixes a default and says who reads them and when.
+- **Today's screens** (read, `ios/Cupmark/Catalogue/`): `CatalogueRoasterPageScreen` (browse) shows each coffee as a name, a line of vocabulary labels and a "Data by coffeeDB" link, not tappable; `CatalogueCoffeeListScreen` (pick flow) uses `CataloguePickRecordRow`, one button for the whole row with the credit link under it; `CatalogueCoffeeDestinationView` and `CatalogueCoffeeConfirmScreen` do the pick (a bean on the device is used at once, else the coffee is read and the confirm screen saves with `POST /beans` and `catalogue_coffee_id`).
+
+## Decision
+
+### 1. How a picture reaches the screen: option A, from CoffeeDB's address
+
+**Option A (chosen).** The server passes CoffeeDB's `image_url` through, checked; the app loads the picture straight from that address.
+**Option B (not chosen).** The server fetches and serves a copy.
+
+1. **Server (M7-T93).** The server asks for `image_url` (coffees only; the roaster's logo is not used, point 1.7) and keeps it only when all of these hold: scheme `https`; a host that is an exact entry of the allowlist; no userinfo; no port other than the default; no fragment; no whitespace or control characters; at most 500 characters. Anything else, and null, is dropped: the coffee is answered without a picture, never with an error. The address lives only in the 24-hour cache item of the record and in the response. It is never stored for a saved coffee, never written to a log line (the line counts "dropped" and "kept" only), never in the outbox or an export.
+2. **Response only, no free text in.** `image_url` is a response field of `CatalogueCoffee`. No request field is added (invariant 1). It is not a user's text; it is CoffeeDB's, handled like `coffeedb_url`.
+3. **The allowlist, and how T93 learns the host without guessing.** The allowlist is a constant in `backend/src/coffeedb/image-hosts.ts`: exact lower-case host names, no wildcard, no IP address, no scheme. It starts **empty, which means no picture is passed (fails closed)**. It is filled from facts, in this order:
+   1. the lead, on the Mac, in the dev stage (ADR 0054, the key stays in Parameter Store), reads one coffee and one roaster through the existing client with `fields` including `image_url` and records **only the host names** of the answers in an addendum to this ADR (no record data, no URL path), and notes whether `/brand/manifest.json` or the API description lists picture hosts;
+   2. T93 puts those names in the constant and tests every entry is exact, lower-case and wildcard-free.
+   If the picture host is a third-party CDN, the addendum says so (it changes the privacy sentence, point 6). A host that appears later is a new entry with an addendum, never a pattern.
+4. **App (M7-T94).** The app loads only the address the server gave: `https` only, a plain `GET` through one `URLSession` made for this (no cookies, no credentials, no `Referer`; a redirect is followed only to another `https` address; the answer must be an image type and at most 3 MB or it is dropped). The cache is the system's `URLCache` in memory only (disk capacity 0) plus an in-memory thumbnail cache; the picture is shown from there. **Nothing is written to the store, the outbox, an export, a file or the photo library.** The app does not name any CoffeeDB picture host in code (it only checks `https`); the server's allowlist is the one place.
+5. **Loading is lazy.** A picture is requested only when its row (or page) is on screen, and cancelled when it leaves. Browse makes no picture request before a row appears. A failed, slow (8 s) or refused picture shows the placeholder and is not retried in a loop; one try again per screen opening.
+6. **Why A and not B.** B stores a copy and so conflicts with the terms (24 hours, no copy), adds S3 storage and a fetch Lambda cost (cents, but not zero), and needs a licence answer from every roaster whose picture it is (ADR 0067: pictures belong to the roasters). A costs nothing in AWS and keeps nothing. Its price is a privacy delta (point 6).
+7. **No roaster logo in this step.** `logo_image_url` is not asked for. The roaster page keeps its text header. A logo is a proposed addition.
+8. **Open Food Facts coffees are not touched.** Their pictures stay the server's stored copy (ADR 0011). The picture view takes an address and shows it; where a bean's picture comes from for the shelf is for ADR 0074 (M4-T45).
+
+### 2. Where pictures show
+
+| Place | Picture |
+| --- | --- |
+| Roaster page (browse), coffee rows | yes, left of the text |
+| Pick flow, coffee list rows | yes, left of the text |
+| Pick flow, confirm screen | yes, at the top of the form, the same size as on the coffee page's small variant |
+| Coffee page (point 3) | yes, large |
+| Shelf, bag screen, roaster rows, country rows | no |
+
+- **Size.** Rows: 56 x 56 pt square, corner radius 8, `scaledToFill` and clipped. The picture is the first thing to shrink: at accessibility Dynamic Type sizes it goes to 44 pt and the text keeps the width. Coffee page: full width, at most 280 pt high, `scaledToFit` on the surface colour. Confirm screen: 120 pt high, centred.
+- **Placeholder.** A neutral tile of the same size with a monochrome SF Symbol (`cup.and.saucer`) in the secondary colour, shown while loading, on failure, in Low Data Mode and when the coffee has no picture. In rows the tile is always there, so rows do not jump when a picture arrives. On the coffee page the block is left out when there is no address (no empty frame), and shown as the placeholder while loading and in Low Data Mode.
+- **Animation.** A short cross-fade (0.2 s), none with Reduce Motion.
+
+### 3. The coffee page ("Learn more")
+
+One reusable screen, `CatalogueCoffeePageScreen`, that takes a `CatalogueCoffee` value, its roaster (optional) and a context. It makes **no request of its own**: everything shown is in the value the list already read. M7-T98 ("New today") and ADR 0074 (M4-T45) reuse it.
+
+Layout, top to bottom, in a list on the marble screen like the roaster page:
+
+1. The picture (point 2), or nothing.
+2. **Name** (headline), CoffeeDB text with `Text(verbatim:)`.
+3. **Roaster**: name, city, country (the system's region name), as the roaster page header does. Plain text; from a screen that came from the roaster page there is no second path to it.
+4. **Details**, as label and value rows, vocabulary labels in the app's language, a row absent when the server could not map it: "Origin", "Process", "Roast level" (the three attributes of `prefill_attributes`, as `CatalogueBrowse.attributeLabels`). Nothing else is invented: no description, no tasting notes, no price, no availability (not in the contract; the terms say these go stale).
+5. **Credit**: "Data by coffeeDB", the link to the coffee's `coffeedb_url` (https on coffeedb.pro only, Safari opens it only on a tap), at least 44 pt high.
+6. **"Add to shelf"** (point 4), a full-width prominent button at the end of the list, not in the toolbar.
+
+Navigation title: the coffee's name (inline). VoiceOver reads the page top to bottom; the picture is hidden from it.
+
+### 4. "Add to shelf"
+
+1. **What it is.** The pick flow's "pick this coffee", offered where browsing is. It uses the same code as the pick flow: it ends in `CatalogueCoffeeDestinationView` and so in the same confirm screen (`CatalogueCoffeeConfirmScreen`) and the same save. No new API, no new outbox item type.
+2. **On tap.**
+   1. Nothing is requested while browsing. The tap starts the pick flow's own steps: a bean of that coffee on the device is used at once; otherwise the coffee is read (the session's answer first, `GET /catalogue_coffees/{id}`) and, with `bean_id`, that bean is read.
+   2. The confirm screen opens, pushed on the browse stack, with the picks prefilled from `prefill_attributes`.
+   3. Its one button sends `POST /beans` with `catalogue_coffee_id` as the pick flow does: a 409 makes the two reads and puts the bag on that bean; a 404 says the coffee is not available and offers "Describe the coffee instead" with the picks; a failure that may pass saves the bean and bag on the device and the outbox sends them later (ADR 0067 addendum M7-T27).
+   4. When it is saved, the whole browse stack closes back to the title screen and the bag shows on the shelf, as the pick flow ends. The completion is the pick flow's closure, not a copy.
+3. **While it works** the button shows a progress indicator, is disabled, and the row's other button stays usable. A failed read says so in one sentence with "Try Again" (the pick flow's problem section).
+4. **A coffee already on the shelf** is added again as a new bag, as in the pick flow. A mark "already on your shelf" is a proposed addition.
+5. **Browse stays GET only until the button is tapped**, and the existing read-only test still holds for browsing; a new test covers the add path.
+
+### 5. The row
+
+**Browse (roaster page).** A coffee row is not a button. It is a block in the list row:
+
+1. Top: the picture tile at the left, the text at the right (name, the line of labels). The picture and the text are one accessibility element (point 7), not tappable.
+2. Under it, two buttons side by side, each at least 44 pt high, in an `HStack` of equal widths: **"Learn more"** (secondary, bordered, opens the coffee page) at the left and **"Add to shelf"** (prominent) at the right. At accessibility Dynamic Type sizes they stack, "Add to shelf" first, under the text (`ViewThatFits`).
+3. Under them, the credit link "Data by coffeeDB" as today, its own target. `.buttonStyle(.borderless)` on every button so a list does not make the whole row one target.
+
+**Pick lists (roasters, coffees).** The row keeps its one tap, because a pick list row is a choice. The picture is added at its left, inside the button; the credit link stays under it. No "Learn more" there: the confirm screen shows the picture and the same facts before anything is saved.
+
+### 6. Privacy delta (issue #37, #242)
+
+What changes: the phone now contacts CoffeeDB's picture server (or the CDN behind it) directly to load pictures. Until now the phone talked only to our API, Apple (Maps) and, on a tap, Safari.
+
+- **What that server sees:** the phone's IP address, the picture address asked for, the time, and the technical headers every request carries (including the app's name and version and the system version in the user agent). **It does not receive:** an account or user id, a token, a cookie, the bag, the rating, a location, anything else. The app stores nothing it loads. We do not log the address.
+- **What it does not change:** the ratings, the bags and the account stay as they were; the App Privacy "data collected" answers and the privacy manifest: no change proposed (nothing is collected by us). Whether a direct request from the app to a third party's server must be named in the App Privacy answers is a question for the lawyer. The app uses no third-party SDK (invariant 7): it is a plain `URLSession` request to an address our server vouched for.
+
+Wording proposal for the privacy policy (`site/index.html`, `site/de/index.html`), in the CoffeeDB paragraph, and for `docs/design/privacy-lawyer-checklist.md` (#37):
+
+- en: "When you look at a coffee from CoffeeDB, the app loads its picture directly from CoffeeDB's picture server (the address comes from our server). That server sees your device's IP address and the picture asked for, as any website does; the app sends it nothing else and does not keep the picture. With Low Data Mode on, no pictures are loaded."
+- de: "Wenn du dir einen Kaffee von CoffeeDB ansiehst, lädt die App sein Bild direkt vom Bildserver von CoffeeDB (die Adresse kommt von unserem Server). Dieser Server sieht die IP-Adresse deines Geräts und das angefragte Bild, wie jede Website; die App sendet ihm nichts weiter und speichert das Bild nicht. Bei eingeschaltetem Datensparmodus werden keine Bilder geladen."
+- The "Sources" page in Settings gets a line that coffee pictures belong to CoffeeDB and the roasters, and are shown with CoffeeDB's credit (en: "Coffee pictures: shown from CoffeeDB, with the credit CoffeeDB asks for." / de: "Kaffeebilder: von CoffeeDB angezeigt, mit dem von CoffeeDB gewünschten Hinweis.").
+
+Questions for the lawyer (the checklist gets them): the legal basis for the request to a third party's server that the app starts on its own when a coffee is shown (legitimate interest or consent); whether the IP address reaching that host is a transfer that needs naming beyond the sentence above; whether the host is inside the EU (point 1.3 records where it is known; invariant 6 concerns our data, and this is the person's own phone talking to CoffeeDB).
+
+**Default if CoffeeDB or the lawyer objects:** pictures are switched off, nothing else. The lookup switch (`/cupmark/<stage>/coffeedb-enabled`) turns all of CoffeeDB off, pictures included; emptying the allowlist constant (a deploy) turns off pictures only and leaves lookups on. The app then shows the placeholder tile everywhere and needs no update, because the server just stops sending addresses. A faster pictures-only switch is a proposed addition (item 1 of "Not decided here").
+
+### 7. Low Data Mode, accessibility, the credit
+
+- **Low Data Mode.** With Low Data Mode on (the system path is constrained, `NWPath.isConstrained`), the app makes **no picture request** and shows the placeholder. The picture session also sets `allowsConstrainedNetworkAccess = false`, so a request cannot slip through. Text lists and everything else load as today. There is no setting of our own (no new control).
+- **VoiceOver.** The picture is decorative: hidden from VoiceOver (`accessibilityHidden(true)`); CoffeeDB gives no description and we do not invent one. A row's text block reads "<coffee>, <labels>" as today. Buttons read "Learn more, <coffee>" and "Add to shelf, <coffee>". Pick-list rows read as today. The credit link keeps its hint.
+- **Dynamic Type.** Texts wrap and are never cut (`fixedSize(horizontal: false, vertical: true)`); the picture shrinks first (point 2); buttons keep 44 pt and stack at accessibility sizes. Strings en and de through the catalogue ("Learn more" / "Mehr erfahren", "Add to shelf" / "Zum Regal hinzufügen", "Origin" / "Herkunft", "Process" / "Aufbereitung", "Roast level" / "Röstgrad"; the labels follow the vocabulary where it already has a word).
+- **Credit.** "Data by coffeeDB" stays next to every coffee, a link to its `coffeedb_url`; on the coffee page it stands directly under the details, which is directly under the picture. Default until the brand page is read: that text, no logo or mark.
+  - **Brand rules (not read).** The planner could not fetch `https://coffeedb.pro/brand` or `/brand/manifest.json`. The lead reads both with a web tool in the T93 step (point 1.3.1) and records what they require (the exact credit text, any mark, where it must stand, whether a picture needs its own line) in an addendum. If they require more than the default, T94 follows them; if they need an asset (a logo file) or an agreement, that is an owner item and the default stays until it is answered.
+  - "Powered by coffeeDB" once per app (ADR 0067 addendum) is not changed.
+
+## Cost
+
+Pay per use only, no fixed fee (invariant 5), eu-central-1 (invariant 6):
+
+| Item | Estimate |
+| --- | --- |
+| Picture bytes | not AWS and not through our servers: phone to CoffeeDB's host. Thumbnails of rows load only while on screen; cap 3 MB each; none in Low Data Mode |
+| API responses | about 100 to 150 bytes more per coffee; a 200-coffee page about 25 KB more, far below the 6 MB and the 400 KB item limit (T93 tests the cached page still fits) |
+| Lambda, DynamoDB | no extra request; the same reads and cache items |
+| S3, CloudFront, new Lambda | none (option B is the one that would add them) |
+| CoffeeDB API calls | none extra: `image_url` is a field of the same calls. Whether picture hosts count against the 1,000 an hour is unknown; the lead notes it in the addendum |
+
+No owner cost decision is needed.
+
+## Alternatives
+
+- **B, our server fetches and serves a copy.** Not chosen (point 1.6).
+- **A with a proxy that streams without storing.** Rejected: it adds Lambda time and bytes per picture, hides the phone's address from CoffeeDB (which may be what they want, or not), but costs more and is still a copy in flight. It is the fallback if the lawyer says the direct request is not acceptable and CoffeeDB agrees to a proxy: a new decision, not this one.
+- **A host pattern in the contract** (`image_url` limited to named hosts in the OpenAPI): not possible, the host is not known yet. The contract carries a general https pattern and a length limit; the host check is the server's.
+- **Roaster logos** now: left for later (point 1.7).
+- **The whole row as a button and "Add to shelf" inside the coffee page only:** rejected by the owner's request (two buttons on the row).
+- **Pictures on the shelf or bag:** not in this step (ADR 0074 decides the shelf).
+
+## Consequences
+
+- **M7-T92 (contract):** `image_url`, optional, on `CatalogueCoffee` (list and detail), https pattern and a 500 length limit, response only; no logo; no host in the pattern.
+- **M7-T93 (backend):** `FIELDS` gain `image_url`; the checked mapping; the empty-by-default allowlist constant filled from the lead's addendum; the cache and log rules of point 1.1.
+- **M7-T94 and T95 (iOS):** `CatalogueCoffeePicture` (view and loader), the coffee page, the two-button row, the pick-list picture, Add to shelf, strings, docs/04 F1.
+- **M7-T98 and M4-T45** reuse the coffee page and the picture view; ADR 0073 and 0074 name them and do not redo this.
+- Docs: docs/04 F1 and F4, docs/05 (the `image_url` rule and the allowlist), the privacy policy en and de, the Sources text and `docs/design/privacy-lawyer-checklist.md`.
+- Revisit: when CoffeeDB answers (#242) or the lawyer does (#37); when a picture host changes; when roaster logos are wanted.
+
+## For the owner
+
+1. **Nothing is needed to start.** No cloud cost.
+2. **Before release, #37:** the lawyer gets the sentence of point 6 and its three questions. #242 gets one more question for CoffeeDB: may the app show `image_url` pictures loaded directly by the phone, and what credit do you require next to them (the brand page and its manifest are the source; the lead reads them)?
+3. **If either says no:** the default of point 6 applies (no pictures, placeholders, no app update).
+4. **On the phone, when the build comes:** whether the 56 pt tile and the two buttons feel right, and whether the picture host is reachable on your networks.
+
+## Not decided here (proposed additions, not in the backlog)
+
+1. A separate pictures-only server switch (`/cupmark/<stage>/coffeedb-images-enabled`, a standard parameter, no fee).
+2. The roaster's logo on the roaster page (`logo_image_url`).
+3. A mark "already on your shelf" on a coffee row.
+4. A proxy (alternatives) if the direct request is refused.
+
+## Addendum, 2026-12-07 (lead): what the lead found when reading CoffeeDB's pages
+
+- **Credit.** `https://coffeedb.pro/brand/manifest.json` (updated 2026-11-28) confirms the default of this ADR: next to a coffee, "Data by coffeeDB" linked to that record's `coffeedb_url`; once per app, "Powered by coffeeDB" linked to https://coffeedb.pro. A badge image is offered (SVG and PNG, light, dark and busy variants) but the text is enough; the brand rules say everything on the brand page is free to use as described and never needs a request. The text credit stays; a badge is optional.
+- **Where the pictures live.** The public coffee pages of coffeedb.pro show pictures hosted by the roasters' own shops and their content networks (for example `cdn.shopify.com`, `static.wixstatic.com` and many single shop hosts), not on one CoffeeDB host. If `CoffeeLot.image_url` is that same address (the API description only says "the image to render"; to be confirmed on one live record in dev), then the exact-host allowlist of point 3 cannot work (hundreds of hosts, changing), and option A means the phone's address reaches whichever shop hosts the picture.
+- **Consequence.** Option A as written is not acceptable until this is settled. M7-T93 to T95 and everything that reuses the picture (M7-T98 "New today", M4-T45 community cards) wait for the owner's decision between: (A1) load directly from any https host the source names (simplest, the phone's address reaches many shops: a bigger privacy line for the lawyer, #37); (A2) the server fetches each picture once, resizes it small, keeps it for at most 24 hours (the CoffeeDB cache limit) in S3 under a lifecycle rule and serves it from our own API (one more small pay-per-use piece: storage, requests and transfer; the pictures belong to the roasters, and a 24-hour copy is within CoffeeDB's rule but the roasters' own rights are the open licence question, #242); (A3) no pictures, the placeholder tile only. The lead's recommendation: A2 if CoffeeDB answers the licence question in #242 kindly, otherwise A3; A1 only with the lawyer's agreement.
+- The coffee page, the two buttons ("Learn more", "Add to shelf") and the row layout do not depend on the picture and can be built first (M7-T95 minus the picture).

@@ -5061,7 +5061,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Read-only `cdk diff`, dev deploy (ADR 0054). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
 
 ### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
-- status: todo
+- status: done (ADR 0072, 2026-12-07: option A kept; the roaster logo is left out; the picture host is learned by the lead from a live dev read and starts as an empty allowlist; the brand page could not be fetched by the planner and is read in the T93 step)
 - owner: planner
 - batch: alone (design)
 - depends: M7-T88
@@ -5080,27 +5080,28 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T91
 - implements: ADR 0072
 - acceptance:
-  - `CatalogueCoffee` (and the detail, and the roaster's logo if the ADR keeps it) gain `image_url` (optional, https, length limit, pattern limited to the hosts the ADR names), response only; API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
+  - `CatalogueCoffee` (list and detail answers) gains `image_url` (optional, https pattern, `maxLength` 500), response only (ADR 0072 point 1.2). No roaster logo. No host in the pattern: the host is not known to the repo, and the server's allowlist is the check (T93). API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
 
 ### M7-T93 Backend: pass the picture address through, checked
-- status: todo
+- status: blocked (owner decision on the picture source: ADR 0072 addendum of 2026-12-07)
 - owner: backend-engineer
 - batch: server-images (with M7-T92's follow-up server work)
 - depends: M7-T92
 - implements: ADR 0072; invariant 1 (no free text in), ADR 0067
 - acceptance:
-  - The CoffeeDB mapping keeps `image_url` only when it is https and its host is on the ADR's allowlist; anything else is dropped (tests with a fake source: http, other host, userinfo, a very long address, null). The address is cached with the record for at most 24 h and logged nowhere.
+  - needs: lead (Mac, dev key, ADR 0054) before the allowlist is filled: read one coffee and one roaster from CoffeeDB with `image_url` asked for, record only the picture host names (no record data) in an addendum to ADR 0072, and read https://coffeedb.pro/brand and /brand/manifest.json and record the credit rules there. Until then the allowlist stays empty and no picture is passed.
+  - `FIELDS` ask for `image_url`. The mapping keeps it only when it is https, the host is an exact entry of `backend/src/coffeedb/image-hosts.ts` (lower case, no wildcard, no IP, empty by default), no userinfo, no non-default port, no fragment, no whitespace, at most 500 characters; anything else is dropped without an error (tests with a fake source: http, other host, userinfo, port, fragment, a 501-character address, null, the empty allowlist). The address is cached with the record for at most 24 h, never stored for a saved coffee, and logged nowhere (the log line counts kept and dropped). A test that a cached page of 200 coffees with addresses stays under the item limit.
   - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
 
 ### M7-T94 iOS: pictures next to coffees
-- status: todo
+- status: blocked (owner decision on the picture source: ADR 0072 addendum of 2026-12-07)
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93
 - implements: ADR 0072
 - acceptance:
-  - Coffee rows of the roaster page and the pick lists show the picture (small, square, with a neutral placeholder while loading or when there is none), loaded only from the address the server gave, https only, system URL cache only; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
-  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts get the line the ADR names.
+  - Coffee rows of the roaster page and the pick lists, the confirm screen and the coffee page show the picture (rows 56 pt square, 44 pt at accessibility sizes, placeholder tile while loading, on failure, in Low Data Mode and when there is none; sizes per ADR 0072 point 2), loaded only from the address the server gave, https only (redirects only to https, image type, at most 3 MB), one `URLSession` without cookies and `Referer`, memory-only `URLCache` and thumbnail cache, `allowsConstrainedNetworkAccess = false`; the app names no picture host; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
+  - "Data by coffeeDB" stays next to each coffee (and follows any rule the lead recorded from the brand page in the ADR 0072 addendum); accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6.
 
 ### M7-T95 iOS: Add to shelf on the roaster page
 - status: todo
@@ -5109,7 +5110,8 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T91
 - implements: ADR 0072; owner request of 2026-12-07
 - acceptance:
-  - Each coffee row on the roaster page has two buttons, "Learn more" (opens the read-only coffee page of the ADR; VoiceOver "Learn more, <coffee>") and "Add to shelf"; the row itself is not a button. In the pick lists the row keeps its one tap (it is a choice). The "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
+  - The coffee page is one reusable screen `CatalogueCoffeePageScreen` (takes a `CatalogueCoffee`, an optional roaster and a context; makes no request of its own; picture, name, roaster, Origin / Process / Roast level rows, the credit, and a full-width "Add to shelf" at the end; ADR 0072 point 3), reused by M7-T98 and M4-T45. "Add to shelf" ends with the whole browse stack closing to the title screen and the bag on the shelf, through the pick flow's own completion (ADR 0072 point 4).
+  - Each coffee row on the roaster page has two buttons side by side (stacked at accessibility sizes), "Learn more" (opens the read-only coffee page of the ADR; VoiceOver "Learn more, <coffee>") and "Add to shelf"; the row itself is not a button. In the pick lists the row keeps its one tap (it is a choice). The "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
   - UI test: from the title screen to Browse roasters, a roaster, Add to shelf, confirm: the bag is on the shelf. Strings en and de.
 
 ### M7-T96 Human: check pictures and Add to shelf on the phone
