@@ -307,7 +307,7 @@ enum UITestCataloguePickMode: String, Sendable {
     /// The answer of a pick-flow route in this mode; nil for every other request.
     func answer(method: String, path: String, query: [URLQueryItem]) -> (status: Int, body: Data)? {
         let parts = path.split(separator: "/").map(String.init)
-        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees"
+        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees" || parts.first == "catalogue_pictures"
         // Only the lookup that is on makes a bean from a coffee; otherwise `POST /beans` answers as before.
         let isCreate = self == .ok && method == "POST" && path == "/beans"
         guard isPickRoute || isCreate else {
@@ -345,6 +345,9 @@ enum UITestCataloguePickMode: String, Sendable {
                 return (404, Data())
             }
             return encoded(detail)
+        case ("GET", "catalogue_pictures", 2):
+            // The small picture of the first coffee (M7-T94); any other id is unknown.
+            return parts[1] == UITestFixtures.pickPictureID ? (200, UITestFixtures.catalogueImageJPEG()) : (404, Data())
         case ("POST", "beans", 1):
             return encoded(UITestFixtures.pickBean(), status: 201)
         default:

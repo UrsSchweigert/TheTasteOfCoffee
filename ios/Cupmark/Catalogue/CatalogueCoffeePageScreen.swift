@@ -8,6 +8,8 @@ struct CatalogueCoffeePageContext {
     let countryCode: String?
     /// The pick flow's steps for "Add to shelf"; nil hides the button (nothing to save to).
     let addToShelf: CataloguePickFlow?
+    /// The loader of the coffee's picture (M7-T94); nil shows the placeholder only.
+    var pictures: CataloguePictureLoader? = nil
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
 }
@@ -157,7 +159,6 @@ struct CatalogueCoffeePageScreen: View {
 
     var body: some View {
         List {
-            // The picture goes here (M7-T94, ADR 0072 point 2): at the top, full width, left out without an image.
             picture
             nameSection
             factsSection
@@ -180,9 +181,22 @@ struct CatalogueCoffeePageScreen: View {
         L10n.catalogueCoffeeAddToShelfSpoken(coffee.name)
     }
 
+    /// The picture at the top, full width and a fixed height, a neutral tile while it loads or without one. Decorative:
+    /// the coffee's name below is what VoiceOver reads (ADR 0072 point 2).
     @ViewBuilder
     private var picture: some View {
-        EmptyView()
+        if coffee.imageId != nil {
+            pictureSection
+        }
+    }
+
+    private var pictureSection: some View {
+        Section {
+            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .page)
+                .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets())
+        }
+        .listRowBackground(Color.clear)
     }
 
     private var nameSection: some View {

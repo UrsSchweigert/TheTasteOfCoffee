@@ -3710,14 +3710,20 @@ test('community and Explore data stay off the store and the outbox (M4-T24, M4-T
   }
 });
 
-test('the CoffeeDB views load nothing by themselves: no picture, no remote image URL, links only on a tap (M7-T16)', () => {
+test('the CoffeeDB views load nothing by themselves: no remote image URL, pictures only through our API, links only on a tap (M7-T16, M7-T94)', () => {
   const sources = iosCupmarkSources();
   const files = Object.keys(sources).filter((name) => name.startsWith('Catalogue/'));
   assert.ok(files.length >= 3, 'the catalogue sources are found');
   for (const rel of files) {
     const code = stripSwiftComments(sources[rel]);
-    // No picture of any kind and no request of their own: CoffeeDB pictures are never shown (ADR 0067 addendum).
-    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|imageId|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // No remote picture and no request of their own. Since M7-T94 (ADR 0072, option A2) a picture is shown, but only the
+    // server's copy by `image_id` through `CataloguePictureLoader` and `APIClient`; `imageId` appears only in the files that
+    // hand it to the loader.
+    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift'];
+    if (!pictureFiles.includes(rel)) {
+      assert.doesNotMatch(code, /imageId/, `${rel} shows no picture`);
+    }
     // A link opens only on a tap: `Link`, never `openURL` or `UIApplication.shared.open` called by the code.
     assert.doesNotMatch(code, /openURL|UIApplication\.shared\.open/, `${rel} opens nothing by itself`);
     // CoffeeDB text is shown verbatim only.

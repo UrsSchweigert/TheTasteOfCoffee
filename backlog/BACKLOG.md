@@ -5096,7 +5096,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - needs: lead, after the code: read https://coffeedb.pro/brand credit rules are already recorded in the ADR 0072 addendum of 2026-12-07 (text credit "Data by coffeeDB"); nothing more to read.
 
 ### M7-T94 iOS: pictures next to coffees
-- status: todo
+- status: done (roaster page rows and the coffee page; the pick lists and the confirm screen keep no picture for now, see the report; the site and lawyer-checklist texts are a separate change)
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93

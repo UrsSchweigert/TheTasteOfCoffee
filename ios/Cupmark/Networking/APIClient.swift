@@ -129,6 +129,30 @@ final class APIClient: Sendable {
         return data
     }
 
+    /// `GET /catalogue_pictures/{image_id}` (ADR 0072, option A2): the server's small copy of a CoffeeDB coffee's picture.
+    /// The answer is a value, not a thrown error, for each status the picture route lists besides 200: the app shows a
+    /// placeholder for all of them. Nothing is cached on disk (the picture belongs to the roaster, the copy lives a day);
+    /// `CataloguePictureLoader` keeps it in memory. The request refuses a constrained network (Low Data Mode), so no
+    /// picture is loaded there. Nothing is logged.
+    func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {
+        let response = try await exchange(.getCataloguePicture, path: ["image_id": imageID])
+        switch response.status {
+        case 200:
+            guard CataloguePictureAnswer.isImage(response.data) else {
+                return .unavailable
+            }
+            return .image(response.data)
+        case 404:
+            return .notFound
+        case 429:
+            return .throttled(retryAfterSeconds: response.retryAfterSeconds)
+        case 503:
+            return .unavailable
+        default:
+            throw APIError(status: response.status)
+        }
+    }
+
     // MARK: - Community and Explore (paid, ADR 0046)
 
     /// `GET /beans/{bean_id}/community`. `notFound` when the bean is not in the catalogue;
@@ -597,6 +621,10 @@ final class APIClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         request.cachePolicy = .reloadIgnoringLocalCacheData
+        if endpoint == .getCataloguePicture {
+            // Pictures are decoration: none is loaded in Low Data Mode (ADR 0072 point 2).
+            request.allowsConstrainedNetworkAccess = false
+        }
         // Bearer header set per request on purpose: the session has no auth-challenge delegate.
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let accept = endpoint.responseContentType {

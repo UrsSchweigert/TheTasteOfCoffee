@@ -422,6 +422,8 @@ enum UITestFixtures {
     static let pickRoasterID = "01JD00000000000000000000R5"
     static let pickSecondRoasterID = "01JD00000000000000000000R6"
     static let pickCoffeeID = "01JD00000000000000000000P1"
+    /// The picture of the first offered coffee (M7-T94): `GET /catalogue_pictures/<id>` answers `catalogueImageJPEG()`.
+    static let pickPictureID = "01JD00000000000000000000P9"
     static let pickOldCoffeeID = "01JD00000000000000000000P2"
     static let pickBeanID = "01JD00000000000000000000B7"
     static let pickRoasterName = "Cupmark Pick Roasters"
@@ -496,6 +498,7 @@ enum UITestFixtures {
                 available: true,
                 vocabularyVersion: Vocabulary.version,
                 prefillAttributes: pickPrefill(),
+                imageId: pickPictureID,
                 coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a1"
             ),
         ])
@@ -524,6 +527,7 @@ enum UITestFixtures {
             available: coffee.available,
             vocabularyVersion: coffee.vocabularyVersion,
             prefillAttributes: coffee.prefillAttributes,
+            imageId: coffee.imageId,
             coffeedbUrl: coffee.coffeedbUrl
         )
     }

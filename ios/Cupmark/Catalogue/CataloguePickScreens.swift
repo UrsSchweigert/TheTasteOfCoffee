@@ -39,6 +39,8 @@ struct CatalogueListContext {
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
     var isBrowsing: Bool { pick == nil }
+    /// The session's coffee pictures (M7-T94, ADR 0072 point 2), loaded from our API only.
+    var pictures: CataloguePictureLoader { session.pictures(reading: client) }
 
     /// "Browse roasters": read-only lists on the account's session.
     static func browsing(client: APIClient, store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, addToShelf: CataloguePickFlow? = nil) -> CatalogueListContext {

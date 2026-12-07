@@ -1,0 +1,236 @@
+import UIKit
+import XCTest
+@testable import Cupmark
+
+/// The picture loader of M7-T94 (ADR 0072, option A2) against a fake reader: the memory cache, the placeholder for every
+/// failure, the 429 and 503 pauses, the limit of loads at once, and cancellation when a row goes off screen.
+@MainActor
+final class CataloguePictureLoaderTests: XCTestCase {
+    /// A scripted reader. `gate` holds every call until `open()`, so a test can see how many run at once.
+    private final class FakeReader: CataloguePictureReading, @unchecked Sendable {
+        private let lock = NSLock()
+        private var calls: [String] = []
+        private var running = 0
+        private var peakRunning = 0
+        private var cancelledCalls = 0
+        private var answer: CataloguePictureAnswer
+        private var gated: Bool
+        private var gateWaiters: [CheckedContinuation<Void, Never>] = []
+
+        init(answer: CataloguePictureAnswer, gated: Bool = false) {
+            self.answer = answer
+            self.gated = gated
+        }
+
+        var requested: [String] { lock.withLock { calls } }
+        var peak: Int { lock.withLock { peakRunning } }
+        var cancelled: Int { lock.withLock { cancelledCalls } }
+
+        func setAnswer(_ new: CataloguePictureAnswer) {
+            lock.withLock { answer = new }
+        }
+
+        func open() {
+            let waiters: [CheckedContinuation<Void, Never>] = lock.withLock {
+                gated = false
+                let current = gateWaiters
+                gateWaiters = []
+                return current
+            }
+            for waiter in waiters {
+                waiter.resume()
+            }
+        }
+
+        func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {
+            lock.withLock {
+                calls.append(imageID.rawValue)
+                running += 1
+                peakRunning = max(peakRunning, running)
+            }
+            defer {
+                lock.withLock { running -= 1 }
+            }
+            let isGated = lock.withLock { gated }
+            if isGated {
+                await withTaskCancellationHandler {
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        lock.withLock { gateWaiters.append(continuation) }
+                    }
+                } onCancel: {
+                    // A cancelled call stays parked until `open()`; it is counted here.
+                    self.lock.withLock { self.cancelledCalls += 1 }
+                    self.open()
+                }
+                try Task.checkCancellation()
+            }
+            return lock.withLock { answer }
+        }
+    }
+
+    private func jpeg(side: CGFloat = 320) -> Data {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
+        let image = renderer.image { context in
+            UIColor.brown.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return image.jpegData(compressionQuality: 0.8) ?? Data()
+    }
+
+    private func imageID(_ n: Int) -> String {
+        FakeSyncBackend.id(n)
+    }
+
+    private func settle() async {
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+    }
+
+    func testACachedPictureMakesNoSecondRequestAndIsDecodedAtTheAskedSize() async throws {
+        let reader = FakeReader(answer: .image(jpeg()))
+        let loader = CataloguePictureLoader(reader: reader)
+        let id = imageID(901)
+
+        let first = await loader.image(for: id, maxPixelSize: 100)
+        let again = await loader.image(for: id, maxPixelSize: 100)
+        let larger = await loader.image(for: id, maxPixelSize: 200)
+
+        XCTAssertNotNil(first)
+        XCTAssertNotNil(again)
+        XCTAssertEqual(max(first?.size.width ?? 0, first?.size.height ?? 0), 100, "downsampled to the displayed pixels")
+        XCTAssertEqual(max(larger?.size.width ?? 0, larger?.size.height ?? 0), 200, "another size comes from the cached bytes")
+        XCTAssertEqual(reader.requested, [id], "one request in all")
+    }
+
+    func testNoIdOrABadIdIsThePlaceholderWithoutARequest() async {
+        let reader = FakeReader(answer: .image(jpeg()))
+        let loader = CataloguePictureLoader(reader: reader)
+        let none = await loader.image(for: nil, maxPixelSize: 100)
+        let bad = await loader.image(for: "not-an-id", maxPixelSize: 100)
+        XCTAssertNil(none)
+        XCTAssertNil(bad)
+        XCTAssertTrue(reader.requested.isEmpty)
+    }
+
+    func testA404IsThePlaceholderAndIsNotAskedAgain() async {
+        let reader = FakeReader(answer: .notFound)
+        let loader = CataloguePictureLoader(reader: reader)
+        let id = imageID(902)
+        let first = await loader.image(for: id, maxPixelSize: 100)
+        let second = await loader.image(for: id, maxPixelSize: 100)
+        XCTAssertNil(first)
+        XCTAssertNil(second)
+        XCTAssertEqual(reader.requested, [id])
+        XCTAssertFalse(loader.isPaused, "one unknown picture does not stop the others")
+        reader.setAnswer(.image(jpeg()))
+        let other = await loader.image(for: imageID(903), maxPixelSize: 100)
+        XCTAssertNotNil(other)
+    }
+
+    func testA429HonoursRetryAfterAndStopsAllLoadingUntilThen() async {
+        var current = Date(timeIntervalSince1970: 1_000_000)
+        let reader = FakeReader(answer: .throttled(retryAfterSeconds: 120))
+        let loader = CataloguePictureLoader(reader: reader, now: { current })
+        let first = await loader.image(for: imageID(904), maxPixelSize: 100)
+        XCTAssertNil(first)
+        XCTAssertTrue(loader.isPaused)
+
+        let during = await loader.image(for: imageID(905), maxPixelSize: 100)
+        XCTAssertNil(during)
+        XCTAssertEqual(reader.requested.count, 1, "no request during the pause")
+
+        current = current.addingTimeInterval(121)
+        XCTAssertFalse(loader.isPaused)
+        reader.setAnswer(.image(jpeg()))
+        let after = await loader.image(for: imageID(905), maxPixelSize: 100)
+        XCTAssertNotNil(after)
+        XCTAssertEqual(reader.requested.count, 2)
+    }
+
+    func testA429WithoutRetryAfterIsTheDailyCapAndStopsForTheDay() async {
+        var current = Date(timeIntervalSince1970: 1_000_000)
+        let reader = FakeReader(answer: .throttled(retryAfterSeconds: nil))
+        let loader = CataloguePictureLoader(reader: reader, now: { current })
+        _ = await loader.image(for: imageID(906), maxPixelSize: 100)
+        current = current.addingTimeInterval(60 * 60)
+        XCTAssertTrue(loader.isPaused, "an hour later it is still stopped")
+        let later = await loader.image(for: imageID(907), maxPixelSize: 100)
+        XCTAssertNil(later)
+        XCTAssertEqual(reader.requested.count, 1)
+    }
+
+    func testA503PausesWithABackoffThatGrows() async {
+        var current = Date(timeIntervalSince1970: 1_000_000)
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader, now: { current })
+        let first = await loader.image(for: imageID(908), maxPixelSize: 100)
+        XCTAssertNil(first)
+        XCTAssertTrue(loader.isPaused)
+        current = current.addingTimeInterval(31)
+        XCTAssertFalse(loader.isPaused, "the first pause is 30 seconds")
+        _ = await loader.image(for: imageID(908), maxPixelSize: 100)
+        current = current.addingTimeInterval(31)
+        XCTAssertTrue(loader.isPaused, "the second pause is 60 seconds")
+        XCTAssertEqual(reader.requested.count, 2)
+    }
+
+    func testATransportFailureIsThePlaceholderWithABackoff() async {
+        struct Down: CataloguePictureReading {
+            func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {
+                throw APIError.transport(.notConnectedToInternet)
+            }
+        }
+        let loader = CataloguePictureLoader(reader: Down())
+        let picture = await loader.image(for: imageID(909), maxPixelSize: 100)
+        XCTAssertNil(picture)
+        XCTAssertTrue(loader.isPaused)
+    }
+
+    func testOnlyAFewLoadsRunAtOnceAndTheRestWait() async {
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        let loader = CataloguePictureLoader(reader: reader, maximumLoads: 3)
+        var tasks: [Task<UIImage?, Never>] = []
+        for n in 0..<8 {
+            let id = imageID(910 + n)
+            tasks.append(Task { await loader.image(for: id, maxPixelSize: 100) })
+        }
+        await settle()
+        XCTAssertEqual(reader.requested.count, 3, "three at once, five waiting")
+        reader.open()
+        var loaded = 0
+        for task in tasks {
+            if await task.value != nil {
+                loaded += 1
+            }
+        }
+        XCTAssertEqual(loaded, 8)
+        XCTAssertEqual(reader.requested.count, 8)
+        XCTAssertLessThanOrEqual(reader.peak, 3)
+    }
+
+    func testARowThatGoesOffScreenCancelsItsRunningAndItsWaitingLoad() async {
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        let loader = CataloguePictureLoader(reader: reader, maximumLoads: 1)
+        let running = Task { await loader.image(for: imageID(920), maxPixelSize: 100) }
+        let waiting = Task { await loader.image(for: imageID(921), maxPixelSize: 100) }
+        await settle()
+        XCTAssertEqual(reader.requested.count, 1, "the second one waits for a slot")
+
+        waiting.cancel()
+        await settle()
+        running.cancel()
+        let runningResult = await running.value
+        let waitingResult = await waiting.value
+        XCTAssertNil(runningResult)
+        XCTAssertNil(waitingResult)
+        XCTAssertEqual(reader.cancelled, 1, "the running request was cancelled")
+        XCTAssertEqual(reader.requested.count, 1, "the waiting load never made a request")
+        XCTAssertFalse(loader.isPaused, "a cancelled load is not a failure")
+
+        // The slot is free again.
+        reader.open()
+        let next = await loader.image(for: imageID(922), maxPixelSize: 100)
+        XCTAssertNotNil(next)
+    }
+}

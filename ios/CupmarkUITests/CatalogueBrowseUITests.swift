@@ -134,4 +134,24 @@ final class CatalogueBrowseUITests: XCTestCase {
         add.tap()
         XCTAssertTrue(app.buttons["catalogue-confirm-save"].waitForExistence(timeout: 15), "the confirm screen")
     }
+
+    /// The picture (M7-T94): the stub serves a small JPEG for the fixture `image_id`, the row shows it, and so does the
+    /// coffee page. The row's text and its two buttons stay as they were.
+    @MainActor
+    func testThePictureShowsOnTheRowAndOnTheCoffeePage() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openRoasterPage(app)
+        let picture = element("catalogue-picture", in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 20), "the picture on the coffee row")
+        XCTAssertFalse(element("catalogue-picture-placeholder", in: app).exists, "no placeholder once the picture is there")
+        XCTAssertTrue(element("catalogue-browse-coffee-\(pickCoffee)", in: app).label.hasPrefix("Cupmark Pick Lot, "), "the row's text is unchanged")
+        XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].exists, "Add to shelf is unchanged")
+
+        let learn = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"]
+        XCTAssertTrue(learn.exists)
+        learn.tap()
+        XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
+        XCTAssertTrue(element("catalogue-page-picture", in: app).waitForExistence(timeout: 20), "the picture at the top of the coffee page")
+        XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB stays")
+    }
 }

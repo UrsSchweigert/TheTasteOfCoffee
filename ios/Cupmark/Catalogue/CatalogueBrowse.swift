@@ -91,7 +91,7 @@ struct CatalogueRoasterPageScreen: View {
     }
 
     private var pageContext: CatalogueCoffeePageContext {
-        CatalogueCoffeePageContext(vocabulary: context.vocabulary, language: context.language, countryCode: country.countryCode, addToShelf: context.addToShelf)
+        CatalogueCoffeePageContext(vocabulary: context.vocabulary, language: context.language, countryCode: country.countryCode, addToShelf: context.addToShelf, pictures: context.pictures)
     }
 
     /// The roaster's name, CoffeeDB text, verbatim.
@@ -143,22 +143,24 @@ struct CatalogueRoasterPageScreen: View {
         let identifier = "catalogue-browse-coffee-\(coffee.catalogueCoffeeId)"
         let isWorking = choice?.pending == coffee.catalogueCoffeeId
         return VStack(alignment: .leading, spacing: 8) {
-            // The picture tile goes to the left of the text here (M7-T94, ADR 0072 point 2).
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: coffee.name)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !labels.isEmpty {
-                    Text(verbatim: CatalogueBrowse.line(labels))
-                        .font(.footnote)
-                        .secondaryText()
+            HStack(alignment: .top, spacing: 12) {
+                CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: coffee.name)
+                        .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if !labels.isEmpty {
+                        Text(verbatim: CatalogueBrowse.line(labels))
+                            .font(.footnote)
+                            .secondaryText()
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: spoken))
+                .accessibilityIdentifier(identifier)
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spoken))
-            .accessibilityIdentifier(identifier)
             CatalogueCoffeeRowButtons(
                 coffeeName: coffee.name,
                 identifier: identifier,
