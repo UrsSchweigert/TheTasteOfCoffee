@@ -4,8 +4,8 @@ import Observation
 /// Reads the roaster of a bean from a catalogue coffee when a screen shows the bean (M7-T16, ADR 0067 point 3: the
 /// roaster is never kept, so it is read when shown).
 ///
-/// - An answer held for the session (the pull's, or an earlier screen's, `CatalogueSession`) is used at once, with no
-///   request.
+/// - An answer held for the session (a sync's read of a new bean, or an earlier screen's, `CatalogueSession`) is
+///   used at once, with no request. The pull does not re-read cached catalogue beans (M7-T78).
 /// - Otherwise one `GET /beans/{bean_id}`, at most once per `CatalogueSession.displayReadInterval` for that bean, so
 ///   showing a screen again or swiping between bags never makes a stream of reads. Only the bean on screen is read;
 ///   no other bean is read ahead. The server answers from its lookup cache and limits.

@@ -5454,7 +5454,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
   - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: alone (store and sync)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
