@@ -522,8 +522,9 @@ final class CatalogueBeanSyncTests: XCTestCase {
     func testAPullMakesNoCatalogueRead() async throws {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
-        var stored = serverBean(id(900))
-        stored.verified = true
+        // Catalogue beans are created unverified and stay so: the realistic state.
+        let stored = serverBean(id(900))
+        XCTAssertFalse(stored.verified)
         let cached = StoredBean(stored)
         try store.addBean(cached, syncState: .synced)
         let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: id(901))
@@ -555,5 +556,27 @@ final class CatalogueBeanSyncTests: XCTestCase {
         await reader.show(beanServerID: id(900), isFromCatalogueCoffee: true, store: store, read: { resource in try await client.getBean(resource) })
         XCTAssertEqual(cached.catalogueCoffeeName, "Made-up Washed Lot, renamed")
         XCTAssertEqual(store.catalogueSession.roaster(ofBean: id(900)), roaster)
+    }
+
+    /// A catalogue bean that is not cached yet (new phone, a coffee saved on another device) is still read once by the
+    /// pull, and keeps its name, link and credit; the next pull does not read it again.
+    func testAPullReadsAnUncachedCatalogueBeanOnce() async throws {
+        let store = try AccountStore.inMemory()
+        let server = try FakeSyncServer()
+        var input = try StoreFixtures.shelfEntryInput()
+        input.beanId = id(900)
+        server.backend.seed(shelfEntry: id(901), input)
+        server.backend.seed(bean: serverBean(id(900)))
+        let puller = Puller(store: store, client: server.client())
+
+        for _ in 0..<2 {
+            guard case .completed = await puller.pull() else {
+                return XCTFail("the pull did not complete")
+            }
+        }
+
+        XCTAssertEqual(server.log.filter { line in line == "GET /beans/\(id(900))" }.count, 1)
+        let bean = try XCTUnwrap(try store.bean(serverID: id(900)))
+        XCTAssertEqual(bean.catalogueCoffee, coffee, "the kept name, link and credit are stored")
     }
 }

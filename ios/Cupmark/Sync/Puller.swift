@@ -37,9 +37,10 @@ struct PullReport: Equatable, Sendable {
 ///
 /// - It fetches, to the last page, `GET /shelf`, `/brews` and `/recipes`, then `GET /profile`,
 ///   then `GET /beans/{bean_id}` for every shelf bean that is not cached, for every cached
-///   one that is not verified yet. A cached bean from a catalogue coffee is not read again by
-///   the pull (M7-T78): the read when a screen shows it (`CatalogueRoasterReader`) refreshes its
-///   kept name and holds its roaster for the session (ADR 0067 point 3).
+///   one that is not verified yet. A cached bean from a catalogue coffee is never read again by
+///   the pull, verified or not (M7-T78); one that is not cached yet is read (it needs its name,
+///   link and credit). The read when a screen shows it (`CatalogueRoasterReader`) refreshes the
+///   kept name and holds the roaster for the session (ADR 0067 point 3).
 /// - Nothing is written until every request has answered; then the merge runs in one go on
 ///   the main actor and saves once. A failed request writes nothing.
 /// - The merge, per item:
@@ -194,8 +195,8 @@ final class Puller {
     }
 
     /// The beans of the server's and the device's shelf entries that are not cached, or are
-    /// cached and not verified yet, in a fixed order. A catalogue coffee's bean is read when
-    /// shown, not here (M7-T78).
+    /// cached, not from a catalogue coffee and not verified yet, in a fixed order. A cached
+    /// catalogue coffee's bean is read when shown, not here (M7-T78).
     private func beansToFetch(shelf: [API.ShelfEntry]) throws -> [String] {
         let localBeans: [StoredBean]
         let localEntries: [StoredShelfEntry]
@@ -205,10 +206,13 @@ final class Puller {
         } catch {
             throw Stop.store
         }
-        var verified: [String: Bool] = [:]
+        // A cached bean is read again only while it is not verified, and never when it is
+        // from a catalogue coffee (those stay unverified).
+        var settled: [String: Bool] = [:]
         for bean in localBeans {
             if let id = bean.serverID {
-                verified[id] = (verified[id] ?? false) || bean.verified
+                let done = bean.verified || bean.isFromCatalogueCoffee
+                settled[id] = (settled[id] ?? false) || done
             }
         }
         var shelfBeans = Set(shelf.map { entry in entry.values.beanId })
@@ -218,7 +222,7 @@ final class Puller {
             }
         }
         return shelfBeans
-            .filter { id in verified[id] != true }
+            .filter { id in settled[id] != true }
             .sorted()
     }
 
