@@ -2348,6 +2348,17 @@ Planning notes (planned 2026-11-25):
   - docs/04 and the strings (en and de) are updated; unit, UI and small-phone tests. Mac: the local check and the `ios` job; the owner checks it on the phone.
 - note (2026-12-05, ios-engineer, branch `task/m2-t168-bag-autosave`, stacked on M2-T140): built. On a stored bag every setter of `ShelfEntryEditorModel` writes at once through `change(_:)`: it reads the bag from the store, changes only that field, writes nothing when the value is the same, else one write with one queued update (`markUpdated`); another coffee is `AccountStore.changeCoffee` at once, after the existing confirmation with brews. The screen reads the bag back after every write and every store save, so a pulled value is never overwritten by an older screen value. "Save" exists only while adding (the add flow, "Wrong coffee?" by scan or description, unchanged); the bag name sheet keeps its own Save (typed text). The swipe's refusal, its hint (`bag.swipe_unsaved`), the line "The photo is saved at once" (`bag_photo.saved_at_once`) and the camera's "save the new coffee first" (`bag_photo.save_first`) are gone. A roast date switched off and on again on the same screen comes back. No contract, backend, schema or outbox change: the outbox already carries changes in a row in one unsent update and queues a second one behind an update on its way. Decision in ADR 0068 (addendum in ADR 0066). Run on the Mac (iPhone 18 Pro, iOS 27.2): all unit tests (1,772, StoreKit session tests skipped as in CI), new `BagAutosaveTests` (11: no write without a change, each change at once offline, several offline changes as one PUT with the last values, a change while a PUT is on its way sent after it, a pulled value kept, a failed write, a parked operation, a newer vocabulary id, the add flow's Save, the roast date switch); UI tests BagSwipe, BagScreen, BagCharacteristics, BagOwnPhoto, AddBagFlow, BagText (29) pass; on cupmark-se the bag screen tests of SmallPhoneLayoutUITests, BagSwipe, the German large-text photo control and Wrong coffee with brews; all script tests and repo checks. Owner, on the phone: change a date, size, price, characteristic and the coffee of a stored bag, leave at once or swipe on, and see each kept after a sync and on a second device. Review fixes (2026-12-05): a characteristic of a newer vocabulary, shown as "Not set", is no longer removed (and sent) by a tap on that "Not set", in every characteristic control; "Use the coffee's value" still removes it. The remembered roast date is for a stored bag only. A bag whose stored purchase date cannot be read says why a change springs back (new string `shelf.entry.needs_purchase_date`, en and de). Three more `BagAutosaveTests`; all 1,775 unit tests pass; BagCharacteristics and BagSwipe UI tests rerun.
 
+### M2-T173 iOS: the finished (used up) bags are a subsection of "Your bags"
+- status: todo
+- owner: ios-engineer
+- batch: ios-community (the same title screen list as M4-T48), or the next app batch
+- depends: none
+- implements: owner request of 2026-12-07 ("add the section for used up bags as a subsection to my bags"); supersedes the placement of M2-T90 (finished bags at the bottom of the list, under the photo section)
+- acceptance:
+  - On the title screen the "Finished" group moves from the bottom of the list (under "Your cup shots") to directly under the current bags, inside the "Your bags" section: after the last current bag card a smaller sub-header "Finished" (collapsed by default as now, with its count) that expands to the finished bag cards; it shows only while at least one bag is finished, as now. It is visibly a part of "Your bags" (indented or a lighter header, the ADR-0032 colour pairings; no new pairing without the colour audit).
+  - Everything else of M2-T68, T82 and T90 stays: a finished bag leaves the shelf scene, swipe actions "Mark as finished" and "Put back on the shelf", the selection moving to the bag now at its place, group changes without row animation, expansion state kept as now. The community strip of M4-T48, if built, shows on finished bags too.
+  - Tests: the shelf model / section order test (finished subsection comes after the current bags and before the cup shots), `FinishedBagsUITests` follows the new place (it no longer needs the long scroll; do not weaken what it proves). VoiceOver: the sub-header is a button with expanded or collapsed state and the count. docs/04, `docs/design/title-screen-look.md` (finished bags section) updated. Mac: the `ios` job and the touched UI tests.
+
 ## M3 Aggregation
 
 Goal: community aggregates per bean and per method, and the rankings, are rebuilt every night from the source of truth, so they converge on create, edit, delete, consent change and account deletion with no incremental bookkeeping. A failed run changes nothing.
@@ -3606,6 +3617,54 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Tests: unit tests for the collapse rules (collapsible before the last 5 days, never in them, remembered per trial end date, cleared at sign-out); a UI test for collapse and expand, which also adds the trial-banner UI test from issue #276.
   - Mac: the local check and the `ios` job.
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. The banner (`TrialBannerSection`) has "View plans" (`trial-banner-view-plans`, opens the paywall, replaces "Subscribe") and "Hide" (`trial-banner-hide`) before and in the last 5 days, and "Stay free" only in the last 5. Hide collapses to a hourglass chip (`trial-banner-chip`, VoiceOver label = days left, hint "Shows the banner again"; the whole row is the target) with a short scale-and-fade (0.25 s), none with Reduce Motion. `TrialChoice` keeps the collapse against the trial end date (`trialBannerCollapsed`), `forgetCachedEntitlement` clears it. Found: the banner never appeared in the UI-test launch, because its `.task` and `.onReceive` sat on a view that is empty until the entitlement is read, and a modifier on an empty view does not run (this is very likely issue #276). The state now lives in `TrialBannerModel`, loaded by the title screen's list. Also found: a plain button in a list row fills the row, so the chip needs a content shape to take taps over its blank part. UI-test launches get a trial end date with `-CupmarkUITestTrialDaysLeft <n>` and forget the banner's choices at launch. Tests: `PaywallTests` (collapsible in every shown state, per end date, cleared at sign-out), `UITestSupportTests`, `PaywallUITests.testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall` (20 days and 3 days left).
+
+### M4-T45 Design: community information on the user's own coffees on the title screen, rankings for community ratings only
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M7-T91
+- implements: owner request of 2026-12-07, adjusted the same day ("put this display and information on my coffees on the title screen, where all my coffees are listed anyway, and use the community rankings for community ratings only")
+- acceptance:
+  - ADR 0074 decides the layout. Today the Explore screen lists "Your coffees" and the rankings as text rows; each row pushes a bean page with the community numbers (`ExploreBeanScreen`). Decision to record: (1) **Title screen, "Your bags":** each of the user's coffees keeps its shelf bag card, with the picture at the left (the CoffeeDB picture of M7-T94 for a catalogue coffee, the server's stored catalogue image of ADR 0011 for an Open Food Facts coffee, else the shelf's bag artwork) and gains the community headline: the overall score with stars, the number of raters and, when at least 5 raters contributed to that part, the buy-again share and the three most-picked flavour notes as chips. A tap on the card's community strip (a chevron button, not the whole card, so the card keeps its present tap) unfolds the rest of the bean page in place: criteria bars, method breakdown, top recipes and notes; one card open at a time, a second tap closes it, no screen is pushed. The detail is read when the card unfolds and kept for the session. Paid users see all of it; a free user sees the overall score for beans they have rated themselves (give-to-get, ADR 0046) and the strip stays closed with the upgrade entry otherwise. (2) **Explore, "Rankings and community numbers":** the "Your coffees" section is removed; the screen is only the rankings, with the filters, as cards with the picture, rank, name, roaster and overall score; a tap on a ranking card opens the community page of that coffee (the existing `ExploreBeanScreen`, one push, because those coffees are not the user's own). (3) The headline numbers come with the lists (the shelf read and `listRankings`), so a list costs no extra request per card; only unfolding costs one read. A bean without 5 raters shows no number.
+  - It states the alternative not chosen (a swipe pager) and why, the 5-rater rules of ADR 0035 and 0047 (headline fields are served only when the part has 5 distinct raters), the shelf card's height and density on the title screen (the strip is one line, collapsed by default; how the shelf carousel and the "Add Brew" path stay unchanged), accessibility (the strip is one element with a combined label; the unfold control is a button with expanded or collapsed state; Dynamic Type: the picture shrinks first, chips wrap), Low Data Mode (no picture), and cost (aggregate reads unchanged in number; picture bytes only from the sources named; no new resource).
+  - It names which screens read the headline: the shelf's list of the user's coffees reads the server per coffee? The ADR fixes where the numbers for the user's own beans come from (a batch read for the shelf's bean ids, one request per screen opening, cached for the session), and states the privacy effect (none: the server already knows the bags).
+
+### M4-T46 Contract: headline community numbers for the user's coffees and the ranking rows
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M4-T45
+- implements: ADR 0074
+- acceptance:
+  - Ranking rows gain the optional headline fields the ADR fixes (rater count bucket as the bean page serves it, buy-again share, up to 3 flavour note ids, a picture reference: the catalogue image id or the CoffeeDB picture address of M7-T92), each present only under the 5-rater rule; a batch read for the headline of up to 50 of the user's own bean ids (the ADR names the route; no list of other users, no per-user data); response only; API version bumped; generated types updated; the aggregate-counter lint (`findAggregateCounters`) and all tests pass.
+
+### M4-T47 Backend: headline numbers for the rankings and for the user's own coffees
+- status: todo
+- owner: backend-engineer
+- batch: server-community
+- depends: M4-T46, M7-T93
+- implements: ADR 0074; invariants 3, 4 and 6
+- acceptance:
+  - `listRankings` and the batch headline read answer the new fields from the nightly aggregates (no new scan; tests with fake aggregates for 0, 4 and 5 raters, a part below 5 raters is absent, the order of rows unchanged, the user id from the token, only bean ids the user has a bag of are answered, others are left out). docs/05 and backend README updated; backend tests pass.
+
+### M4-T48 iOS: the community strip on the title screen's bag cards, and ranking cards
+- status: todo
+- owner: ios-engineer
+- batch: ios-community
+- depends: M4-T47, M7-T94
+- implements: ADR 0074
+- acceptance:
+  - The bag cards of "Your bags" show the community strip and unfold in place as the ADR says (one open at a time, no push); `ExploreBeanScreen`'s content is reused as the unfolded view; the card's own tap and the Add Brew path are unchanged (tests); free-tier give-to-get and the paid gate are unchanged. One batch read per screen opening, kept for the session (test: no request per card; a request when a card unfolds).
+  - The Explore screen drops "Your coffees" and shows the rankings as cards with the picture; a tap opens the existing bean page.
+  - Pictures load by the ADR's order of sources, nothing is stored by the app, none in Low Data Mode; VoiceOver: one combined label for the strip ("overall 4.2 of 5, 23 raters") and the unfold button with its state; Dynamic Type at the largest sizes; strings en and de.
+  - Tests over the card model (which parts show for 0, 4 and 5 raters), UI tests with fixtures: a bag card unfolds and folds on the title screen with no screen pushed; the rankings card opens the bean page; the existing Explore and shelf UI tests follow the new layout without weakening what they prove. docs/04 F4 and the title screen and Explore design notes updated.
+
+### M4-T49 Human: check the community strip and the rankings on the phone
+- status: blocked (owner action; waits for M4-T47 deployed to dev and the ios-community batch)
+- owner: human
+- depends: M4-T48
+- acceptance:
+  - One at a time: the picture and the community strip show on a bag card of the title screen; a card unfolds in place with criteria, methods and top recipes and no extra screen opens; the card's own tap still works; a coffee with fewer than 5 raters shows no numbers; the rankings show only rankings, as cards.
 
 ## M5 Hardening
 
