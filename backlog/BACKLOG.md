@@ -5076,7 +5076,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; the API function may read `/cupmark/<stage>/coffeedb-daily-enabled` (test); no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
 
 ### M7-T102 iOS: the "New today" section with bag cards
-- status: todo
+- status: done (verified on the Mac simulator: NewTodayTests, APIClientTests, NewTodayUITests and ExploreSectionUITests pass; the full UI suite is run by the batch; the phone check is M7-T103)
 - owner: ios-engineer
 - batch: ios-daily
 - depends: M7-T100, M7-T94, M7-T95

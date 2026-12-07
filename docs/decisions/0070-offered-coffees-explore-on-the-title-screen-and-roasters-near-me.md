@@ -156,3 +156,7 @@ No owner cost decision is needed.
    - and for #37: the legal basis for processing a coarse location tied to an account (consent through the permission, or legitimate interest), whether the iOS prompt is enough as consent or an in-app consent step is needed, and the retention statement (none).
 3. **CoffeeDB (#242)** gets one more question with the next message: may the app read one country's full roaster list when a person opens "Roasters near me" (held for that screen only, through our 24-hour cache)? Production waits for #242 anyway (M7-T77).
 4. **On the phone, when the build comes**, check where the Explore section sits and whether the near-me list helps. Also check today, in the dev app's pick flow, whether your local roasters are in CoffeeDB's Germany list at all.
+
+## Addendum, 2026-12-07 (M7-T102)
+
+- ADR 0073 point 5 puts the "New today" section directly under Nearby and above Explore; Explore is still above "Your bags". Point 2.2 reads with that one section in between.

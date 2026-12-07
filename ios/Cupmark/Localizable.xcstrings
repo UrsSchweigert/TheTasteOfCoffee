@@ -14905,6 +14905,42 @@
         }
       }
     },
+    "home.new_today.header" : {
+      "comment" : "Header of the New today section on the title screen: three coffees of the day (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New today"
+          }
+        }
+      }
+    },
+    "home.new_today.spoken %@ %@" : {
+      "comment" : "VoiceOver label of a New today card: the coffee, the roaster, then that it is new today (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, neu heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, new today"
+          }
+        }
+      }
+    },
     "home.explore.header" : {
       "comment" : "Header of the Explore section on the title screen (M7-T85).",
       "extractionState" : "manual",

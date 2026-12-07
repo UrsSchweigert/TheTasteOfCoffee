@@ -250,6 +250,12 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueCoffeePage.self, from: data)
     }
 
+    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No query, no body.
+    func getCatalogueDaily() async throws -> API.CatalogueDaily {
+        let data = try await send(.getCatalogueDaily)
+        return try decode(API.CatalogueDaily.self, from: data)
+    }
+
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`. `beanId` is set when a bean exists.
     func getCatalogueCoffee(_ catalogueCoffeeID: ResourceID) async throws -> API.CatalogueCoffeeDetail {
         let data = try await send(.getCatalogueCoffee, path: ["catalogue_coffee_id": catalogueCoffeeID])
