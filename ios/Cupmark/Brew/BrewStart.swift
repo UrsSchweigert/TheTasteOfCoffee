@@ -9,6 +9,9 @@ enum BrewStart: Hashable, Sendable {
     /// A copy of the last brew (`AccountStore.lastBrewToRepeat(for:)`): the bag's newest brew,
     /// or the newest brew on the device.
     case lastBrew
+    /// A copy of the newest brew of the bag itself, never of another bag (the home screen's Add Brew, M14-T2). When
+    /// the bag has no brew of its own by the time the form opens, the form is blank and says nothing about it.
+    case ownLastBrew
     /// A copy of the recipe with this local id.
     case recipe(UUID)
 }
@@ -18,9 +21,11 @@ extension BrewStart {
     /// has a brew of its own, so the usual brew is repeated with its numbers; else the blank form. A brew of another
     /// bag never counts: Add Brew is not "Repeat Last Brew" (whose fallback to the newest brew on the device, ADR 0028,
     /// stays on the bag screen and the shelf swipe), and a blank form is the honest first brew of a new bag. A finished
-    /// bag is not a target of Add Brew and starts blank. Pure, so it is tested without a store.
+    /// bag is not a target of Add Brew and starts blank. The start is `.ownLastBrew`, not `.lastBrew`: should the
+    /// bag's brew be gone between this choice and the form opening (a sync, a delete), the form is blank and does not
+    /// take another bag's numbers. Pure, so it is tested without a store.
     static func forAddBrew(bagHasOwnBrew: Bool, bagIsFinished: Bool) -> BrewStart {
-        bagHasOwnBrew && !bagIsFinished ? .lastBrew : .blank
+        bagHasOwnBrew && !bagIsFinished ? .ownLastBrew : .blank
     }
 }
 

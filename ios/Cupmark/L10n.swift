@@ -300,7 +300,8 @@ enum L10n {
     // forms English and German have, and what VoiceOver reads ("Save, 3 still to score"; `ratingSave` alone when none is missing).
     static func ratingSaveRemainingOne(bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.one", bundle: bundle) }
     static func ratingSaveRemainingOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.other \(count)", bundle: bundle) }
-    static func ratingSaveWithRemaining(_ remaining: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining \(remaining)", bundle: bundle) }
+    static func ratingSaveWithRemainingOne(bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining.one", bundle: bundle) }
+    static func ratingSaveWithRemainingOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining.other \(count)", bundle: bundle) }
     static var ratingLater: LocalizedStringKey { "rating.later" }
     static var ratingBrewHeader: LocalizedStringKey { "rating.brew_header" }
     static var ratingBrewedAt: LocalizedStringKey { "rating.brewed_at" }

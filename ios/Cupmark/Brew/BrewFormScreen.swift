@@ -369,7 +369,7 @@ struct BrewFormScreen: View {
         switch model.startedFrom {
         case .blank:
             return nil
-        case .lastBrew:
+        case .lastBrew, .ownLastBrew:
             return L10n.brewStartedFromLastBrew
         case .recipe:
             return L10n.brewStartedFromRecipe

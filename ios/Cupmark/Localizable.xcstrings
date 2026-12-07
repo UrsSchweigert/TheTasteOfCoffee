@@ -6697,20 +6697,38 @@
         }
       }
     },
-    "rating.save.with_remaining %@" : {
-      "comment" : "What VoiceOver reads for the Save pill at the bottom of the rating while criteria are missing (M14-T5): %@ is the count sentence, for example \"3 still to score\".",
+    "rating.save.with_remaining.one" : {
+      "comment" : "What VoiceOver reads for the Save pill at the bottom of the rating while one criterion is missing (M14-T5).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speichern, %@"
+            "value" : "Speichern, noch 1 Kriterium ohne Punkte"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save, %@"
+            "value" : "Save, 1 still to score"
+          }
+        }
+      }
+    },
+    "rating.save.with_remaining.other %@" : {
+      "comment" : "What VoiceOver reads for the Save pill at the bottom of the rating while several criteria are missing (M14-T5): %@ is the number, for example 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern, noch %@ Kriterien ohne Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save, %@ still to score"
           }
         }
       }

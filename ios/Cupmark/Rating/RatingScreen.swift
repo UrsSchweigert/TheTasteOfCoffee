@@ -503,7 +503,7 @@ struct RatingScreen: View {
         }
         .buttonStyle(.titlePill(.amber))
         .disabled(!model.canSave)
-        .accessibilityLabel(savePillLabel(remaining: remaining))
+        .accessibilityLabel(savePillLabel(missing: model.isReadOnly ? 0 : model.draft.missingCriteria.count))
         // Voice Control: "Tap Save" also while the count is part of the label.
         .accessibilityInputLabels([Text(L10n.ratingSave)])
         .accessibilityIdentifier("rating-save-pill")
@@ -513,9 +513,9 @@ struct RatingScreen: View {
     }
 
     /// "Save", or "Save, 3 still to score" (M14-T5).
-    private func savePillLabel(remaining: String?) -> Text {
-        if let remaining {
-            return Text(verbatim: L10n.ratingSaveWithRemaining(remaining))
+    private func savePillLabel(missing: Int) -> Text {
+        if let label = RatingSavePill.accessibilityLabel(missing: missing) {
+            return Text(verbatim: label)
         }
         return Text(L10n.ratingSave)
     }
@@ -779,12 +779,17 @@ enum RatingSavePill {
         return L10n.ratingSaveRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
     }
 
-    /// What VoiceOver reads while criteria are missing: "Save, 3 still to score". Nil when none is missing: the
-    /// pill's title, "Save", is read.
+    /// What VoiceOver reads while criteria are missing: "Save, 3 still to score". Whole sentences of their own in the
+    /// catalogue, so German has its lower case after the comma ("Speichern, noch 8 Kriterien ohne Punkte"). Nil when
+    /// none is missing: the pill's title, "Save", is read.
     static func accessibilityLabel(missing: Int, locale: Locale = .current, bundle: Bundle = .main) -> String? {
-        remainingText(missing: missing, locale: locale, bundle: bundle).map { remaining in
-            L10n.ratingSaveWithRemaining(remaining, bundle: bundle)
+        if missing <= 0 {
+            return nil
         }
+        if missing == 1 {
+            return L10n.ratingSaveWithRemainingOne(bundle: bundle)
+        }
+        return L10n.ratingSaveWithRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
     }
 }
 

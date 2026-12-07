@@ -37,7 +37,8 @@ final class RatingSavePillTests: XCTestCase {
         let deDE = Locale(identifier: "de_DE")
         XCTAssertEqual(RatingSavePill.accessibilityLabel(missing: 3, locale: enUS, bundle: english), "Save, 3 still to score")
         XCTAssertEqual(RatingSavePill.accessibilityLabel(missing: 1, locale: enUS, bundle: english), "Save, 1 still to score")
-        XCTAssertEqual(RatingSavePill.accessibilityLabel(missing: 8, locale: deDE, bundle: german), "Speichern, Noch 8 Kriterien ohne Punkte")
+        XCTAssertEqual(RatingSavePill.accessibilityLabel(missing: 8, locale: deDE, bundle: german), "Speichern, noch 8 Kriterien ohne Punkte")
+        XCTAssertEqual(RatingSavePill.accessibilityLabel(missing: 1, locale: deDE, bundle: german), "Speichern, noch 1 Kriterium ohne Punkte")
         // Nothing missing: the pill's own title, "Save", is read.
         XCTAssertNil(RatingSavePill.accessibilityLabel(missing: 0, locale: enUS, bundle: english))
         XCTAssertNil(RatingSavePill.accessibilityLabel(missing: -1, locale: enUS, bundle: english))

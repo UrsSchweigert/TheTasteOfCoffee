@@ -297,6 +297,55 @@ final class BrewReferenceSeedTests: XCTestCase {
         let other = try XCTUnwrap(seededMethods(set).first { method in method != earlier.method })
         model.method = other
         XCTAssertEqual(model.draft.value(of: .dose), BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: other))).dose)
+        // Back to the method the phone has a brew of: the reference values of the other method go, none come, and
+        // the first tap starts at the person's own latest value, as it always did.
+        model.method = earlier.method
+        XCTAssertEqual(model.draft, BrewDraft(method: earlier.method), "a method with an earlier brew is not seeded")
+        model.increment(.dose)
+        let ownDose = try XCTUnwrap(BrewDraft(earlier).value(of: .dose))
+        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .dose)), ownDose, accuracy: 0.0001, "the first tap shows the person's own latest dose")
+    }
+
+    /// The rule of the reviewer's round (M14-T4): the reference recipe gives the first values only while the phone
+    /// has no brew of that method, on any bag. With one, the person's own latest value is the start.
+    func testAMethodThePhoneHasABrewOfOnAnotherBagIsNotSeeded() throws {
+        let set = try bundled()
+        let store = try AccountStore.inMemory()
+        let first = try StoreFixtures.syncedShelfEntry(in: store)
+        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(earlier, shelfEntry: first)
+        let brewed = try XCTUnwrap(earlier.method)
+        XCTAssertNotNil(set.seedRecipe(for: brewed), "the fixture's method has a reference recipe, so the rule is what holds it back")
+        let bean = try XCTUnwrap(first.bean)
+        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(other, bean: bean, syncState: .synced)
+
+        // The first brew of the other bag: nothing preselected.
+        let model = try model(other, store)
+        XCTAssertNil(model.method)
+        model.method = brewed
+        XCTAssertEqual(model.draft, BrewDraft(method: brewed), "no reference value: the phone has a brew of this method")
+        model.increment(.water)
+        let ownWater = try XCTUnwrap(BrewDraft(earlier).value(of: .water))
+        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .water)), ownWater, accuracy: 0.0001, "the first tap shows the person's own latest water")
+
+        // A method without a brew on the phone still takes its reference values.
+        let fresh = try XCTUnwrap(seededMethods(set).first { method in method != brewed })
+        model.method = fresh
+        XCTAssertEqual(model.draft.value(of: .dose), BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: fresh))).dose)
+    }
+
+    func testABrewThatIsBeingRemovedDoesNotHoldTheSeedBack() throws {
+        let set = try bundled()
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(earlier, shelfEntry: entry)
+        let brewed = try XCTUnwrap(earlier.method)
+        try store.markDeleted(earlier)
+        let model = try model(entry, store)
+        model.method = brewed
+        XCTAssertEqual(model.draft.value(of: .dose), BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: brewed))).dose)
     }
 
     func testAnEmptySetSeedsNothing() throws {

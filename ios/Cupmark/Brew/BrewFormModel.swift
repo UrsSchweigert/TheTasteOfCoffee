@@ -74,6 +74,9 @@ final class BrewFormModel {
     private let haptics: any Haptics
     /// The latest brews on the device, newest first.
     private let recentBrews: [BrewDraft]
+    /// The methods the phone has a brew of, on any bag: such a method is not seeded from a reference recipe, the
+    /// person's own latest values are the start (M14-T4).
+    private let brewedMethods: Set<Vocabulary.Method>
     /// Adds the brew to the entry, runs the last argument (the recipe kept with it, staged
     /// after the brew's create) and saves (`AccountStore.addBrew`). Tests replace it to make
     /// the write fail.
@@ -101,6 +104,7 @@ final class BrewFormModel {
         self.referenceRecipes = referenceRecipes
         self.addBrew = addBrew
         let brews = (try? store.brewsNewestFirst()) ?? []
+        brewedMethods = Set(brews.compactMap { brew in brew.method })
         recentBrews = brews.prefix(BrewFormModel.recentBrewLimit).map { brew in BrewDraft(brew) }
         let entry = try? store.shelfEntry(localID: localID)
         if let entry, entry.syncState != .pendingDelete {
@@ -108,10 +112,12 @@ final class BrewFormModel {
             roastDate = entry.roastDate
             let copy = BrewFormModel.startingDraft(start, entry: entry, store: store)
             draft = copy?.draft ?? BrewDraft(method: entry.liveBrewsNewestFirst.first?.method)
-            startedFrom = copy == nil ? .blank : start
+            // A copy of the bag's own last brew is a copy of the last brew to everything that asks (the note, the
+            // rating's offer); without one it is the blank form, and that is not a failure (M14-T2).
+            startedFrom = copy == nil ? .blank : (start == .ownLastBrew ? .lastBrew : start)
             replacesStartedRecipe = copy?.replaceable ?? false
             copiedBrewID = copy?.copiedBrewID
-            failure = copy == nil && start != .blank ? .startNotFound : nil
+            failure = copy == nil && start != .blank && start != .ownLastBrew ? .startNotFound : nil
         } else {
             bean = ShelfBeanSummary(nil)
             roastDate = nil
@@ -136,6 +142,11 @@ final class BrewFormModel {
             return nil
         case .lastBrew:
             guard let brew = try? store.lastBrewToRepeat(for: entry) else {
+                return nil
+            }
+            return (BrewDraft(brew), false, brew.localID)
+        case .ownLastBrew:
+            guard let brew = entry.liveBrewsNewestFirst.first else {
                 return nil
             }
             return (BrewDraft(brew), false, brew.localID)
@@ -187,8 +198,10 @@ final class BrewFormModel {
     /// values from the method's reference recipe (`ReferenceRecipeSet.seedRecipe(for:)`), where the recipe defines
     /// them and the method allows them. Choosing another method seeds again, but only the fields the person has not
     /// touched: a value they set or cleared stays (unless the new method does not allow the field at all, M2-T26). A
-    /// form that copies a brew or a recipe is never seeded: the copy wins. A method without reference recipes (batch
-    /// filter, the machine methods) seeds nothing, and the steppers start where they always did.
+    /// form that copies a brew or a recipe is never seeded: the copy wins. A method the phone already has a brew of
+    /// (on any bag) is not seeded either: the steppers then start at the person's own latest value of that method
+    /// (`seed(for:)`), as they always did. A method without reference recipes (batch filter, the machine methods)
+    /// seeds nothing, and the steppers start where they always did.
     var method: Vocabulary.Method? {
         get { draft.method }
         set {
@@ -205,7 +218,7 @@ final class BrewFormModel {
             return
         }
         let seed = draft.method
-            .flatMap { method in referenceRecipes.seedRecipe(for: method) }
+            .flatMap { method in brewedMethods.contains(method) ? nil : referenceRecipes.seedRecipe(for: method) }
             .map { recipe in BrewReferenceSeed(recipe) }
         for field in BrewSeedField.allCases where !touchedFields.contains(field) {
             // What the previous method's recipe put there goes first, so a field this recipe does not define is not set.

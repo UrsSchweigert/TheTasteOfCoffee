@@ -44,7 +44,7 @@ final class AddBrewStartTests: XCTestCase {
     // MARK: - The choice, pure
 
     func testTheChoiceIsTheLastBrewOnlyForACurrentBagWithABrewOfItsOwn() {
-        XCTAssertEqual(BrewStart.forAddBrew(bagHasOwnBrew: true, bagIsFinished: false), .lastBrew)
+        XCTAssertEqual(BrewStart.forAddBrew(bagHasOwnBrew: true, bagIsFinished: false), .ownLastBrew)
         XCTAssertEqual(BrewStart.forAddBrew(bagHasOwnBrew: false, bagIsFinished: false), .blank)
         XCTAssertEqual(BrewStart.forAddBrew(bagHasOwnBrew: true, bagIsFinished: true), .blank)
         XCTAssertEqual(BrewStart.forAddBrew(bagHasOwnBrew: false, bagIsFinished: true), .blank)
@@ -69,7 +69,7 @@ final class AddBrewStartTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let earlier = try brew(on: entry, at: "2026-11-25T08:30:00.123Z", doseDg: 185, in: store)
-        XCTAssertEqual(store.addBrewStart(forBag: entry.localID), .lastBrew)
+        XCTAssertEqual(store.addBrewStart(forBag: entry.localID), .ownLastBrew)
 
         let flow = try flow(entry, store)
         XCTAssertEqual(flow.form.startedFrom, .lastBrew, "the form says what it was copied from")
@@ -103,7 +103,7 @@ final class AddBrewStartTests: XCTestCase {
         XCTAssertNil(flow.form.copiedBrewID)
         XCTAssertNil(flow.form.draft.value(of: .dose), "another bag's dose is not copied")
         // The bag that has the brew still repeats it.
-        XCTAssertEqual(store.addBrewStart(forBag: first.localID), .lastBrew)
+        XCTAssertEqual(store.addBrewStart(forBag: first.localID), .ownLastBrew)
 
         // "Repeat Last Brew" on the bag screen and the shelf swipe is asked for by name: the newest brew on the
         // device, as before (ADR 0028).
@@ -118,6 +118,35 @@ final class AddBrewStartTests: XCTestCase {
         )
         XCTAssertEqual(repeatFlow.form.startedFrom, .lastBrew)
         XCTAssertEqual(repeatFlow.form.copiedBrewID, elsewhere.localID)
+    }
+
+    /// The race between the choice and the form: the bag's only brew goes (a delete, a sync) after Add Brew decided
+    /// to copy it. The form is blank, without a failure note, and never takes another bag's brew.
+    func testAnOwnBrewThatIsGoneWhenTheFormOpensGivesABlankFormNotAnotherBagsBrew() throws {
+        let store = try AccountStore.inMemory()
+        let first = try StoreFixtures.syncedShelfEntry(in: store)
+        let other = try otherEntry(like: first, in: store)
+        try brew(on: first, at: "2026-11-24T08:30:00.123Z", doseDg: 185, in: store)
+        let own = try brew(on: other, at: "2026-11-25T08:30:00.123Z", doseDg: 150, in: store)
+
+        // The choice is made while the bag has its brew.
+        let route = BrewRoute(shelfEntryLocalID: other.localID, start: store.addBrewStart(forBag: other.localID))
+        XCTAssertEqual(route.start, .ownLastBrew)
+        // The brew goes before the form opens.
+        try store.markDeleted(own)
+
+        let now = try now()
+        let flow = BrewFlowModel(
+            route: route,
+            store: store,
+            now: { now },
+            calendar: try StoreFixtures.calendar("Europe/Berlin"),
+            haptics: HapticsSpy()
+        )
+        XCTAssertEqual(flow.form.startedFrom, .blank)
+        XCTAssertNil(flow.form.copiedBrewID, "the other bag's brew is not copied")
+        XCTAssertNil(flow.form.draft.value(of: .dose), "none of the other bag's numbers")
+        XCTAssertNil(flow.form.failure, "a blank form is the answer, not an error")
     }
 
     func testAFinishedBagStartsBlank() throws {
