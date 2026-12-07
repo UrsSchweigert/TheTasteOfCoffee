@@ -4943,6 +4943,64 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - The lawyer's answer and CoffeeDB's reply are recorded on the issues and in ADR 0070; each change they ask for becomes a task.
 
+### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M7-T88
+- implements: owner request of 2026-12-07 ("most coffee pages have pictures: show them next to the coffee with a button Add to shelf")
+- acceptance:
+  - ADR 0072 decides how a picture reaches the screen. Facts: CoffeeDB's API gives `CoffeeLot.image_url` ("the image to render") and `Roaster.logo_image_url`; our server drops them today. Options: (A) the app loads the picture directly from the address CoffeeDB gives (https only, host checked by the server against CoffeeDB's published image hosts, shown in memory and the system URL cache only, never stored in the bag, the store, the outbox or an export; the phone's address reaches CoffeeDB's picture host, which the privacy text must say, issue #37); (B) our server fetches and serves a copy (extra storage, cost and a licence question; ADR 0011 does this for Open Food Facts, but the CoffeeDB terms allow answers to be kept 24 hours only). Recommendation: A, with the privacy line and a reading of https://coffeedb.pro/brand (credit "Data by coffeeDB" stays next to each picture).
+  - It fixes where pictures show (roaster page coffee rows, pick-flow coffee lists, the confirm screen; not the shelf or bag), the size and placeholder, VoiceOver (decorative: the coffee name is read, not the picture), Dynamic Type, and the data saver rule (no picture when Low Data Mode is on).
+  - It fixes the Add to shelf button: on the roaster page (browse) each coffee row gets "Add to shelf", which opens the same confirm screen as the pick flow (`CatalogueCoffeeConfirmScreen`), and then saves the bag as the pick flow does (no new API; `POST /beans` with the catalogue coffee id). Browse stays read only until the button is tapped.
+  - Names the privacy delta for the lawyer and for CoffeeDB (#37, #242) and the default taken if they object (switch the pictures off with the lookup switch).
+
+### M7-T92 Contract: the picture address on catalogue coffees
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M7-T91
+- implements: ADR 0072
+- acceptance:
+  - `CatalogueCoffee` (and the detail, and the roaster's logo if the ADR keeps it) gain `image_url` (optional, https, length limit, pattern limited to the hosts the ADR names), response only; API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
+
+### M7-T93 Backend: pass the picture address through, checked
+- status: todo
+- owner: backend-engineer
+- batch: server-images (with M7-T92's follow-up server work)
+- depends: M7-T92
+- implements: ADR 0072; invariant 1 (no free text in), ADR 0067
+- acceptance:
+  - The CoffeeDB mapping keeps `image_url` only when it is https and its host is on the ADR's allowlist; anything else is dropped (tests with a fake source: http, other host, userinfo, a very long address, null). The address is cached with the record for at most 24 h and logged nowhere.
+  - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
+
+### M7-T94 iOS: pictures next to coffees
+- status: todo
+- owner: ios-engineer
+- batch: ios-images
+- depends: M7-T93
+- implements: ADR 0072
+- acceptance:
+  - Coffee rows of the roaster page and the pick lists show the picture (small, square, with a neutral placeholder while loading or when there is none), loaded only from the address the server gave, https only, system URL cache only; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
+  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts get the line the ADR names.
+
+### M7-T95 iOS: Add to shelf on the roaster page
+- status: todo
+- owner: ios-engineer
+- batch: ios-images
+- depends: M7-T91
+- implements: ADR 0072; owner request of 2026-12-07
+- acceptance:
+  - Each coffee row on the roaster page has an "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
+  - UI test: from the title screen to Browse roasters, a roaster, Add to shelf, confirm: the bag is on the shelf. Strings en and de.
+
+### M7-T96 Human: check pictures and Add to shelf on the phone
+- status: blocked (owner action; waits for M7-T94, T95 and a dev deploy of M7-T93)
+- owner: human
+- depends: M7-T94, T95
+- acceptance:
+  - One at a time on the phone: pictures show next to coffees; none in Low Data Mode; Add to shelf puts the bag on the shelf; the credit is next to each picture.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
