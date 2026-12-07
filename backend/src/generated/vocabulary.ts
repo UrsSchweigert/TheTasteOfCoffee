@@ -2415,6 +2415,548 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         }
       }
     }
+  },
+  "7": {
+    "lists": {
+      "bag_sizes": [
+        "g_250",
+        "g_500",
+        "g_1000"
+      ],
+      "criteria": [
+        "aroma",
+        "flavour",
+        "aftertaste",
+        "acidity",
+        "body",
+        "sweetness",
+        "balance",
+        "overall"
+      ],
+      "feedback_topics": [
+        "wish",
+        "problem",
+        "praise",
+        "other"
+      ],
+      "flavour_notes": [
+        "berry",
+        "cherry",
+        "plum",
+        "peach",
+        "apricot",
+        "apple",
+        "pear",
+        "grape",
+        "lemon",
+        "lime",
+        "orange",
+        "grapefruit",
+        "mandarin",
+        "bergamot",
+        "pineapple",
+        "mango",
+        "passion_fruit",
+        "banana",
+        "coconut",
+        "lychee",
+        "raisin",
+        "prune",
+        "date",
+        "fig",
+        "jasmine",
+        "rose",
+        "lavender",
+        "orange_blossom",
+        "elderflower",
+        "chamomile",
+        "hibiscus",
+        "black_tea",
+        "green_tea",
+        "mint",
+        "fresh_herbs",
+        "grass",
+        "honey",
+        "caramel",
+        "toffee",
+        "brown_sugar",
+        "maple_syrup",
+        "molasses",
+        "vanilla",
+        "milk_chocolate",
+        "dark_chocolate",
+        "cocoa",
+        "nougat",
+        "hazelnut",
+        "almond",
+        "walnut",
+        "peanut",
+        "pecan",
+        "marzipan",
+        "cinnamon",
+        "clove",
+        "nutmeg",
+        "cardamom",
+        "black_pepper",
+        "anise",
+        "ginger",
+        "liquorice",
+        "toasted_bread",
+        "biscuit",
+        "malt",
+        "cereal",
+        "smoke",
+        "tobacco",
+        "burnt",
+        "red_wine",
+        "white_wine",
+        "rum",
+        "whisky",
+        "overripe_fruit",
+        "forest_floor",
+        "wood",
+        "cedar",
+        "leather",
+        "mushroom",
+        "musty",
+        "cardboard",
+        "rubber"
+      ],
+      "grinders": [
+        "comandante_c40",
+        "onezpresso_jx_pro",
+        "onezpresso_k_ultra",
+        "timemore_chestnut_c3",
+        "kingrinder_k6",
+        "hario_skerton_pro",
+        "porlex_mini_ii",
+        "baratza_encore",
+        "baratza_encore_esp",
+        "baratza_virtuoso_plus",
+        "fellow_ode_gen_2",
+        "fellow_opus",
+        "wilfa_uniform",
+        "graef_cm_800",
+        "sage_smart_grinder_pro",
+        "sage_dose_control_pro",
+        "niche_zero",
+        "df64",
+        "eureka_mignon_specialita",
+        "pre_ground",
+        "other"
+      ],
+      "intensity_dimensions": [
+        "acidity",
+        "body",
+        "bitterness"
+      ],
+      "intensity_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "machine_amount": [
+        "ristretto",
+        "espresso",
+        "coffee",
+        "long",
+        "extra_long"
+      ],
+      "machine_strength": [
+        "mild",
+        "medium_mild",
+        "medium",
+        "strong",
+        "extra_strong"
+      ],
+      "methods": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon",
+        "fully_automatic",
+        "pod_machine"
+      ],
+      "milk_types": [
+        "none",
+        "dairy",
+        "oat",
+        "soy",
+        "almond",
+        "cashew",
+        "hazelnut",
+        "macadamia",
+        "coconut",
+        "rice",
+        "pea",
+        "other_plant"
+      ],
+      "origins": [
+        "ethiopia",
+        "kenya",
+        "rwanda",
+        "burundi",
+        "tanzania",
+        "uganda",
+        "democratic_republic_of_the_congo",
+        "malawi",
+        "zambia",
+        "zimbabwe",
+        "madagascar",
+        "cameroon",
+        "cote_d_ivoire",
+        "togo",
+        "yemen",
+        "brazil",
+        "colombia",
+        "peru",
+        "ecuador",
+        "bolivia",
+        "venezuela",
+        "guatemala",
+        "honduras",
+        "el_salvador",
+        "nicaragua",
+        "costa_rica",
+        "panama",
+        "mexico",
+        "jamaica",
+        "dominican_republic",
+        "cuba",
+        "haiti",
+        "puerto_rico",
+        "usa",
+        "hawaii",
+        "india",
+        "indonesia",
+        "sumatra",
+        "java",
+        "sulawesi",
+        "bali",
+        "flores",
+        "papua_new_guinea",
+        "vietnam",
+        "laos",
+        "thailand",
+        "myanmar",
+        "china",
+        "timor_leste",
+        "philippines",
+        "nepal",
+        "taiwan",
+        "australia",
+        "blend",
+        "other",
+        "unknown"
+      ],
+      "placement_events": [
+        "shown",
+        "tapped",
+        "opened_in_store"
+      ],
+      "price_bands": [
+        "under_15",
+        "from_15_to_30",
+        "from_30_to_45",
+        "from_45_to_60",
+        "from_60_to_80",
+        "from_80"
+      ],
+      "processes": [
+        "washed",
+        "natural",
+        "honey",
+        "pulped_natural",
+        "wet_hulled",
+        "anaerobic",
+        "carbonic_maceration",
+        "other",
+        "unknown"
+      ],
+      "roast_levels": [
+        "light",
+        "medium_light",
+        "medium",
+        "medium_dark",
+        "dark"
+      ],
+      "species": [
+        "arabica",
+        "robusta",
+        "liberica",
+        "excelsa",
+        "arabica_robusta_blend",
+        "other",
+        "unknown"
+      ],
+      "varieties": [
+        "typica",
+        "bourbon",
+        "red_bourbon",
+        "yellow_bourbon",
+        "pink_bourbon",
+        "caturra",
+        "catuai",
+        "catucai",
+        "mundo_novo",
+        "pacas",
+        "villa_sarchi",
+        "maragogipe",
+        "pacamara",
+        "geisha",
+        "java",
+        "sl14",
+        "sl28",
+        "sl34",
+        "ruiru_11",
+        "batian",
+        "castillo",
+        "catimor",
+        "sarchimor",
+        "parainema",
+        "obata",
+        "marsellesa",
+        "heirloom",
+        "ethiopia_74110",
+        "ethiopia_74112",
+        "s795",
+        "wush_wush",
+        "sidra",
+        "laurina",
+        "mixed",
+        "other",
+        "unknown"
+      ],
+      "water_temp_special": [
+        "cold"
+      ],
+      "water_types": [
+        "tap",
+        "filtered",
+        "bottled",
+        "remineralised"
+      ]
+    },
+    "ranges": {
+      "brew.ranges.brew_time_s@1": {
+        "minimum": 1,
+        "maximum": 172800,
+        "multipleOf": 1
+      },
+      "brew.ranges.dose_g@10": {
+        "minimum": 50,
+        "maximum": 1000,
+        "multipleOf": 1
+      },
+      "brew.ranges.grind_normalised@1": {
+        "minimum": 1,
+        "maximum": 10,
+        "multipleOf": 0.5
+      },
+      "brew.ranges.water_g@1": {
+        "minimum": 10,
+        "maximum": 1500,
+        "multipleOf": 1
+      },
+      "brew.ranges.water_temp_c@1": {
+        "minimum": 80,
+        "maximum": 100,
+        "multipleOf": 1
+      },
+      "criteria.scale@1": {
+        "minimum": 1,
+        "maximum": 5,
+        "multipleOf": 0.5
+      },
+      "feedback.ranges.feedback_satisfaction@1": {
+        "minimum": 1,
+        "maximum": 5,
+        "multipleOf": 1
+      }
+    },
+    "values": {
+      "flavour_notes.max_picks": 5
+    },
+    "fieldRules": {
+      "dose_dg": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon"
+      ],
+      "water_g": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon"
+      ],
+      "grind_normalised": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon"
+      ],
+      "water_temp_c": [
+        "espresso",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "siphon",
+        "fully_automatic"
+      ],
+      "water_temp_special": [
+        "cold_brew"
+      ],
+      "grinder": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon"
+      ],
+      "grind_setting": [
+        "espresso",
+        "moka_pot",
+        "v60",
+        "chemex",
+        "kalita",
+        "batch_filter",
+        "aeropress",
+        "french_press",
+        "cold_brew",
+        "cezve",
+        "siphon"
+      ],
+      "machine_strength": [
+        "fully_automatic",
+        "pod_machine"
+      ],
+      "machine_amount": [
+        "fully_automatic",
+        "pod_machine"
+      ]
+    },
+    "entryRanges": {
+      "grinders": {
+        "comandante_c40": {
+          "minimum": 0,
+          "maximum": 50,
+          "multipleOf": 1
+        },
+        "onezpresso_jx_pro": {
+          "minimum": 0,
+          "maximum": 200,
+          "multipleOf": 1
+        },
+        "onezpresso_k_ultra": {
+          "minimum": 0,
+          "maximum": 200,
+          "multipleOf": 1
+        },
+        "timemore_chestnut_c3": {
+          "minimum": 0,
+          "maximum": 36,
+          "multipleOf": 1
+        },
+        "kingrinder_k6": {
+          "minimum": 0,
+          "maximum": 240,
+          "multipleOf": 1
+        },
+        "hario_skerton_pro": {
+          "minimum": 0,
+          "maximum": 30,
+          "multipleOf": 1
+        },
+        "porlex_mini_ii": {
+          "minimum": 0,
+          "maximum": 20,
+          "multipleOf": 1
+        },
+        "baratza_encore": {
+          "minimum": 1,
+          "maximum": 40,
+          "multipleOf": 1
+        },
+        "baratza_encore_esp": {
+          "minimum": 1,
+          "maximum": 40,
+          "multipleOf": 1
+        },
+        "baratza_virtuoso_plus": {
+          "minimum": 1,
+          "maximum": 40,
+          "multipleOf": 1
+        },
+        "wilfa_uniform": {
+          "minimum": 0,
+          "maximum": 40,
+          "multipleOf": 1
+        },
+        "graef_cm_800": {
+          "minimum": 1,
+          "maximum": 40,
+          "multipleOf": 1
+        },
+        "sage_smart_grinder_pro": {
+          "minimum": 1,
+          "maximum": 60,
+          "multipleOf": 1
+        },
+        "sage_dose_control_pro": {
+          "minimum": 1,
+          "maximum": 60,
+          "multipleOf": 1
+        },
+        "niche_zero": {
+          "minimum": 0,
+          "maximum": 50,
+          "multipleOf": 0.5
+        },
+        "df64": {
+          "minimum": 0,
+          "maximum": 90,
+          "multipleOf": 1
+        }
+      }
+    }
   }
 };
 
@@ -2486,6 +3028,12 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "Locale": {},
   "Method": {
     "list": "methods"
+  },
+  "MachineStrength": {
+    "list": "machine_strength"
+  },
+  "MachineAmount": {
+    "list": "machine_amount"
   },
   "WaterType": {
     "list": "water_types"
@@ -3016,6 +3564,12 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "grind_setting": {
         "ref": "GrindSetting"
+      },
+      "machine_strength": {
+        "ref": "MachineStrength"
+      },
+      "machine_amount": {
+        "ref": "MachineAmount"
       }
     }
   },
@@ -3389,6 +3943,12 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "brew_time_s": {
         "ref": "BrewTimeRange"
+      },
+      "machine_strength": {
+        "ref": "MachineStrength"
+      },
+      "machine_amount": {
+        "ref": "MachineAmount"
       }
     }
   },

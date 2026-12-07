@@ -7,11 +7,13 @@
   "properties": {
     "version": { "$ref": "common.schema.json#/$defs/version" },
     "status": { "$ref": "common.schema.json#/$defs/status" },
-    "methods": { "$ref": "common.schema.json#/$defs/id_list" },
+    "methods": { "type": "array" },
     "water_types": { "$ref": "common.schema.json#/$defs/id_list" },
     "milk_types": { "$ref": "common.schema.json#/$defs/id_list" },
     "water_temp_special": { "$ref": "common.schema.json#/$defs/id_list" },
     "grinders": { "$ref": "#/$defs/grinder_list" },
+    "machine_strength": { "$ref": "#/$defs/step_list" },
+    "machine_amount": { "$ref": "#/$defs/step_list" },
     "ranges": {
       "type": "object",
       "required": ["dose_g", "water_g", "water_temp_c", "brew_time_s", "grind_normalised"],
@@ -27,6 +29,24 @@
     "field_rules": { "$ref": "#/$defs/field_rules" }
   },
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "required": ["version"], "properties": { "version": { "type": "integer", "minimum": 7 } } },
+      "then": {
+        "required": ["machine_strength", "machine_amount"],
+        "properties": { "methods": { "$ref": "#/$defs/method_list" }, "machine_strength": true, "machine_amount": true }
+      },
+      "else": {
+        "properties": { "methods": { "$ref": "common.schema.json#/$defs/id_list" } },
+        "not": {
+          "anyOf": [
+            { "required": ["machine_strength"], "properties": { "machine_strength": true } },
+            { "required": ["machine_amount"], "properties": { "machine_amount": true } }
+          ]
+        }
+      }
+    }
+  ],
   "if": { "required": ["version"], "properties": { "version": { "type": "integer", "minimum": 3 } } },
   "then": { "required": ["grinders", "field_rules"], "properties": { "grinders": true, "field_rules": true } },
   "else": {
@@ -38,6 +58,39 @@
     }
   },
   "$defs": {
+    "method_item": {
+      "description": "A brew method from version 7 on (ADR 0071): `tier` says whether the picker offers it by default (basic) or behind the advanced switch, `order` is its place in the order of likelihood (a whole number, lowest first, unique; every basic method before every advanced one; a number is never reused for another method). The list itself keeps the ids in the order of v1 to v6 with new ids at the end, so code that reads the list in file order is unchanged. Checked by checkSemantics in lib/vocabulary.mjs.",
+      "type": "object",
+      "required": ["id", "tier", "order"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "tier": { "enum": ["basic", "advanced"] },
+        "order": { "type": "integer", "minimum": 1, "maximum": 99 }
+      },
+      "additionalProperties": false
+    },
+    "method_list": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/method_item" }
+    },
+    "step_item": {
+      "description": "One step of a machine wheel (ADR 0071): `order` runs from the smallest to the largest step. Checked by checkStepOrder in lib/vocabulary.mjs.",
+      "type": "object",
+      "required": ["id", "order"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "order": { "type": "integer", "minimum": 1, "maximum": 99 }
+      },
+      "additionalProperties": false
+    },
+    "step_list": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/step_item" }
+    },
     "grinder_item": {
       "description": "A grinder model, or pre_ground or other. `scale` is the range of the numbers on the grinder's own dial or click count; a grinder without one has no grind setting (ENTRY_RANGES and checkEntryRanges in lib/vocabulary.mjs).",
       "type": "object",

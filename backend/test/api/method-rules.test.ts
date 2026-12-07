@@ -55,7 +55,7 @@ async function status(verb: 'POST' | 'PUT', route: 'brews' | 'recipes', paramete
 
 describe('methodRulesFor reads the generated vocabulary', () => {
   it('has no rule for versions 1 and 2, nor for an unknown version', () => {
-    for (const version of [1, 2, 0, 7, -1, 2.5]) expect(methodRulesFor(version), String(version)).toEqual([]);
+    for (const version of [1, 2, 0, 8, -1, 2.5]) expect(methodRulesFor(version), String(version)).toEqual([]);
   });
 
   it('has the same rules for v4 as for v3 (v4 repeats them)', () => {
@@ -83,6 +83,34 @@ describe('methodRulesFor reads the generated vocabulary', () => {
 
   it('knows every method of v3', () => {
     expect([...(publishedVocabularies[3]?.lists.methods ?? [])]).toEqual(METHODS);
+  });
+});
+
+describe('the generated rules of v7 (M9-T2, ADR 0071); the server checks come with M9-T3', () => {
+  const MACHINES = ['fully_automatic', 'pod_machine'];
+  const allowed = (field: string): string[] => [...(methodRulesFor(7).find((r) => r.field === field)?.allowedMethods ?? [])];
+
+  it('knows pod_machine, last, after the 12 methods of v6', () => {
+    expect([...(publishedVocabularies[7]?.lists.methods ?? [])]).toEqual([...METHODS, 'pod_machine']);
+    expect([...(publishedVocabularies[7]?.lists.machine_strength ?? [])]).toEqual(['mild', 'medium_mild', 'medium', 'strong', 'extra_strong']);
+    expect([...(publishedVocabularies[7]?.lists.machine_amount ?? [])]).toEqual(['ristretto', 'espresso', 'coffee', 'long', 'extra_long']);
+  });
+
+  it('allows the wheels only with the machine methods, and no grams, grinder or coarseness with them', () => {
+    for (const field of ['machine_strength', 'machine_amount']) expect(allowed(field), field).toEqual(MACHINES);
+    for (const field of ['dose_dg', 'water_g', 'grind_normalised', 'grinder', 'grind_setting']) {
+      expect(allowed(field), field).toHaveLength(11);
+      for (const method of MACHINES) expect(allowed(field), `${field} with ${method}`).not.toContain(method);
+    }
+    expect(allowed('water_temp_c')).toContain('fully_automatic');
+    expect(allowed('water_temp_c')).not.toContain('pod_machine');
+  });
+
+  it('still lets v6 keep fully_automatic with grams (old brews keep their rules)', () => {
+    expect(violatesMethodRules({ method: 'fully_automatic', dose_dg: 150, water_g: 250, water_temp_c: 92 } as never, methodRulesFor(6))).toBe(false);
+    expect(violatesMethodRules({ method: 'fully_automatic', dose_dg: 150 } as never, methodRulesFor(7))).toBe(true);
+    expect(violatesMethodRules({ method: 'pod_machine', machine_strength: 'strong', machine_amount: 'long' } as never, methodRulesFor(7))).toBe(false);
+    expect(violatesMethodRules({ method: 'v60', machine_strength: 'strong' } as never, methodRulesFor(7))).toBe(true);
   });
 });
 

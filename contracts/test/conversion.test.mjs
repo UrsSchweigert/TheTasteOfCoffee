@@ -38,13 +38,14 @@ test('every case follows the rule, from a score that exists on its own scale', (
   }
 });
 
-test('the cases the task names are there, from v5 and on v6 itself', () => {
-  const of = (from) => new Map(cases.filter((c) => c.from_version === from && c.to_version === 6).map((c) => [c.score, c.converted]));
+test('the cases the task names are there, from v5 and on the latest scale itself (v7 has the scale of v6)', () => {
+  const of = (from) => new Map(cases.filter((c) => c.from_version === from && c.to_version === 7).map((c) => [c.score, c.converted]));
   const fromV5 = of(5);
   for (const score of [1, 1.5, 2, 2.5, 7.5, 8, 10]) assert.ok(fromV5.has(score), `v5 ${score}`);
   // Below 2 of 10 is 1 bean; 7.5 stays 3.75 and is not rounded to a half bean.
   assert.deepEqual([fromV5.get(1), fromV5.get(1.5), fromV5.get(7.5), fromV5.get(10)], [1, 1, 3.75, 5]);
-  const fromV6 = of(6);
-  assert.ok(fromV6.size > 0);
-  for (const [score, converted] of fromV6) assert.equal(converted, score);
+  for (const from of [6, 7]) {
+    assert.ok(of(from).size > 0, `v${from}`);
+    for (const [score, converted] of of(from)) assert.equal(converted, score);
+  }
 });

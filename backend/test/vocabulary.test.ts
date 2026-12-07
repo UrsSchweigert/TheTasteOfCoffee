@@ -31,8 +31,8 @@ describe('src/generated/vocabulary.ts', () => {
     expect(committed === generateVocabularyFromContract(), 'run `npm run generate` and commit the result').toBe(true);
   });
 
-  it('holds v1 to v6, the published versions', () => {
-    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6']);
+  it('holds v1 to v7, the published versions', () => {
+    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     const lists = publishedVocabularies[1]?.lists ?? {};
     expect(lists.methods).toEqual(ids(v1('brew').methods));
     expect(lists.milk_types).toEqual(ids(v1('brew').milk_types));
@@ -142,11 +142,11 @@ describe('conformsToVocabulary', () => {
   });
 
   it('rejects an unpublished or unknown version', () => {
-    expect(publishedVocabulary(6)).toBeDefined();
-    expect(publishedVocabulary(7)).toBeUndefined();
+    expect(publishedVocabulary(7)).toBeDefined();
+    expect(publishedVocabulary(8)).toBeUndefined();
     expect(publishedVocabulary(0)).toBeUndefined();
     expect(publishedVocabulary(1.5)).toBeUndefined();
-    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 7 }, 7)).toBe(false);
+    expect(conformsToVocabulary('BrewInput', { ...brew, vocabulary_version: 8 }, 8)).toBe(false);
     expect(conformsToVocabulary('NoSuchSchema', brew, 1)).toBe(false);
   });
 
@@ -235,18 +235,18 @@ describe('the vocabulary generator', () => {
   });
 
   it('leaves out a draft version, and refuses one that is half published', () => {
-    // A draft v7, copied from v6 as contracts/README.md "Publishing a version" says.
+    // A draft v8, copied from v7 as contracts/README.md "Publishing a version" says.
     const root = copy();
-    cpSync(join(root, 'v6'), join(root, 'v7'), { recursive: true });
+    cpSync(join(root, 'v7'), join(root, 'v8'), { recursive: true });
     for (const name of ['bean', 'brew', 'criteria', 'feedback', 'flavour_notes', 'shelf']) {
-      const file = join(root, 'v7', `${name}.json`);
-      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 6', '"version": 7').replace('"status": "published"', '"status": "draft"'));
+      const file = join(root, 'v8', `${name}.json`);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('"version": 7', '"version": 8').replace('"status": "published"', '"status": "draft"'));
     }
     const source = generateVocabularySource(contract, readVocabularyDir(root));
-    expect(source).toContain('"6"');
-    expect(source).not.toContain('"7"');
+    expect(source).toContain('"7"');
+    expect(source).not.toContain('"8"');
     expect(source).toBe(generateVocabularyFromContract());
-    const file = join(root, 'v7', 'bean.json');
+    const file = join(root, 'v8', 'bean.json');
     writeFileSync(file, readFileSync(file, 'utf8').replace('"status": "draft"', '"status": "published"'));
     expect(() => generateVocabularySource(contract, readVocabularyDir(root))).toThrow(/some files are published/);
   });

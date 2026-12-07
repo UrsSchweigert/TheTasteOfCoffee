@@ -155,7 +155,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
   const version = latestPublishedVersion();
-  assert.equal(version, 6);
+  assert.equal(version, 7);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -238,9 +238,9 @@ test('the committed Vocabulary.swift matches the latest published vocabulary', (
 });
 
 // M2-T137: the rating scale of every published version, also of versions the app does not bundle.
-test('publishedScoreScales reads criteria.json scale of every published version, v6 included', () => {
+test('publishedScoreScales reads criteria.json scale of every published version, v7 included', () => {
   const scales = publishedScoreScales();
-  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6, 7]);
   for (const { version, scale } of scales) assert.deepEqual(scale, loadVocabulary(version).criteria.scale, `v${version}`);
   assert.equal(scales.find((s) => s.version === 6).scale.maximum, 5);
   assert.equal(scales.find((s) => s.version === 5).scale.maximum, 10);
@@ -403,26 +403,26 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
-// M2-T140: the pin of M2-T132 is gone; the app bundles the latest published version (v6, beans) again.
-test('the app bundles the latest published vocabulary (v6): the types, the bundled folder and --check agree', () => {
-  assert.equal(latestPublishedVersion(), 6);
+// M2-T140: the pin of M2-T132 is gone; the app bundles the latest published version (v7 since M9-T2) again.
+test('the app bundles the latest published vocabulary (v7): the types, the bundled folder and --check agree', () => {
+  assert.equal(latestPublishedVersion(), 7);
   const source = readFileSync(GENERATED_FILE, 'utf8');
-  assert.match(source, /static let version = 6\n/);
+  assert.match(source, /static let version = 7\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v7\/\./);
   const project = readFileSync(PROJECT_FILE, 'utf8');
-  assert.deepEqual(checkProject(project, 6), []);
-  // A folder reference left on v5 disagrees with the generated version.
-  const behind = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v5;');
+  assert.deepEqual(checkProject(project, 7), []);
+  // A folder reference left on v6 disagrees with the generated version.
+  const behind = project.replace('path = ../contracts/vocabulary/v7;', 'path = ../contracts/vocabulary/v6;');
   assert.notEqual(behind, project);
-  assert.ok(checkProject(behind, 6).some((p) => p.includes('bundles vocabulary v5')));
+  assert.ok(checkProject(behind, 7).some((p) => p.includes('bundles vocabulary v6')));
   // No pin is left in the generators.
   for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
     assert.doesNotMatch(readFileSync(join(repoRoot, 'scripts', script), 'utf8'), /APP_VOCABULARY_VERSION|appVocabularyVersion/, script);
     // Both checks, as CI runs them.
     const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${script}: ${run.stderr}`);
-    assert.match(run.stdout, /vocabulary v6/, script);
+    assert.match(run.stdout, /vocabulary v7/, script);
   }
 });
 
@@ -3684,4 +3684,21 @@ test('the CoffeeDB views load nothing by themselves: no picture, no remote image
   assert.match(section, /Link\(destination: url\)/);
   assert.match(section, /Text\(verbatim: coffee\.name\)/);
   assert.match(section, /Text\(verbatim: roaster\.name\)/);
+});
+
+// M9-T2 (ADR 0071): the v7 method tiers and the machine wheels reach the Swift types.
+test('v7: Method has pod_machine, a tier and an order; the wheels are their own enums, so espresso is no clash', () => {
+  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  assert.match(swift, /enum Method: String[^{]*\{[\s\S]*?case espresso = "espresso"[\s\S]*?case fullyAutomatic = "fully_automatic"\n\s+case podMachine = "pod_machine"\n/);
+  assert.match(swift, /case \.podMachine: return "basic"/);
+  assert.match(swift, /case \.siphon: return "advanced"/);
+  assert.match(swift, /case \.podMachine: return 2\n/);
+  assert.match(swift, /enum MachineStrength: String[^{]*\{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
+  assert.match(swift, /enum MachineAmount: String[^{]*\{[\s\S]*?case espresso = "espresso"[\s\S]*?case extraLong = "extra_long"/);
+  assert.match(swift, /\.machineStrength: \[\.fullyAutomatic, \.podMachine\],/);
+  assert.match(swift, /\.doseDg: \[\.espresso, \.mokaPot, \.v60, \.chemex, \.kalita, \.batchFilter,/);
+  assert.doesNotMatch(swift, /\.doseDg: \[[^\]]*\.(fullyAutomatic|podMachine)/);
+  const api = readFileSync(API_GENERATED_FILE, 'utf8');
+  assert.match(api, /var machineStrength: Vocabulary\.MachineStrength\?/);
+  assert.match(api, /var machineAmount: Vocabulary\.MachineAmount\?/);
 });

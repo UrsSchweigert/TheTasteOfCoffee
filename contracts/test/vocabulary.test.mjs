@@ -720,3 +720,119 @@ test('label check fails: a v5 id without a label in one language', () => {
   delete en.labels.placement_events.opened_in_store;
   assert.deepEqual(checkI18n('en', en, allLists()), ['en: missing label placement_events.opened_in_store']);
 });
+
+// ---- v7: method tiers, the pod machine and the machine wheels (M9-T2, ADR 0071) ----
+
+const v7 = () => clone(loadVocabulary(7));
+const MACHINES = ['fully_automatic', 'pod_machine'];
+
+test('v7: the 13 methods, their tier and their order are the ones of ADR 0071; the list keeps the ids in the order of v6, pod_machine last', () => {
+  assert.deepEqual(v7().brew.methods.map(({ id }) => id), [...collectIds(loadVocabulary(6)).lists.methods, 'pod_machine']);
+  assert.deepEqual(
+    [...v7().brew.methods].sort((a, b) => a.order - b.order).map(({ id, tier, order }) => [order, id, tier]),
+    [
+      [1, 'fully_automatic', 'basic'], [2, 'pod_machine', 'basic'], [3, 'espresso', 'basic'], [4, 'moka_pot', 'basic'],
+      [5, 'batch_filter', 'basic'], [6, 'cold_brew', 'basic'], [7, 'v60', 'advanced'], [8, 'french_press', 'advanced'],
+      [9, 'aeropress', 'advanced'], [10, 'chemex', 'advanced'], [11, 'kalita', 'advanced'], [12, 'cezve', 'advanced'], [13, 'siphon', 'advanced'],
+    ],
+  );
+});
+
+test('v7: no method id of v6 is removed or renamed; pod_machine is the only new one', () => {
+  const old = collectIds(loadVocabulary(6)).lists.methods;
+  const now = collectIds(loadVocabulary(7)).lists.methods;
+  assert.deepEqual(now.filter((id) => !old.includes(id)), ['pod_machine']);
+  assert.deepEqual(old.filter((id) => !now.includes(id)), []);
+  // Every other list of v7 is the one of v6.
+  const before = collectIds(loadVocabulary(6)).lists;
+  const after = collectIds(loadVocabulary(7)).lists;
+  for (const [name, ids] of Object.entries(before)) if (name !== 'methods') assert.deepEqual(after[name], ids, name);
+});
+
+test('v7: the two wheels have five steps each, in order, with the ids of the ADR', () => {
+  const { brew } = v7();
+  assert.deepEqual(brew.machine_strength.map(({ id, order }) => [order, id]), [[1, 'mild'], [2, 'medium_mild'], [3, 'medium'], [4, 'strong'], [5, 'extra_strong']]);
+  assert.deepEqual(brew.machine_amount.map(({ id, order }) => [order, id]), [[1, 'ristretto'], [2, 'espresso'], [3, 'coffee'], [4, 'long'], [5, 'extra_long']]);
+  // The ids are local to their list: espresso is a method and a step of the amount wheel.
+  const lists = collectIds(loadVocabulary(7)).lists;
+  assert.ok(lists.methods.includes('espresso') && lists.machine_amount.includes('espresso'));
+});
+
+test('v7: the machine methods take the wheels and no grams, grinder or coarseness; the pod machine has no water temperature', () => {
+  const rules = v7().brew.field_rules;
+  const allowed = (field) => Object.keys(rules[field].allowed_methods);
+  for (const field of ['machine_strength', 'machine_amount']) assert.deepEqual(allowed(field), MACHINES, field);
+  for (const field of ['dose_dg', 'water_g', 'grind_normalised', 'grinder', 'grind_setting']) {
+    for (const method of MACHINES) assert.ok(!allowed(field).includes(method), `${field} with ${method}`);
+    assert.equal(allowed(field).length, 11, field);
+  }
+  assert.ok(allowed('water_temp_c').includes('fully_automatic'));
+  assert.ok(!allowed('water_temp_c').includes('pod_machine'));
+  // brew_time_s, water_type and milk stay allowed with every method.
+  for (const field of ['brew_time_s', 'water_type', 'milk']) assert.ok(!(field in rules), field);
+  assert.deepEqual(checkFieldRules(loadVocabulary(7), { fields: ruleFields() }), []);
+});
+
+test('v6 is untouched: fully_automatic still takes grams and has no wheels, in v6 rules', () => {
+  const brew = loadVocabulary(6).brew;
+  assert.ok(!('dose_dg' in brew.field_rules));
+  assert.ok(!('machine_strength' in brew));
+  assert.ok(!collectIds(loadVocabulary(6)).lists.methods.includes('pod_machine'));
+  assert.deepEqual(brew.methods[0], { id: 'espresso' });
+});
+
+test('v7 schema: a method needs tier and order, the wheels are required, and v6 may have neither', () => {
+  const validate = (files, version) => validateVocabulary(files, schemas, version);
+  const noTier = v7();
+  delete noTier.brew.methods[0].tier;
+  assert.notDeepEqual(validate(noTier, 7), []);
+  const badTier = v7();
+  badTier.brew.methods[0].tier = 'expert';
+  assert.notDeepEqual(validate(badTier, 7), []);
+  const noWheel = v7();
+  delete noWheel.brew.machine_amount;
+  assert.notDeepEqual(validate(noWheel, 7), []);
+  const v6 = clone(loadVocabulary(6));
+  v6.brew.methods[0].tier = 'basic';
+  assert.notDeepEqual(validate(v6, 6), []);
+  const v6wheel = clone(loadVocabulary(6));
+  v6wheel.brew.machine_strength = [{ id: 'mild', order: 1 }, { id: 'strong', order: 2 }];
+  assert.notDeepEqual(validate(v6wheel, 6), []);
+});
+
+test('order check: a repeated method order, an advanced method before a basic one, or a step out of order is a problem', () => {
+  const methods = v7();
+  methods.brew.methods[1].order = 3;
+  assert.deepEqual(checkSemantics(methods), ['methods: order is not unique']);
+  const tiers = v7();
+  tiers.brew.methods.find((m) => m.id === 'cold_brew').order = 20;
+  assert.deepEqual(checkSemantics(tiers), ['methods: every basic method must come before every advanced method in order']);
+  const steps = v7();
+  steps.brew.machine_strength[2].order = 9;
+  steps.brew.machine_strength[3].order = 4;
+  assert.deepEqual(checkSemantics(steps), ['machine_strength: order must be strictly ascending in the order of the list']);
+});
+
+test('v7 labels: every new id has an en and a de label, and the two changed method labels are the ones of ADR 0071', () => {
+  const i18n = loadI18n();
+  const lists = collectIds(loadVocabulary(7)).lists;
+  for (const lang of LANGUAGES) {
+    for (const name of ['methods', 'machine_strength', 'machine_amount']) {
+      for (const id of lists[name]) assert.ok(i18n[lang].labels[name][id]?.trim(), `${lang} ${name}.${id}`);
+    }
+  }
+  assert.equal(i18n.en.labels.methods.espresso, 'Espresso (portafilter)');
+  assert.equal(i18n.de.labels.methods.espresso, 'Siebträger');
+  assert.equal(i18n.en.labels.methods.batch_filter, 'Filter coffee');
+  assert.equal(i18n.de.labels.methods.batch_filter, 'Filterkaffee');
+  assert.equal(i18n.en.labels.methods.pod_machine, 'Pod or capsule machine');
+  assert.equal(i18n.de.labels.methods.pod_machine, 'Kapsel- oder Padmaschine');
+  assert.equal(i18n.de.labels.machine_strength.medium_mild, 'Eher mild');
+  assert.equal(i18n.de.labels.machine_amount.extra_long, 'Extra lang');
+});
+
+test('label check fails: a wheel step without a label in one language', () => {
+  const de = clone(loadI18n().de);
+  delete de.labels.machine_amount.long;
+  assert.deepEqual(checkI18n('de', de, allLists()), ['de: missing label machine_amount.long']);
+});

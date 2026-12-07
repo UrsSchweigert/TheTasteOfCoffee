@@ -2,18 +2,33 @@
   "language": "en",
   "labels": {
     "methods": {
-      "espresso": "Espresso",
+      "espresso": "Espresso (portafilter)",
       "moka_pot": "Moka pot",
       "v60": "V60",
       "chemex": "Chemex",
       "kalita": "Kalita",
-      "batch_filter": "Batch filter",
+      "batch_filter": "Filter coffee",
       "aeropress": "AeroPress",
       "french_press": "French press",
       "cold_brew": "Cold brew",
       "cezve": "Cezve",
       "siphon": "Siphon",
-      "fully_automatic": "Fully automatic machine"
+      "fully_automatic": "Fully automatic machine",
+      "pod_machine": "Pod or capsule machine"
+    },
+    "machine_strength": {
+      "mild": "Mild",
+      "medium_mild": "Medium mild",
+      "medium": "Medium",
+      "strong": "Strong",
+      "extra_strong": "Extra strong"
+    },
+    "machine_amount": {
+      "ristretto": "Ristretto",
+      "espresso": "Espresso",
+      "coffee": "Coffee",
+      "long": "Long",
+      "extra_long": "Extra long"
     },
     "water_types": {
       "tap": "Tap",

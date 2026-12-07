@@ -77,9 +77,9 @@ test('openapi.yaml: no field, parameter or path segment names a user', () => {
   assert.deepEqual(findIdentityFields(doc), []);
 });
 
-test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v6)', () => {
-  assert.equal(context.latestPublished, 6);
-  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4, 5, 6]);
+test('openapi.yaml: enums, ranges and limits equal the published vocabulary (v1 to v7)', () => {
+  assert.equal(context.latestPublished, 7);
+  assert.deepEqual(context.published.map((p) => p.version), [1, 2, 3, 4, 5, 6, 7]);
   assert.deepEqual(checkVocabularyBindings(doc, context), []);
 });
 
@@ -318,7 +318,7 @@ const EXPORT_COLUMNS = [
   'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position',
   'attribute_overrides_process', 'attribute_overrides_roast_level', 'attribute_overrides_origin', 'attribute_overrides_species', 'attribute_overrides_variety',
   'brew_id', 'brewed_at',
-  'method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk',
+  'method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk', 'machine_strength', 'machine_amount',
   'scores_aroma', 'scores_flavour', 'scores_aftertaste', 'scores_acidity', 'scores_body', 'scores_sweetness', 'scores_balance', 'scores_overall',
   'intensities_acidity', 'intensities_body', 'intensities_bitterness', 'flavour_notes', 'buy_again', 'recipe_id', 'photo_id',
   'created_at', 'topic', 'satisfaction', 'message',
@@ -564,7 +564,7 @@ test('schemas reject what the specification forbids', () => {
   rejects('BrewInput', brewWith((b) => { b.note = 'tasty'; }), 'unknown property');
   rejects('BrewInput', brewWith((b) => { b.user_id = 'abc'; }), 'user id in the body');
   rejects('BrewInput', brewWith((b) => { delete b.vocabulary_version; }), 'missing vocabulary version');
-  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 7; }), 'unpublished vocabulary version');
+  rejects('BrewInput', brewWith((b) => { b.vocabulary_version = 8; }), 'unpublished vocabulary version');
   rejects('BrewInput', brewWith((b) => { delete b.parameters.method; }), 'method is required');
   rejects('BrewInput', brewWith((b) => { b.parameters.method = 'pour_over'; }), 'unknown method');
   rejects('BrewInput', brewWith((b) => { b.parameters.dose_dg = 49; }), 'dose below 5.0 g');
@@ -802,7 +802,7 @@ test('vocabulary binding fails on wrong ranges, steps, keys, limits and versions
   assertProblem(problems, '#/components/schemas/GrindNormalised: step 0.5 is fractional, so type must be number');
   assertProblem(problems, '#/components/schemas/BrewTimeS: step 1 is whole, so type must be integer');
   assertProblem(problems, 'maxItems 6 differs from vocabulary flavour_notes.max_picks 5');
-  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 6');
+  assertProblem(problems, '#/components/schemas/VocabularyVersion: vocabulary version must be an integer from 1 to the latest published version 7');
   assertProblem(problems, '#/components/schemas/Intensities: properties acidity, body differ from vocabulary intensity_dimensions');
   assertProblem(problems, '#/components/schemas/WaterG: unknown keyword x-vocabulary-rnage');
 });
@@ -1284,9 +1284,9 @@ test('raw body check fails: a JPEG or CSV body anywhere a client sends data (req
 
 // ---- Vocabulary v2: published on 2026-11-25 and bound (ADR 0004, 0006, 0011) ----
 
-test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 6', () => {
+test('v2 is bound: origin, species and variety are in BeanAttributes, and the version allows 7', () => {
   const s = schemas(doc);
-  assert.equal(s.VocabularyVersion.maximum, 6);
+  assert.equal(s.VocabularyVersion.maximum, 7);
   assert.deepEqual(s.BeanAttributes.properties, {
     process: { $ref: '#/components/schemas/Process' },
     roast_level: { $ref: '#/components/schemas/RoastLevel' },
@@ -1311,33 +1311,33 @@ test('v2 bean attributes: the schema accepts v2 ids and rejects anything else', 
   rejects({ vocabulary_version: 2, attributes: { variety: 'robusta' } }, 'robusta is a species, not a variety');
   rejects({ vocabulary_version: 2, attributes: { species: 'canephora' } }, 'not a species id');
   rejects({ vocabulary_version: 2, attributes: { country: 'indonesia' } }, 'the country is derived from the vocabulary, never sent');
-  rejects({ vocabulary_version: 7, attributes: {} }, 'v7 is not published');
+  rejects({ vocabulary_version: 8, attributes: {} }, 'v8 is not published');
   // The schema is the union over versions, so origin with version 1 passes
   // here; the server rejects it, because v1 has no origins (ADR 0004, M1-T5).
   assert.deepEqual(validate('BeanCreate', { vocabulary_version: 1, attributes: { origin: 'kenya' } }), []);
 });
 
 test('once a later version is published, the contract fails until it is bound and allowed', () => {
-  // A made-up v7 that adds a list, published.
-  const v7 = clone(loadVocabulary(6));
-  for (const file of Object.values(v7)) { file.version = 7; file.status = 'published'; }
-  v7.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
-  const versions = [1, 2, 3, 4, 5, 6].map((version) => ({ version, files: loadVocabulary(version) }));
-  const published = buildVocabularyContext([...versions, { version: 7, files: v7 }], context.languages);
-  assert.equal(published.latestPublished, 7);
+  // A made-up v8 that adds a list, published.
+  const v8 = clone(loadVocabulary(7));
+  for (const file of Object.values(v8)) { file.version = 8; file.status = 'published'; }
+  v8.bean.altitudes = [{ id: 'low' }, { id: 'high' }];
+  const versions = [1, 2, 3, 4, 5, 6, 7].map((version) => ({ version, files: loadVocabulary(version) }));
+  const published = buildVocabularyContext([...versions, { version: 8, files: v8 }], context.languages);
+  assert.equal(published.latestPublished, 8);
   const problems = checkVocabularyBindings(doc, published);
   assertProblem(problems, 'vocabulary list altitudes is not used by any schema');
-  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 7');
+  assertProblem(problems, 'vocabulary version must be an integer from 1 to the latest published version 8');
   // While it is a draft, its new list cannot be bound.
-  for (const file of Object.values(v7)) file.status = 'draft';
-  const draft = buildVocabularyContext([...versions, { version: 7, files: v7 }], context.languages);
-  assert.equal(draft.latestPublished, 6);
-  assert.deepEqual(draft.draftLists, { altitudes: 7 });
+  for (const file of Object.values(v8)) file.status = 'draft';
+  const draft = buildVocabularyContext([...versions, { version: 8, files: v8 }], context.languages);
+  assert.equal(draft.latestPublished, 7);
+  assert.deepEqual(draft.draftLists, { altitudes: 8 });
   const bound = broken((d) => {
     schemas(d).Altitude = { type: 'string', enum: ['low', 'high'], 'x-vocabulary': 'altitudes' };
     schemas(d).BeanAttributes.properties.altitude = { $ref: '#/components/schemas/Altitude' };
   });
-  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v7; bind it when v7 is published');
+  assertProblem(checkVocabularyBindings(bound, draft), '#/components/schemas/Altitude: x-vocabulary altitudes is only in draft vocabulary v8; bind it when v8 is published');
 });
 
 test('v2 lists must stay bound and in step with the vocabulary', () => {
@@ -1361,7 +1361,7 @@ test('v2 lists must stay bound and in step with the vocabulary', () => {
   assertProblem(drifted, '#/components/schemas/Variety: enum differs from vocabulary varieties; not in vocabulary robusta');
   assertProblem(drifted, '#/components/schemas/Species: enum differs from vocabulary species; order differs');
   const stale = checkVocabularyBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 1; }), context);
-  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 6');
+  assertProblem(stale, 'vocabulary version must be an integer from 1 to the latest published version 7');
 });
 
 test('every list of the latest published version is bound, except the documented ones', () => {
@@ -1502,7 +1502,7 @@ test('community answer: only status is required, the outcomes are a closed list,
   assert.equal(s.IntensityMean, undefined);
   assert.deepEqual(s.CommunityIntensities.required, undefined);
   assert.equal(s.Community.properties.flavour_notes['x-vocabulary-max-items'], 'flavour_notes.max_picks');
-  assert.equal(s.Community.properties.methods.maxItems, loadVocabulary(4).brew.methods.length);
+  assert.equal(s.Community.properties.methods.maxItems, loadVocabulary(7).brew.methods.length);
 });
 
 test('no response schema serves a raw aggregate: sum, count, weighted_count and sum_squares are forbidden names; the rater count is raters', () => {
@@ -1565,7 +1565,7 @@ test('top recipes answer: only status is required, parts are optional ranges, no
   assert.deepEqual(s.TopRecipesStatus.enum, ['ok', 'not_enough_ratings', 'not_available']);
   assert.deepEqual(s.TopRecipesStatus.enum, API_ENUMS.top_recipes_status);
   assert.deepEqual(s.TopRecipes.required, ['status']);
-  assert.deepEqual(Object.keys(s.TopRecipes.properties), ['status', ...Object.keys(TOP_PARTS)]);
+  assert.deepEqual(Object.keys(s.TopRecipes.properties), ['status', ...Object.keys(TOP_PARTS), 'machine_strength', 'machine_amount']);
   for (const [part, schema] of Object.entries(TOP_PARTS)) {
     assert.equal(s.TopRecipes.properties[part].$ref, `#/components/schemas/${schema}`);
     assert.equal(s[schema].additionalProperties, false);
@@ -1668,7 +1668,7 @@ test('feedback: the schemas accept a message and reject what ADR 0043 forbids', 
   rejects({ ...ok, app_version: 'beta' }, 'app version pattern');
   rejects({ ...ok, user_id: 'abc' }, 'no user id in the body');
   rejects({ ...ok, email: 'a@b.c' }, 'no second text field');
-  rejects({ ...ok, vocabulary_version: 7 }, 'unpublished vocabulary version');
+  rejects({ ...ok, vocabulary_version: 8 }, 'unpublished vocabulary version');
 });
 
 test('placement events: at most 20 items of a placement id and an event id, no user id, no count', () => {
@@ -1996,7 +1996,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.24.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.25.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2740,8 +2740,8 @@ test('account deletion names the submissions, their photos and the contributor c
 
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
-test('0.24.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.24.0');
+test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
+  assert.ok(['0.24.0', '0.25.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.25.0 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2810,6 +2810,66 @@ test('GET /catalogue_coffees/{id} keeps answering available false for a coffee n
 });
 
 test('0.24.0 keeps the lint and the counter check clean', () => {
+  assert.deepEqual(checkOpenApi(doc, context), []);
+  assert.deepEqual(findAggregateCounters(doc), []);
+});
+
+// ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
+
+test('0.25.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.25.0');
+});
+
+test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
+  const s = schemas(doc);
+  const v7 = loadVocabulary(7);
+  assert.equal(s.VocabularyVersion.maximum, 7);
+  assert.equal(s.Method.enum.at(-1), 'pod_machine');
+  assert.equal(s.Method.enum.length, 13);
+  assert.deepEqual(s.MachineStrength.enum, v7.brew.machine_strength.map((e) => e.id));
+  assert.deepEqual(s.MachineAmount.enum, v7.brew.machine_amount.map((e) => e.id));
+  assert.equal(s.MachineStrength['x-vocabulary'], 'machine_strength');
+  assert.equal(s.MachineAmount['x-vocabulary'], 'machine_amount');
+  // `espresso` is a step of the amount wheel and a method: two lists, one id each.
+  assert.ok(s.MachineAmount.enum.includes('espresso') && s.Method.enum.includes('espresso'));
+});
+
+test('0.25.0: BrewParameters carries the two optional wheels, as ids only; a brew, a recipe and the export follow', () => {
+  const s = schemas(doc);
+  assert.deepEqual(s.BrewParameters.required, ['method']);
+  assert.equal(s.BrewParameters.properties.machine_strength.$ref, '#/components/schemas/MachineStrength');
+  assert.equal(s.BrewParameters.properties.machine_amount.$ref, '#/components/schemas/MachineAmount');
+  const ajv = compileComponentSchemas(doc);
+  const ok = { method: 'fully_automatic', machine_strength: 'strong', machine_amount: 'long', water_temp_c: 92 };
+  assert.deepEqual(ajv('BrewParameters', ok), []);
+  assert.deepEqual(ajv('BrewParameters', { method: 'pod_machine' }), []);
+  for (const bad of [
+    { ...ok, machine_strength: 'Strong' },
+    { ...ok, machine_strength: 'long' },
+    { ...ok, machine_amount: 'strong' },
+    { ...ok, machine_amount: 3 },
+    { ...ok, machine_strength: 'very_strong' },
+  ]) assert.notDeepEqual(ajv('BrewParameters', bad), [], JSON.stringify(bad));
+  const columns = csvMedia(doc)['x-csv-columns'];
+  assert.equal(columns[columns.indexOf('milk') + 1], 'machine_strength');
+  assert.equal(columns[columns.indexOf('milk') + 2], 'machine_amount');
+});
+
+test('0.25.0: the top recipes answer gains the two step parts, each an id of its list; community methods hold 13', () => {
+  const s = schemas(doc);
+  assert.equal(s.TopRecipes.properties.machine_strength.$ref, '#/components/schemas/MachineStrength');
+  assert.equal(s.TopRecipes.properties.machine_amount.$ref, '#/components/schemas/MachineAmount');
+  assert.deepEqual(s.TopRecipes.required, ['status']);
+  const ajv = compileComponentSchemas(doc);
+  assert.deepEqual(ajv('TopRecipes', { status: 'ok', machine_strength: 'strong', machine_amount: 'coffee' }), []);
+  assert.notDeepEqual(ajv('TopRecipes', { status: 'ok', machine_strength: 4 }), []);
+  assert.notDeepEqual(ajv('TopRecipes', { status: 'ok', machine_strength: { low: 1 } }), []);
+  assert.equal(s.Community.properties.methods.maxItems, 13);
+  assert.match(s.TopRecipes.description, /machine method/);
+  assert.match(s.BrewParameters.description, /Old brews keep their rules/);
+});
+
+test('0.25.0 keeps the lint and the counter check clean', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
   assert.deepEqual(findAggregateCounters(doc), []);
 });

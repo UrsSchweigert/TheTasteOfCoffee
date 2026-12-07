@@ -7,13 +7,28 @@
       "v60": "V60",
       "chemex": "Chemex",
       "kalita": "Kalita",
-      "batch_filter": "Filterkaffeemaschine",
+      "batch_filter": "Filterkaffee",
       "aeropress": "AeroPress",
       "french_press": "French Press",
       "cold_brew": "Cold Brew",
       "cezve": "Cezve",
       "siphon": "Siphon",
-      "fully_automatic": "Kaffeevollautomat"
+      "fully_automatic": "Kaffeevollautomat",
+      "pod_machine": "Kapsel- oder Padmaschine"
+    },
+    "machine_strength": {
+      "mild": "Mild",
+      "medium_mild": "Eher mild",
+      "medium": "Mittel",
+      "strong": "Stark",
+      "extra_strong": "Extra stark"
+    },
+    "machine_amount": {
+      "ristretto": "Ristretto",
+      "espresso": "Espresso",
+      "coffee": "Kaffee",
+      "long": "Lang",
+      "extra_long": "Extra lang"
     },
     "water_types": {
       "tap": "Leitungswasser",

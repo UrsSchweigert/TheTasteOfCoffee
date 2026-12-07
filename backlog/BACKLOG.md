@@ -5637,7 +5637,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Owner answers, 2026-12-07: (a) agreed, only `batch_filter` is "Filter coffee" in the basic list, pour-over stays advanced; (b) 5 steps. The names of the amount steps stay as proposed unless the owner's machine says otherwise at the phone check (M9-T11); the ADR records them and a later vocabulary version can add steps. No question is open.
 
 ### M9-T2 Contract: vocabulary v7 and brew fields for machine settings
-- status: todo
+- status: done (vocabulary v7, API 0.25.0; no aggregation/v2, see contracts/README.md "Vocabulary v7")
 - owner: contract-keeper
 - depends: M9-T1
 - implements: ADR 0071

@@ -20,7 +20,7 @@ import XCTest
 @MainActor
 final class V5BuildStoreTests: XCTestCase {
     private let tenPointVersion = 5
-    private let beanVersion = 6
+    private let beanVersion = 7  // the bundled version; v6 and v7 share the 1 to 5 scale (M9-T2)
     private var folders: [URL] = []
 
     override func tearDownWithError() throws {
@@ -104,7 +104,7 @@ final class V5BuildStoreTests: XCTestCase {
     }
 
     func testTheStoreOfAV5BuildOpensWithEveryRatingAsItWasStored() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "this build bundles v6")
+        XCTAssertEqual(Vocabulary.version, beanVersion, "this build bundles v7")
         let (store, _) = try openFixture()
 
         let all = try brews(store)

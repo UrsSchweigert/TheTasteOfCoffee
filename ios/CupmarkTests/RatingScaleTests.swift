@@ -16,7 +16,7 @@ final class RatingScaleTests: XCTestCase {
     /// The last version on the 1 to 10 scale.
     private let tenPointVersion = 5
     /// The first version on the 1 to 5 scale (beans).
-    private let beanVersion = 6
+    private let beanVersion = 7  // the bundled version; v6 and v7 share the 1 to 5 scale (M9-T2)
 
     private var folders: [URL] = []
 

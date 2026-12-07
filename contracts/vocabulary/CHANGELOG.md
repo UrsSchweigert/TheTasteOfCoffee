@@ -2,6 +2,19 @@
 
 A published version is immutable. Every change to a list goes into the next `v<N>/` directory and is recorded here. Removing or renaming an id is a breaking change and needs an ADR in `docs/decisions/`.
 
+## 2026-12-07: v7 published
+
+Task M9-T2 (ADR 0071, the owner's decisions of 2026-12-07: brew methods in two tiers, machine brews on strength and amount wheels). Published directly: the owner answered both questions of the ADR, and the flavour notes did not change. `v7.lock.json` locks all six files; v7 is now immutable. v1 to v6 are untouched.
+
+- `brew.json` `methods`: every entry gets a `tier` (`basic` or `advanced`) and an `order` (whole number, lowest first, the order of likelihood): fully_automatic 1, pod_machine 2, espresso 3, moka_pot 4, batch_filter 5, cold_brew 6 (basic), then v60 7, french_press 8, aeropress 9, chemex 10, kalita 11, cezve 12, siphon 13 (advanced). The list keeps the ids in the order of v1 to v6 with `pod_machine` last, so code that reads the list in file order is unchanged until the app reads `order`. New method id: `pod_machine`. No id was removed or renamed.
+- `brew.json` new lists `machine_strength` (mild, medium_mild, medium, strong, extra_strong) and `machine_amount` (ristretto, espresso, coffee, long, extra_long), each entry an `id` and an `order`. The ids are local to their list: `espresso` is a method and a step of the amount wheel.
+- `brew.json` `field_rules`: `machine_strength` and `machine_amount` are allowed with `fully_automatic` and `pod_machine` only. `dose_dg`, `water_g` and `grind_normalised` are new rules: allowed with every method but those two. `grinder` and `grind_setting` lose `fully_automatic` as before and `pod_machine` is not in them. `water_temp_c` is as v6 (`pod_machine` is not in it). `brew_time_s`, `water_type` and `milk` are allowed everywhere.
+- A brew is validated against the vocabulary version stored with it: a brew saved with v6 or earlier keeps its v6 rules (a `fully_automatic` brew keeps its grams and takes no wheel); the rules of v7 apply to brews created or edited with `vocabulary_version` 7 or later. Nothing is migrated.
+- Labels in en and de for the new ids; two method labels changed in `contracts/i18n/` (not in a published file): `espresso` is "Espresso (portafilter)" (de "Siebträger" as before), `batch_filter` is "Filter coffee" (de "Filterkaffee", before "Filterkaffeemaschine").
+- The API follows (`openapi.yaml` 0.25.0): `VocabularyVersion.maximum: 7`, `Method` gains `pod_machine`, new `MachineStrength` and `MachineAmount`, optional `machine_strength` and `machine_amount` in `BrewParameters` (so in a brew, a recipe and the CSV export, two new columns after `milk`), and the two step parts in `TopRecipes`. The admin API (`admin.openapi.yaml`) raises its `VocabularyVersion.maximum` to 7.
+- No `aggregation/v2`: the step counts are counts per id of the two lists, which are closed and immutable; the gram buckets of v1 are unchanged and keep counting the grams of old brews (`lib/aggregation.mjs`, `checkBuckets`, exempts the machine methods).
+- Not breaking: no id, field or bound was removed or narrowed; the new fields are optional. The labels of two ids changed in the catalogue (display only). A client built on v6 keeps working; the app follows the latest published version (v7) and gets `pod_machine` in its method list.
+
 ## 2026-12-05: v6 published
 
 Task M2-T132 (ADR 0057, the owner's decision of 2026-12-03: ratings in beans, 1 to 5 in half steps). Published directly: the owner decided the scale, and no list changes. `v6.lock.json` locks all six files; v6 is now immutable. v1 to v5 are untouched.

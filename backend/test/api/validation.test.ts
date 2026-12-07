@@ -114,8 +114,8 @@ describe('scores: the scale is the one of the vocabulary_version sent (M2-T132, 
     }
   });
 
-  it('version 7 is rejected, whatever the scores', async () => {
-    for (const score of [1, 4, 8]) expect(await brewStatus(withScores(7, score)), String(score)).toBe(400);
+  it('version 8 is rejected, whatever the scores', async () => {
+    for (const score of [1, 4, 8]) expect(await brewStatus(withScores(8, score)), String(score)).toBe(400);
   });
 
   it('a replace is checked the same way, and the stored scores come back unconverted', async () => {
@@ -222,7 +222,7 @@ describe('unknown properties are rejected at every level', () => {
 });
 
 describe('the vocabulary version', () => {
-  it.each([[0], [7], [8], [-1], [1.5], ['1'], ['2'], [null]])('rejects vocabulary_version %j', async (version) => {
+  it.each([[0], [8], [9], [-1], [1.5], ['1'], ['2'], [null]])('rejects vocabulary_version %j', async (version) => {
     expect(await brewWith('vocabulary_version', version)).toBe(400);
     expect((await h.call('POST', '/shelf', { json: shelfBody({ vocabulary_version: version }) })).status).toBe(400);
     expect((await h.call('POST', '/recipes', { json: { ...recipeBody(), vocabulary_version: version } })).status).toBe(400);
@@ -232,8 +232,8 @@ describe('the vocabulary version', () => {
     expect(await brewWith('vocabulary_version', undefined)).toBe(400);
   });
 
-  it('accepts the published versions 1 to 6 on every route', async () => {
-    for (const version of [1, 2, 3, 4, 5, 6]) {
+  it('accepts the published versions 1 to 7 on every route', async () => {
+    for (const version of [1, 2, 3, 4, 5, 6, 7]) {
       // The brew's scores are on the 1 to 10 scale of v1 to v5; v6 is 1 to 5 (M2-T132).
       const body = version < 6 ? brewBody(shelfId) : withScores(version, 4);
       expect(await brewStatus(withField(body, 'vocabulary_version', version)), `brew v${String(version)}`).toBe(201);
@@ -242,8 +242,8 @@ describe('the vocabulary version', () => {
     }
   });
 
-  it('loads exactly the published versions, v1 to v6', () => {
-    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6']);
+  it('loads exactly the published versions, v1 to v7', () => {
+    expect(Object.keys(publishedVocabularies)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
   });
 });
 
