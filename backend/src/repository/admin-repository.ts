@@ -22,9 +22,13 @@ import {
   PlacementIdSchema,
   PlacementKindSchema,
   RegionIdSchema,
+  SettingIdSchema,
+  ThresholdValueSchema,
   TimestampSchema,
 } from '../generated/admin.ts';
 import type { AuditRecord, FeedbackItem, Placement, PlacementCounterDay } from '../generated/admin.ts';
+import type { StoredThresholds } from '../admin/thresholds.ts';
+import type { AuditSetting } from '../generated/audit.ts';
 import { PlacementEventSchema, ProfileInputSchema } from '../generated/contract.ts';
 import { StoredSubscriptionSchema } from './repository.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
@@ -41,6 +45,7 @@ import {
   moderatedBeanKey,
   placementCounterKey,
   placementRegistryKey,
+  thresholdPartition,
 } from './keys.ts';
 
 /** Months of the audit log that can hold a live record: its retention is 24 months, and the current month. */
@@ -106,6 +111,8 @@ export interface AdminReadStore {
   /** An account's audit records, newest first, of the given processes, at most `max`. */
   accountAudit(lookupId: string, processes: readonly AuditRecord['process_id'][], max: number): Promise<readonly AuditRecord[]>;
   auditPage(query: AuditQuery): Promise<AdminPage<AuditRecord>>;
+  /** The stored threshold changes (M4-T37), by setting id. */
+  thresholdValues(): Promise<StoredThresholds>;
   moderatedBeans(options: { readonly limit: number; readonly cursor?: string | undefined; readonly state?: 'visible' | 'hidden' | 'blocked' | undefined }): Promise<AdminPage<ModeratedBean>>;
 }
 
@@ -410,6 +417,20 @@ export class AdminRepository implements AdminReadStore {
       }
     }
     return { items };
+  }
+
+  // ---- thresholds ----
+
+  public async thresholdValues(): Promise<StoredThresholds> {
+    const { items } = await this.#query({ pk: thresholdPartition() });
+    const out: Partial<Record<AuditSetting, number>> = {};
+    for (const item of items) {
+      const setting = SettingIdSchema.safeParse(sortKeyOf(item));
+      const value = ThresholdValueSchema.safeParse(item.value);
+      if (!setting.success || !value.success) throw new CorruptItemError('stored threshold is invalid');
+      out[setting.data] = value.data;
+    }
+    return out;
   }
 
   // ---- moderation ----

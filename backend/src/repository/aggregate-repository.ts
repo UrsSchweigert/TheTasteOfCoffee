@@ -7,6 +7,7 @@ import type { AggregateItem, RankingItem, TopItem } from '../aggregation/rebuild
 import type { Method } from '../generated/contract.ts';
 import { readAggregate, readTopAggregate } from './aggregate-read.ts';
 import type { AggregateRead, TopRead } from './aggregate-read.ts';
+import { isModerated } from './moderation-read.ts';
 import { readRankingList } from './ranking-read.ts';
 import type { RankingFacet } from './keys.ts';
 import { replaceAggregates } from './aggregate-write.ts';
@@ -60,14 +61,23 @@ export class AggregateRepository {
     return replaceAggregates(this.#client, this.#table, this.#sleep, existing, next, runDay);
   }
 
-  /** The only function that returns aggregate data: behind the 5-rater threshold and the age limit. */
-  public readAggregate(beanId: string, method?: Method): Promise<AggregateRead> {
-    return readAggregate(this.#client, this.#table, this.#now(), beanId, method);
+  /**
+   * The only function that returns aggregate data: behind the 5-rater threshold
+   * and the age limit. A bean the operator hid or blocked (M4-T37) is "not
+   * available", whatever its figures; this check runs only for a bean that would
+   * be served, so a bean with too few raters is still "not enough raters".
+   */
+  public async readAggregate(beanId: string, method?: Method): Promise<AggregateRead> {
+    const read = await readAggregate(this.#client, this.#table, this.#now(), beanId, method);
+    if (read.kind === 'served' && (await isModerated(this.#client, this.#table, beanId))) return { kind: 'not_available' };
+    return read;
   }
 
   /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the 5-rater minimum per part and the age limit. */
-  public readTopRecipes(beanId: string, method: Method): Promise<TopRead> {
-    return readTopAggregate(this.#client, this.#table, this.#now(), beanId, method);
+  public async readTopRecipes(beanId: string, method: Method): Promise<TopRead> {
+    const read = await readTopAggregate(this.#client, this.#table, this.#now(), beanId, method);
+    if (read.kind === 'served' && (await isModerated(this.#client, this.#table, beanId))) return { kind: 'not_available' };
+    return read;
   }
 
   /**

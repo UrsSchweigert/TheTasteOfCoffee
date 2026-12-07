@@ -204,6 +204,18 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
       await repo.deleteShelfEntry(user, created.shelf_entry_id);
     });
 
+    it('a blocked bean takes no new shelf entry, a hidden one does, and an entry kept from before can still be edited (M4-T37)', async () => {
+      const user = verifiedUserId('44444444-4444-4444-8444-444444444444');
+      const bean = (await repo.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
+      const moderated = (state: string): Promise<unknown> => documentClient.send(new PutCommand({ TableName: tableName, Item: { pk: 'MODERATED_BEANS', sk: bean, state, auditId: newUlid(), since: '2026-12-07T10:00:00.000Z' } }));
+      const kept = await repo.createShelfEntry(user, shelfInput({ bean_id: bean }));
+      await moderated('hidden');
+      await expect(repo.createShelfEntry(user, shelfInput({ bean_id: bean }))).resolves.toBeDefined();
+      await moderated('blocked');
+      await expect(repo.createShelfEntry(user, shelfInput({ bean_id: bean }))).rejects.toThrow(BeanNotFoundError);
+      await expect(repo.replaceShelfEntry(user, kept.shelf_entry_id, shelfInput({ bean_id: bean, price_band: 'from_80' }))).resolves.toBeDefined();
+    });
+
     it('keeps two purchases of the same bean on the same day apart (ADR 0010)', async () => {
       const user = verifiedUserId('44444444-4444-4444-8444-444444444444');
       const a = await repo.createShelfEntry(user, shelfInput());

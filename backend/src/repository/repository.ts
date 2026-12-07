@@ -116,6 +116,7 @@ import {
   feedbackKey,
   placementCapKey,
   placementCounterKey,
+  moderatedBeanKey,
   placementRegistryKey,
   parseBrewSortKey,
   parseRecipeSortKey,
@@ -583,11 +584,13 @@ export class Repository {
     try {
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanUsable(values.bean_id) },
+        // A bean the operator blocked takes no new shelf entry (M4-T37): the same answer as an unknown bean.
+        { ConditionCheck: { TableName: this.#table, Key: moderatedBeanKey(values.bean_id), ConditionExpression: 'attribute_not_exists(pk) OR #state <> :blocked', ExpressionAttributeNames: { '#state': 'state' }, ExpressionAttributeValues: { ':blocked': 'blocked' } } },
         { Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
       ]);
     } catch (error) {
       const failed = failedConditions(error);
-      if (failed?.includes(0)) throw new BeanNotFoundError('no such bean');
+      if (failed?.includes(0) || failed?.includes(1)) throw new BeanNotFoundError('no such bean');
       if (failed?.length) throw new ItemExistsError('shelf entry exists');
       throw error;
     }

@@ -32,6 +32,20 @@ export interface AuditRepositoryOptions {
   readonly tableName: string;
 }
 
+/**
+ * The items of one record: the log item and, for a record about an account, its
+ * copy. Both have the same attributes and TTL. A write that must hold the audit
+ * record in its own transaction (the operator writes, M4-T37) puts these.
+ */
+export function auditItemsOf(record: AuditRecord): Record<string, unknown>[] {
+  const at = new Date(record.at);
+  const expires = new Date(at.getTime());
+  expires.setUTCMonth(expires.getUTCMonth() + AUDIT_RETENTION_MONTHS);
+  const body = { type: ITEM.record, ...record, expires_at: Math.floor(expires.getTime() / 1000) };
+  const account = record.subject_kind === 'user' ? record.subject_id : undefined;
+  return [{ ...auditLogKey(at, record.audit_id), ...body }, ...(account === undefined ? [] : [{ ...auditAccountKey(account, record.audit_id), ...body }])];
+}
+
 export class AuditRepository implements AuditStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
@@ -48,14 +62,8 @@ export class AuditRepository implements AuditStore {
    */
   public async append(record: AuditRecord, options: AuditAppendOptions = {}): Promise<void> {
     const at = new Date(record.at);
-    const expires = new Date(at.getTime());
-    expires.setUTCMonth(expires.getUTCMonth() + AUDIT_RETENTION_MONTHS);
-    const body = { type: ITEM.record, ...record, expires_at: Math.floor(expires.getTime() / 1000) };
     const account = record.subject_kind === 'user' ? record.subject_id : undefined;
-    const items: Record<string, unknown>[] = [
-      { ...auditLogKey(at, record.audit_id), ...body },
-      ...(account === undefined ? [] : [{ ...auditAccountKey(account, record.audit_id), ...body }]),
-    ];
+    const items = auditItemsOf(record);
     const once = options.oncePerDay === true;
     if (once) {
       const dayStart = Date.parse(`${record.at.slice(0, 10)}T00:00:00.000Z`);

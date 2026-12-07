@@ -1,0 +1,555 @@
+// The operator's writes (M4-T37; ADR 0048 point 6, ADR 0051; contracts/admin.openapi.yaml).
+// The only module that writes what the admin routes change, and the only one that
+// builds the keys of a confirmation, a closed decision and a stored threshold. It
+// shares nothing with the app's Repository.
+//
+// Every write is two steps, as the contract says:
+// 1. a dry run reads the current state, changes nothing but the confirmation, and
+//    returns what an applied write would change plus a confirmation id. The
+//    confirmation (`ADMIN_CONFIRM#<id>`, 10 minutes, TTL) records the operator,
+//    the action, a hash of the request body and the state the effect was computed
+//    from (the guard);
+// 2. the write with that id. One TransactWriteItems holds: the Delete of the
+//    confirmation (conditional on its operator, action, body hash and expiry, so a
+//    replayed, expired or mismatched id fails and nothing else is written), the
+//    change itself (conditional on the guard, so a state that moved since the dry
+//    run fails), and the audit record (the same items AuditRepository writes). All
+//    or nothing: there is no applied write without its audit record, and no audit
+//    record without its write.
+//
+// A refused write is `{ kind: 'refused' }` (the route answers 409). Invalid
+// input that only the stored state can show (a threshold outside its bounds, a
+// change that changes nothing, a proposal that is not open) is `invalid` (400);
+// an unknown bean, proposal or record is `not_found` (404). The operator's id is
+// an argument that the route took from the validated token; nothing here reads
+// an identity from anywhere else.
+//
+// Not written here: brand links, curated entries, contributors and contribution
+// rejections of the same contract (M7, M8), and the verify of a bean (M4-T41).
+import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
+import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { z } from 'zod';
+import { currentThreshold, thresholdInBounds } from '../admin/thresholds.ts';
+import { NO_RULE_VERSION } from '../audit/writer.ts';
+import { AuditRecordSchema as NewAuditRecordSchema } from '../audit/writer.ts';
+import type { AuditRecord as NewAuditRecord } from '../audit/writer.ts';
+import { AuditRecordSchema, BeanStateSchema, IdSchema, PlacementIdSchema, PlacementKindSchema, PlacementSchema, RegionIdSchema, SettingIdSchema, ThresholdValueSchema } from '../generated/admin.ts';
+import type { BeanStateChange, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
+import { AUDIT_REASONS } from '../generated/audit.ts';
+import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
+import { newUlid, ulidTime } from '../ids/ulid.ts';
+import { auditItemsOf } from './audit-repository.ts';
+import { CorruptItemError, InvalidValuesError } from './errors.ts';
+import { adminClosedKey, adminConfirmationKey, auditLogKey, beanMetaKey, moderatedBeanKey, placementRegistryKey, thresholdKey } from './keys.ts';
+
+/** A confirmation is valid this long (the contract: 10 minutes). */
+export const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
+/** The table's TTL deletes a spent or expired confirmation this long after its expiry (a read still checks the expiry itself). */
+const CONFIRMATION_GRACE_SECONDS = 60 * 60;
+/** How long a closed marker lives when the record it closes has no expiry of its own: the audit retention plus a margin. */
+const CLOSED_FALLBACK_SECONDS = 25 * 31 * 24 * 60 * 60;
+
+type Item = Record<string, unknown>;
+type BeanState = z.infer<typeof BeanStateSchema>;
+
+/** The actions a confirmation can be bound to; one per write route. */
+export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override';
+
+/** What a confirmation is bound to besides the operator: the action and a hash of the body without the confirmation id. */
+export interface Binding {
+  readonly action: AdminAction;
+  readonly bodyHash: string;
+}
+
+export type DryRunResult =
+  | { readonly kind: 'ok'; readonly confirmationId: string; readonly expiresAt: string; readonly effect: Effect }
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'invalid' };
+
+export type ApplyResult =
+  | { readonly kind: 'ok'; readonly auditId: string }
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'invalid' }
+  /** The confirmation is unknown, spent, expired, another operator's, another action's or another body's, or the state moved since the dry run. */
+  | { readonly kind: 'refused' };
+
+export interface ProposalDecisionBody {
+  readonly proposal_id: string;
+  readonly confirm: boolean;
+  readonly reason_id: string;
+}
+
+export interface OverrideBody {
+  readonly overrides: string;
+  readonly reason_id: string;
+}
+
+/** What the admin write routes need of the table. A fake of it is enough for the route tests. */
+export interface AdminWriteStore {
+  dryRunBeanState(operator: string, change: BeanStateChange, binding: Binding): Promise<DryRunResult>;
+  applyBeanState(operator: string, change: BeanStateChange, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunThreshold(operator: string, change: ThresholdChange, binding: Binding): Promise<DryRunResult>;
+  applyThreshold(operator: string, change: ThresholdChange, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunPlacement(operator: string, edit: PlacementEdit, binding: Binding): Promise<DryRunResult>;
+  applyPlacement(operator: string, edit: PlacementEdit, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunProposal(operator: string, decision: ProposalDecisionBody, binding: Binding): Promise<DryRunResult>;
+  applyProposal(operator: string, decision: ProposalDecisionBody, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunOverride(operator: string, override: OverrideBody, binding: Binding): Promise<DryRunResult>;
+  applyOverride(operator: string, override: OverrideConfirmed | (OverrideBody & { confirmation_id?: string }), confirmationId: string, binding: Binding): Promise<ApplyResult>;
+}
+
+export interface AdminWriteRepositoryOptions {
+  readonly client: DynamoDBDocumentClient;
+  readonly tableName: string;
+  /** Clock, for tests. */
+  readonly now?: () => Date;
+}
+
+const ConfirmationItem = z.object({
+  operator_id: z.string(),
+  action: z.string(),
+  body_hash: z.string(),
+  expires_at_ms: z.number().int(),
+  guard: z.record(z.string(), z.unknown()),
+});
+
+const ModerationGuard = z.strictObject({ from: BeanStateSchema });
+const ThresholdGuard = z.strictObject({ from: ThresholdValueSchema, stored: z.boolean() });
+/** `revision` is null when the registry item does not exist, 0 when it exists without a revision. */
+const PlacementGuard = z.strictObject({ revision: z.number().int().min(0).nullable() });
+const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional() });
+
+const ModeratedItem = z.object({ state: z.enum(['hidden', 'blocked']) });
+const RegistryItem = z.object({
+  placementIds: z.array(z.string()),
+  placements: z.array(z.strictObject({ placementId: PlacementIdSchema, kind: PlacementKindSchema, regionId: RegionIdSchema.optional(), active: z.boolean() })).optional(),
+});
+
+const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id'] as const;
+/** Decisions of a brand link: they change only through the brand route (ADR 0051), never here. */
+const BRAND_LINK_DECISIONS: ReadonlySet<string> = new Set(['suggest_roaster_link', 'link_roaster', 'unlink_roaster']);
+/** The state a confirmed proposal of each decision puts the bean in. Any other decision is not confirmed here. */
+const PROPOSAL_TARGET: Readonly<Record<string, BeanState>> = { suggest_hide: 'hidden', suggest_block: 'blocked' };
+
+function isKnownReason(reason: string): reason is AuditReason {
+  return (AUDIT_REASONS as readonly string[]).includes(reason);
+}
+
+function decisionFor(from: BeanState, to: BeanState): AuditDecision {
+  if (to === 'blocked') return 'block';
+  if (to === 'hidden') return 'hide';
+  return from === 'blocked' ? 'unblock' : 'unhide';
+}
+
+function isCancelledByCondition(error: unknown): boolean {
+  if (error instanceof ConditionalCheckFailedException) return true;
+  return error instanceof TransactionCanceledException && (error.CancellationReasons ?? []).some((reason) => reason.Code === 'ConditionalCheckFailed' || reason.Code === 'TransactionConflict');
+}
+
+interface Condition {
+  readonly expression: string;
+  readonly names?: Record<string, string>;
+  readonly values?: Record<string, unknown>;
+}
+
+export class AdminWriteRepository implements AdminWriteStore {
+  readonly #client: DynamoDBDocumentClient;
+  readonly #table: string;
+  readonly #now: () => Date;
+
+  public constructor(options: AdminWriteRepositoryOptions) {
+    if (options.tableName === '') throw new InvalidValuesError('a table name is required');
+    this.#client = options.client;
+    this.#table = options.tableName;
+    this.#now = options.now ?? ((): Date => new Date());
+  }
+
+  // ---- the confirmation ----
+
+  async #issue(operator: string, binding: Binding, guard: Record<string, unknown>, effect: Effect): Promise<DryRunResult> {
+    const now = this.#now();
+    const confirmationId = newUlid(now.getTime());
+    const expiresAtMs = now.getTime() + CONFIRMATION_TTL_MS;
+    await this.#client.send(
+      new PutCommand({
+        TableName: this.#table,
+        Item: {
+          ...adminConfirmationKey(confirmationId),
+          type: 'ADMIN_CONFIRMATION',
+          operator_id: operator,
+          action: binding.action,
+          body_hash: binding.bodyHash,
+          expires_at_ms: expiresAtMs,
+          guard,
+          expires_at: Math.floor(expiresAtMs / 1000) + CONFIRMATION_GRACE_SECONDS,
+        },
+        ConditionExpression: 'attribute_not_exists(pk)',
+      }),
+    );
+    return { kind: 'ok', confirmationId, expiresAt: new Date(expiresAtMs).toISOString(), effect };
+  }
+
+  /** The guard of a confirmation that is this operator's, this action's, this body's and not expired; undefined otherwise. */
+  async #guardOf(operator: string, binding: Binding, confirmationId: string): Promise<Record<string, unknown> | undefined> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: adminConfirmationKey(confirmationId), ConsistentRead: true }));
+    if (result.Item === undefined) return undefined;
+    const parsed = ConfirmationItem.safeParse(result.Item);
+    if (!parsed.success) throw new CorruptItemError('stored confirmation is invalid');
+    const found = parsed.data;
+    if (found.operator_id !== operator || found.action !== binding.action || found.body_hash !== binding.bodyHash || found.expires_at_ms <= this.#now().getTime()) return undefined;
+    return found.guard;
+  }
+
+  /** The Delete that spends the confirmation inside the transaction; it fails when the confirmation is not exactly as checked. */
+  #spend(operator: string, binding: Binding, confirmationId: string): Item {
+    return {
+      Delete: {
+        TableName: this.#table,
+        Key: adminConfirmationKey(confirmationId),
+        ConditionExpression: 'attribute_exists(pk) AND #operator = :operator AND #action = :action AND #hash = :hash AND #expires > :now',
+        ExpressionAttributeNames: { '#operator': 'operator_id', '#action': 'action', '#hash': 'body_hash', '#expires': 'expires_at_ms' },
+        ExpressionAttributeValues: { ':operator': operator, ':action': binding.action, ':hash': binding.bodyHash, ':now': this.#now().getTime() },
+      },
+    };
+  }
+
+  #audit(
+    operator: string,
+    event: { readonly decision: AuditDecision; readonly subject: { readonly kind: NewAuditRecord['subject_kind']; readonly id: string }; readonly reason: string; readonly overrides?: string },
+  ): NewAuditRecord | undefined {
+    const at = this.#now();
+    const parsed = NewAuditRecordSchema.safeParse({
+      audit_id: newUlid(at.getTime()),
+      at: at.toISOString(),
+      actor: 'operator',
+      process_id: 'operator_write',
+      subject_kind: event.subject.kind,
+      subject_id: event.subject.id,
+      mode: 'decided',
+      decision_id: event.decision,
+      reason_id: event.reason,
+      version: NO_RULE_VERSION,
+      ...(event.overrides === undefined ? {} : { overrides: event.overrides }),
+      operator_id: operator,
+    });
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  /** One TransactWriteItems; a condition that fails (spent confirmation, moved state) is `refused`, nothing is written. */
+  async #commit(items: readonly Item[]): Promise<boolean> {
+    try {
+      await this.#client.send(new TransactWriteCommand({ TransactItems: items as never }));
+      return true;
+    } catch (error) {
+      if (isCancelledByCondition(error)) return false;
+      throw error;
+    }
+  }
+
+  #auditPuts(record: NewAuditRecord): Item[] {
+    return auditItemsOf(record).map((item) => ({ Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } }));
+  }
+
+  /** The condition that holds when the bean is in `state` now (visible: no moderation item). */
+  #moderationIs(state: BeanState): Condition {
+    return state === 'visible' ? { expression: 'attribute_not_exists(pk)' } : { expression: '#state = :state', names: { '#state': 'state' }, values: { ':state': state } };
+  }
+
+  async #moderation(beanId: string): Promise<BeanState> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: moderatedBeanKey(beanId), ConsistentRead: true }));
+    if (result.Item === undefined) return 'visible';
+    const parsed = ModeratedItem.safeParse(result.Item);
+    if (!parsed.success) throw new CorruptItemError('stored moderation item is invalid');
+    return parsed.data.state;
+  }
+
+  async #beanExists(beanId: string): Promise<boolean> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: beanMetaKey(beanId), ConsistentRead: true, ProjectionExpression: 'pk' }));
+    return result.Item !== undefined;
+  }
+
+  /** The transaction items that move a bean from `from` to `to`, conditional on `from`, with the audit id and time recorded. */
+  #moderate(beanId: string, from: BeanState, to: BeanState, auditId: string, at: string): Item[] {
+    const guard = this.#moderationIs(from);
+    const key = moderatedBeanKey(beanId);
+    const check = { ConditionCheck: { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk)' } };
+    if (to === 'visible') {
+      return [check, { Delete: { TableName: this.#table, Key: key, ConditionExpression: guard.expression, ExpressionAttributeNames: guard.names, ExpressionAttributeValues: guard.values } }];
+    }
+    return [
+      check,
+      {
+        Put: {
+          TableName: this.#table,
+          Item: { ...key, type: 'MODERATED_BEAN', state: to, auditId, since: at },
+          ConditionExpression: guard.expression,
+          ExpressionAttributeNames: guard.names,
+          ExpressionAttributeValues: guard.values,
+        },
+      },
+    ];
+  }
+
+  // ---- hide, block, show a bean ----
+
+  public async dryRunBeanState(operator: string, change: BeanStateChange, binding: Binding): Promise<DryRunResult> {
+    if (!isKnownReason(change.reason_id)) return { kind: 'invalid' };
+    if (!(await this.#beanExists(change.bean_id))) return { kind: 'not_found' };
+    const from = await this.#moderation(change.bean_id);
+    // A change that changes nothing has nothing to confirm.
+    if (from === change.state) return { kind: 'invalid' };
+    return this.#issue(operator, binding, { from }, { items_affected: 1, from_state: from, to_state: change.state });
+  }
+
+  public async applyBeanState(operator: string, change: BeanStateChange, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    if (!isKnownReason(change.reason_id)) return { kind: 'invalid' };
+    const stored = await this.#guardOf(operator, binding, confirmationId);
+    const guard = ModerationGuard.safeParse(stored);
+    if (!guard.success) return { kind: 'refused' };
+    const { from } = guard.data;
+    if (from === change.state) return { kind: 'refused' };
+    if (!(await this.#beanExists(change.bean_id))) return { kind: 'not_found' };
+    const record = this.#audit(operator, { decision: decisionFor(from, change.state), subject: { kind: 'bean', id: change.bean_id }, reason: change.reason_id });
+    if (record === undefined) return { kind: 'invalid' };
+    const done = await this.#commit([this.#spend(operator, binding, confirmationId), ...this.#moderate(change.bean_id, from, change.state, record.audit_id, record.at), ...this.#auditPuts(record)]);
+    return done ? { kind: 'ok', auditId: record.audit_id } : { kind: 'refused' };
+  }
+
+  // ---- thresholds ----
+
+  async #stored(setting: AuditSetting): Promise<number | undefined> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: thresholdKey(setting), ConsistentRead: true }));
+    if (result.Item === undefined) return undefined;
+    const value = ThresholdValueSchema.safeParse(result.Item.value);
+    if (!value.success) throw new CorruptItemError('stored threshold is invalid');
+    return value.data;
+  }
+
+  public async dryRunThreshold(operator: string, change: ThresholdChange, binding: Binding): Promise<DryRunResult> {
+    const setting = SettingIdSchema.parse(change.setting_id);
+    if (!isKnownReason(change.reason_id) || !thresholdInBounds(setting, change.value)) return { kind: 'invalid' };
+    const stored = await this.#stored(setting);
+    const from = currentThreshold(setting, stored === undefined ? {} : ({ [setting]: stored }));
+    if (from === change.value) return { kind: 'invalid' };
+    return this.#issue(operator, binding, { from, stored: stored !== undefined }, { items_affected: 1, from_value: from, to_value: change.value });
+  }
+
+  public async applyThreshold(operator: string, change: ThresholdChange, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    const setting = SettingIdSchema.parse(change.setting_id);
+    if (!isKnownReason(change.reason_id) || !thresholdInBounds(setting, change.value)) return { kind: 'invalid' };
+    const guard = ThresholdGuard.safeParse(await this.#guardOf(operator, binding, confirmationId));
+    if (!guard.success) return { kind: 'refused' };
+    const record = this.#audit(operator, { decision: 'threshold_changed', subject: { kind: 'setting', id: setting }, reason: change.reason_id });
+    if (record === undefined) return { kind: 'invalid' };
+    const condition: Condition = guard.data.stored ? { expression: '#value = :from', names: { '#value': 'value' }, values: { ':from': guard.data.from } } : { expression: 'attribute_not_exists(pk)' };
+    const done = await this.#commit([
+      this.#spend(operator, binding, confirmationId),
+      {
+        Put: {
+          TableName: this.#table,
+          Item: { ...thresholdKey(setting), type: 'THRESHOLD', value: change.value, auditId: record.audit_id, updatedAt: record.at },
+          ConditionExpression: condition.expression,
+          ExpressionAttributeNames: condition.names,
+          ExpressionAttributeValues: condition.values,
+        },
+      },
+      ...this.#auditPuts(record),
+    ]);
+    return done ? { kind: 'ok', auditId: record.audit_id } : { kind: 'refused' };
+  }
+
+  // ---- the placement registry ----
+
+  async #registry(): Promise<{ item: Item | undefined; ids: string[]; placements: Placement[]; revision: number | null }> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: placementRegistryKey(), ConsistentRead: true }));
+    if (result.Item === undefined) return { item: undefined, ids: [], placements: [], revision: null };
+    const parsed = RegistryItem.safeParse(result.Item);
+    if (!parsed.success) throw new CorruptItemError('stored placement registry is invalid');
+    const revision: unknown = result.Item.revision;
+    if (revision !== undefined && !(typeof revision === 'number' && Number.isInteger(revision) && revision >= 1)) throw new CorruptItemError('stored placement registry is invalid');
+    const placements: Placement[] = (parsed.data.placements ?? []).map((entry) => ({ placement_id: entry.placementId, kind: entry.kind, ...(entry.regionId === undefined ? {} : { region_id: entry.regionId }), active: entry.active }));
+    return { item: result.Item, ids: parsed.data.placementIds, placements, revision: typeof revision === 'number' ? revision : 0 };
+  }
+
+  public async dryRunPlacement(operator: string, edit: PlacementEdit, binding: Binding): Promise<DryRunResult> {
+    const wanted = PlacementSchema.parse(edit.placement);
+    const registry = await this.#registry();
+    const current = registry.placements.find((entry) => entry.placement_id === wanted.placement_id);
+    if (current?.kind === wanted.kind && current.region_id === wanted.region_id && current.active === wanted.active) return { kind: 'invalid' };
+    return this.#issue(operator, binding, { revision: registry.revision }, { items_affected: 1 });
+  }
+
+  public async applyPlacement(operator: string, edit: PlacementEdit, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    const wanted = PlacementSchema.parse(edit.placement);
+    const guard = PlacementGuard.safeParse(await this.#guardOf(operator, binding, confirmationId));
+    if (!guard.success) return { kind: 'refused' };
+    const registry = await this.#registry();
+    if (registry.revision !== guard.data.revision) return { kind: 'refused' };
+    const record = this.#audit(operator, { decision: 'placement_changed', subject: { kind: 'placement', id: wanted.placement_id }, reason: 'owner_decision' });
+    if (record === undefined) return { kind: 'invalid' };
+    const placements = [...registry.placements.filter((entry) => entry.placement_id !== wanted.placement_id), wanted].sort((a, b) => a.placement_id.localeCompare(b.placement_id));
+    // The ids the app accepts events for: the registered ones with details that are active, and the ones registered before the registry held details.
+    const detailed = new Set(placements.map((entry) => entry.placement_id));
+    const legacy = registry.ids.filter((id) => !detailed.has(id));
+    const placementIds = [...new Set([...legacy, ...placements.filter((entry) => entry.active).map((entry) => entry.placement_id)])].sort();
+    const condition: Condition =
+      registry.revision === null
+        ? { expression: 'attribute_not_exists(pk)' }
+        : registry.revision === 0
+          ? { expression: 'attribute_exists(pk) AND attribute_not_exists(#revision)', names: { '#revision': 'revision' } }
+          : { expression: '#revision = :revision', names: { '#revision': 'revision' }, values: { ':revision': registry.revision } };
+    const done = await this.#commit([
+      this.#spend(operator, binding, confirmationId),
+      {
+        Put: {
+          TableName: this.#table,
+          Item: {
+            ...(registry.item ?? {}),
+            ...placementRegistryKey(),
+            placementIds,
+            placements: placements.map((entry) => ({ placementId: entry.placement_id, kind: entry.kind, ...(entry.region_id === undefined ? {} : { regionId: entry.region_id }), active: entry.active })),
+            revision: (registry.revision ?? 0) + 1,
+          },
+          ConditionExpression: condition.expression,
+          ExpressionAttributeNames: condition.names,
+          ExpressionAttributeValues: condition.values,
+        },
+      },
+      ...this.#auditPuts(record),
+    ]);
+    return done ? { kind: 'ok', auditId: record.audit_id } : { kind: 'refused' };
+  }
+
+  // ---- decisions on records: proposals and overrides ----
+
+  /** The stored record with this audit id, or undefined (also when its TTL has passed). The month comes from the id's own time. */
+  async #record(auditId: string): Promise<z.infer<typeof AuditRecordSchema> | undefined> {
+    const time = ulidTime(auditId);
+    if (time === undefined) return undefined;
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: auditLogKey(new Date(time), auditId), ConsistentRead: true }));
+    const item = result.Item;
+    if (item === undefined) return undefined;
+    if (typeof item.expires_at === 'number' && item.expires_at <= Math.floor(this.#now().getTime() / 1000)) return undefined;
+    const picked: Item = {};
+    for (const field of AUDIT_FIELDS) if (item[field] !== undefined) picked[field] = item[field];
+    const parsed = AuditRecordSchema.safeParse(picked);
+    if (!parsed.success || parsed.data.audit_id !== auditId) throw new CorruptItemError('stored audit record is invalid');
+    return parsed.data;
+  }
+
+  async #isClosed(auditId: string): Promise<boolean> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: adminClosedKey(auditId), ConsistentRead: true, ProjectionExpression: 'pk' }));
+    return result.Item !== undefined;
+  }
+
+  /** The Put that closes `auditId`; it fails if another write closed it first. The marker lives as long as the record it closes. */
+  #close(auditId: string, closedBy: string, expiresAt: unknown): Item {
+    const seconds = typeof expiresAt === 'number' ? expiresAt + 24 * 60 * 60 : Math.floor(this.#now().getTime() / 1000) + CLOSED_FALLBACK_SECONDS;
+    return { Put: { TableName: this.#table, Item: { ...adminClosedKey(auditId), type: 'ADMIN_CLOSED', closedBy, expires_at: seconds }, ConditionExpression: 'attribute_not_exists(pk)' } };
+  }
+
+  async #expiryOf(auditId: string): Promise<unknown> {
+    const time = ulidTime(auditId);
+    if (time === undefined) return undefined;
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: auditLogKey(new Date(time), auditId), ConsistentRead: true, ProjectionExpression: 'expires_at' }));
+    return result.Item?.expires_at;
+  }
+
+  /** What confirming or rejecting the proposal would do, or undefined (with the reason) when it is not an open, decidable proposal. */
+  async #plan(decision: ProposalDecisionBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema>; target: BeanState | undefined } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
+    if (!IdSchema.safeParse(decision.proposal_id).success) return { kind: 'invalid' };
+    const record = await this.#record(decision.proposal_id);
+    if (record === undefined) return { kind: 'not_found' };
+    if (record.mode !== 'proposed' || record.actor === 'operator') return { kind: 'invalid' };
+    if (decision.confirm) {
+      // A brand link is applied only by the brand route (ADR 0051); a verify is not written here (M4-T41).
+      const target = PROPOSAL_TARGET[record.decision_id];
+      if (BRAND_LINK_DECISIONS.has(record.decision_id) || target === undefined || record.subject_kind !== 'bean') return { kind: 'invalid' };
+      return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target };
+    }
+    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined };
+  }
+
+  public async dryRunProposal(operator: string, decision: ProposalDecisionBody, binding: Binding): Promise<DryRunResult> {
+    if (!isKnownReason(decision.reason_id)) return { kind: 'invalid' };
+    const plan = await this.#plan(decision);
+    // Nothing to decide on a proposal that is closed.
+    if (plan.kind === 'closed') return { kind: 'invalid' };
+    if (plan.kind !== 'ok') return plan;
+    if (plan.target === undefined) return this.#issue(operator, binding, {}, { items_affected: 1 });
+    if (!(await this.#beanExists(plan.record.subject_id))) return { kind: 'not_found' };
+    const from = await this.#moderation(plan.record.subject_id);
+    // The proposal itself is closed; the bean changes only if it is not already in the proposed state.
+    return this.#issue(operator, binding, { from }, { items_affected: from === plan.target ? 1 : 2, from_state: from, to_state: plan.target });
+  }
+
+  public async applyProposal(operator: string, decision: ProposalDecisionBody, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    if (!isKnownReason(decision.reason_id)) return { kind: 'invalid' };
+    // What no confirmation could make valid is answered first (400, 404), as on the dry run.
+    const plan = await this.#plan(decision);
+    if (plan.kind === 'not_found' || plan.kind === 'invalid') return plan;
+    const guard = ProposalGuard.safeParse(await this.#guardOf(operator, binding, confirmationId));
+    // A confirmation that is not exactly this one's, or a proposal closed since the dry run, is a stale confirmation.
+    if (!guard.success || plan.kind !== 'ok') return { kind: 'refused' };
+    const { record } = plan;
+    const confirmed = plan.target !== undefined;
+    const written = this.#audit(operator, {
+      decision: confirmed ? 'confirm_proposal' : 'reject_proposal',
+      subject: { kind: record.subject_kind as NewAuditRecord['subject_kind'], id: record.subject_id },
+      reason: decision.reason_id,
+      overrides: record.audit_id,
+    });
+    if (written === undefined) return { kind: 'invalid' };
+    const items: Item[] = [this.#spend(operator, binding, confirmationId), this.#close(record.audit_id, written.audit_id, await this.#expiryOf(record.audit_id))];
+    if (plan.target !== undefined) {
+      const from = guard.data.from;
+      if (from === undefined) return { kind: 'refused' };
+      if (from === plan.target) {
+        // No change of state: only hold the guard so the dry run's picture is still true.
+        const same = this.#moderationIs(from);
+        items.push({ ConditionCheck: { TableName: this.#table, Key: moderatedBeanKey(record.subject_id), ConditionExpression: same.expression, ExpressionAttributeNames: same.names, ExpressionAttributeValues: same.values } });
+      } else {
+        // The state record names the audit record of this decision.
+        items.push(...this.#moderate(record.subject_id, from, plan.target, written.audit_id, written.at));
+      }
+    }
+    items.push(...this.#auditPuts(written));
+    return (await this.#commit(items)) ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
+  }
+
+  async #overridable(override: OverrideBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema> } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
+    if (!isKnownReason(override.reason_id)) return { kind: 'invalid' };
+    if (!IdSchema.safeParse(override.overrides).success) return { kind: 'invalid' };
+    const record = await this.#record(override.overrides);
+    if (record === undefined) return { kind: 'not_found' };
+    // Proposals are decided at the proposal route; an operator's own record and a brand link are not overridden.
+    if (record.mode !== 'decided' || record.actor === 'operator' || BRAND_LINK_DECISIONS.has(record.decision_id)) return { kind: 'invalid' };
+    // A record already decided on or overridden: nothing to override.
+    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record };
+  }
+
+  public async dryRunOverride(operator: string, override: OverrideBody, binding: Binding): Promise<DryRunResult> {
+    const plan = await this.#overridable(override);
+    if (plan.kind === 'closed') return { kind: 'invalid' };
+    if (plan.kind !== 'ok') return plan;
+    return this.#issue(operator, binding, {}, { items_affected: 1 });
+  }
+
+  public async applyOverride(operator: string, override: OverrideBody, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    const plan = await this.#overridable(override);
+    if (plan.kind === 'not_found' || plan.kind === 'invalid') return plan;
+    const guard = await this.#guardOf(operator, binding, confirmationId);
+    if (guard === undefined || plan.kind !== 'ok') return { kind: 'refused' };
+    const { record } = plan;
+    const written = this.#audit(operator, {
+      decision: 'override',
+      subject: { kind: record.subject_kind as NewAuditRecord['subject_kind'], id: record.subject_id },
+      reason: override.reason_id,
+      overrides: record.audit_id,
+    });
+    if (written === undefined) return { kind: 'invalid' };
+    const done = await this.#commit([this.#spend(operator, binding, confirmationId), this.#close(record.audit_id, written.audit_id, await this.#expiryOf(record.audit_id)), ...this.#auditPuts(written)]);
+    return done ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
+  }
+}

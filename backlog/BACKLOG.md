@@ -3534,7 +3534,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): decide BEFORE the first deploy (T31) whether each feedback item gets a `gsi1` key (existing index, no new resource; projection ALL copies the message into the index and it is removed with the base item), so the newest-first list needs no backfill.
 
 ### M4-T37 Backend: admin write routes with confirmation and audit
-- status: blocked (waits for T36)
+- status: done (2026-12-07: ten POST routes (five actions, each with `/dry_run`) in `backend/src/admin/write-api.ts`, own entry `handlers/admin-write.ts`, writes in `repository/admin-write-repository.ts`; single-use 10-minute confirmation bound to operator, action and body hash, spent in the same transaction as the change and its audit record; stale guard; hidden beans leave `readAggregate`, top recipes and rankings, blocked beans take no new shelf entry. Not deployed: needs infra follow-up M4-T38b, a function and role for `dist/admin-write` with `GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`, see backend README. Not in this task: the nightly rebuild still reads the constants of `config.ts`, not the stored thresholds; `suggest_verify` is not confirmed here)
 - owner: backend-engineer
 - depends: M4-T36
 - implements: ADR 0048

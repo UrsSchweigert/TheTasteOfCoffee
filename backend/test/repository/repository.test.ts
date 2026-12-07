@@ -268,6 +268,19 @@ describe('references under a race (ADR 0012)', () => {
     await expect(racing([], cancelled(1, 2)).repo.replaceShelfEntry(ALICE, ID, values)).rejects.toThrow(ItemNotFoundError);
   });
 
+  it('a new shelf entry for a bean the operator blocked is BeanNotFoundError (M4-T37): the second check of the transaction', async () => {
+    const values = { ...shelfValues, bean_id: ID };
+    await expect(racing([], cancelled(1, 3)).repo.createShelfEntry(ALICE, values)).rejects.toThrow(BeanNotFoundError);
+    const { repo, sent } = stub(() => ({}));
+    await repo.createShelfEntry(ALICE, values);
+    const items = (sent[0]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
+    expect(items[1]?.ConditionCheck).toMatchObject({
+      Key: { pk: 'MODERATED_BEANS', sk: ID },
+      ConditionExpression: 'attribute_not_exists(pk) OR #state <> :blocked',
+      ExpressionAttributeValues: { ':blocked': 'blocked' },
+    });
+  });
+
   it('a shelf replace is one transaction that needs only the entry, not a brew count (ADR 0064)', async () => {
     const { repo, sent } = stub(() => ({}));
     const other = '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG';
@@ -312,10 +325,13 @@ describe('references under a race (ADR 0012)', () => {
     expect(sent).toHaveLength(2);
     for (const input of sent) {
       const items = (input.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
-      // The bean check, the write, then the caller's tombstone check (ADR 0017, Addendum).
-      expect(items).toHaveLength(3);
+      // A new entry also checks the bean is not blocked (M4-T37), after the bean check.
+      const creates = items.length === 4;
+      // The bean check, (the blocked check,) the write, then the caller's tombstone check (ADR 0017, Addendum).
+      expect(items).toHaveLength(creates ? 4 : 3);
       expect(items[0]?.ConditionCheck).toMatchObject(usable);
-      expect(items[2]?.ConditionCheck).toMatchObject({ Key: { pk: `DELETED#${ALICE.value}`, sk: 'META' } });
+      if (creates) expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: ID } });
+      expect(items.at(-1)?.ConditionCheck).toMatchObject({ Key: { pk: `DELETED#${ALICE.value}`, sk: 'META' } });
     }
   });
 
