@@ -3296,17 +3296,17 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   }
 });
 
-test('the bag screen offers Move up and Move down through the move path of the scene (M2-T78, ADR 0041)', () => {
-  const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
-  assert.match(screen, /if brewRoute != nil, model\.shelfPlace\.isOffered \{\s*orderSection/, 'a stored, current bag with another current bag only');
+test('the bag screen sets the bag as primary through the move path of the scene (M2-T78, ADR 0041, M2-T178)', () => {
   const raw = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8');
-  assert.match(raw, /identifier: "shelf-entry-move-up"/);
-  assert.match(raw, /identifier: "shelf-entry-move-down"/);
-  assert.match(screen, /\.disabled\(!isEnabled\)/, 'a button that cannot move is disabled');
-  assert.match(screen, /isEnabled \? Theme\.textPrimary : Theme\.textSecondary/, 'dimmed by a text colour, never blue or an opacity');
-  assert.match(screen, /L10n\.shelfEntryOrderHint/);
+  const screen = lexSwift(raw).masked;
+  assert.doesNotMatch(screen, /orderSection/, 'the group Order in shelf is gone from the bag screen');
+  assert.doesNotMatch(raw, /shelf-entry-move-up|shelf-entry-move-down|form-order/, 'its buttons are gone');
+  assert.match(raw, /identifier: "shelf-entry-make-primary"|accessibilityIdentifier\("shelf-entry-make-primary"\)/);
+  assert.match(screen, /if model\.canMakePrimary \{/, 'a current bag that is not first, with another current bag');
+  assert.match(screen, /swipeClock\.allowsTap/, 'the tap does not end a swipe');
+  assert.match(screen, /model\.makePrimary\(\)/);
   const model = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
-  assert.match(model, /ShelfModel\(store: store\)\.moveBag\(entryID, by: offset\)/, 'the same path as the scene');
+  assert.match(model, /store\.moveShelfEntry\(entryID, to: 0\)/, 'the same write as the shelf\'s Set as primary');
   assert.match(model, /ShelfOrder\.place\(of: entryID/, 'the same rule as the tiles');
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');

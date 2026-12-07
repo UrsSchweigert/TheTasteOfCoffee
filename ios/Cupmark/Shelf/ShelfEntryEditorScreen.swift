@@ -514,10 +514,10 @@ struct ShelfEntryEditorScreen: View {
                     .foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.borderless)
+            .minimumTapTarget()
             .accessibilityHint(Text(L10n.shelfEntryMakePrimaryHint))
             .accessibilityIdentifier("shelf-entry-make-primary")
         } else if model.isPrimary {

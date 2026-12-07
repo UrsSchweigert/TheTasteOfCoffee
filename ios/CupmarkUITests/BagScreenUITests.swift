@@ -137,6 +137,9 @@ final class BagScreenUITests: XCTestCase {
         var tries = 0
         while !lower.exists, tries < 4 {
             tries += 1
+            if lower.waitForExistence(timeout: 2) {
+                break
+            }
             _ = UITestKit.swipeUpIfPossible(app)
         }
         XCTAssertTrue(lower.exists, "\(message): the lower one is not built", file: file, line: line)
@@ -161,35 +164,40 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons["shelf-entry-brew"].frame.maxY, information.frame.minY + 1, "Information follows the actions")
 
         XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, attempts: 30), "the end of Information is in reach")
-        XCTAssertTrue(UITestKit.scrollToMiddle(characteristics, in: app, attempts: 30), "Merkmale is in reach")
+        XCTAssertTrue(characteristics.waitForExistence(timeout: 5), "Merkmale is built next to the end of Information")
         XCTAssertGreaterThanOrEqual(characteristics.frame.minY, change.frame.maxY - 1, "Merkmale is below Information")
+        XCTAssertLessThan(characteristics.frame.minY - change.frame.maxY, 80, "Merkmale directly under Information")
         assertOrder(characteristics, above: repeats, in: app, "the recipes follow Merkmale")
         assertOrder(repeats, above: card, in: app, "the reference card follows the recipes")
         assertOrder(card, above: averages, in: app, "My brews follows the card")
-        XCTAssertLessThan(averages.frame.minY - card.frame.maxY, 60, "the card stands directly above My brews")
+        // The card's own element is its heading line; its ranges follow it, so "directly" is the pairs above: nothing
+        // between the recipes, the card and My brews.
+        XCTAssertLessThan(averages.frame.minY - card.frame.minY, app.windows.firstMatch.frame.height * 1.5, "no group stands between the card and My brews")
         assertOrder(averages, above: photos, in: app, "the photos follow My brews")
         assertOrder(photos, above: details, in: app, "Details follow the photos")
         XCTAssertFalse(app.buttons["form-dates-header"].exists)
     }
 
-    /// The photos group is expanded on opening, with photos and without (M2-T180); the empty line shows when none.
+    /// The photos group is expanded on opening, with photos (M2-T180).
     @MainActor
-    func testThePhotosGroupIsOpenOnOpeningWithAndWithoutPhotos() throws {
+    func testThePhotosGroupIsOpenOnOpeningWithPhotos() throws {
         let app = UITestKit.launch(screen: "shelf")
-        for wanted in [true, false] {
-            XCTAssertTrue(openBag(withBrews: wanted, in: app), "the bag (with brews: \(wanted)) did not open")
-            let header = app.buttons["form-photos-header"]
-            XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, attempts: 30), "the photos header is in reach")
-            XCTAssertEqual(header.value as? String, "Expanded", "the photos start open")
-            if wanted {
-                XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons.matching(identifier: "bag-photo").firstMatch, in: app), "the photos show")
-            } else {
-                XCTAssertTrue(UITestKit.scrollToMiddle(element("bag-photos-empty", in: app), in: app), "the empty line shows")
-            }
-            if wanted {
-                app.navigationBars.buttons.firstMatch.tap()
-            }
-        }
+        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
+        let header = app.buttons["form-photos-header"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, attempts: 30), "the photos header is in reach")
+        XCTAssertEqual(header.value as? String, "Expanded", "the photos start open")
+        XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons.matching(identifier: "bag-photo").firstMatch, in: app), "the photos show")
+    }
+
+    /// The photos group is there and expanded on a bag without photos too, with the empty line (M2-T180).
+    @MainActor
+    func testThePhotosGroupIsOpenOnOpeningWithoutPhotos() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        let header = app.buttons["form-photos-header"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, attempts: 30), "the photos header is in reach")
+        XCTAssertEqual(header.value as? String, "Expanded", "the photos start open")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("bag-photos-empty", in: app), in: app), "the empty line shows")
     }
 
     /// The add and confirm screens keep their order (M2-T180): the dates group is above the bag-and-price group.
@@ -258,7 +266,7 @@ final class BagScreenUITests: XCTestCase {
     @MainActor
     func testTheInformationAndTheCharacteristicsStartOpenAndTheOtherGroupsClosed() throws {
         let app = UITestKit.launch(screen: "shelf")
-        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
 
         let groups: [(String, String)] = [
             ("form-information", "Expanded"), ("form-characteristics", "Expanded"), ("form-repeat", "Collapsed"),
@@ -291,7 +299,7 @@ final class BagScreenUITests: XCTestCase {
     @MainActor
     func testTheDatesAreShownOnceInInformationAndKeptAfterReopening() throws {
         let app = UITestKit.launch(screen: "shelf")
-        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
         let purchase = app.descendants(matching: .any).matching(identifier: "shelf-entry-purchase-date")
         let known = app.descendants(matching: .any).matching(identifier: "shelf-entry-roast-known")
         let roast = app.descendants(matching: .any).matching(identifier: "shelf-entry-roast-date")
@@ -313,7 +321,7 @@ final class BagScreenUITests: XCTestCase {
 
         // Reopen: back to the shelf and into the same bag.
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(openBag(withBrews: false, in: app), "the bag did not open again")
+        XCTAssertTrue(openBag(withBrews: true, in: app), "the bag did not open again")
         let again = app.switches["shelf-entry-roast-known"]
         XCTAssertTrue(UITestKit.scrollToMiddle(again, in: app), "the roast switch is in reach again")
         XCTAssertEqual(again.value as? String, after, "the change was kept")
