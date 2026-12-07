@@ -97,3 +97,5 @@ What this costs, what it rules out, when to revisit.
 - [0070 Only offered coffees in the lists, Explore on the title screen with "Browse roasters", and "Roasters near me" on the device](0070-offered-coffees-explore-on-the-title-screen-and-roasters-near-me.md)
 - [0071 Brew methods in two tiers, and machine brews on strength and amount wheels](0071-method-tiers-and-machine-brews.md)
 - [0072 CoffeeDB pictures loaded by the app from CoffeeDB's own address, a coffee page, and "Add to shelf" on the roaster page](0072-coffeedb-pictures-coffee-page-and-add-to-shelf.md)
+- [0073 "New today": three fresh German coffees a day, as bag cards on the title screen](0073-new-today-daily-coffees.md)
+- [0074 Design review quick wins: repeat on Add Brew, Brew Shot only when usable, one tap opens a bag, welcome once, location on demand, one word per action](0074-design-review-quick-wins.md)

@@ -33,3 +33,7 @@ docs/04 F2 says a brew can be saved as a recipe and repeated with one tap, which
 
 - The repeat path from the shelf is: swipe the row, "Repeat Last Brew", Save, the rating offer, Save rating: 1 swipe and 4 taps, 6 actions with the timer (Start, Stop), 7 with the app icon. From the bag's screen: the row, "Repeat Last Brew" or a recipe, Save, the offer, Save rating: 5 taps, 7 with the timer, 8 with the app icon. With the Addendum (M2-T27) to ADR 0026 this holds for the first repeat onto a new bag too, whenever the same coffee or the repeated brew has a rating. A first brew from a recipe onto a coffee never rated still needs the eight scores, since a recipe holds no rating.
 - No cloud cost: the routes and the outbox exist; recipes are small items of the user's own partition.
+
+## Addendum 2026-12-07 (ADR 0074 a, M14-T2): Add Brew repeats
+
+- The home "Add Brew" opens the form prefilled like "Repeat Last Brew" from the newest brew of the target bag, with the "copied from" line, every field editable. A bag with no brew of its own opens the blank form; the device-wide fallback of "The last brew" above stays for "Repeat Last Brew" only. Repeat from the home screen is 4 taps (Add Brew, Save, last rating, Save). Nothing else in this ADR changes.
