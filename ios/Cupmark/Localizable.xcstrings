@@ -16046,13 +16046,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet."
+            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet. Einen Ort, den die Tabelle nicht kennt, sucht Ihr Telefon bei Apple Karten, nur mit dem Ortsnamen und dem Land; die App fügt keine Position hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark."
+            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark. A town the table does not know is looked up by your phone in Apple Maps, with only the town name and the country; the app adds no position."
           }
         }
       }

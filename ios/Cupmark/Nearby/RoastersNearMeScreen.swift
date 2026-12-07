@@ -27,7 +27,8 @@ struct RoastersNearMeScreen: View {
             readCountries: { try await client.listRoasterCountries() },
             readRoasters: { id, cursor in
                 try await client.listRoasters(countryID: id, cursor: cursor, limit: NearMeRules.pageSize)
-            }
+            },
+            townLocator: services.townLocator
         ))
     }
 

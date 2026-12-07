@@ -6919,3 +6919,16 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - needs: human. When the owner is ready, the owner (1) runs the list script on the Mac (or asks the lead to), (2) asks an agent to follow the playbook on the private file, (3) opens the file and reviews every row: ticks the roasters to approach (`approved_to_contact`), marks the others `skip`, and removes anything that looks personal, (4) decides how and when to make the first contact, after the lawyer's answer and with the signed-off proposal. No sending is automated by anything in the repository; each contact is the owner's own action.
 - acceptance:
   - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.
+
+### M7-T106 iOS: "Roasters near me" places towns the city table does not know
+- status: done
+- owner: ios-engineer
+- batch: alone (bug fix)
+- depends: M7-T105
+- implements: ADR 0070 addendum of 2026-12-07; owner phone check ("Rheinmünster" and "Emmerich am Rhein" showed no distance)
+- acceptance:
+  - A town text that misses the table is tried up to its first qualifier word ("am", "an der", "im", ...), accepted only when one place of the country has that name; "Emmerich am Rhein" is placed, an ambiguous "Neustadt im Schwarzwald" is not.
+  - Towns still unplaced (at most 20 per opening, own country first) are looked up by the phone in Apple Maps with only the town text and the country; the position never goes with it; answers are cached on the phone only; offline, the roaster stays in the unrecognised group; the list is arranged again when answers arrive.
+  - Privacy wording (site en/de, checklist, Sources page en/de) and the ADR addendum say it.
+  - Tests: matcher rules with the real table and the real CoffeeDB city strings, arrange with resolved towns, the model with a fake locator (queries carry no position, offline unchanged).
+
