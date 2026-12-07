@@ -16,6 +16,7 @@ import {
   coffeeDbSwitchParameter,
   cursorKeyParameter,
 } from '../src/api.ts';
+import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
 import { STAGES } from '../src/config.ts';
@@ -75,8 +76,9 @@ function templateOf(stage: StageName): Template {
   return Template.fromStack(s.core);
 }
 
+/** The app's resources: the admin construct's (`Admin...`, M4-T38) are tested in admin.test.ts. */
 function resources(template: Template, type: string): [string, Resource][] {
-  return Object.entries(template.findResources(type)) as [string, Resource][];
+  return (Object.entries(template.findResources(type)) as [string, Resource][]).filter(([id]) => !id.startsWith('Admin'));
 }
 
 function only(template: Template, type: string): [string, Resource] {
@@ -681,20 +683,22 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::DynamoDB::Table': 1,
         'AWS::S3::Bucket': 4,
         'AWS::S3::BucketPolicy': 4,
-        'AWS::Cognito::UserPool': 1,
-        'AWS::Cognito::UserPoolDomain': 1,
-        'AWS::Cognito::UserPoolClient': 1,
-        'AWS::Logs::LogGroup': 4,
-        'AWS::IAM::Role': 6,
-        'AWS::Lambda::Function': 4,
+        // Plus the admins' pool, group, client, API, function and logs (M4-T38, admin.test.ts).
+        'AWS::Cognito::UserPool': 2,
+        'AWS::Cognito::UserPoolDomain': 2,
+        'AWS::Cognito::UserPoolClient': 2,
+        'AWS::Cognito::UserPoolGroup': 1,
+        'AWS::Logs::LogGroup': 6,
+        'AWS::IAM::Role': 7,
+        'AWS::Lambda::Function': 5,
         'Custom::CupmarkAppleIdentityProvider': 1,
-        'AWS::ApiGatewayV2::Api': 1,
-        'AWS::ApiGatewayV2::Authorizer': 1,
-        'AWS::ApiGatewayV2::Stage': 1,
+        'AWS::ApiGatewayV2::Api': 2,
+        'AWS::ApiGatewayV2::Authorizer': 2,
+        'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration.
-        'AWS::ApiGatewayV2::Integration': 2,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 3,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
         'AWS::Lambda::EventInvokeConfig': 1,

@@ -114,7 +114,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('has roles to check', () => {
     expect(roles.map((r) => r.Properties.RoleName).sort()).toEqual(
-      [`cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`].sort(),
+      [`cupmark-${stage}-admin-read`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`].sort(),
     );
   });
 
@@ -156,7 +156,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation read the Lambda code from the Cupmark asset bucket', () => {
     const functions = Object.values(template.Resources).filter((r) => r.Type === 'AWS::Lambda::Function');
-    expect(functions).toHaveLength(4);
+    expect(functions).toHaveLength(5);
     for (const fn of functions) {
       const code = fn.Properties.Code as { S3Bucket: { 'Fn::Sub': string }; S3Key: string };
       const bucket = code.S3Bucket['Fn::Sub'].replace('${AWS::AccountId}', FAKE_ACCOUNT);
@@ -206,8 +206,19 @@ describe('CupmarkCfnExecution and the bootstrap version parameter', () => {
     const resources = ssmAllows.flatMap((s) => list(s.Resource)).filter((r) => r.startsWith('arn:aws:ssm:'));
     expect(resources.sort()).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/*`, version].sort());
     const starResource = execution.filter((s) => s.Effect === 'Allow' && list(s.Resource).includes('*'));
-    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped']);
-    expect(list(starResource[0]?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
+    expect(starResource.map((s) => s.Sid).sort()).toEqual(['ApiAccessLogDelivery', 'ServicesThatCannotBeNameScoped']);
+    const byId = (sid: string): Statement | undefined => starResource.find((s) => s.Sid === sid);
+    expect(list(byId('ServicesThatCannotBeNameScoped')?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
+    // M4-T38: the admin API's access log. Log delivery cannot be scoped to a log group; no DescribeLogGroups, no log reads.
+    expect(list(byId('ApiAccessLogDelivery')?.Action).sort()).toEqual([
+      'logs:CreateLogDelivery',
+      'logs:DeleteLogDelivery',
+      'logs:DescribeResourcePolicies',
+      'logs:GetLogDelivery',
+      'logs:ListLogDeliveries',
+      'logs:PutResourcePolicy',
+      'logs:UpdateLogDelivery',
+    ]);
   });
 });
 

@@ -36,6 +36,23 @@
       ]
     },
     {
+      "Sid": "ApiAccessLogDelivery",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:PutResourcePolicy",
+        "logs:DescribeResourcePolicies"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "${REGION}" }
+      }
+    },
+    {
       "Sid": "LambdaCodeFromCupmarkBootstrapAssets",
       "Effect": "Allow",
       "Action": "s3:GetObject",

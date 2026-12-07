@@ -7,6 +7,7 @@ import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { REGION, STAGES } from '../src/config.ts';
 import { ALLOWED_RESOURCE_TYPES, DENIED_RESOURCE_TYPES, checkApp, formatViolations } from '../src/guards.ts';
+import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { API_ROUTES } from '../src/routes.ts';
 import { FAKE_ACCOUNT, INFRA_DIR, readCdkJson, testApp } from './helpers.ts';
 
@@ -76,25 +77,29 @@ describe('the Cupmark app', () => {
         // photos, backups, the deletion log (ADR 0017) and the picture copies (ADR 0072).
         'AWS::S3::Bucket': 4,
         'AWS::S3::BucketPolicy': 4,
-        'AWS::Cognito::UserPool': 1,
-        'AWS::Cognito::UserPoolDomain': 1,
-        'AWS::Cognito::UserPoolClient': 1,
-        'AWS::ApiGatewayV2::Api': 1,
-        'AWS::ApiGatewayV2::Stage': 1,
-        'AWS::ApiGatewayV2::Authorizer': 1,
-        'AWS::ApiGatewayV2::Integration': 2,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length,
+        // The app's pool and the admins' pool (M4-T38), each with a domain and a client.
+        'AWS::Cognito::UserPool': 2,
+        'AWS::Cognito::UserPoolDomain': 2,
+        'AWS::Cognito::UserPoolClient': 2,
+        'AWS::Cognito::UserPoolGroup': 1,
+        // The app's API and the admin API (M4-T38).
+        'AWS::ApiGatewayV2::Api': 2,
+        'AWS::ApiGatewayV2::Stage': 2,
+        'AWS::ApiGatewayV2::Authorizer': 2,
+        'AWS::ApiGatewayV2::Integration': 3,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
-        'AWS::Lambda::Permission': API_ROUTES.length,
-        // api, health, the nightly aggregates (M3-T9) and the deploy-time apple-idp (ADR 0015).
-        'AWS::Lambda::Function': 4,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length,
+        // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
+        'AWS::Lambda::Function': 5,
         // The nightly function's async retries are off (M3-T9).
         'AWS::Lambda::EventInvokeConfig': 1,
-        'AWS::IAM::Role': 6,
+        'AWS::IAM::Role': 7,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
-        'AWS::Logs::LogGroup': 4,
+        // Four function logs, the admin read's and the admin API's access log (M4-T38).
+        'AWS::Logs::LogGroup': 6,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);
