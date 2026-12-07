@@ -3,7 +3,8 @@
 // its own JWT authorizer that accepts only that pool's tokens, in front of the admin
 // read Lambda (M4-T36). The app's pool, API and functions are not touched: an app token
 // has the wrong issuer and the wrong audience here, and an admin token has them wrong
-// there. No CloudFront, bucket or CORS yet (M4-T39).
+// there. No CloudFront, bucket or CORS yet (M4-T39), and no access log: API Gateway log
+// delivery needs account-wide CloudWatch Logs permissions (ADR 0048 addendum).
 //
 // Who is an admin: whoever exists in this pool. Sign-up is off, so only the owner or a
 // deputy (who hold `cognito-idp:AdminCreateUser` on this pool; not granted to any
@@ -13,20 +14,18 @@
 // second label that the backend may check (docs/05, Admin read routes).
 
 import { CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
-import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { NAME_PREFIX, REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
-import { cupmarkFunction, LOG_RETENTION } from './functions.ts';
+import { cupmarkFunction } from './functions.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
 /** Physical name of the admin pool: `cupmark-<stage>-operator` (ADR 0048). */
@@ -92,17 +91,6 @@ export const OPERATOR_OUTPUTS = {
   domain: 'OperatorHostedDomain',
   apiUrl: 'AdminApiUrl',
 } as const;
-
-/** Access log line: no source IP, no user agent, no query string, no token. */
-export const ADMIN_ACCESS_LOG_FORMAT = JSON.stringify({
-  requestId: '$context.requestId',
-  requestTime: '$context.requestTime',
-  routeKey: '$context.routeKey',
-  status: '$context.status',
-  responseLatency: '$context.responseLatency',
-  integrationStatus: '$context.integrationStatus',
-  authorizerError: '$context.authorizer.error',
-});
 
 export interface CupmarkAdminProps {
   readonly stage: StageName;
@@ -213,20 +201,11 @@ export class CupmarkAdmin extends Construct {
       createDefaultStage: false,
     });
 
-    const accessLogs = new logs.LogGroup(this, 'AccessLogs', {
-      logGroupName: `/cupmark/${stage}/admin-api-access`,
-      retention: LOG_RETENTION,
-      removalPolicy: RemovalPolicy.DESTROY,
-    });
     this.stage = new apigwv2.HttpStage(this, 'DefaultStage', {
       httpApi: this.httpApi,
       stageName: '$default',
       autoDeploy: true,
       throttle: { rateLimit: limits.throttleRate, burstLimit: limits.throttleBurst },
-      accessLogSettings: {
-        destination: new apigwv2.LogGroupLogDestination(accessLogs),
-        format: AccessLogFormat.custom(ADMIN_ACCESS_LOG_FORMAT),
-      },
     });
 
     const integration = new HttpLambdaIntegration('AdminReadIntegration', this.readFunction, {

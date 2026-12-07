@@ -206,19 +206,8 @@ describe('CupmarkCfnExecution and the bootstrap version parameter', () => {
     const resources = ssmAllows.flatMap((s) => list(s.Resource)).filter((r) => r.startsWith('arn:aws:ssm:'));
     expect(resources.sort()).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/*`, version].sort());
     const starResource = execution.filter((s) => s.Effect === 'Allow' && list(s.Resource).includes('*'));
-    expect(starResource.map((s) => s.Sid).sort()).toEqual(['ApiAccessLogDelivery', 'ServicesThatCannotBeNameScoped']);
-    const byId = (sid: string): Statement | undefined => starResource.find((s) => s.Sid === sid);
-    expect(list(byId('ServicesThatCannotBeNameScoped')?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
-    // M4-T38: the admin API's access log. Log delivery cannot be scoped to a log group; no DescribeLogGroups, no log reads.
-    expect(list(byId('ApiAccessLogDelivery')?.Action).sort()).toEqual([
-      'logs:CreateLogDelivery',
-      'logs:DeleteLogDelivery',
-      'logs:DescribeResourcePolicies',
-      'logs:GetLogDelivery',
-      'logs:ListLogDeliveries',
-      'logs:PutResourcePolicy',
-      'logs:UpdateLogDelivery',
-    ]);
+    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped']);
+    expect(list(starResource[0]?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
   });
 });
 

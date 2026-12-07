@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import {
-  ADMIN_ACCESS_LOG_FORMAT,
   ADMIN_GROUP_NAME,
   ADMIN_LIMITS,
   ADMIN_READ_ROUTES,
@@ -204,16 +203,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       });
     });
 
-    it('writes access logs to a 14-day log group, without the source IP, user agent, query string or token', () => {
+    it('has no access log settings and no extra log group: access logging needs account-wide log delivery permissions (ADR 0048 addendum)', () => {
       const stages = ofType('AWS::ApiGatewayV2::Stage').filter(([, s]) => (s.Properties.ApiId as Json).Ref === apiId);
-      const settings = stages[0]?.[1].Properties.AccessLogSettings as { Format: string; DestinationArn: unknown };
-      expect(settings.Format).toBe(ADMIN_ACCESS_LOG_FORMAT);
-      for (const forbidden of ['sourceIp', 'userAgent', 'queryString', 'authorizer.claims', 'Authorization', 'identity']) {
-        expect(settings.Format, forbidden).not.toContain(forbidden);
-      }
-      const group = ofType('AWS::Logs::LogGroup').find(([, g]) => g.Properties.LogGroupName === `/cupmark/${stage}/admin-api-access`);
-      expect(group?.[1].Properties.RetentionInDays).toBe(14);
-      expect(JSON.stringify(settings.DestinationArn)).toContain(String(group?.[0]));
+      expect(stages[0]?.[1].Properties.AccessLogSettings).toBeUndefined();
+      expect(ofType('AWS::Logs::LogGroup').map(([, g]) => g.Properties.LogGroupName)).not.toContain(`/cupmark/${stage}/admin-api-access`);
     });
 
     it('integrates only the admin read function', () => {

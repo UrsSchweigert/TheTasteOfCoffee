@@ -55,7 +55,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('no inline role policy refers to any attribute of a log group', () => {
     const logGroupIds = new Set(Object.entries(resources).filter(([, r]) => r.Type === 'AWS::Logs::LogGroup').map(([id]) => id));
-    expect(logGroupIds.size).toBe(PARTS.length + 1); // the functions' groups and the admin API's access log (M4-T38)
+    expect(logGroupIds.size).toBe(PARTS.length);
     for (const role of roles) {
       const hits = getAtts(role.Properties.Policies).filter(([id]) => logGroupIds.has(id));
       expect(hits, String(role.Properties.RoleName)).toEqual([]);
@@ -65,7 +65,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   it('the log groups are unchanged: literal names, 14-day retention, used by the functions', () => {
     const groups = Object.values(resources).filter((r) => r.Type === 'AWS::Logs::LogGroup');
     expect(groups.map((g) => g.Properties.LogGroupName).sort()).toEqual(
-      [...PARTS.map((p) => `/aws/lambda/cupmark-${stage}-${p}`), `/cupmark/${stage}/admin-api-access`].sort(),
+      PARTS.map((p) => `/aws/lambda/cupmark-${stage}-${p}`).sort(),
     );
     for (const g of groups) expect(g.Properties.RetentionInDays).toBe(14);
   });

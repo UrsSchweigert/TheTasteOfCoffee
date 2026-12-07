@@ -98,8 +98,8 @@ describe('the Cupmark app', () => {
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
-        // Four function logs, the admin read's and the admin API's access log (M4-T38).
-        'AWS::Logs::LogGroup': 6,
+        // Four function logs and the admin read's (M4-T38).
+        'AWS::Logs::LogGroup': 5,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);

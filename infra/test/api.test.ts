@@ -688,7 +688,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 6,
+        'AWS::Logs::LogGroup': 5,
         'AWS::IAM::Role': 7,
         'AWS::Lambda::Function': 5,
         'Custom::CupmarkAppleIdentityProvider': 1,
