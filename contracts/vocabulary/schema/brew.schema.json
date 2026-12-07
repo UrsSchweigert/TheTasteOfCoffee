@@ -76,7 +76,7 @@
       "items": { "$ref": "#/$defs/method_item" }
     },
     "step_item": {
-      "description": "One step of a machine wheel (ADR 0071): `order` runs from the smallest to the largest step. Checked by checkStepOrder in lib/vocabulary.mjs.",
+      "description": "One step of a machine wheel (ADR 0071): `order` runs from the smallest to the largest step. Checked by checkSemantics in lib/vocabulary.mjs.",
       "type": "object",
       "required": ["id", "order"],
       "properties": {

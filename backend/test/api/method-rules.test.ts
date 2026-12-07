@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BrewSchema, RecipeSchema, ShelfEntrySchema } from '../../src/generated/contract.ts';
 import { publishedVocabularies } from '../../src/generated/vocabulary.ts';
 import { methodRulesFor, methodRulesHold, violatesGrindScale, violatesGrinderVersion, violatesMethodRules } from '../../src/vocabulary/method-rules.ts';
-import { brewBody, harness, shelfBody } from './helpers.ts';
+import { brewBody, harness, shelfBody, withField } from './helpers.ts';
 import type { Harness } from './helpers.ts';
 
 const METHODS = ['espresso', 'moka_pot', 'v60', 'chemex', 'kalita', 'batch_filter', 'aeropress', 'french_press', 'cold_brew', 'cezve', 'siphon', 'fully_automatic'];
@@ -86,7 +86,7 @@ describe('methodRulesFor reads the generated vocabulary', () => {
   });
 });
 
-describe('the generated rules of v7 (M9-T2, ADR 0071); the server checks come with M9-T3', () => {
+describe('the generated vocabulary data of v7 (M9-T2, ADR 0071); the endpoint checks are in the next block', () => {
   const MACHINES = ['fully_automatic', 'pod_machine'];
   const allowed = (field: string): string[] => [...(methodRulesFor(7).find((r) => r.field === field)?.allowedMethods ?? [])];
 
@@ -111,6 +111,58 @@ describe('the generated rules of v7 (M9-T2, ADR 0071); the server checks come wi
     expect(violatesMethodRules({ method: 'fully_automatic', dose_dg: 150 } as never, methodRulesFor(7))).toBe(true);
     expect(violatesMethodRules({ method: 'pod_machine', machine_strength: 'strong', machine_amount: 'long' } as never, methodRulesFor(7))).toBe(false);
     expect(violatesMethodRules({ method: 'v60', machine_strength: 'strong' } as never, methodRulesFor(7))).toBe(true);
+  });
+});
+
+describe('machine wheels and the rules of the brew\'s own vocabulary version, at the endpoints (M9-T2, ADR 0071)', () => {
+  /** POST a brew without a rating (the scale of v6 and v7 differs from the fixture's) or a recipe; the HTTP status. */
+  async function post(route: 'brews' | 'recipes', parameters: Record<string, unknown>, version: number): Promise<number> {
+    const body = route === 'brews' ? withField(brew(parameters, version), 'rating', undefined) : recipe(parameters, version);
+    return (await h.call('POST', `/${route}`, { json: body })).status;
+  }
+  const routes = ['brews', 'recipes'] as const;
+
+  it.each(routes)('%s: v6 with a wheel is 400 (the wheels exist from v7)', async (route) => {
+    expect(await post(route, { method: 'fully_automatic', machine_strength: 'strong' }, 6)).toBe(400);
+    expect(await post(route, { method: 'v60', machine_amount: 'long' }, 6)).toBe(400);
+  });
+
+  it.each(routes)('%s: v6 with pod_machine is 400 (the method exists from v7)', async (route) => {
+    expect(await post(route, { method: 'pod_machine' }, 6)).toBe(400);
+  });
+
+  it.each(routes)('%s: v7 fully_automatic with a dose, water or grind is 400, with the wheels it is 201', async (route) => {
+    expect(await post(route, { method: 'fully_automatic', dose_dg: 150 }, 7)).toBe(400);
+    expect(await post(route, { method: 'fully_automatic', water_g: 250 }, 7)).toBe(400);
+    expect(await post(route, { method: 'fully_automatic', grind_normalised: 4.5 }, 7)).toBe(400);
+    expect(await post(route, { method: 'fully_automatic', machine_strength: 'strong', machine_amount: 'long', water_temp_c: 92, brew_time_s: 30 }, 7)).toBe(201);
+  });
+
+  it.each(routes)('%s: v7 with another method and a wheel is 400', async (route) => {
+    expect(await post(route, { method: 'v60', machine_amount: 'coffee' }, 7)).toBe(400);
+    expect(await post(route, { method: 'espresso', machine_strength: 'mild' }, 7)).toBe(400);
+  });
+
+  it.each(routes)('%s: v7 pod_machine with a water temperature is 400, with the wheels it is 201', async (route) => {
+    expect(await post(route, { method: 'pod_machine', water_temp_c: 92 }, 7)).toBe(400);
+    expect(await post(route, { method: 'pod_machine', machine_strength: 'extra_strong', machine_amount: 'ristretto', brew_time_s: 25 }, 7)).toBe(201);
+  });
+
+  it.each(routes)('%s: a wheel off its list is 400', async (route) => {
+    expect(await post(route, { method: 'pod_machine', machine_strength: 'long' }, 7)).toBe(400);
+    expect(await post(route, { method: 'pod_machine', machine_amount: 'strong' }, 7)).toBe(400);
+  });
+
+  it.each(routes)('%s: v6 fully_automatic with grams is still 201 (old brews keep their rules)', async (route) => {
+    expect(await post(route, { method: 'fully_automatic', dose_dg: 150, water_g: 250, water_temp_c: 92, grind_normalised: 4.5 }, 6)).toBe(201);
+  });
+
+  it('a brew with the wheels is returned as sent', async () => {
+    const parameters = { method: 'pod_machine', machine_strength: 'medium', machine_amount: 'coffee' };
+    const body = withField(brew(parameters, 7), 'rating', undefined);
+    const created = await h.call('POST', '/brews', { json: body });
+    expect(created.status).toBe(201);
+    expect(BrewSchema.parse(created.body).values.parameters).toEqual(parameters);
   });
 });
 

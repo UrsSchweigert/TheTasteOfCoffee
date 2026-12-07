@@ -39,20 +39,12 @@ final class BrewMethodRulesTests: XCTestCase {
     /// Sets every field the draft can take, in the order the form offers them. A field the
     /// method does not allow is ignored by the draft, which is the point of the tests.
     private func fill(_ draft: inout BrewDraft) throws {
-        // The form shows only the fields the method allows (vocabulary v7: a machine method has no dose,
-        // water or grind), so the fields are set only where the form would show them.
-        if draft.allows(.doseDg) {
-            draft.setValue(18, of: .dose)
-        }
-        if draft.allows(.waterG) {
-            draft.setValue(300, of: .water)
-        }
+        draft.setValue(18, of: .dose)
+        draft.setValue(300, of: .water)
         draft.setValue(94, of: .temperature)
         draft.chooseTemperature(.special(try StoreFixtures.first(Vocabulary.WaterTempSpecial.self)), seed: nil)
         draft.setBrewTime(seconds: 200)
-        if draft.allows(.grindNormalised) {
-            draft.setValue(4.5, of: .grind)
-        }
+        draft.setValue(4.5, of: .grind)
         draft.waterType = try StoreFixtures.first(Vocabulary.WaterType.self)
         draft.milk = try StoreFixtures.first(Vocabulary.MilkType.self)
         let grinder = try grinderWithScale
@@ -61,7 +53,7 @@ final class BrewMethodRulesTests: XCTestCase {
     }
 
     private let temperatureFields: Set<Vocabulary.BrewField> = [.waterTempC, .waterTempSpecial]
-    /// The machine wheels (vocabulary v7): the draft does not carry them until M9-T6.
+    /// The machine wheels (contract 0.25.0): the draft does not carry them until M9-T6, and v6 has no rule for them.
     private let machineFields: Set<Vocabulary.BrewField> = [.machineStrength, .machineAmount]
 
     // MARK: - The generated rules are the bundled ones

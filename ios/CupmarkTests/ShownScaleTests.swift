@@ -11,7 +11,7 @@ import XCTest
 @MainActor
 final class ShownScaleTests: XCTestCase {
     private let tenPointVersion = 5
-    private let beanVersion = 7  // the bundled version; v6 and v7 share the 1 to 5 scale (M9-T2)
+    private let beanVersion = 6
 
     /// Runs `body` as a build that shows the bean scale (the bundled one since M2-T140).
     private func asBeanBuild<Result>(_ body: () throws -> Result) rethrows -> Result {
@@ -62,7 +62,7 @@ final class ShownScaleTests: XCTestCase {
     // MARK: - The conversion
 
     func testTheBundledVersionsRatingIsShownAsStored() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "M2-T140: the app bundles the bean-scale version (v7 since M9-T2)")
+        XCTAssertEqual(Vocabulary.version, beanVersion, "M2-T140: the app bundles v6")
         XCTAssertEqual(RatingScale.shownVersion, Vocabulary.version)
         XCTAssertEqual(RatingScale.shownScale, Vocabulary.Ranges.scale)
         let own = try brew(version: Vocabulary.version, score: 3.5, day: 1)

@@ -81,8 +81,8 @@ final class APITypesTests: XCTestCase {
             milk: last(Vocabulary.MilkType.self),
             grinder: first(Vocabulary.Grinder.self),
             grindSetting: 30.5,
-            machineStrength: first(Vocabulary.MachineStrength.self),
-            machineAmount: last(Vocabulary.MachineAmount.self)
+            machineStrength: .mild,
+            machineAmount: .espresso
         )
         parameters.doseGrams = 18.5
         return parameters
@@ -264,14 +264,14 @@ final class APITypesTests: XCTestCase {
             flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(Vocabulary.Constants.maxPicks)),
             methods: [methodOverall]
         )
-        let topRecipes = try API.TopRecipes(
+        let topRecipes = API.TopRecipes(
             status: .ok,
             ratio: API.RatioRange(low: 150, high: 170),
             waterTempC: API.TemperatureRange(low: 92, high: 96),
             grindNormalised: API.GrindRange(low: 8, high: 12),
             brewTimeS: API.BrewTimeRange(low: 25, high: 31),
-            machineStrength: first(Vocabulary.MachineStrength.self),
-            machineAmount: last(Vocabulary.MachineAmount.self)
+            machineStrength: .strong,
+            machineAmount: .extraLong
         )
         let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")

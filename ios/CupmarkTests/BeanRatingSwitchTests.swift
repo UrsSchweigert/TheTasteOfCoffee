@@ -10,7 +10,7 @@ import XCTest
 @MainActor
 final class BeanRatingSwitchTests: XCTestCase {
     private let tenPointVersion = 5
-    private let beanVersion = 7  // the bundled version; v6 and v7 share the 1 to 5 scale (M9-T2)
+    private let beanVersion = 6
 
     /// Counts the writes of a rating model's injected `rate` closure. Only the main actor uses it.
     private final class WriteCounter: @unchecked Sendable {
@@ -72,7 +72,7 @@ final class BeanRatingSwitchTests: XCTestCase {
 
     /// Decided in the task: converted, then onto the half step with halves up (3.75 gives 4, 3.25 gives 3.5).
     func testAnOlderScoreIsConvertedAndRoundedToTheHalfStepHalvesUp() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "the app bundles v7")
+        XCTAssertEqual(Vocabulary.version, beanVersion, "the app bundles v6")
         XCTAssertEqual(RatingDraft.scale, RatingScale.of(version: beanVersion))
         let cases: [(Double, Double)] = [(8, 4), (7.5, 4), (6.5, 3.5), (1, 1), (10, 5), (1.5, 1), (2.5, 1.5), (9.5, 5), (5.5, 3)]
         for (score, expected) in cases {
@@ -278,7 +278,8 @@ final class BeanRatingSwitchTests: XCTestCase {
             versions.append(file.version)
             XCTAssertEqual(file.criteria.map(\.id), bundled, "v\(file.version) has the bundled criteria")
         }
-        XCTAssertEqual(Set(versions), Set(1...beanVersion))
+        // Every published version of the repository, v7 (M9-T2) included, though the app bundles v6.
+        XCTAssertEqual(Set(versions), Set(1...7))
 
         for version in versions.sorted() {
             let scale = try XCTUnwrap(RatingScale.of(version: version))

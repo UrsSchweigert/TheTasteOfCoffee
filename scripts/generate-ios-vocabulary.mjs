@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Generates ios/Cupmark/Generated/Vocabulary.swift from the latest published
-// vocabulary in contracts/vocabulary/ and the languages in contracts/i18n/
+// Generates ios/Cupmark/Generated/Vocabulary.swift from the app's vocabulary
+// version in contracts/vocabulary/ (APP_VOCABULARY_VERSION, a published
+// version, not necessarily the latest) and the languages in contracts/i18n/
 // (backlog M0-T6). The app never hand-types a list: every enum, range and
 // constant in that file comes from here.
 //
@@ -664,6 +665,25 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
   return out.join('\n');
 }
 
+/**
+ * The vocabulary version the app bundles and its Swift types are generated
+ * from. It may be behind the latest published version while the app is not
+ * ready for it: v7 (method tiers and machine wheels, ADR 0071) is published,
+ * the app stays on 6 so it keeps the v6 field rules, sends vocabulary_version
+ * 6, does not offer pod_machine and keeps the grams of old fully_automatic
+ * brews. The pin ends with M9-T4 or M9-T6, which switch the app to 7
+ * (contracts/README.md, "Publishing a version", step 5).
+ */
+export const APP_VOCABULARY_VERSION = 6;
+
+/** The app's version; throws if it is not a published version. */
+export function appVocabularyVersion(vocabularyDir, pin = APP_VOCABULARY_VERSION) {
+  if (!listVersions(vocabularyDir).includes(pin) || !isPublished(loadVocabulary(pin, vocabularyDir))) {
+    throw new Error(`the app's vocabulary v${pin} is not a published version`);
+  }
+  return pin;
+}
+
 /** The latest version whose files are all `published`. */
 export function latestPublishedVersion(vocabularyDir) {
   const published = listVersions(vocabularyDir).filter((v) => isPublished(loadVocabulary(v, vocabularyDir)));
@@ -688,7 +708,7 @@ export function checkProject(projectText, version) {
 
 function main() {
   const check = process.argv.includes('--check');
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const files = loadVocabulary(version);
   const i18n = loadI18n();
   const languages = LANGUAGES.filter((lang) => lang in i18n);

@@ -35,6 +35,7 @@ import { API_ENUMS, loadOpenApi, resolveRef } from '../contracts/lib/openapi.mjs
 import { loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import {
   describeVocabulary,
+  appVocabularyVersion,
   latestPublishedVersion,
   lowerCamel,
   singular,
@@ -249,7 +250,7 @@ const sameSet = (a, b) => a.length === b.length && [...a].sort().join('\n') === 
  * Classifies every reachable component: `{ kind, swift, ... }` where kind is
  * struct, vocabulary, language, alias or date.
  */
-function classifyComponents(doc, names, lists) {
+function classifyComponents(doc, names, lists, ahead = false) {
   const components = doc.components.schemas;
   const kinds = new Map();
   for (const name of names) {
@@ -278,7 +279,18 @@ function classifyComponents(doc, names, lists) {
       } else if (typeof schema['x-vocabulary'] === 'string') {
         const namespace = schema['x-vocabulary'];
         const list = lists.get(namespace);
+        if (list === undefined && ahead) {
+          // The app is pinned behind the contract (APP_VOCABULARY_VERSION) and the bundled vocabulary has no such list yet
+          // (v7 machine wheels, ADR 0071): the type is an API-local enum until the pin is lifted.
+          kinds.set(name, { kind: 'apiEnum', swift: `API.${name}`, ids: schema.enum });
+          continue;
+        }
         if (list === undefined) throw new Error(`${where}: x-vocabulary ${namespace} is not a list of the bundled vocabulary`);
+        if (ahead && list.ids.every((id) => schema.enum.includes(id))) {
+          // The contract has ids the pinned vocabulary does not (pod_machine): the app type stays the bundled one.
+          kinds.set(name, { kind: 'vocabulary', swift: list.type, namespace });
+          continue;
+        }
         if (!sameSet(schema.enum, list.ids)) {
           const missing = schema.enum.filter((id) => !list.ids.includes(id));
           const extra = list.ids.filter((id) => !schema.enum.includes(id));
@@ -457,13 +469,13 @@ function describeStruct(doc, name, kinds, lists, groups, serverChecked) {
 export function describeApi(
   doc,
   vocabularyFiles,
-  { excluded = EXCLUDED_OPERATIONS, groups = EXCLUSIVE_GROUPS, serverChecked = SERVER_CHECKED_EXCLUSIONS } = {},
+  { excluded = EXCLUDED_OPERATIONS, groups = EXCLUSIVE_GROUPS, serverChecked = SERVER_CHECKED_EXCLUSIONS, ahead = false } = {},
 ) {
   const operations = describeOperations(doc, excluded);
   const roots = operations.flatMap((op) => [op.requestSchema, op.responseSchema, ...op.parameterSchemas]).filter(Boolean);
   const names = reachableSchemas(doc, roots);
   const lists = vocabularyLists(vocabularyFiles);
-  const kinds = classifyComponents(doc, names, lists);
+  const kinds = classifyComponents(doc, names, lists, ahead);
   for (const group of groups) {
     if (!names.includes(group.schema)) throw new Error(`EXCLUSIVE_GROUPS names ${group.schema}, which no generated type uses`);
     if (SUPPORT_TYPES.has(group.type) || kinds.has(group.type)) throw new Error(`EXCLUSIVE_GROUPS type ${group.type} clashes`);
@@ -1040,8 +1052,9 @@ function main() {
   // --file=<path> compares or writes another file than GENERATED_FILE; the script tests use it.
   const fileArgument = process.argv.find((a) => a.startsWith('--file='));
   const file = fileArgument === undefined ? GENERATED_FILE : resolve(fileArgument.slice('--file='.length));
-  const vocabularyVersion = latestPublishedVersion();
-  const source = generateSwift({ doc: loadOpenApi(), vocabularyVersion, vocabularyFiles: loadVocabulary(vocabularyVersion) });
+  const vocabularyVersion = appVocabularyVersion();
+  const ahead = vocabularyVersion < latestPublishedVersion();
+  const source = generateSwift({ doc: loadOpenApi(), vocabularyVersion, vocabularyFiles: loadVocabulary(vocabularyVersion), options: { ahead } });
   const target = relative(root, file);
 
   if (!check) {
