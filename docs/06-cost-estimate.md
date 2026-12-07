@@ -17,7 +17,7 @@ Assumptions: each active user makes 60 API calls and logs 8 brews a month; a bre
 | Lambda | 0 | 0 | about 1 |
 | DynamoDB requests and storage, including the nightly Scan | under 0.10 | under 1 to about 2 | about 8 |
 | Point-in-time recovery and exports | under 0.10 | under 0.50 | about 2 |
-| S3 photos and backups | under 0.10 | under 0.50 | about 2 |
+| S3 photos, backups and picture copies | under 0.10 | under 0.50 | about 2 |
 | CloudWatch logs and alarms | under 0.50 | about 1 | about 4 |
 | **Total** | **about 1** | **about 3 to 6** | **about 240** |
 
@@ -44,6 +44,7 @@ At 19.99 EUR a year and 15% commission, one subscriber nets about 1.20 EUR a mon
 - Log retention set to 14 days; logs contain no payloads.
 - Lambda reserved concurrency capped; API throttled per stage and per user.
 - Photo bucket lifecycle: delete label photos 90 days after the bean is verified.
+- Picture copy bucket (M7-T104): objects expire after 1 day, so it holds at most a day of small tiles (about 30 KB each); S3 requests and storage only, no fixed fee, no new line item above the S3 row.
 
 ## Sources
 

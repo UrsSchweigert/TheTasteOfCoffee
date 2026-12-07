@@ -50,8 +50,6 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
-  // Contract 0.26.0 (M7-T92, ADR 0072): the picture copy waits for M7-T93 and M7-T104.
-  'GET /catalogue_pictures/{image_id}',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -140,6 +138,9 @@ describe.each(STAGES)('stage %s', (stage) => {
       .map(([id]) => id)[0];
   const photoBucketId = bucketId('photos');
   const deletionLogBucketId = bucketId('deletion-log');
+  const picturesBucketId = resources(template, 'AWS::S3::Bucket')
+    .filter(([, r]) => r.Properties.BucketName === `cupmark-catalogue-pictures-${stage}`)
+    .map(([id]) => id)[0];
   const photoObjects = (prefix: string) => ({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, `/${prefix}*`]] });
   const logObjects = (prefix: string) => ({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [deletionLogBucketId, 'Arn'] }, `/${prefix}*`]] });
   /** The exact account-deletion statements of the API role (ADR 0017). */
@@ -352,6 +353,18 @@ describe.each(STAGES)('stage %s', (stage) => {
                 ],
               },
               {
+                Sid: 'PicturesSwitch',
+                Effect: 'Allow',
+                Action: 'ssm:GetParameter',
+                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/pictures-enabled`]] },
+              },
+              {
+                Sid: 'CataloguePictures',
+                Effect: 'Allow',
+                Action: ['s3:GetObject', 's3:PutObject'],
+                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [picturesBucketId, 'Arn'] }, '/*']] },
+              },
+              {
                 Sid: 'CatalogueImages',
                 Effect: 'Allow',
                 Action: ['s3:GetObject', 's3:PutObject'],
@@ -391,6 +404,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       .filter((st) => actionsOf(st).some((a) => a.startsWith('s3:')))
       .map((st) => ({ actions: st.Action, resource: st.Resource, condition: st.Condition }));
     expect(s3).toEqual([
+      // ADR 0072 addendum: the picture copies, read and write, no list and no delete.
+      { actions: ['s3:GetObject', 's3:PutObject'], resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [picturesBucketId, 'Arn'] }, '/*']] }, condition: undefined },
       { actions: ['s3:GetObject', 's3:PutObject'], resource: photoObjects(CATALOGUE_IMAGE_PREFIX), condition: undefined },
       { actions: ['s3:GetObject', 's3:PutObject'], resource: photoObjects(UPLOAD_PHOTO_PREFIX), condition: undefined },
       { actions: 's3:PutObject', resource: photoObjects(LABEL_PHOTO_PREFIX), condition: undefined },
@@ -477,6 +492,8 @@ describe.each(STAGES)('stage %s', (stage) => {
         CURSOR_KEY_PARAMETER: cursorKeyParameter(stage),
         COFFEEDB_SWITCH_PARAMETER: `/cupmark/${stage}/coffeedb-enabled`,
         COFFEEDB_KEY_PARAMETER: `/cupmark/${stage}/coffeedb-api-key`,
+        PICTURES_BUCKET: { Ref: picturesBucketId },
+        PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
@@ -662,8 +679,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       for (const r of Object.values(template.toJSON().Resources as Record<string, { Type: string }>)) counts[r.Type] = (counts[r.Type] ?? 0) + 1;
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
-        'AWS::S3::Bucket': 3,
-        'AWS::S3::BucketPolicy': 3,
+        'AWS::S3::Bucket': 4,
+        'AWS::S3::BucketPolicy': 4,
         'AWS::Cognito::UserPool': 1,
         'AWS::Cognito::UserPoolDomain': 1,
         'AWS::Cognito::UserPoolClient': 1,
@@ -682,7 +699,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Scheduler::Schedule': 2,
         'AWS::Lambda::EventInvokeConfig': 1,
       });
-      expect(API_ROUTES).toHaveLength(38);
+      expect(API_ROUTES).toHaveLength(39);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

@@ -5133,7 +5133,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Tests: `ExploreSectionTests` for the layout rules (which parts show), a UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
 
 ### M7-T104 Infra: the picture bucket and route
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: server-images
 - depends: M7-T92
