@@ -62,8 +62,8 @@ final class CatalogueSession {
     }
 
     /// Whether the server answered for this bean in this session, recently enough
-    /// (`maximumAge`). The pull asks for a bean from a catalogue coffee once per session
-    /// (`Puller`), not on every pull.
+    /// (`maximumAge`). The pull does not re-read a cached bean from a catalogue coffee
+    /// (M7-T78); a screen's read when the bean is shown fills it.
     func hasAnswer(forBean beanID: String) -> Bool {
         fresh(roasters[beanID]) != nil
     }
@@ -78,7 +78,7 @@ final class CatalogueSession {
     private var displayReads: [String: Date] = [:]
 
     /// Whether a screen that shows the bean with this server id may read it now, and if so, notes the read. No: the
-    /// bean has an answer held (the pull's, or an earlier screen's), or a read of it started less than
+    /// bean has an answer held (an earlier screen's, or a sync's read of a new bean), or a read of it started less than
     /// `displayReadInterval` ago. So a bean is read at most once per screen showing and never in a loop; other beans
     /// are never read ahead.
     func beginDisplayRead(ofBean beanID: String) -> Bool {
