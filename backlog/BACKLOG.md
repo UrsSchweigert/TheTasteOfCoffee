@@ -5415,7 +5415,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 | alone (deploy, human) | M9-T10, T11 | dev deploy; the phone check |
 
 ### M9-T1 Design: ADR for method tiers and machine brews
-- status: todo
+- status: done (ADR 0071)
 - owner: planner
 - depends: none
 - implements: owner request of 2026-12-07
@@ -5436,6 +5436,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - The API brew request and response gain `machine_strength` and `machine_amount` (optional, ids from the vocabulary), API version bumped, generated backend and iOS types updated, lints and tests pass.
   - The reference recipe ranges file (`recipes.v*`) has no gram range for the machine methods; the contract says what the recipe endpoints answer for them (steps).
   - Labels (en and de) for the new ids are in the app catalogue list the vocabulary generator checks.
+  - As ADR 0071 settles: `grind_normalised` is also dropped for the two machine methods in new brews; the labels "Espresso (portafilter)" and "Filter coffee" change in `contracts/i18n/` (not in a published vocabulary file); the ADR leaves it to this task whether the step counts need `contracts/aggregation/v2`; check the generators cope with `espresso` as an id in both `methods` and `machine_amount`; `fully_automatic` keeps its reference gram ranges, shown only for old gram brews.
 
 ### M9-T3 Backend: machine settings in brews and aggregates
 - status: todo
