@@ -630,6 +630,7 @@ export const PICK_FLOW_ROUTES = [
   { method: 'get', route: '/roasters' },
   { method: 'get', route: '/roasters/{roaster_id}/coffees' },
   { method: 'get', route: '/catalogue_coffees/{catalogue_coffee_id}' },
+  { method: 'get', route: '/catalogue_daily' },  // since 0.27.0 (M7-T99, ADR 0073): no request field at all
   { method: 'post', route: '/beans' },
 ];
 

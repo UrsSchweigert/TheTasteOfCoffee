@@ -19,11 +19,14 @@ import type { SSMClient } from '@aws-sdk/client-ssm';
 
 export const COFFEEDB_SWITCH_PARAMETER_ENV = 'COFFEEDB_SWITCH_PARAMETER';
 export const PICTURES_SWITCH_PARAMETER_ENV = 'PICTURES_SWITCH_PARAMETER';
+/** "New today" (M7-T100; ADR 0073 point 4): `/cupmark/<stage>/coffeedb-daily-enabled`, on only when exactly `on`; works only together with the lookup switch. */
+export const COFFEEDB_DAILY_SWITCH_PARAMETER_ENV = 'COFFEEDB_DAILY_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
 export const SWITCH_REFRESH_MS = 60_000;
 
 /** Exactly the parameters of ADR 0067, so no other project's parameter can be named (CLAUDE.md, invariant 9). */
 const PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coffeedb-enabled$/;
+const DAILY_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coffeedb-daily-enabled$/;
 const PICTURES_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/pictures-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
@@ -41,6 +44,11 @@ export function coffeeDbSwitch(options: CoffeeDbSwitchOptions): () => Promise<bo
 /** A reader of the pictures switch: true while pictures are on. */
 export function picturesSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
   return parameterSwitch(options, PICTURES_PARAMETER_NAME);
+}
+
+/** A reader of the "New today" switch: true while the daily coffees are on. */
+export function dailySwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, DAILY_PARAMETER_NAME);
 }
 
 function parameterSwitch(options: CoffeeDbSwitchOptions, pattern: RegExp): () => Promise<boolean> {

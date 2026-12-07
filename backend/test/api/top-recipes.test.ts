@@ -254,7 +254,8 @@ describe('entitlement: paid only, no give-to-get (ADR 0046, ADR 0047 point 10)',
       expect(w.table.getCalls).toBe(0);
       expect(w.logs.at(-1)).toEqual({ operation: 'getBeanTopRecipes', status: 403, request_id: 'request-1', error: 'entitlement_required' });
     } else {
-      expect(w.table.getCalls).toBe(1);
+      // The top item, then the moderation check of a served bean (M4-T37).
+      expect(w.table.getCalls).toBe(2);
     }
   });
 

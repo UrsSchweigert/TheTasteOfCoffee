@@ -14,7 +14,9 @@
 // beans from a catalogue coffee keep their kept name. The pictures of CoffeeDB
 // coffees (M7-T93) are off unless PICTURES_BUCKET is a usable bucket and
 // PICTURES_SWITCH_PARAMETER names a parameter whose value is exactly `on`; off,
-// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404.
+// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404. "New today"
+// (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
+// names a parameter whose value is exactly `on` and the lookup is on too.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -36,8 +38,9 @@ import { s3LabelPhotoStore } from '../images/label-photo-store.ts';
 import { s3PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import { createOpenFoodFactsClient } from '../openfoodfacts/client.ts';
 import { createAudit } from '../audit/writer.ts';
+import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
-import { picturesSwitch } from '../coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { createPictureService } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
@@ -84,7 +87,11 @@ function build(): typeof api {
     store: coffeeDbStore,
     storage: s3PictureStorage(s3, process.env[ENV.picturesBucket]),
     fetch: createPictureFetcher(),
+    // The picture copies of the "New today" build count against the job's own cap (M7-T100).
+    jobStore: coffeeDbStore,
   });
+  // The only path to CoffeeDB (ADR 0067): the switch, the key, the cache and the limits are the lookup's.
+  const lookup = coffeeDbLookupFromEnvironment(process.env, { store: coffeeDbStore, daily: coffeeDbStore, ssm });
   return createApi({
     // The audit writer (M4-T35). It never fails a request; a failed write is one log line.
     audit: createAudit({
@@ -108,8 +115,14 @@ function build(): typeof api {
       products: productsFromEnv(process.env[ENV.subscriptionProducts]),
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
-    // The only path to CoffeeDB (ADR 0067): the switch, the key, the cache and the limits are the lookup's.
-    coffeeDb: { lookup: coffeeDbLookupFromEnvironment(process.env, { store: coffeeDbStore, ssm }), kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
+    daily: createDailyService({
+      source: lookup.daily,
+      store: coffeeDbStore,
+      dailyOn: dailySwitch({ parameterName: process.env[COFFEEDB_DAILY_SWITCH_PARAMETER_ENV], client: ssm }),
+      pictures,
+    }),
     pictures,
     openFoodFacts: {
       client: createOpenFoodFactsClient({ contact: process.env[ENV.openFoodFactsContact] }),

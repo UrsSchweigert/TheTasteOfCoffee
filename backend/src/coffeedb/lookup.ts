@@ -42,14 +42,14 @@
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import type { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
-import type { CachedLookup, CachedPage, CoffeeDbLimits, CoffeeDbRef, CoffeeDbStore, Reservation } from '../repository/coffeedb-store.ts';
+import type { CachedLookup, CachedPage, CoffeeDbLimits, CoffeeDbRef, CoffeeDbStore, JobReservation, Reservation } from '../repository/coffeedb-store.ts';
 import { WriteConflictError } from '../repository/errors.ts';
 import { LIST_RESULT_LIMIT, PAGE_LIMIT, createCoffeeDbClient } from './client.ts';
 import type { CoffeeDbClient, CoffeeDbResult, Fetch } from './client.ts';
 import { CoffeeDbAccessWithdrawnError, CoffeeDbConfigurationError, CoffeeDbRequestError } from './errors.ts';
 import { catalogueCoffeeId, coffeeCoffeeDbUrl, countryCodeOfId, countryId, pictureId, roasterCoffeeDbUrl, roasterId } from './ids.ts';
 import { COFFEEDB_KEY_PARAMETER_ENV, coffeeDbKeyFromParameterStore } from './key.ts';
-import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from './schemas.ts';
+import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from './schemas.ts';
 import { COFFEEDB_SWITCH_PARAMETER_ENV, coffeeDbSwitch } from './switch.ts';
 
 /**
@@ -181,8 +181,75 @@ export type LookupStore = Pick<
   | 'failCountriesBuild'
 >;
 
+/**
+ * The part of the store the "New today" job uses (M7-T100; ADR 0073). Kept
+ * apart from LookupStore: the pick-flow routes do not need it.
+ */
+export type DailyStore = Pick<
+  CoffeeDbStore,
+  | 'readDailyPool'
+  | 'writeDailyPool'
+  | 'reserveJob'
+  | 'readCoffee'
+  | 'writeCoffee'
+  | 'writeRefs'
+  | 'readRoaster'
+  | 'writeRoaster'
+  | 'readRoasterPage'
+  | 'writeRoasterPage'
+>;
+
+/** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
+export const DAILY_JOB_CALL_CAP = 10;
+
+export type JobResult<T> =
+  | { readonly kind: 'ok'; readonly value: T }
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'not_available' }
+  | { readonly kind: 'not_reachable' };
+
+/**
+ * A lot of the newest-offered list, as the pick sees it: ids, the roaster's
+ * country, the release time and the id of its picture. No name and no address. `source` is the parsed record, only for seeding the 24-hour
+ * cache with the picked coffees (seed); the pick never reads text from it.
+ */
+export interface DailyLot {
+  readonly catalogueCoffeeId: string;
+  /** CoffeeDB's UUID. Never part of a response or a log. */
+  readonly coffeeId: string;
+  /** The roaster's slug. Never part of a response or a log. */
+  readonly roasterSlug: string;
+  /** Lower case; undefined when the lot did not carry its roaster's country. */
+  readonly roasterCountryCode: string | undefined;
+  readonly releasedAtMs: number | undefined;
+  readonly offered: boolean;
+  /** Our id of the lot's picture (ADR 0072); undefined when it has none or the address does not pass the check. */
+  readonly imageId: string | undefined;
+  /** When the page this lot was read from was fetched: everything seeded from the lot lives at most 24 h from then (ADR 0067). */
+  readonly fetchedAt: Date;
+  readonly source: CoffeeDbPoolLot;
+}
+
+/** What the "New today" service asks of CoffeeDB; every call is the job's, never a user's. */
+export interface DailySource {
+  /** The lookup switch and the key (as every lookup); false means no source call at all. */
+  available(): Promise<boolean>;
+  /** One source page of 200 of the newest offered lots (`offset` 0, 200 or 400); cached 24 h per day and page. */
+  newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
+  /** The slugs of the German roasters, from the cached roaster list (the fallback of ADR 0073: the pool's German filter when a lot does not carry its roaster's country). */
+  germanRoasterSlugs(): Promise<JobResult<ReadonlySet<string>>>;
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. */
+  seed(lots: readonly DailyLot[]): Promise<void>;
+  /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
+  coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
+  /** The roaster of a picked coffee: from the cache, else one `GET roaster` by its slug. */
+  roaster(roasterSlug: string): Promise<JobResult<LookupRoaster>>;
+}
+
+export type CoffeeDbLookupWithDaily = CoffeeDbLookup & { readonly daily: DailySource };
+
 /** The source calls, as named in the log. */
-export type SourceCall = 'countries' | 'probe' | 'roasters' | 'coffees' | 'coffee' | 'roaster';
+export type SourceCall = 'countries' | 'probe' | 'roasters' | 'coffees' | 'coffee' | 'roaster' | 'lots';
 
 /** The one log line per source call: fixed keys, counts and fixed words only. */
 export interface LookupLogLine {
@@ -209,6 +276,8 @@ export interface CoffeeDbLookupOptions {
   readonly limits?: CoffeeDbLimits;
   /** Per source call; default the client's 3 s. */
   readonly timeoutMs?: number;
+  /** The store of the "New today" job (M7-T100); without it that job answers not_available. */
+  readonly daily?: DailyStore;
 }
 
 type Fetched<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' } | { readonly kind: 'not_reachable' } | { readonly kind: 'caller_cap' };
@@ -282,11 +351,15 @@ function fromCache<S, T>(cached: CachedLookup<S>, map: (value: S) => T): LookupR
   return cached.kind === 'ok' ? { kind: 'ok', value: map(cached.value) } : NOT_FOUND;
 }
 
+function jobFromCache<S, T>(cached: CachedLookup<S>, map: (value: S) => T): JobResult<T> {
+  return cached.kind === 'ok' ? { kind: 'ok', value: map(cached.value) } : NOT_FOUND;
+}
+
 function pageOf<S, T>(page: CachedPage<S>, map: (value: S) => T): LookupPage<T> {
   return { items: page.items.map(map), hasMore: page.hasMore };
 }
 
-export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLookup {
+export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLookupWithDaily {
   const now = options.now ?? Date.now;
   const log = options.log ?? defaultLog;
   const limits = options.limits ?? DEFAULT_LIMITS;
@@ -391,7 +464,146 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     return { kind: 'ok', value: withRoasters };
   }
 
+  // ---- "New today" (M7-T100): the job's calls, counted against the job's cap and the shared hour, never a caller ----
+
+  const dailyStore = options.daily;
+
+  /** One source call for the job: reserved first (a raced counter is "busy"), never throws for CoffeeDB. */
+  async function jobFetch<T>(store: DailyStore, name: SourceCall, run: (source: CoffeeDbClient) => Promise<CoffeeDbResult<T>>): Promise<Exclude<Fetched<T>, { readonly kind: 'caller_cap' }>> {
+    let reservation: JobReservation;
+    try {
+      reservation = await store.reserveJob(1, limits, DAILY_JOB_CALL_CAP);
+    } catch (error) {
+      if (error instanceof WriteConflictError) return NOT_REACHABLE;
+      throw error;
+    }
+    if (reservation !== 'reserved') return NOT_REACHABLE;
+    const result = await call(name, run);
+    if (result === undefined || result.kind === 'rate_limited') return NOT_REACHABLE;
+    return result.kind === 'ok' ? { kind: 'ok', value: result.value } : NOT_FOUND;
+  }
+
+  const lotOf = (lot: CoffeeDbPoolLot, fetchedAt: Date): DailyLot | undefined => {
+    const slug = lot.coffee.roasterSlug;
+    if (slug === undefined) return undefined;
+    return {
+      catalogueCoffeeId: catalogueCoffeeId(lot.coffee.id),
+      coffeeId: lot.coffee.id,
+      roasterSlug: slug,
+      roasterCountryCode: lot.roasterCountryCode,
+      releasedAtMs: lot.releasedAtMs,
+      offered: lot.coffee.available && !lot.coffee.archived,
+      imageId: lot.coffee.imageUrl === undefined ? undefined : pictureId(lot.coffee.imageUrl),
+      fetchedAt,
+      source: lot,
+    };
+  };
+  const lotsOf = (page: CachedPage<CoffeeDbPoolLot>, fetchedAt: Date): LookupPage<DailyLot> => ({
+    items: page.items.flatMap((lot) => {
+      const mapped = lotOf(lot, fetchedAt);
+      return mapped === undefined ? [] : [mapped];
+    }),
+    hasMore: page.hasMore,
+  });
+
+  const daily: DailySource = {
+    available,
+
+    async newestOfferedLots(date, offset) {
+      checkOffset(offset);
+      if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
+      const cached = await dailyStore.readDailyPool(date, offset);
+      if (cached?.kind === 'ok') return { kind: 'ok', value: lotsOf(cached.value, cached.fetchedAt) };
+      const fetchedAt = new Date(now());
+      const fetched = await jobFetch(dailyStore, 'lots', (source) => source.newestOfferedLots({ offset, limit: SOURCE_PAGE }));
+      if (fetched.kind !== 'ok') return fetched;
+      await dailyStore.writeDailyPool(date, offset, { kind: 'ok', value: fetched.value }, fetchedAt);
+      return { kind: 'ok', value: lotsOf(fetched.value, fetchedAt) };
+    },
+
+    async germanRoasterSlugs() {
+      if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
+      const slugs = new Set<string>();
+      for (let offset = 0; offset + SOURCE_PAGE <= MAX_LIST_POSITION; offset += SOURCE_PAGE) {
+        let page: CachedPage<CoffeeDbRoaster>;
+        const cached = await dailyStore.readRoasterPage('de', offset);
+        if (cached?.kind === 'ok') {
+          page = cached.value;
+        } else if (cached?.kind === 'not_found') {
+          break;
+        } else {
+          const fetchedAt = new Date(now());
+          const fetched = await jobFetch(dailyStore, 'roasters', (source) => source.roastersOfCountry('de', { offset, limit: SOURCE_PAGE }));
+          if (fetched.kind === 'not_found') break;
+          if (fetched.kind !== 'ok') return NOT_REACHABLE;
+          await dailyStore.writeRefs(
+            fetched.value.items.map((roaster): CoffeeDbRef => ({ kind: 'roaster', roasterId: roasterId(roaster.slug), slug: roaster.slug })),
+            fetchedAt,
+          );
+          await dailyStore.writeRoasterPage('de', offset, { kind: 'ok', value: fetched.value }, fetchedAt);
+          page = fetched.value;
+        }
+        for (const roaster of page.items) slugs.add(roaster.slug);
+        if (!page.hasMore || page.items.length < SOURCE_PAGE) break;
+      }
+      return { kind: 'ok', value: slugs };
+    },
+
+    async seed(lots) {
+      if (dailyStore === undefined || lots.length === 0) return;
+      // Each lot is seeded with the fetch time of the page it came from, never with now: a page cached hours ago must not
+      // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
+      for (const lot of lots) {
+        if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
+        const refs: CoffeeDbRef[] = [
+          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug },
+          { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },
+          ...pictureRefsOf([lot.source.coffee]),
+        ];
+        await dailyStore.writeRefs(refs, lot.fetchedAt);
+        await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt);
+      }
+    },
+
+    async coffee(entry) {
+      if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
+      const stored = await dailyStore.readCoffee(entry.catalogueCoffeeId);
+      if (stored.cache !== undefined) return jobFromCache(stored.cache, coffeeOf);
+      const fetchedAt = new Date(now());
+      const fetched = await jobFetch(dailyStore, 'coffee', (source) => source.coffee(entry.coffeeId));
+      if (fetched.kind === 'not_found') {
+        await dailyStore.writeCoffee(entry.catalogueCoffeeId, NOT_FOUND, fetchedAt);
+        return NOT_FOUND;
+      }
+      if (fetched.kind !== 'ok') return fetched;
+      const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? entry.roasterSlug };
+      if (catalogueCoffeeId(coffee.id) !== entry.catalogueCoffeeId) return NOT_FOUND;
+      const slug = coffee.roasterSlug;
+      await dailyStore.writeRefs([{ kind: 'roaster', roasterId: roasterId(slug), slug }, ...pictureRefsOf([coffee])], fetchedAt);
+      await dailyStore.writeCoffee(entry.catalogueCoffeeId, { kind: 'ok', value: coffee }, fetchedAt);
+      return { kind: 'ok', value: coffeeOf(coffee) };
+    },
+
+    async roaster(roasterSlug) {
+      if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
+      const id = roasterId(roasterSlug);
+      const stored = await dailyStore.readRoaster(id);
+      if (stored.cache !== undefined) return jobFromCache(stored.cache, roasterOf);
+      const fetchedAt = new Date(now());
+      const fetched = await jobFetch(dailyStore, 'roaster', (source) => source.roaster(roasterSlug));
+      if (fetched.kind === 'not_found') {
+        await dailyStore.writeRoaster(id, NOT_FOUND, fetchedAt);
+        return NOT_FOUND;
+      }
+      if (fetched.kind !== 'ok') return fetched;
+      await dailyStore.writeRoaster(id, { kind: 'ok', value: fetched.value }, fetchedAt);
+      return { kind: 'ok', value: roasterOf(fetched.value) };
+    },
+  };
+
   return {
+    daily,
+
     async roasterCountries(user) {
       const started = now();
       if (!(await available())) return NOT_AVAILABLE;
@@ -514,6 +726,8 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
 
 export interface CoffeeDbLookupEnvironment {
   readonly store: LookupStore;
+  /** The store of the "New today" job; the CoffeeDB store passes itself. */
+  readonly daily?: DailyStore;
   readonly ssm: Pick<SSMClient, 'send'>;
   readonly fetch?: Fetch;
 }
@@ -523,9 +737,10 @@ export interface CoffeeDbLookupEnvironment {
  * and the key named by COFFEEDB_KEY_PARAMETER (both set by M7-T25). Either
  * missing means off.
  */
-export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookup {
+export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
   return createCoffeeDbLookup({
     store: deps.store,
+    ...(deps.daily === undefined ? {} : { daily: deps.daily }),
     switchOn: coffeeDbSwitch({ parameterName: env[COFFEEDB_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     apiKey: coffeeDbKeyFromParameterStore(env[COFFEEDB_KEY_PARAMETER_ENV], deps.ssm),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),

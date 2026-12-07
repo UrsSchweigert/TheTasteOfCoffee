@@ -11,6 +11,7 @@ import {
   ROASTER_CITY_MAX_CODE_POINTS,
   ROASTER_NAME_MAX_CODE_POINTS,
   ROASTER_WEBSITE_MAX_CODE_POINTS,
+  parsePoolLot,
 } from '../../src/coffeedb/schemas.ts';
 import { COFFEE_ID, FAKE_KEY, OTHER_COFFEE_ID, ROASTER_SLUG, coffeeRecord, countryRecord, roasterRecord } from './fixtures.ts';
 
@@ -468,5 +469,70 @@ describe('the key is never logged nor part of an error', () => {
     expect(errors).toHaveLength(6);
     expect(errors.map((error) => `${JSON.stringify(error)} ${error.message} ${error.stack ?? ''}`).join('\n')).not.toContain(FAKE_KEY);
     expect(written.join('\n')).not.toContain(FAKE_KEY);
+  });
+});
+
+describe('the newest offered lots (M7-T100, "New today")', () => {
+  it('asks for offered lots newest first, one page at a time, with the lot fields and the roaster', async () => {
+    const { client, calls } = setup(() => page([]));
+    await client.newestOfferedLots({ offset: 200, limit: 200 });
+    const url = new URL(calls[0]?.url ?? '');
+    expect(url.pathname).toBe('/api/v1/coffee-lots');
+    expect(Object.fromEntries(url.searchParams)).toStrictEqual({ available: 'true', order: '-released', fields: FIELDS.newestLots, limit: '200', offset: '200' });
+    expect(calls[0]?.init.method).toBe('GET');
+    expect(FIELDS.newestLots.split(',')).toEqual(expect.arrayContaining(['released_at', 'roaster', 'image_url', 'roaster_slug']));
+  });
+
+  it('reads released_at and the country of the roaster the lot carries (nested or flat), skipping lots it cannot use', async () => {
+    const { client } = setup(() =>
+      page(
+        [
+          coffeeRecord({ released_at: '2026-12-01T08:00:00Z', roaster: { slug: ROASTER_SLUG, country_code: 'DE' } }),
+          coffeeRecord({ id: OTHER_COFFEE_ID, roaster_slug: undefined, released_at: 'not a date', roaster: { slug: 'other-roaster', country: 'fr' } }),
+          coffeeRecord({ id: '00000000-0000-4000-8000-000000000003', released_at: null, roaster: null, roaster_country_code: 'at' }),
+          coffeeRecord({ id: '00000000-0000-4000-8000-000000000004', roaster_slug: undefined, roaster: null }),
+          coffeeRecord({ id: 'not-a-uuid' }),
+          coffeeRecord({ id: '00000000-0000-4000-8000-000000000005', name: '   ' }),
+        ],
+        { has_more: true },
+      ),
+    );
+    const result = await client.newestOfferedLots(FIRST);
+    if (result.kind !== 'ok') throw new Error('expected ok');
+    expect(result.value.hasMore).toBe(true);
+    expect(result.value.items.map((l) => [l.coffee.id, l.coffee.roasterSlug, l.releasedAtMs, l.roasterCountryCode])).toStrictEqual([
+      [COFFEE_ID, ROASTER_SLUG, Date.parse('2026-12-01T08:00:00Z'), 'de'],
+      [OTHER_COFFEE_ID, 'other-roaster', undefined, 'fr'],
+      ['00000000-0000-4000-8000-000000000003', ROASTER_SLUG, undefined, 'at'],
+    ]);
+  });
+
+  it('refuses a page that does not say whether more follows, and a position past the source limit', async () => {
+    const noMore = setup(() => json({ data: [] }));
+    await expect(noMore.client.newestOfferedLots(FIRST)).rejects.toThrow(CoffeeDbRequestError);
+    await expect(setup(() => page([])).client.newestOfferedLots({ offset: 900, limit: 200 })).rejects.toThrow(CoffeeDbRequestError);
+  });
+});
+
+describe('the roaster a lot carries is read leniently (M7-T100)', () => {
+  const lotWith = (extra: Record<string, unknown>): ReturnType<typeof parsePoolLot> => parsePoolLot(coffeeRecord(extra));
+
+  it.each<[string, Record<string, unknown>, string | undefined]>([
+    ['a code', { roaster: { country_code: 'DE' } }, 'de'],
+    ['a name', { roaster: { country: 'Germany' } }, 'de'],
+    ['a German name', { roaster: { country: ' Deutschland ' } }, 'de'],
+    ['an object with a code', { roaster: { country: { code: 'DE', name: 'Germany' } } }, 'de'],
+    ['an object with an iso code', { roaster: { country: { iso_code: 'at' } } }, 'at'],
+    ['an object with only a name', { roaster: { country: { name: 'Germany' } } }, 'de'],
+    ['a flat code', { roaster: null, roaster_country_code: 'DE' }, 'de'],
+    ['a name that is no country we know', { roaster: { country: 'Atlantis' } }, undefined],
+    ['a roaster that is a string', { roaster: 'nonsense' }, undefined],
+    ['a roaster that is a list', { roaster: [1, 2] }, undefined],
+    ['a country that is a number', { roaster: { country: 7 } }, undefined],
+  ])('%s', (_name, extra, expected) => {
+    const parsed = lotWith(extra);
+    // An unparsable roaster never drops the lot (its slug is on the lot itself).
+    expect(parsed).toBeDefined();
+    expect(parsed?.roasterCountryCode).toBe(expected);
   });
 });

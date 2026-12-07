@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.26.0
+  version: 0.27.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -489,6 +489,45 @@ paths:
           description: >-
             No roaster has this id: unknown or no longer known to the server,
             not at CoffeeDB, or lookups are off or not set up.
+        '429':
+          $ref: '#/components/responses/CatalogueTooManyRequests'
+        '503':
+          $ref: '#/components/responses/CoffeeDbUnavailable'
+
+  /catalogue_daily:
+    get:
+      operationId: getCatalogueDaily
+      summary: Up to three new German coffees of the day, the same for everyone (ADR 0073, "New today").
+      description: >-
+        Free. Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
+        for the UTC day named in date: up to three offered coffees of German
+        roasters, one per roaster, the same for every caller on that date. The
+        server picks once per UTC day and keeps only ids; the display data
+        comes from its cache of at most 24 hours or a fresh lookup at CoffeeDB.
+        next_change_at is the next 00:00 UTC; the app asks again when it is
+        past or the date is not its session's, never at every opening. Fewer
+        than three coffees, or none (an empty list), is a normal 200: the app
+        hides the section. 503 when lookups or this feature are off or not set
+        up, or paused, or when CoffeeDB cannot be asked and no pick exists for
+        the day: the app treats every answer but 200 the same and hides the
+        section. 429 as for the pick flow (the caller's own limit; the build
+        itself is not counted against any caller). No request body and no query
+        parameter (Germany only; a country_id is a proposed later addition,
+        ADR 0073 point 1.8). Nothing about any user is read or returned. Show
+        each coffee with its roaster and the per-record credit "Data by
+        coffeeDB". Answers carry CoffeeDB text and are Cache-Control private,
+        no-store.
+      responses:
+        '200':
+          description: The coffees of the day, possibly fewer than three or none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogueDaily'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/CatalogueTooManyRequests'
         '503':
@@ -2973,6 +3012,41 @@ components:
             $ref: '#/components/schemas/CatalogueCoffee'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+
+    CatalogueDailyItem:
+      description: >-
+        One coffee of the day with its roaster (since 0.27.0, ADR 0073): the
+        CatalogueCoffee as the coffee read returns it, and the roaster it
+        belongs to, as RoasterSummary. Text is CoffeeDB's, handled as in those
+        two schemas.
+      type: object
+      additionalProperties: false
+      required: [coffee, roaster]
+      properties:
+        coffee:
+          $ref: '#/components/schemas/CatalogueCoffee'
+        roaster:
+          $ref: '#/components/schemas/RoasterSummary'
+
+    CatalogueDaily:
+      description: >-
+        The coffees of one UTC day (since 0.27.0, ADR 0073). Response only.
+      type: object
+      additionalProperties: false
+      required: [date, next_change_at, coffees]
+      properties:
+        date:
+          description: The UTC day the coffees are for.
+          $ref: '#/components/schemas/CalendarDate'
+        next_change_at:
+          description: The next 00:00 UTC, when another pick starts (RFC 3339; set by the server, not recorded on the device).
+          $ref: '#/components/schemas/Timestamp'
+        coffees:
+          description: Up to three coffees, in the order to show them; empty when none was found.
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CatalogueDailyItem'
 
     OpenFoodFactsProduct:
       description: >-

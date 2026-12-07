@@ -41,7 +41,22 @@ export interface PictureService {
   enabled(): Promise<boolean>;
   /** The caller is the token's subject, used for the daily cap only. */
   get(user: UserId, imageId: string): Promise<PictureOutcome>;
+  /**
+   * Makes the copy of a picture at the build of "New today" (M7-T100; ADR
+   * 0073 point 3.5), counted against the job's own daily cap, not a user's.
+   * Never throws for the picture: `made` or `copy` (a live copy exists),
+   * otherwise a fixed word for the log. Without a job store: `off`.
+   */
+  warm(imageId: string): Promise<'made' | 'copy' | 'off' | 'unknown' | 'cap' | 'failed'>;
 }
+
+/** The job's picture counter (coffeedb-store.ts, reserveJobPicture). */
+export interface JobPictureStore {
+  reserveJobPicture(cap: number): Promise<'reserved' | 'job_cap'>;
+}
+
+/** Picture copies the "New today" build makes per UTC day at most (three pictures a day, with room for a retry). */
+export const DEFAULT_JOB_PICTURE_CAP = 6;
 
 export interface PictureServiceOptions {
   /** The switch reader (coffeedb/switch.ts, `picturesSwitch`). */
@@ -51,6 +66,9 @@ export interface PictureServiceOptions {
   readonly storage: PictureStorage | undefined;
   readonly fetch: PictureFetcher;
   readonly dailyCap?: number;
+  /** The "New today" job's picture counter; without it `warm` does nothing. */
+  readonly jobStore?: JobPictureStore;
+  readonly jobCap?: number;
   /** Clock in milliseconds, for tests. */
   readonly now?: () => number;
 }
@@ -60,10 +78,41 @@ export function createPictureService(options: PictureServiceOptions): PictureSer
   const cap = options.dailyCap ?? DEFAULT_PICTURE_DAILY_CAP;
   const storage = options.storage;
 
+
+  /** Fetches, makes the tile and keeps it; a failed keep still serves the tile (`not_kept`). */
+  const makeCopy = async (storage: PictureStorage, imageId: string, imageUrl: string): Promise<PictureOutcome> => {
+    const fetched = await options.fetch(imageUrl);
+    if (fetched.kind === 'failed') return { kind: 'unavailable', reason: `fetch_${fetched.reason}` };
+    const tile = await makeTile(fetched.bytes);
+    if (tile.kind === 'failed') return { kind: 'unavailable', reason: `image_${tile.reason}` };
+    try {
+      await storage.put(imageId, tile.jpeg);
+    } catch {
+      return { kind: 'ok', jpeg: tile.jpeg, source: 'not_kept' };
+    }
+    return { kind: 'ok', jpeg: tile.jpeg, source: 'made' };
+  };
+
   const enabled = async (): Promise<boolean> => storage !== undefined && (await options.switchOn());
 
   return {
     enabled,
+
+    async warm(imageId) {
+      const jobStore = options.jobStore;
+      if (jobStore === undefined || storage === undefined || !(await options.switchOn())) return 'off';
+      try {
+        const record = await options.store.readPicture(imageId);
+        if (record === undefined || record.expiresAtMs <= now()) return 'unknown';
+        const copy = await storage.get(imageId);
+        if (copy !== undefined && now() - copy.storedAt.getTime() < COPY_MAX_AGE_MS && now() < record.expiresAtMs) return 'copy';
+        if ((await jobStore.reserveJobPicture(options.jobCap ?? DEFAULT_JOB_PICTURE_CAP)) === 'job_cap') return 'cap';
+        const made = await makeCopy(storage, imageId, record.imageUrl);
+        return made.kind === 'ok' ? 'made' : 'failed';
+      } catch {
+        return 'failed';
+      }
+    },
 
     async get(user, imageId) {
       if (storage === undefined || !(await options.switchOn())) return { kind: 'not_found', reason: 'off' };
@@ -83,16 +132,7 @@ export function createPictureService(options: PictureServiceOptions): PictureSer
 
       // Counts before the fetch: a failed fetch is still outbound work.
       if ((await options.store.reservePicture(user, cap)) === 'caller_cap') return { kind: 'cap' };
-      const fetched = await options.fetch(record.imageUrl);
-      if (fetched.kind === 'failed') return { kind: 'unavailable', reason: `fetch_${fetched.reason}` };
-      const tile = await makeTile(fetched.bytes);
-      if (tile.kind === 'failed') return { kind: 'unavailable', reason: `image_${tile.reason}` };
-      try {
-        await storage.put(imageId, tile.jpeg);
-      } catch {
-        return { kind: 'ok', jpeg: tile.jpeg, source: 'not_kept' };
-      }
-      return { kind: 'ok', jpeg: tile.jpeg, source: 'made' };
+      return makeCopy(storage, imageId, record.imageUrl);
     },
   };
 }

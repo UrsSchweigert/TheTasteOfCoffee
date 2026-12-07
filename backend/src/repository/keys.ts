@@ -62,6 +62,10 @@ export const PREFIX = {
   appleNotification: 'APPLE_NOTIF#',
   /** The beans the operator hid or blocked (M4-T36 reads, M4-T37 writes). */
   moderatedBeans: 'MODERATED_BEANS',
+  /** The operator's pending confirmations, one per dry run (M4-T37; only the admin write repository). */
+  adminConfirmation: 'ADMIN_CONFIRM#',
+  /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write (M4-T37). */
+  adminClosed: 'ADMIN_CLOSED#',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
@@ -411,6 +415,31 @@ export function moderatedBeanKey(beanId: string): Key {
   return { pk: PREFIX.moderatedBeans, sk: id(beanId, 'bean id') };
 }
 
+// ---- operator writes (M4-T37; only repository/admin-write-repository.ts builds these, except the threshold reads) ----
+
+/** `ADMIN_CONFIRM#<confirmationId>` / `META`: one dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
+export function adminConfirmationKey(confirmationId: string): Key {
+  return { pk: `${PREFIX.adminConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
+}
+
+/** `ADMIN_CLOSED#<auditId>` / `META`: written once, in the transaction of the write that confirms, rejects or overrides that record. */
+export function adminClosedKey(auditId: string): Key {
+  return { pk: `${PREFIX.adminClosed}${id(auditId, 'audit id')}`, sk: 'META' };
+}
+
+const SETTING_WORD = /^[a-z][a-z0-9_]{1,39}$/;
+
+/** `CONFIG#THRESHOLDS` / `<setting id>`: the stored value of one plausibility threshold (absent: the code's constant). */
+export function thresholdKey(settingId: string): Key {
+  if (!SETTING_WORD.test(settingId)) throw new InvalidKeyError('invalid setting id');
+  return { pk: thresholdPartition(), sk: settingId };
+}
+
+/** The partition of every stored threshold. */
+export function thresholdPartition(): string {
+  return `${PREFIX.config}THRESHOLDS`;
+}
+
 function accountPart(sub: string): string {
   if (!isCognitoSub(sub)) throw new InvalidKeyError('invalid account id');
   return sub;
@@ -584,6 +613,24 @@ const COFFEEDB_LIMIT_PK = `${PREFIX.coffeeDb}LIMIT`;
 /** `CDB#LIMIT` / `HOUR#<YYYY-MM-DDTHH>`: the source calls of the stage in that UTC clock hour (the shared budget); TTL. */
 export function coffeeDbHourBudgetKey(at: Date): Key {
   return { pk: COFFEEDB_LIMIT_PK, sk: `HOUR#${utcOf(at, 'budget hour').slice(0, 13)}` };
+}
+
+/**
+ * `CDB#DAILY#<country>#<date>` / `PICK`: the coffees of one UTC day for "New
+ * today" (M7-T100; ADR 0073 point 3): ids only, TTL the end of that day.
+ */
+export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
+}
+
+/** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
+export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };
+}
+
+/** `CDB#LIMIT` / `DAILYJOB#<date>`: the source calls and picture copies the "New today" job made that UTC day (its own cap, not a user's). */
+export function coffeeDbDailyJobKey(utcDay: string): Key {
+  return { pk: COFFEEDB_LIMIT_PK, sk: `DAILYJOB#${calendarDate(utcDay, 'daily day')}` };
 }
 
 /** `CDB#LIMIT` / `PAUSE`: until when no source call is made, after a 429; TTL. */

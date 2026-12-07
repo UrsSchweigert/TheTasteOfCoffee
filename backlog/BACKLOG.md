@@ -3534,7 +3534,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Note (review of T14): decide BEFORE the first deploy (T31) whether each feedback item gets a `gsi1` key (existing index, no new resource; projection ALL copies the message into the index and it is removed with the base item), so the newest-first list needs no backfill.
 
 ### M4-T37 Backend: admin write routes with confirmation and audit
-- status: blocked (waits for T36)
+- status: done (2026-12-07: ten POST routes (five actions, each with `/dry_run`) in `backend/src/admin/write-api.ts`, own entry `handlers/admin-write.ts`, writes in `repository/admin-write-repository.ts`; single-use 10-minute confirmation bound to operator, action and body hash, spent in the same transaction as the change and its audit record; stale guard; hidden beans leave `readAggregate`, top recipes and rankings, blocked beans take no new shelf entry. Not deployed: needs infra follow-up M4-T50, a function and role for `dist/admin-write` with `GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`, see backend README. Not in this task: the nightly rebuild still reads the constants of `config.ts`, not the stored thresholds; `suggest_verify` is not confirmed here)
 - owner: backend-engineer
 - depends: M4-T36
 - implements: ADR 0048
@@ -3581,6 +3581,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T35, M4-T37
 - implements: owner request of 2026-11-30 (validation by a small model started on demand); ADR 0048
 - acceptance:
+  - Adds the confirmation of a `suggest_verify` proposal to `POST /admin/proposal_decisions` (M4-T37 answers 400 for it, because verifying a bean is a catalogue write): the verify, the closing marker and the audit record in one transaction, tests for dry run, stale and replay.
   - Rules-only validation of unverified beans (catalogue plausibility: ids valid, attribute combinations possible, duplicate barcode) produces decisions with reason ids and a rule version, written as audit records and listed on the admin page; the owner starts a run from the admin page (one button, a dry-run count first); nothing runs on a schedule.
   - If approved: the model step only proposes (a decision id plus reason id), never writes a catalogue change itself; the input is the bean's ids and catalogue strings from Open Food Facts that are not user text; the call goes to the EU region with the AWS SDK (no third-party SDK that sends data), a per-run cap and a stage-configured monthly ceiling that stops runs; a test with a fake model client for cap, ceiling and proposal-only behaviour.
 
@@ -3600,6 +3601,35 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - implements: ADR 0043; M4-T14 review
 - acceptance:
   - `contracts/openapi.yaml` declares an optional `Retry-After` header (integer, seconds) on the `/feedback` 429 response only (additive); must land before the iOS feedback screen (M4-T27) reads it.
+
+### M4-T50 Infra: the admin write Lambda and its ten POST routes
+- status: todo
+- owner: infra-engineer
+- needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval.
+- depends: M4-T37, M4-T38
+- implements: ADR 0048; M4-T37 notes
+- acceptance:
+  - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
+  - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`.
+  - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
+
+### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
+- status: todo
+- owner: backend-engineer (with infra-engineer for the role)
+- depends: M4-T37
+- implements: ADR 0048 point 6 (a threshold change must take effect); M4-T37 notes
+- acceptance:
+  - The nightly job reads `CONFIG#THRESHOLDS` (one `Query` of that partition) at the start of the run and passes the values to the plausibility rules and the arithmetic instead of the constants of `aggregation/config.ts`; absent items mean the constant; a value outside its bounds or a failed read fails the run closed (nothing written). A run on the same day with the same input stays idempotent.
+  - The nightly role gets a key-limited read (`dynamodb:Query` with `dynamodb:LeadingKeys` `CONFIG#THRESHOLDS`) and nothing else new; template test.
+  - ADR 0048 (the line "Reversible by the next run and by changing a threshold") and docs/05 say the change is in force from the next run; the "not yet in force" notes of M4-T37 are removed. Tests: a stored value changes a rule's outcome; absent value equals today's result (differential against the constants).
+
+### M4-T52 Contract: the admin write answers 409 and 400 in full
+- status: todo
+- owner: contract-keeper
+- depends: M4-T37
+- implements: M4-T37 review
+- acceptance:
+  - `ConfirmationRefused` (409) of `contracts/admin.openapi.yaml` also says "the state moved since the dry run" (a stale confirmation), and the write routes document that a write that changes nothing (the same bean state, threshold value or placement) is 400. Description only, no schema change; admin API version bumped as `contracts/README.md` asks.
 
 ### M4 Proposed additions (not in the queue; the owner or lead decides)
 - **A placement shelf in the app** (premium roasters and shops, affiliate popular roasts; ADR 0039, docs/08 "two kinds of placements"): the counters and the batcher are planned (T16, T28), the shelf, the region pick list (a new vocabulary list) and the placement catalogue editing are not, because docs/08 sequences placements after launch and after a region has enough ratings, and they need the owner's answers listed at its end (who sees which placement, fees, regions). Plan it with `/plan-milestone` when decided.
@@ -5017,7 +5047,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - It says what "random" means for fairness to roasters (at most one per roaster; a coffee shown today is not shown again within 14 days, which needs a small stored list of ids for 14 days, or is left out if it costs a table: ADR decides), and the default taken for each open point.
 
 ### M7-T99 Contract: the daily coffees
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M7-T98, M7-T92
@@ -5026,7 +5056,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `GET /catalogue_daily` (token required; no query parameter now, Germany only; a later `country_id` is a proposed addition, ADR 0073 point 1.8): answers up to three `CatalogueCoffee` items with their roaster and `image_id` (as M7-T92), the UTC date they are for (`date`), and `next_change_at` (next 00:00 UTC); 503 when CoffeeDB cannot be asked, 429 like the pick flow. Response only, no request body. API version bumped, generated types updated, lints and tests pass; the route is in the infra route list as not yet wired until M7-T101.
 
 ### M7-T100 Backend: pick and serve the daily coffees
-- status: todo
+- status: done (not deployed: the route and the parameter are wired by M7-T101; the German-lot source is `GERMAN_LOT_SOURCE` in `backend/src/coffeedb/daily.ts`, `lot_roaster` until the lead's one live read, fallback `roaster_list`; the lot's roaster field names are in `parsePoolLot` and `FIELDS.newestLots` and are to be confirmed by that read)
 - owner: backend-engineer
 - batch: server-daily
 - depends: M7-T99, M7-T93
@@ -5036,12 +5066,13 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Picture addresses pass the M7-T93 check; the log line carries counts only. docs/05 and backend README updated; backend tests pass.
 
 ### M7-T101 Infra: route for the daily coffees
-- status: todo
+- status: done (not deployed; the lead sets `/cupmark/<stage>/coffeedb-daily-enabled` by hand)
 - owner: infra-engineer
 - batch: server-daily
 - depends: M7-T99
 - implements: ADR 0073
 - acceptance:
+  - Names from M7-T100: environment variable `COFFEEDB_DAILY_SWITCH_PARAMETER` on the API function with the value `/cupmark/<stage>/coffeedb-daily-enabled` (a name matching `^/cupmark/(dev|prod)/coffeedb-daily-enabled$`), and `ssm:GetParameter` on exactly that parameter's ARN; no other new environment variable, resource or permission (the job's counters and the pick are items in the existing table).
   - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; the API function may read `/cupmark/<stage>/coffeedb-daily-enabled` (test); no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
 
 ### M7-T102 iOS: the "New today" section with bag cards
@@ -5623,6 +5654,163 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
   - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
+
+### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T178, M2-T179, M2-T180; same screen, one macOS run)
+- depends: none
+- implements: owner request of 2026-12-07 ("do not display the picture taken but the bag graphic"); docs/04 bag screen; `docs/design/title-screen-look.md` (bag look, M2-T156)
+- reading (checked in the code): today the left of the top box (`BagTitleView.photo` in `ShelfEntryEditorScreen.titleView`) is `BagPackagePhotoView` (M2-T129): the own label photo, else the catalogue picture. "The bag graphic" is what the shelf draws for the same bag (`HomeCarouselView.bagPicture`): the generated bag look (`store.bagLookLibrary.look(of:)?.bag`, M2-T156) once it exists, else the stock art `HomeBagArt.name(for: localID)` (kraft, black or cream).
+- acceptance:
+  - The top box shows that bag graphic at the size of a shelf bag (`BagPackagePhotoSize.bagSize`), decorative for VoiceOver (the name beside it says it), identifier `shelf-entry-bag-graphic`. The name, score and maker are not drawn on it (they are beside it, as now). While the look is not made yet, or for a bag without a photo, the stock art shows; when the look arrives (`AccountStore.didSaveNotification`, `bagLabelPhotoDidChangeNotification`) the graphic switches without reopening the screen.
+  - Decided (owner, 2026-12-07): the soft blurred backdrop stays, but its source changes: it shows the bag graphic as it would sit on the shelf (the same choice as above: the look, else the stock art), NOT the owner's photo. The own photo is therefore shown nowhere on the bag screen, except through the generated look (M2-T156). The blur, the dimming for contrast, Reduce Transparency and dark mode behaviour of the backdrop stay as they are; the backdrop is decorative for VoiceOver and switches with the graphic when the look arrives. A unit test of the backdrop source (look, else stock art, never the photo) and a UI test that no photo view exists on the bag screen.
+  - The own photo and the catalogue picture are no longer shown on the bag screen (`shelf-entry-package-photo-own` and `-catalogue` do not exist) and `loadsPackagePhoto` no longer runs there, so the screen makes no catalogue-image request of its own. The own photo stays stored and used for the bag look (M2-T156), and "Add Photo", "Retake Photo", "Remove Photo" in "Information" (M2-T166) are unchanged. Nothing in the store, the sync or the contract changes; the credits for the catalogue picture stay on the Sources page (M2-T146).
+  - At accessibility text sizes the graphic stays above the texts as the photo did; the layout of a small phone (SmallPhoneLayoutUITests) is not wider than before.
+  - Tests: a unit test of the choice (look, else stock art by local id, same art as the shelf for the same bag); UI tests: the graphic exists on a bag with and without a look (fixtures), the package-photo identifiers are gone, the existing own-photo tests (`BagOwnPhotoUITests`) still pass with the identifiers they use; the old package-photo UI tests are changed to the graphic, not deleted without a replacement.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
+
+### M2-T178 iOS: "Set as primary" button in the top box, "Order in shelf" is removed
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T179, M2-T180)
+- depends: none (the top box is also edited by M2-T177: build in the same branch, T177 first)
+- implements: owner request of 2026-12-07 ("take out order in shelf but add a small make primary button to the top box"); ADR 0041, M2-T78, M2-T123
+- reading (checked in the code): "primary" is the first current bag of the shelf, the one Add Brew uses by default (`ShelfOrder.Place.isFirst`, `AccountStore.defaultBrewBag`); on the shelf a bag's menu has "Set as primary" / "Als Hauptpackung" (`L10n.homeBagMakeDefault`, `ShelfModel.makeDefault`, which moves the bag to place 0 with `AccountStore.moveShelfEntry(_:to: 0)`). The control to remove is the section "Order in shelf" / "Reihenfolge im Regal" (`orderSection`, `form-order`, buttons `shelf-entry-move-up` and `shelf-entry-move-down`). Move up and Move down stay on the shelf (drag, menu, VoiceOver actions of the tiles).
+- acceptance:
+  - The section `form-order` and its two buttons are gone from the bag screen (also the strings `shelf.entry.order.header` and `.hint`, if nothing else uses them).
+  - The top box of a stored bag has a small button with the existing text "Set as primary" (en) / "Als Hauptpackung" (de), identifier `shelf-entry-make-primary`, at least 44 pt tall, under the maker line (beside the name at accessibility text sizes it wraps below, never cut). It is shown only for a current bag that is not first and has another current bag (`shelfPlace.canMoveUp`); for the primary bag it is replaced by a small non-button label "Primary" / "Hauptpackung" (new string pair, en and de) so the person sees the state; finished bags and a bag alone on the shelf show neither.
+  - A tap writes at once through the same path as the shelf (`ShelfModel.makeDefault` or `moveShelfEntry(_:to: 0)`, one store write, outbox as before), the button turns into the label, a failed write shows the existing save-failed message and changes nothing. No new sync field or contract change (the `position` field exists, ADR 0041). VoiceOver: label "Set as primary", hint says that Add Brew will start with this bag; after the tap the label reads "Primary".
+  - The tap of the button does not turn the page or start the swipe of the title area (`swipeClock.allowsTap`, own tap as the pencil).
+  - Tests: model test (makePrimary moves to place 0, the others shift, idempotent, failed write leaves the order); `BagOrderUITests` and the other tests that used `shelf-entry-move-up` or `-down` are changed to the new button (the shelf order after a tap, Add Brew defaulting to this bag) and nothing is weakened; a UI test that the button is absent for the first bag.
+  - Mac: the `ios` job and the touched UI tests.
+
+### M2-T179 iOS: the purchase date appears once, size and price move into a collapsed "Details" group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T180)
+- depends: none
+- implements: owner request of 2026-12-07 ("kaufdatum is double, only use the first one. size and prize can go into details"); docs/04 bag screen
+- reading (checked in the code): on a stored bag "Kaufdatum" is shown twice: as a read-only row in "Information" (`shelf-entry-info-purchase-date`, first on the screen) and as a date picker in "Dates" (`ShelfEntryDatesSection`, `shelf-entry-purchase-date`, last group). "Only use the first one": keep the one in "Information", which stays the place of the date. Because the picker is the only way to change the date, the kept row becomes the editable one (a compact date picker in that row, the existing `model.setPurchaseDate`, written at once as now) and the second one is removed. Decided (owner, 2026-12-07): the single purchase date stays editable, as planned here. The roast date is handled the same way, see the last acceptance bullet of the first group below. Size and price are `ShelfEntryBagSection` ("Packung und Preis"), plus the read-only rows `shelf-entry-info-bag-size` and `-price-band` in "Information".
+- acceptance:
+  - A stored bag shows the purchase date once, in "Information", with a date picker (same bounds as now, `latestDate`; accent tint) under the identifier `shelf-entry-purchase-date`; `shelf-entry-info-purchase-date` and the picker in "Dates" are gone on the stored bag. Changing it still writes at once and changes the order key as before. The add and confirm screens (`ShelfEntryDatesSection` with `isAdding`) keep their one picker, unchanged.
+  - A new group "Details" / "Details" (header string, en and de) starts collapsed (`CollapsibleFormSection`, `form-details`), holds the two pick lists bag size and price band (identifiers `shelf-entry-bag-size`, `shelf-entry-price-band` kept) and replaces the group "Bag and price" on the stored bag; the read-only size and price rows in "Information" are removed (they were the same facts twice). While adding, "Bag and price" stays as it is.
+  - The offline note and `showsOfflineNote` behaviour of the add screen are unchanged. No value, store field or contract field changes; the vocabulary pick lists come from the bundle.
+  - The roast date duplicate is removed the same way (owner, 2026-12-07): on a stored bag the roast date is shown once, editable. Check in the code where it is shown twice (a read-only row in "Information" and the toggle with picker in "Dates"); keep the one in "Information" as an editable row (toggle "Roast date known" and a compact date picker, same bounds and the same model call as now, written at once, identifiers `shelf-entry-roast-date` and its toggle kept), remove the read-only row and the one in "Dates". When "Dates" is then empty on the stored bag, the group is removed there; the add and confirm screens keep theirs unchanged. A UI test that the roast date exists once (count = 1), can be set, cleared and is kept after reopening; the model writes once and queues one update.
+  - Tests: UI tests expand `form-details` by its header, pick a size and a price band and see them kept after reopening; `shelf-entry-purchase-date` exists once on a stored bag (count = 1), the old identifiers are gone; the add flow tests pass unchanged; existing tests that used `form-bag` or the date picker in "Dates" are changed, not weakened. A unit test of the model: the purchase date set from "Information" writes once and queues one update.
+  - Mac: the `ios` job and the touched UI tests.
+
+### M2-T180 iOS: the photos group is always shown and open, the groups of the bag screen come in the new order
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179)
+- depends: M2-T179
+- implements: owner request of 2026-12-07 ("the merkmale need to sit above the characteristics ... always show the photos (default expanded)"); docs/04 bag screen
+- reading (checked in the code): "Merkmale" is the group `ShelfEntryCharacteristicsSection` (`form-characteristics`; German header "Merkmale", English "Characteristics": origin, species, process, variety, roast level of the bag). The owner's "characteristics" below it are, as I read it, the taste criteria (the "My brews" group with the bars of the criteria, `CoffeeAveragesSection`, redone by M2-T181 and M2-T182). Today the order is: top box, actions, Information, catalogue record, taste reference card, Merkmale, recipes, "My brews", photos, dates, bag. The photos group (`BagPhotosSection`, `form-photos`, "Photos of this bag") starts closed and shows an empty line when there are none.
+- acceptance:
+  - Order on the stored bag, top to bottom (owner, 2026-12-07): top box, actions, Information, Merkmale (`form-characteristics`, starts open as now; decided: it sits directly under the top box and its "Information"), catalogue record, recipes, taste reference card (moved down, directly above "My brews": it is the reference of the criteria, so it stands next to the spider diagram of M2-T182), "My brews" (the criteria), photos, Dates (only where it still holds something, see M2-T179), Details. A UI test reads the vertical positions of the headers and asserts this order (Merkmale directly below Information, the reference card directly above "My brews", photos below it).
+  - The photos group is always in the list for a stored bag (also with no photos, and while the list is loading) and starts expanded (`startsOpen: true`); it can still be collapsed; the empty line shows when there are none. The group's state is not stored (as every group).
+  - Nothing else changes in the groups; the add and confirm screens keep their order (a test shows it).
+  - Tests: the UI test of the order, a UI test that the photos group is expanded on opening (header value "Expanded") with and without photos; the tests that expanded `form-photos` first are changed to not tap when it is already open; the small-phone and Dynamic Type layout tests pass.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`).
+
+### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (with M2-T182, M2-T183)
+- depends: none
+- implements: owner request of 2026-12-07 ("maybe a spider diagram and the sliders as details to unfold"); docs/04 (criteria, ranges), `docs/design/title-screen-look.md`, ADR 0027 addendum (averages)
+- reading (checked in the code): there are no sliders on the bag screen; the "sliders" are the bars of the criteria in "My brews" (`CoffeeAverageRowView`: label, value, bar with the reference band and the community ring). The diagram draws the same numbers as those bars, from the same `CoffeeAveragesShown.rows`, one axis per criterion in vocabulary order (`Vocabulary.Criterion`, from `contracts/vocabulary/`, never a list of names in the code).
+- acceptance:
+  - A view `CriteriaRadarView` and a pure `CriteriaRadarGeometry` (axis angles from the first axis at the top, clockwise; point of a value on its axis as a share of the scale's top; polygon; ring radii). Inputs: rows (criterion, label, mean), the scale top from the vocabulary range of the criterion, optional reference bands per criterion (`ReferenceSpread`) drawn as a light band polygon, and (owner, 2026-12-07) an optional second series of community means per criterion drawn as a second shape, nothing else. The community shape is passed in only when the community threshold is met (M2-T184: at least 3 distinct raters, the server's answer; the app never draws a number the server withheld, and a criterion the server left out has no point on the second shape). The community shape has a different edge style from the own shape (for example a dotted edge and a different mark at the points), so it is not colour alone, and a small legend ("You", "Community") with the same two styles. No typed text, no new vocabulary, no free string: labels are vocabulary labels in the app's language.
+  - Drawn with shapes in the app's palette (accent polygon with a solid edge; rings in secondary colour; the reference band as a lighter fill with a dashed edge so it is not colour alone). A criterion with no value has no point on its axis and the polygon skips it; fewer than 3 axes with a value: no diagram (the caller shows the bars, see M2-T182).
+  - Accessibility: one element with the label "Your ratings of this coffee, as a diagram" (new string, en and de) and a value that lists every criterion with its value and the scale ("Aroma 3.5 of 5, Acidity 4.0 of 5 ..." using `RatingFormat.spokenScore`) and, where there is one, the reference range, and, where the community shape is shown, the community value of each criterion ("Community Aroma 3.7 of 5"; same sentence form as `CommunityState` VoiceOver values); the axis labels are decorative for VoiceOver (the value says them). Dynamic Type: the axis labels scale and wrap, the diagram grows in height with the text size (at accessibility sizes it is at least 320 pt wide drawn and the labels stack outside, never cut); minimum 44 pt for anything tappable (the diagram itself is not a button). Reduce Motion: no animation. Dark mode and increased contrast: colours from `Theme`, audited by the existing colour audit.
+  - Tests: geometry tests with fixed numbers (angles for 3, 5, 8 axes, value zero, value at top, a missing value, clamping above the top), a snapshot-free structure test of the view's accessibility value for a fixture, the string audit and the colour audit pass.
+  - Mac: the `ios` job.
+
+### M2-T182 iOS: "My brews" shows the diagram first and the bars as an unfoldable "Details" group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (with M2-T181, M2-T183)
+- depends: M2-T181, M2-T180
+- implements: owner request of 2026-12-07 ("a spider diagram and the sliders as details to unfold"); docs/04 bag screen, ADR 0027 addendum
+- acceptance:
+  - In `CoffeeAveragesSection` (group `form-averages`, still opened by the summary row at the top, anchor kept) the order is: method chips (as now), the rated-brews count, the diagram of the shown choice (`CriteriaRadarView`; the chips switch it too), then a nested group "Details" (new header string "Details" reuses the string of M2-T179 where the text is the same) collapsed by default, identifier `form-averages-details`, which holds the bars (`CoffeeAverageRowView` rows with the reference band and the community lines) exactly as today. The unfold state is view state only (not stored, not synced), like every group.
+  - With fewer than 3 criteria with a value (see M2-T181), and with no rated brew, there is no diagram: the group shows what it shows today (the empty line or the bars, and the Details group is not nested then), so no information is lost.
+  - The community numbers (M4) stay in the bars and, decided by the owner on 2026-12-07, also appear in the diagram as a second shape (from the same `withCommunity` numbers the bars use), only when the community threshold is met (the server returned the numbers; at least 3 raters after M2-T184, see M2-T185 for the app side); below it the diagram shows the person's own shape and the reference band only, with no empty second shape and no legend entry for the community. The accessible value names the community numbers. A UI or model test with a bean above and below the threshold. The one-brew footer sentence and the many-brews sentence stay in the header's info (as now).
+  - No change to what is computed (`StatisticsRules.coffeeAverages`, `withCommunity`), to the store, the sync or the contract.
+  - Existing identifiers are kept (`coffee-averages-count`, `coffee-averages-method-*`, `coffee-averages-empty`, the row identifiers); tests that read the bar rows first expand `form-averages-details-header`.
+  - Tests: model tests of when the diagram is offered (0, 1, 2, 3 and more criteria, one brew, a method choice), UI tests: the diagram exists after a rated brew, the bars are not visible until Details is opened and then are, the chips change the diagram's accessibility value, a bag with no rated brew shows the empty line and no diagram; the averages UI tests are changed for the extra step, not weakened.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
+
+### M2-T183 iOS: less text on the bag screen, the explanations move into the info (i) of their group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (last: after the groups have their final shape; with M2-T181, M2-T182)
+- depends: M2-T177, M2-T178, M2-T179, M2-T180, M2-T182
+- implements: owner request of 2026-12-07 ("too much text please put more in the info"); the info placement rule of M2-T114, M2-T116, M2-T122 (`InfoSpec`, `CollapsibleFormSection(info:)`, `RowWithInfo`)
+- acceptance:
+  - First list, in the pull request, every sentence a stored bag shows now without being opened or tapped, and what it becomes. The default state of the screen is the measure. The candidates found in the code, to be moved into an info icon in the header or row they explain (the same text, en and de, no new wording unless a sentence is shortened; no text is lost):
+    - the second line under a Merkmale row that holds the bag's own value ("Your value for this bag. The bean's: Light.", `shelf-entry-attribute-own-*`) becomes a short marker (an accent dot or the word "Own" with the bean's value in the row's value) and the full sentence moves into the info of the group (`info-shelf-entry-attributes-footer` is extended or a second info on the row); the button "Use the coffee's value" stays visible and 44 pt;
+    - the taste reference card's notes (`referenceAssumedHint`, `referenceAssumedSetHint`, `referenceLegend`, `referenceStandardRobusta`) go into the info of the reference (`info-reference-note`), only the ranges stay in the open;
+    - the empty lines "Rate a brew to see your averages here" and "No brew photos of this bag yet." become one short line each (or an empty state without a sentence) with the full sentence in the group's info;
+    - the "Status" row of "Information" and any other row that carries a sentence keeps its existing info.
+  - Not moved: the legal credit of the catalogue (`catalogueCredit`, M7-T16, M2-T146), error and sync messages, the reason why an action is off (M2-T147), and the alerts.
+  - Each moved sentence is reachable by its info button (44 pt, VoiceOver label names the subject, M2-T163) and opens the same sheet as the other info icons; no information that was on the screen is gone.
+  - The count of body-size static sentences on a stored bag in the default state is lower and is stated in the pull request (before and after, on a 393 pt phone and at the largest accessibility size).
+  - Tests: UI tests that the moved sentences are no longer visible in the default state and appear in the info sheet (by `info-*` identifiers); string audit (en and de complete), accessibility audit, small-phone layout; `shelf-entry-attribute-own-*` identifiers and every other existing identifier kept where the element still exists; docs/04 (bag screen) and `docs/design/title-screen-look.md` updated for the whole bag-screen batch (top box graphic and primary, order of the groups, Details, diagram).
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`); the shared UI-run rule: builders run only their own tests, the lead runs the full run once per batch.
+
+### M2-T184 ADR and docs: aggregates and community numbers from 3 distinct raters instead of 5
+- status: todo
+- owner: contract-keeper (planner drafts nothing in code; the ADR and the wording are text only)
+- batch: alone (changes invariant 4)
+- depends: none
+- implements: owner decision of 2026-12-07 (the threshold for every aggregate and community number is 3 distinct raters, not 5); supersedes the 5-rater rule of ADR 0035, ADR 0047 and the other ADRs that name it
+- acceptance:
+  - A new ADR (next free number) "Minimum of 3 distinct raters" recording: decided by the owner on 2026-12-07; supersedes the 5-rater rule of ADR 0035, ADR 0047 and every ADR that states it (list them from a search of `docs/decisions/`, mark each as superseded in part, do not edit their decision text beyond a status note); a minimum of 3 applies to every aggregate endpoint and every aggregate item without exception (bean, method, recipe ranges, top groups, rankings, community numbers, intensities, the diagram numbers on the phone). The ADR records the privacy trade-off in plain words: with 3 raters one person's rating is less hidden than with 5 (each rater is one third of a mean, and two colluding raters could infer the third), but it is still weaker identifiability than a single rating and the data stay pseudonymous ids with no free text; the quality floors that are not privacy rules (for example `TOP_MIN_METHOD_RATERS` = 20, ADR 0047 point 5) are not changed; the lawyer check is M2-T187 and does not block.
+  - `CLAUDE.md` invariant 4 reads "Aggregates need 3 distinct raters before any endpoint returns them" (owner-approved wording change; the only edit to CLAUDE.md in this task); `docs/04-specification.md`, `docs/05-system-design.md` and `docs/08-*` (the document that names the threshold; find it with a search) say 3 wherever they say 5 for this rule; a search of `docs/` (outside `docs/decisions/` history and the superseded ADR texts) for "5 raters", "five raters", "fewer than 5" and "5 distinct" finds nothing left that means this rule. `.claude/agents/backend-engineer.md` and `.claude/agents/reviewer.md` follow (they restate the invariant).
+  - `contracts/openapi.yaml` descriptions that name 5 are NOT edited here (they are contract text: M2-T185 does it, contract-keeper first).
+  - Tests: `scripts/check-no-free-text.sh` passes; docs only.
+  - Needs the owner's wording of invariant 4 to match the decision above; no cost, no deploy.
+
+### M2-T185 Contract and backend: one minimum-raters constant, set to 3
+- status: todo
+- owner: contract-keeper first (contract text and generated files), then backend-engineer
+- batch: alone (changes the contract text and the server behaviour)
+- depends: M2-T184
+- implements: M2-T184; docs/05 (aggregation), `backend/src/aggregation/config.ts`
+- reading (checked in the code): `MIN_RATERS = 5` in `backend/src/aggregation/config.ts` is the one constant; places that mention or restate 5 (from a search, to be checked one by one): `backend/src/api/community.ts`, `rankings.ts`, `top-recipes.ts`, `backend/src/repository/aggregate-read.ts`, `backend/src/aggregation/rebuild/rebuild.ts`, `backend/test/**` (oracle, fixtures, replay history, config test), `contracts/openapi.yaml`, `contracts/lib/admin.mjs`, `contracts/README.md`, `backend/README.md`, and the generated `ios/Cupmark/Generated/API.swift` comments. `TOP_MIN_METHOD_RATERS` (20) and `BURST_COUNT` (5, an anti-abuse rule, not a privacy rule) are NOT this threshold and stay.
+- acceptance:
+  - contract-keeper: every description in `contracts/openapi.yaml` (and `contracts/lib/admin.mjs`, `contracts/README.md`) that says "5 raters" / "fewer than 5" for the privacy rule says 3; a patch version bump of the API with a changelog line; the generated files (`backend/` zod schemas, `ios/Cupmark/Generated/API.swift`) are regenerated and the contract tests pass. No field, status or enum changes (the response states `not_enough_ratings` keep their meaning).
+  - backend-engineer: `MIN_RATERS = 3` stays the single source; every other place that hard-codes 5 for this rule (the list above, found by a search of `backend/src` for the literal and for "raters") reads the constant instead; a test fails if a second literal for the rule appears (or the existing config test is extended to assert the constant is the one the read paths and the rebuild import).
+  - Tests at the boundary for every aggregate endpoint and for the nightly rebuild: 2 distinct raters = not enough ratings / no item written, 3 = returned, 4 = returned; the same user rating twice counts once; the oracle and replay fixtures are updated for 3; the give-to-get overall-only path and the top-group and recipe-range paths follow the same constant. `npm test` in `backend/` passes.
+  - Deploy: a backend deploy to the dev stage needs the normal dev deploy approval (the lead may approve it, ADR 0054; the ratings deploy hold of M2-T136 is respected). After a deploy, the nightly rebuild (or a manual run on dev) must be run once so items stored under the old threshold are rewritten; say in the pull request whether stored aggregate items of 3 or 4 raters appear only after that run. needs: human only for any prod deploy (none planned).
+
+### M2-T186 iOS: every place that names or hard-codes 5 raters follows the new number of 3
+- status: todo
+- owner: ios-engineer
+- batch: alone (touches the community and explore screens and the strings; not batched with the bag-screen batches)
+- depends: M2-T185
+- implements: M2-T184; docs/04 (community numbers); ADR of M2-T184
+- reading (checked in the code): `CommunityState.minimumRaters` (`ios/Cupmark/Community/CommunityState.swift`, used by `ExploreBeanModel` as `CommunityState.minimumRaters`) is the app's copy of the rule; comments and texts that name 5: `CommunityState.swift`, `CommunityViews.swift`, `Explore/ExploreBeanModel.swift` ("5 or more", "Fewer than 5 raters"), `Explore/ExploreRecipeRanges.swift`, `ExploreBeanScreen.swift` and `ExploreScreen.swift` (identifier `explore-five-raters`), the strings in `Localizable.xcstrings` and `L10n.swift` (the "not enough ratings" sentences and the progress text), `ios/README.md`, UI tests `ExploreUITests`, `CommunityNumbersUITests`, `CommunityBeforeRatingUITests`, and the generated `API.swift` comments (regenerated by M2-T185). A fresh `grep` for "raters", "5 ratings", "of 5", "five" over `ios/` at the start of the task is the list; do not trust this one.
+- acceptance:
+  - `CommunityState.minimumRaters` is 3 and is the only number in the app for this rule; every comment, string (en and de) and test that says 5 for this rule says 3; the progress text reads "x of 3 ratings" (de: "x von 3 Bewertungen"), where x is the server's count when the server gives one, else the existing sentence without a number (the app never invents a count); the identifier `explore-five-raters` is renamed to a neutral `explore-min-raters` in code and tests. The app still shows no number the server did not return: the client check against the minimum stays as a second guard (a body with 2 raters shows the sentence, with 3 the number).
+  - Strings: the string audit passes (en and de complete, plural forms where a count is spoken); VoiceOver reads the new sentence; the diagram of M2-T181/T182 uses the same constant for its community shape.
+  - Tests: model tests at 2, 3 and 4 raters for the bean page, the confirm screen, the give-to-get overall-only state and the recipe ranges; UI tests changed to the new number, not weakened; a search of `ios/` finds no remaining "5 raters" meaning this rule.
+  - Mac: the `ios` job and the touched UI tests; one full UI run.
+
+### M2-T187 Privacy text and lawyer checklist: the lower threshold of 3 raters (lawyer check, not blocking)
+- status: todo
+- owner: contract-keeper (text and docs only)
+- batch: alone
+- depends: M2-T184
+- implements: M2-T184; `docs/design/privacy-lawyer-checklist.md`; the privacy text of the app and the web page (find them with a search for "5 raters", "five ratings" and "aggregate" in `docs/`, `ios/Cupmark/Localizable.xcstrings` and the privacy page source)
+- acceptance:
+  - The privacy text (app and the published privacy page source, en and de) says that community numbers are shown only when at least 3 different people have rated; no other change to the privacy text; the strings change together with M2-T186 or after it (if the string sits in `Localizable.xcstrings`, the change is made in the same pull request as M2-T186 instead and this task only records it).
+  - A new entry in `docs/design/privacy-lawyer-checklist.md`: "Minimum of 3 distinct raters for aggregates (ADR of M2-T184)": the question for the lawyer (is a mean of 3 pseudonymous ratings, with no free text, anonymous enough under GDPR and the age and consent rules the checklist already covers; is "at least 3 people" wording sufficient in the privacy text), the facts (the data are ids from the closed vocabulary, a 3-rater mean, no free text, no other user ids), the old rule for comparison (5), and the status "open, lawyer check, not blocking".
+  - needs: human (owner): the lawyer check is an owner action; open a GitHub issue with the label `human` when this task is done (checklist item, links to the task and pull request); it does not block the app or the deploy.
+  - Tests: `scripts/check-no-free-text.sh` passes; docs and strings only.
 
 ### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
 - status: done

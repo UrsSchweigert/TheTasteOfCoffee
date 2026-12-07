@@ -317,6 +317,8 @@ final class APIClientTests: XCTestCase {
         .createContribution,
         .deleteContribution,
         .createContributionPhotoUpload,
+        // Contract 0.27.0 (M7-T99, ADR 0073): the daily coffees, M7-T102.
+        .getCatalogueDaily,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {

@@ -303,7 +303,8 @@ describe('paging with the cursor', () => {
     for (const b of beans) w.agg(b);
     const before = w.table.getCalls;
     await w.get('limit=2');
-    expect(w.table.getCalls - before).toBe(2);
+    // Two aggregates, each served and so followed by one moderation check (M4-T37).
+    expect(w.table.getCalls - before).toBe(4);
   });
 
   it('a cursor is bound to the list, the caller and the server', async () => {
