@@ -5738,7 +5738,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The audits, the unit tests of the touched classes and the touched UI tests pass.
 
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-2 (with M2-T182, M2-T183)
 - depends: none
