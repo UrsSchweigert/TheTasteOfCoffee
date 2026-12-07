@@ -193,8 +193,7 @@ final class BagScreenUITests: XCTestCase {
 
         let groups: [(String, String)] = [
             ("form-information", "Expanded"), ("form-characteristics", "Expanded"), ("form-repeat", "Collapsed"),
-            ("form-averages", "Collapsed"), ("form-photos", "Collapsed"), ("form-dates", "Collapsed"),
-            ("form-bag", "Collapsed"),
+            ("form-averages", "Collapsed"), ("form-photos", "Collapsed"), ("form-details", "Collapsed"),
         ]
         for (group, value) in groups {
             let header = app.buttons["\(group)-header"]
@@ -202,16 +201,54 @@ final class BagScreenUITests: XCTestCase {
             XCTAssertEqual(header.value as? String, value, "\(group) at the start")
             XCTAssertLessThan(header.frame.height, 90, "\(group): the header is one line: \(header.frame.height) points")
         }
-        XCTAssertFalse(element("shelf-entry-purchase-date", in: app).exists, "the date pickers are inside the closed group")
-
-        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates open")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-purchase-date", in: app), in: app), "the purchase date shows once open")
+        // The dates are in "Information" once (M2-T179): no group "Dates", no "Bag and price"; the size and the price
+        // are inside the closed "Details".
+        XCTAssertFalse(app.buttons["form-dates-header"].exists, "a stored bag has no group Dates")
+        XCTAssertFalse(app.buttons["form-bag-header"].exists, "a stored bag has no group Bag and price")
+        XCTAssertFalse(element("shelf-entry-bag-size", in: app).exists, "the pick lists are inside the closed group")
+        XCTAssertTrue(UITestKit.expandFormSection("form-details", in: app), "the details open")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-bag-size", in: app), in: app), "the bag size shows once open")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-price-band", in: app), in: app), "the price band shows once open")
         // And closes again.
-        let header = app.buttons["form-dates-header"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "the dates header is in reach")
+        let header = app.buttons["form-details-header"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "the details header is in reach")
         header.tap()
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapsed"), object: header)
-        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "the dates close again")
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "the details close again")
+    }
+
+    /// The purchase date and the roast date are on a stored bag once, in "Information", editable (M2-T179): each exists
+    /// once, the roast date can be set and cleared, and the state is kept after reopening the bag.
+    @MainActor
+    func testTheDatesAreShownOnceInInformationAndKeptAfterReopening() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
+        let purchase = app.descendants(matching: .any).matching(identifier: "shelf-entry-purchase-date")
+        let known = app.descendants(matching: .any).matching(identifier: "shelf-entry-roast-known")
+        let roast = app.descendants(matching: .any).matching(identifier: "shelf-entry-roast-date")
+        XCTAssertTrue(UITestKit.scrollToMiddle(purchase.firstMatch, in: app), "the purchase date is in Information")
+        XCTAssertEqual(purchase.count, 1, "the purchase date exists once")
+        XCTAssertEqual(known.count, 1, "the roast date switch exists once")
+        XCTAssertFalse(element("shelf-entry-info-purchase-date", in: app).exists, "the read-only row is gone")
+        XCTAssertFalse(element("shelf-entry-info-roast-date", in: app).exists, "the read-only row is gone")
+        XCTAssertFalse(element("shelf-entry-info-bag-size", in: app).exists)
+        XCTAssertFalse(element("shelf-entry-info-price-band", in: app).exists)
+
+        let toggle = app.switches["shelf-entry-roast-known"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(toggle, in: app), "the roast switch is in reach")
+        let before = toggle.value as? String
+        toggle.switches.firstMatch.tap()
+        let after = toggle.value as? String
+        XCTAssertNotEqual(after, before, "the switch did not change")
+        XCTAssertEqual(roast.count, after == "1" ? 1 : 0, "the roast date exists once when set, not when cleared")
+
+        // Reopen: back to the shelf and into the same bag.
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(openBag(withBrews: false, in: app), "the bag did not open again")
+        let again = app.switches["shelf-entry-roast-known"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(again, in: app), "the roast switch is in reach again")
+        XCTAssertEqual(again.value as? String, after, "the change was kept")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "shelf-entry-purchase-date").count, 1)
     }
 
     /// "Photos of this Bag" lists the photos of the bag's brews (three in the fixture, on the bag with brews) and a tap

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// "Information" of a stored bag (M2-T118): what is known about the bag, in compact read-only rows, open when the
-/// screen opens. It reads the editor's draft, so it follows a change made in the groups below ("Dates", "Bag and
-/// price") before it is saved. The first row is the link to the bag's brews, which the screen provides, then the bag's
+/// "Information" of a stored bag (M2-T118): what is known about the bag, in compact rows, open when the
+/// screen opens. The purchase date and the roast date are shown here once and are editable (M2-T179); bag size and price
+/// are in "Details". The first row is the link to the bag's brews, which the screen provides, then the bag's
 /// last brew with the recipe it used (M2-T130; a tap opens that brew as the brew list does). The "Status" row says
 /// whether the bag is finished and carries the explanation of the "Finished" button. Below it are the controls of the
 /// bag's own photo (M2-T166) and at the bottom "Wrong coffee?" (M2-T148), both provided by the screen. No row names the coffee: the name at the top of the screen says it.
@@ -26,26 +26,24 @@ struct ShelfEntryInformationSection<Brews: View, Photo: View, WrongCoffee: View>
                     Text(days, format: .number)
                 }
             }
-            if let day = model.draft.roastDate, let date = ShelfDates.date(of: day) {
-                row(L10n.shelfRoastDate, identifier: "shelf-entry-info-roast-date") {
-                    Text(date, format: DisplayDate.day)
-                }
+            // The dates are shown once, here, and editable (M2-T179): each change is written at once.
+            Toggle(isOn: hasRoastDate) {
+                Text(L10n.shelfEntryRoastDateKnown)
             }
-            if let day = model.draft.purchaseDate, let date = ShelfDates.date(of: day) {
-                row(L10n.shelfPurchaseDate, identifier: "shelf-entry-info-purchase-date") {
-                    Text(date, format: DisplayDate.day)
+            .tint(Theme.accent)
+            .accessibilityIdentifier("shelf-entry-roast-known")
+            if model.hasRoastDate {
+                DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
+                    Text(L10n.shelfRoastDate)
                 }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("shelf-entry-roast-date")
             }
-            if let size = model.draft.bagSize {
-                row(L10n.shelfEntryBagSize, identifier: "shelf-entry-info-bag-size") {
-                    Text(verbatim: VocabularyLabels.label(for: size, in: vocabulary, language: language))
-                }
+            DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
+                Text(L10n.shelfPurchaseDate)
             }
-            if let band = model.draft.priceBand {
-                row(L10n.shelfEntryPriceBand, identifier: "shelf-entry-info-price-band") {
-                    Text(verbatim: VocabularyLabels.label(for: band, in: vocabulary, language: language))
-                }
-            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("shelf-entry-purchase-date")
             RowWithInfo(InfoSpec(L10n.shelfEntryFinishedFooter, identifier: "info-shelf-entry-finished-footer"), subject: L10n.shelfEntryFinishedHeader) {
                 row(L10n.shelfEntryFinishedHeader, identifier: "shelf-entry-info-status") {
                     Text(model.isFinished ? L10n.shelfFinishedHeader : L10n.shelfEntryStatusInUse)
@@ -54,6 +52,27 @@ struct ShelfEntryInformationSection<Brews: View, Photo: View, WrongCoffee: View>
             photo
             wrongCoffee
         }
+    }
+
+    private var purchaseDate: Binding<Date> {
+        Binding(
+            get: { model.purchaseDateValue },
+            set: { date in model.setPurchaseDate(date) }
+        )
+    }
+
+    private var hasRoastDate: Binding<Bool> {
+        Binding(
+            get: { model.hasRoastDate },
+            set: { isOn in model.setHasRoastDate(isOn) }
+        )
+    }
+
+    private var roastDate: Binding<Date> {
+        Binding(
+            get: { model.roastDateValue },
+            set: { date in model.setRoastDate(date) }
+        )
     }
 
     /// A value link, resolved at the stack root (M2-T40): the same destination as a row of the brew list.

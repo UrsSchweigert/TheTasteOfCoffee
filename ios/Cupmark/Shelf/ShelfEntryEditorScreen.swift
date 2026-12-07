@@ -199,7 +199,10 @@ struct ShelfEntryEditorScreen: View {
                 // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
             }
-            ShelfEntryDatesSection(model: model, showsDaysSinceRoast: brewRoute == nil)
+            // A stored bag shows its dates once, in "Information" (M2-T179).
+            if brewRoute == nil {
+                ShelfEntryDatesSection(model: model, showsDaysSinceRoast: true)
+            }
             ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
         }
         // The text inside the sections is smaller than their titles and the name (M2-T118).

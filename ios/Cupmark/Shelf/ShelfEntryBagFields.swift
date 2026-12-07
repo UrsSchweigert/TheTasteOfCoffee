@@ -61,7 +61,8 @@ struct ShelfEntryDatesSection: View {
     }
 }
 
-/// The bag size and the price band, two pick lists from the bundled vocabulary. Shared like the dates section.
+/// The bag size and the price band, two pick lists from the bundled vocabulary. Shared like the dates section. While
+/// adding it is the group "Bag and price"; on a stored bag it is "Details" (M2-T179).
 struct ShelfEntryBagSection: View {
     @Bindable var model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
@@ -71,7 +72,10 @@ struct ShelfEntryBagSection: View {
     var showsOfflineNote = true
 
     var body: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryBagHeader, identifier: "form-bag") {
+        CollapsibleFormSection(
+            title: model.isAdding ? L10n.shelfEntryBagHeader : L10n.shelfEntryDetailsHeader,
+            identifier: model.isAdding ? "form-bag" : "form-details"
+        ) {
             OptionalVocabularyPicker(title: L10n.shelfEntryBagSize, selection: bagSize, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("shelf-entry-bag-size")
             OptionalVocabularyPicker(title: L10n.shelfEntryPriceBand, selection: priceBand, vocabulary: vocabulary, language: language)

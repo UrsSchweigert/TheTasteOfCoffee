@@ -8101,6 +8101,24 @@
         }
       }
     },
+    "shelf.entry.details_header" : {
+      "comment" : "Header of the collapsed group of a stored bag's screen that holds the bag size and the price band (M2-T179).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
     "shelf.entry.bag_size" : {
       "comment" : "Pick list of the bag size.",
       "extractionState" : "manual",

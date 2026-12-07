@@ -182,7 +182,9 @@ final class ThemeBlocksTests: XCTestCase {
                 "shelf-entry-finished", "shelf-entry-repeat-last"
             ],
             // M2-T118: the facts of a bag, with the days since roast.
-            "Shelf/ShelfEntryInformationSection.swift": ["shelf-entry-days-since-roast", "info-shelf-entry-finished-footer"],
+            "Shelf/ShelfEntryInformationSection.swift": [
+                "shelf-entry-days-since-roast", "info-shelf-entry-finished-footer", "shelf-entry-purchase-date", "shelf-entry-roast-known", "shelf-entry-roast-date"
+            ],
             // M2-T101: the dates and the bag size and price band moved here, shared with the one confirm screen.
             "Shelf/ShelfEntryBagFields.swift": [
                 "shelf-entry-purchase-date", "shelf-entry-roast-known", "shelf-entry-roast-date", "shelf-entry-bag-size", "shelf-entry-price-band"

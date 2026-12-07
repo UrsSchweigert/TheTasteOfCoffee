@@ -107,7 +107,6 @@ final class BagSwipeUITests: XCTestCase {
         XCTAssertTrue(!name.exists || name.frame.minY < top - 40, "a vertical swipe from the title did not scroll")
 
         // A change: the roast date.
-        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open")
         let roast = app.switches["shelf-entry-roast-known"]
         XCTAssertTrue(UITestKit.scrollToMiddle(roast, in: app), "the roast date switch is not in reach")
         let before = roast.value as? String
@@ -125,7 +124,6 @@ final class BagSwipeUITests: XCTestCase {
 
         drag(name, x: 160)
         XCTAssertTrue(waitForName(first, in: app), "the swipe back did not show the changed bag")
-        XCTAssertTrue(UITestKit.expandFormSection("form-dates", in: app), "the dates did not open again")
         let again = app.switches["shelf-entry-roast-known"]
         XCTAssertTrue(UITestKit.scrollToMiddle(again, in: app), "the roast date switch is not in reach again")
         XCTAssertEqual(again.value as? String, after, "the change was kept")

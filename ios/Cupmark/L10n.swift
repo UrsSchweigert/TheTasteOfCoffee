@@ -187,6 +187,7 @@ enum L10n {
     static var shelfEntryPackagePhotoOwn: LocalizedStringKey { "shelf.entry.package_photo.own" }
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
+    static var shelfEntryDetailsHeader: LocalizedStringKey { "shelf.entry.details_header" }
     static var shelfEntryBagHeader: LocalizedStringKey { "shelf.entry.bag_header" }
     static var shelfEntryBagSize: LocalizedStringKey { "shelf.entry.bag_size" }
     static var shelfEntryPriceBand: LocalizedStringKey { "shelf.entry.price_band" }

@@ -366,7 +366,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let groups = [
             ("form-information", "the information"), ("form-characteristics", "the characteristics"), ("form-repeat", "the repeats"),
-            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-dates", "the dates"), ("form-bag", "the bag"),
+            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-details", "the details"),
         ]
         for (group, name) in groups {
             assertOneLineHeader(app.buttons["\(group)-header"], named: name, in: app)
