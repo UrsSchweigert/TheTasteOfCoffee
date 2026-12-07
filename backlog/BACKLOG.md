@@ -4943,6 +4943,64 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - The lawyer's answer and CoffeeDB's reply are recorded on the issues and in ADR 0070; each change they ask for becomes a task.
 
+### M7-T98 Design: "New today", three fresh German coffees a day as bags on the title screen
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M7-T91
+- implements: owner request of 2026-12-07 ("build that: reuse the shelf, pick 3 at random from Germany every day and create bags; clicking them leads to the coffee page")
+- acceptance:
+  - ADR 0073 fixes the feature. Facts from CoffeeDB's API description: `GET /v1/coffee-lots` sorts `-released` (newest first, the default), filters `available=true` and `country`, and carries `released_at`, `created_at`, `updated_at`. Proposal to confirm in the ADR: once a day the server takes the newest offered coffees of roasters in Germany (for example the 60 most recently released, one source call, cached for the day), picks 3 at random with a generator seeded by the date (so every user sees the same three that day, the cost stays one source call a day, and no one's choice is stored), preferring coffees with a picture and at most one per roaster. The country is Germany as the owner asked; the ADR says how a later country choice would work (the user's country from the Nearby or the roaster countries list), not built now.
+  - The three show as bag cards of the shelf look in a "New today" section of the title screen (between Nearby and Explore, or inside Explore: the ADR places it after a look at the screen). They are not bags on the user's shelf: nothing is saved, synced or counted; they are a picture of a bag with the coffee's name and roaster. A tap opens the coffee page of M7-T91/T95 (picture, details, credit, "Add to shelf"); only "Add to shelf" creates a real bag.
+  - Cost and privacy: one CoffeeDB call per day per country at most (inside the hourly budget of ADR 0067; paused by the lookup switch and by the 429 rule), cache for the day only (24 h cap), no user data to CoffeeDB; the privacy wording gets one line (the server asks CoffeeDB once a day for new coffees; no user is involved). When the source has no answer the section is hidden, never an error.
+  - It says what "random" means for fairness to roasters (at most one per roaster; a coffee shown today is not shown again within 14 days, which needs a small stored list of ids for 14 days, or is left out if it costs a table: ADR decides), and the default taken for each open point.
+
+### M7-T99 Contract: the daily coffees
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M7-T98, M7-T92
+- implements: ADR 0073
+- acceptance:
+  - `GET /catalogue_daily` (token required; query `country_id` optional later, absent means Germany for now): answers up to three `CatalogueCoffee` items with their roaster and picture address (as M7-T92), the date they are for, and `next_change_at`; 503 when CoffeeDB cannot be asked, 429 like the pick flow. Response only, no request body. API version bumped, generated types updated, lints and tests pass; the route is in the infra route list as not yet wired until M7-T101.
+
+### M7-T100 Backend: pick and serve the daily coffees
+- status: todo
+- owner: backend-engineer
+- batch: server-daily
+- depends: M7-T99, M7-T93
+- implements: ADR 0073; ADR 0067 (budget, 24 h cache, switch)
+- acceptance:
+  - The handler reads the newest offered coffees of Germany with one source call (`order=-released`, `available=true`, `country=DE`), caches the page under the day's key, and picks 3 by a date-seeded generator, one per roaster, pictures first (tests with a fake source: the same date gives the same three, another date other ones, fewer than three available gives fewer, none gives an empty list). Costs counted as real source calls only; switch off or paused gives 503 as the pick flow does.
+  - Picture addresses pass the M7-T93 check; the log line carries counts only. docs/05 and backend README updated; backend tests pass.
+
+### M7-T101 Infra: route for the daily coffees
+- status: todo
+- owner: infra-engineer
+- batch: server-daily
+- depends: M7-T99
+- implements: ADR 0073
+- acceptance:
+  - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
+
+### M7-T102 iOS: the "New today" section with bag cards
+- status: todo
+- owner: ios-engineer
+- batch: ios-daily
+- depends: M7-T100, M7-T94, M7-T95
+- implements: ADR 0073
+- acceptance:
+  - The title screen shows "New today" with up to three bag cards in the shelf's look (reuse the shelf card component; picture from M7-T94 when there is one), read once per day per sign-in from `GET /catalogue_daily` (not at every opening; the session keeps the answer); nothing is stored in the store, outbox or export (test). The section is hidden when the lookup is off, the answer is empty or fails (tests for each).
+  - A tap on a card opens the coffee page (M7-T95); "Add to shelf" there creates the bag as the pick flow does. The cards are plain buttons with VoiceOver "<coffee>, <roaster>, new today"; Dynamic Type; strings en and de; the privacy wording (site en/de, lawyer checklist) gets the once-a-day line.
+  - Tests over the display model; UI test with fixtures: three cards, tap opens the coffee page, add puts a bag on the shelf. docs/04 and `docs/design/title-screen-look.md` updated.
+
+### M7-T103 Dev deploy and phone check of "New today"
+- status: blocked (needs the dev deploy by the Mac lead after M7-T100 and T101; then owner action)
+- owner: human
+- depends: M7-T101, M7-T102
+- acceptance:
+  - Read-only `cdk diff`, dev deploy (ADR 0054). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
+
 ### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
 - status: todo
 - owner: planner
