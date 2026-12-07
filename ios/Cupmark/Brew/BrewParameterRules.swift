@@ -61,6 +61,10 @@ extension API.BrewParameters {
             return grinder != nil
         case .grindSetting:
             return grindSetting != nil
+        case .machineStrength:
+            return machineStrength != nil
+        case .machineAmount:
+            return machineAmount != nil
         }
     }
 
@@ -119,6 +123,10 @@ extension API.BrewParameters {
             grindSetting = nil
         case .grindSetting:
             grindSetting = nil
+        case .machineStrength:
+            machineStrength = nil
+        case .machineAmount:
+            machineAmount = nil
         }
     }
 }

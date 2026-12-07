@@ -21,6 +21,7 @@ enum Vocabulary {
         4: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
         5: VocabularyRange(minimum: 1.0, maximum: 10.0, multipleOf: 0.5),
         6: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
+        7: VocabularyRange(minimum: 1.0, maximum: 5.0, multipleOf: 0.5),
     ]
 
     /// Every id list, by the JSON property that holds it.
@@ -831,6 +832,8 @@ enum Vocabulary {
         case milk = "milk"
         case grinder = "grinder"
         case grindSetting = "grind_setting"
+        case machineStrength = "machine_strength"
+        case machineAmount = "machine_amount"
 
         /// For a field whose value lies on the range of the entry picked in another
         /// field (`grind_setting` on the `scale` of the `grinder`): that field.
@@ -846,6 +849,8 @@ enum Vocabulary {
             case .milk: return nil
             case .grinder: return nil
             case .grindSetting: return .grinder
+            case .machineStrength: return nil
+            case .machineAmount: return nil
             }
         }
     }

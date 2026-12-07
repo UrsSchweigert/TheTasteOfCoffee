@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.24.0
+  version: 0.25.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -1473,7 +1473,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -1540,6 +1540,8 @@ paths:
         | `grind_setting` | brew, recipe | GrindSetting |
         | `water_type` | brew, recipe | WaterType |
         | `milk` | brew, recipe | MilkType |
+        | `machine_strength` | brew, recipe | MachineStrength (since 0.25.0; empty on a brew without it) |
+        | `machine_amount` | brew, recipe | MachineAmount (since 0.25.0; empty on a brew without it) |
         | `scores_aroma` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
         | `scores_flavour` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
         | `scores_aftertaste` | brew | Score (stored value, scale of the row's `vocabulary_version`) |
@@ -1625,6 +1627,8 @@ paths:
                 - grind_setting
                 - water_type
                 - milk
+                - machine_strength
+                - machine_amount
                 - scores_aroma
                 - scores_flavour
                 - scores_aftertaste
@@ -1904,7 +1908,7 @@ components:
       description: Published vocabulary version the values were picked from. Maximum is the latest published version.
       type: integer
       minimum: 1
-      maximum: 6
+      maximum: 7
       x-vocabulary-version: true
 
     # ---- Feedback and placement counters (M4-T6, ADR 0043) ----
@@ -2009,8 +2013,26 @@ components:
 
     Method:
       type: string
-      enum: [espresso, moka_pot, v60, chemex, kalita, batch_filter, aeropress, french_press, cold_brew, cezve, siphon, fully_automatic]
+      enum: [espresso, moka_pot, v60, chemex, kalita, batch_filter, aeropress, french_press, cold_brew, cezve, siphon, fully_automatic, pod_machine]
       x-vocabulary: methods
+
+    MachineStrength:
+      description: >-
+        The strength wheel of a fully automatic or pod machine, five steps from
+        mild to extra strong, from vocabulary v7 (ADR 0071). The ids are local
+        to this list.
+      type: string
+      enum: [mild, medium_mild, medium, strong, extra_strong]
+      x-vocabulary: machine_strength
+
+    MachineAmount:
+      description: >-
+        The amount wheel of a fully automatic or pod machine, five steps from
+        ristretto to extra long, from vocabulary v7 (ADR 0071). The ids are
+        local to this list: the step `espresso` is not the method `espresso`.
+      type: string
+      enum: [ristretto, espresso, coffee, long, extra_long]
+      x-vocabulary: machine_amount
 
     WaterType:
       type: string
@@ -3168,7 +3190,22 @@ components:
           without a scale, it is absent; grind_normalised still records the
           coarseness. The bounds here are those of the widest scale.
         - dose_dg, water_g, brew_time_s, grind_normalised, water_type and
-          milk: every method.
+          milk: every method. From vocabulary v7 (ADR 0071) dose_dg, water_g
+          and grind_normalised are not allowed with fully_automatic and
+          pod_machine (see below).
+        - machine_strength and machine_amount (since 0.25.0, ADR 0071): the
+          two wheels of a machine, ids of the vocabulary lists of the same
+          names, optional. Allowed only with fully_automatic and pod_machine
+          and only from vocabulary v7; the server answers 400 for them with
+          any other method or with an older vocabulary_version.
+        - water_temp_c with pod_machine: not allowed (the machine sets it).
+          With fully_automatic it is allowed as before.
+        - Old brews keep their rules. The server validates a brew against the
+          vocabulary_version stored with it, so a fully_automatic brew saved
+          with vocabulary 6 or earlier keeps its grams, is still valid when
+          read, edited or repeated with that version, and never takes a
+          wheel. A person who wants the wheels logs a new brew with
+          vocabulary_version 7 or later. Nothing is migrated.
       type: object
       additionalProperties: false
       required: [method]
@@ -3195,6 +3232,10 @@ components:
           $ref: '#/components/schemas/Grinder'
         grind_setting:
           $ref: '#/components/schemas/GrindSetting'
+        machine_strength:
+          $ref: '#/components/schemas/MachineStrength'
+        machine_amount:
+          $ref: '#/components/schemas/MachineAmount'
       not:
         required: [water_temp_c, water_temp_special]
       dependentRequired:
@@ -3649,10 +3690,10 @@ components:
         methods:
           description: >-
             The overall mean per method, best first; a method below 5 raters is
-            left out. At most one per method of vocabulary v4 (12).
+            left out. At most one per method of vocabulary v7 (13).
           type: array
           uniqueItems: true
-          maxItems: 12
+          maxItems: 13
           items:
             $ref: '#/components/schemas/MethodOverall'
 
@@ -3748,7 +3789,16 @@ components:
         present. With ok: at least one part, each optional because each is its
         own part with its own 5-rater minimum. With not_enough_ratings and
         not_available: nothing else. Never a count, a rater number, a score
-        cut or a bucket id (ADR 0047 point 7).
+        cut or a bucket id (ADR 0047 point 7). Since 0.25.0 (ADR 0071 point
+        6.3) a machine method (fully_automatic, pod_machine) answers in steps:
+        machine_strength and machine_amount are the step chosen by the largest
+        weighted count of the top group, a tie going to the smaller step
+        order of the vocabulary; each is its own part with its own 5-rater
+        minimum and is left out below it. A machine method never returns
+        ratio or grind_normalised for steps, and steps are never mixed with
+        grams; a fully_automatic bean that holds only old gram cups keeps
+        answering its gram ranges as before. A method that is not a machine
+        method never carries the two step parts.
       type: object
       additionalProperties: false
       required: [status]
@@ -3763,6 +3813,10 @@ components:
           $ref: '#/components/schemas/GrindRange'
         brew_time_s:
           $ref: '#/components/schemas/BrewTimeRange'
+        machine_strength:
+          $ref: '#/components/schemas/MachineStrength'
+        machine_amount:
+          $ref: '#/components/schemas/MachineAmount'
 
     RankingStatus:
       description: ok, or not_available when the stored ranking is too old.

@@ -16,6 +16,9 @@
 // - `grinder` needs vocabulary_version 3 or later. v1 and v2 define no
 //   `grinders` list, so the vocabulary check (check.ts) already rejects it;
 //   `violatesMethodRules` also states it, so the rule does not depend on that.
+// - `machine_strength` and `machine_amount` need vocabulary_version 7 or later
+//   (`violatesWheelVersion`, ADR 0071). A brew keeps the rules of the version
+//   stored with it, so an old `fully_automatic` brew keeps its grams.
 //
 // The cross-field rule that does not depend on the method, water_temp_c and
 // water_temp_special excluding each other, is enforced by the generated schema
@@ -74,12 +77,22 @@ export function violatesGrinderVersion(parameters: BrewParameters, version: numb
   return grinders === undefined;
 }
 
+/** The machine wheels (ADR 0071): each is a vocabulary list of v7 and a BrewParameters field of the same name. */
+const WHEELS = ['machine_strength', 'machine_amount'] as const;
+
+/** True if a machine wheel is sent under a version that does not define it (v6 and earlier). */
+export function violatesWheelVersion(parameters: BrewParameters, version: number): boolean {
+  const lists = publishedVocabulary(version)?.lists;
+  return WHEELS.some((wheel) => parameters[wheel] !== undefined && lists?.[wheel] === undefined);
+}
+
 /** All method-dependent rules for a brew or recipe input: true if it satisfies them. */
 export function methodRulesHold(input: { vocabulary_version: number; parameters: BrewParameters }): boolean {
   const { vocabulary_version: version, parameters } = input;
   return (
     !violatesMethodRules(parameters, methodRulesFor(version)) &&
     !violatesGrinderVersion(parameters, version) &&
+    !violatesWheelVersion(parameters, version) &&
     !violatesGrindScale(parameters, version)
   );
 }

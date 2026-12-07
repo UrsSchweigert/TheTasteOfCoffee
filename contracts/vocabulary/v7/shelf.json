@@ -1,0 +1,30 @@
+{
+  "version": 7,
+  "status": "published",
+  "bag_sizes": [
+    { "id": "g_250", "grams": 250 },
+    { "id": "g_500", "grams": 500 },
+    { "id": "g_1000", "grams": 1000 }
+  ],
+  "price_band_basis": { "currency": "EUR", "per_grams": 1000 },
+  "price_bands": [
+    { "id": "under_15", "minimum": 0, "maximum_exclusive": 15 },
+    { "id": "from_15_to_30", "minimum": 15, "maximum_exclusive": 30 },
+    { "id": "from_30_to_45", "minimum": 30, "maximum_exclusive": 45 },
+    { "id": "from_45_to_60", "minimum": 45, "maximum_exclusive": 60 },
+    { "id": "from_60_to_80", "minimum": 60, "maximum_exclusive": 80 },
+    { "id": "from_80", "minimum": 80 }
+  ],
+  "roaster_radii": [
+    { "id": "km_10", "meters": 10000, "is_default": false },
+    { "id": "km_25", "meters": 25000, "is_default": false },
+    { "id": "km_50", "meters": 50000, "is_default": true },
+    { "id": "km_100", "meters": 100000, "is_default": false }
+  ],
+  "coffee_shop_radii": [
+    { "id": "m_250", "meters": 250, "is_default": false },
+    { "id": "m_500", "meters": 500, "is_default": false },
+    { "id": "m_1000", "meters": 1000, "is_default": true },
+    { "id": "m_2000", "meters": 2000, "is_default": false }
+  ]
+}

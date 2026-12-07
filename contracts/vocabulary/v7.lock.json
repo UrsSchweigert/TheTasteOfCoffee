@@ -1,0 +1,12 @@
+{
+  "version": 7,
+  "algorithm": "sha256",
+  "files": {
+    "bean.json": "78cda94bc4b6b9d6da92287f4fe83f574e22fa97fd022c7acf9d4e7b826b1d98",
+    "brew.json": "4d64196ecec2ce88e6163b7f89169961636a55a7f25832bf162b3dd4d6867589",
+    "criteria.json": "d2485c0b75eaf3022a7f5d46bd6ce01f0bb87df74a1fd10711631e1354b7fb89",
+    "feedback.json": "d1aa43c5f0156acd980d6cb060fd45278ecd9025ea5912daefa347040d8776f9",
+    "flavour_notes.json": "5cb9210b69b97fe186e2a479c69f3bdf83b1a01ca7cd7b94f9c5b02ffc0b94ae",
+    "shelf.json": "6cd8a14ca2d8dfa90a09dd80852b8eac2ec18ee57ff10b9e855ee4ad0e050b4b"
+  }
+}

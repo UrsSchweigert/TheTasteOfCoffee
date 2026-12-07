@@ -163,7 +163,7 @@ final class ReferenceRecipesTests: XCTestCase {
         XCTAssertEqual(group.recipes.count, 16)
         let vocabulary = try VocabularyStore.load(from: appBundle)
         XCTAssertEqual(VocabularyLabels.label(for: group.method, in: vocabulary, language: .de), "Siebträger")
-        XCTAssertEqual(VocabularyLabels.label(for: group.method, in: vocabulary, language: .en), "Espresso")
+        XCTAssertEqual(VocabularyLabels.label(for: group.method, in: vocabulary, language: .en), "Espresso (portafilter)")
     }
 
     func testTheAppLoadsTheBundledSetAndAnEmptyBundleGivesNothing() {

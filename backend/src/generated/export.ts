@@ -34,6 +34,8 @@ export const EXPORT_CSV_COLUMNS = [
   'grind_setting',
   'water_type',
   'milk',
+  'machine_strength',
+  'machine_amount',
   'scores_aroma',
   'scores_flavour',
   'scores_aftertaste',

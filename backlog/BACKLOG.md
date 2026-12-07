@@ -5637,7 +5637,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Owner answers, 2026-12-07: (a) agreed, only `batch_filter` is "Filter coffee" in the basic list, pour-over stays advanced; (b) 5 steps. The names of the amount steps stay as proposed unless the owner's machine says otherwise at the phone check (M9-T11); the ADR records them and a later vocabulary version can add steps. No question is open.
 
 ### M9-T2 Contract: vocabulary v7 and brew fields for machine settings
-- status: todo
+- status: done (vocabulary v7, API 0.25.0; no aggregation/v2, see contracts/README.md "Vocabulary v7"; the app stays pinned to v6 until M9-T4 or M9-T6)
 - owner: contract-keeper
 - depends: M9-T1
 - implements: ADR 0071
@@ -5656,6 +5656,8 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - acceptance:
   - Brew create and update accept and validate the two new fields by the field rules of v7 (400 for a field the method does not allow); old brews read as before; the vocabulary version is stored with the brew as today.
   - The nightly aggregates and the recipe answers count the wheel steps for the machine methods (most chosen strength and amount among at least 5 distinct raters; invariant 4), and grams for the others. Export and account deletion include the new fields (tests).
+  - Tests (storing, with the in-memory store): the step counts per bean and method in the nightly rebuild (keyed `machine_strength_<id>`, `machine_amount_<id>`), the `TopRecipes` step parts (most chosen step, tie to the smaller `order`, own 5-rater minimum, absent for a non-machine method), and the CSV export values of the two wheel columns for a brew and a recipe.
+  - The endpoint rules of M9-T2 (wheels need vocabulary 7, machine methods take no grams, pod machine no temperature, old brews keep their rules) are in `backend/test/api/method-rules.test.ts`; keep them green.
   - docs/05 and backend README updated; backend tests pass.
 
 ### M9-T4 iOS store and sync: machine settings
@@ -5667,6 +5669,8 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - acceptance:
   - The store (schema bump with a migration test from the last version) keeps `machineStrength` and `machineAmount` on a brew; the outbox sends them; the pull reads them; sync stays idempotent and survives app termination (tests).
   - Old brews open, show and sync as before.
+  - Per-version rules: `setEditedParameters` (BrewParameterRules) and the form, repeat and edit paths use the rules of the brew's own `vocabulary_version`; a repeat and a keep-as-recipe of an old gram brew keep its grams and its version.
+  - Release notes: an old app build (0.24.0) that rewrites a v7 wheel brew erases the wheels.
   - Mac: the `ios` job.
 
 ### M9-T5 iOS: method order and the advanced switch
@@ -5690,6 +5694,8 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - For `fully_automatic` and `pod_machine` the brew form shows two wheel pickers, strength and amount, in place of dose, water, grinder and grind setting; every other method is unchanged. Closed values only (no typed number). The previous brew's wheel positions are the start values.
   - Strings en and de; VoiceOver reads the step name; the repeat-brew path still takes the same number of taps (count in the PR).
   - UI test for each of the two methods; unit tests for the field rules in the form model.
+  - Guard the `BrewDraft` setters for dose, water and grind (a machine method sets none) and restore the unconditional `fill` of `BrewMethodRulesTests`.
+  - Lift the app pin (`APP_VOCABULARY_VERSION` to 7, here or in M9-T4; the folder reference, both generated files and the script tests follow) only after the dev deploy of M9-T3 is done. No TestFlight build between lifting the pin and the deploy.
 
 ### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
 - status: todo

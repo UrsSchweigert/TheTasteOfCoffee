@@ -2432,7 +2432,7 @@ components:
       description: The published vocabulary version the attribute ids belong to.
       type: integer
       minimum: 1
-      maximum: 6
+      maximum: 7
       x-vocabulary-version: true
 
     CoffeeProcess:

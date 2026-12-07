@@ -17,6 +17,8 @@ import {
   checkProject,
   describeVocabulary,
   generateSwift,
+  APP_VOCABULARY_VERSION,
+  appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
   publishedScoreScales,
@@ -154,7 +156,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 });
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   assert.equal(version, 6);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
@@ -230,17 +232,17 @@ test('generateSwift output changes when an id is added (the drift check can see 
   assert.match(after, /case siphon = "siphon"/);
 });
 
-test('the committed Vocabulary.swift matches the latest published vocabulary', () => {
-  const version = latestPublishedVersion();
+test('the committed Vocabulary.swift matches the app vocabulary', () => {
+  const version = appVocabularyVersion();
   const brewFields = brewParameterFields(loadOpenApi());
   const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales() });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
 });
 
 // M2-T137: the rating scale of every published version, also of versions the app does not bundle.
-test('publishedScoreScales reads criteria.json scale of every published version, v6 included', () => {
+test('publishedScoreScales reads criteria.json scale of every published version, v7 included', () => {
   const scales = publishedScoreScales();
-  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(scales.map((s) => s.version), [1, 2, 3, 4, 5, 6, 7]);
   for (const { version, scale } of scales) assert.deepEqual(scale, loadVocabulary(version).criteria.scale, `v${version}`);
   assert.equal(scales.find((s) => s.version === 6).scale.maximum, 5);
   assert.equal(scales.find((s) => s.version === 5).scale.maximum, 10);
@@ -403,31 +405,50 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
-// M2-T140: the pin of M2-T132 is gone; the app bundles the latest published version (v6, beans) again.
-test('the app bundles the latest published vocabulary (v6): the types, the bundled folder and --check agree', () => {
-  assert.equal(latestPublishedVersion(), 6);
+// M9-T2: v7 is published, the app stays on v6 until M9-T4 or M9-T6 (the pin of M2-T132 again).
+test('the app vocabulary is pinned to v6: the types, the bundled folder and --check follow the pin, not the latest version', () => {
+  assert.equal(APP_VOCABULARY_VERSION, 6);
+  assert.equal(appVocabularyVersion(), 6);
+  assert.equal(latestPublishedVersion(), 7);
   const source = readFileSync(GENERATED_FILE, 'utf8');
   assert.match(source, /static let version = 6\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.25\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
-  assert.deepEqual(checkProject(project, 6), []);
-  // A folder reference left on v5 disagrees with the generated version.
-  const behind = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v5;');
-  assert.notEqual(behind, project);
-  assert.ok(checkProject(behind, 6).some((p) => p.includes('bundles vocabulary v5')));
-  // No pin is left in the generators.
+  assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
+  // A folder reference moved to the latest version disagrees with the pin.
+  const moved = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v7;');
+  assert.notEqual(moved, project);
+  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v7')));
+  assert.throws(() => appVocabularyVersion(undefined, 99), /v99 is not a published version/);
+  // Both checks, as CI runs them.
   for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
-    assert.doesNotMatch(readFileSync(join(repoRoot, 'scripts', script), 'utf8'), /APP_VOCABULARY_VERSION|appVocabularyVersion/, script);
-    // Both checks, as CI runs them.
     const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${script}: ${run.stderr}`);
     assert.match(run.stdout, /vocabulary v6/, script);
   }
 });
 
+// M9-T2 (ADR 0071): the app keeps the v6 rules; the contract's v7 types are in API.swift.
+test('pinned on v6: no pod_machine, no tier, v6 field rules; the wheels are API-local enums in the 0.25.0 types', () => {
+  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  assert.doesNotMatch(swift, /podMachine|pod_machine|enum MachineStrength|enum MachineAmount|var tier/);
+  // The two fields exist as BrewField cases (the generator reads them from BrewParameters) and no method has a rule for them.
+  assert.match(swift, /case machineStrength = "machine_strength"/);
+  assert.doesNotMatch(swift, /\.machineStrength: \[/);
+  assert.match(swift, /\.grinder: \[\.espresso, \.mokaPot, \.v60, \.chemex, \.kalita, \.batchFilter, \.aeropress, \.frenchPress, \.coldBrew, \.cezve, \.siphon\],/);
+  assert.doesNotMatch(swift, /\.doseDg: \[/, 'v6 has no dose rule: fully_automatic keeps its grams');
+  const api = readFileSync(API_GENERATED_FILE, 'utf8');
+  assert.match(api, /enum MachineStrength: String[^{]*\{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
+  assert.match(api, /enum MachineAmount: String[^{]*\{[\s\S]*?case espresso = "espresso"[\s\S]*?case extraLong = "extra_long"/);
+  assert.match(api, /var machineStrength: API\.MachineStrength\?/);
+  assert.match(api, /var machineAmount: API\.MachineAmount\?/);
+  assert.match(api, /var machineStrength: API\.MachineStrength\?[\s\S]*TopRecipes|struct TopRecipes[\s\S]*var machineAmount: API\.MachineAmount\?/);
+});
+
 test('checkProject requires folder references to the generated version and i18n', () => {
-  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), latestPublishedVersion()), []);
+  assert.deepEqual(checkProject(readFileSync(PROJECT_FILE, 'utf8'), appVocabularyVersion()), []);
   const ref = (path) => `{isa = PBXFileReference; lastKnownFileType = folder; name = x; path = ${path}; sourceTree = SOURCE_ROOT; };`;
   const both = `${ref('../contracts/vocabulary/v1')}\n${ref('../contracts/i18n')}`;
   assert.deepEqual(checkProject(both, 1), []);
@@ -846,16 +867,16 @@ test('generate-ios-api: shapes it cannot represent fail instead of being dropped
 
 test('generate-ios-api: the output is deterministic', () => {
   assert.equal(generateFixture(), generateFixture());
-  const version = latestPublishedVersion();
-  const real = () => generateApiSwift({ doc: loadOpenApi(), vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) });
+  const version = appVocabularyVersion();
+  const real = () => generateApiSwift({ doc: loadOpenApi(), vocabularyVersion: version, vocabularyFiles: loadVocabulary(version), options: { ahead: true } });
   assert.equal(real(), real());
 });
 
 /** The real contract, generated once for the structural tests below. */
 const realApi = () => {
-  const version = latestPublishedVersion();
+  const version = appVocabularyVersion();
   const doc = loadOpenApi();
-  return { doc, swift: generateApiSwift({ doc, vocabularyVersion: version, vocabularyFiles: loadVocabulary(version) }), api: describeApi(doc, loadVocabulary(version)) };
+  return { doc, swift: generateApiSwift({ doc, vocabularyVersion: version, vocabularyFiles: loadVocabulary(version), options: { ahead: true } }), api: describeApi(doc, loadVocabulary(version), { ahead: true }) };
 };
 
 test('generate-ios-api: the committed API.swift matches contracts/openapi.yaml', () => {
@@ -877,7 +898,7 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['MachineStrength', 'MachineAmount', 'ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');

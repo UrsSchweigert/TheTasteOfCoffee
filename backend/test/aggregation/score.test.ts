@@ -75,7 +75,7 @@ describe('toScoreUnits', () => {
     [4.25, 6],
     [Number.NaN, 5],
     [3, 0],
-    [3, 7],
+    [3, 8],
     [3, 99],
     [3, 5.5],
   ])('fails the run for the score %s of version %s', (score, version) => {
@@ -90,7 +90,7 @@ describe('toScoreUnits', () => {
     const run = (value: number, version: number): unknown =>
       rebuild(input({ brews: [brew({ id: 'a', at: T0, version: version as 6, rating: { scores: scores(value, 3, 3, 3, 3, 3, 3, 3) } })], shelfEntries: [entry()] }));
     expect(() => run(8, 6)).toThrow(RebuildInputError);
-    expect(() => run(3, 7)).toThrow(RebuildInputError);
+    expect(() => run(3, 8)).toThrow(RebuildInputError);
     expect(() => run(5, 6)).not.toThrow();
   });
 });

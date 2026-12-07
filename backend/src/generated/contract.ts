@@ -19,7 +19,7 @@ export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 export const TimestampSchema = z.string().refine(isDateTime, { error: 'Invalid date-time' });
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
-export const VocabularyVersionSchema = z.int().min(1).max(6);
+export const VocabularyVersionSchema = z.int().min(1).max(7);
 export type VocabularyVersion = z.infer<typeof VocabularyVersionSchema>;
 
 export const FeedbackTopicSchema = z.enum(['wish', 'problem', 'praise', 'other']);
@@ -79,8 +79,15 @@ export const MethodSchema = z.enum([
   'cezve',
   'siphon',
   'fully_automatic',
+  'pod_machine',
 ]);
 export type Method = z.infer<typeof MethodSchema>;
+
+export const MachineStrengthSchema = z.enum(['mild', 'medium_mild', 'medium', 'strong', 'extra_strong']);
+export type MachineStrength = z.infer<typeof MachineStrengthSchema>;
+
+export const MachineAmountSchema = z.enum(['ristretto', 'espresso', 'coffee', 'long', 'extra_long']);
+export type MachineAmount = z.infer<typeof MachineAmountSchema>;
 
 export const WaterTypeSchema = z.enum(['tap', 'filtered', 'bottled', 'remineralised']);
 export type WaterType = z.infer<typeof WaterTypeSchema>;
@@ -665,6 +672,8 @@ export const BrewParametersSchema = z.strictObject({
   milk: MilkTypeSchema.optional(),
   grinder: GrinderSchema.optional(),
   grind_setting: GrindSettingSchema.optional(),
+  machine_strength: MachineStrengthSchema.optional(),
+  machine_amount: MachineAmountSchema.optional(),
 }).superRefine((value, ctx) => {
   if (isPresent(value, 'grind_setting') && !isPresent(value, 'grinder')) {
     ctx.addIssue({ code: 'custom', message: 'grind_setting requires grinder', path: ['grinder'] });
@@ -865,7 +874,7 @@ export const CommunitySchema = z.strictObject({
   buy_again_share: ShareSchema.optional(),
   intensities: CommunityIntensitiesSchema.optional(),
   flavour_notes: z.array(FlavourNoteSchema).max(5).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
-  methods: z.array(MethodOverallSchema).max(12).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  methods: z.array(MethodOverallSchema).max(13).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
 });
 export type Community = z.infer<typeof CommunitySchema>;
 
@@ -902,6 +911,8 @@ export const TopRecipesSchema = z.strictObject({
   water_temp_c: TemperatureRangeSchema.optional(),
   grind_normalised: GrindRangeSchema.optional(),
   brew_time_s: BrewTimeRangeSchema.optional(),
+  machine_strength: MachineStrengthSchema.optional(),
+  machine_amount: MachineAmountSchema.optional(),
 });
 export type TopRecipes = z.infer<typeof TopRecipesSchema>;
 
@@ -940,6 +951,8 @@ export const componentSchemas = {
   HealthStatus: HealthStatusSchema,
   Locale: LocaleSchema,
   Method: MethodSchema,
+  MachineStrength: MachineStrengthSchema,
+  MachineAmount: MachineAmountSchema,
   WaterType: WaterTypeSchema,
   MilkType: MilkTypeSchema,
   WaterTempSpecial: WaterTempSpecialSchema,

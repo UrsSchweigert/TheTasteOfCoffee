@@ -437,6 +437,24 @@ export function checkSemantics(files) {
     }
   }
 
+  // Method tier and order, and the machine wheel steps (vocabulary v7, ADR 0071).
+  // The wheel steps run from small to large in the order of their list; the methods keep the
+  // ids in the order of v1 to v6 (new ids last), so their `order` is checked on its own: unique,
+  // and every basic method before every advanced one.
+  for (const name of ['machine_strength', 'machine_amount']) {
+    const orders = (files.brew?.[name] ?? []).map((entry) => entry.order);
+    if (orders.some((order, index) => index > 0 && !(order > orders[index - 1]))) {
+      problems.push(`${name}: order must be strictly ascending in the order of the list`);
+    }
+  }
+  const methods = (files.brew?.methods ?? []).filter((entry) => entry.order !== undefined);
+  if (new Set(methods.map((entry) => entry.order)).size !== methods.length) problems.push('methods: order is not unique');
+  const basic = methods.filter((entry) => entry.tier === 'basic').map((entry) => entry.order);
+  const advanced = methods.filter((entry) => entry.tier === 'advanced').map((entry) => entry.order);
+  if (basic.length > 0 && advanced.length > 0 && Math.max(...basic) > Math.min(...advanced)) {
+    problems.push('methods: every basic method must come before every advanced method in order');
+  }
+
   const grams = (files.shelf?.bag_sizes ?? []).map((size) => size.grams);
   if (new Set(grams).size !== grams.length) problems.push('bag_sizes: duplicate grams value');
 

@@ -91,7 +91,8 @@ export function requiredCover(parameter, ranges) {
  * - every set names methods of that version, each method at most once per parameter;
  * - the sets of a parameter cover exactly the methods that may carry the field
  *   (all methods, or the `field_rules` methods; ratio needs dose and water,
- *   which every method allows);
+ *   which every method allows), except the machine methods of vocabulary v7
+ *   (ADR 0071), which need no set and may keep one for old gram brews;
  * - buckets are ordered, contiguous (each `from` is the previous `to`), not
  *   overlapping, non-empty (`from` < `to`), and cover the range of the field;
  * - every edge is an integer in the scaled unit, so it is exact in binary;
@@ -120,11 +121,15 @@ export function checkBuckets(content, vocabulary) {
         covered.set(method, set.id);
       }
     }
+    // Machine methods (vocabulary v7, ADR 0071) are answered in steps, not in grams: a later vocabulary
+    // needs no bucket set for them (pod_machine has none), and the sets that already hold one keep it, so
+    // the grams of brews logged before v7 keep counting where they counted (ADR 0071 point 6.1).
+    const machine = Object.keys(rules.machine_strength?.allowed_methods ?? {});
     for (const method of expectedMethods) {
-      if (!covered.has(method)) problems.push(`${name}: method ${method} has no bucket set`);
+      if (!covered.has(method) && !machine.includes(method)) problems.push(`${name}: method ${method} has no bucket set`);
     }
     for (const method of covered.keys()) {
-      if (!expectedMethods.includes(method)) problems.push(`${name}: method ${method} may not carry this field`);
+      if (!expectedMethods.includes(method) && !machine.includes(method)) problems.push(`${name}: method ${method} may not carry this field`);
     }
 
     const cover = requiredCover(name, ranges);

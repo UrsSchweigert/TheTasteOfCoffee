@@ -201,8 +201,8 @@ final class RatingScaleTests: XCTestCase {
                 "\(item.score) of v\(item.fromVersion) on v\(item.toVersion)"
             )
         }
-        // The cases the task names are in the file.
-        let fromTenPoints = Set(cases.filter { item in item.fromVersion == tenPointVersion && item.toVersion == beanVersion }.map(\.score))
+        // The cases the task names are in the file. They convert onto the latest published version (v7 since M9-T2, which has the v6 scale); the app bundles v6.
+        let fromTenPoints = Set(cases.filter { item in item.fromVersion == tenPointVersion && item.toVersion == 7 }.map(\.score))
         XCTAssertTrue(fromTenPoints.isSuperset(of: [1, 1.5, 2, 2.5, 7.5, 8, 10]))
     }
 

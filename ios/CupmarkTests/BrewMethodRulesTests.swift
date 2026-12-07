@@ -53,6 +53,8 @@ final class BrewMethodRulesTests: XCTestCase {
     }
 
     private let temperatureFields: Set<Vocabulary.BrewField> = [.waterTempC, .waterTempSpecial]
+    /// The machine wheels (contract 0.25.0): the draft does not carry them until M9-T6, and v6 has no rule for them.
+    private let machineFields: Set<Vocabulary.BrewField> = [.machineStrength, .machineAmount]
 
     // MARK: - The generated rules are the bundled ones
 
@@ -170,7 +172,7 @@ final class BrewMethodRulesTests: XCTestCase {
                 // What the method allows is kept (the temperature is one of two fields).
                 XCTAssertEqual(
                     parameters.setFields.subtracting(temperatureFields),
-                    Set(new.allowedFields).subtracting(temperatureFields),
+                    Set(new.allowedFields).subtracting(temperatureFields).subtracting(machineFields),
                     "\(new)"
                 )
                 XCTAssertEqual(input.vocabularyVersion, Vocabulary.version)

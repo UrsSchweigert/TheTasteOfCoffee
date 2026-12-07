@@ -622,7 +622,7 @@ test('curated attributes are vocabulary ids, bound to the published lists', () =
   assert.deepEqual(Object.keys(schemas(doc).CuratedAttributes.properties), Object.keys(app.components.schemas.BeanAttributes.properties));
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin.enum.push('atlantis'); }), audit, context.languages, context), 'enum differs from vocabulary origins');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary'] = 'oceans'; }), audit, context.languages, context), 'is not a published vocabulary list');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 9; }), audit, context.languages, context), 'latest published version 6');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).VocabularyVersion.maximum = 9; }), audit, context.languages, context), 'latest published version 7');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Origin['x-vocabulary-range'] = 'brew.ranges.dose'; }), audit, context.languages, context), 'is not used in the admin API');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Origin['x-vocabulary']; }), audit, context.languages, context), 'enum without x-audit-list');
   // The contribution state is the app's API enum.

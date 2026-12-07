@@ -376,6 +376,9 @@ struct BrewDraft: Equatable, Sendable {
             grindSetting = nil
         case .grindSetting:
             grindSetting = nil
+        case .machineStrength, .machineAmount:
+            // The draft carries no machine wheel yet (vocabulary v7, ADR 0071; M9-T6 adds them).
+            break
         }
     }
 

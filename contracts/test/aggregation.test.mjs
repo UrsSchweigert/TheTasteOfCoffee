@@ -220,3 +220,25 @@ test('drift check fails: a later vocabulary version with a new method, or a wide
   wider.brew.ranges.water_temp_c.maximum = 105;
   assert.ok(checkBuckets(buckets, wider).length > 0);
 });
+
+// ---- v7: machine methods are answered in steps (M9-T2, ADR 0071 point 6) ----
+
+test('v7: pod_machine is in no bucket set, and fully_automatic keeps its sets for the grams of old brews', () => {
+  for (const [name, parameter] of Object.entries(buckets.parameters)) {
+    const methods = parameter.sets.flatMap((set) => set.methods);
+    assert.ok(!methods.includes('pod_machine'), name);
+  }
+  const ratio = buckets.parameters.ratio.sets.find((set) => set.methods.includes('fully_automatic'));
+  assert.equal(ratio.id, 'espresso');
+  assert.deepEqual(checkBuckets(buckets, loadVocabulary(7)), []);
+  // A machine method is exempt only where the vocabulary says it is a machine method.
+  const v6 = clone(loadVocabulary(6));
+  v6.brew.methods.push({ id: 'pod_machine' });
+  assert.ok(checkBuckets(buckets, v6).some((p) => p.includes('pod_machine') && p.includes('no bucket set')));
+});
+
+test('v7: no aggregation/v2 is needed, the step counts use the vocabulary ids of the two wheels', () => {
+  assert.equal(buckets.version, 1);
+  assert.equal(buckets.vocabulary_version, 3);
+  assert.deepEqual(Object.keys(buckets.parameters), ['ratio', 'grind_normalised', 'water_temp_c', 'brew_time_s']);
+});
