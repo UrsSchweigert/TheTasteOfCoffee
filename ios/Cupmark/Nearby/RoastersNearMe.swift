@@ -34,6 +34,18 @@ struct NearMeContent: Equatable, Sendable {
     let isIncomplete: Bool
 }
 
+/// One town to place: the roaster's own town text and its country code. Nothing about the person.
+struct TownQuery: Equatable, Sendable {
+    let countryCode: String
+    let city: String
+}
+
+/// Places a town the city table does not know (M7-T106, ADR 0070 addendum): the phone's map service gets the town text
+/// and the country, never the position. Nil when it cannot (no network, no answer).
+protocol TownLocating: Sendable {
+    func coordinate(of town: TownQuery) async -> NearbyCoordinate?
+}
+
 /// The pure rules of "Roasters near me": which countries to read, how to arrange them and how to write the distance.
 enum NearMeRules {
     /// CoffeeDB lists stop at 1,000 results; a list that reached it may be incomplete (ADR 0070 point 3.4).
@@ -52,7 +64,7 @@ enum NearMeRules {
 
     /// Arranges what was read. Matching runs only inside a roaster's own country. `ownCountryCode` is the country of the
     /// place nearest to the position: only its roasters can be "not recognised".
-    static func arrange(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?, radiusMeters: Double) -> NearMeContent {
+    static func arrange(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?, radiusMeters: Double, resolved: [String: NearbyCoordinate] = [:]) -> NearMeContent {
         var within: [NearMeRow] = []
         var unrecognised: [NearMeRow] = []
         var incomplete = false
@@ -69,15 +81,20 @@ enum NearMeRules {
                 if own != nil {
                     place = matcher.match(roaster.city ?? "")
                 }
-                guard let place else {
+                var coordinate = place?.coordinate
+                if coordinate == nil, let own {
+                    // A town the table cannot place, found by the phone's map service (M7-T106).
+                    coordinate = resolved[townKey(countryCode: code, city: own)]
+                }
+                guard let coordinate else {
                     if isOwn {
                         unrecognised.append(NearMeRow(roaster: roaster, country: read.country, city: own, distanceMeters: nil))
                     }
                     continue
                 }
-                let meters = NearbyRules.distance(from: position, to: place.coordinate)
+                let meters = NearbyRules.distance(from: position, to: coordinate)
                 if meters <= radiusMeters {
-                    within.append(NearMeRow(roaster: roaster, country: read.country, city: own ?? place.name, distanceMeters: meters))
+                    within.append(NearMeRow(roaster: roaster, country: read.country, city: own ?? place?.name, distanceMeters: meters))
                 }
             }
         }
@@ -91,6 +108,39 @@ enum NearMeRules {
         }
         unrecognised.sort { left, right in alphabetical(left, right) }
         return NearMeContent(within: within, unrecognised: unrecognised, isIncomplete: incomplete)
+    }
+
+    /// The most towns asked of the map service in one run: a small number, so a long list of unknown towns costs neither
+    /// time nor Apple's rate limit.
+    static let townLookupCap = 20
+
+    /// The key of a town in the answers of the map service: the country code and the normalised town text.
+    static func townKey(countryCode: String, city: String) -> String {
+        countryCode.uppercased() + "|" + RoasterCityMatcher.tableKey(city)
+    }
+
+    /// The towns the table cannot place, each once: the roaster's own town text and its country code, nothing else. The
+    /// own country's towns come first. At most `townLookupCap`.
+    static func unplaced(reads: [NearMeCountryRead], table: CityTable, ownCountryCode: String?) -> [TownQuery] {
+        var own: [TownQuery] = []
+        var other: [TownQuery] = []
+        var seen = Set<String>()
+        for read in reads {
+            let code = read.country.countryCode.uppercased()
+            let matcher = RoasterCityMatcher(places: table.places(inCountry: code))
+            for roaster in read.roasters {
+                guard let city = shownCity(roaster.city), matcher.match(city) == nil else { continue }
+                let key = townKey(countryCode: code, city: city)
+                guard seen.insert(key).inserted else { continue }
+                let query = TownQuery(countryCode: code, city: city)
+                if code == ownCountryCode?.uppercased() {
+                    own.append(query)
+                } else {
+                    other.append(query)
+                }
+            }
+        }
+        return Array((own + other).prefix(townLookupCap))
     }
 
     private static func alphabetical(_ left: NearMeRow, _ right: NearMeRow) -> Bool {
@@ -197,6 +247,8 @@ final class RoastersNearMeModel {
     private let tables: CityTableStore
     private let readCountries: CountryRead
     private let readRoasters: RoasterRead
+    private let townLocator: TownLocating?
+    private var isResolving = false
     private let session: CatalogueSession
     private let locale: Locale
     private var task: Task<Void, Never>?
@@ -206,7 +258,7 @@ final class RoastersNearMeModel {
     /// arranges what is held again and reads nothing.
     private(set) var distance: Vocabulary.RoasterRadius
     /// What the last read gave, kept in memory for the screen so a switch of the distance needs no new read.
-    private var held: (reads: [NearMeCountryRead], position: NearbyCoordinate, ownCountryCode: String?)?
+    private var held: (reads: [NearMeCountryRead], position: NearbyCoordinate, ownCountryCode: String?, resolved: [String: NearbyCoordinate])?
 
     init(
         makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
@@ -215,8 +267,10 @@ final class RoastersNearMeModel {
         locale: Locale,
         distance: Vocabulary.RoasterRadius = Vocabulary.RoasterRadius.nearMeDefault,
         readCountries: @escaping CountryRead,
-        readRoasters: @escaping RoasterRead
+        readRoasters: @escaping RoasterRead,
+        townLocator: TownLocating? = nil
     ) {
+        self.townLocator = townLocator
         self.distance = distance
         self.makeLocation = makeLocation
         self.tables = tables
@@ -247,7 +301,7 @@ final class RoastersNearMeModel {
 
     /// The screen went away: a run still going is cancelled; a finished result is kept for when it comes back.
     func stop() {
-        guard task != nil, phase == .locating || phase == .loading else {
+        guard task != nil, phase == .locating || phase == .loading || isResolving else {
             return
         }
         task?.cancel()
@@ -275,7 +329,7 @@ final class RoastersNearMeModel {
         arrangeTask = Task { [weak self] in
             guard let table else { return }
             let content = await Task.detached(priority: .userInitiated) {
-                NearMeRules.arrange(reads: held.reads, table: table, position: held.position, ownCountryCode: held.ownCountryCode, radiusMeters: radius)
+                NearMeRules.arrange(reads: held.reads, table: table, position: held.position, ownCountryCode: held.ownCountryCode, radiusMeters: radius, resolved: held.resolved)
             }.value
             guard let self, !Task.isCancelled, self.distance == newDistance else { return }
             self.phase = .loaded(content)
@@ -368,14 +422,42 @@ final class RoastersNearMeModel {
             return (content, own)
         }.value
         if Task.isCancelled { return }
-        held = (snapshot, position, own)
+        held = (snapshot, position, own, [:])
         // The distance may have been switched while the lists were read: arrange for the one on now.
         if Double(distance.meters) != shown {
             let latest = Double(distance.meters)
             let again = NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: latest)
             phase = .loaded(again)
-            return
+        } else {
+            phase = .loaded(content)
         }
+        await resolveTowns(reads: snapshot, table: table, position: position, ownCountryCode: own)
+    }
+
+    /// The towns the table cannot place go to the phone's map service one by one (only town text and country code); what it
+    /// finds is arranged in at the end. Offline or without an answer, the roaster stays in the unrecognised group.
+    private func resolveTowns(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?) async {
+        guard let townLocator else { return }
+        let queries = await Task.detached(priority: .userInitiated) {
+            NearMeRules.unplaced(reads: reads, table: table, ownCountryCode: ownCountryCode)
+        }.value
+        guard !queries.isEmpty else { return }
+        isResolving = true
+        defer { isResolving = false }
+        var resolved: [String: NearbyCoordinate] = [:]
+        for query in queries {
+            if Task.isCancelled { return }
+            if let found = await townLocator.coordinate(of: query) {
+                resolved[NearMeRules.townKey(countryCode: query.countryCode, city: query.city)] = found
+            }
+        }
+        guard !resolved.isEmpty, !Task.isCancelled, case .loaded = phase else { return }
+        held = (reads, position, ownCountryCode, resolved)
+        let radius = Double(distance.meters)
+        let content = await Task.detached(priority: .userInitiated) {
+            NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: ownCountryCode, radiusMeters: radius, resolved: resolved)
+        }.value
+        guard !Task.isCancelled, Double(distance.meters) == radius else { return }
         phase = .loaded(content)
     }
 

@@ -2349,6 +2349,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Welcome', 'WelcomeModel.swift'),
     // M4-T28: the held placement events (placement id, event id, UTC day) and the day of the last try (reason CA92.1).
     join('Placement', 'PlacementEventBatcher.swift'),
+    // M7-T106: the on-phone cache of towns Apple Maps placed for "Roasters near me" (reason CA92.1).
+    join('Nearby', 'MapKitTownLocator.swift'),
     // M2-T124: the welcome's throwaway suite of the UI tests (test support).
     join('UITestSupport', 'UITestWelcome.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),

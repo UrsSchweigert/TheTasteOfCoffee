@@ -313,6 +313,7 @@ final class RoastersNearMeTests: XCTestCase {
         session: CatalogueSession,
         countries: API.RoasterCountryList? = nil,
         distance: Vocabulary.RoasterRadius = .km100,
+        townLocator: TownLocating? = nil,
         roasters: @escaping @MainActor (ResourceID, String?) async throws -> API.RoasterPage
     ) -> RoastersNearMeModel {
         let list = countries ?? okCountries()
@@ -329,7 +330,8 @@ final class RoastersNearMeTests: XCTestCase {
             readRoasters: { countryID, cursor in
                 recorder.roaster("\(countryID.rawValue) \(cursor ?? "-")")
                 return try await roasters(countryID, cursor)
-            }
+            },
+            townLocator: townLocator
         )
     }
 
@@ -628,6 +630,92 @@ final class RoastersNearMeTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? APIError, .invalidRequest)
         }
+    }
+
+    // MARK: - Towns the table cannot place (M7-T106)
+
+    private final class FakeTownLocator: TownLocating, @unchecked Sendable {
+        private let lock = NSLock()
+        private var asked: [TownQuery] = []
+        private let answers: [String: NearbyCoordinate]
+
+        init(_ answers: [String: NearbyCoordinate]) { self.answers = answers }
+
+        var queries: [TownQuery] { lock.withLock { asked } }
+
+        func coordinate(of town: TownQuery) async -> NearbyCoordinate? {
+            lock.withLock { asked.append(town) }
+            return answers[town.city]
+        }
+    }
+
+    private func unplacedRoasters() -> [API.RoasterSummary] {
+        [
+            roaster(1, "Known Roastery", city: "München"),
+            roaster(2, "Found Roastery", city: "Rheinmünster"),
+            roaster(3, "Lost Roastery", city: "Nowhere"),
+            roaster(4, "Twin Roastery", city: "Rheinmünster"),
+            roaster(5, "No City Roastery", city: nil)
+        ]
+    }
+
+    private func unplacedRead() -> [NearMeCountryRead] {
+        [NearMeCountryRead(country: country(1, "DE"), roasters: unplacedRoasters())]
+    }
+
+    func testUnplacedTownsAreAskedOnceEachWithOnlyTownAndCountry() throws {
+        let queries = NearMeRules.unplaced(reads: unplacedRead(), table: try table(), ownCountryCode: "DE")
+        XCTAssertEqual(queries.map(\.city), ["Rheinmünster", "Nowhere"])
+        XCTAssertEqual(Set(queries.map(\.countryCode)), ["DE"])
+        let many = (0..<50).map { roaster(100 + $0, "R\($0)", city: "Town " + String(repeating: "x", count: $0 + 1)) }
+        let capped = NearMeRules.unplaced(reads: [NearMeCountryRead(country: country(1, "DE"), roasters: many)], table: try table(), ownCountryCode: "DE")
+        XCTAssertEqual(capped.count, NearMeRules.townLookupCap)
+    }
+
+    func testAResolvedTownIsPlacedAndAnUnresolvedOneStaysUnrecognised() throws {
+        let found = NearbyCoordinate(latitude: 48.7, longitude: 11.6)
+        let key = NearMeRules.townKey(countryCode: "DE", city: "Rheinmünster")
+        let content = NearMeRules.arrange(reads: unplacedRead(), table: try table(), position: munich, ownCountryCode: "DE", radiusMeters: 100_000, resolved: [key: found])
+        XCTAssertEqual(Set(content.within.map(\.roaster.name)), ["Known Roastery", "Found Roastery", "Twin Roastery"])
+        XCTAssertEqual(Set(content.unrecognised.map(\.roaster.name)), ["Lost Roastery", "No City Roastery"])
+    }
+
+    func testTheModelAsksTheLocatorForUnplacedTownsAfterTheListIsShown() async throws {
+        let locator = FakeTownLocator(["Rheinmünster": NearbyCoordinate(latitude: 48.7, longitude: 11.6)])
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let roasters = unplacedRoasters()
+        let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession, townLocator: locator) { countryID, _ in
+            self.page(countryID.rawValue == self.id(1) ? roasters : [])
+        }
+        model.open()
+        await wait(model, until: { phase in
+            if case .loaded(let content) = phase { return content.within.contains { $0.roaster.name == "Found Roastery" } }
+            return false
+        })
+        guard case .loaded(let content) = model.phase else { return XCTFail("not loaded: \(model.phase)") }
+        XCTAssertTrue(content.within.contains { $0.roaster.name == "Found Roastery" })
+        XCTAssertTrue(content.unrecognised.contains { $0.roaster.name == "Lost Roastery" })
+        // Only the town text and the country code were handed over: no position, no roaster.
+        XCTAssertEqual(Set(locator.queries.map(\.city)), ["Rheinmünster", "Nowhere"])
+        XCTAssertEqual(Set(locator.queries.map(\.countryCode)), ["DE"])
+    }
+
+    func testWithoutAnAnswerTheRoasterStaysUnrecognisedAndNothingElseChanges() async throws {
+        let locator = FakeTownLocator([:])
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let roasters = unplacedRoasters()
+        let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession, townLocator: locator) { countryID, _ in
+            self.page(countryID.rawValue == self.id(1) ? roasters : [])
+        }
+        model.open()
+        await wait(model, until: isFinished)
+        for _ in 0..<100 where locator.queries.count < 2 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        guard case .loaded(let content) = model.phase else { return XCTFail("not loaded: \(model.phase)") }
+        XCTAssertEqual(content.within.map(\.roaster.name), ["Known Roastery"])
+        XCTAssertTrue(content.unrecognised.contains { $0.roaster.name == "Found Roastery" })
     }
 }
 #endif
