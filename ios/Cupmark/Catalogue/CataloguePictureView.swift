@@ -8,15 +8,19 @@ struct CataloguePictureView: View {
     enum Style {
         /// The 56 pt square beside a row's text; 44 pt at accessibility text sizes.
         case tile
-        /// The full-width picture at the top of the coffee page.
+        /// The picture at the top of the coffee page: full width, 240 pt high (at most 280), shown whole.
         case page
+        /// The picture at the top of the confirm screen: 120 pt high, centred, shown whole.
+        case confirm
     }
 
     static let tileSide: CGFloat = 56
     static let tileSideAtAccessibilitySizes: CGFloat = 44
-    static let pageHeight: CGFloat = 200
+    static let pageHeight: CGFloat = 240
     static let pageHeightAtAccessibilitySizes: CGFloat = 140
+    static let confirmHeight: CGFloat = 120
     static let pagePixelWidth = 640
+    static let fadeDuration = 0.2
 
     let imageID: String?
     let loader: CataloguePictureLoader?
@@ -24,9 +28,10 @@ struct CataloguePictureView: View {
     @State private var picture: UIImage?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if style == .page && imageID == nil {
+        if style != .tile && imageID == nil {
             EmptyView()
         } else {
             tile
@@ -38,7 +43,11 @@ struct CataloguePictureView: View {
                     guard let loader else {
                         return
                     }
-                    picture = await loader.image(for: imageID, maxPixelSize: pixelSize)
+                    let loaded = await loader.image(for: imageID, maxPixelSize: pixelSize)
+                    // A short cross-fade, none with Reduce Motion.
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: CataloguePictureView.fadeDuration)) {
+                        picture = loaded
+                    }
                 }
         }
     }
@@ -67,6 +76,8 @@ struct CataloguePictureView: View {
             return Int(side * max(displayScale, 1))
         case .page:
             return CataloguePictureView.pagePixelWidth
+        case .confirm:
+            return Int(CataloguePictureView.confirmHeight * max(displayScale, 1))
         }
     }
 
@@ -74,32 +85,51 @@ struct CataloguePictureView: View {
     private var tile: some View {
         switch style {
         case .tile:
-            content
+            content(fill: true)
                 .frame(width: side, height: side)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .accessibilityIdentifier(identifier)
         case .page:
-            content
+            content(fill: false)
                 .frame(maxWidth: .infinity)
                 .frame(height: isLarge ? CataloguePictureView.pageHeightAtAccessibilitySizes : CataloguePictureView.pageHeight)
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier(identifier)
+        case .confirm:
+            content(fill: false)
+                .frame(maxWidth: .infinity)
+                .frame(height: CataloguePictureView.confirmHeight)
+                .background(Theme.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier(identifier)
         }
     }
 
     /// `catalogue-picture` when the picture is shown, `catalogue-picture-placeholder` for the tile; `catalogue-page-picture`
-    /// and `catalogue-page-picture-placeholder` on the coffee page.
+    /// and `catalogue-confirm-picture` (each with `-placeholder`) on the coffee page and the confirm screen.
     private var identifier: String {
-        let base = style == .page ? "catalogue-page-picture" : "catalogue-picture"
+        let base: String
+        switch style {
+        case .tile: base = "catalogue-picture"
+        case .page: base = "catalogue-page-picture"
+        case .confirm: base = "catalogue-confirm-picture"
+        }
         return picture == nil ? "\(base)-placeholder" : base
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(fill: Bool) -> some View {
         if let picture {
-            Image(uiImage: picture)
-                .resizable()
-                .scaledToFill()
+            if fill {
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFit()
+            }
         } else {
             ZStack {
                 Theme.surface

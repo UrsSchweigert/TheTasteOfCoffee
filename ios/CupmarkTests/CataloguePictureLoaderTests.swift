@@ -233,4 +233,93 @@ final class CataloguePictureLoaderTests: XCTestCase {
         let next = await loader.image(for: imageID(922), maxPixelSize: 100)
         XCTAssertNotNil(next)
     }
+
+    func testTheSamePictureAskedTwiceAtOnceMakesOneRequest() async {
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        let loader = CataloguePictureLoader(reader: reader)
+        let id = imageID(930)
+        let first = Task { await loader.image(for: id, maxPixelSize: 100) }
+        let second = Task { await loader.image(for: id, maxPixelSize: 200) }
+        await settle()
+        XCTAssertEqual(reader.requested, [id], "the second row waits for the running request")
+        reader.open()
+        let one = await first.value
+        let two = await second.value
+        XCTAssertNotNil(one)
+        XCTAssertNotNil(two)
+        XCTAssertEqual(reader.requested.count, 1)
+    }
+
+    func testOneRowLeavingKeepsTheRequestForTheOtherRow() async {
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        let loader = CataloguePictureLoader(reader: reader)
+        let id = imageID(931)
+        let leaving = Task { await loader.image(for: id, maxPixelSize: 100) }
+        let staying = Task { await loader.image(for: id, maxPixelSize: 100) }
+        await settle()
+        leaving.cancel()
+        await settle()
+        XCTAssertEqual(reader.cancelled, 0, "someone still waits for it")
+        reader.open()
+        let result = await staying.value
+        XCTAssertNotNil(result)
+        XCTAssertEqual(reader.requested.count, 1)
+    }
+
+    func testABytesCacheHitAfterWaitingForASlotMakesNoRequest() async {
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        let loader = CataloguePictureLoader(reader: reader, maximumLoads: 1)
+        let id = imageID(932)
+        let other = imageID(933)
+        // The first picture holds the one slot; the second waits for it.
+        let holding = Task { await loader.image(for: id, maxPixelSize: 100) }
+        await settle()
+        let waiting = Task { await loader.image(for: other, maxPixelSize: 100) }
+        await settle()
+        reader.open()
+        _ = await holding.value
+        _ = await waiting.value
+        XCTAssertEqual(reader.requested.count, 2)
+        let again = await loader.image(for: id, maxPixelSize: 100)
+        XCTAssertNotNil(again)
+        XCTAssertEqual(reader.requested.count, 2, "cached bytes make no request")
+    }
+
+    func testAnAnswerThatArrivesForAGoneRowIsStillCached() async {
+        let reader = FakeReader(answer: .image(jpeg()))
+        let loader = CataloguePictureLoader(reader: reader)
+        let id = imageID(934)
+        let row = Task { await loader.image(for: id, maxPixelSize: 100) }
+        row.cancel()
+        _ = await row.value
+        await settle()
+        let again = await loader.image(for: id, maxPixelSize: 100)
+        XCTAssertNotNil(again)
+        XCTAssertLessThanOrEqual(reader.requested.count, 2)
+    }
+
+    func testLowDataModeMakesNoRequestAndShowsThePlaceholder() async {
+        let reader = FakeReader(answer: .image(jpeg()))
+        var constrained = true
+        let loader = CataloguePictureLoader(reader: reader, isConstrained: { constrained })
+        let none = await loader.image(for: imageID(935), maxPixelSize: 100)
+        XCTAssertNil(none)
+        XCTAssertTrue(reader.requested.isEmpty, "no request while the path is constrained")
+        constrained = false
+        let some = await loader.image(for: imageID(935), maxPixelSize: 100)
+        XCTAssertNotNil(some)
+        XCTAssertEqual(reader.requested.count, 1)
+    }
+
+    /// Rows load by the view's `.task`, which a lazy list starts only for rows on screen; the loader makes a request only
+    /// for a call it gets, so a long list of which three rows are on screen costs three requests.
+    func testOnlyTheCallsOfVisibleRowsMakeRequests() async {
+        let reader = FakeReader(answer: .image(jpeg()))
+        let loader = CataloguePictureLoader(reader: reader)
+        let all = (0..<40).map { n in imageID(940 + n) }
+        for id in all.prefix(3) {
+            _ = await loader.image(for: id, maxPixelSize: 100)
+        }
+        XCTAssertEqual(reader.requested, Array(all.prefix(3)))
+    }
 }

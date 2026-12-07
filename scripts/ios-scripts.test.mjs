@@ -3720,7 +3720,7 @@ test('the CoffeeDB views load nothing by themselves: no remote image URL, pictur
     // server's copy by `image_id` through `CataloguePictureLoader` and `APIClient`; `imageId` appears only in the files that
     // hand it to the loader.
     assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
-    const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift'];
+    const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift', 'Catalogue/CataloguePickScreens.swift', 'Catalogue/CatalogueCoffeeConfirmScreen.swift'];
     if (!pictureFiles.includes(rel)) {
       assert.doesNotMatch(code, /imageId/, `${rel} shows no picture`);
     }
@@ -3733,4 +3733,25 @@ test('the CoffeeDB views load nothing by themselves: no remote image URL, pictur
   assert.match(section, /Link\(destination: url\)/);
   assert.match(section, /Text\(verbatim: coffee\.name\)/);
   assert.match(section, /Text\(verbatim: roaster\.name\)/);
+});
+
+test('the coffee picture is decoration, loads lazily and comes only from our API client (M7-T94, ADR 0072)', () => {
+  const sources = iosCupmarkSources();
+  const view = stripSwiftComments(sources['Catalogue/CataloguePictureView.swift']);
+  // Hidden from VoiceOver in Release (the `#else` branch is `true`), never hit-tested, and loaded only by `.task`.
+  assert.match(view, /#else\s+return true\s+#endif/, 'always hidden from VoiceOver in Release');
+  assert.match(view, /\.accessibilityHidden\(hiddenFromVoiceOver\)/);
+  assert.match(view, /\.allowsHitTesting\(false\)/);
+  assert.match(view, /\.task\(id: imageID\)/, 'the load starts when the view appears and is cancelled when it goes');
+  assert.doesNotMatch(view.replace(/#if DEBUG[\s\S]*?#else/, ''), /UITestLaunch/, 'the UI-test hook stays inside #if DEBUG');
+  // The only reader of pictures is the API client (token, our server): no other conformer, no URLSession in the loader.
+  const loader = stripSwiftComments(sources['Catalogue/CataloguePictureLoader.swift']);
+  assert.match(loader, /extension APIClient: CataloguePictureReading \{\}/);
+  assert.doesNotMatch(loader, /URLSession|URLRequest|Data\(contentsOf|AsyncImage/, 'the loader reads through the reader only');
+  const conformers = Object.entries(sources).filter(([, text]) => /:\s*CataloguePictureReading\b/.test(stripSwiftComments(text)));
+  assert.deepEqual(conformers.map(([name]) => name), ['Catalogue/CataloguePictureLoader.swift'], 'APIClient is the one reader in the app');
+  const pick = stripSwiftComments(sources['Catalogue/CataloguePickScreens.swift']);
+  assert.match(pick, /session\.pictures\(reading: client\)/, 'the lists read pictures through the APIClient');
+  // Nothing is written to disk by the picture code.
+  assert.doesNotMatch(loader, /\.write\(|FileManager|URLCache|createDirectory/, 'memory only');
 });

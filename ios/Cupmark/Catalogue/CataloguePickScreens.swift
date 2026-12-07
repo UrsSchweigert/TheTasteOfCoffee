@@ -229,7 +229,7 @@ struct RoasterListScreen: View {
 // MARK: - Coffees
 
 /// The coffees of one roaster (M7-T27), A to Z within each page as the server gives them, read page by page as the
-/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). No picture (ADR 0067, addendum of 2026-12-05; pictures come with M7-T94). A tap leads to the one confirm screen.
+/// person scrolls. The list holds offered coffees only (ADR 0070 point 1). Each row shows the coffee's picture when it has one (M7-T94, ADR 0072 point 2). A tap leads to the one confirm screen.
 struct CatalogueCoffeeListScreen: View {
     let flow: CataloguePickFlow
     let country: RoasterCountryRow
@@ -272,7 +272,8 @@ struct CatalogueCoffeeListScreen: View {
                     creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl),
                     creditHint: L10n.catalogueCoffeeCreditHint,
                     identifier: "catalogue-coffee-\(coffee.catalogueCoffeeId)",
-                    isWorking: choice.pending == coffee.catalogueCoffeeId
+                    isWorking: choice.pending == coffee.catalogueCoffeeId,
+                    picture: CataloguePictureSpec(imageID: coffee.imageId, loader: flow.listContext.pictures)
                 ) {
                     Task {
                         await choice.choose(coffee)
@@ -389,6 +390,12 @@ struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where 
     }
 }
 
+/// What a row needs to show a coffee's picture: its `image_id` (nil: the tile) and the session's loader.
+struct CataloguePictureSpec {
+    let imageID: String?
+    let loader: CataloguePictureLoader?
+}
+
 /// One roaster or coffee of a list: its name (CoffeeDB text, verbatim), an optional line under it, an optional tag,
 /// and its credit "Data by coffeeDB" as a link of its own. Both targets are at least 44 points high.
 struct CataloguePickRecordRow: View {
@@ -400,6 +407,9 @@ struct CataloguePickRecordRow: View {
     let creditHint: LocalizedStringKey
     let identifier: String
     let isWorking: Bool
+    /// The coffee's picture (M7-T94), left of the text; nil for roasters and countries. Decoration only: the whole row
+    /// stays the one tap.
+    var picture: CataloguePictureSpec? = nil
     let onPick: @MainActor () -> Void
 
     var body: some View {
@@ -408,6 +418,9 @@ struct CataloguePickRecordRow: View {
                 onPick()
             } label: {
                 HStack(spacing: 8) {
+                    if let picture {
+                        CataloguePictureView(imageID: picture.imageID, loader: picture.loader, style: .tile)
+                    }
                     texts
                     Spacer(minLength: 8)
                     if isWorking {
@@ -421,6 +434,7 @@ struct CataloguePickRecordRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .minimumTapTarget()
+                .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(Text(verbatim: spokenLabel ?? title))

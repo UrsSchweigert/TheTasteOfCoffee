@@ -786,6 +786,7 @@ enum L10n {
     // CoffeeDB on the Sources page (M7-T17, ADR 0067).
     static var sourcesCoffeeDBName: LocalizedStringKey { "sources.coffeedb.name" }
     static var sourcesCoffeeDBData: LocalizedStringKey { "sources.coffeedb.data" }
+    static var sourcesCoffeeDBPictures: LocalizedStringKey { "sources.coffeedb.pictures" }
     static var sourcesLinkCoffeeDB: LocalizedStringKey { "sources.link.coffeedb" }
     // The swipe to the neighbouring bag on the bag screen (M2-T144).
     static var bagPrevious: LocalizedStringKey { "bag.previous" }

@@ -14257,6 +14257,24 @@
         }
       }
     },
+    "sources.coffeedb.pictures" : {
+      "comment" : "Sources page: where coffee pictures come from (M7-T94, ADR 0072 option A2, point 6). Must not contradict the privacy page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder der Kaffees gehören den Röstereien. Unser Server holt sie aus deren Shops und zeigt sie Ihnen, „Data by coffeeDB“ nennt die Quelle. Ihr Gerät kontaktiert die Shops nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee pictures belong to the roasters. Our server fetches them from their shops and shows them to you, with the credit “Data by coffeeDB”. Your device never contacts the shops."
+          }
+        }
+      }
+    },
     "sources.coffeedb.data" : {
       "comment" : "Sources page: what comes from CoffeeDB, in two short sentences (M7-T17, shortened by M7-T79; ADR 0067). The longer account of when our server asks it stays on the privacy page, and this text must not contradict it.",
       "extractionState" : "manual",

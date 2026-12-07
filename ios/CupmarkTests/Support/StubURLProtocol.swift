@@ -7,6 +7,9 @@ struct RecordedRequest: Sendable {
     let url: URL
     let headers: [String: String]
     let body: Data?
+    /// The request's own settings, for tests of a route that sets them.
+    var allowsConstrainedNetworkAccess = true
+    var timeout: TimeInterval = 60
 
     /// The percent-encoded path, for example `/shelf/01JDQ6Y8Z5W4V3T2S1R0P9N8M0`.
     var path: String { url.path(percentEncoded: true) }
@@ -136,7 +139,9 @@ final class StubURLProtocol: URLProtocol {
             method: request.httpMethod ?? "GET",
             url: url,
             headers: request.allHTTPHeaderFields ?? [:],
-            body: StubURLProtocol.body(of: request)
+            body: StubURLProtocol.body(of: request),
+            allowsConstrainedNetworkAccess: request.allowsConstrainedNetworkAccess,
+            timeout: request.timeoutInterval
         )
         do {
             let reply = try server.respond(to: recorded)

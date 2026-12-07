@@ -59,6 +59,9 @@ final class APIClient: Sendable {
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
 
+    /// The time one picture request may take, in seconds.
+    static let pictureTimeout: TimeInterval = 8
+
     let baseURL: URL
     private let tokenProvider: any TokenProvider
     private let session: URLSession
@@ -624,6 +627,8 @@ final class APIClient: Sendable {
         if endpoint == .getCataloguePicture {
             // Pictures are decoration: none is loaded in Low Data Mode (ADR 0072 point 2).
             request.allowsConstrainedNetworkAccess = false
+            // A slow picture shows the placeholder after 8 seconds (ADR 0072 point 5).
+            request.timeoutInterval = APIClient.pictureTimeout
         }
         // Bearer header set per request on purpose: the session has no auth-challenge delegate.
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

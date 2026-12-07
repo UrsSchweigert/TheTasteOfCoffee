@@ -807,6 +807,22 @@ final class APIClientTests: XCTestCase {
         await assertThrows(.badRequest) { _ = try await client.cataloguePicture(imageID) }
     }
 
+    func testOnlyThePictureRequestRefusesAConstrainedNetworkAndHasAnEightSecondTimeout() async throws {
+        let imageID = try id(9)
+        let image = jpeg
+        let server = try StubServer { _ in StubResponse(status: 200, body: image) }
+        let client = makeClient(server)
+        _ = try await client.cataloguePicture(imageID)
+        _ = try await client.catalogueImage(imageID)
+        let requests = server.requests
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests[0].path, "/catalogue_pictures/\(imageID.rawValue)")
+        XCTAssertFalse(requests[0].allowsConstrainedNetworkAccess, "no picture in Low Data Mode")
+        XCTAssertEqual(requests[0].timeout, 8, accuracy: 0.001)
+        XCTAssertTrue(requests[1].allowsConstrainedNetworkAccess, "every other request is unchanged")
+        XCTAssertNotEqual(requests[1].timeout, 8)
+    }
+
     func testABodyThatIsNotAJPEGIsRejectedAndNotCached() async throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import Network
 import UIKit
 
 /// What `GET /catalogue_pictures/{image_id}` answered (ADR 0072, option A2). Every status the route lists is a value:
@@ -32,6 +33,32 @@ protocol CataloguePictureReading: Sendable {
 
 extension APIClient: CataloguePictureReading {}
 
+/// Whether the system path is constrained (Low Data Mode, `NWPath.isConstrained`), read from one path monitor that lives as
+/// long as the app (ADR 0072 point 7). It is a pre-check: with it on, no picture request is made at all; the request
+/// itself also refuses a constrained network, so one cannot slip through between two path updates.
+final class NetworkConstraint: @unchecked Sendable {
+    static let shared = NetworkConstraint()
+
+    private let lock = NSLock()
+    private var constrained = false
+    private let monitor = NWPathMonitor()
+
+    private init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            self?.set(path.isConstrained)
+        }
+        monitor.start(queue: DispatchQueue(label: "cupmark.network-constraint"))
+    }
+
+    var isConstrained: Bool {
+        lock.withLock { constrained }
+    }
+
+    private func set(_ value: Bool) {
+        lock.withLock { constrained = value }
+    }
+}
+
 /// Loads the small coffee pictures of M7-T94 from our own API only (ADR 0072, option A2), one per `image_id`.
 ///
 /// - Memory only: bytes and decoded images sit in `NSCache`s that the system may empty at any time; nothing is written to
@@ -41,6 +68,10 @@ extension APIClient: CataloguePictureReading {}
 ///   a 429 for its `Retry-After` (a day when it says nothing, the cap is per day), a 503 or a lost network for 30
 ///   seconds, doubling to 10 minutes while it keeps failing. During a pause a call answers the placeholder without a
 ///   request, so there is no retry storm and nothing loops: a row asks once each time it appears.
+/// - One request per `image_id` at a time: a second row (or the coffee page) asking for the same picture waits for the
+///   running one, and the request is cancelled only when no one waits for it any more. A picture that arrived is cached
+///   even if the row that asked has gone.
+/// - With Low Data Mode on (`isConstrained`) no request is made.
 /// - The image is decoded at the size asked for (pixels), not at the picture's size.
 /// - Nothing is logged.
 @MainActor
@@ -51,6 +82,12 @@ final class CataloguePictureLoader {
     static let defaultThrottlePause: TimeInterval = 24 * 60 * 60
     static let maximumThrottlePause: TimeInterval = 24 * 60 * 60
 
+    private struct Flight {
+        let id: UUID
+        let task: Task<Data?, Never>
+        var waiters: Int
+    }
+
     private struct Waiter {
         let ticket: UUID
         let continuation: CheckedContinuation<Void, Error>
@@ -58,7 +95,9 @@ final class CataloguePictureLoader {
 
     private let reader: any CataloguePictureReading
     private let now: () -> Date
+    private let isConstrained: () -> Bool
     private let maximumLoadsAtOnce: Int
+    private var flights: [String: Flight] = [:]
     private let bytes = NSCache<NSString, NSData>()
     private let images = NSCache<NSString, UIImage>()
     private var unknown: Set<String> = []
@@ -69,8 +108,14 @@ final class CataloguePictureLoader {
     /// The number of requests made, for tests.
     private(set) var requestCount = 0
 
-    init(reader: any CataloguePictureReading, maximumLoads: Int = CataloguePictureLoader.maximumLoads, now: @escaping () -> Date = { Date() }) {
+    init(
+        reader: any CataloguePictureReading,
+        maximumLoads: Int = CataloguePictureLoader.maximumLoads,
+        now: @escaping () -> Date = { Date() },
+        isConstrained: @escaping () -> Bool = { NetworkConstraint.shared.isConstrained }
+    ) {
         self.reader = reader
+        self.isConstrained = isConstrained
         self.maximumLoadsAtOnce = max(1, maximumLoads)
         self.now = now
         bytes.totalCostLimit = 8 * 1024 * 1024
@@ -101,13 +146,61 @@ final class CataloguePictureLoader {
         if let data = bytes.object(forKey: key as NSString) {
             return decoded(data as Data, key: sizedKey, maxPixelSize: maxPixelSize)
         }
-        guard !unknown.contains(key), !isPaused else {
+        guard !unknown.contains(key), !isPaused, !isConstrained() else {
             return nil
         }
-        guard let data = await load(id) else {
+        guard let data = await sharedLoad(id) else {
             return nil
         }
         return decoded(data, key: sizedKey, maxPixelSize: maxPixelSize)
+    }
+
+    /// The bytes of `id`, from the request that is already running for it or from a new one.
+    private func sharedLoad(_ id: ResourceID) async -> Data? {
+        let key = id.rawValue
+        var flight: Flight
+        if let running = flights[key] {
+            flight = running
+        } else {
+            let flightID = UUID()
+            let task = Task { () -> Data? in
+                let data = await self.load(id)
+                self.flightEnded(key, flightID: flightID)
+                return data
+            }
+            flight = Flight(id: flightID, task: task, waiters: 0)
+        }
+        flight.waiters += 1
+        flights[key] = flight
+        let flightID = flight.id
+        let task = flight.task
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.waiterLeft(key, flightID: flightID)
+            }
+        }
+    }
+
+    /// A waiter was cancelled (its row went off screen). The request is cancelled when no one else waits for it.
+    private func waiterLeft(_ key: String, flightID: UUID) {
+        guard var flight = flights[key], flight.id == flightID else {
+            return
+        }
+        flight.waiters -= 1
+        if flight.waiters <= 0 {
+            flight.task.cancel()
+            flights[key] = nil
+        } else {
+            flights[key] = flight
+        }
+    }
+
+    private func flightEnded(_ key: String, flightID: UUID) {
+        if flights[key]?.id == flightID {
+            flights[key] = nil
+        }
     }
 
     private func load(_ id: ResourceID) async -> Data? {
@@ -119,8 +212,11 @@ final class CataloguePictureLoader {
         defer {
             releaseSlot()
         }
-        // The pause may have begun while this call waited for a slot.
-        guard !isPaused, !Task.isCancelled else {
+        // Another load may have finished, or a pause begun, while this one waited for a slot.
+        if let cached = bytes.object(forKey: id.rawValue as NSString) {
+            return cached as Data
+        }
+        guard !isPaused, !isConstrained(), !Task.isCancelled else {
             return nil
         }
         requestCount += 1
@@ -131,9 +227,6 @@ final class CataloguePictureLoader {
             if !(error is CancellationError) {
                 pauseAfterFailure()
             }
-            return nil
-        }
-        if Task.isCancelled {
             return nil
         }
         switch answer {
