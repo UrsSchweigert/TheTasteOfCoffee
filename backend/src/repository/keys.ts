@@ -615,6 +615,24 @@ export function coffeeDbHourBudgetKey(at: Date): Key {
   return { pk: COFFEEDB_LIMIT_PK, sk: `HOUR#${utcOf(at, 'budget hour').slice(0, 13)}` };
 }
 
+/**
+ * `CDB#DAILY#<country>#<date>` / `PICK`: the coffees of one UTC day for "New
+ * today" (M7-T100; ADR 0073 point 3): ids only, TTL the end of that day.
+ */
+export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
+}
+
+/** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
+export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };
+}
+
+/** `CDB#LIMIT` / `DAILYJOB#<date>`: the source calls and picture copies the "New today" job made that UTC day (its own cap, not a user's). */
+export function coffeeDbDailyJobKey(utcDay: string): Key {
+  return { pk: COFFEEDB_LIMIT_PK, sk: `DAILYJOB#${calendarDate(utcDay, 'daily day')}` };
+}
+
 /** `CDB#LIMIT` / `PAUSE`: until when no source call is made, after a 429; TTL. */
 export function coffeeDbPauseKey(): Key {
   return { pk: COFFEEDB_LIMIT_PK, sk: COFFEEDB_SK.pause };

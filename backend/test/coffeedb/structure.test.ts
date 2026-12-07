@@ -6,7 +6,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { catalogueCoffeeId, pictureId, roasterId } from '../../src/coffeedb/ids.ts';
-import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
+import { CoffeeDbStore, DAILY_PICK_ATTRIBUTES } from '../../src/repository/coffeedb-store.ts';
 import * as keys from '../../src/repository/keys.ts';
 import type { Key } from '../../src/repository/keys.ts';
 import { verifiedUserId } from '../events.ts';
@@ -47,6 +47,9 @@ const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbCoffeeKey: () => keys.coffeeDbCoffeeKey(COFFEE),
   coffeeDbCoffeeRefKey: () => keys.coffeeDbCoffeeRefKey(COFFEE),
   coffeeDbCoffeeKeptKey: () => keys.coffeeDbCoffeeKeptKey(COFFEE),
+  coffeeDbDailyPickKey: () => keys.coffeeDbDailyPickKey('de', '2026-12-07'),
+  coffeeDbDailyPoolKey: () => keys.coffeeDbDailyPoolKey('2026-12-07', 200),
+  coffeeDbDailyJobKey: () => keys.coffeeDbDailyJobKey('2026-12-07'),
   coffeeDbHourBudgetKey: () => keys.coffeeDbHourBudgetKey(new Date('2026-12-06T10:20:30Z')),
   coffeeDbPauseKey: () => keys.coffeeDbPauseKey(),
   coffeeDbPictureKey: () => keys.coffeeDbPictureKey(pictureId('https://images.example/coffee.jpg')),
@@ -76,6 +79,10 @@ describe('CoffeeDB keys', () => {
     ['a coffee page at an offset that is no fixed page', () => keys.coffeeDbRoasterCoffeesKey(ROASTER, 50)],
     ['a roaster id that is no Id', () => keys.coffeeDbRoasterKey(ROASTER_SLUG)],
     ['a coffee id that is the source UUID', () => keys.coffeeDbCoffeeKey(COFFEE_ID)],
+    ['a daily pick of an upper-case country', () => keys.coffeeDbDailyPickKey('DE', '2026-12-07')],
+    ['a daily pick of a day that is no date', () => keys.coffeeDbDailyPickKey('de', '2026-12-7')],
+    ['a daily pool page at an offset that is no fixed page', () => keys.coffeeDbDailyPoolKey('2026-12-07', 100)],
+    ['a daily job counter of a day that is no date', () => keys.coffeeDbDailyJobKey('today')],
   ])('refuses %s', (_name, build) => {
     expect(build).toThrow(InvalidKeyError);
   });
@@ -111,12 +118,31 @@ describe('who may touch CoffeeDB', () => {
     // api/catalogue-coffees.ts reads and renames the kept record (M7-T13) through the store's own methods; handlers/api.ts builds the store once.
     expect(all.filter((file) => /CoffeeDbStore\b/.test(code(file))).map(rel).sort()).toEqual([
       'api/catalogue-coffees.ts',
+      'coffeedb/daily.ts',
       'coffeedb/lookup.ts',
       'handlers/api.ts',
       'repository/coffeedb-store.ts',
     ]);
     // The kept record that the bean transaction writes is built by the store's module only.
     expect(all.filter((file) => /\bkeptCoffeeItem\b/.test(code(file))).map(rel).sort()).toEqual(['api/catalogue-coffees.ts', 'repository/coffeedb-store.ts']);
+  });
+});
+
+describe('"New today" (M7-T100)', () => {
+  const daily = code(join(SRC, 'coffeedb', 'daily.ts'));
+  const api = code(join(SRC, 'api', 'catalogue-daily.ts'));
+
+  it('the pick has no clock and no randomness of its own: the date and the seed decide', () => {
+    expect(daily).not.toMatch(/Math\.random|Date\.now|new Date\(\)|randomUUID|crypto/);
+  });
+
+  it('the pick module never reaches CoffeeDB, a key builder, an SDK or the user', () => {
+    expect(daily).not.toMatch(/client\.ts|key\.ts|@aws-sdk|\bfetch\b|\bUserId\b|userIdFromEvent/);
+    expect(api).not.toMatch(/\bUserId\b|userIdFromEvent|CoffeeDbStore|coffeeDb\w*Key/);
+  });
+
+  it('the stored pick names no text field: its attributes are the ids and the times', () => {
+    expect(DAILY_PICK_ATTRIBUTES).toStrictEqual(['pk', 'sk', 'type', 'source', 'country', 'date', 'picks', 'built_at', 'expires_at']);
   });
 });
 

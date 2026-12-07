@@ -60,6 +60,9 @@
 // bean read never fails because of CoffeeDB. Their answers are
 // `Cache-Control: private, no-store`.
 //
+// (M7-T100) GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): the same
+// up to three coffees for every caller on a UTC day; the caller is not read.
+//
 // (M4-T35) Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
@@ -87,6 +90,7 @@ import {
   ShelfEntryNotFoundError,
   WriteConflictError,
 } from '../repository/index.ts';
+import type { DailyService } from '../coffeedb/daily.ts';
 import type { CatalogueImageStore } from '../images/catalogue-store.ts';
 import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
@@ -124,6 +128,7 @@ import {
   withCatalogueCoffee,
 } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
+import { getCatalogueDaily } from './catalogue-daily.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -162,6 +167,8 @@ export interface ApiDependencies {
    * bean as stored. With the kept records but no lookup: the kept name.
    */
   readonly coffeeDb?: CoffeeDbDependencies;
+  /** "New today" (M7-T100): GET /catalogue_daily. Absent: the route answers 503, as with the feature off. */
+  readonly daily?: DailyService;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
@@ -585,6 +592,16 @@ const pickFlowRoutes: Route[] = [
       const signer = await deps.cursorSigner();
       if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
       return pickFlowOutcome(() => listRoasterCoffees(deps.coffeeDb, signer, user, params.roaster_id ?? '', query));
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'catalogue_daily'],
+    parameters: {},
+    operation: 'getCatalogueDaily',
+    handle: async ({ event, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, (deps.now ?? defaultNow)()));
     },
   },
   {

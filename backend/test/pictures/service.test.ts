@@ -278,3 +278,61 @@ describe('failures are "unavailable", with a fixed word', () => {
     expect(JSON.stringify(results.map((result) => (result.kind === 'ok' ? { ...result, jpeg: undefined } : result)))).not.toMatch(/shop\.example|coffee\.jpg/);
   });
 });
+
+describe('warm: the copies of the "New today" build (M7-T100)', () => {
+  function warmRig(cap?: number): Rig & { readonly job: { count: number } } {
+    const r = rig();
+    const job = { count: 0 };
+    const service = createPictureService({
+      switchOn: () => Promise.resolve(r.state.switchOn),
+      store: r.store,
+      storage: r.bucket,
+      fetch: (address) => {
+        r.fetched.push(address);
+        return Promise.resolve({ kind: 'ok', bytes: SOURCE_BYTES });
+      },
+      now: () => clock.now,
+      jobStore: {
+        reserveJobPicture: (limit) => {
+          if (job.count >= limit) return Promise.resolve('job_cap');
+          job.count += 1;
+          return Promise.resolve('reserved');
+        },
+      },
+      ...(cap === undefined ? {} : { jobCap: cap }),
+    });
+    return { ...r, service, job };
+  }
+
+  it('makes the copy and keeps it, counted for the job, never for a user', async () => {
+    const r = warmRig();
+    expect(await r.service.warm(IMAGE_ID)).toBe('made');
+    expect(r.fetched).toEqual([ADDRESS]);
+    expect(r.bucket.puts).toEqual([IMAGE_ID]);
+    expect(r.job.count).toBe(1);
+    expect(r.store.counts.size).toBe(0);
+    // A live copy makes no second fetch and no count.
+    expect(await r.service.warm(IMAGE_ID)).toBe('copy');
+    expect(r.fetched).toHaveLength(1);
+    expect(r.job.count).toBe(1);
+  });
+
+  it('is off without a job store, with the switch off, or without a bucket; unknown ids and the job cap fetch nothing', async () => {
+    const plain = rig();
+    expect(await plain.service.warm(IMAGE_ID)).toBe('off');
+    const r = warmRig();
+    r.state.switchOn = false;
+    expect(await r.service.warm(IMAGE_ID)).toBe('off');
+    r.state.switchOn = true;
+    expect(await r.service.warm(OTHER_ID)).toBe('unknown');
+    const capped = warmRig(0);
+    expect(await capped.service.warm(IMAGE_ID)).toBe('cap');
+    expect(capped.fetched).toEqual([]);
+  });
+
+  it('never throws: a failed fetch is "failed"', async () => {
+    const r = warmRig();
+    r.store.readPicture = () => Promise.reject(new Error('table down'));
+    expect(await r.service.warm(IMAGE_ID)).toBe('failed');
+  });
+});

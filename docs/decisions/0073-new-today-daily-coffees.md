@@ -118,3 +118,13 @@ No owner cost decision is needed.
 2. A 14-day no-repeat list, if CoffeeDB permits keeping ids that long.
 3. A "NEW" mark on the roaster page's coffees released within 30 days.
 4. A notification when a favourite roaster releases a coffee (needs a push service and user data; not this feature).
+
+## Addendum, 2026-12-07 (M7-T100, after review)
+
+- A stored pick whose display data is still in the 24-hour cache is served while the source is paused; a call is needed (and so 503) only when the cache has run out. Either switch off still gives 503 with no read.
+- The cache items seeded at build time carry the fetch time of the pool page each lot came from, not the time of the request, so a build retried hours after page 0 was read cannot keep CoffeeDB data longer than 24 hours from its fetch (point 3.3 holds for partial builds too).
+- An empty pick lives one hour, but the pool pages are cached for the day, so a rebuild reads the same pages: in effect it ends at the day's end. After a parse fix the cached `CDB#DAILYPOOL#<date>` items must be deleted, or the next UTC day awaited.
+- The roaster's country is read leniently (a code, a name such as "Germany" or "Deutschland", or an object); a lot whose roaster cannot be read stays a candidate and is simply not German by that source.
+- The first request makes picture copies within a budget of about 4 seconds from its start and up to the job's picture cap; the rest is left to the picture route.
+- A lot with no release date comes last in the fill.
+
