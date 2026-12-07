@@ -205,7 +205,7 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     });
 
     it('a blocked bean takes no new shelf entry, a hidden one does, and an entry kept from before can still be edited (M4-T37)', async () => {
-      const user = verifiedUserId('44444444-4444-4444-8444-444444444444');
+      const user = verifiedUserId('f5f5f5f5-f5f5-4f5f-8f5f-f5f5f5f5f5f5');
       const bean = (await repo.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
       const moderated = (state: string): Promise<unknown> => documentClient.send(new PutCommand({ TableName: tableName, Item: { pk: 'MODERATED_BEANS', sk: bean, state, auditId: newUlid(), since: '2026-12-07T10:00:00.000Z' } }));
       const kept = await repo.createShelfEntry(user, shelfInput({ bean_id: bean }));
