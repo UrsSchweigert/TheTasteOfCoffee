@@ -69,21 +69,30 @@ final class FinishedBagsUITests: XCTestCase {
         XCTAssertTrue(waitForCount(tiles, bagCount - 1), "the bag did not leave the scene")
         // The group "Finished" starts collapsed (M2-T82): open it before looking at its cards.
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
-        // The card is far down the lazy list (M2-T90: under the cup shots): scroll to it before counting.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come into view")
+        // The finished cards are a subsection of "Your bags" (M2-T173): right under the current bag cards, one short scroll.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
-        // The pills are far above the finished cards now (the Explore section sits between): the lazy list builds them
-        // only near the window, so go back to the top before looking at Add Brew.
+        // The place (M2-T173): the sub-header comes after the last current bag card and before its finished cards.
+        let subheader = app.buttons["shelf-finished-header"]
+        XCTAssertEqual(subheader.value as? String, "Expanded")
+        XCTAssertGreaterThanOrEqual(subheader.frame.height, 44 - 0.01)
+        XCTAssertLessThan(subheader.frame.minY, finishedRows.firstMatch.frame.minY, "the sub-header is above its cards")
+        let lastCurrent = rows.element(boundBy: rows.count - 1)
+        XCTAssertGreaterThan(rows.count, 0, "the other bag is still current")
+        if lastCurrent.isHittable {
+            XCTAssertLessThanOrEqual(lastCurrent.frame.maxY, subheader.frame.minY + 0.01, "the sub-header is under the current bags")
+        }
+        // The pills are above the nearby and Explore strips, which sit above "Your bags": go back to the top before looking at Add Brew.
         UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         let addBrew = UITestKit.element("home-add-brew", in: app)
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10), "Add Brew is not on the title screen")
         XCTAssertTrue(addBrew.isEnabled, "the other bag is still there for Add Brew")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come back into view")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come back into view")
 
         // Put back by the swipe action of the finished card.
         XCTAssertTrue(swipeAndTap("Put back on the shelf", on: finishedRows.element(boundBy: 0), in: app), "no swipe action on the finished card")
         XCTAssertTrue(waitForCount(finishedRows, 0), "the finished card did not leave the group")
-        // The tiles are the top of the list: far above the finished cards now, and built only near the window.
+        // The tiles are the top of the list, above the strips and "Your bags".
         UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         XCTAssertTrue(waitForCount(tiles, bagCount), "the bag did not come back to the scene")
 
@@ -109,7 +118,7 @@ final class FinishedBagsUITests: XCTestCase {
         UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come into view")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
     }
 

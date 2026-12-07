@@ -273,7 +273,7 @@ struct ShelfScreen: View {
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
             TrialBannerSection(model: trialBanner)
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
-            // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
+            // pill buttons, the bags as cards, the last photos, and the cup shots; the finished bags are a subsection of "Your bags" (M2-T173).
             // The logo with the app's name and the gear for Settings are the row in the top safe-area
             // inset (there is no navigation bar on this screen); Statistics is a row in Settings; the
             // inset is reserved, so the shelf starts below it.
@@ -344,32 +344,10 @@ struct ShelfScreen: View {
                         }
                         .cardRow()
                     }
+                    finishedSubsection
                 }
             }
             photoSection(screenWidth: screenWidth)
-            if !model.loadFailed, !model.finishedRows.isEmpty {
-                // The finished bags (M2-T68): a group of their own at the bottom of the list (M2-T90: under the
-                // cup shots), dimmed, with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
-                Section {
-                    CollapsibleSectionHeader(
-                        title: L10n.shelfFinishedHeader,
-                        titleStyle: .title3,
-                        isExpanded: finishedGroup.isExpanded,
-                        identifier: "shelf-finished-header"
-                    ) {
-                        finishedGroup.toggle()
-                    }
-                    .marbleRow(horizontal: 0)
-                }
-                if finishedGroup.isExpanded {
-                    ForEach(model.finishedRows) { row in
-                        Section {
-                            bagRow(row)
-                        }
-                        .cardRow()
-                    }
-                }
-            }
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -646,6 +624,29 @@ struct ShelfScreen: View {
         .frame(minHeight: HomeSceneLayout.gearRowHeight)
         .padding(.horizontal, 16)
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
+    }
+
+    /// The finished (used up) bags (M2-T68), a subsection of "Your bags" (M2-T173; M2-T90 had them at the bottom of the
+    /// list): after the last current bag a lighter sub-header with the count, collapsed by default, then the dimmed
+    /// cards with the same score, chevron and navigation. Only while a bag is finished.
+    @ViewBuilder
+    private var finishedSubsection: some View {
+        if !model.finishedRows.isEmpty {
+            Section {
+                FinishedSubheader(count: model.finishedRows.count, isExpanded: finishedGroup.isExpanded) {
+                    finishedGroup.toggle()
+                }
+            }
+            .cardRow()
+            if finishedGroup.isExpanded {
+                ForEach(model.finishedRows) { row in
+                    Section {
+                        bagRow(row)
+                    }
+                    .cardRow()
+                }
+            }
+        }
     }
 
     /// One bag as a card: the link to its screen, and the swipe actions. A current bag has "Brew" and
