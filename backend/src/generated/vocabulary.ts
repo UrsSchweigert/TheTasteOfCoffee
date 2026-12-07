@@ -3430,6 +3430,31 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       }
     }
   },
+  "CatalogueDailyItem": {
+    "properties": {
+      "coffee": {
+        "ref": "CatalogueCoffee"
+      },
+      "roaster": {
+        "ref": "RoasterSummary"
+      }
+    }
+  },
+  "CatalogueDaily": {
+    "properties": {
+      "date": {
+        "ref": "CalendarDate"
+      },
+      "next_change_at": {
+        "ref": "Timestamp"
+      },
+      "coffees": {
+        "items": {
+          "ref": "CatalogueDailyItem"
+        }
+      }
+    }
+  },
   "OpenFoodFactsProduct": {
     "properties": {
       "name": {},

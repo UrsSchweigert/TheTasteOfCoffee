@@ -607,6 +607,19 @@ export const CatalogueCoffeePageSchema = z.strictObject({
 });
 export type CatalogueCoffeePage = z.infer<typeof CatalogueCoffeePageSchema>;
 
+export const CatalogueDailyItemSchema = z.strictObject({
+  coffee: CatalogueCoffeeSchema,
+  roaster: RoasterSummarySchema,
+});
+export type CatalogueDailyItem = z.infer<typeof CatalogueDailyItemSchema>;
+
+export const CatalogueDailySchema = z.strictObject({
+  date: CalendarDateSchema,
+  next_change_at: TimestampSchema,
+  coffees: z.array(CatalogueDailyItemSchema).max(3),
+});
+export type CatalogueDaily = z.infer<typeof CatalogueDailySchema>;
+
 export const LabelPhotoUploadFieldsSchema = z.strictObject({
   key: z.string().regex(new RegExp('^uploads/[0-9A-HJKMNP-TV-Z]{26}\\.jpg$', 'u')).refine((value) => codePointLength(value) <= 38, { error: 'Too long' }),
   bucket: z.string().regex(new RegExp('^cupmark-[a-z0-9-]{1,55}$', 'u')).refine((value) => codePointLength(value) <= 63, { error: 'Too long' }),
@@ -1003,6 +1016,8 @@ export const componentSchemas = {
   CatalogueCoffee: CatalogueCoffeeSchema,
   CatalogueCoffeeDetail: CatalogueCoffeeDetailSchema,
   CatalogueCoffeePage: CatalogueCoffeePageSchema,
+  CatalogueDailyItem: CatalogueDailyItemSchema,
+  CatalogueDaily: CatalogueDailySchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
   LooksLikeCoffee: LooksLikeCoffeeSchema,
   LabelPhotoUpload: LabelPhotoUploadSchema,
