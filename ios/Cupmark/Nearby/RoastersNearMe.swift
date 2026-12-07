@@ -44,6 +44,12 @@ struct TownQuery: Equatable, Sendable {
 /// and the country, never the position. Nil when it cannot (no network, no answer).
 protocol TownLocating: Sendable {
     func coordinate(of town: TownQuery) async -> NearbyCoordinate?
+    /// True when the answer is already on the phone, so asking costs no request to Apple.
+    func isCached(_ town: TownQuery) -> Bool
+}
+
+extension TownLocating {
+    func isCached(_ town: TownQuery) -> Bool { false }
 }
 
 /// The pure rules of "Roasters near me": which countries to read, how to arrange them and how to write the distance.
@@ -120,8 +126,9 @@ enum NearMeRules {
     }
 
     /// The towns the table cannot place, each once: the roaster's own town text and its country code, nothing else. The
-    /// own country's towns come first. At most `townLookupCap`.
-    static func unplaced(reads: [NearMeCountryRead], table: CityTable, ownCountryCode: String?) -> [TownQuery] {
+    /// own country's towns come first. At most `townLookupCap` towns that would really go to Apple: a town `isCached` says is
+    /// already answered is always kept and does not count, so towns past the first 20 are not locked out once those are cached.
+    static func unplaced(reads: [NearMeCountryRead], table: CityTable, ownCountryCode: String?, isCached: (TownQuery) -> Bool = { _ in false }) -> [TownQuery] {
         var own: [TownQuery] = []
         var other: [TownQuery] = []
         var seen = Set<String>()
@@ -140,7 +147,17 @@ enum NearMeRules {
                 }
             }
         }
-        return Array((own + other).prefix(townLookupCap))
+        var result: [TownQuery] = []
+        var asked = 0
+        for query in own + other {
+            if isCached(query) {
+                result.append(query)
+            } else if asked < townLookupCap {
+                asked += 1
+                result.append(query)
+            }
+        }
+        return result
     }
 
     private static func alphabetical(_ left: NearMeRow, _ right: NearMeRow) -> Bool {
@@ -439,7 +456,7 @@ final class RoastersNearMeModel {
     private func resolveTowns(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?) async {
         guard let townLocator else { return }
         let queries = await Task.detached(priority: .userInitiated) {
-            NearMeRules.unplaced(reads: reads, table: table, ownCountryCode: ownCountryCode)
+            NearMeRules.unplaced(reads: reads, table: table, ownCountryCode: ownCountryCode, isCached: { townLocator.isCached($0) })
         }.value
         guard !queries.isEmpty else { return }
         isResolving = true
