@@ -80,15 +80,24 @@ const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
 
 const defaultResolve: Resolver = async (hostname) => (await lookup(hostname, { all: true, order: 'verbatim' })).map((entry) => entry.address);
 
+/** A `lookup` for node:net that answers the checked address whatever the name; it serves both forms Node calls it in (one address, or `all: true`). */
+export function pinnedLookup(address: string, family: 4 | 6): NonNullable<import('node:net').TcpSocketConnectOpts['lookup']> {
+  return (_hostname, options, callback) => {
+    if (options.all === true) (callback as (error: Error | null, addresses: { address: string; family: number }[]) => void)(null, [{ address, family }]);
+    else (callback as (error: Error | null, address: string, family: number) => void)(null, address, family);
+  };
+}
+
 /** The real transport: node:https, connected to the checked address, with SNI and the certificate checked against the host name. */
-export const httpsTransport: Transport = ({ url, address, signal }) =>
+/** `port` is 443; a test passes another to reach a local listener. */
+export const createHttpsTransport = (port = 443): Transport => ({ url, address, signal }) =>
   new Promise<RawResponse>((resolve, reject) => {
     const family = isIP(address) === 6 ? 6 : 4;
     const req = request(
       {
         protocol: 'https:',
         hostname: url.hostname,
-        port: 443,
+        port,
         path: `${url.pathname}${url.search}`,
         method: 'GET',
         headers: { accept: 'image/jpeg,image/png,image/webp', 'accept-encoding': 'identity', 'user-agent': 'Cupmark' },
@@ -96,10 +105,7 @@ export const httpsTransport: Transport = ({ url, address, signal }) =>
         agent: false,
         signal,
         // The name is not resolved again: the connection goes to the address that was checked.
-        lookup: (_hostname, options, callback) => {
-          if (options.all === true) (callback as (error: Error | null, addresses: { address: string; family: number }[]) => void)(null, [{ address, family }]);
-          else (callback as (error: Error | null, address: string, family: number) => void)(null, address, family);
-        },
+        lookup: pinnedLookup(address, family),
       },
       (response) => {
         const declared = response.headers['content-length'];
@@ -119,6 +125,8 @@ export const httpsTransport: Transport = ({ url, address, signal }) =>
     req.on('error', reject);
     req.end();
   });
+
+export const httpsTransport: Transport = createHttpsTransport();
 
 async function readBody(response: RawResponse, limit: number): Promise<Uint8Array | 'too_large'> {
   if (response.contentLength !== undefined && response.contentLength > limit) return 'too_large';

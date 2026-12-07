@@ -1,6 +1,7 @@
 // Making the small picture (M7-T93; ADR 0072 option A2; ADR 0011 for the
 // stripping). The input is a third party's file, so:
 //
+// - An interlaced PNG is refused (its decoder has no bound on what it inflates).
 // - The type is decided by the first bytes, never by a name or a header:
 //   JPEG (FF D8 FF), PNG (the 8-byte signature) or WebP (RIFF....WEBP).
 //   Anything else is refused.
@@ -95,7 +96,8 @@ export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     found = { type: 'jpeg', size: jpegSize(bytes) };
   } else if (bytes.length >= 24 && PNG_SIGNATURE.every((byte, index) => bytes[index] === byte) && ascii(bytes, 12, 4) === 'IHDR') {
-    found = { type: 'png', size: { width: u32be(bytes, 16), height: u32be(bytes, 20) } };
+    // Interlaced PNGs are refused: pngjs inflates them without a bound (a 300 KB file can inflate to 300 MB). The interlace byte is the last of IHDR (file byte 28).
+    found = { type: 'png', size: bytes[28] === 0 ? { width: u32be(bytes, 16), height: u32be(bytes, 20) } : undefined };
   } else if (bytes.length >= 30 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') {
     found = { type: 'webp', size: webpSize(bytes) };
   }

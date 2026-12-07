@@ -1,5 +1,6 @@
 // The small picture (M7-T93): the type by the first bytes, the size from the
 // header, a shrunk JPEG of about 30 KB with every kind of metadata gone.
+import { deflateSync, crc32 } from 'node:zlib';
 import { decode as decodeJpeg } from 'jpeg-js';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_PIXELS, TARGET_BYTES, TILE_SIDE, makeTile, sniffPicture } from '../../src/pictures/image.ts';
@@ -201,5 +202,38 @@ describe('size limits and bad files', () => {
     for (let i = 40; i < webp.length; i += 1) webp[i] = 0xff;
     const result = await makeTile(new Uint8Array(webp));
     expect(result.kind === 'failed' ? result.reason : 'ok').toBe('decode');
+  });
+});
+
+describe('a PNG that inflates far past its size', () => {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const bomb = (interlace: number): Uint8Array => {
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(100, 0);
+    header.writeUInt32BE(100, 4);
+    header[8] = 8;
+    header[9] = 6;
+    header[12] = interlace;
+    // 64 MB of zeros deflate to about 64 KB, against the 40 KB a 100 x 100 picture needs.
+    const data = deflateSync(Buffer.alloc(64 * 1024 * 1024), { level: 9 });
+    return new Uint8Array(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', data), chunk('IEND', Buffer.alloc(0))]));
+  };
+
+  it('an interlaced PNG is refused before any inflate', async () => {
+    const file = bomb(1);
+    expect(file.length).toBeLessThan(200 * 1024);
+    expect(sniffPicture(file)).toBeUndefined();
+    expect(await makeTile(file)).toStrictEqual({ kind: 'failed', reason: 'not_image' });
+  });
+
+  it('the same data in a non-interlaced PNG is refused as undecodable', async () => {
+    expect(await makeTile(bomb(0))).toStrictEqual({ kind: 'failed', reason: 'decode' });
   });
 });
