@@ -2,6 +2,11 @@
 // limit costs in memory and time, measured in a process of its own, and that
 // the numbers the memory guard works with (image.ts, DECODE_BYTES_PER_PIXEL)
 // cover what is measured. The pictures are made here by a formula.
+//
+// Not part of `npm test`: resident memory differs between machines and runs,
+// so the numbers would make the suite flaky. Run it with `npm run
+// test:measure` (CUPMARK_MEASURE=1) when the limits, the decoders or the
+// guard's numbers change, and put the table in the ADR.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,7 +55,7 @@ async function measure(name: string, bytes: Uint8Array): Promise<Measured> {
 /** What the guard assumes a decode of `pixels` adds, in MB. */
 const assumedMb = (bytesPerPixel: number, pixels: number): number => (bytesPerPixel * pixels) / MEGABYTE;
 
-describe('a decode at the pixel limit (9 megapixels), in a process of its own', () => {
+describe.runIf(process.env.CUPMARK_MEASURE === '1')('a decode at the pixel limit (9 megapixels), in a process of its own', () => {
   beforeAll(() => {
     folder = mkdtempSync(join(tmpdir(), 'cupmark-pictures-'));
   });

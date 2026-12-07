@@ -3,7 +3,7 @@
 import { deflateSync, crc32 } from 'node:zlib';
 import { decode as decodeJpeg } from 'jpeg-js';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PIXELS, TARGET_BYTES, TILE_SIDE, functionMemoryMb, makeTile, pixelBudget, sniffPicture } from '../../src/pictures/image.ts';
+import { MAX_PIXELS, TARGET_BYTES, TILE_SIDE, functionMemoryMb, jpegDecoderLimits, makeTile, pixelBudget, sniffPicture } from '../../src/pictures/image.ts';
 import { markersOf, contains } from '../images/jpeg-fixtures.ts';
 import { SECRETS, busyPixels, jpegOf, pngOf, webpOf, withCameraMetadata } from './picture-fixtures.ts';
 import type { Pixels } from './picture-fixtures.ts';
@@ -328,5 +328,117 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
     const odd = Buffer.from(full);
     odd[sof + 11] = 0x00;
     expect(await makeTile(new Uint8Array(odd), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+  });
+});
+
+describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
+  /** A real 16 x 16 JPEG cut at its frame header: what is before it, the frame segment itself, and the rest (tables, scan, EOI). */
+  const parts = (): { before: Buffer; frame: Buffer; after: Buffer } => {
+    const jpeg = Buffer.from(jpegOf(busyPixels(16, 16)));
+    const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    const end = sof + 2 + jpeg.readUInt16BE(sof + 2);
+    return { before: jpeg.subarray(0, sof), frame: jpeg.subarray(sof, end), after: jpeg.subarray(end) };
+  };
+  const frameOf = (frame: Buffer, width: number, height: number): Buffer => {
+    const copy = Buffer.from(frame);
+    copy.writeUInt16BE(height, 5);
+    copy.writeUInt16BE(width, 7);
+    return copy;
+  };
+  const refused = { kind: 'failed', reason: 'not_image' } as const;
+
+  it('two frame headers before the scan (100 x 100, then 3000 x 3000) are refused from the header, at 256 MB and without a known memory', async () => {
+    const { before, frame, after } = parts();
+    const file = new Uint8Array(Buffer.concat([before, frameOf(frame, 100, 100), frameOf(frame, 3000, 3000), after]));
+    expect(sniffPicture(file)).toBeUndefined();
+    expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual(refused);
+    expect(await makeTile(file)).toStrictEqual(refused);
+    // The other order too, and twice the same.
+    expect(await makeTile(new Uint8Array(Buffer.concat([before, frameOf(frame, 3000, 3000), frameOf(frame, 100, 100), after])), { memoryMb: 256 })).toStrictEqual(refused);
+    expect(await makeTile(new Uint8Array(Buffer.concat([before, frame, frame, after])), { memoryMb: 256 })).toStrictEqual(refused);
+  });
+
+  it('one frame header with 40 components is refused from the header', async () => {
+    const { before, frame, after } = parts();
+    const components = Buffer.alloc(40 * 3);
+    for (let k = 0; k < 40; k += 1) components.set([k + 1, 0x11, 0], k * 3);
+    const wide = Buffer.concat([frame.subarray(0, 9), Buffer.from([40]), components]);
+    wide.writeUInt16BE(8 + 40 * 3, 2);
+    const file = new Uint8Array(Buffer.concat([before, frameOf(wide, 3000, 3000), after]));
+    expect(sniffPicture(file)).toBeUndefined();
+    expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual(refused);
+    expect(await makeTile(file)).toStrictEqual(refused);
+  });
+
+  it('five components, none, or a component list longer than its segment are refused; four are a size', () => {
+    const { before, frame, after } = parts();
+    const withCount = (count: number, listed = count): Uint8Array => {
+      const components = Buffer.alloc(listed * 3);
+      for (let k = 0; k < listed; k += 1) components.set([k + 1, 0x11, 0], k * 3);
+      const made = Buffer.concat([frame.subarray(0, 9), Buffer.from([count]), components]);
+      made.writeUInt16BE(8 + listed * 3, 2);
+      return new Uint8Array(Buffer.concat([before, made, after]));
+    };
+    expect(sniffPicture(withCount(5))).toBeUndefined();
+    expect(sniffPicture(withCount(0))).toBeUndefined();
+    expect(sniffPicture(withCount(4, 2))).toBeUndefined();
+    expect(sniffPicture(withCount(4))).toStrictEqual({ type: 'jpeg', width: 16, height: 16 });
+  });
+
+  it('a second, huge frame header after the first scan is stopped by the decoder\'s own limits, not decoded', async () => {
+    const { before, frame, after } = parts();
+    // In front of EOI: the header read stops at the scan, so only the decoder meets it.
+    const file = new Uint8Array(Buffer.concat([before, frame, after.subarray(0, after.length - 2), frameOf(frame, 3000, 3000), after.subarray(after.length - 2)]));
+    expect(sniffPicture(file)).toStrictEqual({ type: 'jpeg', width: 16, height: 16 });
+    expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
+    expect(await makeTile(file)).toStrictEqual({ kind: 'failed', reason: 'decode' });
+  });
+
+  it('the decoder is given the checked size and a memory limit for it', () => {
+    const MIB = 1024 * 1024;
+    const small = jpegDecoderLimits({ pixels: 16 * 16, load: 3, fileBytes: 1000, memoryMb: 256 });
+    expect(small.maxResolutionInMP * 1_000_000).toBeGreaterThanOrEqual(256);
+    expect(small.maxResolutionInMP * 1_000_000).toBeLessThan(257);
+    expect(small.maxMemoryUsageInMB).toBeLessThan(3);
+    // A picture's own need: 23 bytes a pixel at 4:4:4, 15.5 at 4:2:0, and two megabytes.
+    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 3, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBeCloseTo(23_000_000 / MIB + 2, 6);
+    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 1.5, fileBytes: 0, memoryMb: 1024 }).maxMemoryUsageInMB).toBeCloseTo(15_500_000 / MIB + 2, 6);
+    // Never more than the function has free, over 1.8, nor than 256 MB.
+    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 0, memoryMb: 256 }).maxMemoryUsageInMB).toBeCloseTo(146 / 1.8, 6);
+    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 200 * MIB, memoryMb: 256 }).maxMemoryUsageInMB).toBe(0);
+    expect(jpegDecoderLimits({ pixels: 30_000 * 30_000, load: 4, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBe(256);
+  });
+
+  it('a real picture at the very edge of its pixel budget still decodes within those limits', async () => {
+    for (const [width, height] of [[600, 400], [333, 517], [1200, 900]] as const) {
+      const jpeg = jpegOf(busyPixels(width, height));
+      // The smallest function memory whose budget lets this picture in (4:4:4, as jpeg-js writes it).
+      let memoryMb = 111;
+      while (pixelBudget({ type: 'jpeg', fileBytes: jpeg.byteLength, memoryMb, jpegLoad: 3 }) < width * height) memoryMb += 1;
+      expect((await makeTile(jpeg, { memoryMb })).kind).toBe('ok');
+      expect(await makeTile(jpeg, { memoryMb: memoryMb - 1 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    }
+  });
+});
+
+describe('a PNG with 16 bits a sample costs more (M7-T109 review)', () => {
+  const MIB = 1024 * 1024;
+
+  it('the budget is 40 bytes a pixel instead of 28', () => {
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: true })).toBe(Math.floor((144 * MIB) / 40));
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: false })).toBe(Math.floor((144 * MIB) / 28));
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256 })).toBe(Math.floor((144 * MIB) / 28));
+    expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 512, pngDeep: true })).toBe(MAX_PIXELS);
+  });
+
+  it('the bit depth is read from IHDR: the same 2000 x 2000 header fits 256 MB at 8 bits and not at 16', async () => {
+    const eight = Buffer.from(sized(2000, 2000).png);
+    expect(eight[24]).toBe(8);
+    expect(await makeTile(new Uint8Array(eight), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
+    const sixteen = Buffer.from(eight);
+    sixteen[24] = 16;
+    expect(await makeTile(new Uint8Array(sixteen), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    // With the memory, it passes the size check again.
+    expect(await makeTile(new Uint8Array(sixteen), { memoryMb: 1024 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
   });
 });
