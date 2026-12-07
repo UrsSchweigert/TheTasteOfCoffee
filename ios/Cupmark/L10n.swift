@@ -192,19 +192,10 @@ enum L10n {
     static var shelfEntryPriceBand: LocalizedStringKey { "shelf.entry.price_band" }
     static var shelfEntrySave: LocalizedStringKey { "shelf.entry.save" }
     static var shelfEntryCancel: LocalizedStringKey { "shelf.entry.cancel" }
-    static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
-    static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
-    static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
-    static var shelfEntryScanDifferentHeader: LocalizedStringKey { "shelf.entry.scan_different.header" }
-    static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
-    static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }
     // Another coffee for a bag with brews (M2-T152, ADR 0064): the confirmation names what moves.
-    static var shelfEntryChangeCoffeeConfirmTitle: LocalizedStringKey { "shelf.entry.change_coffee.confirm_title" }
-    static func shelfEntryChangeCoffeeConfirmMessage(brews: String, ratings: String, bundle: Bundle = .main) -> String { String(localized: "shelf.entry.change_coffee.confirm_message \(brews) \(ratings)", bundle: bundle) }
-    static var shelfEntryChangeCoffeeConfirmContinue: LocalizedStringKey { "shelf.entry.change_coffee.confirm_continue" }
     /// What VoiceOver reads as the value of a greyed-out button (M2-T147): that it is off, and why. A `Text`
     /// inside a `Text`, so the reason keeps its own catalogue key.
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
@@ -1012,7 +1003,6 @@ enum L10n {
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
-    static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
     // Roasters near me (M7-T88) and the GeoNames credit on the Sources page.

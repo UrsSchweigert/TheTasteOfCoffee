@@ -441,31 +441,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 app.buttons["shelf-entry-delete-reason-close"].tap()
                 XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
             }
-            // "Wrong coffee?" is at the bottom of "Information" (M2-T148), inside the window, not in the button row.
-            let change = app.buttons["shelf-entry-change-bean"]
-            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Wrong coffee? is in reach")
-            XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
-            XCTAssertLessThanOrEqual(change.frame.maxX, window.maxX, "\(language): it runs off the screen")
-            XCTAssertGreaterThanOrEqual(change.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "\(language): there is no Wrong coffee? control (M2-T189)")
             XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "\(language): no row repeats the coffee's name")
-            // With brews it asks first (M2-T152): the alert, its whole message and Cancel are inside the window.
-            if hasBrews {
-                change.tap()
-                let alert = app.alerts.firstMatch
-                XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(language): the confirmation did not appear")
-                XCTAssertGreaterThanOrEqual(alert.frame.minX, window.minX, "\(language): the confirmation starts off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxX, window.maxX, "\(language): the confirmation runs off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxY, window.maxY, "\(language): the confirmation runs off the bottom")
-                XCTAssertEqual(alert.buttons.count, 2, "\(language): Cancel and the choice")
-                let shot = XCTAttachment(screenshot: app.screenshot())
-                shot.name = "bag-screen-wrong-coffee-small-\(language)"
-                shot.lifetime = .keepAlways
-                add(shot)
-                let cancel = alert.buttons[language == "en" ? "Cancel" : "Abbrechen"]
-                XCTAssertTrue(cancel.exists, "\(language): the confirmation has a Cancel button")
-                cancel.tap()
-                XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "\(language): Cancel did not close it")
-            }
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-small-\(language)"
             screenshot.lifetime = .keepAlways

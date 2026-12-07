@@ -4,8 +4,7 @@ import SwiftUI
 /// Adds a bag to the shelf, or shows and edits one (M2-T18, docs/04 F1 step 5).
 ///
 /// - The order (M2-T118): the name (the largest text) with the score; for a stored bag one row of action buttons
-///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" (with "Wrong coffee?"
-///   at its bottom, M2-T148) and the characteristics (the coffee's description) start open. The taste reference is a
+///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" and the characteristics (the coffee's description) start open. The taste reference is a
 ///   card of its own directly under "Information". While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing but the bag's own name and maker is typed.
@@ -15,9 +14,9 @@ import SwiftUI
 /// - The own photo of a stored bag (M2-T166, M2-T189): "Add Photo", or the menu "Retake Photo" and "Remove Photo", is a
 ///   small button on the bag graphic in the top box (`BagOwnPhotoButton`); "Information" says only what needs saying about
 ///   it (`BagOwnPhotoRows`). It stays on the device.
-/// - A stored entry also offers another coffee and removal. The removal is off while brews on the device reference the
-///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. Another
-///   coffee works with brews too (ADR 0064, M2-T152): an alert first says how many brews and ratings move, with Cancel.
+/// - A stored entry also offers removal. The removal is off while brews on the device reference the
+///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. There is no
+///   control to put the bag on another coffee any more (owner, 2026-12-07, M2-T189).
 /// - The bag's own characteristics (species, origin, process, roast level, variety; M2-T104,
 ///   ADR 0052) come below the actions and stay editable while brews exist.
 /// - A stored bag has no "Save" (M2-T168, ADR 0068): every change (dates, size, price, characteristics, another
@@ -43,13 +42,9 @@ struct ShelfEntryEditorScreen: View {
     @State private var confirmingDelete = false
     /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State private var explainingDelete = false
-    /// "Wrong coffee?" on a bag with brews asks first, naming what moves (ADR 0064 point 16).
-    @State private var coffeeChange: CoffeeChangeMoves?
     @State private var swipeClock = ShelfDragClock()
     /// The own name and maker are being edited (M2-T128).
     @State private var isNaming = false
-    /// The list of other coffees is pushed ("Wrong coffee?").
-    @State private var isChoosingBean = false
     /// The brew photos of this bag (M2-T118); nil while adding.
     @State private var photos: BagPhotosModel?
     /// Takes, replaces and removes the own photo of a stored bag (M2-T166); nil while adding.
@@ -67,9 +62,6 @@ struct ShelfEntryEditorScreen: View {
     @State private var repeats: BrewStartModel?
     /// "My brews of this coffee" starts closed (M2-T110); the summary row at the top opens it.
     @State private var averagesGroup = SectionCollapse()
-    /// "Scan or describe another coffee" (M2-T110): the shelf opens the scan flow, whose Save puts THIS bag on the new
-    /// coffee (M2-T152). Nil where the screen has no shelf behind it.
-    private let onChooseDifferentBean: (@MainActor (UUID) -> Void)?
     /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
     @State private var community = CommunityModel()
     /// The roaster of a bean from a catalogue coffee, read when the screen shows it (M7-T16); never stored.
@@ -85,7 +77,6 @@ struct ShelfEntryEditorScreen: View {
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
         replacing: UUID? = nil,
-        onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store, replacing: replacing))
@@ -99,7 +90,6 @@ struct ShelfEntryEditorScreen: View {
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
         self.paging = paging
-        self.onChooseDifferentBean = onChooseDifferentBean
     }
 
     var body: some View {
@@ -167,8 +157,6 @@ struct ShelfEntryEditorScreen: View {
                     brewsLink(route)
                 } photo: {
                     ownPhotoRows
-                } wrongCoffee: {
-                    wrongCoffeeButton
                 }
                 // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
                 if model.canEditAttributes {
@@ -254,19 +242,6 @@ struct ShelfEntryEditorScreen: View {
             } label: {
                 Text(L10n.shelfEntryDelete)
             }
-        }
-        .alert(L10n.shelfEntryChangeCoffeeConfirmTitle, isPresented: isConfirmingCoffeeChange, presenting: coffeeChange) { _ in
-            Button(L10n.commonCancel, role: .cancel) {}
-            Button {
-                isChoosingBean = true
-            } label: {
-                Text(L10n.shelfEntryChangeCoffeeConfirmContinue)
-            }
-        } message: { moves in
-            Text(verbatim: L10n.shelfEntryChangeCoffeeConfirmMessage(brews: moves.brews.formatted(), ratings: moves.ratings.formatted()))
-        }
-        .navigationDestination(isPresented: $isChoosingBean) {
-            ShelfBeanChoiceList(model: model, vocabulary: vocabulary, language: language, onChooseDifferentBean: onChooseDifferentBean)
         }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
@@ -605,8 +580,7 @@ struct ShelfEntryEditorScreen: View {
                     .accessibilityAddTraits(.isToggle)
                     .accessibilityIdentifier("shelf-entry-finished")
                 }
-                // The ways out of a wrong scan, in plain sight and not behind a gesture (M2-T110): this one, and
-                // "Wrong coffee?" at the bottom of "Information" (M2-T148).
+                // The way out of a wrong scan, in plain sight and not behind a gesture (M2-T110).
                 Button(role: .destructive) {
                     if model.canDelete {
                         confirmingDelete = true
@@ -646,47 +620,6 @@ struct ShelfEntryEditorScreen: View {
         }
         captions.append(L10n.shelfEntryActionRemove)
         return captions
-    }
-
-    /// "Wrong coffee?" at the bottom of "Information" (M2-T148): puts the bag on another coffee, with brews or without
-    /// (ADR 0064, M2-T152). With brews an alert first says how many brews and ratings move (Cancel changes nothing);
-    /// without, the choice opens at once.
-    private var wrongCoffeeButton: some View {
-        Button {
-            guard model.canChangeBean else {
-                return
-            }
-            if let moves = model.coffeeChangeMoves(), moves.brews > 0 {
-                coffeeChange = moves
-            } else {
-                isChoosingBean = true
-            }
-        } label: {
-            Text(L10n.shelfEntryActionChangeBean)
-                .fontWeight(.semibold)
-                .foregroundStyle(model.canChangeBean ? Theme.accent : Theme.textSecondary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .minimumTapTarget()
-        .disabled(!model.canChangeBean)
-        .accessibilityHint(Text(L10n.shelfEntryChangeBean))
-        .accessibilityIdentifier("shelf-entry-change-bean")
-    }
-
-    /// The alert of a coffee change with brews is up.
-    private var isConfirmingCoffeeChange: Binding<Bool> {
-        Binding(
-            get: { coffeeChange != nil },
-            set: { isShown in
-                if !isShown {
-                    coffeeChange = nil
-                }
-            }
-        )
     }
 
     /// The brews of this bag, to rate one later (M2-T20), with their number. A value link, resolved at the stack
@@ -745,81 +678,6 @@ struct ShelfEntryEditorScreen: View {
         case .hasBrews: L10n.shelfEntryLockedReason
         case .saveFailed: L10n.shelfEntrySaveFailed
         case .needsPurchaseDate: L10n.shelfEntryNeedsPurchaseDate
-        }
-    }
-}
-
-/// The coffees on the device, to put a stored entry on another one, with brews or without (ADR 0064): a tap puts the bag
-/// on it at once and goes back (M2-T168); "Scan or describe another coffee" puts the same bag on what the scan flow saves
-/// (M2-T152).
-struct ShelfBeanChoiceList: View {
-    let model: ShelfEntryEditorModel
-    let vocabulary: VocabularyStore
-    let language: VocabularyLanguage
-    /// Scans or describes another bean for this bag (M2-T110); nil offers only the beans on the device.
-    var onChooseDifferentBean: (@MainActor (UUID) -> Void)? = nil
-    @Environment(\.dismiss) private var dismiss
-    @State private var choices: [ShelfBeanChoice] = []
-
-    var body: some View {
-        List {
-            if let onChooseDifferentBean, case .edit(let entryID) = model.mode {
-                // The beans on the device are only those already known; a new one comes from the scanner, or from
-                // its "Describe the bean instead" with the pick lists. Its Save puts this bag on it (M2-T152).
-                Section {
-                    Button {
-                        onChooseDifferentBean(entryID)
-                    } label: {
-                        Label {
-                            Text(L10n.shelfEntryScanDifferent)
-                        } icon: {
-                            ThemeGlyph(Theme.Art.iconBeanAmber)
-                                .accessibilityHidden(true)
-                        }
-                        .foregroundStyle(Theme.textPrimary)
-                        .minimumTapTarget()
-                    }
-                    .accessibilityHint(Text(L10n.shelfEntryScanDifferentHint))
-                    .accessibilityIdentifier("shelf-entry-replace-bean")
-                } header: {
-                    ThemeBeanFormHeader(title: L10n.shelfEntryScanDifferentHeader, info: InfoSpec(L10n.shelfEntryScanDifferentFooter, identifier: "info-shelf-entry-scan-different-footer"))
-                }
-                .surfaceRow()
-            }
-            ForEach(choices) { choice in
-                choiceRow(choice)
-            }
-        }
-        .bagTypeHierarchy()
-        .marbleScreen()
-        .navigationTitle(Text(L10n.shelfEntryChooseBeanTitle))
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            choices = model.beanChoices()
-        }
-    }
-
-    private func choiceRow(_ choice: ShelfBeanChoice) -> some View {
-        Group {
-            Button {
-                model.chooseBean(choice)
-                dismiss()
-            } label: {
-                HStack {
-                    BeanSummaryView(summary: choice.summary, vocabulary: vocabulary, language: language)
-                    Spacer()
-                    if choice.id == model.beanLocalID {
-                        Image(systemName: "checkmark")
-                            .accentText()
-                            .accessibilityHidden(true)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .tint(Theme.textPrimary)
-            .accessibilityAddTraits(choice.id == model.beanLocalID ? .isSelected : [])
-            .accessibilityIdentifier("shelf-entry-bean-choice")
-            .surfaceRow()
         }
     }
 }

@@ -5,15 +5,14 @@ import SwiftUI
 /// are in "Details". The first row is the link to the bag's brews, which the screen provides, then the bag's
 /// last brew with the recipe it used (M2-T130; a tap opens that brew as the brew list does). The "Status" row says
 /// whether the bag is finished and carries the explanation of the "Finished" button. Below it are the controls of the
-/// bag's own photo (M2-T166) and at the bottom "Wrong coffee?" (M2-T148), both provided by the screen. No row names the coffee: the name at the top of the screen says it.
-struct ShelfEntryInformationSection<Brews: View, Photo: View, WrongCoffee: View>: View {
+/// bag's own photo (M2-T166) provided by the screen (M2-T148 had "Wrong coffee?" below it; the owner removed that control on 2026-12-07, M2-T189). No row names the coffee: the name at the top of the screen says it.
+struct ShelfEntryInformationSection<Brews: View, Photo: View>: View {
     let model: ShelfEntryEditorModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @ViewBuilder let brews: Brews
     /// The own photo's controls (M2-T166, `BagOwnPhotoRows`), which the screen provides; no row without a camera.
     @ViewBuilder let photo: Photo
-    @ViewBuilder let wrongCoffee: WrongCoffee
 
     var body: some View {
         CollapsibleFormSection(title: L10n.shelfEntryInformationHeader, identifier: "form-information", startsOpen: true) {
@@ -50,7 +49,6 @@ struct ShelfEntryInformationSection<Brews: View, Photo: View, WrongCoffee: View>
                 }
             }
             photo
-            wrongCoffee
         }
     }
 

@@ -144,8 +144,7 @@ final class BagOwnPhotoUITests: XCTestCase {
 
         let app = UITestKit.launch(screen: "shelf", extraArguments: [BagOwnPhotoUITests.noCamera])
         openFirstBag(app)
-        let wrongCoffee = app.buttons["shelf-entry-change-bean"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(wrongCoffee, in: app, attempts: 10))
+        XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["bag-photo-add"].exists)
         XCTAssertFalse(app.buttons["bag-photo-settings"].exists)
     }

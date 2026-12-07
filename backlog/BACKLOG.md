@@ -5723,7 +5723,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - acceptance:
   - The top box shows a small button (44 pt, `BagOwnPhotoButton`) at the bottom trailing corner of the bag graphic: "Add Photo" (`bag-photo-add`) while the bag has no own photo, else a menu (`bag-photo-menu`, VoiceOver "Photo of this bag") with "Retake Photo" (`bag-photo-retake`) and "Remove Photo" (`bag-photo-remove`, asks first). No button without a camera, with access denied or while a photo is prepared. The hint says the photo stays on this phone.
   - The rows Add, Retake, Remove, the instruction and the info icon are gone from "Information"; it still shows what needs saying: the Settings link when access is denied, the progress line, the failed note and the "no shelf label" hint. The own photo stays on the device only; nothing in the store, sync or contract changes.
-  - Not done (doubt raised to the lead): the removal of "Wrong coffee?" (M2-T148). No control named "Different Bean" exists in the app; "Wrong coffee?" is the only way to put a bag on another coffee (ADR 0064, M2-T152), so removing it would orphan that flow. Left as is until the owner confirms.
+  - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry

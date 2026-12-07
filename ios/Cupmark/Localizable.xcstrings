@@ -8173,42 +8173,6 @@
         }
       }
     },
-    "shelf.entry.change_bean" : {
-      "comment" : "VoiceOver hint of \"Wrong coffee?\" on the bag screen (M2-T148).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderen Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a different coffee"
-          }
-        }
-      }
-    },
-    "shelf.entry.choose_bean_title" : {
-      "comment" : "Title of the list of beans to choose from.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Coffee"
-          }
-        }
-      }
-    },
     "shelf.entry.dates_header" : {
       "comment" : "Section header for the purchase and roast dates of a bag.",
       "extractionState" : "manual",
@@ -11341,24 +11305,6 @@
         }
       }
     },
-    "shelf.entry.action.change_bean" : {
-      "comment" : "The button at the bottom of the bag screen's Information that puts the bag on another coffee (M2-T148).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falscher Kaffee?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wrong coffee?"
-          }
-        }
-      }
-    },
     "shelf.entry.action.remove" : {
       "comment" : "Short caption of the button that removes the bag.",
       "extractionState" : "manual",
@@ -13843,60 +13789,6 @@
         }
       }
     },
-    "shelf.entry.scan_different" : {
-      "comment" : "Button in the bean choice of a bag: scan another package or describe another bean, which then replaces this bag.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderen Kaffee scannen oder beschreiben"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan or describe another coffee"
-          }
-        }
-      }
-    },
-    "shelf.entry.scan_different.hint" : {
-      "comment" : "VoiceOver hint of that button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet den Scanner. Diese Packung bekommt den Kaffee, den du dort speicherst."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the scanner. This bag is put on the coffee you save there."
-          }
-        }
-      }
-    },
-    "shelf.entry.scan_different.footer" : {
-      "comment" : "Footer under that button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Scanner bietet auch an, den Kaffee aus den Listen zu beschreiben. Die Packung behält ihre Brews, Daten und deine eigenen Angaben. Verlässt du ihn ohne Speichern, ändert sich nichts."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The scanner also offers describing the coffee from the lists. The bag keeps its brews, dates and your own values. If you leave without saving, nothing changes."
-          }
-        }
-      }
-    },
     "lookup.not_coffee.title" : {
       "comment" : "Notice on the confirm screen when the barcode lookup gave a product that is not coffee.",
       "extractionState" : "manual",
@@ -14001,24 +13893,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
-          }
-        }
-      }
-    },
-    "shelf.entry.scan_different.header" : {
-      "comment" : "Header of the card with the scan-another-bean action on the choose-a-bean list (carries the info icon).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderer Kaffee"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another Coffee"
           }
         }
       }
@@ -14325,60 +14199,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Powered by coffeeDB"
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_title" : {
-      "comment" : "Title of the alert before a bag with brews is put on another coffee (ADR 0064).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brews zu einem anderen Kaffee verschieben?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move the brews to another coffee?"
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_message %@ %@" : {
-      "comment" : "Message of the alert before a bag with brews is put on another coffee; the first %@ is the number of the bag's brews on this device, the second how many of them are rated. Worded so that one and many read the same (no plural form).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Brews und Bewertungen dieser Packung zählen dann für den Kaffee, den du wählst. Brews: %1$@. Bewertungen: %2$@. Daten und deine eigenen Angaben bleiben."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This bag's brews and ratings then count for the coffee you choose. Brews: %1$@. Ratings: %2$@. Dates and your own values stay."
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_continue" : {
-      "comment" : "Button of that alert: opens the choice of another coffee.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Coffee"
           }
         }
       }

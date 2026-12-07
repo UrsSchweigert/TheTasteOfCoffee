@@ -1456,10 +1456,9 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   assert.match(editor, /liveBrewCount/);
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
   // M2-T147: off but tappable, so the action itself guards and a tap says why.
-  // M2-T152 (ADR 0064): the coffee change works with brews, and asks first, naming what moves.
-  assert.match(screen, /if let moves = model\.coffeeChangeMoves\(\), moves\.brews > 0 \{\s*coffeeChange = moves\s*\} else \{\s*isChoosingBean = true/, 'with brews the coffee change asks first');
-  assert.doesNotMatch(screen, /explainingBeanChange/, 'the coffee change is no longer off with brews');
-  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the same bag goes on the new coffee');
+  // M2-T189: the screen has no control to change the coffee any more (the store path stays for the sync).
+  assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
+  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the store path of a coffee change is kept');
   assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });
@@ -2971,7 +2970,7 @@ const SCREEN_STRUCTS = {
   'Catalogue/CatalogueCoffeePageScreen.swift': ['CatalogueCoffeePageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
-  'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
+  'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
   'Statistics/StatisticsScreen.swift': ['StatisticsScreen'],
@@ -3258,7 +3257,7 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
-  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
+  for (const rel of ['Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
     expectIcon(rel, /ThemeBeanFormHeader\(title:/);
   }
   for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
@@ -3267,7 +3266,7 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
     // M2-T101: the dates and bag headers moved to Shelf/ShelfEntryBagFields.swift, so the bag screen keeps fewer of its own.
     // M2-T110: the picks, dates and bag groups of the confirm screen are CollapsibleFormSections, two bean headers remain there.
-    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 1 : rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
+    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 0 : rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');

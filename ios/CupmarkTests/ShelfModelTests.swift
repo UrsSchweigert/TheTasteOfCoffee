@@ -167,19 +167,6 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertNil(try editor(.add(try StoreFixtures.bean()), store).coffeeChangeMoves(), "a bag being added has none")
     }
 
-    /// The confirmation's message names both numbers, in English and German (M2-T152).
-    func testTheConfirmationMessageNamesBothNumbersInBothLanguages() throws {
-        let appBundle = Bundle(for: AppBundleToken.self)
-        for (language, words) in [("en", ["Brews: 3", "Ratings: 2"]), ("de", ["Brews: 3", "Bewertungen: 2"])] {
-            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
-            let bundle = try XCTUnwrap(Bundle(path: path))
-            let message = L10n.shelfEntryChangeCoffeeConfirmMessage(brews: "3", ratings: "2", bundle: bundle)
-            for word in words {
-                XCTAssertTrue(message.contains(word), "\(language): \(message)")
-            }
-        }
-    }
-
     /// The change with brews (ADR 0064): one local write of the same bag and one queued `change_bean`; the brews do
     /// not change and queue nothing; the bag keeps its other values.
     func testABagWithBrewsMovesToAnotherCoffeeWithItsBrewsInOneUpdate() throws {

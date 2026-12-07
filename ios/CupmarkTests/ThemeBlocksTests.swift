@@ -176,9 +176,8 @@ final class ThemeBlocksTests: XCTestCase {
             .appendingPathComponent("Cupmark")
         let expected: [String: [String]] = [
             "Shelf/ShelfEntryEditorScreen.swift": [
-                "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean", "shelf-entry-change-bean",
+                "shelf-entry-brew", "shelf-entry-brews", "shelf-entry-bean",
                 "shelf-entry-delete", "shelf-entry-save", "shelf-entry-cancel", "shelf-entry-error", "shelf-entry-delete-reason",
-                "shelf-entry-bean-choice",
                 "shelf-entry-finished", "shelf-entry-repeat-last"
             ],
             // M2-T118: the facts of a bag, with the days since roast.

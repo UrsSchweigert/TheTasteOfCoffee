@@ -1,7 +1,7 @@
 import XCTest
 
 /// The bag screen (M2-T110, M2-T118, M2-T130): the name and score, one row of action buttons, then the groups with a
-/// one-line header each, of which the information (with the last brew, and "Wrong coffee?" at its bottom) and the
+/// one-line header each, of which the information (with the last brew) and the
 /// characteristics start open, and the reference card between them; and a wrongly scanned bag
 /// (the owner's orange juice) can be removed or swapped for another bean from the screen itself, in plain sight, while
 /// a bag with brews keeps the rule of D14 (both off, the reason below). Runs on the `shelf` launch with the Debug-only
@@ -90,7 +90,7 @@ final class BagScreenUITests: XCTestCase {
     }
 
     /// "Information" (M2-T130, M2-T148): no row for the coffee, whose name is at the top; the bag's last brew with its
-    /// recipe, which opens the brew's rating; "Wrong coffee?" at the bottom, which says why it is off while the bag has
+    /// recipe, which opens the brew's rating; no "Wrong coffee?" row any more (M2-T189); the removal is off while the bag has
     /// brews, with no icon of its own; and (since M2-T180) the reference card, with no header, below the
     /// recipes and directly above "My brews". "My brews" has no card of its own any more.
     @MainActor
@@ -115,15 +115,10 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["form-information-header"].waitForExistence(timeout: 10), "back did not show the bag")
 
         let status = element("shelf-entry-info-status", in: app)
-        let change = app.buttons["shelf-entry-change-bean"]
         let card = element("reference-card", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, attempts: 30), "the end of Information is in reach")
-        XCTAssertTrue(status.exists && change.exists, "the end of Information")
-        XCTAssertEqual(change.label, "Wrong coffee?")
-        XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
-        XCTAssertFalse(UITestKit.isOff(change), "it works with brews (ADR 0064)")
+        XCTAssertTrue(UITestKit.scrollToMiddle(status, in: app, attempts: 30), "the end of Information is in reach")
+        XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "no Wrong coffee? row (M2-T189)")
         XCTAssertFalse(app.buttons["shelf-entry-bean-locked-reason"].exists, "no info icon of its own")
-        XCTAssertLessThanOrEqual(status.frame.maxY, change.frame.minY + 1, "it is at the bottom of Information")
         XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app, attempts: 30), "the reference card shows with every other group untouched")
         XCTAssertEqual(app.buttons["form-averages-header"].exists ? app.buttons["form-averages-header"].value as? String : "Collapsed", "Collapsed")
         XCTAssertTrue(app.buttons["info-reference-note"].exists, "the card keeps its explanation in its heading line")
@@ -157,7 +152,7 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
 
         let information = app.buttons["form-information-header"]
-        let change = app.buttons["shelf-entry-change-bean"]
+        let change = element("shelf-entry-info-status", in: app)
         let characteristics = app.buttons["form-characteristics-header"]
         let repeats = app.buttons["form-repeat-header"]
         let card = element("reference-card", in: app)
@@ -252,16 +247,14 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertEqual(opened.count, 4, "the four bags of the fixture, each with its own label: \(opened)")
     }
 
-    /// A bag without brews has no "last brew" row, and "Wrong coffee?" is not off.
+    /// A bag without brews has no "last brew" row.
     @MainActor
     func testABagWithoutBrewsShowsNoLastBrew() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("shelf-entry-info-status", in: app), in: app), "Information was reached")
         XCTAssertFalse(element("shelf-entry-last-brew", in: app).exists, "no brew, no row")
-        let change = app.buttons["shelf-entry-change-bean"]
-        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Wrong coffee? is at the bottom of Information")
-        XCTAssertFalse(UITestKit.isOff(change), "nothing is locked")
+        XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "no Wrong coffee? control (M2-T189)")
     }
 
     /// "Information" and the characteristics are open when the screen opens, every other group is closed; each header is
@@ -433,7 +426,7 @@ final class BagScreenUITests: XCTestCase {
 
     /// A bag with brews keeps the rule of M2-T104 for the removal: it is off. Greyed out, a tap shows why instead of
     /// acting, VoiceOver reads the reason as the button's value, and the button row has no info icon (M2-T147). Since
-    /// ADR 0064 "Wrong coffee?" is not off (see the next test).
+    /// M2-T189 there is no "Wrong coffee?" control.
     @MainActor
     func testATapOnAGreyedOutButtonOfABagWithBrewsSaysWhy() throws {
         let app = UITestKit.launch(screen: "shelf")
@@ -461,134 +454,5 @@ final class BagScreenUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.97)).tap()
         XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "a tap outside did not close it")
 
-    }
-
-    /// "Wrong coffee?" on a bag with brews (M2-T152, ADR 0064): an alert first says how many brews and ratings move;
-    /// Cancel changes nothing; then a tap on a coffee of the device puts the SAME bag on it at once, with its brews
-    /// (M2-T168: no Save).
-    @MainActor
-    func testWrongCoffeeOnABagWithBrewsAsksFirstAndMovesTheSameBag() throws {
-        let app = UITestKit.launch(screen: "shelf")
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        let rows = app.buttons.matching(identifier: "shelf-entry-row")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        let before = rows.count
-        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
-        let old = element("shelf-entry-bean", in: app).label
-        let brews = element("shelf-entry-brews", in: app).label
-
-        let change = app.buttons["shelf-entry-change-bean"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(change, in: app), "Wrong coffee? is in reach")
-        XCTAssertFalse(UITestKit.isOff(change), "the coffee change is not off with brews")
-        change.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the confirmation did not appear")
-        XCTAssertTrue(alert.staticTexts["Move the brews to another coffee?"].exists)
-        let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Brews:")).firstMatch
-        XCTAssertTrue(message.exists, "the message names the brews")
-        XCTAssertTrue(message.label.contains("Ratings:"), "and the ratings: \(message.label)")
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "bag-screen-wrong-coffee-confirmation"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
-        XCTAssertTrue(UITestKit.confirmationCancel(in: app).exists, "the confirmation has a Cancel button")
-        UITestKit.cancelConfirmation(in: app)
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "Cancel did not close it")
-        XCTAssertFalse(app.buttons["shelf-entry-replace-bean"].exists, "Cancel opens nothing")
-
-        change.tap()
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the confirmation did not appear again")
-        alert.buttons["Choose a Coffee"].tap()
-        let choices = app.buttons.matching(identifier: "shelf-entry-bean-choice")
-        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 10), "the choice of a coffee did not open")
-        XCTAssertTrue(app.buttons["shelf-entry-replace-bean"].exists, "scanning or describing another coffee is offered")
-        let other = try XCTUnwrap(choices.allElementsBoundByIndex.first { choice in !choice.isSelected }, "another coffee on the device")
-        other.tap()
-        // Applied as it is chosen (M2-T168): back on the bag screen with the new name, and no Save.
-        let name = element("shelf-entry-bean", in: app)
-        let renamed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", old), object: name)
-        XCTAssertEqual(XCTWaiter().wait(for: [renamed], timeout: 10), .completed, "the bag shows the new coffee at once")
-        XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "nothing waits for Save")
-        app.navigationBars.buttons.firstMatch.tap()
-
-        if !rows.firstMatch.waitForExistence(timeout: 10) {
-            XCTAssertTrue(UITestKit.expandBags(in: app))
-        }
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
-        if !rows.firstMatch.exists {
-            XCTAssertTrue(UITestKit.expandBags(in: app))
-        }
-        XCTAssertEqual(rows.count, before, "the same bag: none added, none removed")
-        let labels = rows.allElementsBoundByIndex.map(\.label)
-        XCTAssertFalse(labels.contains { $0.hasPrefix(old) }, "the bag is on the new coffee: \(labels)")
-        // The brews moved with the bag: reopen it (now the first bag with brews).
-        XCTAssertTrue(openBag(withBrews: true, in: app), "the bag with brews did not open again")
-        XCTAssertEqual(element("shelf-entry-brews", in: app).label, brews, "its brews moved with it")
-        XCTAssertNotEqual(element("shelf-entry-bean", in: app).label, old)
-    }
-
-    /// "Wrong coffee?" on a bag without brews offers scanning or describing another coffee, and leaves the
-    /// bag in place until a new one is saved: going back from the scanner keeps it.
-    @MainActor
-    func testAWronglyScannedBagCanBeSwappedByScanningAgain() throws {
-        let app = UITestKit.launch(screen: "shelf")
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        let rows = app.buttons.matching(identifier: "shelf-entry-row")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        let before = rows.count
-        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
-
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-entry-change-bean"], in: app), "Wrong coffee? is in reach")
-        app.buttons["shelf-entry-change-bean"].tap()
-        let replace = app.buttons["shelf-entry-replace-bean"]
-        XCTAssertTrue(replace.waitForExistence(timeout: 10), "the choice offers scanning or describing another bean")
-        XCTAssertGreaterThanOrEqual(replace.frame.height, 44 - 0.01)
-        replace.tap()
-
-        // The scanner (on the simulator its fallback) with the way to the pick lists.
-        XCTAssertTrue(app.buttons["scanner-pick-list"].waitForExistence(timeout: 30), "the scan flow did not open")
-        // Leaving without saving keeps the bag.
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open again")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
-        XCTAssertEqual(rows.count, before, "the bag stays until a new one is saved")
-    }
-
-    /// The whole swap (M2-T163, M2-T152): scanned again, described and saved, the SAME bag is now on the new coffee
-    /// (ADR 0064 point 11: no bag added, none removed), so the number of bags is the same and the old name is gone.
-    @MainActor
-    func testAFinishedSwapPutsTheSameBagOnTheNewCoffee() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestBeanCreated"])
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        let rows = app.buttons.matching(identifier: "shelf-entry-row")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        let before = rows.count
-        XCTAssertTrue(openBag(withBrews: false, in: app), "a bag without brews did not open")
-        let old = element("shelf-entry-bean", in: app).label
-        XCTAssertNotEqual(old, "Cupmark Test Blend", "the swap must change the coffee")
-
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-entry-change-bean"], in: app), "Wrong coffee? is in reach")
-        app.buttons["shelf-entry-change-bean"].tap()
-        let replace = app.buttons["shelf-entry-replace-bean"]
-        XCTAssertTrue(replace.waitForExistence(timeout: 10), "the choice offers scanning or describing another coffee")
-        replace.tap()
-        let describe = app.buttons["scanner-pick-list"]
-        XCTAssertTrue(describe.waitForExistence(timeout: 30), "the scan flow did not open")
-        describe.tap()
-        let next = app.buttons["bean-entry-save"]
-        XCTAssertTrue(next.waitForExistence(timeout: 30), "the describe screen did not appear")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app) || next.isHittable, "Next is reachable")
-        next.tap()
-        let save = app.buttons["shelf-entry-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 30), "the confirm screen did not follow")
-        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "Save is reachable")
-        save.tap()
-
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open again")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not return")
-        XCTAssertEqual(rows.count, before, "the same bag, on the new coffee")
-        let labels = rows.allElementsBoundByIndex.map(\.label)
-        XCTAssertFalse(labels.contains { $0.hasPrefix(old) }, "the old bag is gone: \(labels)")
-        XCTAssertTrue(labels.contains { $0.hasPrefix("Cupmark Test Blend") }, "the bag shows the new coffee: \(labels)")
     }
 }
