@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0 && tsc --noEmit",
     "test": "vitest run",
+    "test:measure": "CUPMARK_MEASURE=1 vitest run test/pictures/large.test.ts --disable-console-intercept",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:replay": "NODE_OPTIONS=\"--max-old-space-size=512 --expose-gc\" vitest run --config vitest.replay.config.ts",
     "dynamodb:start": "docker run --rm -d --name cupmark-dynamodb-local -p 127.0.0.1:8000:8000 amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 -jar DynamoDBLocal.jar -inMemory",
