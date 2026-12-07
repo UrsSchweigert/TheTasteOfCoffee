@@ -15,7 +15,6 @@ struct CataloguePictureView: View {
     }
 
     static let tileSide: CGFloat = 40
-    static let tileSideAtAccessibilitySizes: CGFloat = 40
     static let pageHeight: CGFloat = 240
     static let pageHeightAtAccessibilitySizes: CGFloat = 140
     static let confirmHeight: CGFloat = 120
@@ -72,7 +71,7 @@ struct CataloguePictureView: View {
     }
 
     private var side: CGFloat {
-        isLarge ? CataloguePictureView.tileSideAtAccessibilitySizes : CataloguePictureView.tileSide
+        CataloguePictureView.tileSide
     }
 
     private var pixelSize: Int {

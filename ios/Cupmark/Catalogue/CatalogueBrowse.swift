@@ -39,12 +39,6 @@ enum CatalogueBrowse {
     }
 }
 
-/// Sizes of the coffee row on the roaster page.
-enum CatalogueBrowseMetrics {
-    /// The room kept at the end of the label line for the inline "Data by coffeeDB" (about 95 pt at the standard size).
-    static let inlineCreditWidth: CGFloat = 104
-}
-
 /// A roaster's page in "Browse roasters": its name, city and country, its credit, and its offered coffees, each with
 /// name, origin, process and roast level, two buttons ("Learn more", "Add to shelf") and its own credit. The row is
 /// not a button (ADR 0072 point 5). Browsing is GET only: "Add to shelf" starts the pick flow's own steps on a tap.
@@ -151,39 +145,32 @@ struct CatalogueRoasterPageScreen: View {
         }
     }
 
-    /// The name and the label line of a coffee row, one VoiceOver element. "Data by coffeeDB" stands at the trailing end of
-    /// the label line (a link of its own beside that element, not inside it); at accessibility text sizes it stands under
-    /// the buttons instead.
+    /// The name and the label line of a coffee row, one VoiceOver element. "Data by coffeeDB" is a link of its own in a column
+    /// beside it, at the bottom (the label line), laid out in an HStack so it takes the room its text needs at any text
+    /// size and never covers the labels; at accessibility text sizes it stands under the buttons instead.
     private func coffeeTexts(_ coffee: API.CatalogueCoffee, labels: [String], spoken: String, identifier: String, creditURL: URL?) -> some View {
-        let inlineCredit = creditURL != nil && !dynamicTypeSize.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: coffee.name)
-                .foregroundStyle(Theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let line = CatalogueBrowse.secondLine(labels) {
-                Text(verbatim: line)
-                    .font(.footnote)
-                    .secondaryText()
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.trailing, inlineCredit ? CatalogueBrowseMetrics.inlineCreditWidth : 0)
-            } else if inlineCredit {
-                // No labels: an empty footnote line keeps the room for the credit at the end of it.
+        HStack(alignment: .bottom, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: coffee.name)
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .hidden()
-                    .accessibilityHidden(true)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let line = CatalogueBrowse.secondLine(labels) {
+                    Text(verbatim: line)
+                        .font(.footnote)
+                        .secondaryText()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spoken))
-        .accessibilityIdentifier(identifier)
-        .overlay(alignment: .bottomTrailing) {
-            if let url = creditURL, inlineCredit {
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: spoken))
+            .accessibilityIdentifier(identifier)
+            if let url = creditURL, !dynamicTypeSize.isAccessibilitySize {
                 CatalogueCompactCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit", isInline: true)
             }
         }
+        // The capsule buttons' hit areas reach 9 pt above them: keep the credit's target clear of those.
+        .padding(.bottom, creditURL != nil && !dynamicTypeSize.isAccessibilitySize ? CompactActionButtonStyle.hitInset : 0)
     }
 
     /// One compact row (M7-T105): a 40 pt picture, the name, one small line of labels, then the two small capsule buttons

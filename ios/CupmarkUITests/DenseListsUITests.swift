@@ -88,6 +88,50 @@ final class DenseListsUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+
+    /// "Data by coffeeDB" on a coffee row of the roaster page has a hit area of at least 44 pt that overlaps neither capsule
+    /// button nor the text beside it, at the default text size and at a large one (extra extra large).
+    @MainActor
+    private func checkCreditApartFromButtons(category: String?) throws {
+        var extra = ["-CupmarkUITestCataloguePick", "ok"]
+        if let category {
+            extra += ["-UIPreferredContentSizeCategoryName", category]
+        }
+        let app = UITestKit.launch(screen: "shelf", extraArguments: extra)
+        let browse = app.buttons["home-explore-browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(browse, in: app))
+        browse.tap()
+        let germany = app.buttons["catalogue-country-\(countryID)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        germany.tap()
+        let roaster = app.buttons["catalogue-roaster-\(roasterID)"]
+        XCTAssertTrue(roaster.waitForExistence(timeout: 15))
+        roaster.tap()
+        let id = "catalogue-browse-coffee-\(UITestKitIDs.pickCoffee)"
+        let text = UITestKit.element(id, in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 15))
+        let learn = app.buttons["\(id)-learn"]
+        let add = app.buttons["\(id)-add"]
+        let credit = UITestKit.element("\(id)-credit", in: app)
+        XCTAssertTrue(learn.exists && add.exists && credit.exists)
+        let creditFrame = credit.frame
+        XCTAssertGreaterThanOrEqual(creditFrame.height, 44, "the credit keeps a 44 pt target")
+        for (name, other) in [("Learn more", learn.frame), ("Add to shelf", add.frame), ("the name and labels", text.frame)] {
+            XCTAssertFalse(creditFrame.intersects(other), "the credit \(creditFrame) overlaps \(name) \(other)")
+        }
+        XCTAssertFalse(learn.frame.intersects(add.frame), "the two buttons do not overlap")
+    }
+
+    @MainActor
+    func testTheCreditStaysApartFromTheButtonsAtTheDefaultSize() throws {
+        try checkCreditApartFromButtons(category: nil)
+    }
+
+    @MainActor
+    func testTheCreditStaysApartFromTheButtonsAtALargeTextSize() throws {
+        try checkCreditApartFromButtons(category: "UICTContentSizeCategoryXXL")
+    }
 }
 
 /// The id of the made-up coffee of the fixtures.

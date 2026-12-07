@@ -120,7 +120,7 @@ struct RoasterCountryListScreen: View {
             .denseList()
             .marbleScreen()
             .safeAreaInset(edge: .trailing, spacing: 0) {
-                // At accessibility text sizes the letters would not fit; the section headers remain.
+                // At accessibility text sizes the letters would not fit; the letter rows remain.
                 if !dynamicTypeSize.isAccessibilitySize, case .loaded(let sections) = model.phase {
                     CataloguePickIndex(letters: sections.map(\.letter)) { letter in
                         guard sections.contains(where: { section in section.letter == letter }) else {
@@ -537,18 +537,15 @@ struct CataloguePickCredit: View {
 }
 
 /// "Data by coffeeDB" as a small link in a dense row (M7-T105). Two short lines at the trailing edge of a roaster or pick
-/// row (about 32 pt high, in a row that is at least 44 pt high anyway); `isInline` on one line of footnote text, at the
-/// trailing end of the coffee row's label line, with its hit area (at least 44 pt high) taken back from the layout with
-/// negative padding. Safari opens the record's page only on a tap.
+/// row (about 32 pt high, in a row that is at least 44 pt high anyway); `isInline` on one line of footnote text beside
+/// the name and labels of the coffee row, in a 44 pt high column of its own above the capsule buttons, so its target
+/// never overlaps theirs. Safari opens the record's page only on a tap.
 struct CatalogueCompactCredit: View {
     let url: URL
     let hint: LocalizedStringKey
     let identifier: String
     var isInline = false
     @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 64
-
-    /// Hit area above and below a single line of footnote text: 16 + 2 x 14 = 44 pt.
-    private static let hitInset: CGFloat = 14
 
     var body: some View {
         Link(destination: url) {
@@ -567,11 +564,9 @@ struct CatalogueCompactCredit: View {
                 .accentText()
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.vertical, CatalogueCompactCredit.hitInset)
                 .padding(.horizontal, 4)
+                .frame(minHeight: 44, alignment: .bottom)
                 .contentShape(Rectangle())
-                .padding(.vertical, -CatalogueCompactCredit.hitInset)
-                .padding(.horizontal, -4)
         } else {
             Text(L10n.catalogueCredit)
                 .font(.footnote)

@@ -83,11 +83,6 @@ extension Vocabulary.RoasterRadius {
     static var nearMeDefault: Vocabulary.RoasterRadius {
         nearMeChoices.first(where: { radius in radius.meters == 50_000 }) ?? defaultValue
     }
-
-    /// The most of the two choices: the lists of the countries are read for it, whichever is on.
-    static var nearMeLargest: Vocabulary.RoasterRadius {
-        nearMeChoices.max(by: { left, right in left.meters < right.meters }) ?? defaultValue
-    }
 }
 
 extension Vocabulary.CoffeeShopRadius {
