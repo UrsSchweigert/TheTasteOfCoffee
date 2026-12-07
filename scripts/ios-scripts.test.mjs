@@ -414,7 +414,7 @@ test('the app vocabulary is pinned to v6: the types, the bundled folder and --ch
   assert.match(source, /static let version = 6\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.25\.0/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.26\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
   // A folder reference moved to the latest version disagrees with the pin.

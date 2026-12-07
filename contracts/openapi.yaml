@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.25.0
+  version: 0.26.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -822,6 +822,45 @@ paths:
           description: No stored catalogue image has this id.
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /catalogue_pictures/{image_id}:
+    get:
+      operationId: getCataloguePicture
+      summary: The server's small copy of a CoffeeDB coffee's picture (ADR 0072, option A2).
+      description: >-
+        image_id is the one of CatalogueCoffee. The server fetches the
+        roaster's picture once, makes it small (about 30 KB), strips all
+        metadata and keeps the copy for at most 24 hours; this route returns
+        its bytes, so the app never contacts the roasters' shop hosts and the
+        picture address never reaches the app. 404 when the copy has expired
+        or never existed (the app shows the placeholder tile), 503 when the
+        copy cannot be made now, 429 over the per-caller picture cap. No
+        request body, no roaster logo. Show it with the per-record credit
+        "Data by coffeeDB" of the coffee. Not stored by the app.
+      parameters:
+        - $ref: '#/components/parameters/ImageIdPath'
+      responses:
+        '200':
+          description: The small picture, metadata stripped.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/webp:
+              schema:
+                type: string
+                contentMediaType: image/webp
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No copy of this picture exists, or it has expired.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The copy cannot be made now (the picture could not be fetched or shrunk, or pictures are off). No body; try again later or show the placeholder.
 
   /label_photos/{photo_id}/complete:
     post:
@@ -2833,7 +2872,7 @@ components:
         text only and never logged. Show it with the roaster named and the
         per-record credit "Data by coffeeDB", linked to coffeedb_url, which is
         why every answer carries it. No picture (ADR 0067, addendum of
-        2026-12-05).
+        2026-12-05) except the image_id of a small server copy (0.26.0, ADR 0072).
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
@@ -2872,9 +2911,13 @@ components:
           $ref: '#/components/schemas/BeanAttributes'
         image_id:
           description: >-
-            Not set: no image of CoffeeDB is copied (ADR 0067), so the server
-            leaves this out. Kept so that clients built on 0.19.0 still
-            decode; a client shows no picture for a catalogue coffee.
+            Since 0.26.0 (ADR 0072, option A2): the server's own id of a small
+            copy of the coffee's picture, read with GET
+            /catalogue_pictures/{image_id}. Response only; never CoffeeDB's
+            address, which never reaches the app. Left out when the coffee
+            has no picture or pictures are off; the copy lives at most 24
+            hours (a read after that is 404 and the app shows the
+            placeholder).
           $ref: '#/components/schemas/Id'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'
@@ -2908,7 +2951,7 @@ components:
           description: What the confirm screen starts with, as in CatalogueCoffee.
           $ref: '#/components/schemas/BeanAttributes'
         image_id:
-          description: Not set, as in CatalogueCoffee (ADR 0067).
+          description: The picture id, as in CatalogueCoffee (since 0.26.0, ADR 0072).
           $ref: '#/components/schemas/Id'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'

@@ -17,13 +17,14 @@ const SCHEMA_TYPES = ['string', 'number', 'integer', 'boolean', 'object', 'array
 const JSON_MEDIA_TYPE = 'application/json';
 const CSV_MEDIA_TYPE = 'text/csv';
 const JPEG_MEDIA_TYPE = 'image/jpeg';
+const WEBP_MEDIA_TYPE = 'image/webp';
 /**
  * Response bodies that are not JSON: the CSV export and the stored copy of a
- * catalogue image (ADR 0011). Each must be exactly
+ * catalogue image (ADR 0011) or catalogue picture (ADR 0072, jpeg or webp). Each must be exactly
  * `{ type: string, contentMediaType: <the media type> }`, and only in a
  * response; request bodies are JSON only.
  */
-export const RAW_RESPONSE_MEDIA_TYPES = [CSV_MEDIA_TYPE, JPEG_MEDIA_TYPE];
+export const RAW_RESPONSE_MEDIA_TYPES = [CSV_MEDIA_TYPE, JPEG_MEDIA_TYPE, WEBP_MEDIA_TYPE];
 const SCHEMAS_PREFIX = '#/components/schemas/';
 
 /** Extension keywords that bind a schema to the vocabulary. See README.md. */
