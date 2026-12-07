@@ -174,15 +174,18 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
   'AWS::IAM::Role': { why: 'one least-privilege role per function', names: [optionalName('RoleName')] },
   // Inline policy names are not ARNs; CupmarkCfnExecution scopes iam:PutRolePolicy by role.
   'AWS::IAM::Policy': { why: 'inline policies of the function roles', names: [] },
-  'AWS::Cognito::UserPool': { why: 'Sign in with Apple', names: [optionalName('UserPoolName')] },
-  'AWS::Cognito::UserPoolClient': { why: 'iOS app client', names: [optionalName('ClientName')] },
+  'AWS::Cognito::UserPool': { why: 'Sign in with Apple, and the admins\' pool (M4-T38)', names: [optionalName('UserPoolName')] },
+  'AWS::Cognito::UserPoolClient': { why: 'iOS app client and admin page client', names: [optionalName('ClientName')] },
+  // M4-T38: the admins' group (no IAM role attached); its name is a label, not a resource name.
+  'AWS::Cognito::UserPoolGroup': { why: 'admins group of the operator pool (ADR 0060 addendum)', names: [] },
   'AWS::Cognito::UserPoolIdentityProvider': { why: 'Apple identity provider', names: [] },
   // ADR 0015: the deploy-time resource that creates the Sign in with Apple provider.
   'Custom::CupmarkAppleIdentityProvider': { why: 'Sign in with Apple provider (ADR 0015)', names: [] },
   'AWS::Cognito::UserPoolDomain': {
-    why: 'hosted domain for the Apple flow',
-    // Exactly `cupmark-<stage>`: the owner registered that return URL with Apple (M0-T7).
-    names: [{ path: ['Domain'], prefixes: [`${NAME_PREFIX}{stage}`], required: true, exact: true }],
+    why: 'hosted domain for the Apple flow, and for the admins\' sign-in (M4-T38)',
+    // Exactly `cupmark-<stage>` (the owner registered that return URL with Apple, M0-T7)
+    // or `cupmark-<stage>-operator` (the admin pool).
+    names: [{ path: ['Domain'], prefixes: [`${NAME_PREFIX}{stage}`, `${NAME_PREFIX}{stage}-operator`], required: true, exact: true }],
   },
   'AWS::ApiGatewayV2::Api': { why: 'HTTP API', names: [requiredName('Name')] },
   'AWS::ApiGatewayV2::Stage': { why: 'HTTP API stage with throttling', names: [] },

@@ -16,6 +16,8 @@ const PINNED: Readonly<Record<string, string>> = {
   DataDeletionLogBucket57550E3D: 'AWS::S3::Bucket',
   DataPicturesBucketB7584E4C: 'AWS::S3::Bucket',
   IdentityUserPool96FE3B9B: 'AWS::Cognito::UserPool',
+  // The admins' pool (M4-T38): retained and keyed by its users' ids like the app's.
+  AdminUserPoolFA1C6C1C: 'AWS::Cognito::UserPool',
 };
 
 describe.each(STAGES)('stage %s', (stage) => {

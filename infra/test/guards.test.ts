@@ -281,12 +281,12 @@ describe('(c) names', () => {
   });
 
   it.each(['cupmark-dev-x', 'cupmark-devx', 'cupmark-prod', 'other'])(
-    'fails on a Cognito domain prefix other than exactly cupmark-dev: %s',
+    'fails on a Cognito domain prefix other than exactly cupmark-dev or cupmark-dev-operator: %s',
     (domain) => {
       const violations = violationsAfter((stack) => {
         new cognito.CfnUserPoolDomain(stack, 'Domain', { domain, userPoolId: 'eu-central-1_abcdefghi' });
       });
-      expectViolation(violations, 'name', /UserPoolDomain.Domain ".*" must be exactly cupmark-dev$/);
+      expectViolation(violations, 'name', /UserPoolDomain.Domain ".*" must be exactly cupmark-dev or cupmark-dev-operator$/);
     },
   );
 

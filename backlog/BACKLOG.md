@@ -3522,7 +3522,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Items expire by TTL after the ADR's retention.
 
 ### M4-T36 Backend: admin read routes
-- status: todo (T33, T34 and T35 are done)
+- status: done (2026-12-07: ten GET routes of admin API 0.4.0 in `backend/src/admin/` with their own entry `handlers/admin-read.ts`, reads in `repository/admin-repository.ts`, feedback list through `gsi1` (`FEEDBACK#ALL`, set by `createFeedback`, no new resource); admin zod schemas generated to `src/generated/admin.ts`; infra wiring, the operator authorizer and the `Query` grant on `gsi1` are M4-T38. Not in this task, left to their own tasks: the brand, roaster, review-queue, photo, curated and contributor reads of the same contract (M7, M8). No aggregate is read by any admin route, so the 5-rater rule is held by a structural test)
 - owner: backend-engineer
 - depends: M4-T35, M4-T14, M4-T16
 - implements: ADR 0048
@@ -3543,7 +3543,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - User-facing behaviour of the app's routes does not change for a bean not hidden.
 
 ### M4-T38 Infra: operator login and admin API authorizer
-- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
+- status: done (2026-12-07: `infra/src/admin.ts`, built and tested, not deployed. Separate pool `cupmark-<stage>-operator` with TOTP and the group `admins`, a separate admin HTTP API with a JWT authorizer on that pool and client only, the ten T36 GET routes, the `admin-read` Lambda with a read-only role, no access logs (they would need a wider execution policy), tests in `infra/test/admin.test.ts`. Owner, after a dev deploy: create the admin users with TOTP. See ADR 0048 addendum of 2026-12-07)
 - owner: infra-engineer
 - needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
 - depends: M4-T33

@@ -166,3 +166,10 @@ All views are read first; writes only where named in point 6. Every automated de
 ## Addendum 2026-12-04: alarm for a failed audit write deferred
 
 Owner decision: until the admin page exists, a failed audit write is one fixed log line (`{"operation":"audit","status":"FAILED","process_id":...,"error":...}`) with no metric and no alarm. This replaces, for now, the sentence of the decision above that such a failure raises a metric on the alerts topic. The metric and alarm are an acceptance criterion of M4-T40.
+
+## Addendum 2026-12-07: the operator pool, its API and the group (M4-T38)
+
+- The admin routes are on their own HTTP API `cupmark-<stage>-admin-api`, not on the app's API (a refinement of answer 5 of 2026-12-01: same Lambda-per-route-group, no new fee). Reasons: its own authorizer, throttle and CORS origin (T39), and no change to the app's API, authorizer or its tests. An app-pool token fails the operator authorizer (wrong issuer and audience) and an operator token fails the app's.
+- Who may use the routes: every user of the operator pool. The pool is the gate: no sign-up, users created only by the owner or a named deputy (ADR 0060 addendum), TOTP for all. The group `admins` lists them. The authorizer cannot check a group, and the backend guard checks `token_use`, `client_id` and `sub`, not `cognito:groups`; this is accepted because the pool holds only admins. If a non-admin were ever added to the pool, a `cognito:groups` check in `admin/operator.ts` would be the second gate; it is not needed now, and is a small backend change if the owner wants defence in depth.
+- No access logs on the admin API at first: API Gateway log delivery needs account-wide CloudWatch Logs permissions (`PutResourcePolicy` and others on `*`) that would widen the execution policy of a shared account. The Lambda's own log group has the app-level lines. Reopen if the owner approves such a policy change.
+- No policy change is needed for this change.

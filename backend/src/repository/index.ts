@@ -33,3 +33,5 @@ export { AUDIT_ONCE_TTL_SECONDS, AUDIT_RETENTION_MONTHS, AUDIT_WRITE_TIMEOUT_MS,
 export type { AuditRepositoryOptions } from './audit-repository.ts';
 export { NOTIFICATION_MARKER_TTL_SECONDS, SubscriptionRepository } from './subscription-repository.ts';
 export type { ClaimOutcome, NotificationOutcome, SubscriptionRepositoryOptions, SubscriptionWrite } from './subscription-repository.ts';
+export { AUDIT_MONTHS, AdminRepository, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS, MAX_QUERIES_PER_PAGE } from './admin-repository.ts';
+export type { AccountView, AdminPage, AdminReadStore, AdminRepositoryOptions, AuditFilter, AuditQuery, ItemCountsOfAccount, ModeratedBean } from './admin-repository.ts';
