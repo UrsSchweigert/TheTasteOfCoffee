@@ -159,7 +159,9 @@ struct ShelfEntryEditorScreen: View {
                 .surfaceRow()
             }
             if let route = brewRoute {
-                // What is known about the bag, then the bean's description: both open (M2-T118).
+                // The order of a stored bag (M2-T180): "Information", the bag's characteristics ("Merkmale"), the catalogue
+                // record, the recipes, the taste reference (the reference of the criteria, so directly above "My brews"),
+                // "My brews", the photos, then "Details" below.
                 ShelfEntryInformationSection(model: model, vocabulary: vocabulary, language: language) {
                     brewsLink(route)
                 } photo: {
@@ -167,37 +169,42 @@ struct ShelfEntryEditorScreen: View {
                 } wrongCoffee: {
                     wrongCoffeeButton
                 }
+                // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
+                if model.canEditAttributes {
+                    ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: true)
+                }
                 // The coffee picked from CoffeeDB and its roaster, with the credits (M7-T16).
                 CatalogueRecordSection(record: catalogueRecord)
-                // The taste reference (M2-T130): its own card under "Information", no header; nothing without a match.
-                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
-            }
-            // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
-            if model.canEditAttributes {
-                ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: brewRoute != nil)
-            }
-            // The confirm screen of a coffee the catalogue has, after its characteristics and before the reference as on
-            // the Open Food Facts confirm screen: the bean's community overall before the bag exists, for a user who may
-            // read it, else the teaser (M4-T24, ADR 0046 point 3).
-            if brewRoute == nil, model.isConfirmingCatalogueBean {
-                CommunityConfirmSection(state: community.state)
-            }
-            if brewRoute != nil {
                 // The recipes, one tap from a brew once open (M2-T27).
                 if let repeats {
                     BrewStartSection(model: repeats, vocabulary: vocabulary, language: language) { start in
                         brewing = start
                     }
                 }
+                // The taste reference (M2-T130): its own card, no header, directly above "My brews"; nothing without a match.
+                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
                 // The user's own averages for this bag (M2-T44), with the reference's bands. The rows carry the bean's
                 // community numbers when the server gave them (M4-T23).
                 CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, expansion: $averagesGroup, community: community.state)
+                // Always there and open, with no photos too (M2-T180).
                 if let photos {
                     BagPhotosSection(model: photos)
                 }
-            } else if model.hasBean {
-                // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
-                TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
+            } else {
+                // The bag's own characteristics, editable with brews or without (M2-T104, ADR 0052).
+                if model.canEditAttributes {
+                    ShelfEntryCharacteristicsSection(model: model, vocabulary: vocabulary, language: language, startsOpen: false)
+                }
+                // The confirm screen of a coffee the catalogue has, after its characteristics and before the reference as on
+                // the Open Food Facts confirm screen: the bean's community overall before the bag exists, for a user who may
+                // read it, else the teaser (M4-T24, ADR 0046 point 3).
+                if model.isConfirmingCatalogueBean {
+                    CommunityConfirmSection(state: community.state)
+                }
+                if model.hasBean {
+                    // A bag being added has no averages: the reference of the chosen bean stands on its own (M2-T97).
+                    TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, collapsible: true)
+                }
             }
             // A stored bag shows its dates once, in "Information" (M2-T179).
             if brewRoute == nil {

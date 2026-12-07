@@ -91,8 +91,8 @@ final class BagScreenUITests: XCTestCase {
 
     /// "Information" (M2-T130, M2-T148): no row for the coffee, whose name is at the top; the bag's last brew with its
     /// recipe, which opens the brew's rating; "Wrong coffee?" at the bottom, which says why it is off while the bag has
-    /// brews, with no icon of its own; and the reference card directly under the group, with no header, before the
-    /// characteristics. "My brews" has no card of its own any more.
+    /// brews, with no icon of its own; and (since M2-T180) the reference card, with no header, below the
+    /// recipes and directly above "My brews". "My brews" has no card of its own any more.
     @MainActor
     func testInformationHoldsTheLastBrewAndWrongCoffeeAndTheReferenceFollowsIt() throws {
         let app = UITestKit.launch(screen: "shelf")
@@ -117,20 +117,89 @@ final class BagScreenUITests: XCTestCase {
         let status = element("shelf-entry-info-status", in: app)
         let change = app.buttons["shelf-entry-change-bean"]
         let card = element("reference-card", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app), "the reference card shows with every other group untouched")
-        XCTAssertEqual(app.buttons["form-averages-header"].exists ? app.buttons["form-averages-header"].value as? String : "Collapsed", "Collapsed")
-        XCTAssertTrue(status.exists && change.exists, "the end of Information is above the card")
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, attempts: 30), "the end of Information is in reach")
+        XCTAssertTrue(status.exists && change.exists, "the end of Information")
         XCTAssertEqual(change.label, "Wrong coffee?")
         XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
         XCTAssertFalse(UITestKit.isOff(change), "it works with brews (ADR 0064)")
         XCTAssertFalse(app.buttons["shelf-entry-bean-locked-reason"].exists, "no info icon of its own")
         XCTAssertLessThanOrEqual(status.frame.maxY, change.frame.minY + 1, "it is at the bottom of Information")
-        XCTAssertLessThanOrEqual(change.frame.maxY, card.frame.minY + 1, "the card is under Information")
-        XCTAssertLessThan(card.frame.minY - change.frame.maxY, 60, "directly under it, with no header between")
+        XCTAssertTrue(UITestKit.scrollToMiddle(card, in: app, attempts: 30), "the reference card shows with every other group untouched")
+        XCTAssertEqual(app.buttons["form-averages-header"].exists ? app.buttons["form-averages-header"].value as? String : "Collapsed", "Collapsed")
         XCTAssertTrue(app.buttons["info-reference-note"].exists, "the card keeps its explanation in its heading line")
-        let characteristics = app.buttons["form-characteristics-header"]
-        XCTAssertTrue(UITestKit.scrollToMiddle(characteristics, in: app, attempts: 25), "the characteristics follow")
         XCTAssertFalse(app.buttons["form-reference-header"].exists, "the card has no section header")
+    }
+
+    /// Scrolls to `upper`, then until `lower` is built too, and reads their positions.
+    @MainActor
+    private func assertOrder(_ upper: XCUIElement, above lower: XCUIElement, in app: XCUIApplication, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(UITestKit.scrollToMiddle(upper, in: app, attempts: 30), "\(message): the upper one is not in reach", file: file, line: line)
+        var tries = 0
+        while !lower.exists, tries < 4 {
+            tries += 1
+            _ = UITestKit.swipeUpIfPossible(app)
+        }
+        XCTAssertTrue(lower.exists, "\(message): the lower one is not built", file: file, line: line)
+        XCTAssertLessThan(upper.frame.minY, lower.frame.minY, message, file: file, line: line)
+    }
+
+    /// The order of the groups of a stored bag (M2-T180): top box, actions, Information, Merkmale directly under it,
+    /// the recipes, the reference card directly above "My brews", then the photos and "Details".
+    @MainActor
+    func testTheGroupsComeInTheNewOrder() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
+
+        let information = app.buttons["form-information-header"]
+        let change = app.buttons["shelf-entry-change-bean"]
+        let characteristics = app.buttons["form-characteristics-header"]
+        let repeats = app.buttons["form-repeat-header"]
+        let card = element("reference-card", in: app)
+        let averages = app.buttons["form-averages-header"]
+        let photos = app.buttons["form-photos-header"]
+        let details = app.buttons["form-details-header"]
+        XCTAssertLessThanOrEqual(app.buttons["shelf-entry-brew"].frame.maxY, information.frame.minY + 1, "Information follows the actions")
+
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, attempts: 30), "the end of Information is in reach")
+        XCTAssertTrue(UITestKit.scrollToMiddle(characteristics, in: app, attempts: 30), "Merkmale is in reach")
+        XCTAssertGreaterThanOrEqual(characteristics.frame.minY, change.frame.maxY - 1, "Merkmale is below Information")
+        assertOrder(characteristics, above: repeats, in: app, "the recipes follow Merkmale")
+        assertOrder(repeats, above: card, in: app, "the reference card follows the recipes")
+        assertOrder(card, above: averages, in: app, "My brews follows the card")
+        XCTAssertLessThan(averages.frame.minY - card.frame.maxY, 60, "the card stands directly above My brews")
+        assertOrder(averages, above: photos, in: app, "the photos follow My brews")
+        assertOrder(photos, above: details, in: app, "Details follow the photos")
+        XCTAssertFalse(app.buttons["form-dates-header"].exists)
+    }
+
+    /// The photos group is expanded on opening, with photos and without (M2-T180); the empty line shows when none.
+    @MainActor
+    func testThePhotosGroupIsOpenOnOpeningWithAndWithoutPhotos() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        for wanted in [true, false] {
+            XCTAssertTrue(openBag(withBrews: wanted, in: app), "the bag (with brews: \(wanted)) did not open")
+            let header = app.buttons["form-photos-header"]
+            XCTAssertTrue(UITestKit.scrollToMiddle(header, in: app, attempts: 30), "the photos header is in reach")
+            XCTAssertEqual(header.value as? String, "Expanded", "the photos start open")
+            if wanted {
+                XCTAssertTrue(UITestKit.scrollToMiddle(app.buttons.matching(identifier: "bag-photo").firstMatch, in: app), "the photos show")
+            } else {
+                XCTAssertTrue(UITestKit.scrollToMiddle(element("bag-photos-empty", in: app), in: app), "the empty line shows")
+            }
+            if wanted {
+                app.navigationBars.buttons.firstMatch.tap()
+            }
+        }
+    }
+
+    /// The add and confirm screens keep their order (M2-T180): the dates group is above the bag-and-price group.
+    @MainActor
+    func testTheAddScreenKeepsItsGroups() throws {
+        let app = UITestKit.launch(screen: "lookup-result", extraArguments: ["-CupmarkUITestOpenFoodFactsHit"])
+        XCTAssertTrue(app.buttons["lookup-confirm"].waitForExistence(timeout: 30), "the lookup did not show the confirm screen")
+        XCTAssertTrue(app.buttons["form-dates-header"].exists || UITestKit.scrollToMiddle(app.buttons["form-dates-header"], in: app), "Dates")
+        assertOrder(app.buttons["form-dates-header"], above: app.buttons["form-bag-header"], in: app, "the bag group follows the dates")
+        XCTAssertFalse(app.buttons["form-details-header"].exists, "no Details while adding")
     }
 
     /// The top box shows the bag graphic of the shelf, never a photo (M2-T177): on the fixture with photos and four
@@ -193,7 +262,7 @@ final class BagScreenUITests: XCTestCase {
 
         let groups: [(String, String)] = [
             ("form-information", "Expanded"), ("form-characteristics", "Expanded"), ("form-repeat", "Collapsed"),
-            ("form-averages", "Collapsed"), ("form-photos", "Collapsed"), ("form-details", "Collapsed"),
+            ("form-averages", "Collapsed"), ("form-photos", "Expanded"), ("form-details", "Collapsed"),
         ]
         for (group, value) in groups {
             let header = app.buttons["\(group)-header"]
@@ -257,7 +326,6 @@ final class BagScreenUITests: XCTestCase {
     func testThePhotosOfTheBagOpenInTheViewer() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
-        XCTAssertFalse(element("bag-photo", in: app).exists, "the photos start closed")
         XCTAssertTrue(UITestKit.expandFormSection("form-photos", in: app), "the photos open")
         let photos = app.buttons.matching(identifier: "bag-photo")
         XCTAssertTrue(UITestKit.scrollToMiddle(photos.firstMatch, in: app), "a photo is in reach")
