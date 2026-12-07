@@ -43,6 +43,14 @@ export function coffeeDbSwitchParameter(stage: StageName): string {
 }
 
 /**
+ * The pictures switch (ADR 0072 addendum): a standard parameter the owner or lead sets by
+ * hand; pictures are on only while it is exactly `on`. CDK never creates it (M7-T104).
+ */
+export function picturesSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/pictures-enabled`;
+}
+
+/**
  * The CoffeeDB API key (ADR 0053 point 4, as ADR 0013): a SecureString with the
  * AWS-managed `aws/ssm` key, which the owner creates by hand. CDK never creates it.
  */
@@ -186,6 +194,9 @@ export class CupmarkApi extends Construct {
         // ADR 0067: the names only; the owner sets both values by hand.
         COFFEEDB_SWITCH_PARAMETER: coffeeDbSwitchParameter(stage),
         COFFEEDB_KEY_PARAMETER: coffeeDbKeyParameter(stage),
+        // ADR 0072 addendum (M7-T93, M7-T104): the picture copy bucket and its switch name.
+        PICTURES_BUCKET: data.picturesBucket.bucketName,
+        PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
         // signs label photo uploads to `uploads/` and writes stripped ones to `labels/`
         // (ADR 0016).
@@ -225,6 +236,17 @@ export class CupmarkApi extends Construct {
           sid: 'CoffeeDbParameters',
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(coffeeDbSwitchParameter(stage)), parameterArn(coffeeDbKeyParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'PicturesSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(picturesSwitchParameter(stage))],
+        }),
+        // Read and write the copies, nothing else: no list, no delete (the lifecycle expires them).
+        new iam.PolicyStatement({
+          sid: 'CataloguePictures',
+          actions: ['s3:GetObject', 's3:PutObject'],
+          resources: [data.picturesBucket.arnForObjects('*')],
         }),
         new iam.PolicyStatement({
           sid: 'CatalogueImages',

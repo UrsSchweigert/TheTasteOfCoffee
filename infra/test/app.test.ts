@@ -73,9 +73,9 @@ describe('the Cupmark app', () => {
       for (const r of Object.values(template.Resources)) counts[r.Type] = (counts[r.Type] ?? 0) + 1;
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
-        // photos, backups and the deletion log (ADR 0017).
-        'AWS::S3::Bucket': 3,
-        'AWS::S3::BucketPolicy': 3,
+        // photos, backups, the deletion log (ADR 0017) and the picture copies (ADR 0072).
+        'AWS::S3::Bucket': 4,
+        'AWS::S3::BucketPolicy': 4,
         'AWS::Cognito::UserPool': 1,
         'AWS::Cognito::UserPoolDomain': 1,
         'AWS::Cognito::UserPoolClient': 1,

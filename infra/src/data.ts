@@ -92,6 +92,14 @@ function bucketName(stage: StageName, part: string): string {
   return Fn.join('', [`${resourceName(stage, part)}-`, Aws.ACCOUNT_ID]);
 }
 
+/** Picture copies expire after this many days (ADR 0072 addendum: the record cache is 24 h). */
+export const PICTURES_EXPIRE_AFTER_DAYS = 1;
+
+/** `cupmark-catalogue-pictures-<stage>` (M7-T104). */
+export function picturesBucketName(stage: StageName): string {
+  return `${NAME_PREFIX}catalogue-pictures-${stage}`;
+}
+
 /** Properties every bucket shares: private, versioned, TLS only, S3-managed keys, RETAIN. */
 function privateBucketProps(): s3.BucketProps {
   return {
@@ -110,6 +118,7 @@ export class CupmarkData extends Construct {
   public readonly photoBucket: s3.Bucket;
   public readonly backupBucket: s3.Bucket;
   public readonly deletionLogBucket: s3.Bucket;
+  public readonly picturesBucket: s3.Bucket;
 
   public constructor(scope: Construct, id: string, props: CupmarkDataProps) {
     super(scope, id);
@@ -215,6 +224,27 @@ export class CupmarkData extends Construct {
       ],
     });
 
+    // The server copy of the CoffeeDB pictures (ADR 0072 addendum, option A2, M7-T104): small
+    // tiles the API fetches, shrinks and keeps for a day, served only through
+    // `GET /catalogue_pictures/{image_id}`. A cache, not data: objects expire after
+    // 1 day (the 24 h record cache), so there is nothing to keep or restore. Versioning is on
+    // because the stateful guard requires it for every bucket; noncurrent versions and delete
+    // markers go after 1 day too, so no copy outlives its day by more than a day. The name has
+    // no account suffix, as the owner specified it.
+    this.picturesBucket = new s3.Bucket(this, 'PicturesBucket', {
+      ...privateBucketProps(),
+      bucketName: picturesBucketName(stage),
+      lifecycleRules: [
+        {
+          id: 'expire-pictures',
+          expiration: Duration.days(PICTURES_EXPIRE_AFTER_DAYS),
+          noncurrentVersionExpiration: Duration.days(PICTURES_EXPIRE_AFTER_DAYS),
+          abortIncompleteMultipartUploadAfter: Duration.days(1),
+        },
+        { id: 'remove-expired-delete-markers', expiredObjectDeleteMarker: true },
+      ],
+    });
+
     // Outputs of this stack only; no exports, nothing is imported elsewhere.
     const streamArn = this.table.tableStreamArn;
     if (streamArn === undefined) throw new Error('the table must have a stream');
@@ -228,6 +258,10 @@ export class CupmarkData extends Construct {
     new CfnOutput(this, 'DeletionLogBucketName', {
       value: this.deletionLogBucket.bucketName,
       description: 'Account deletion log bucket (ADR 0017)',
+    });
+    new CfnOutput(this, 'PicturesBucketName', {
+      value: this.picturesBucket.bucketName,
+      description: 'CoffeeDB picture copies, expire after 1 day (ADR 0072)',
     });
   }
 }

@@ -14,11 +14,12 @@ const PINNED: Readonly<Record<string, string>> = {
   DataPhotoBucketAD8405B8: 'AWS::S3::Bucket',
   DataBackupBucket76592319: 'AWS::S3::Bucket',
   DataDeletionLogBucket57550E3D: 'AWS::S3::Bucket',
+  DataPicturesBucketB7584E4C: 'AWS::S3::Bucket',
   IdentityUserPool96FE3B9B: 'AWS::Cognito::UserPool',
 };
 
 describe.each(STAGES)('stage %s', (stage) => {
-  it('keeps the logical ids of the table, the three buckets and the user pool', () => {
+  it('keeps the logical ids of the table, the four buckets and the user pool', () => {
     const { stages } = testApp({ context: { stage } });
     const core = stages[0]?.core;
     if (core === undefined) throw new Error(`stage ${stage} missing`);
