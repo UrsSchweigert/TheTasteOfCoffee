@@ -28,6 +28,14 @@
 //   (or PHOTO_BUCKET) is missing or invalid, DELETE /account answers 500 with
 //   a fixed code before it changes anything; every other route keeps working.
 //
+// - PICTURES_BUCKET: the pictures bucket (`cupmark-catalogue-pictures-<stage>`,
+//   M7-T104; ADR 0072 option A2), holding the small copies of CoffeeDB
+//   pictures for a day at most; validated like PHOTO_BUCKET. PICTURES_SWITCH_PARAMETER:
+//   `/cupmark/<stage>/pictures-enabled`, a standard parameter the owner sets by
+//   hand (CDK never creates it); pictures are on only while its value is exactly
+//   `on`. Either missing, invalid or unreadable means off: `image_id` is left
+//   out of every coffee and GET /catalogue_pictures/{image_id} answers 404.
+//
 // - FEEDBACK_DAILY_LIMIT: feedback messages per user and UTC day, default 5
 //   (feedbackLimitFromEnv in feedback.ts; a bad value makes POST /feedback 503).
 // - PLACEMENT_DAILY_CAP: placement events per user and UTC day, default 100
@@ -53,6 +61,8 @@ export const ENV = {
   openFoodFactsContact: 'OFF_CONTACT',
   openFoodFactsLookupCap: 'OFF_LOOKUP_CAP',
   photoBucket: 'PHOTO_BUCKET',
+  picturesBucket: 'PICTURES_BUCKET',
+  picturesSwitchParameter: 'PICTURES_SWITCH_PARAMETER',
   deletionLogBucket: 'DELETION_LOG_BUCKET',
   userPoolId: 'USER_POOL_ID',
   feedbackDailyLimit: 'FEEDBACK_DAILY_LIMIT',

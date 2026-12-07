@@ -6,7 +6,7 @@ import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
 import type { Fetch } from '../../src/coffeedb/client.ts';
-import { catalogueCoffeeId, countryId, roasterId } from '../../src/coffeedb/ids.ts';
+import { catalogueCoffeeId, countryId, pictureId, roasterId } from '../../src/coffeedb/ids.ts';
 import {
   COUNTRIES_BUILD_HOLD_MS,
   COUNTRIES_BUILD_MS,
@@ -359,6 +359,7 @@ describe('the way back (M7-T75)', () => {
         processId: 'washed',
         roastLevel: 'light',
         coffeedbUrl: `https://coffeedb.pro/coffees/${OTHER_COFFEE_ID}`,
+        imageId: pictureId('https://images.example/coffee.jpg'),
         roasterId: ROASTER_OUR_ID,
         source: { coffeeId: OTHER_COFFEE_ID, roasterSlug: ROASTER_SLUG },
       },

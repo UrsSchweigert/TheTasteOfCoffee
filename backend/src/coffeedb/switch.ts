@@ -11,12 +11,20 @@
 import { GetParameterCommand } from '@aws-sdk/client-ssm';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 
+//
+// The pictures switch (M7-T93; ADR 0072 addendum of 2026-12-07) is the same
+// reader on `/cupmark/<stage>/pictures-enabled`, named by
+// PICTURES_SWITCH_PARAMETER: off by default (no parameter, no value `on`), and
+// it turns off only the pictures (the field `image_id` and the route).
+
 export const COFFEEDB_SWITCH_PARAMETER_ENV = 'COFFEEDB_SWITCH_PARAMETER';
+export const PICTURES_SWITCH_PARAMETER_ENV = 'PICTURES_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
 export const SWITCH_REFRESH_MS = 60_000;
 
 /** Exactly the parameters of ADR 0067, so no other project's parameter can be named (CLAUDE.md, invariant 9). */
 const PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coffeedb-enabled$/;
+const PICTURES_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/pictures-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
   readonly parameterName: string | undefined;
@@ -27,9 +35,18 @@ export interface CoffeeDbSwitchOptions {
 
 /** A reader of the switch: true while lookups are on. */
 export function coffeeDbSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, PARAMETER_NAME);
+}
+
+/** A reader of the pictures switch: true while pictures are on. */
+export function picturesSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, PICTURES_PARAMETER_NAME);
+}
+
+function parameterSwitch(options: CoffeeDbSwitchOptions, pattern: RegExp): () => Promise<boolean> {
   const now = options.now ?? Date.now;
   const name = options.parameterName;
-  const usable = name !== undefined && PARAMETER_NAME.test(name);
+  const usable = name !== undefined && pattern.test(name);
   let current: { readonly on: boolean; readonly readAt: number } | undefined;
   let reading: Promise<boolean> | undefined;
 

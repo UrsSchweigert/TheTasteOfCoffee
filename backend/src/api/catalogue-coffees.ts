@@ -65,6 +65,12 @@ export type KeptCoffeeStore = Pick<CoffeeDbStore, 'readKeptCoffee' | 'renameKept
 export interface CoffeeDbDependencies {
   readonly lookup?: CoffeeDbLookup;
   readonly kept: KeptCoffeeStore;
+  /**
+   * Whether pictures are on (M7-T93: the `pictures-enabled` switch and a
+   * bucket). Absent or false: `image_id` is left out of every coffee, as if
+   * the coffee had no picture.
+   */
+  readonly picturesOn?: () => Promise<boolean>;
 }
 
 /** The bean store's part: the pointer from a catalogue coffee to its bean, and the create. */
@@ -189,7 +195,7 @@ function isOffered(coffee: LookupCoffee): boolean {
 }
 
 /** A coffee as an item of a list (always `available: true` there, ADR 0070) or of the detail, where `available` is false for an archived coffee too. */
-function catalogueCoffeeOf(coffee: LookupCoffee): CatalogueCoffee {
+function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): CatalogueCoffee {
   const prefill = prefillOf(coffee);
   return {
     catalogue_coffee_id: coffee.catalogueCoffeeId,
@@ -198,7 +204,17 @@ function catalogueCoffeeOf(coffee: LookupCoffee): CatalogueCoffee {
     vocabulary_version: prefill.vocabularyVersion,
     prefill_attributes: prefill.attributes,
     coffeedb_url: coffee.coffeedbUrl,
+    ...(pictures && coffee.imageId !== undefined ? { image_id: coffee.imageId } : {}),
   };
+}
+
+/** Whether pictures are on; a switch that cannot be read is off. */
+async function picturesAreOn(coffeeDb: CoffeeDbDependencies): Promise<boolean> {
+  try {
+    return (await coffeeDb.picturesOn?.()) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** A locale-independent sort key: compatibility-decomposed, marks removed, lower-cased without a locale. */
@@ -314,6 +330,7 @@ export async function listRoasterCoffees(
   const { limit } = plan;
   const sign = (pageOffset: number, skip: number): { next_cursor: string } => ({ next_cursor: signer.sign(list, user, [pageOffset, skip].join('-')) });
   const items: CatalogueCoffee[] = [];
+  const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
   // Dropped in the source pages this request looked at (a re-read cached page counts again).
   let dropped = 0;
   let extra = 0;
@@ -333,7 +350,7 @@ export async function listRoasterCoffees(
     }
     const offered = found.value.items.filter(isOffered);
     dropped += found.value.items.length - offered.length;
-    const sorted = offered.map(catalogueCoffeeOf).sort(compareCoffees);
+    const sorted = offered.map((coffee) => catalogueCoffeeOf(coffee, pictures)).sort(compareCoffees);
     const taken = sorted.slice(skip, skip + (limit - items.length));
     items.push(...taken);
     const served = skip + taken.length;
@@ -377,7 +394,8 @@ export async function getCatalogueCoffee(
       return refused(found);
     case 'ok': {
       const beanId = await store.findBeanIdByCatalogueCoffee(catalogueCoffeeId);
-      return answer(200, CatalogueCoffeeDetailSchema, { ...catalogueCoffeeOf(found.value), ...(beanId === undefined ? {} : { bean_id: beanId }) });
+      const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
+      return answer(200, CatalogueCoffeeDetailSchema, { ...catalogueCoffeeOf(found.value, pictures), ...(beanId === undefined ? {} : { bean_id: beanId }) });
     }
   }
 }

@@ -5083,7 +5083,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `CatalogueCoffee` (list and detail answers) gains `image_id` (optional, a server-generated id, response only; the picture address never reaches the app). New route `GET /catalogue_pictures/{image_id}` (token required): answers the small picture (`image/jpeg` or `image/webp`, about 30 KB), 404 when the copy has expired or never existed, 503 when it cannot be made, 429 like the pick flow. No roaster logo. API version bumped; generated backend and iOS types updated; lints and tests pass; the route is listed as not yet wired until M7-T104 (CONTRACT_ONLY).
 
 ### M7-T93 Backend: fetch, shrink, keep for a day and serve the pictures
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-images
 - depends: M7-T92, M7-T104

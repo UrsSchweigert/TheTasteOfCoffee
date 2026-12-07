@@ -163,6 +163,7 @@ describe.skipIf(!local.reachable)('CoffeeDB store on DynamoDB Local', () => {
       varietyId: undefined,
       processId: undefined,
       roastLevel: 'light',
+      imageUrl: undefined,
     };
     const id = catalogueCoffeeId(COFFEE_ID);
     await store.writeCoffee(id, { kind: 'ok', value: coffee }, new Date(clock.now));
