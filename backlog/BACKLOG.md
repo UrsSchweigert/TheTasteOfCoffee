@@ -5656,7 +5656,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
 ### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T178, M2-T179, M2-T180; same screen, one macOS run)
 - depends: none
@@ -5671,7 +5671,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
 
 ### M2-T178 iOS: "Set as primary" button in the top box, "Order in shelf" is removed
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T179, M2-T180)
 - depends: none (the top box is also edited by M2-T177: build in the same branch, T177 first)
@@ -5686,7 +5686,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests.
 
 ### M2-T179 iOS: the purchase date appears once, size and price move into a collapsed "Details" group
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T178, M2-T180)
 - depends: none
@@ -5701,7 +5701,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests.
 
 ### M2-T180 iOS: the photos group is always shown and open, the groups of the bag screen come in the new order
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179)
 - depends: M2-T179
@@ -5713,6 +5713,18 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Nothing else changes in the groups; the add and confirm screens keep their order (a test shows it).
   - Tests: the UI test of the order, a UI test that the photos group is expanded on opening (header value "Expanded") with and without photos; the tests that expanded `form-photos` first are changed to not tap when it is already open; the small-phone and Dynamic Type layout tests pass.
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`).
+
+### M2-T189 iOS: the own photo is a small button on the bag graphic; the photo rows leave "Information"
+- status: done
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179, M2-T180)
+- depends: M2-T177
+- implements: owner request of 2026-12-07 ("retake picture as a small button on the bag graphic"); M2-T166, ADR 0066
+- acceptance:
+  - The top box shows a small button (44 pt, `BagOwnPhotoButton`) at the bottom trailing corner of the bag graphic: "Add Photo" (`bag-photo-add`) while the bag has no own photo, else a menu (`bag-photo-menu`, VoiceOver "Photo of this bag") with "Retake Photo" (`bag-photo-retake`) and "Remove Photo" (`bag-photo-remove`, asks first). No button without a camera, with access denied or while a photo is prepared. The hint says the photo stays on this phone.
+  - The rows Add, Retake, Remove, the instruction and the info icon are gone from "Information"; it still shows what needs saying: the Settings link when access is denied, the progress line, the failed note and the "no shelf label" hint. The own photo stays on the device only; nothing in the store, sync or contract changes.
+  - Not done (doubt raised to the lead): the removal of "Wrong coffee?" (M2-T148). No control named "Different Bean" exists in the app; "Wrong coffee?" is the only way to put a bag on another coffee (ADR 0064, M2-T152), so removing it would orphan that flow. Left as is until the owner confirms.
+  - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
 - status: todo

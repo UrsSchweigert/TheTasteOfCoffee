@@ -573,8 +573,6 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-label-photo-footer",
         // The bag screen (M2-T118): the "Status" row carries its own icon.
         "info-shelf-entry-finished-footer",
-        // The bag's own photo (M2-T166): beside its camera button, only where there is a camera.
-        "info-bag-photo-footer",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's

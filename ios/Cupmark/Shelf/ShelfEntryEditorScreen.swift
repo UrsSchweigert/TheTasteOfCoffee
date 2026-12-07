@@ -12,8 +12,9 @@ import SwiftUI
 /// - The person's own name and maker for the bag (M2-T128, ADR 0058): a pencil next to the name of a stored bag; the
 ///   name is asked at the top while a bag without a catalogue name is added. The one text field is
 ///   `BagName/BagNameField`.
-/// - The own photo of a stored bag (M2-T166): "Add Photo", or "Retake Photo" and "Remove Photo", in "Information"
-///   above "Wrong coffee?" (`BagOwnPhotoRows`). It stays on the device.
+/// - The own photo of a stored bag (M2-T166, M2-T189): "Add Photo", or the menu "Retake Photo" and "Remove Photo", is a
+///   small button on the bag graphic in the top box (`BagOwnPhotoButton`); "Information" says only what needs saying about
+///   it (`BagOwnPhotoRows`). It stays on the device.
 /// - A stored entry also offers another coffee and removal. The removal is off while brews on the device reference the
 ///   entry (ADR 0012): greyed out, and a tap shows why (M2-T147); VoiceOver reads the reason on the button. Another
 ///   coffee works with brews too (ADR 0064, M2-T152): an alert first says how many brews and ratings move, with Cancel.
@@ -336,11 +337,19 @@ struct ShelfEntryEditorScreen: View {
         }
     }
 
-    /// "Add Photo", or "Retake Photo" and "Remove Photo" (M2-T166), in "Information".
+    /// What "Information" says about the own photo (M2-T166): only the notes, never the buttons (M2-T189).
     @ViewBuilder
     private var ownPhotoRows: some View {
         if let ownPhoto {
-            BagOwnPhotoRows(model: ownPhoto) {
+            BagOwnPhotoRows(model: ownPhoto)
+        }
+    }
+
+    /// "Add Photo", or the menu "Retake Photo" and "Remove Photo", on the bag graphic (M2-T189).
+    @ViewBuilder
+    private var ownPhotoButton: some View {
+        if let ownPhoto {
+            BagOwnPhotoButton(model: ownPhoto) {
                 takeOwnPhoto(ownPhoto)
             }
         }
@@ -473,6 +482,9 @@ struct ShelfEntryEditorScreen: View {
             // The bag graphic of the shelf (M2-T177): the look once made, else the stock art; never the photo taken.
             if brewRoute != nil, let graphic = graphicChoice {
                 BagGraphicView(choice: graphic, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
+                    .overlay(alignment: .bottomTrailing) {
+                        ownPhotoButton
+                    }
             }
         } details: {
             if brewRoute != nil {

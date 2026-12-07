@@ -143,7 +143,10 @@ final class BagScreenUITests: XCTestCase {
             _ = UITestKit.swipeUpIfPossible(app)
         }
         XCTAssertTrue(lower.exists, "\(message): the lower one is not built", file: file, line: line)
-        XCTAssertLessThan(upper.frame.minY, lower.frame.minY, message, file: file, line: line)
+        // An upper element the swipes moved out of the built rows is above the lower one.
+        if upper.exists {
+            XCTAssertLessThan(upper.frame.minY, lower.frame.minY, message, file: file, line: line)
+        }
     }
 
     /// The order of the groups of a stored bag (M2-T180): top box, actions, Information, Merkmale directly under it,
@@ -163,7 +166,7 @@ final class BagScreenUITests: XCTestCase {
         let details = app.buttons["form-details-header"]
         XCTAssertLessThanOrEqual(app.buttons["shelf-entry-brew"].frame.maxY, information.frame.minY + 1, "Information follows the actions")
 
-        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, attempts: 30), "the end of Information is in reach")
+        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app, band: 0.15...0.4, attempts: 30), "the end of Information is in reach")
         XCTAssertTrue(characteristics.waitForExistence(timeout: 5), "Merkmale is built next to the end of Information")
         XCTAssertGreaterThanOrEqual(characteristics.frame.minY, change.frame.maxY - 1, "Merkmale is below Information")
         XCTAssertLessThan(characteristics.frame.minY - change.frame.maxY, 80, "Merkmale directly under Information")

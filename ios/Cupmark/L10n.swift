@@ -107,9 +107,9 @@ enum L10n {
     static var beanEntryFailedTitle: LocalizedStringKey { "bean_entry.failed.title" }
     static var beanEntryFailedMessage: LocalizedStringKey { "bean_entry.failed.message" }
     // The own photo of a stored bag (M2-T166); retake, remove, preparing and failure are the label photo's.
+    static var bagPhotoMenu: LocalizedStringKey { "bag_photo.menu" }
     static var bagPhotoAdd: LocalizedStringKey { "bag_photo.add" }
-    static var bagPhotoFooter: LocalizedStringKey { "bag_photo.footer" }
-    static var bagPhotoInfoSubject: LocalizedStringKey { "bag_photo.info_subject" }
+    static var bagPhotoStaysHint: LocalizedStringKey { "bag_photo.stays_hint" }
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     // The bean rating control (M2-T139): an unset row.
@@ -184,7 +184,6 @@ enum L10n {
     static var shelfEntryEditTitle: LocalizedStringKey { "shelf.entry.edit_title" }
     static var shelfEntryBeanHeader: LocalizedStringKey { "shelf.entry.bean_header" }
     /// VoiceOver name of the own label photo on the bag screen (M2-T129).
-    static var shelfEntryPackagePhotoOwn: LocalizedStringKey { "shelf.entry.package_photo.own" }
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
     static var shelfEntryDetailsHeader: LocalizedStringKey { "shelf.entry.details_header" }

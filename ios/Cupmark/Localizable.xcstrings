@@ -8155,24 +8155,6 @@
         }
       }
     },
-    "shelf.entry.package_photo.own" : {
-      "comment" : "Accessibility label of the person's own photo of a bag's label, shown next to the bag's name on the bag screen. Kept on this phone only.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Foto vom Etikett dieser Packung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photo of this bag's label"
-          }
-        }
-      }
-    },
     "shelf.entry.cancel" : {
       "comment" : "Closes the new-bag form without saving.",
       "extractionState" : "manual",
@@ -14059,38 +14041,38 @@
         }
       }
     },
-    "bag_photo.footer" : {
-      "comment" : "Explanation beside the photo control of a stored bag (M2-T166).",
+    "bag_photo.stays_hint" : {
+      "comment" : "VoiceOver hint of the photo button on the bag graphic (M2-T189).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Foto der Packung, nur für dich. Es bleibt auf diesem iPhone: Es wird nicht gesendet, synchronisiert oder exportiert und ist nicht Teil der Gerätesicherung. Der Kaffee ändert sich dadurch nicht."
+            "value" : "Bleibt auf diesem iPhone."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo of the package, shown only to you. It stays on this iPhone: it is not sent, synced, exported or backed up. The coffee does not change."
+            "value" : "Stays on this iPhone."
           }
         }
       }
     },
-    "bag_photo.info_subject" : {
-      "comment" : "What the info icon of the photo control explains (M2-T166); VoiceOver says \"More about …\".",
+    "bag_photo.menu" : {
+      "comment" : "Accessibility label of the menu button on the bag graphic that retakes or removes the bag's own photo (M2-T189).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "das Foto dieser Packung"
+            "value" : "Foto dieser Packung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "the photo of this bag"
+            "value" : "Photo of this bag"
           }
         }
       }
