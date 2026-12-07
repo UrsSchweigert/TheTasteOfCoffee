@@ -51,8 +51,6 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
-  // Contract 0.27.0 (M7-T99, ADR 0073): the daily coffees wait for M7-T100 and M7-T101.
-  'GET /catalogue_daily',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -357,6 +355,12 @@ describe.each(STAGES)('stage %s', (stage) => {
                 ],
               },
               {
+                Sid: 'CoffeeDbDailySwitch',
+                Effect: 'Allow',
+                Action: 'ssm:GetParameter',
+                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-daily-enabled`]] },
+              },
+              {
                 Sid: 'PicturesSwitch',
                 Effect: 'Allow',
                 Action: 'ssm:GetParameter',
@@ -496,6 +500,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         CURSOR_KEY_PARAMETER: cursorKeyParameter(stage),
         COFFEEDB_SWITCH_PARAMETER: `/cupmark/${stage}/coffeedb-enabled`,
         COFFEEDB_KEY_PARAMETER: `/cupmark/${stage}/coffeedb-api-key`,
+        COFFEEDB_DAILY_SWITCH_PARAMETER: `/cupmark/${stage}/coffeedb-daily-enabled`,
         PICTURES_BUCKET: { Ref: picturesBucketId },
         PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
@@ -622,13 +627,13 @@ describe.each(STAGES)('stage %s', (stage) => {
       for (const [, r] of resources(template, 'AWS::IAM::Role')) {
         for (const st of statementsOf(r)) {
           const text = JSON.stringify(st.Resource);
-          if (!text.includes('coffeedb')) continue;
+          if (!text.includes('coffeedb') || st.Sid === 'CoffeeDbDailySwitch') continue;
           expect(String(r.Properties.RoleName)).toBe(`cupmark-${stage}-api`);
           expect(st.Sid).toBe('CoffeeDbParameters');
           expect(st.Action).toBe('ssm:GetParameter');
         }
       }
-      const reads = statementsOf(apiRole).filter((st) => JSON.stringify(st.Resource).includes('coffeedb'));
+      const reads = statementsOf(apiRole).filter((st) => JSON.stringify(st.Resource).includes('coffeedb') && st.Sid !== 'CoffeeDbDailySwitch');
       expect(reads).toHaveLength(1);
       const read = reads[0];
       if (read === undefined) throw new Error('no CoffeeDB statement');
@@ -660,6 +665,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         const variables = (fn.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables ?? {};
         expect(variables).not.toHaveProperty('COFFEEDB_SWITCH_PARAMETER');
         expect(variables).not.toHaveProperty('COFFEEDB_KEY_PARAMETER');
+        expect(variables).not.toHaveProperty('COFFEEDB_DAILY_SWITCH_PARAMETER');
         expect(JSON.stringify(variables)).not.toContain('coffeedb');
       }
     });
@@ -705,7 +711,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Scheduler::Schedule': 2,
         'AWS::Lambda::EventInvokeConfig': 1,
       });
-      expect(API_ROUTES).toHaveLength(39);
+      expect(API_ROUTES).toHaveLength(40);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {
