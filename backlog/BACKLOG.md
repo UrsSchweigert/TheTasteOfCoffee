@@ -5572,7 +5572,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 
 
 ### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
-- status: todo
+- status: done
+- note (2026-12-07): built. The always-visible line is gone; at 6 photos the buttons are dimmed (opacity, not disabled) and a tap shows the sentence in a popover and adds nothing (`BrewPhotosModel.requestAdd`). VoiceOver: value "Not available" with the sentence (SwiftUI has no dimmed trait; M2-T147 pattern) instead of a hint.
 - owner: ios-engineer
 - batch: ios-images (or the next app batch)
 - depends: none

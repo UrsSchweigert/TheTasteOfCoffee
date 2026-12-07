@@ -11,20 +11,27 @@ import UIKit
 /// - the system photo picker (`PhotosPicker`, which runs out of process and needs no photo
 ///   library permission and no Info.plist key).
 ///
-/// No captions, no text field. At 6 photos both add controls are disabled and the section says
-/// why. Deleting asks first. Everything is a form row, so the section scrolls at every text size.
+/// No captions, no text field. At 6 photos both add controls are dimmed but still take a tap, which
+/// shows why (M2-T172: the always-visible line is gone; VoiceOver has the sentence as the hint). Deleting asks first. Everything is a form row, so the section scrolls at every text size.
 ///
 /// Taps to add a photo from the camera: "Take a Photo", the shutter, "Use Photo" (3). From the
 /// library: "Choose from Library", the photo (2).
 struct BrewPhotosSection: View {
     /// Owned by the screen, which also applies `brewPhotoPresentations(_:)` to its form: the
     /// camera and the confirmation are presented from one place, not from every row.
-    let model: BrewPhotosModel
+    @Bindable var model: BrewPhotosModel
     @State private var pickedItem: PhotosPickerItem?
+    /// The dimmed control that was tapped (M2-T172): the sentence's popover opens from that button, not from a row that may be scrolled away.
+    @State private var tappedControl: AddControl?
     @Environment(\.openURL) private var openURL
 #if DEBUG
     @Environment(\.uiTestBrewPhotoPicker) private var uiTestPicker
 #endif
+
+    private enum AddControl {
+        case take
+        case pick
+    }
 
     init(model: BrewPhotosModel) {
         self.model = model
@@ -60,18 +67,6 @@ struct BrewPhotosSection: View {
             }
         }
         addControls
-        if model.isFull {
-            Label {
-                Text(verbatim: L10n.brewPhotosLimitReached(model.limit.formatted()))
-            } icon: {
-                Image(systemName: "info.circle")
-                    .accessibilityHidden(true)
-            }
-            .font(.footnote)
-            .secondaryText()
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("brew-photos-limit")
-        }
         if model.isAdding {
             HStack(spacing: 12) {
                 ProgressView()
@@ -108,7 +103,10 @@ struct BrewPhotosSection: View {
     private var addControls: some View {
         if model.cameraAvailability == .available {
             Button {
-                model.isCapturing = true
+                tappedControl = .take
+                if model.requestAdd() {
+                    model.isCapturing = true
+                }
             } label: {
                 Label {
                     Text(L10n.brewPhotosTake)
@@ -117,9 +115,11 @@ struct BrewPhotosSection: View {
                         .accessibilityHidden(true)
                 }
             }
-            // No fixed colours on this label: the root tint gives the accent and keeps the dimmed look at the limit (M2-T81).
-            .disabled(!model.canAdd)
-            .accessibilityHint(addHint)
+            // No fixed colour on this label (M2-T81); at the limit it is dimmed by hand, so a tap can say why (M2-T172).
+            .disabled(!model.canAdd && !model.isFull)
+            .dimmedAtLimit(model.isFull)
+            .offReason(isShowing: limitBinding(.take), text: limitText, identifier: "brew-photos-limit")
+            .accessibilityValue(addValue)
             .accessibilityIdentifier("brew-photo-take")
         } else if model.cameraAvailability == .permissionDenied {
             VStack(alignment: .leading, spacing: 8) {
@@ -151,14 +151,18 @@ struct BrewPhotosSection: View {
 #if DEBUG
         if let uiTestPicker {
             Button {
+                tappedControl = .pick
+                guard model.requestAdd() else { return }
                 Task {
                     await model.addPicked { uiTestPicker.data() }
                 }
             } label: {
                 pickLabel
             }
-            .disabled(!model.canAdd)
-            .accessibilityHint(addHint)
+            .disabled(!model.canAdd && !model.isFull)
+            .dimmedAtLimit(model.isFull)
+            .offReason(isShowing: limitBinding(.pick), text: limitText, identifier: "brew-photos-limit")
+            .accessibilityValue(addValue)
             .accessibilityIdentifier("brew-photo-pick")
         } else {
             systemPicker
@@ -168,18 +172,34 @@ struct BrewPhotosSection: View {
 #endif
     }
 
+    /// The system picker; at the limit a plain button in its place (the picker would open and let the user choose a
+    /// photo that cannot be added), which says why on a tap (M2-T172).
+    @ViewBuilder
     private var systemPicker: some View {
-        PhotosPicker(selection: $pickedItem, matching: .images) {
-            pickLabel
-        }
-        .disabled(!model.canAdd)
-        .accessibilityHint(addHint)
-        .accessibilityIdentifier("brew-photo-pick")
-        .onChange(of: pickedItem) { _, item in
-            guard let item else { return }
-            pickedItem = nil
-            Task {
-                await model.addPicked { try await item.loadTransferable(type: Data.self) }
+        if model.isFull {
+            Button {
+                tappedControl = .pick
+                _ = model.requestAdd()
+            } label: {
+                pickLabel
+            }
+            .dimmedAtLimit(true)
+            .offReason(isShowing: limitBinding(.pick), text: limitText, identifier: "brew-photos-limit")
+            .accessibilityValue(addValue)
+            .accessibilityIdentifier("brew-photo-pick")
+        } else {
+            PhotosPicker(selection: $pickedItem, matching: .images) {
+                pickLabel
+            }
+            .disabled(!model.canAdd)
+            .accessibilityValue(addValue)
+            .accessibilityIdentifier("brew-photo-pick")
+            .onChange(of: pickedItem) { _, item in
+                guard let item else { return }
+                pickedItem = nil
+                Task {
+                    await model.addPicked { try await item.loadTransferable(type: Data.self) }
+                }
             }
         }
     }
@@ -193,9 +213,26 @@ struct BrewPhotosSection: View {
         }
     }
 
-    /// Says why an add control is dimmed.
-    private var addHint: Text {
-        Text(verbatim: model.isFull ? L10n.brewPhotosLimitReached(model.limit.formatted()) : String())
+    /// Whether the sentence's popover is up on `control`: the model says the sentence is wanted, the screen says from which button.
+    private func limitBinding(_ control: AddControl) -> Binding<Bool> {
+        Binding(
+            get: { model.isExplainingLimit && tappedControl == control },
+            set: { isShowing in
+                if !isShowing {
+                    model.isExplainingLimit = false
+                }
+            }
+        )
+    }
+
+    /// "Not available" with the sentence while the controls are dimmed (M2-T147's pattern), nothing otherwise.
+    private var addValue: Text {
+        model.isFull ? L10n.buttonOffValue(limitText) : Text(verbatim: String())
+    }
+
+    /// The sentence already localised (it carries the limit), shown as it is.
+    private var limitText: LocalizedStringKey {
+        LocalizedStringKey(L10n.brewPhotosLimitReached(model.limit.formatted()))
     }
 
     static func message(for failure: BrewPhotosModel.Failure) -> LocalizedStringKey {
@@ -363,5 +400,13 @@ private struct BrewPhotoThumbnailView: View {
 
     private var pixels: Int {
         max(1, Int((side * displayScale).rounded(.up)))
+    }
+}
+
+private extension View {
+    /// The dimmed look of a control that is off but still takes a tap (M2-T172); SwiftUI has no "dimmed" trait, so VoiceOver gets the
+    /// value "Not available" with the reason (`addValue`, the pattern of M2-T147).
+    func dimmedAtLimit(_ isDimmed: Bool) -> some View {
+        opacity(isDimmed ? 0.45 : 1)
     }
 }
