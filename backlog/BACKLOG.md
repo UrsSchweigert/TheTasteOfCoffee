@@ -5002,6 +5002,17 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - One at a time on the phone: pictures show next to coffees; none in Low Data Mode; Add to shelf puts the bag on the shelf; the credit is next to each picture.
 
+### M7-T97 iOS: one row for specialty roasters and Explore all
+- status: todo
+- owner: ios-engineer
+- batch: ios-images (or the next app batch)
+- depends: M7-T85, M7-T86
+- implements: owner request of 2026-12-07 ("merge the two lines for specialty roasters and explore all; for explore all use a globe and 20% of the space")
+- acceptance:
+  - In the Explore section of the title screen the rows "Browse roasters" and the community Explore are one row: the left part (about 80% of the width) is "Specialty roasters" and opens the roaster browse (free, as today); the right part (about 20%) is a globe button, "Explore all", and opens the community Explore exactly as the old row did (paid tier, the same paywall for free users). "Roasters near me" keeps its own row.
+  - Two separate buttons, each at least 44 pt high and wide, a divider between them; VoiceOver reads "Specialty roasters" and "Explore all"; Dynamic Type: at the largest sizes the globe button stays at least 44 pt and the label wraps. The globe is an SF Symbol; strings en and de. The community part stays visible when the roaster lookup is off, and the left part hides as today (then the globe takes the full row).
+  - Tests: `ExploreSectionTests` for the layout rules (which parts show), UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
