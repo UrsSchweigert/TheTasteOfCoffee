@@ -43,6 +43,7 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
+  '/catalogue_daily', // M7-T99 (ADR 0073): the handler is M7-T100
 ];
 
 describe('routes', () => {
