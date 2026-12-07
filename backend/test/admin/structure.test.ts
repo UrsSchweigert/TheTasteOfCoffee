@@ -13,11 +13,12 @@ const rel = (file: string): string => relative(SRC, file).split(sep).join('/');
 /** Source without comments, so prose that names a thing does not count. */
 const code = (file: string): string => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 
-const ADMIN_FILES = files.filter((f) => rel(f).startsWith('admin/') || ['repository/admin-repository.ts', 'handlers/admin-read.ts'].includes(rel(f)));
+const READ_FILES = ['admin/operator.ts', 'admin/read-api.ts', 'admin/thresholds.ts', 'handlers/admin-read.ts', 'repository/admin-repository.ts'];
+const ADMIN_FILES = files.filter((f) => READ_FILES.includes(rel(f)));
 
 describe('the admin read code', () => {
   it('has the files this test is about', () => {
-    expect(ADMIN_FILES.map(rel).sort()).toEqual(['admin/operator.ts', 'admin/read-api.ts', 'admin/thresholds.ts', 'handlers/admin-read.ts', 'repository/admin-repository.ts']);
+    expect(ADMIN_FILES.map(rel).sort()).toEqual(READ_FILES);
   });
 
   it('never reads an aggregate or a ranking: no admin route shows one, so the 5-rater rule has nothing to guard here (invariant 4)', () => {
@@ -80,7 +81,7 @@ describe('what only the admin repository may use', () => {
     for (const name of ['api/router.ts', 'handlers/api.ts']) expect(code(join(SRC, name)), name).not.toMatch(/\/admin\b|operator|admin-repository|AdminRepository/i);
   });
 
-  it('reads the moderated beans list (M4-T37 will write it)', () => {
-    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/keys.ts']);
+  it('reads the moderated beans list; the writes of it are in the admin write repository (see write-structure.test.ts)', () => {
+    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository.ts', 'repository/keys.ts']);
   });
 });

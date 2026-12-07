@@ -245,7 +245,8 @@ describe('boundaries at 4 and 5 raters', () => {
     w.put(aggItem({ raters: 5 }));
     w.put(aggItem({ method: 'v60', raters: 4 }));
     expect(community(await w.get()).methods).toBeUndefined();
-    expect(w.table.getCalls).toBe(1 + MethodSchema.options.length);
+    // The aggregate of all methods is served, so one moderation check follows (M4-T37).
+    expect(w.table.getCalls).toBe(1 + MethodSchema.options.length + 1);
 
     const free = world();
     free.entitle('free');
@@ -253,7 +254,8 @@ describe('boundaries at 4 and 5 raters', () => {
     free.put(aggItem({ raters: 5 }));
     free.put(aggItem({ method: 'v60', raters: 5 }));
     expect(community(await free.get()).status).toBe('overall_only');
-    expect(free.table.getCalls).toBe(1);
+    // The aggregate of all methods, then the moderation check (M4-T37); no method is read.
+    expect(free.table.getCalls).toBe(2);
   });
 });
 
