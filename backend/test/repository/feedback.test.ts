@@ -120,8 +120,17 @@ describe('createFeedback', () => {
       createdAt: '2026-11-25T12:00:00.500Z',
       expires_at: Date.UTC(2027, 10, 25, 12, 0, 0) / 1000,
     });
-    expect(Object.keys(item ?? {}).sort()).toEqual(['appVersion', 'createdAt', 'expires_at', 'feedbackId', 'message', 'pk', 'satisfaction', 'sk', 'topic', 'type', 'vocabularyVersion']);
+    expect(Object.keys(item ?? {}).sort()).toEqual(['appVersion', 'createdAt', 'expires_at', 'feedbackId', 'gsi1pk', 'gsi1sk', 'message', 'pk', 'satisfaction', 'sk', 'topic', 'type', 'vocabularyVersion']);
     expect(emulator.sk('FEEDBACK#', BOB.value)).toEqual([]);
+  });
+
+  it('puts the item into the feedback list of the operator (gsi1, M4-T36): newest sorts last, no user id in the index key', async () => {
+    const { repo, emulator } = repoAt('2026-11-25T12:00:00.500Z');
+    await repo.createFeedback(ALICE, ENTRY, 5);
+    const [item] = emulator.sk('FEEDBACK#');
+    expect(item?.gsi1pk).toBe('FEEDBACK#ALL');
+    expect(item?.gsi1sk).toBe(`2026-11-25T12:00:00.500Z#${String(item?.feedbackId)}`);
+    expect(JSON.stringify([item?.gsi1pk, item?.gsi1sk])).not.toContain(ALICE.value);
   });
 
   it('every item written has the TTL attribute, also across a leap day and a year end', async () => {
@@ -233,7 +242,7 @@ const FEEDBACK = /feedback/i;
 
 describe('feedback is write-only in the code (ADR 0043)', () => {
   /** Files that may name feedback: its keys, the one writer, the route, the types, the generated contract and, since contract 0.16.0, the caller's own export (M4-T15 fills it). */
-  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts']);
+  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts', 'admin/read-api.ts', 'repository/admin-repository.ts']);
 
   it('only the listed files mention feedback; the aggregation, scan, aggregate and paid read paths do not', () => {
     expect(files.length).toBeGreaterThan(40);
@@ -259,7 +268,7 @@ describe('feedback is write-only in the code (ADR 0043)', () => {
     const outside = (text.slice(0, start) + text.slice(end, exportStart) + text.slice(exportEnd)).split('\n').filter((line) => FEEDBACK.test(line));
     // The retention constant, the NewFeedback type, the item types, the imports of the key builders and the schema.
     for (const line of outside) {
-      expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|feedback(Daily)?:\s*'FEEDBACK|feedback(Daily)?Key,|FeedbackRequestSchema|ExportFeedback|FeedbackItem\b|^\s*feedbackId: IdSchema|^\s*readonly feedback:|^\s*readonly (satisfaction|topic|appVersion)|^\s*\}/i);
+      expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|feedback(Daily)?:\s*'FEEDBACK|feedback(Daily|Index)?Key,|FeedbackRequestSchema|ExportFeedback|FeedbackItem\b|^\s*feedbackId: IdSchema|^\s*readonly feedback:|^\s*readonly (satisfaction|topic|appVersion)|^\s*\}/i);
     }
   });
 

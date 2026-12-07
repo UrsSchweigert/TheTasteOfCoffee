@@ -3522,7 +3522,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Items expire by TTL after the ADR's retention.
 
 ### M4-T36 Backend: admin read routes
-- status: todo (T33, T34 and T35 are done)
+- status: done (2026-12-07: ten GET routes of admin API 0.4.0 in `backend/src/admin/` with their own entry `handlers/admin-read.ts`, reads in `repository/admin-repository.ts`, feedback list through `gsi1` (`FEEDBACK#ALL`, set by `createFeedback`, no new resource); admin zod schemas generated to `src/generated/admin.ts`; infra wiring, the operator authorizer and the `Query` grant on `gsi1` are M4-T38. Not in this task, left to their own tasks: the brand, roaster, review-queue, photo, curated and contributor reads of the same contract (M7, M8). No aggregate is read by any admin route, so the 5-rater rule is held by a structural test)
 - owner: backend-engineer
 - depends: M4-T35, M4-T14, M4-T16
 - implements: ADR 0048

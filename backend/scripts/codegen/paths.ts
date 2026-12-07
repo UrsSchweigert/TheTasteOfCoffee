@@ -13,6 +13,8 @@ import { generateContractSource } from './zod-from-openapi.ts';
 export const BACKEND_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const OPENAPI_FILE = join(BACKEND_DIR, '..', 'contracts', 'openapi.yaml');
 export const VOCABULARY_DIR = join(BACKEND_DIR, '..', 'contracts', 'vocabulary');
+export const ADMIN_OPENAPI_FILE = join(BACKEND_DIR, '..', 'contracts', 'admin.openapi.yaml');
+export const GENERATED_ADMIN_FILE = join(BACKEND_DIR, 'src', 'generated', 'admin.ts');
 export const GENERATED_FILE = join(BACKEND_DIR, 'src', 'generated', 'contract.ts');
 export const GENERATED_VOCABULARY_FILE = join(BACKEND_DIR, 'src', 'generated', 'vocabulary.ts');
 /** The aggregation contract version the backend builds against (M3-T3). A new version is a deliberate change here. */
@@ -36,6 +38,11 @@ export function parseOpenApi(text: string): unknown {
 /** Generated source for the contract as it is on disk now. */
 export function generateFromContract(): string {
   return generateContractSource(parseOpenApi(readFileSync(OPENAPI_FILE, 'utf8')));
+}
+
+/** Generated source for the admin API's schemas (contracts/admin.openapi.yaml, M4-T36), as on disk now. */
+export function generateAdminFromContract(): string {
+  return generateContractSource(parseOpenApi(readFileSync(ADMIN_OPENAPI_FILE, 'utf8')), 'contracts/admin.openapi.yaml', true);
 }
 
 /** Generated source for the published vocabulary and its bindings, as they are on disk now. */
@@ -72,6 +79,7 @@ export function generateCoffeeDbMappingsFromContract(): string {
 export function generatedFiles(): { file: string; source: string }[] {
   return [
     { file: GENERATED_FILE, source: generateFromContract() },
+    { file: GENERATED_ADMIN_FILE, source: generateAdminFromContract() },
     { file: GENERATED_VOCABULARY_FILE, source: generateVocabularyFromContract() },
     { file: GENERATED_EXPORT_FILE, source: generateExportFromContract() },
     { file: GENERATED_AGGREGATION_FILE, source: generateAggregationFromContract() },
