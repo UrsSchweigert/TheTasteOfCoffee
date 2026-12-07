@@ -128,3 +128,10 @@ No owner cost decision is needed.
 - The first request makes picture copies within a budget of about 4 seconds from its start and up to the job's picture cap; the rest is left to the picture route.
 - A lot with no release date comes last in the fill.
 
+
+## Addendum, 2026-12-07 (M7-T102)
+
+- Point 5.3 said the shelf's bag card component is reused and that a coffee without a picture shows the ADR 0072 tile. The built card is a new view (`NewTodayCardView`) that uses the shelf's art (`HomeBagArt`, the three bag pictures in turn) and the shelf's `themeCard` plate. The carousel's bag tile is not reused because it is private to `HomeCarouselView` and tied to the scene's scaling, the tile menu, the popover and the swipe and drag handling, and its label is about 40 pt wide, too small for a coffee and a roaster.
+- A coffee without a picture shows the bag art (not the neutral tile); a coffee with a picture shows its 40 pt picture tile (a neutral tile while it loads), in the same 72 pt frame height so the cards in one row line up.
+- The app holds the answer until the earlier of `next_change_at` and 24 hours after the request that got it, so a wrong `next_change_at` cannot keep CoffeeDB text beyond the 24-hour rule.
+- A card's page whose answer is no longer held shows one line ("This coffee is not shown any more") instead of an empty page.

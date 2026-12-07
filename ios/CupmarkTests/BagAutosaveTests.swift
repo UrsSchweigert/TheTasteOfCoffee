@@ -116,6 +116,28 @@ final class BagAutosaveTests: XCTestCase {
         XCTAssertNil(model.save())
     }
 
+    /// The purchase date and the roast date are shown once, in "Information" (M2-T179): each one set there writes once
+    /// and queues one update.
+    func testTheDatesSetFromInformationWriteOnceAndQueueOneUpdate() throws {
+        let harness = try makeHarness()
+        let entry = try syncedBag(harness)
+        let counter = SaveCounter(harness.store)
+        let model = try editor(entry, harness.store)
+
+        model.setPurchaseDate(try date("2026-11-22"))
+        XCTAssertEqual(counter.count, 1, "one save")
+        XCTAssertEqual(entry.purchaseDate, try StoreFixtures.day("2026-11-22"))
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+
+        model.setHasRoastDate(true)
+        XCTAssertTrue(model.hasRoastDate)
+        model.setRoastDate(try date("2026-11-15"))
+        XCTAssertEqual(entry.roastDate, try StoreFixtures.day("2026-11-15"))
+        model.setHasRoastDate(false)
+        XCTAssertNil(entry.roastDate)
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"], "the changes stay one operation")
+    }
+
     // MARK: - Each change at once
 
     func testEveryChangeIsWrittenAsItIsMadeOfflineToo() throws {

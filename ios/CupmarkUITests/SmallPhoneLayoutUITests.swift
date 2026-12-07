@@ -366,7 +366,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let groups = [
             ("form-information", "the information"), ("form-characteristics", "the characteristics"), ("form-repeat", "the repeats"),
-            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-dates", "the dates"), ("form-bag", "the bag"),
+            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-details", "the details"),
         ]
         for (group, name) in groups {
             assertOneLineHeader(app.buttons["\(group)-header"], named: name, in: app)
@@ -441,31 +441,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 app.buttons["shelf-entry-delete-reason-close"].tap()
                 XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
             }
-            // "Wrong coffee?" is at the bottom of "Information" (M2-T148), inside the window, not in the button row.
-            let change = app.buttons["shelf-entry-change-bean"]
-            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Wrong coffee? is in reach")
-            XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
-            XCTAssertLessThanOrEqual(change.frame.maxX, window.maxX, "\(language): it runs off the screen")
-            XCTAssertGreaterThanOrEqual(change.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "\(language): there is no Wrong coffee? control (M2-T189)")
             XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "\(language): no row repeats the coffee's name")
-            // With brews it asks first (M2-T152): the alert, its whole message and Cancel are inside the window.
-            if hasBrews {
-                change.tap()
-                let alert = app.alerts.firstMatch
-                XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(language): the confirmation did not appear")
-                XCTAssertGreaterThanOrEqual(alert.frame.minX, window.minX, "\(language): the confirmation starts off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxX, window.maxX, "\(language): the confirmation runs off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxY, window.maxY, "\(language): the confirmation runs off the bottom")
-                XCTAssertEqual(alert.buttons.count, 2, "\(language): Cancel and the choice")
-                let shot = XCTAttachment(screenshot: app.screenshot())
-                shot.name = "bag-screen-wrong-coffee-small-\(language)"
-                shot.lifetime = .keepAlways
-                add(shot)
-                let cancel = alert.buttons[language == "en" ? "Cancel" : "Abbrechen"]
-                XCTAssertTrue(cancel.exists, "\(language): the confirmation has a Cancel button")
-                cancel.tap()
-                XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "\(language): Cancel did not close it")
-            }
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-small-\(language)"
             screenshot.lifetime = .keepAlways
@@ -478,7 +455,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// of the name, inside the window; the name keeps room beside it; the action row and the start of "Information"
     /// are still on the first screen.
     @MainActor
-    func testThePackagePhotoFitsTheSmallPhone() throws {
+    func testTheBagGraphicFitsTheSmallPhone() throws {
         for language in ["en", "de"] {
             let app = XCUIApplication()
             app.launchArguments = [
@@ -495,16 +472,16 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "\(language): bag \(index) is in reach")
                 rows.element(boundBy: index).tap()
                 XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "\(language): the bag screen did not open")
-                if element("shelf-entry-package-photo-own", in: app).waitForExistence(timeout: 3) {
+                if element("shelf-entry-bag-graphic", in: app).waitForExistence(timeout: 3) {
                     opened = true
                     break
                 }
                 app.navigationBars.buttons.firstMatch.tap()
                 XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
             }
-            XCTAssertTrue(opened, "\(language): no bag shows its own photo")
+            XCTAssertTrue(opened, "\(language): no bag shows its graphic")
             let window = app.windows.firstMatch.frame
-            let photo = element("shelf-entry-package-photo-own", in: app)
+            let photo = element("shelf-entry-bag-graphic", in: app)
             let name = element("shelf-entry-bean", in: app)
             XCTAssertGreaterThanOrEqual(photo.frame.minX, window.minX, "\(language): the photo is off the screen")
             XCTAssertLessThanOrEqual(photo.frame.maxX, name.frame.minX + 1, "\(language): the photo covers the name")
@@ -520,9 +497,39 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             }
             XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "bag-screen-package-photo-small-\(language)"
+            screenshot.name = "bag-screen-bag-graphic-small-\(language)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
+            app.terminate()
+        }
+    }
+
+    /// "Set as primary" (M2-T178) in the top box of the second bag, in English and German, at the default and at an
+    /// accessibility text size: the button is inside the window, at least 44 points high, and under the name (it wraps
+    /// below it, never cut).
+    @MainActor
+    func testTheSetAsPrimaryButtonFitsTheTopBoxAtLargeTextSizes() throws {
+        for (language, size) in [("en", "UICTContentSizeCategoryL"), ("de", "UICTContentSizeCategoryAccessibilityXL")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument,
+                "-AppleLanguages", "(\(language))", "-UIPreferredContentSizeCategoryName", size,
+            ]
+            app.launch()
+            let tiles = app.buttons.matching(identifier: "home-bag-tile")
+            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "\(language): the shelf has no bag")
+            let ordered = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+            XCTAssertEqual(ordered.count, 2, "\(language): the fixture has two bags")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(ordered[1], in: app), "\(language): the second bag is not in reach")
+            XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app), "\(language): the tile's menu did not offer More")
+            let button = app.buttons["shelf-entry-make-primary"]
+            XCTAssertTrue(button.waitForExistence(timeout: 15), "\(language): the second bag has no Set as primary")
+            let window = app.windows.firstMatch.frame
+            let name = element("shelf-entry-bean", in: app)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, "\(language): the button is under 44 points")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(language): it runs off the screen")
+            XCTAssertGreaterThanOrEqual(button.frame.minY, name.frame.maxY - 1, "\(language): it is under the name, not over it")
             app.terminate()
         }
     }
@@ -573,8 +580,6 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-label-photo-footer",
         // The bag screen (M2-T118): the "Status" row carries its own icon.
         "info-shelf-entry-finished-footer",
-        // The bag's own photo (M2-T166): beside its camera button, only where there is a camera.
-        "info-bag-photo-footer",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's

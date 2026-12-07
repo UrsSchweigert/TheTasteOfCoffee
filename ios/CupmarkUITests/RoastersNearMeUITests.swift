@@ -20,8 +20,8 @@ final class RoastersNearMeUITests: XCTestCase {
     @MainActor
     private func openNearMe(_ app: XCUIApplication) {
         let row = app.buttons["home-explore-near"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "Roasters near me is offered once the server answered ok")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the row is out of reach")
+        // The "New today" cards sit above Explore (M7-T102), so on a long shelf the row is not built until it is scrolled to.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "Roasters near me is offered once the server answered ok, and the row is in reach")
         row.tap()
     }
 

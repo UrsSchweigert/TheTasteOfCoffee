@@ -39,6 +39,36 @@ struct RoasterCityMatcher: Sendable {
                 if let hit = Self.best(alternates[key]) { return hit }
             }
         }
+        // Last: the town before a German-style qualifier ("Emmerich am Rhein" is "Emmerich"). Only when that name is carried by
+        // exactly one place of the country, so it is never a guess between towns of the same name.
+        for part in Self.candidates(city) {
+            guard let base = Self.baseBeforeQualifier(part) else { continue }
+            for key in Self.lookupKeys(base) {
+                if let only = Self.single(primary[key]) { return only }
+            }
+        }
+        return nil
+    }
+
+    private static func single(_ places: [CityPlace]?) -> CityPlace? {
+        guard let places, places.count == 1 else { return nil }
+        return places[0]
+    }
+
+    /// The words that begin a qualifier after a town's name ("am", "an der", "im", "bei", "ob der", "in der", "i.", "a.").
+    private static let qualifierWords: Set<String> = ["am", "an", "im", "bei", "ob", "in", "i", "a"]
+
+    /// The text before the first qualifier word ("Emmerich am Rhein" gives "Emmerich"), or nil when there is none or nothing
+    /// stands before it. Works on the text with parentheses dropped, split at spaces.
+    static func baseBeforeQualifier(_ text: String) -> String? {
+        let words = removeParentheses(text).split(whereSeparator: { $0 == " " || $0 == "\u{00A0}" }).map(String.init)
+        guard words.count >= 3 else { return nil }
+        for index in 1..<(words.count - 1) {
+            let word = words[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+            if qualifierWords.contains(word) {
+                return words[0..<index].joined(separator: " ")
+            }
+        }
         return nil
     }
 

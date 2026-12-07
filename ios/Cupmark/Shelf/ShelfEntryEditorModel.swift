@@ -836,6 +836,46 @@ final class ShelfEntryEditorModel {
         return outcome
     }
 
+    /// "Set as primary" in the top box (M2-T178): shown for a current bag that is not first and has another current
+    /// bag to move past.
+    var canMakePrimary: Bool {
+        shelfPlace.canMoveUp
+    }
+
+    /// The small "Primary" label instead: the first of at least two current bags.
+    var isPrimary: Bool {
+        shelfPlace.isFirst && shelfPlace.isOffered
+    }
+
+    /// Makes the bag the first of the shelf, the one Add Brew starts with: one store write through the same path as
+    /// the shelf's "Set as primary" (`AccountStore.moveShelfEntry(_:to: 0)`, the others shift, one queued update per
+    /// changed position). The first bag, a finished bag and a bag that is gone write nothing; a failed write changes
+    /// nothing and says so (`failure`).
+    @discardableResult
+    func makePrimary() -> ShelfModel.MoveOutcome {
+        guard case .edit(let entryID) = mode, !didDelete else {
+            return .nothingToMove
+        }
+        let outcome: ShelfModel.MoveOutcome
+        do {
+            outcome = try store.moveShelfEntry(entryID, to: 0) ? .moved : .nothingToMove
+        } catch {
+            outcome = .failed
+        }
+        switch outcome {
+        case .failed:
+            failure = .saveFailed
+        case .moved:
+            if failure == .saveFailed {
+                failure = nil
+            }
+        case .nothingToMove:
+            break
+        }
+        readShelfPlace()
+        return outcome
+    }
+
     /// The switch "Finished" is shown for a stored entry that still exists.
     var canSetFinished: Bool {
         !isAdding && failure != .notFound && !didDelete

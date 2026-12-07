@@ -5076,13 +5076,13 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; the API function may read `/cupmark/<stage>/coffeedb-daily-enabled` (test); no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
 
 ### M7-T102 iOS: the "New today" section with bag cards
-- status: todo
+- status: done (verified on the Mac simulator: NewTodayTests, APIClientTests, NewTodayUITests and ExploreSectionUITests pass; the full UI suite is run by the batch; the phone check is M7-T103)
 - owner: ios-engineer
 - batch: ios-daily
 - depends: M7-T100, M7-T94, M7-T95
 - implements: ADR 0073
 - acceptance:
-  - The title screen shows "New today" / "Neu heute" directly under Nearby and above Explore (ADR 0073 point 5; ADR 0070 gets a pointer line) with up to three bag cards in the shelf's look, without rating, count, date or shelf actions (reuse the shelf card component; picture from M7-T94 when there is one), read once per day per sign-in from `GET /catalogue_daily` (not at every opening; the session keeps the answer); nothing is stored in the store, outbox or export (test). The section is hidden when the lookup is off, the answer is empty or fails (tests for each).
+  - The title screen shows "New today" / "Neu heute" directly under Nearby and above Explore (ADR 0073 point 5; ADR 0070 gets a pointer line) with up to three bag cards in the shelf's look, without rating, count, date or shelf actions (the shelf's bag art and card plate in a new card view, see the ADR 0073 addendum of M7-T102; picture from M7-T94 when there is one), read once per day per sign-in from `GET /catalogue_daily` (not at every opening; the session keeps the answer); nothing is stored in the store, outbox or export (test). The section is hidden when the lookup is off, the answer is empty or fails (tests for each).
   - A tap on a card opens the coffee page (M7-T95); "Add to shelf" there creates the bag as the pick flow does. The cards are plain buttons with VoiceOver "<coffee>, <roaster>, new today"; Dynamic Type; strings en and de; the privacy wording (site en/de, lawyer checklist) gets the once-a-day line.
   - Tests over the display model; UI test with fixtures: three cards, tap opens the coffee page, add puts a bag on the shelf. docs/04 and `docs/design/title-screen-look.md` updated.
 
@@ -5656,7 +5656,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
 ### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T178, M2-T179, M2-T180; same screen, one macOS run)
 - depends: none
@@ -5671,7 +5671,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
 
 ### M2-T178 iOS: "Set as primary" button in the top box, "Order in shelf" is removed
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T179, M2-T180)
 - depends: none (the top box is also edited by M2-T177: build in the same branch, T177 first)
@@ -5686,7 +5686,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests.
 
 ### M2-T179 iOS: the purchase date appears once, size and price move into a collapsed "Details" group
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T178, M2-T180)
 - depends: none
@@ -5701,7 +5701,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests.
 
 ### M2-T180 iOS: the photos group is always shown and open, the groups of the bag screen come in the new order
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179)
 - depends: M2-T179
@@ -5714,8 +5714,33 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: the UI test of the order, a UI test that the photos group is expanded on opening (header value "Expanded") with and without photos; the tests that expanded `form-photos` first are changed to not tap when it is already open; the small-phone and Dynamic Type layout tests pass.
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`).
 
-### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
+### M2-T189 iOS: the own photo is a small button on the bag graphic; the photo rows leave "Information"
+- status: done
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179, M2-T180)
+- depends: M2-T177
+- implements: owner request of 2026-12-07 ("retake picture as a small button on the bag graphic"); M2-T166, ADR 0066
+- acceptance:
+  - The top box shows a small button (44 pt, `BagOwnPhotoButton`) at the bottom trailing corner of the bag graphic: "Add Photo" (`bag-photo-add`) while the bag has no own photo, else a menu (`bag-photo-menu`, VoiceOver "Photo of this bag") with "Retake Photo" (`bag-photo-retake`) and "Remove Photo" (`bag-photo-remove`, asks first). No button without a camera, with access denied or while a photo is prepared. The hint says the photo stays on this phone.
+  - The rows Add, Retake, Remove, the instruction and the info icon are gone from "Information"; it still shows what needs saying: the Settings link when access is denied, the progress line, the failed note and the "no shelf label" hint. The own photo stays on the device only; nothing in the store, sync or contract changes.
+  - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
+  - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
+
+### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
 - status: todo
+- owner: ios-engineer
+- batch: next app batch
+- depends: M2-T189
+- implements: reviewer finding on M2-T177 to M2-T189
+- acceptance:
+  - Remove, with their tests: `ShelfEntryEditorModel.chooseBean`, `beanChoices`, `coffeeChangeMoves`, `canChangeBean`, the `replacing` add-mode and `ShelfAddContext.replacing` (and its plumbing through the lookup, catalogue and bean-entry screens), `BagPackagePhotoModel` / `BagPackagePhoto.swift`, `PackagePhotoInstruction` and `PackageBackdrop` and `BagLook.backdrop` (the photo-derived backdrop, unused since M2-T177; the record field may stay for old stores) if nothing else uses them.
+  - Also remove, with their tests and the colour sets: `Theme.bagTintKraft/Black/Cream` and `bagTintKraftOpacity/BlackOpacity/CreamOpacity` and `BagTint.colour`/`.opacity` (only `BagTint.isShown` and `BagTint(art:)` are live; keep or rename those), `BagLook.backdrop` and `PackageBackdrop` if nothing else uses them, and update `scripts/check-ios-colours.mjs` (`BAG_TINTS`) to describe what the bag screen really draws.
+  - Fix stale text: docs/04 line ~48 (M2-T168: "written as picked", "asks first when brews move", "Wrong coffee? scans or describes"), `ios/README.md` lines ~300 to 303 (tests that no longer exist), the docs/04 sentence "dimmed only as far as cream text needs" (the backdrop dims by a fixed amount), and give the order test a catalogue fixture so it covers the catalogue record.
+  - Keep what `SyncEngine`, `AccountStore.stageCoffeeChange`, the pull and the `change_bean` outbox operation need, with their tests.
+  - The audits, the unit tests of the touched classes and the touched UI tests pass.
+
+### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
+- status: done
 - owner: ios-engineer
 - batch: ios-bag-2 (with M2-T182, M2-T183)
 - depends: none
@@ -5923,6 +5948,19 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Dynamic Type: rows grow with the text and stay readable at accessibility sizes (lines wrap, buttons stack); VoiceOver reads one label per row with the same content as today.
   - Tests: row-model tests for the lines shown, a UI test counting visible rows on the fixture list, accessibility checks pass; docs/04 and `docs/design/title-screen-look.md` updated.
   - Mac: the `ios` job and the touched UI tests.
+
+### M7-T107 iOS: polish of the dense browse lists (CoffeeDB mark, wrapped names, a little air, one-line credit)
+- status: done
+- owner: ios-engineer
+- batch: the next app batch
+- depends: M7-T105
+- implements: owner phone check of 2026-12-07 on M7-T105
+- acceptance:
+  - Every roaster that comes from CoffeeDB shows a small mark left of its name in the browse lists (roasters of a country, roasters near me including the unrecognised ones, the roaster page header), as the amber bean marks a local place on the nearby strip: a glyph on an opaque espresso badge. The mark is a neutral SF Symbol, not CoffeeDB's logo (no logo file; the brand question stays open, #37). Decorative for VoiceOver; the row label is unchanged. Coffee rows keep their picture tile.
+  - A name or line that wraps keeps every line on the same leading edge.
+  - Dense rows get 3 pt above and below (6 pt per row); at least 8 roasters are still whole on a 393 x 852 pt screen; `DenseListsUITests`, docs/04, docs/design/title-screen-look.md and ios/README.md state the new counts.
+  - "Data by coffeeDB" is on one line in a row, with the unshortened credit words (ADR 0072 point 7), its 44 pt target never covering text or another target at the default and a large text size.
+  - Mac: `DenseListsUITests`, `CatalogueBrowseUITests`, `CataloguePickUITests`, `RoastersNearMeUITests`, `CatalogueCoffeeUITests`.
 
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
@@ -6982,6 +7020,18 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - needs: human. When the owner is ready, the owner (1) runs the list script on the Mac (or asks the lead to), (2) asks an agent to follow the playbook on the private file, (3) opens the file and reviews every row: ticks the roasters to approach (`approved_to_contact`), marks the others `skip`, and removes anything that looks personal, (4) decides how and when to make the first contact, after the lawyer's answer and with the signed-off proposal. No sending is automated by anything in the repository; each contact is the owner's own action.
 - acceptance:
   - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.
+
+### M7-T106 iOS: "Roasters near me" places towns the city table does not know
+- status: done
+- owner: ios-engineer
+- batch: alone (bug fix)
+- depends: M7-T105
+- implements: ADR 0070 addendum of 2026-12-07; owner phone check ("Rheinmünster" and "Emmerich am Rhein" showed no distance)
+- acceptance:
+  - A town text that misses the table is tried up to its first qualifier word ("am", "an der", "im", ...), accepted only when one place of the country has that name; "Emmerich am Rhein" is placed, an ambiguous "Neustadt im Schwarzwald" is not.
+  - Towns still unplaced (at most 20 per opening, own country first) are looked up by the phone in Apple Maps with only the town text and the country; the position never goes with it; answers are cached on the phone only; offline, the roaster stays in the unrecognised group; the list is arranged again when answers arrive.
+  - Privacy wording (site en/de, checklist, Sources page en/de) and the ADR addendum say it.
+  - Tests: matcher rules with the real table and the real CoffeeDB city strings, arrange with resolved towns, the model with a fake locator (queries carry no position, offline unchanged).
 
 ## M14 Design review: flow, density and delight
 

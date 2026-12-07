@@ -313,6 +313,7 @@ final class RoastersNearMeTests: XCTestCase {
         session: CatalogueSession,
         countries: API.RoasterCountryList? = nil,
         distance: Vocabulary.RoasterRadius = .km100,
+        townLocator: TownLocating? = nil,
         roasters: @escaping @MainActor (ResourceID, String?) async throws -> API.RoasterPage
     ) -> RoastersNearMeModel {
         let list = countries ?? okCountries()
@@ -329,7 +330,8 @@ final class RoastersNearMeTests: XCTestCase {
             readRoasters: { countryID, cursor in
                 recorder.roaster("\(countryID.rawValue) \(cursor ?? "-")")
                 return try await roasters(countryID, cursor)
-            }
+            },
+            townLocator: townLocator
         )
     }
 
@@ -628,6 +630,174 @@ final class RoastersNearMeTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? APIError, .invalidRequest)
         }
+    }
+
+    // MARK: - Towns the table cannot place (M7-T106)
+
+    private final class FakeTownLocator: TownLocating, @unchecked Sendable {
+        private let lock = NSLock()
+        private var asked: [TownQuery] = []
+        private let answers: [String: NearbyCoordinate]
+
+        init(_ answers: [String: NearbyCoordinate]) { self.answers = answers }
+
+        var queries: [TownQuery] { lock.withLock { asked } }
+
+        func coordinate(of town: TownQuery) async -> NearbyCoordinate? {
+            lock.withLock { asked.append(town) }
+            return answers[town.city]
+        }
+    }
+
+    private func unplacedRoasters() -> [API.RoasterSummary] {
+        [
+            roaster(1, "Known Roastery", city: "München"),
+            roaster(2, "Found Roastery", city: "Rheinmünster"),
+            roaster(3, "Lost Roastery", city: "Nowhere"),
+            roaster(4, "Twin Roastery", city: "Rheinmünster"),
+            roaster(5, "No City Roastery", city: nil)
+        ]
+    }
+
+    private func unplacedRead() -> [NearMeCountryRead] {
+        [NearMeCountryRead(country: country(1, "DE"), roasters: unplacedRoasters())]
+    }
+
+    func testUnplacedTownsAreAskedOnceEachWithOnlyTownAndCountry() throws {
+        let queries = NearMeRules.unplaced(reads: unplacedRead(), table: try table(), ownCountryCode: "DE")
+        XCTAssertEqual(queries.map(\.city), ["Rheinmünster", "Nowhere"])
+        XCTAssertEqual(Set(queries.map(\.countryCode)), ["DE"])
+        let many = (0..<50).map { roaster(100 + $0, "R\($0)", city: "Town " + String(repeating: "x", count: $0 + 1)) }
+        let capped = NearMeRules.unplaced(reads: [NearMeCountryRead(country: country(1, "DE"), roasters: many)], table: try table(), ownCountryCode: "DE")
+        XCTAssertEqual(capped.count, NearMeRules.townLookupCap)
+    }
+
+    func testAResolvedTownIsPlacedAndAnUnresolvedOneStaysUnrecognised() throws {
+        let found = NearbyCoordinate(latitude: 48.7, longitude: 11.6)
+        let key = NearMeRules.townKey(countryCode: "DE", city: "Rheinmünster")
+        let content = NearMeRules.arrange(reads: unplacedRead(), table: try table(), position: munich, ownCountryCode: "DE", radiusMeters: 100_000, resolved: [key: found])
+        XCTAssertEqual(Set(content.within.map(\.roaster.name)), ["Known Roastery", "Found Roastery", "Twin Roastery"])
+        XCTAssertEqual(Set(content.unrecognised.map(\.roaster.name)), ["Lost Roastery", "No City Roastery"])
+    }
+
+    func testTheModelAsksTheLocatorForUnplacedTownsAfterTheListIsShown() async throws {
+        let locator = FakeTownLocator(["Rheinmünster": NearbyCoordinate(latitude: 48.7, longitude: 11.6)])
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let roasters = unplacedRoasters()
+        let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession, townLocator: locator) { countryID, _ in
+            self.page(countryID.rawValue == self.id(1) ? roasters : [])
+        }
+        model.open()
+        await wait(model, until: { phase in
+            if case .loaded(let content) = phase { return content.within.contains { $0.roaster.name == "Found Roastery" } }
+            return false
+        })
+        guard case .loaded(let content) = model.phase else { return XCTFail("not loaded: \(model.phase)") }
+        XCTAssertTrue(content.within.contains { $0.roaster.name == "Found Roastery" })
+        XCTAssertTrue(content.unrecognised.contains { $0.roaster.name == "Lost Roastery" })
+        // Only the town text and the country code were handed over: no position, no roaster.
+        XCTAssertEqual(Set(locator.queries.map(\.city)), ["Rheinmünster", "Nowhere"])
+        XCTAssertEqual(Set(locator.queries.map(\.countryCode)), ["DE"])
+    }
+
+    func testWithoutAnAnswerTheRoasterStaysUnrecognisedAndNothingElseChanges() async throws {
+        let locator = FakeTownLocator([:])
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let roasters = unplacedRoasters()
+        let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession, townLocator: locator) { countryID, _ in
+            self.page(countryID.rawValue == self.id(1) ? roasters : [])
+        }
+        model.open()
+        await wait(model, until: isFinished)
+        for _ in 0..<100 where locator.queries.count < 2 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        guard case .loaded(let content) = model.phase else { return XCTFail("not loaded: \(model.phase)") }
+        XCTAssertEqual(content.within.map(\.roaster.name), ["Known Roastery"])
+        XCTAssertTrue(content.unrecognised.contains { $0.roaster.name == "Found Roastery" })
+    }
+
+    // MARK: - The Apple Maps locator (M7-T106)
+
+    private final class FakeSearch: TownSearching, @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        let hits: [TownSearchHit]
+        let fails: Bool
+        init(_ hits: [TownSearchHit], fails: Bool = false) { self.hits = hits; self.fails = fails }
+        var calls: Int { lock.withLock { count } }
+        func search(query: String) async throws -> [TownSearchHit] {
+            lock.withLock { count += 1 }
+            if fails { throw CityTableError.unreadable }
+            return hits
+        }
+    }
+
+    private final class MemoryCache: TownCacheStoring, @unchecked Sendable {
+        private let lock = NSLock()
+        private var table: [String: NearbyCoordinate]
+        init(_ table: [String: NearbyCoordinate] = [:]) { self.table = table }
+        var current: [String: NearbyCoordinate] { lock.withLock { table } }
+        func load() -> [String: NearbyCoordinate] { current }
+        func save(_ newTable: [String: NearbyCoordinate]) { lock.withLock { table = newTable } }
+    }
+
+    private func hit(_ name: String, _ locality: String, _ country: String, _ lat: Double) -> TownSearchHit {
+        TownSearchHit(name: name, locality: locality, countryCode: country, coordinate: NearbyCoordinate(latitude: lat, longitude: 8))
+    }
+
+    func testTheLocatorRejectsAResultInTheWrongCountry() async {
+        let search = FakeSearch([hit("Rheinmünster", "Rheinmünster", "FR", 48.0)])
+        let cache = MemoryCache()
+        let found = await MapKitTownLocator(searching: search, cache: cache).coordinate(of: TownQuery(countryCode: "DE", city: "Rheinmünster"))
+        XCTAssertNil(found)
+        XCTAssertTrue(cache.current.isEmpty, "nothing found, nothing kept")
+    }
+
+    func testTheLocatorPrefersTheResultNamedLikeTheTownAndFallsBackToTheFirstInTheCountry() async {
+        let hits = [hit("Other", "Elsewhere", "DE", 50.0), hit("Emmerich", "Emmerich am Rhein", "DE", 51.8)]
+        let query = TownQuery(countryCode: "DE", city: "Emmerich am Rhein")
+        let preferred = await MapKitTownLocator(searching: FakeSearch(hits), cache: MemoryCache()).coordinate(of: query)
+        XCTAssertEqual(preferred?.latitude, 51.8)
+        let fallback = await MapKitTownLocator(searching: FakeSearch([hit("A", "B", "DE", 49.0), hit("C", "D", "DE", 48.0)]), cache: MemoryCache()).coordinate(of: query)
+        XCTAssertEqual(fallback?.latitude, 49.0)
+    }
+
+    func testAFailedSearchKeepsNothingAndACachedTownAsksNothing() async {
+        let query = TownQuery(countryCode: "DE", city: "Rheinmünster")
+        let offline = MemoryCache()
+        let none = await MapKitTownLocator(searching: FakeSearch([], fails: true), cache: offline).coordinate(of: query)
+        XCTAssertNil(none)
+        XCTAssertTrue(offline.current.isEmpty)
+        let key = NearMeRules.townKey(countryCode: "DE", city: "Rheinmünster")
+        let stored = MemoryCache([key: NearbyCoordinate(latitude: 48.7, longitude: 8.1)])
+        let search = FakeSearch([])
+        let locator = MapKitTownLocator(searching: search, cache: stored)
+        XCTAssertTrue(locator.isCached(query))
+        let cached = await locator.coordinate(of: query)
+        XCTAssertEqual(cached?.latitude, 48.7)
+        XCTAssertEqual(search.calls, 0)
+    }
+
+    func testTheCacheIsClearedWhenItHoldsThreeHundredTowns() async {
+        var full: [String: NearbyCoordinate] = [:]
+        for index in 0..<MapKitTownLocator.cacheLimit {
+            full["DE|town \(index)"] = NearbyCoordinate(latitude: 1, longitude: 1)
+        }
+        let cache = MemoryCache(full)
+        let found = await MapKitTownLocator(searching: FakeSearch([hit("New", "New", "DE", 47.0)]), cache: cache).coordinate(of: TownQuery(countryCode: "DE", city: "New"))
+        XCTAssertEqual(found?.latitude, 47.0)
+        XCTAssertEqual(cache.current.count, 1, "cleared, then the new town")
+    }
+
+    func testCachedTownsDoNotCountAgainstTheLimitOfTwenty() throws {
+        let many = (0..<30).map { roaster(100 + $0, "R\($0)", city: "Town " + String(repeating: "x", count: $0 + 1)) }
+        let read = [NearMeCountryRead(country: country(1, "DE"), roasters: many)]
+        let cachedCities = Set(many.prefix(20).compactMap(\.city))
+        let queries = NearMeRules.unplaced(reads: read, table: try table(), ownCountryCode: "DE", isCached: { cachedCities.contains($0.city) })
+        XCTAssertEqual(queries.count, 30, "the 20 cached ones and the 10 that still need Apple")
+        XCTAssertEqual(queries.filter { !cachedCities.contains($0.city) }.count, 10)
     }
 }
 #endif

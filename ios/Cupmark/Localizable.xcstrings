@@ -6139,6 +6139,96 @@
         }
       }
     },
+    "radar.label" : {
+      "comment" : "VoiceOver label of the criteria diagram (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bewertungen dieses Kaffees, als Diagramm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your ratings of this coffee, as a diagram"
+          }
+        }
+      }
+    },
+    "radar.legend.community" : {
+      "comment" : "Legend of the criteria diagram: the community's shape (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "radar.legend.you" : {
+      "comment" : "Legend of the criteria diagram: the user's own shape (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        }
+      }
+    },
+    "radar.value.community %@ %@" : {
+      "comment" : "Spoken community value of one criterion in the criteria diagram, e.g. Community Aroma 3.7 of 5 (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community %1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "radar.value.own %@ %@" : {
+      "comment" : "Spoken value of one criterion in the criteria diagram: the criterion, then its score on the scale, e.g. Aroma 3.5 of 5 (M2-T181).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "rating.brew_header" : {
       "comment" : "Header of the section that shows which brew is rated.",
       "extractionState" : "manual",
@@ -8101,6 +8191,24 @@
         }
       }
     },
+    "shelf.entry.details_header" : {
+      "comment" : "Header of the collapsed group of a stored bag's screen that holds the bag size and the price band (M2-T179).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        }
+      }
+    },
     "shelf.entry.bag_size" : {
       "comment" : "Pick list of the bag size.",
       "extractionState" : "manual",
@@ -8137,24 +8245,6 @@
         }
       }
     },
-    "shelf.entry.package_photo.own" : {
-      "comment" : "Accessibility label of the person's own photo of a bag's label, shown next to the bag's name on the bag screen. Kept on this phone only.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Foto vom Etikett dieser Packung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your photo of this bag's label"
-          }
-        }
-      }
-    },
     "shelf.entry.cancel" : {
       "comment" : "Closes the new-bag form without saving.",
       "extractionState" : "manual",
@@ -8169,42 +8259,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
-          }
-        }
-      }
-    },
-    "shelf.entry.change_bean" : {
-      "comment" : "VoiceOver hint of \"Wrong coffee?\" on the bag screen (M2-T148).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderen Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a different coffee"
-          }
-        }
-      }
-    },
-    "shelf.entry.choose_bean_title" : {
-      "comment" : "Title of the list of beans to choose from.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Coffee"
           }
         }
       }
@@ -8353,38 +8407,38 @@
         }
       }
     },
-    "shelf.entry.order.header" : {
-      "comment" : "Header of the bag screen's section with Move up and Move down (M2-T78).",
+    "shelf.entry.primary" : {
+      "comment" : "Small label in the top box of the first bag: it is the primary bag, the one Add Brew starts with (M2-T178).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reihenfolge im Regal"
+            "value" : "Hauptpackung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Order on the shelf"
+            "value" : "Primary"
           }
         }
       }
     },
-    "shelf.entry.order.hint" : {
-      "comment" : "VoiceOver hint of Move up and Move down on the bag screen (M2-T78).",
+    "shelf.entry.make_primary.hint" : {
+      "comment" : "VoiceOver hint of the Set as primary button in the top box of the bag screen (M2-T178).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ändert die Reihenfolge der Packungen im Regal. Mit der ersten Packung öffnet „Brew hinzufügen“."
+            "value" : "„Brew hinzufügen“ beginnt dann mit dieser Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes the order of the bags on the shelf. Add Brew opens with the first bag."
+            "value" : "Add Brew will start with this bag."
           }
         }
       }
@@ -11341,24 +11395,6 @@
         }
       }
     },
-    "shelf.entry.action.change_bean" : {
-      "comment" : "The button at the bottom of the bag screen's Information that puts the bag on another coffee (M2-T148).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falscher Kaffee?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wrong coffee?"
-          }
-        }
-      }
-    },
     "shelf.entry.action.remove" : {
       "comment" : "Short caption of the button that removes the bag.",
       "extractionState" : "manual",
@@ -13843,60 +13879,6 @@
         }
       }
     },
-    "shelf.entry.scan_different" : {
-      "comment" : "Button in the bean choice of a bag: scan another package or describe another bean, which then replaces this bag.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderen Kaffee scannen oder beschreiben"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan or describe another coffee"
-          }
-        }
-      }
-    },
-    "shelf.entry.scan_different.hint" : {
-      "comment" : "VoiceOver hint of that button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet den Scanner. Diese Packung bekommt den Kaffee, den du dort speicherst."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens the scanner. This bag is put on the coffee you save there."
-          }
-        }
-      }
-    },
-    "shelf.entry.scan_different.footer" : {
-      "comment" : "Footer under that button.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Scanner bietet auch an, den Kaffee aus den Listen zu beschreiben. Die Packung behält ihre Brews, Daten und deine eigenen Angaben. Verlässt du ihn ohne Speichern, ändert sich nichts."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The scanner also offers describing the coffee from the lists. The bag keeps its brews, dates and your own values. If you leave without saving, nothing changes."
-          }
-        }
-      }
-    },
     "lookup.not_coffee.title" : {
       "comment" : "Notice on the confirm screen when the barcode lookup gave a product that is not coffee.",
       "extractionState" : "manual",
@@ -14005,24 +13987,6 @@
         }
       }
     },
-    "shelf.entry.scan_different.header" : {
-      "comment" : "Header of the card with the scan-another-bean action on the choose-a-bean list (carries the info icon).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anderer Kaffee"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another Coffee"
-          }
-        }
-      }
-    },
     "bag_photo.add" : {
       "comment" : "Bag screen: takes the first own photo of a stored bag (M2-T166).",
       "extractionState" : "manual",
@@ -14041,38 +14005,38 @@
         }
       }
     },
-    "bag_photo.footer" : {
-      "comment" : "Explanation beside the photo control of a stored bag (M2-T166).",
+    "bag_photo.stays_hint" : {
+      "comment" : "VoiceOver hint of the photo button on the bag graphic (M2-T189).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Foto der Packung, nur für dich. Es bleibt auf diesem iPhone: Es wird nicht gesendet, synchronisiert oder exportiert und ist nicht Teil der Gerätesicherung. Der Kaffee ändert sich dadurch nicht."
+            "value" : "Bleibt auf diesem iPhone."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A photo of the package, shown only to you. It stays on this iPhone: it is not sent, synced, exported or backed up. The coffee does not change."
+            "value" : "Stays on this iPhone."
           }
         }
       }
     },
-    "bag_photo.info_subject" : {
-      "comment" : "What the info icon of the photo control explains (M2-T166); VoiceOver says \"More about …\".",
+    "bag_photo.menu" : {
+      "comment" : "Accessibility label of the menu button on the bag graphic that retakes or removes the bag's own photo (M2-T189).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "das Foto dieser Packung"
+            "value" : "Foto dieser Packung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "the photo of this bag"
+            "value" : "Photo of this bag"
           }
         }
       }
@@ -14325,60 +14289,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Powered by coffeeDB"
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_title" : {
-      "comment" : "Title of the alert before a bag with brews is put on another coffee (ADR 0064).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brews zu einem anderen Kaffee verschieben?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Move the brews to another coffee?"
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_message %@ %@" : {
-      "comment" : "Message of the alert before a bag with brews is put on another coffee; the first %@ is the number of the bag's brews on this device, the second how many of them are rated. Worded so that one and many read the same (no plural form).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Brews und Bewertungen dieser Packung zählen dann für den Kaffee, den du wählst. Brews: %1$@. Bewertungen: %2$@. Daten und deine eigenen Angaben bleiben."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This bag's brews and ratings then count for the coffee you choose. Brews: %1$@. Ratings: %2$@. Dates and your own values stay."
-          }
-        }
-      }
-    },
-    "shelf.entry.change_coffee.confirm_continue" : {
-      "comment" : "Button of that alert: opens the choice of another coffee.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaffee wählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a Coffee"
           }
         }
       }
@@ -14901,6 +14811,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explore"
+          }
+        }
+      }
+    },
+    "home.new_today.header" : {
+      "comment" : "Header of the New today section on the title screen: three coffees of the day (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New today"
+          }
+        }
+      }
+    },
+    "home.new_today.spoken %@ %@" : {
+      "comment" : "VoiceOver label of a New today card: the coffee, the roaster, then that it is new today (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, neu heute"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, new today"
+          }
+        }
+      }
+    },
+    "home.new_today.gone" : {
+      "comment" : "Shown on the page of a New today card when the day's coffees are no longer held (M7-T102).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kaffee wird nicht mehr angezeigt. Wähle einen anderen auf dem Startbildschirm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This coffee is not shown any more. Pick another one on the title screen."
           }
         }
       }
@@ -16082,13 +16046,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet."
+            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet. Einen Ort, den die Tabelle nicht kennt, sucht Ihr Telefon bei Apple Karten, nur mit dem Ortsnamen und dem Land; die App fügt keine Position hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark."
+            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark. A town the table does not know is looked up by your phone in Apple Maps, with only the town name and the country; the app adds no position."
           }
         }
       }

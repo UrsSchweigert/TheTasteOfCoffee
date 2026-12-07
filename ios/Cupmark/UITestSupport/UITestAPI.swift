@@ -25,6 +25,8 @@ import Foundation
 /// - With `UITestFixtures.cataloguePickArgument` (M7-T27), the pick flow's routes answer the mode
 ///   (`UITestCataloguePickMode`): made-up countries, a roaster list in two pages, a roaster's coffees, the coffee's
 ///   detail, and `POST /beans` the bean from the picked coffee; or `not_available`; or 503.
+///   `GET /catalogue_daily` (M7-T102) answers the three coffees of the day in `ok` and `many`, and 503 in `off` and
+///   `unreachable`.
 /// - Every other request answers 503, which the app treats as "unavailable for now": a screen
 ///   that asks for something else shows its offline state, and nothing waits forever.
 enum UITestAPI {
@@ -310,7 +312,7 @@ enum UITestCataloguePickMode: String, Sendable {
     /// The answer of a pick-flow route in this mode; nil for every other request.
     func answer(method: String, path: String, query: [URLQueryItem]) -> (status: Int, body: Data)? {
         let parts = path.split(separator: "/").map(String.init)
-        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees" || parts.first == "catalogue_pictures"
+        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees" || parts.first == "catalogue_pictures" || parts.first == "catalogue_daily"
         // Only the lookup that is on makes a bean from a coffee; otherwise `POST /beans` answers as before.
         let isCreate = (self == .ok || self == .many) && method == "POST" && path == "/beans"
         guard isPickRoute || isCreate else {
@@ -320,6 +322,10 @@ enum UITestCataloguePickMode: String, Sendable {
         case .unreachable:
             return (503, Data())
         case .off:
+            if parts.first == "catalogue_daily" {
+                // The lookup is off: the server answers 503 and the section is hidden (M7-T102).
+                return (503, Data())
+            }
             if parts.first == "roaster_countries" {
                 return UITestCataloguePickMode.encoded(API.RoasterCountryList(status: .notAvailable, items: []))
             }
@@ -350,6 +356,12 @@ enum UITestCataloguePickMode: String, Sendable {
                 return (404, Data())
             }
             return encoded(detail)
+        case ("GET", "catalogue_daily", 1):
+            // The coffees of the day (M7-T102): three made-up coffees, the first being the pick flow's own.
+            if let daily = UITestFixtures.catalogueDaily() {
+                return encoded(daily)
+            }
+            return (503, Data())
         case ("GET", "catalogue_pictures", 2):
             // The small picture of the first coffee (M7-T94); any other id is unknown.
             return parts[1] == UITestFixtures.pickPictureID ? (200, UITestFixtures.catalogueImageJPEG()) : (404, Data())

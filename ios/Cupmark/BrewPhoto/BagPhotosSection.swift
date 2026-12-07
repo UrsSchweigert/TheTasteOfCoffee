@@ -31,7 +31,7 @@ final class BagPhotosModel {
     }
 }
 
-/// "Photos of this Bag" on the bag screen (M2-T118), closed when the screen opens: the bag's brew photos as tiles. A
+/// "Photos of this Bag" on the bag screen (M2-T118), always in the list and open when the screen opens (M2-T180): the bag's brew photos as tiles. A
 /// tap pushes the viewer the gallery uses (`BrewPhotoRoute`, registered at the stack root). The tiles are buttons that
 /// push onto the root path: links in one list row would all fire together.
 struct BagPhotosSection: View {
@@ -41,7 +41,7 @@ struct BagPhotosSection: View {
     @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = 88
 
     var body: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryPhotosHeader, identifier: "form-photos") {
+        CollapsibleFormSection(title: L10n.shelfEntryPhotosHeader, identifier: "form-photos", startsOpen: true) {
             if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()

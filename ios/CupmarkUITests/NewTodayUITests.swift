@@ -1,0 +1,86 @@
+import XCTest
+
+/// The "New today" section of the title screen (M7-T102, ADR 0073): up to three bag cards between Nearby and Explore,
+/// a tap opens the coffee page, "Add to shelf" there puts a bag on the shelf, and the section is gone when the lookup is
+/// off. The stub API answers `GET /catalogue_daily` with three made-up coffees (`-CupmarkUITestCataloguePick ok`);
+/// nothing is typed (invariant 1).
+///
+/// Taps of the add path from the title screen: the card (1), "Add to shelf" on the coffee page (2), Save on the
+/// confirm screen (3).
+final class NewTodayUITests: XCTestCase {
+    private let firstCoffee = "Cupmark Pick Lot"
+    private let firstRoaster = "Cupmark Pick Roasters"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        UITestKit.element(identifier, in: app)
+    }
+
+    /// Three cards under the "New today" header, above Explore, each a button of at least 44 points that
+    /// VoiceOver reads as "<coffee>, <roaster>, new today".
+    @MainActor
+    func testThreeCardsShowAboveExploreWithTheirSpokenLabels() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        let header = element("home-new-today-header", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no New today header on the title screen")
+
+        let cards = app.buttons.matching(identifier: "home-new-today-card")
+        XCTAssertEqual(cards.count, 3, "three cards")
+        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), new today")
+        XCTAssertEqual(cards.element(boundBy: 1).label, "Cupmark Daily Lot Two, Cupmark Second Roastery, new today")
+        XCTAssertEqual(cards.element(boundBy: 2).label, "Cupmark Daily Lot Three, Cupmark Third Roasters, new today")
+        for index in 0..<3 {
+            XCTAssertGreaterThanOrEqual(cards.element(boundBy: index).frame.height, 44 - 0.01, "a 44 point target")
+        }
+        XCTAssertLessThan(header.frame.minY, cards.element(boundBy: 0).frame.minY, "the header is above its cards")
+
+        // Explore is the section right under it (and above "Your bags": ExploreSectionUITests).
+        let explore = element("home-explore-header", in: app)
+        XCTAssertTrue(explore.waitForExistence(timeout: 10), "Explore")
+        XCTAssertLessThan(cards.element(boundBy: 2).frame.maxY, explore.frame.minY, "New today sits above Explore")
+    }
+
+    /// A tap opens the coffee page (picture, name, credit); its "Add to shelf" and one more tap on Save put the bag on
+    /// the shelf, and only then is there a bag: three taps from the title screen.
+    @MainActor
+    func testATapOpensTheCoffeePageAndAddToShelfPutsABagOnTheShelf() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        let card = app.buttons.matching(identifier: "home-new-today-card").element(boundBy: 0)
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "the cards did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(card, in: app), "the first card is out of reach")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS %@", firstCoffee)).firstMatch.exists, "no bag before Add to shelf")
+        card.tap()
+
+        let name = element("catalogue-coffee-page-name", in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 15), "the coffee page did not open")
+        XCTAssertTrue(name.label.hasPrefix(firstCoffee), "the page shows the coffee: \(name.label)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB")
+        let add = app.buttons["catalogue-coffee-page-add"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
+        add.tap()
+
+        let save = app.buttons["catalogue-confirm-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the pick flow's confirm screen did not open")
+        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "the save button is reachable")
+        save.tap()
+
+        XCTAssertTrue(element("home-new-today-header", in: app).waitForExistence(timeout: 30), "back on the title screen")
+        let bag = app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS %@", firstCoffee)).firstMatch
+        XCTAssertTrue(bag.waitForExistence(timeout: 15), "the bag is on the shelf")
+        XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 3, "the cards stay: the day's answer is held")
+    }
+
+    /// With the lookup off the server answers 503: no header and no card, and the rest of the screen is as it was.
+    @MainActor
+    func testTheSectionIsGoneWhileTheLookupIsOff() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off"])
+        let community = app.buttons["home-explore-community"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Explore is shown")
+        XCTAssertFalse(element("home-new-today-header", in: app).waitForExistence(timeout: 3), "no New today header")
+        XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 0)
+    }
+}
