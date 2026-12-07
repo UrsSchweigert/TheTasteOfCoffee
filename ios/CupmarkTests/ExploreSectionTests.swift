@@ -133,4 +133,42 @@ final class ExploreSectionTests: XCTestCase {
         XCTAssertFalse(off.showsBrowse)
         XCTAssertEqual(server.log.count, 2, "not_available is not asked again")
     }
+
+    // MARK: - One row for near me and the globe (M7-T97)
+
+    func testTheLookupRowShowsBothPartsOrNone() {
+        let hidden = ExploreSectionModel()
+        XCTAssertFalse(hidden.rowParts.isShown, "the whole row hides when the lookup gave no answer")
+        XCTAssertEqual(hidden.rowParts, ExploreRowParts(showsNearMe: false, showsAll: false))
+    }
+
+    func testAnOkAnswerShowsTheNearMePartAndTheGlobeTogether() async throws {
+        let list = okList()
+        let client = try stubClient { _ in StubResponse(status: 200, body: try JSONEncoder().encode(list), headers: ["Content-Type": "application/json"]) }
+        let model = ExploreSectionModel()
+        await check(model, with: client, store: try AccountStore.inMemory())
+        XCTAssertEqual(model.rowParts, ExploreRowParts(showsNearMe: true, showsAll: true))
+        XCTAssertTrue(model.rowParts.isShown)
+    }
+
+    func testNotAvailableHidesTheWholeLookupRow() async throws {
+        let body = try JSONEncoder().encode(API.RoasterCountryList(status: .notAvailable, items: []))
+        let client = try stubClient { _ in StubResponse(status: 200, body: body, headers: ["Content-Type": "application/json"]) }
+        let model = ExploreSectionModel()
+        await check(model, with: client, store: try AccountStore.inMemory())
+        XCTAssertFalse(model.rowParts.isShown)
+    }
+
+    func testTheRowSplitsEightyToTwentyAndTheGlobeKeepsFortyFourPoints() {
+        let both = ExploreRowParts(showsNearMe: true, showsAll: true)
+        let wide = both.widths(total: 350)
+        XCTAssertEqual(wide.near, 280, accuracy: 0.01)
+        XCTAssertEqual(wide.all, 70, accuracy: 0.01)
+        let narrow = both.widths(total: 150)
+        XCTAssertEqual(narrow.all, 44, "the globe never gets less than 44 points")
+        XCTAssertEqual(narrow.near, 106, accuracy: 0.01)
+        XCTAssertEqual(ExploreRowParts(showsNearMe: true, showsAll: false).widths(total: 300).near, 300)
+        XCTAssertEqual(ExploreRowParts(showsNearMe: false, showsAll: true).widths(total: 300).all, 300)
+        XCTAssertEqual(ExploreRowParts(showsNearMe: false, showsAll: false).widths(total: 300).near, 0)
+    }
 }

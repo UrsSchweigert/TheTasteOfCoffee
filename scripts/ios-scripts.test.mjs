@@ -2968,6 +2968,7 @@ const SCREEN_STRUCTS = {
   'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
   // M7-T86: a roaster's page in Browse roasters.
   'Catalogue/CatalogueBrowse.swift': ['CatalogueRoasterPageScreen'],
+  'Catalogue/CatalogueCoffeePageScreen.swift': ['CatalogueCoffeePageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
@@ -3465,7 +3466,10 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
   // Two header buttons with their identifiers; the cards are built only when open.
   assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfHeader,\s*isExpanded: bagsGroup\.isExpanded,[^)]*identifier: "shelf-bags-header"/);
-  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3,\s*isExpanded: finishedGroup\.isExpanded,\s*identifier: "shelf-finished-header"/);
+  // M2-T173: "Finished" is a sub-header inside "Your bags" (a lighter row, with the count), not a section header of its own.
+  assert.match(shelf, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
+  assert.match(collapse, /\.accessibilityIdentifier\("shelf-finished-header"\)/);
+  assert.match(shelf, /finishedSubsection\s*\}\s*\}\s*photoSection\(/, 'the finished subsection is the last part of the open bags, before the cup shots');
   assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
   assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
   // The empty and error notes sit outside both groups.
@@ -3490,7 +3494,6 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
-  assert.match(shelf, /title: L10n\.shelfFinishedHeader,\s*titleStyle: \.title3/);
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
   assert.match(homeViews, /Image\(decorative: Theme\.Art\.iconCupShot\)/);
   assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);

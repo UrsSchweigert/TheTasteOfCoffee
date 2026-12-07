@@ -7,6 +7,10 @@ import SwiftUI
 /// catalog with English and German, and that the catalog has no unused key.
 enum L10n {
     static var appTitle: LocalizedStringKey { "app.title" }
+    // The offer preview of test builds (M2-T175; removed by M2-T176).
+    static var previewPaid: LocalizedStringKey { "preview.paid" }
+    static var previewFree: LocalizedStringKey { "preview.free" }
+    static var previewSwitch: LocalizedStringKey { "preview.switch" }
     /// VoiceOver's value of a control on a scale without a unit ("3.5 of 5", M2-T33); both
     /// numbers in the device locale. `bundle` is the app bundle; tests pass a language's `.lproj`.
     static func valueOfScale(_ value: String, of maximum: String, bundle: Bundle = .main) -> String { String(localized: "accessibility.value_of_scale \(value) \(maximum)", bundle: bundle) }
@@ -415,6 +419,8 @@ enum L10n {
     static var homeExploreHeader: LocalizedStringKey { "home.explore.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
     static var homeExploreNear: LocalizedStringKey { "home.explore.near" }
+    static var homeExploreAll: LocalizedStringKey { "home.explore.all" }
+    static var homeExploreAllAccessibility: LocalizedStringKey { "home.explore.all.accessibility" }
     static var homeExploreCommunity: LocalizedStringKey { "home.explore.community" }
     static var exploreLocked: LocalizedStringKey { "explore.locked" }
     static var exploreCoffeesHeader: LocalizedStringKey { "explore.coffees.header" }
@@ -865,6 +871,12 @@ enum L10n {
     static var cataloguePickListUnavailable: LocalizedStringKey { "catalogue_pick.list.unavailable" }
     static var cataloguePickCoffeeUnreachable: LocalizedStringKey { "catalogue_pick.coffee.unreachable" }
     static var cataloguePickCoffeeUnavailable: LocalizedStringKey { "catalogue_pick.coffee.unavailable" }
+    // Browse: the two buttons of a coffee row and the coffee page (M7-T95, ADR 0072).
+    static var catalogueCoffeeLearnMore: LocalizedStringKey { "catalogue.coffee.learn_more" }
+    static var catalogueCoffeeAddToShelf: LocalizedStringKey { "catalogue.coffee.add_to_shelf" }
+    static var catalogueCoffeeAddToShelfHint: LocalizedStringKey { "catalogue.coffee.add_to_shelf.hint" }
+    static func catalogueCoffeeLearnMoreSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.learn_more_spoken \(coffee)", bundle: bundle) }
+    static func catalogueCoffeeAddToShelfSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.add_to_shelf_spoken \(coffee)", bundle: bundle) }
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }

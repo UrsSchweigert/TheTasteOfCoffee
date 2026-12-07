@@ -13,8 +13,8 @@ import Observation
 /// - The image is encoded off the main actor (`BrewPhotoEncoder.encodeInBackground`, metadata
 ///   stripped); the file and the record are written by `AccountStore.addBrewPhoto`. A failure
 ///   keeps the brew and its photos as they were and sets `failure`.
-/// - At `BrewPhotoLimits.maxPerBrew` photos nothing is encoded: `isFull` disables the add
-///   controls and the screen says why.
+/// - At `BrewPhotoLimits.maxPerBrew` photos nothing is encoded: `isFull` dims the add
+///   controls; a tap on one says why (M2-T172) and adds nothing.
 /// - Deleting is two steps: `requestDelete` names the photo, the screen asks, and
 ///   `confirmDelete` deletes record and file (`AccountStore.deleteBrewPhoto`). `cancelDelete`
 ///   changes nothing.
@@ -63,6 +63,9 @@ final class BrewPhotosModel {
     private(set) var isAdding = false
     /// The photo the user asked to delete and has not confirmed yet.
     private(set) var pendingDeletion: UUID?
+    /// The sentence "the brew holds the most photos" is up, after a tap on a dimmed add control (M2-T172). Set by
+    /// `requestAdd()`; the screen shows it and clears it.
+    var isExplainingLimit = false
 
     private let camera: any LabelPhotoCameraEnvironment
     private let encodeData: EncodeData
@@ -96,6 +99,16 @@ final class BrewPhotosModel {
     /// only for an account id that cannot name a folder).
     var isOffered: Bool { brewExists && store.brewPhotoFiles != nil }
     var canAdd: Bool { brewExists && !isFull && !isAdding }
+    /// A tap on an add control (M2-T172). True when it may go on (camera or picker). At the limit the controls are only
+    /// dimmed, not disabled: the tap raises `isExplainingLimit` and returns false, and nothing is added.
+    func requestAdd() -> Bool {
+        if isFull {
+            isExplainingLimit = true
+            return false
+        }
+        return canAdd
+    }
+
     /// The camera step is offered unless the device has no camera.
     var offersCamera: Bool { cameraAvailability != .unavailable }
 

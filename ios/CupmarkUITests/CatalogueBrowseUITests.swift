@@ -4,7 +4,8 @@ import XCTest
 /// its offered coffees, read-only. The stub API answers made-up countries, roasters and coffees
 /// (`-CupmarkUITestCataloguePick ok`); nothing reaches CoffeeDB, and nothing is typed (invariant 1).
 ///
-/// Taps from the title screen: Browse roasters (1), a country (2), a roaster (3).
+/// Taps from the title screen: Browse roasters (1), a country (2), a roaster (3); then "Add to shelf" (4), the confirm
+/// screen's button (5), which closes the browse stack to the title screen with the bag on the shelf.
 final class CatalogueBrowseUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -56,6 +57,8 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(element("catalogue-browse-coffee-\(pickCoffee)-credit", in: app).exists, "Data by coffeeDB per coffee")
         XCTAssertFalse(element("catalogue-browse-coffee-\(oldCoffee)", in: app).exists, "a coffee no longer offered is not listed")
         XCTAssertFalse(app.buttons["catalogue-coffee-\(pickCoffee)"].exists, "a coffee cannot be picked while browsing")
+        XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"].exists, "Learn more on the row")
+        XCTAssertEqual(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].label, "Add to shelf, Cupmark Pick Lot")
         XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "nothing to describe")
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -79,5 +82,56 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout: 15), "the empty list says so")
         XCTAssertEqual(empty.label, "This roaster offers no coffees at CoffeeDB right now.")
         XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "browsing offers no describe entry")
+    }
+
+    @MainActor
+    private func openRoasterPage(_ app: XCUIApplication) {
+        openBrowse(app)
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15), "the country list did not appear")
+        germany.tap()
+        let roaster = app.buttons["catalogue-roaster-\(pickRoaster)"]
+        XCTAssertTrue(roaster.waitForExistence(timeout: 15), "the roaster list did not appear")
+        roaster.tap()
+    }
+
+    /// "Add to shelf" on the row: the pick flow's confirm screen, one tap saves, the browse stack closes to the title
+    /// screen and the bag is on the shelf.
+    @MainActor
+    func testAddToShelfFromARowSavesTheBagAndClosesBrowse() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openRoasterPage(app)
+        let add = app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "Add to shelf on the coffee row")
+        add.tap()
+
+        let save = app.buttons["catalogue-confirm-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the pick flow's confirm screen did not open")
+        XCTAssertEqual(element("catalogue-confirm-name", in: app).label, "Cupmark Pick Lot")
+        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "the save button is reachable")
+        save.tap()
+
+        XCTAssertTrue(element("home-explore-header", in: app).waitForExistence(timeout: 30), "the browse stack did not close to the title screen")
+        XCTAssertFalse(element("catalogue-browse-roaster", in: app).exists, "no browse screen is left")
+        let bag = app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS 'Cupmark Pick Lot'")).firstMatch
+        XCTAssertTrue(bag.waitForExistence(timeout: 15), "the bag is on the shelf")
+    }
+
+    /// "Learn more" opens the read-only coffee page; its own "Add to shelf" leads to the same confirm screen.
+    @MainActor
+    func testLearnMoreOpensTheCoffeePageWhichCanAddToShelf() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openRoasterPage(app)
+        let learn = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"]
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        XCTAssertEqual(learn.label, "Learn more, Cupmark Pick Lot")
+        learn.tap()
+
+        XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
+        XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB")
+        let add = app.buttons["catalogue-coffee-page-add"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
+        add.tap()
+        XCTAssertTrue(app.buttons["catalogue-confirm-save"].waitForExistence(timeout: 15), "the confirm screen")
     }
 }

@@ -34,12 +34,16 @@ enum CatalogueBrowse {
 }
 
 /// A roaster's page in "Browse roasters": its name, city and country, its credit, and its offered coffees, each with
-/// name, origin, process and roast level and its own credit. Read-only: no row can be tapped to pick anything.
+/// name, origin, process and roast level, two buttons ("Learn more", "Add to shelf") and its own credit. The row is
+/// not a button (ADR 0072 point 5). Browsing is GET only: "Add to shelf" starts the pick flow's own steps on a tap.
 struct CatalogueRoasterPageScreen: View {
     let context: CatalogueListContext
     let country: RoasterCountryRow
     let roaster: API.RoasterSummary
     @State private var list: CataloguePageList<API.CatalogueCoffee>
+    /// The pick flow's reads for "Add to shelf"; nil when the opener offers no way to save.
+    @State private var choice: CatalogueCoffeeChoice?
+    @State private var learning: API.CatalogueCoffee?
 
     init(context: CatalogueListContext, country: RoasterCountryRow, roaster: API.RoasterSummary) {
         self.context = context
@@ -55,11 +59,23 @@ struct CatalogueRoasterPageScreen: View {
             fetch = { _ in throw APIError.invalidRequest }
         }
         _list = State(initialValue: CataloguePageList(fetch: fetch))
+        if let flow = context.addToShelf {
+            _choice = State(initialValue: CatalogueCoffeeChoice(store: flow.store, reads: CatalogueCoffeeReads(client: client)))
+        } else {
+            _choice = State(initialValue: nil)
+        }
     }
 
     var body: some View {
         List {
             header
+            if let failure = choice?.failure {
+                CataloguePickProblemSection(message: CataloguePickTexts.coffeeMessage(for: failure.problem)) {
+                    Task {
+                        await choice?.choose(failure.coffee)
+                    }
+                }
+            }
             coffees
         }
         .marbleScreen()
@@ -68,6 +84,14 @@ struct CatalogueRoasterPageScreen: View {
         .task {
             await list.loadFirst()
         }
+        .navigationDestination(item: $learning) { coffee in
+            CatalogueCoffeePageScreen(coffee: coffee, roaster: roaster, context: pageContext)
+        }
+        .modifier(RoasterPageAddDestination(choice: choice, flow: context.addToShelf, roaster: roaster, countryCode: country.countryCode))
+    }
+
+    private var pageContext: CatalogueCoffeePageContext {
+        CatalogueCoffeePageContext(vocabulary: context.vocabulary, language: context.language, countryCode: country.countryCode, addToShelf: context.addToShelf)
     }
 
     /// The roaster's name, CoffeeDB text, verbatim.
@@ -114,9 +138,12 @@ struct CatalogueRoasterPageScreen: View {
     }
 
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
-        let spoken = CatalogueBrowse.line([coffee.name] + CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language))
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
-        return VStack(alignment: .leading, spacing: 0) {
+        let spoken = CatalogueBrowse.line([coffee.name] + labels)
+        let identifier = "catalogue-browse-coffee-\(coffee.catalogueCoffeeId)"
+        let isWorking = choice?.pending == coffee.catalogueCoffeeId
+        return VStack(alignment: .leading, spacing: 8) {
+            // The picture tile goes to the left of the text here (M7-T94, ADR 0072 point 2).
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: coffee.name)
                     .foregroundStyle(Theme.textPrimary)
@@ -131,10 +158,43 @@ struct CatalogueRoasterPageScreen: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: spoken))
-            .accessibilityIdentifier("catalogue-browse-coffee-\(coffee.catalogueCoffeeId)")
+            .accessibilityIdentifier(identifier)
+            CatalogueCoffeeRowButtons(
+                coffeeName: coffee.name,
+                identifier: identifier,
+                canAdd: choice != nil,
+                isWorking: isWorking,
+                isBusy: choice?.pending != nil,
+                onLearnMore: {
+                    learning = coffee
+                },
+                onAdd: {
+                    Task {
+                        await choice?.choose(coffee)
+                    }
+                }
+            )
             if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
-                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-browse-coffee-\(coffee.catalogueCoffeeId)-credit")
+                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
             }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// `catalogueAddToShelfDestination` for a choice that exists only when the opener offers "Add to shelf".
+private struct RoasterPageAddDestination: ViewModifier {
+    let choice: CatalogueCoffeeChoice?
+    let flow: CataloguePickFlow?
+    let roaster: API.RoasterSummary
+    let countryCode: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let choice {
+            content.catalogueAddToShelfDestination(choice: choice, flow: flow, roaster: roaster, countryCode: countryCode)
+        } else {
+            content
         }
     }
 }

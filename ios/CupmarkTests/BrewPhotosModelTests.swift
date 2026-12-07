@@ -174,6 +174,23 @@ final class BrewPhotosModelTests: XCTestCase {
         XCTAssertEqual(BrewPhotoFixtures.names(in: files).count, BrewPhotoLimits.maxPerBrew)
     }
 
+    /// M2-T172: at the limit a tap on an add control adds nothing and raises the message; below it, the tap goes on.
+    func testATapOnAnAddControlAtTheLimitRaisesTheMessageAndAddsNothing() async throws {
+        let store = try makeStore()
+        let brew = try BrewPhotoFixtures.brew(in: store)
+        let model = try makeModel(store, brew: brew)
+        XCTAssertTrue(model.requestAdd(), "below the limit the tap goes on")
+        XCTAssertFalse(model.isExplainingLimit)
+        for _ in 0..<BrewPhotoLimits.maxPerBrew {
+            await pick(model)
+        }
+        XCTAssertFalse(model.requestAdd(), "at the limit the tap does not go on")
+        XCTAssertTrue(model.isExplainingLimit)
+        XCTAssertEqual(model.count, BrewPhotoLimits.maxPerBrew)
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertNil(model.failure, "the message is not a failure")
+    }
+
     func testDeletingOneAtTheLimitEnablesAddingAgain() async throws {
         let store = try makeStore()
         let brew = try BrewPhotoFixtures.brew(in: store)

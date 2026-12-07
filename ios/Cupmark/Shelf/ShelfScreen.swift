@@ -41,7 +41,7 @@ struct ShelfRoot: View {
 
     /// The server provider to feed; nil for a UI-test launch's fixed one and without an API client.
     private func serverProvider() -> ServerEntitlementProvider? {
-        entitlementProvider as? ServerEntitlementProvider
+        entitlementProvider.underlyingProvider as? ServerEntitlementProvider
     }
 
     private func feed(from report: PullReport?) {
@@ -150,10 +150,12 @@ struct ShelfScreen: View {
     @State private var isWelcoming = false
     @Environment(\.welcomeSetting) private var welcomeSetting
     @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.offerPreview) private var offerPreview
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
+    @Environment(AuthModel.self) private var auth: AuthModel?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The logo beside the app's name in the top row (M2-T123).
@@ -173,6 +175,27 @@ struct ShelfScreen: View {
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
         _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
+    }
+
+    /// "Browse roasters" and "Roasters near me": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
+    /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
+    /// screen, where the new bag shows with the same effect as after a scan.
+    private func browsingContext(client: APIClient) -> CatalogueListContext {
+        let shelf = ShelfAddContext(store: store, onSaved: { localID in
+            if var path = rootPath?.wrappedValue, !path.isEmpty {
+                path.removeLast(path.count)
+                rootPath?.wrappedValue = path
+            }
+            addedBag = BagBurst.starting(for: localID)
+        })
+        let store = self.store
+        let flow = CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
+            let labelPhotos = auth.flatMap { auth in
+                auth.accountID.map { LabelPhotoAccount.live(account: $0, session: auth.session) }
+            }
+            return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
+        }
+        return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
     }
 
     private func checkExploreSection(again: Bool = false) async {
@@ -273,7 +296,7 @@ struct ShelfScreen: View {
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
             TrialBannerSection(model: trialBanner)
             // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
-            // pill buttons, the bags as cards, the last photos, and the finished bags at the bottom of the list (M2-T90).
+            // pill buttons, the bags as cards, the last photos, and the cup shots; the finished bags are a subsection of "Your bags" (M2-T173).
             // The logo with the app's name and the gear for Settings are the row in the top safe-area
             // inset (there is no navigation bar on this screen); Statistics is a row in Settings; the
             // inset is reserved, so the shelf starts below it.
@@ -344,32 +367,10 @@ struct ShelfScreen: View {
                         }
                         .cardRow()
                     }
+                    finishedSubsection
                 }
             }
             photoSection(screenWidth: screenWidth)
-            if !model.loadFailed, !model.finishedRows.isEmpty {
-                // The finished bags (M2-T68): a group of their own at the bottom of the list (M2-T90: under the
-                // cup shots), dimmed, with the same score, chevron and navigation; collapsed by default like "Your bags" (M2-T82).
-                Section {
-                    CollapsibleSectionHeader(
-                        title: L10n.shelfFinishedHeader,
-                        titleStyle: .title3,
-                        isExpanded: finishedGroup.isExpanded,
-                        identifier: "shelf-finished-header"
-                    ) {
-                        finishedGroup.toggle()
-                    }
-                    .marbleRow(horizontal: 0)
-                }
-                if finishedGroup.isExpanded {
-                    ForEach(model.finishedRows) { row in
-                        Section {
-                            bagRow(row)
-                        }
-                        .cardRow()
-                    }
-                }
-            }
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -467,14 +468,14 @@ struct ShelfScreen: View {
         // "Browse roasters" (M7-T86): the pick flow's lists, read-only; nothing is picked, saved or queued.
         .navigationDestination(for: BrowseRoastersRoute.self) { _ in
             if let apiClient {
-                RoasterCountryListScreen(context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language))
+                RoasterCountryListScreen(context: browsingContext(client: apiClient))
             }
         }
         // "Roasters near me" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
         .navigationDestination(for: NearMeRoute.self) { _ in
             if let apiClient {
                 RoastersNearMeScreen(
-                    context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language),
+                    context: browsingContext(client: apiClient),
                     services: nearbyServices
                 )
             }
@@ -620,11 +621,14 @@ struct ShelfScreen: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
             .marblePlate(cornerRadius: 20)
-            .allowsHitTesting(false)
+            // Takes no touches, except in a build that is not an App Store build, where a triple tap is the hidden
+            // offer preview (M2-T175, removed by M2-T176).
+            .allowsHitTesting(offerPreview?.isAvailable ?? false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L10n.appTitle))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shelf-title")
+            .offerPreviewSwitch()
             Spacer(minLength: 0)
             NavigationLink(value: SettingsRoute()) {
                 Image(decorative: Theme.Art.iconSettings)
@@ -646,6 +650,29 @@ struct ShelfScreen: View {
         .frame(minHeight: HomeSceneLayout.gearRowHeight)
         .padding(.horizontal, 16)
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
+    }
+
+    /// The finished (used up) bags (M2-T68), a subsection of "Your bags" (M2-T173; M2-T90 had them at the bottom of the
+    /// list): after the last current bag a lighter sub-header with the count, collapsed by default, then the dimmed
+    /// cards with the same score, chevron and navigation. Only while a bag is finished.
+    @ViewBuilder
+    private var finishedSubsection: some View {
+        if !model.finishedRows.isEmpty {
+            Section {
+                FinishedSubheader(count: model.finishedRows.count, isExpanded: finishedGroup.isExpanded) {
+                    finishedGroup.toggle()
+                }
+            }
+            .cardRow()
+            if finishedGroup.isExpanded {
+                ForEach(model.finishedRows) { row in
+                    Section {
+                        bagRow(row)
+                    }
+                    .cardRow()
+                }
+            }
+        }
     }
 
     /// One bag as a card: the link to its screen, and the swipe actions. A current bag has "Brew" and

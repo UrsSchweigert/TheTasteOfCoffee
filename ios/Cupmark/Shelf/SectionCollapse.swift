@@ -86,3 +86,41 @@ private struct InfoSlotKey: PreferenceKey {
         value = value ?? nextValue()
     }
 }
+
+/// The sub-header "Finished" inside "Your bags" (M2-T173): a lighter, indented row on a `Surface` card (not the marble
+/// plate of a section header), so it reads as a part of the bags above it. One button of at least 44 points; VoiceOver
+/// reads the title and the count together, the button trait and the value "Expanded" or "Collapsed". Colours: `TextPrimary`
+/// and `Accent` on `Surface`, `TextSecondary` for the count, all pairings of ADR 0032 (no new pairing).
+struct FinishedSubheader: View {
+    let count: Int
+    let isExpanded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.down")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    .accessibilityHidden(true)
+                Text(L10n.shelfFinishedHeader)
+                    .font(Theme.titleFont(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: String(count))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(isExpanded ? L10n.shelfSectionExpanded : L10n.shelfSectionCollapsed))
+        .accessibilityHint(Text(L10n.shelfSectionHint))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("shelf-finished-header")
+    }
+}

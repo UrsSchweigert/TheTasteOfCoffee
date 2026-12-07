@@ -62,6 +62,9 @@ final class BrewPhotoUITests: XCTestCase {
             XCTAssertTrue(scrollToMiddle(pick, in: app), "the picker button is not in view (attempt \(attempt))")
             pick.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let summary = element("brew-photos-summary", in: app)
+            // On the smallest phone the count line can be above the built rows once the picker button is in the middle
+            // of the window (a lazy list): scroll up to it before reading it.
+            UITestKit.scrollToTop(app, until: summary)
             let reached = expectation(for: NSPredicate(format: "label == %@", expected), evaluatedWith: summary)
             if XCTWaiter().wait(for: [reached], timeout: 8) == .completed {
                 return
@@ -134,7 +137,16 @@ final class BrewPhotoUITests: XCTestCase {
 
         let pick = app.buttons["brew-photo-pick"]
         XCTAssertTrue(scrollToMiddle(pick, in: app), "the picker button is not in view")
-        XCTAssertFalse(pick.isEnabled, "the picker is still enabled with 6 photos")
-        XCTAssertTrue(element("brew-photos-limit", in: app).exists, "the limit is not explained")
+        // M2-T172: dimmed, not disabled, and no always-visible line; a tap shows the sentence and adds nothing.
+        XCTAssertFalse(element("brew-photos-limit", in: app).exists, "the limit line is still always visible")
+        pick.tap()
+        let sentence = element("brew-photos-limit-text", in: app)
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5), "the tap on the dimmed button did not say why")
+        XCTAssertTrue(sentence.label.contains("6 photos"), "the sentence names the limit: \(sentence.label)")
+        element("brew-photos-limit-close", in: app).tap()
+        waitUntilGone(sentence)
+        let summary = element("brew-photos-summary", in: app)
+        UITestKit.scrollToTop(app, until: summary)
+        XCTAssertEqual(summary.label, "Brew photos, 6 of 6", "the tap added a photo")
     }
 }

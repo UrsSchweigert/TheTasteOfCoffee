@@ -38,8 +38,8 @@ enum UITestKit {
     @discardableResult
     static func expandSection(_ identifier: String, in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
         let header = app.buttons[identifier]
-        // The title screen first (the list is built from its top), then scroll down to the header: since M2-T90
-        // "Finished" is the last section, far below, and a lazy list builds its cells only near the window.
+        // The title screen first (the list is built from its top), then scroll down to the header: a lazy list builds
+        // its cells only near the window. "Finished" is a sub-header of "Your bags" since M2-T173 (it needs "Your bags" open).
         _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
         guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false

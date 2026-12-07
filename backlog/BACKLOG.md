@@ -2349,7 +2349,8 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-05, ios-engineer, branch `task/m2-t168-bag-autosave`, stacked on M2-T140): built. On a stored bag every setter of `ShelfEntryEditorModel` writes at once through `change(_:)`: it reads the bag from the store, changes only that field, writes nothing when the value is the same, else one write with one queued update (`markUpdated`); another coffee is `AccountStore.changeCoffee` at once, after the existing confirmation with brews. The screen reads the bag back after every write and every store save, so a pulled value is never overwritten by an older screen value. "Save" exists only while adding (the add flow, "Wrong coffee?" by scan or description, unchanged); the bag name sheet keeps its own Save (typed text). The swipe's refusal, its hint (`bag.swipe_unsaved`), the line "The photo is saved at once" (`bag_photo.saved_at_once`) and the camera's "save the new coffee first" (`bag_photo.save_first`) are gone. A roast date switched off and on again on the same screen comes back. No contract, backend, schema or outbox change: the outbox already carries changes in a row in one unsent update and queues a second one behind an update on its way. Decision in ADR 0068 (addendum in ADR 0066). Run on the Mac (iPhone 18 Pro, iOS 27.2): all unit tests (1,772, StoreKit session tests skipped as in CI), new `BagAutosaveTests` (11: no write without a change, each change at once offline, several offline changes as one PUT with the last values, a change while a PUT is on its way sent after it, a pulled value kept, a failed write, a parked operation, a newer vocabulary id, the add flow's Save, the roast date switch); UI tests BagSwipe, BagScreen, BagCharacteristics, BagOwnPhoto, AddBagFlow, BagText (29) pass; on cupmark-se the bag screen tests of SmallPhoneLayoutUITests, BagSwipe, the German large-text photo control and Wrong coffee with brews; all script tests and repo checks. Owner, on the phone: change a date, size, price, characteristic and the coffee of a stored bag, leave at once or swipe on, and see each kept after a sync and on a second device. Review fixes (2026-12-05): a characteristic of a newer vocabulary, shown as "Not set", is no longer removed (and sent) by a tap on that "Not set", in every characteristic control; "Use the coffee's value" still removes it. The remembered roast date is for a stored bag only. A bag whose stored purchase date cannot be read says why a change springs back (new string `shelf.entry.needs_purchase_date`, en and de). Three more `BagAutosaveTests`; all 1,775 unit tests pass; BagCharacteristics and BagSwipe UI tests rerun.
 
 ### M2-T173 iOS: the finished (used up) bags are a subsection of "Your bags"
-- status: todo
+- status: done
+- note (2026-12-07): built. The "Finished" group is a sub-header with the count (`FinishedSubheader`) inside "Your bags", under the last current bag and above the cup shots; `FinishedBagsUITests` follows it (checks the order and the 44 pt target).
 - owner: ios-engineer
 - batch: ios-community (the same title screen list as M4-T48), or the next app batch
 - depends: none
@@ -5105,7 +5106,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6, changed to the A2 wording (pictures come from the roasters' own shops through our server).
 
 ### M7-T95 iOS: Add to shelf on the roaster page
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T91
@@ -5123,7 +5124,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - One at a time on the phone: pictures show next to coffees; none in Low Data Mode; Add to shelf puts the bag on the shelf; the credit is next to each picture.
 
 ### M7-T97 iOS: one row for roasters near me and browse all (the globe)
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-images (or the next app batch)
 - depends: M7-T85, M7-T86, M7-T88
@@ -5572,7 +5573,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 
 
 ### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
-- status: todo
+- status: done
+- note (2026-12-07): built. The always-visible line is gone; at 6 photos the buttons are dimmed (opacity, not disabled) and a tap shows the sentence in a popover and adds nothing (`BrewPhotosModel.requestAdd`). VoiceOver: value "Not available" with the sentence (SwiftUI has no dimmed trait; M2-T147 pattern) instead of a hint.
 - owner: ios-engineer
 - batch: ios-images (or the next app batch)
 - depends: none
@@ -5596,6 +5598,31 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Backup and export carry the smaller files; the privacy wording does not change.
   - Tests: encoder size limits with fixed fixture images, orientation and metadata stay stripped, old large files still load, bag look size test.
   - Mac: the `ios` job.
+
+### M2-T175 iOS: hidden offer preview, a triple tap on "Cupmark" switches the free and the paid view
+- status: done
+- owner: ios-engineer
+- batch: none (own branch `task/m2-t175-offer-preview`)
+- depends: none
+- implements: owner request of 2026-12-07 ("a hidden mechanic, that we will remove later: a triple tap on 'Cupmark' switches the free view and the paid view, so I can evaluate the offer"); removed by M2-T176
+- acceptance:
+  - A triple tap on the "Cupmark" title of the title screen switches a LOCAL preview between the paid view and the free view (the first tap sequence shows the view the person is not seeing). It changes only what the app shows (the entitlement the screens read, through a wrapper of the entitlement provider in `RootView`); it makes no server call of its own, creates no token or entitlement the server would honour, sends nothing and changes no stored data. The server keeps enforcing the real tier: paid screens show the server's real answer or the usual empty or locked state, nothing is faked.
+  - Only in a build that is not an App Store build: Debug (every UI-test build is Debug) or a build with the sandbox receipt (TestFlight); closed in any other case (`OfferPreviewGate`). An App Store Release build has neither the Debug signal nor a sandbox receipt, so the title takes no touches and has no extra accessibility action.
+  - While the preview is on, a banner says "Preview: paid view" or "Preview: free view" (en, de, String Catalog). The preview is kept in memory only: every cold start is off.
+  - Accessibility: the title keeps its heading label; the action "Switch preview" exists only while the gate is open.
+  - No new SDK, no free text. Tests: `OfferPreviewTests` (gate with injected environment, toggle, provider), `OfferPreviewUITests` (triple tap, banner, Settings shows Subscribed and no "View plans", then Free and "View plans").
+- note (2026-12-07, ios-engineer): built on the Mac; test results are in the pull request.
+
+### M2-T176 iOS: remove the hidden offer preview before the public launch
+- status: todo (owner-triggered: when the owner says the offer is decided or the public launch is near; and in every case before the first App Store or App Review submission, because App Review builds carry a sandbox receipt and would open the gate, guideline 2.3.1)
+- owner: ios-engineer
+- depends: M2-T175
+- implements: M2-T175
+- acceptance:
+  - Delete the folder `ios/Cupmark/OfferPreview/` (`OfferPreviewGate.swift`, `OfferPreviewModel.swift`, `OfferPreviewViews.swift`), `ios/CupmarkTests/OfferPreviewTests.swift` and `ios/CupmarkUITests/OfferPreviewUITests.swift`.
+  - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
+  - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
+  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
