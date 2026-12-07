@@ -41,7 +41,7 @@ struct ShelfRoot: View {
 
     /// The server provider to feed; nil for a UI-test launch's fixed one and without an API client.
     private func serverProvider() -> ServerEntitlementProvider? {
-        entitlementProvider as? ServerEntitlementProvider
+        entitlementProvider.underlyingProvider as? ServerEntitlementProvider
     }
 
     private func feed(from report: PullReport?) {
@@ -150,6 +150,7 @@ struct ShelfScreen: View {
     @State private var isWelcoming = false
     @Environment(\.welcomeSetting) private var welcomeSetting
     @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.offerPreview) private var offerPreview
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
@@ -620,11 +621,14 @@ struct ShelfScreen: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
             .marblePlate(cornerRadius: 20)
-            .allowsHitTesting(false)
+            // Takes no touches, except in a build that is not an App Store build, where a triple tap is the hidden
+            // offer preview (M2-T175, removed by M2-T176).
+            .allowsHitTesting(offerPreview?.isAvailable ?? false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L10n.appTitle))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shelf-title")
+            .offerPreviewSwitch()
             Spacer(minLength: 0)
             NavigationLink(value: SettingsRoute()) {
                 Image(decorative: Theme.Art.iconSettings)
