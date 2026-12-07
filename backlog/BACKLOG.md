@@ -5812,6 +5812,19 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - needs: human (owner): the lawyer check is an owner action; open a GitHub issue with the label `human` when this task is done (checklist item, links to the task and pull request); it does not block the app or the deploy.
   - Tests: `scripts/check-no-free-text.sh` passes; docs and strings only.
 
+### M2-T188 Tooling: the full UI run uses two simulators at the same time
+- status: todo
+- owner: ios-engineer (scripts only; no app code)
+- batch: alone (tooling)
+- depends: none
+- implements: owner request of 2026-12-07 ("actually, do two simulators"): the full UI run took about 90 minutes on one simulator; split it over two.
+- acceptance:
+  - `scripts/local-check.sh --ui-full` splits the UI test classes into two groups of about equal expected time (a fixed list kept in one place in `scripts/`, with a test that fails when a UI test class is in neither group, so a new class cannot be forgotten) and runs the two groups at the same time, each on its own simulator (two named simulators created or reused by the script, each with its own derived data folder and `scripts/ci/prime-storekit.sh` run once per simulator), then merges the two results into one pass or fail with the failing tests named.
+  - The unit tests stay on one simulator and run first. `--ui` (the lighter suite) may also use the two simulators. Clean up: both simulators are shut down and erased after the run (disk upkeep rule); a failed or interrupted run leaves no simulator running.
+  - Measure and write down in `scripts/README` or the script help: time of the full run before and after on this Mac; if the run is not at least 30 percent faster, say so and keep the split only if it is not slower.
+  - The AccessibilityAuditTests stay skipped as today. The run must give the same set of executed tests as one simulator (test: the two groups together equal the one-simulator list).
+  - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
+
 ### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
 - status: todo
 - owner: ios-engineer
