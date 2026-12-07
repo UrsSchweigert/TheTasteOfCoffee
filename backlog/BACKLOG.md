@@ -5624,6 +5624,19 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
+### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
+- status: todo
+- owner: ios-engineer
+- batch: app batch (touches the same screens as M7-T94: build after it is merged)
+- depends: M7-T94, M7-T97
+- implements: owner request of 2026-12-07, after the phone check of the build with #402 ("a setting that switches between 50 and 100 km, 50 as the standard; the list is not information dense enough; the individual roaster boxes are too big and the coffee boxes are also much too big")
+- acceptance:
+  - A setting "Distance for roasters near me" with two choices, 50 km (the standard) and 100 km, kept on the phone only (the position never leaves the phone, ADR 0070); the near-me list uses it, and the screen says which distance is on, with a one-tap switch on the screen itself (a small segmented control at the top), so the setting is reachable without Settings. A test covers both distances with a fixed position and fixed city data.
+  - Dense lists (all list screens of the browse flow: countries, roasters of a country, roasters near me, the roaster's coffees, the pick lists): one compact row per item instead of a card box: a single line of name plus city and distance, a second small line only where it adds something (for the roaster: the number of coffees offered when known; for the coffee: origin and process), no heavy borders or shadows, thin dividers, at least 44 pt tap height only where the row is a button (rows with two buttons keep the buttons small and in the text column, see M7-T94), around two to three times more items per screen than today. Set the target in the pull request (rows visible on a 393 pt phone before and after).
+  - Dynamic Type: rows grow with the text and stay readable at accessibility sizes (lines wrap, buttons stack); VoiceOver reads one label per row with the same content as today.
+  - Tests: row-model tests for the lines shown, a UI test counting visible rows on the fixture list, accessibility checks pass; docs/04 and `docs/design/title-screen-look.md` updated.
+  - Mac: the `ios` job and the touched UI tests.
+
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
 - owner: ios-engineer
