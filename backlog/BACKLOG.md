@@ -3607,6 +3607,53 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the local check and the `ios` job.
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. The banner (`TrialBannerSection`) has "View plans" (`trial-banner-view-plans`, opens the paywall, replaces "Subscribe") and "Hide" (`trial-banner-hide`) before and in the last 5 days, and "Stay free" only in the last 5. Hide collapses to a hourglass chip (`trial-banner-chip`, VoiceOver label = days left, hint "Shows the banner again"; the whole row is the target) with a short scale-and-fade (0.25 s), none with Reduce Motion. `TrialChoice` keeps the collapse against the trial end date (`trialBannerCollapsed`), `forgetCachedEntitlement` clears it. Found: the banner never appeared in the UI-test launch, because its `.task` and `.onReceive` sat on a view that is empty until the entitlement is read, and a modifier on an empty view does not run (this is very likely issue #276). The state now lives in `TrialBannerModel`, loaded by the title screen's list. Also found: a plain button in a list row fills the row, so the chip needs a content shape to take taps over its blank part. UI-test launches get a trial end date with `-CupmarkUITestTrialDaysLeft <n>` and forget the banner's choices at launch. Tests: `PaywallTests` (collapsible in every shown state, per end date, cleared at sign-out), `UITestSupportTests`, `PaywallUITests.testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall` (20 days and 3 days left).
 
+### M4-T45 Design: Community on one page, with coffee pictures and no extra menu depth
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M7-T91
+- implements: owner request of 2026-12-07 ("in the community section add the coffee bag pictures, and propose a way to get the information on this page rather than another menu depth")
+- acceptance:
+  - ADR 0074 decides the page. Today the Explore screen lists "Your coffees" and the rankings as text rows; each row pushes a bean page with the community numbers (`ExploreBeanScreen`). Proposal to confirm: (1) every coffee is a card in the look of a shelf bag: a picture at the left (the CoffeeDB picture of M7-T94 for a catalogue coffee, the server's stored catalogue image of ADR 0011 for an Open Food Facts coffee, else the shelf's bag artwork), name and roaster, the overall score with stars, the number of raters and, when at least 5 raters contributed to that part, the buy-again share and the three most-picked flavour notes as chips; in rankings the rank number stays at the left edge. (2) The rest of the bean page (criteria bars, the method breakdown, top recipes, notes) opens in place: a tap on the card or its chevron unfolds it inside the same list, one card open at a time, with no push; a second tap closes it. The detail is read when the card unfolds and kept for the session; the Explore screen keeps its sections, filters and paid gate. (3) The headline numbers on a card come with the list (rankings rows and "Your coffees" carry them), so a list costs no extra request per card; only the unfolding costs one read. A bean without 5 raters shows no number, as today.
+  - It states the alternative that was not chosen (a swipe pager like the shelf's, one coffee per page: more depth in one gesture but hides the ranking) and why, the rule that every shown number still follows the 5-rater rules of ADR 0035/0047 (the headline fields are served only when the part has 5 distinct raters), accessibility (the card is one element with a combined label, the unfold control is a button with expanded/collapsed state, Dynamic Type: the picture shrinks first, then the chips wrap), Low Data Mode (no picture), and the cost (aggregate reads unchanged in number; picture bytes only from the sources named; no new resource).
+  - Which pictures: the ADR names the order of sources, and what a coffee without any picture shows.
+
+### M4-T46 Contract: headline community numbers on list rows
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M4-T45
+- implements: ADR 0074
+- acceptance:
+  - Ranking rows and the rows of the user's own coffees gain the optional headline fields the ADR fixes (rater count bucket as the bean page serves it, buy-again share, up to 3 flavour note ids, a picture reference: the catalogue image id or the CoffeeDB picture address of M7-T92), each present only under the 5-rater rule; response only; API version bumped; generated types updated; the aggregate-counter lint (`findAggregateCounters`) and all tests pass.
+
+### M4-T47 Backend: headline numbers in the lists
+- status: todo
+- owner: backend-engineer
+- batch: server-community
+- depends: M4-T46, M7-T93
+- implements: ADR 0074; invariants 4 and 6
+- acceptance:
+  - `listRankings` and the own-coffees list answer the new fields from the nightly aggregates (no new scan, no extra table read per row beyond what the bean page uses; tests with fake aggregates for: 0, 4, 5 raters, a part below 5 raters is absent, the order of rows unchanged). docs/05 and backend README updated; backend tests pass.
+
+### M4-T48 iOS: coffee cards that unfold in place
+- status: todo
+- owner: ios-engineer
+- batch: ios-community
+- depends: M4-T47, M7-T94
+- implements: ADR 0074
+- acceptance:
+  - "Your coffees" and the rankings show the cards of the ADR; a tap unfolds the bean's detail inside the list (one open at a time, no push), reading it once per card and session; `ExploreBeanScreen` is reused as the card's content view, and its route stays only for places that still push it (the bag screen's community entry). Free-tier give-to-get and the paid gate are unchanged (tests).
+  - The picture loads by the ADR's order of sources, nothing is stored by the app, none in Low Data Mode; VoiceOver: one combined label ("Rank 1, <coffee>, <roaster>, overall 4.2 of 5, 23 raters") and the unfold button with its state; Dynamic Type at the largest sizes; strings en and de.
+  - Tests over the card model (which parts show for 0, 4, 5 raters), UI test with fixtures: a card unfolds, a second tap folds it, no screen is pushed; the existing Explore UI tests follow the new layout without weakening what they prove. docs/04 F4 and `docs/design/title-screen-look.md`/the Explore notes updated.
+
+### M4-T49 Human: check the community cards on the phone
+- status: blocked (owner action; waits for M4-T47 deployed to dev and the ios-community batch)
+- owner: human
+- depends: M4-T48
+- acceptance:
+  - One at a time: the pictures show on the cards; a card unfolds in place with the criteria, methods and top recipes; no extra screen opens; a coffee with fewer than 5 raters shows no numbers.
+
 ## M5 Hardening
 
 Goal: ready for strangers. Not yet planned.
