@@ -3543,7 +3543,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - User-facing behaviour of the app's routes does not change for a bean not hidden.
 
 ### M4-T38 Infra: operator login and admin API authorizer
-- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
+- status: done (2026-12-07: `infra/src/admin.ts`, built and tested, not deployed. Separate pool `cupmark-<stage>-operator` with TOTP and the group `admins`, a separate admin HTTP API with a JWT authorizer on that pool and client only, the ten T36 GET routes, the `admin-read` Lambda with a read-only role, no access logs (they would need a wider execution policy), tests in `infra/test/admin.test.ts`. Owner, after a dev deploy: create the admin users with TOTP. See ADR 0048 addendum of 2026-12-07)
 - owner: infra-engineer
 - needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
 - depends: M4-T33

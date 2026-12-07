@@ -215,6 +215,10 @@ The only S3 delete and list actions any role holds are the api role's account-de
 
 **Not done, on purpose:** no API access logging (it would need a log delivery setup and adds log charges; the function logs one line per request); no custom domain (would need ACM and Route 53, denied by `CupmarkCfnExecution`).
 
+## Admin pool and API (`src/admin.ts`, M4-T38; not deployed)
+
+See docs/05, "Admin infrastructure", and the ADR 0048 addendum of 2026-12-07. Owner steps, in order, after a dev deploy has run (no policy change is needed): read the stack outputs `OperatorUserPoolId` and `AdminApiUrl`; create each admin with `aws cognito-idp admin-create-user` (no invitation message, a temporary password you choose and share out of band, nothing in the repository), add them to the group `admins`, and let them sign in once on the hosted domain to set the password and scan the TOTP code. Only the owner and a named deputy may hold `cognito-idp:AdminCreateUser` on this pool. The page, its address and the callback URLs come with M4-T39.
+
 ## First-deploy setup (one script)
 
 The AWS steps of issues #45 (guardrails), #46 (the trust part) and #48 (the import) in one script, `scripts/aws/first-deploy-setup.sh`. The owner runs it in AWS CloudShell (eu-central-1), never an agent or CI. The detailed manual steps below ("One-time import (owner)", "Before the first deploy (owner)") stay the reference for what it does.
