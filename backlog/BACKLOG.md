@@ -5599,6 +5599,31 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: encoder size limits with fixed fixture images, orientation and metadata stay stripped, old large files still load, bag look size test.
   - Mac: the `ios` job.
 
+### M2-T175 iOS: hidden offer preview, a triple tap on "Cupmark" switches the free and the paid view
+- status: done
+- owner: ios-engineer
+- batch: none (own branch `task/m2-t175-offer-preview`)
+- depends: none
+- implements: owner request of 2026-12-07 ("a hidden mechanic, that we will remove later: a triple tap on 'Cupmark' switches the free view and the paid view, so I can evaluate the offer"); removed by M2-T176
+- acceptance:
+  - A triple tap on the "Cupmark" title of the title screen switches a LOCAL preview between the paid view and the free view (the first tap sequence shows the view the person is not seeing). It changes only what the app shows (the entitlement the screens read, through a wrapper of the entitlement provider in `RootView`); it makes no server call of its own, creates no token or entitlement the server would honour, sends nothing and changes no stored data. The server keeps enforcing the real tier: paid screens show the server's real answer or the usual empty or locked state, nothing is faked.
+  - Only in a build that is not an App Store build: Debug (every UI-test build is Debug) or a build with the sandbox receipt (TestFlight); closed in any other case (`OfferPreviewGate`). An App Store Release build has neither the Debug signal nor a sandbox receipt, so the title takes no touches and has no extra accessibility action.
+  - While the preview is on, a banner says "Preview: paid view" or "Preview: free view" (en, de, String Catalog). The preview is kept in memory only: every cold start is off.
+  - Accessibility: the title keeps its heading label; the action "Switch preview" exists only while the gate is open.
+  - No new SDK, no free text. Tests: `OfferPreviewTests` (gate with injected environment, toggle, provider), `OfferPreviewUITests` (triple tap, banner, Settings shows Subscribed and no "View plans", then Free and "View plans").
+- note (2026-12-07, ios-engineer): built on the Mac; test results are in the pull request.
+
+### M2-T176 iOS: remove the hidden offer preview before the public launch
+- status: todo (owner-triggered: when the owner says the offer is decided or the public launch is near; and in every case before the first App Store or App Review submission, because App Review builds carry a sandbox receipt and would open the gate, guideline 2.3.1)
+- owner: ios-engineer
+- depends: M2-T175
+- implements: M2-T175
+- acceptance:
+  - Delete the folder `ios/Cupmark/OfferPreview/` (`OfferPreviewGate.swift`, `OfferPreviewModel.swift`, `OfferPreviewViews.swift`), `ios/CupmarkTests/OfferPreviewTests.swift` and `ios/CupmarkUITests/OfferPreviewUITests.swift`.
+  - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
+  - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
+  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
+
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
 - owner: ios-engineer
