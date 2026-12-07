@@ -109,16 +109,6 @@ struct SettingsScreen: View {
                 }
             }
             .accessibilityIdentifier("shelf-statistics")
-            // Explore (M4-T25, paid): the community's numbers and the rankings. Open to everyone; the screen shows
-            // the locked state with the paywall entry to a user without paid access.
-            NavigationLink(value: ExploreRoute()) {
-                Label {
-                    Text(L10n.exploreTitle)
-                } icon: {
-                    ThemeRowIcon(icon: Theme.Art.iconGroup)
-                }
-            }
-            .accessibilityIdentifier("settings-explore")
         }
         .cardRow()
     }

@@ -102,6 +102,12 @@ How (a) works:
    4. "St." and "Sankt" are treated as the same word.
    5. If several places match, the one with the most people wins (Frankfurt am Main over Frankfurt (Oder)).
    6. Anything else is a miss. Nothing is guessed by similarity.
+   7. **Addendum (2026-12-06, M7-T87 and M7-T88: what the code does under points 2 and 4).**
+      - (a) Lookup has two tiers. The name and the ASCII name are tried first, the alternate names only when that misses. Otherwise "Kreuzberg", an alternate name of Berlin, would go to Berlin although a smaller place of that name exists; the smaller place wins.
+      - (b) Parentheses are tried twice. First the text with their content kept, then with it dropped. So "Frankfurt (Oder)" and "Halle (Saale)" are not sent to Frankfurt am Main or Halle (Westfalen), and "Berlin (Mitte)" still finds Berlin.
+      - (c) "Saint" is the same word as "St." and "Sankt" (point 4 extended to the French and English spelling, so "St. Denis" finds "Saint-Denis"). Nothing else is folded.
+      - (d) The city shown on a row is the roaster's own text from CoffeeDB when it has one (so a German roaster's "München" is not shown as GeoNames' "Munich"), else the matched place's name.
+      - (e) The table is not turned into objects as a whole: the app keeps the file's bytes, finds the country sections in one scan, keeps only latitude and longitude per place for "the countries within 100 km" and "the nearest country", and makes the places of a country only when the screen needs it.
 7. **What the screen shows.**
    - **"Within 100 km":** the matched roasters whose city lies within 100 km, nearest first. Ties go by name. Each row has the name, "<city>, about 12 km" (whole kilometres; under 5 km "in or near <city>"; the units of `NearbyRules.distanceText`) and "Data by coffeeDB". A tap opens the roaster page of "Browse roasters" (its offered coffees). One line says the distance is to the city centre, not to the shop. There is no map pin.
    - **"Town not recognised":** roasters of the person's own country (the country of the nearest place in the table) whose city did not match, or that have no city. They are listed A to Z without a distance, under the line "We could not place these roasters' towns, so they may or may not be near you." Neighbouring countries' misses are not listed, since that would be noise.

@@ -70,13 +70,21 @@ final class FinishedBagsUITests: XCTestCase {
         // The group "Finished" starts collapsed (M2-T82): open it before looking at its cards.
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
         // The card is far down the lazy list (M2-T90: under the cup shots): scroll to it before counting.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
-        XCTAssertTrue(UITestKit.element("home-add-brew", in: app).isEnabled, "the other bag is still there for Add Brew")
+        // The pills are far above the finished cards now (the Explore section sits between): the lazy list builds them
+        // only near the window, so go back to the top before looking at Add Brew.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        let addBrew = UITestKit.element("home-add-brew", in: app)
+        XCTAssertTrue(addBrew.waitForExistence(timeout: 10), "Add Brew is not on the title screen")
+        XCTAssertTrue(addBrew.isEnabled, "the other bag is still there for Add Brew")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come back into view")
 
         // Put back by the swipe action of the finished card.
         XCTAssertTrue(swipeAndTap("Put back on the shelf", on: finishedRows.element(boundBy: 0), in: app), "no swipe action on the finished card")
         XCTAssertTrue(waitForCount(finishedRows, 0), "the finished card did not leave the group")
+        // The tiles are the top of the list: far above the finished cards now, and built only near the window.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         XCTAssertTrue(waitForCount(tiles, bagCount), "the bag did not come back to the scene")
 
         // The switch on the bag screen: it writes at once.
@@ -98,9 +106,10 @@ final class FinishedBagsUITests: XCTestCase {
         }
         XCTAssertTrue(isOn, "the button did not turn on: \(finished.value as? String ?? "none")")
         app.navigationBars.buttons.firstMatch.tap()
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app, attempts: 25), "the finished card did not come into view")
         XCTAssertTrue(waitForCount(finishedRows, 1), "the bag is not under Finished")
     }
 

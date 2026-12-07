@@ -51,10 +51,11 @@ final class CataloguePickUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(roaster, in: app), "back to the first roaster")
         roaster.tap()
 
-        // The coffees: one no longer offered, with its tag; the other is picked.
+        // The coffees: only offered ones are listed (contract 0.24.0), without any "no longer offered" tag.
         let coffee = app.buttons["catalogue-coffee-\(pickCoffee)"]
         XCTAssertTrue(coffee.waitForExistence(timeout: 15), "the coffee list did not appear")
-        XCTAssertTrue(app.buttons["catalogue-coffee-\(oldCoffee)"].label.contains("No longer offered"), "the tag of a coffee no longer offered")
+        XCTAssertFalse(app.buttons["catalogue-coffee-\(oldCoffee)"].exists, "a coffee no longer offered is not listed")
+        XCTAssertFalse(app.staticTexts["No longer offered"].exists, "no tag")
         XCTAssertTrue(element("catalogue-coffee-\(pickCoffee)-credit", in: app).exists, "each coffee carries Data by coffeeDB")
         coffee.tap()
 
@@ -90,5 +91,24 @@ final class CataloguePickUITests: XCTestCase {
         XCTAssertFalse(app.buttons["scanner-pick-roaster"].waitForExistence(timeout: 3), "no pick entry while the lookup is off")
         describe.tap()
         XCTAssertTrue(app.buttons["bean-entry-save"].waitForExistence(timeout: 30), "the describe screen did not appear")
+    }
+
+    /// A roaster with no offered coffee says so in one sentence and still offers "Describe the coffee instead".
+    @MainActor
+    func testARoasterWithNoOfferedCoffeeSaysSoAndOffersDescribing() throws {
+        let app = UITestKit.launch(screen: "scanner-fallback", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        let entry = app.buttons["scanner-pick-roaster"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "the pick entry")
+        entry.tap()
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        germany.tap()
+        let second = app.buttons["catalogue-roaster-\(secondRoaster)"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(second, in: app), "the second page was read on scrolling")
+        second.tap()
+        let empty = element("catalogue-pick-empty", in: app)
+        XCTAssertTrue(empty.waitForExistence(timeout: 15), "the empty list says so")
+        XCTAssertEqual(empty.label, "This roaster offers no coffees at CoffeeDB right now.")
+        XCTAssertTrue(app.buttons["catalogue-pick-describe"].exists, "Describe the coffee instead stays")
     }
 }

@@ -332,6 +332,9 @@ enum UITestCataloguePickMode: String, Sendable {
         case ("GET", "roaster_countries", 1):
             return encoded(UITestFixtures.pickCountries())
         case ("GET", "roasters", 1):
+            if value("limit") == UITestFixtures.nearMeLimit {
+                return encoded(UITestFixtures.nearMeRoasters(country: value("country_id")))
+            }
             return encoded(UITestFixtures.pickRoasters(country: value("country_id"), cursor: value("cursor")))
         case ("GET", "roasters", 3) where parts[1] == UITestFixtures.pickRoasterID:
             return encoded(UITestFixtures.pickCoffees())

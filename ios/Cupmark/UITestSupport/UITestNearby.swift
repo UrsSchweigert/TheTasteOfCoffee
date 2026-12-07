@@ -35,6 +35,8 @@ final class FakeNearbyLocation: NearbyLocationProviding {
     var coordinate: NearbyCoordinate?
     var grantsOnRequest: Bool
     private(set) var requestCount = 0
+    /// How many positions were taken (a test checks that coming back to a screen takes none).
+    private(set) var positionCount = 0
 
     init(authorization: NearbyAuthorization, coordinate: NearbyCoordinate? = FakeNearbyLocation.berlin, grantsOnRequest: Bool = false) {
         self.authorization = authorization
@@ -54,6 +56,7 @@ final class FakeNearbyLocation: NearbyLocationProviding {
     }
 
     func currentCoordinate() async throws -> NearbyCoordinate {
+        positionCount += 1
         guard let coordinate else {
             throw NearbySearchError.failure(.unavailable)
         }

@@ -108,10 +108,15 @@ struct CatalogueRecord: Equatable, Sendable {
     /// VoiceOver's reading of the roaster: "Roaster, <name>, <city>", or "Roaster, <name>" without a city. `bundle`
     /// is the app bundle; tests pass a language's `.lproj`.
     static func roasterAccessibilityLabel(_ roaster: Roaster, bundle: Bundle = .main) -> String {
-        guard let city = roaster.city else {
-            return L10n.catalogueRoasterAccessibility(name: roaster.name, bundle: bundle)
+        roasterAccessibilityLabel(name: roaster.name, city: roaster.city, bundle: bundle)
+    }
+
+    /// The same reading from a roaster's name and city as a list gives them; a city of white space is no city.
+    static func roasterAccessibilityLabel(name: String, city: String?, bundle: Bundle = .main) -> String {
+        guard let city = shown(city) else {
+            return L10n.catalogueRoasterAccessibility(name: name, bundle: bundle)
         }
-        return L10n.catalogueRoasterCityAccessibility(name: roaster.name, city: city, bundle: bundle)
+        return L10n.catalogueRoasterCityAccessibility(name: name, city: city, bundle: bundle)
     }
 
     // MARK: - Rules

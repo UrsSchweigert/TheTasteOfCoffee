@@ -2057,6 +2057,36 @@ test('the app bundles the taste reference, made for the vocabulary the app is ge
   }
 });
 
+// M7-T87: the city table is the contracts file itself, referenced by the project (no second copy), and read off the main thread.
+test('the app bundles the city table from contracts/reference and its loader reads no network', () => {
+  const objects = xcodeProject.parsePbxproj(projectText()).objects;
+  const ref = Object.entries(objects).find(([, o]) => o.isa === 'PBXFileReference' && o.path === '../contracts/reference/cities.v1.tsv');
+  assert.ok(ref, 'a file reference to contracts/reference/cities.v1.tsv');
+  assert.equal(ref[1].sourceTree, 'SOURCE_ROOT');
+  assert.equal(ref[1].name, 'cities.v1.tsv', 'bundled by its name, at the top of the bundle');
+  assert.ok(existsSync(new URL('../contracts/reference/cities.v1.tsv', import.meta.url)));
+  const app = Object.values(objects).find((o) => o.isa === 'PBXNativeTarget' && o.name === 'Cupmark');
+  const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
+  assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
+  assert.ok(!existsSync(new URL('../ios/Cupmark/cities.v1.tsv', import.meta.url)), 'no second hand-edited copy');
+  const table = readFileSync(new URL('../ios/Cupmark/Nearby/CityTable.swift', import.meta.url), 'utf8');
+  assert.match(table, /static let resourceName = "cities\.v1"/);
+  assert.match(table, /Task\.detached/, 'read off the main thread');
+  for (const name of ['CityTable', 'RoasterCityMatcher']) {
+    const source = readFileSync(new URL(`../ios/Cupmark/Nearby/${name}.swift`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /URLSession|URLRequest|APIClient|CoreLocation|TextField|TextEditor|SecureField|searchable/, name);
+  }
+});
+
+// M2-T171: the bag screen's title swipe goes through ShelfPageSwipe like the shelf scene's (M2-T170).
+test('the bag screen title swipe is the sideways pan of ShelfPageSwipe, not a simultaneous drag of its own', () => {
+  const paging = lexSwift(readFileSync(new URL('../ios/Cupmark/Shelf/BagPaging.swift', import.meta.url), 'utf8')).masked;
+  assert.match(paging, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the title area attaches the swipe through ShelfPageSwipe');
+  assert.match(paging, /onBegan: \{ start in clock\.begin\(at: start\) \}/, 'a drag the pan began is the swipe\'s from its start');
+  assert.doesNotMatch(paging, /\.gesture\(|\.simultaneousGesture\(|highPriorityGesture/, 'no gesture attached past ShelfPageSwipe');
+  assert.match(paging, /DragGesture\(minimumDistance: HomeShelfSwipe\.minimumDragDistance, coordinateSpace: \.global\)/, 'iOS 17 keeps the drag');
+});
+
 test('the starting points read no network and take no typed text', () => {
   for (const name of ['ReferenceRecipes', 'StartingPointModel', 'StartingPointViews']) {
     const source = readFileSync(new URL(`../ios/Cupmark/Brew/${name}.swift`, import.meta.url), 'utf8');
@@ -2847,6 +2877,7 @@ const MARBLE_EXEMPT = {
   'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
   'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
   'Shelf/AddToShelf.swift': 'a bottom bar over a marble screen',
+  'Shelf/ExploreSection.swift': 'rows of the title screen (ShelfScreen is on the marble), not a screen; its links lead to screens that carry the marble (M7-T85)',
   'Shelf/ShelfEntryInformationSection.swift': 'a section of the bag screen (ShelfEntryEditorScreen is on the marble) with the link to the last brew (M2-T130)',
 };
 
@@ -2893,7 +2924,10 @@ const SCREEN_STRUCTS = {
   'RootView.swift': ['RootView'],
   // M7-T27: the pick flow of a bag without a barcode (countries, roasters, coffees) and its confirm screen.
   'Catalogue/CataloguePickScreens.swift': ['RoasterCountryListScreen', 'RoasterListScreen', 'CatalogueCoffeeListScreen'],
+  'Nearby/RoastersNearMeScreen.swift': ['RoastersNearMeScreen'],
   'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
+  // M7-T86: a roaster's page in Browse roasters.
+  'Catalogue/CatalogueBrowse.swift': ['CatalogueRoasterPageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],

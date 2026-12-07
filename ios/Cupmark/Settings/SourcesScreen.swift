@@ -10,12 +10,18 @@ enum SourceLicence: CaseIterable {
     case attributionShareAlike
     /// CoffeeDB: "Powered by coffeeDB", once in the app, as CoffeeDB's terms ask (ADR 0053 point 6).
     case coffeeDB
+    /// GeoNames, the table of towns that sorts roasters by distance (M7-T88, ADR 0070 point 3.5): the credit, linked.
+    case geoNames
+    /// The text of the licence of that table, CC BY 4.0.
+    case attribution
 
     var url: URL? {
         switch self {
         case .openDatabase: URL(string: "https://opendatacommons.org/licenses/odbl/1-0/")
         case .attributionShareAlike: URL(string: "https://creativecommons.org/licenses/by-sa/3.0/")
         case .coffeeDB: URL(string: "https://coffeedb.pro")
+        case .geoNames: URL(string: "https://www.geonames.org")
+        case .attribution: URL(string: "https://creativecommons.org/licenses/by/4.0/")
         }
     }
 
@@ -24,6 +30,8 @@ enum SourceLicence: CaseIterable {
         case .openDatabase: L10n.sourcesLinkOpenDatabase
         case .attributionShareAlike: L10n.sourcesLinkAttributionShareAlike
         case .coffeeDB: L10n.sourcesLinkCoffeeDB
+        case .geoNames: L10n.sourcesLinkGeoNames
+        case .attribution: L10n.sourcesLinkAttribution
         }
     }
 
@@ -32,6 +40,8 @@ enum SourceLicence: CaseIterable {
         case .openDatabase: "sources-link-odbl"
         case .attributionShareAlike: "sources-link-cc-by-sa"
         case .coffeeDB: "sources-link-coffeedb"
+        case .geoNames: "sources-link-geonames"
+        case .attribution: "sources-link-cc-by"
         }
     }
 }
@@ -60,6 +70,16 @@ struct SourcesScreen: View {
                 paragraph(L10n.sourcesCoffeeDBData, licence: .coffeeDB, identifier: "sources-coffeedb-data")
             }
             .cardRow()
+            // GeoNames (M7-T88, ADR 0070 point 3.5): the credit CC BY 4.0 asks for, linked, opened only on a tap.
+            Section {
+                Text(L10n.sourcesGeoNamesName)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sources-geonames")
+                paragraph(L10n.sourcesGeoNamesData, licence: .geoNames, identifier: "sources-geonames-data")
+                licenceLink(.attribution)
+            }
+            .cardRow()
         }
         .marbleScreen()
         .navigationTitle(Text(L10n.sourcesTitle))
@@ -72,6 +92,11 @@ struct SourcesScreen: View {
         Text(text)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier(identifier)
+        licenceLink(licence)
+    }
+
+    @ViewBuilder
+    private func licenceLink(_ licence: SourceLicence) -> some View {
         if let url = licence.url {
             Link(destination: url) {
                 Text(licence.title)

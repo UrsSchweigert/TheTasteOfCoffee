@@ -689,6 +689,24 @@ final class APIClientTests: XCTestCase {
         XCTAssertTrue(server.requests.isEmpty)
     }
 
+    /// M7-T86 (contract 0.24.0): `GET /roasters` takes pages of up to 200; every other list stays at 100.
+    func testOnlyTheRoasterListAllowsALimitOf200() async throws {
+        let body = try encoded(API.RoasterPage(items: []))
+        let server = try StubServer { _ in StubResponse(status: 200, body: body) }
+        let client = makeClient(server)
+        let country = try XCTUnwrap(ResourceID("01JDQ6Y8Z5W4V3T2S1R0P9N8M0"))
+        _ = try await client.listRoasters(countryID: country, limit: 200)
+        XCTAssertEqual(server.requests.last?.queryItems.first { $0.name == "limit" }?.value, "200")
+        await assertThrows(.invalidRequest) { _ = try await client.listRoasters(countryID: country, limit: 201) }
+        await assertThrows(.invalidRequest) { _ = try await client.listRoasters(countryID: country, limit: 0) }
+        await assertThrows(.invalidRequest) { _ = try await client.listRoasterCoffees(country, limit: 200) }
+        await assertThrows(.invalidRequest) { _ = try await client.listRankings(limit: 101) }
+        await assertThrows(.invalidRequest) { _ = try await client.listShelfEntries(limit: 200) }
+        XCTAssertEqual(server.requests.count, 1, "the refused limits were never sent")
+        XCTAssertEqual(APIClient.limitRange, 1...100)
+        XCTAssertEqual(APIClient.roasterLimitRange, 1...200)
+    }
+
     // MARK: - Typed path values
 
     func testPathValuesAcceptOnlyTheContractPatterns() {

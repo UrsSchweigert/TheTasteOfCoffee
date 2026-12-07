@@ -4859,7 +4859,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 
 ### M7-T84 Dev: deploy the offered-only lists and the roaster pages
 - note: backend-engineer, 2026-12-06: after the deploy, a coffee list that is already open with an old numeric cursor may show Try Again until it is reopened (the cursor format is now `<source page offset>-<items served>`).
-- status: todo
+- status: done (2026-12-06: deploy run 47706110359, diff showed only Lambda code)
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
 - depends: M7-T81, M7-T82
@@ -4870,7 +4870,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The task note records the commit, the time and the result. Prod is not touched.
 
 ### M7-T85 iOS: Explore as a section of the title screen; its row leaves Settings
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T80
@@ -4883,7 +4883,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - UI test `ExploreSectionUITests.testTheTitleScreenHasExploreAndSettingsDoesNot`. Strings en and de.
 
 ### M7-T86 iOS: "Browse roasters", and offered-only lists in the pick flow
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T80, M7-T85
@@ -4896,7 +4896,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Tests: `CatalogueBrowseTests`; UI test `CatalogueBrowseUITests.testBrowseACountryARoasterAndItsOfferedCoffees` with made-up fixtures. Strings en and de; VoiceOver reads "Roaster, <name>, <city>". docs/04 F1 says the pick flow lists offered coffees only.
 
 ### M7-T87 iOS: the city table and the roaster-city matcher (pure)
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T83
@@ -4909,7 +4909,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Performance: matching 1,000 roasters takes under 200 ms on the simulator (test with a measured bound).
 
 ### M7-T88 iOS: "Roasters near me"
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse
 - depends: M7-T82, M7-T85, M7-T86, M7-T87
@@ -4919,6 +4919,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `APIClient.limitRange` and the `pageQuery` guard allow 200 for `listRoasters` only and keep 100 elsewhere (APIClientTests unchanged for other routes).
   - It reads `GET /roasters` with `limit` 200 to the end of the list for each country within 100 km that `GET /roaster_countries` lists, requests carrying only `country_id`; nothing is written to disk and nothing is read in the background or ahead (tests). A test over every API request made fails if any carries a coordinate or anything derived from the position.
   - Shows "Within 100 km", nearest first, "<city>, about 12 km" (under 5 km "in or near <city>"), the city-centre line, "Data by coffeeDB" per row; a tap opens the roaster page of M7-T86. Then "Town not recognised": the own country's unmatched roasters and those without a city, A to Z, no distance. Always the line "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section."; with none within 100 km "CoffeeDB lists no roaster within 100 km of you."; a list cut at 1,000 says it is incomplete (tests over the display model).
+  - The privacy wording (`site/index.html`, `site/de/index.html`, `docs/design/privacy-lawyer-checklist.md`) also says our server asks CoffeeDB when the title screen opens (the Explore section's country check, M7-T85). `RoastersNearMeTests` asserts `ExploreSectionModel.hasNearMeScreen` is true; M7-T88 flips it.
   - The Sources page gains "Contains data from GeoNames (geonames.org), CC BY 4.0", linked. `site/index.html` and `site/de/index.html` get the sentence of ADR 0070 point 3.8 and name browse and near-me in the CoffeeDB paragraph; `docs/design/privacy-lawyer-checklist.md` gets the lines for #37. The permission prompt is unchanged.
   - Tests: `RoastersNearMeTests`; UI test `RoastersNearMeUITests.testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart` with a fake position and fixtures. Strings en and de; VoiceOver reads "<name>, <city>, about 12 kilometres". docs/04 F4 updated.
 
@@ -4926,7 +4927,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - status: blocked (owner action; waits for M7-T84 and the ios-browse batch)
 - owner: human
 - batch: alone (human)
-- needs: human. On a TestFlight build with the dev switch on: the Explore section's place on the title screen and its three rows; "Browse roasters" to a roaster's offered coffees; a pick-flow coffee list without "no longer offered" entries; "Roasters near me" in Munich (Germany and Austria read; distances; the unrecognised group); Settings without Explore; en and de. Also say whether your local roasters are in CoffeeDB's Germany list at all. A `human` issue with this checklist is opened when actionable.
+- needs: human. On a TestFlight build with the dev switch on: the Explore section's place on the title screen and its three rows; "Browse roasters" to a roaster's offered coffees; a pick-flow coffee list without "no longer offered" entries; "Roasters near me" in Munich (Germany and Austria read; distances; the unrecognised group); Settings without Explore; en and de. Also say whether your local roasters are in CoffeeDB's Germany list at all. Also: swipe back from the left edge, starting on the bag title, still goes back (M2-T171). A `human` issue with this checklist is opened when actionable.
 - depends: M7-T84, M7-T85, M7-T86, M7-T88
 - implements: ADR 0070
 - acceptance:
@@ -5359,7 +5360,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - note (2026-12-06, ios-engineer, branch `task/m7-t16-catalogue-on-screens`): cause, in the app (a real gesture problem, not the test's start point). From iOS 18 a SwiftUI drag inside a scroll view keeps the scroll view from scrolling once it has begun, even when it is a `simultaneousGesture` (the finding of M2-T140 for the bean rows). The shelf scene's page swipe was such a drag with a 15-point minimum: when the first move of a vertical swipe already passes 15 points, the drag begins and the list does not scroll. A probe on iPhone 18 Pro (iOS 27.2), vertical drags of 220 points from a bag: at 300 and the default speed 16 of 16 scrolled; at 1,500 points a second, `.fast` and 5,000, 0 of 24 scrolled (every quick flick from the shelf was lost, on a phone too). The test's default-speed swipe sits near that edge, so it failed only under load (full runs); unchanged it passed 20 of 20 alone. Fix: `Home/ShelfPageSwipe.swift`, on iOS 18 a UIKit pan (`UIGestureRecognizerRepresentable`, the pattern of `BeanRatingControl`) that begins only when the finger moves clearly sideways (the shelf's own `HomeShelfSwipe.horizontalDominance`), feeding the same handlers (follow, release, spring back on cancel); iOS 17 keeps the SwiftUI drag. The pan starts its translation at zero when it begins, so the first move decides the direction. After the fix the probe scrolled 40 of 40 at every speed. The test is stronger, not weaker: the vertical swipe from a bag and from the scan tile is now made at the default speed and as a quick flick (`.fast`). Results: `testAVerticalSwipeThatStartsOnTheSceneStillScrollsTheList` 20 of 20 with `-test-iterations 20`; `testASwipeTurnsOnePageAndNeverOpensABagItsMenuOrTheScanner` (page turns, short drags spring back, flick, pull past the last page, arrows, a tap after swipes) passed 5 of 5 (`-test-iterations 5`) and the class once more alongside. Follow-up for the lead: the bag screen's title swipe (`Shelf/BagPaging.swift`, M2-T144) uses the same SwiftUI drag and likely loses quick vertical flicks too (not changed here). Owner, on the phone: on the title screen, flick up quickly from a bag on the shelf (the list scrolls); swipe sideways (the page turns, the row follows the finger); a tap still opens the menu.
 
 ### M2-T171 iOS: the bag screen title swipe keeps quick vertical flicks
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse (ADR 0070 plan, 2026-12-06; its own files, `Shelf/BagPaging.swift`)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
@@ -5383,7 +5384,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job.
 
 ### M7-T79 iOS: shorter text for the CoffeeDB part of the Sources page
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-browse (ADR 0070 plan, 2026-12-06; the same Sources page as M7-T88's GeoNames credit, built before it)
 - depends: M7-T17

@@ -52,6 +52,9 @@ final class APIClient: Sendable {
     static let pageLimit = 100
     /// The contract's `limit` range.
     static let limitRange = 1...100
+    /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
+    /// point 3.4). Every other list keeps `limitRange`.
+    static let roasterLimitRange = 1...200
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
@@ -208,7 +211,7 @@ final class APIClient: Sendable {
     /// `GET /roasters?country_id=<id>`, one page. The filter is the server's country id.
     func listRoasters(countryID: ResourceID, cursor: API.Cursor? = nil, limit: Int? = nil) async throws -> API.RoasterPage {
         var query = [URLQueryItem(name: "country_id", value: countryID.rawValue)]
-        query.append(contentsOf: try pageQuery(cursor: cursor, limit: limit))
+        query.append(contentsOf: try pageQuery(cursor: cursor, limit: limit, range: APIClient.roasterLimitRange))
         let data = try await send(.listRoasters, query: query)
         return try decode(API.RoasterPage.self, from: data)
     }
@@ -448,7 +451,7 @@ final class APIClient: Sendable {
     // MARK: - Requests
 
     /// The `cursor` and `limit` query of a list route. Both are optional.
-    private func pageQuery(cursor: API.Cursor?, limit: Int?) throws -> [URLQueryItem] {
+    private func pageQuery(cursor: API.Cursor?, limit: Int?, range: ClosedRange<Int> = APIClient.limitRange) throws -> [URLQueryItem] {
         var query: [URLQueryItem] = []
         if let cursor {
             guard APIClient.isValidCursor(cursor) else {
@@ -457,7 +460,7 @@ final class APIClient: Sendable {
             query.append(URLQueryItem(name: "cursor", value: cursor))
         }
         if let limit {
-            guard APIClient.limitRange.contains(limit) else {
+            guard range.contains(limit) else {
                 throw APIError.invalidRequest
             }
             query.append(URLQueryItem(name: "limit", value: String(limit)))
