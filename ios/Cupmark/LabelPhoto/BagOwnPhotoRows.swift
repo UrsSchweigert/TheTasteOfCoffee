@@ -79,6 +79,8 @@ struct BagOwnPhotoRows: View {
 /// this phone.
 struct BagOwnPhotoButton: View {
     let model: BagOwnPhotoModel
+    /// False at the end of a swipe that started on the title area (`ShelfDragClock.allowsTap`): such a tap is ignored.
+    var allowsTap: @MainActor () -> Bool = { true }
     /// Opens the camera.
     let capture: @MainActor () -> Void
 
@@ -87,7 +89,9 @@ struct BagOwnPhotoButton: View {
             if model.hasPhoto {
                 Menu {
                     Button {
-                        capture()
+                        if allowsTap() {
+                            capture()
+                        }
                     } label: {
                         Label {
                             Text(L10n.labelPhotoRetake)
@@ -97,7 +101,9 @@ struct BagOwnPhotoButton: View {
                     }
                     .accessibilityIdentifier("bag-photo-retake")
                     Button(role: .destructive) {
-                        model.isConfirmingRemoval = true
+                        if allowsTap() {
+                            model.isConfirmingRemoval = true
+                        }
                     } label: {
                         Label {
                             Text(L10n.labelPhotoRemove)
@@ -109,17 +115,24 @@ struct BagOwnPhotoButton: View {
                 } label: {
                     badge
                 }
+                .fixedSize()
+                // VoiceOver reads the name column of the top box first, then this button.
+                .accessibilitySortPriority(-1)
                 .accessibilityLabel(Text(L10n.bagPhotoMenu))
                 .accessibilityHint(Text(L10n.bagPhotoStaysHint))
                 .accessibilityIdentifier("bag-photo-menu")
             } else {
                 Button {
-                    capture()
+                    if allowsTap() {
+                        capture()
+                    }
                 } label: {
                     badge
                 }
                 .buttonStyle(.borderless)
+                .fixedSize()
                 .minimumTapTarget()
+                .accessibilitySortPriority(-1)
                 .accessibilityLabel(Text(L10n.bagPhotoAdd))
                 .accessibilityHint(Text(L10n.bagPhotoStaysHint))
                 .accessibilityIdentifier("bag-photo-add")
@@ -127,14 +140,18 @@ struct BagOwnPhotoButton: View {
         }
     }
 
+    /// The picture of the button: a small round badge in a 44 by 44 point target. The size is exact (`.frame`, not a
+    /// minimum), so the button never grows to the whole graphic.
     private var badge: some View {
         Image(systemName: "camera.fill")
+            // The button and the menu carry the label.
+            .accessibilityHidden(true)
             .font(.footnote.weight(.semibold))
             .foregroundStyle(Theme.onAccent)
             .padding(8)
             .background(Theme.accent, in: Circle())
-            .minimumTapTarget()
-            .accessibilityHidden(true)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -210,8 +227,8 @@ struct PackagePhotoInstruction: View {
     }
 }
 
-/// No shelf label can be made from the photo just taken (M2-T166). A note only: the photo stays, and the screen's
-/// "Retake Photo" beside it takes another one. It names the rule the photo missed where the check knows it (M2-T167).
+/// No shelf label can be made from the photo just taken (M2-T166). A note only: the photo stays, and the
+/// photo button on the bag graphic ("Retake Photo" in its menu) takes another one. It names the rule the photo missed where the check knows it (M2-T167).
 /// VoiceOver is told once, by the model, when the answer arrives (`NoShelfLabelNote.announce`), not each time the row
 /// scrolls back into view.
 struct NoShelfLabelHint: View {

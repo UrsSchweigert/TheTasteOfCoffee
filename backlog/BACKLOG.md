@@ -5726,6 +5726,17 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
+### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
+- status: todo
+- owner: ios-engineer
+- batch: next app batch
+- depends: M2-T189
+- implements: reviewer finding on M2-T177 to M2-T189
+- acceptance:
+  - Remove, with their tests: `ShelfEntryEditorModel.chooseBean`, `beanChoices`, `coffeeChangeMoves`, `canChangeBean`, the `replacing` add-mode and `ShelfAddContext.replacing` (and its plumbing through the lookup, catalogue and bean-entry screens), `BagPackagePhotoModel` / `BagPackagePhoto.swift`, `PackagePhotoInstruction` and `PackageBackdrop` and `BagLook.backdrop` (the photo-derived backdrop, unused since M2-T177; the record field may stay for old stores) if nothing else uses them.
+  - Keep what `SyncEngine`, `AccountStore.stageCoffeeChange`, the pull and the `change_bean` outbox operation need, with their tests.
+  - The audits, the unit tests of the touched classes and the touched UI tests pass.
+
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
 - status: todo
 - owner: ios-engineer

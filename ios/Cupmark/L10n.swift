@@ -159,7 +159,7 @@ enum L10n {
     static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
     static var shelfEntryFinished: String { String(localized: "shelf.entry.finished") }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
-    static var shelfEntryPrimary: LocalizedStringKey { "shelf.entry.primary" }
+    static var shelfEntryPrimaryText: String { String(localized: "shelf.entry.primary") }
     static var shelfEntryMakePrimaryHint: LocalizedStringKey { "shelf.entry.make_primary.hint" }
     static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
     static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
@@ -183,7 +183,6 @@ enum L10n {
     static var shelfEntryAddTitle: LocalizedStringKey { "shelf.entry.add_title" }
     static var shelfEntryEditTitle: LocalizedStringKey { "shelf.entry.edit_title" }
     static var shelfEntryBeanHeader: LocalizedStringKey { "shelf.entry.bean_header" }
-    /// VoiceOver name of the own label photo on the bag screen (M2-T129).
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
     static var shelfEntryDetailsHeader: LocalizedStringKey { "shelf.entry.details_header" }

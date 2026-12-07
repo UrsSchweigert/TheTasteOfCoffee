@@ -10,19 +10,19 @@ struct ShelfEntryDatesSection: View {
 
     var body: some View {
         CollapsibleFormSection(title: L10n.shelfEntryDatesHeader, identifier: "form-dates") {
-            DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
+            DatePicker(selection: model.purchaseDateBinding, in: ...model.latestDate, displayedComponents: .date) {
                 Text(L10n.shelfPurchaseDate)
             }
             // The opened calendar takes the accent, not the system blue (M2-T81).
             .tint(Theme.accent)
             .accessibilityIdentifier("shelf-entry-purchase-date")
-            Toggle(isOn: hasRoastDate) {
+            Toggle(isOn: model.hasRoastDateBinding) {
                 Text(L10n.shelfEntryRoastDateKnown)
             }
             .tint(Theme.accent)
             .accessibilityIdentifier("shelf-entry-roast-known")
             if model.hasRoastDate {
-                DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
+                DatePicker(selection: model.roastDateBinding, in: ...model.latestDate, displayedComponents: .date) {
                     Text(L10n.shelfRoastDate)
                 }
                 .tint(Theme.accent)
@@ -37,27 +37,6 @@ struct ShelfEntryDatesSection: View {
                 }
             }
         }
-    }
-
-    private var purchaseDate: Binding<Date> {
-        Binding(
-            get: { model.purchaseDateValue },
-            set: { date in model.setPurchaseDate(date) }
-        )
-    }
-
-    private var hasRoastDate: Binding<Bool> {
-        Binding(
-            get: { model.hasRoastDate },
-            set: { isOn in model.setHasRoastDate(isOn) }
-        )
-    }
-
-    private var roastDate: Binding<Date> {
-        Binding(
-            get: { model.roastDateValue },
-            set: { date in model.setRoastDate(date) }
-        )
     }
 }
 
@@ -101,5 +80,21 @@ struct ShelfEntryBagSection: View {
             get: { model.draft.priceBand },
             set: { band in model.setPriceBand(band) }
         )
+    }
+}
+
+extension ShelfEntryEditorModel {
+    /// The three date controls of the dates, shared by the add and confirm screens (`ShelfEntryDatesSection`) and the
+    /// "Information" group of a stored bag (`ShelfEntryInformationSection`, M2-T179): one place for the model calls.
+    var purchaseDateBinding: Binding<Date> {
+        Binding(get: { self.purchaseDateValue }, set: { date in self.setPurchaseDate(date) })
+    }
+
+    var hasRoastDateBinding: Binding<Bool> {
+        Binding(get: { self.hasRoastDate }, set: { isOn in self.setHasRoastDate(isOn) })
+    }
+
+    var roastDateBinding: Binding<Date> {
+        Binding(get: { self.roastDateValue }, set: { date in self.setRoastDate(date) })
     }
 }

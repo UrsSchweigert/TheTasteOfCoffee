@@ -26,19 +26,19 @@ struct ShelfEntryInformationSection<Brews: View, Photo: View>: View {
                 }
             }
             // The dates are shown once, here, and editable (M2-T179): each change is written at once.
-            Toggle(isOn: hasRoastDate) {
+            Toggle(isOn: model.hasRoastDateBinding) {
                 Text(L10n.shelfEntryRoastDateKnown)
             }
             .tint(Theme.accent)
             .accessibilityIdentifier("shelf-entry-roast-known")
             if model.hasRoastDate {
-                DatePicker(selection: roastDate, in: ...model.latestDate, displayedComponents: .date) {
+                DatePicker(selection: model.roastDateBinding, in: ...model.latestDate, displayedComponents: .date) {
                     Text(L10n.shelfRoastDate)
                 }
                 .tint(Theme.accent)
                 .accessibilityIdentifier("shelf-entry-roast-date")
             }
-            DatePicker(selection: purchaseDate, in: ...model.latestDate, displayedComponents: .date) {
+            DatePicker(selection: model.purchaseDateBinding, in: ...model.latestDate, displayedComponents: .date) {
                 Text(L10n.shelfPurchaseDate)
             }
             .tint(Theme.accent)
@@ -50,27 +50,6 @@ struct ShelfEntryInformationSection<Brews: View, Photo: View>: View {
             }
             photo
         }
-    }
-
-    private var purchaseDate: Binding<Date> {
-        Binding(
-            get: { model.purchaseDateValue },
-            set: { date in model.setPurchaseDate(date) }
-        )
-    }
-
-    private var hasRoastDate: Binding<Bool> {
-        Binding(
-            get: { model.hasRoastDate },
-            set: { isOn in model.setHasRoastDate(isOn) }
-        )
-    }
-
-    private var roastDate: Binding<Date> {
-        Binding(
-            get: { model.roastDateValue },
-            set: { date in model.setRoastDate(date) }
-        )
     }
 
     /// A value link, resolved at the stack root (M2-T40): the same destination as a row of the brew list.

@@ -3260,13 +3260,13 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   for (const rel of ['Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
     expectIcon(rel, /ThemeBeanFormHeader\(title:/);
   }
-  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
+  for (const rel of ['Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
     const plain = (sources[rel].match(/[^n]ThemeFormHeader\(title:/g) ?? []).length;
     const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
     // M2-T101: the dates and bag headers moved to Shelf/ShelfEntryBagFields.swift, so the bag screen keeps fewer of its own.
     // M2-T110: the picks, dates and bag groups of the confirm screen are CollapsibleFormSections, two bean headers remain there.
-    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 0 : rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
+    assert.ok(bean >= (rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');

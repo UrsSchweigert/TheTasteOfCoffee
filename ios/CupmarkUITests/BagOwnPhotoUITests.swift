@@ -2,8 +2,8 @@ import UIKit
 import XCTest
 
 /// A photo taken, retaken and removed on a stored bag's screen (M2-T166), on the `shelf` launch with the camera
-/// stand-in (`-CupmarkUITestBagCamera`): the camera button delivers a made-up blue package. The header photo and the
-/// background behind the screen follow at once. Nothing is typed.
+/// stand-in (`-CupmarkUITestBagCamera`): the camera button delivers a made-up blue package. The top box keeps the bag
+/// graphic (M2-T177); the shelf look and the backdrop made from it follow at once. Nothing is typed.
 final class BagOwnPhotoUITests: XCTestCase {
     private static let camera = "-CupmarkUITestBagCamera"
     private static let denied = "-CupmarkUITestBagCameraDenied"
@@ -36,7 +36,9 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertTrue(element("shelf-entry-bean", in: app).waitForExistence(timeout: 10), "the bag did not open")
     }
 
-    /// Whether the left margin beside the cards is blue, the made-up package's colour: the background of M2-T156.
+    /// Whether the left margin beside the cards is blue, the colour of the made-up package's bag graphic (the look, M2-T156):
+    /// the blurred backdrop is the bag graphic as it sits on the shelf, never the photo taken (M2-T177). Without a look it
+    /// is the stock art (kraft, black or cream), which is not blue.
     @MainActor
     private func hasPackageBackground(_ app: XCUIApplication) throws -> Bool {
         let source = try XCTUnwrap(app.screenshot().image.cgImage)
@@ -85,6 +87,7 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(add.frame.width, 44 - 0.01)
         XCTAssertTrue(graphic.frame.insetBy(dx: -22, dy: -22).contains(add.frame), "the button is on the graphic")
+        XCTAssertLessThan(add.frame.width, graphic.frame.width * 0.6, "the button does not cover most of the graphic")
         XCTAssertFalse(element("bag-photo-instruction", in: app).exists, "no photo rows in Information")
         XCTAssertFalse(app.buttons["bag-photo-remove"].exists)
         // A stored bag has no Save and no line about it (M2-T168): every change applies at once.
@@ -109,7 +112,7 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         XCTAssertTrue(graphic.exists, "the header has the bag graphic")
         XCTAssertFalse(own.exists, "the photo taken is not shown on the bag screen")
-        XCTAssertTrue(try waitForPackageBackground(true, in: app), "the background did not follow")
+        XCTAssertTrue(try waitForPackageBackground(true, in: app), "the backdrop did not follow the look's bag graphic")
         keepScreenshot(app, "bag-screen-with-the-new-photo")
 
         menu.tap()

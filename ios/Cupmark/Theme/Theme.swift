@@ -344,43 +344,59 @@ enum BagTint: CaseIterable, Sendable {
     }
 }
 
-/// What lies between the screen background and the content of a bag's screen: the soft blur of its package
-/// (M2-T156), else an almost transparent layer of its shelf colour (M2-T145). With Reduce Transparency or Increase
-/// Contrast neither. Decorative: hidden from VoiceOver, and it takes no touches.
+/// What lies between the screen background and the content of a bag's screen: a soft blur of the bag graphic as it sits
+/// on the shelf (M2-T177, owner 2026-12-07): the generated look once it exists, else the stock art, dimmed a little so
+/// cream text keeps its contrast. Never the photo taken. With Reduce Transparency or Increase Contrast there is
+/// nothing. Decorative: hidden from VoiceOver, and it takes no touches.
 private struct BagBackdrop: ViewModifier {
-    let tint: BagTint?
-    let picture: CGImage?
+    let choice: BagGraphicChoice?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    /// The blur and the dimming of the layer, in one place for the audits.
+    static let blurRadius: CGFloat = 40
+    static let dimOpacity = 0.45
+    static let zoom: CGFloat = 2.4
+
     func body(content: Content) -> some View {
         content.background {
-            if BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
-                if let picture {
-                    // Stretched to the screen, so the colours stay where they are on the package.
-                    Image(decorative: picture, scale: 1)
-                        .resizable()
-                        .interpolation(.medium)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                } else if let tint {
-                    tint.colour
-                        .opacity(tint.opacity)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            if let choice, BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
+                ZStack {
+                    picture(of: choice)
+                        // Only the middle of the bag, which is all package, so no see-through edge of the cut-out shows.
+                        .scaleEffect(BagBackdrop.zoom)
+                        .blur(radius: BagBackdrop.blurRadius, opaque: false)
+                    Theme.espresso.opacity(BagBackdrop.dimOpacity)
                 }
+                .ignoresSafeArea()
+                .clipped()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
+        }
+    }
+
+    /// Stretched to the screen, so the colours stay where they are on the bag.
+    @ViewBuilder
+    private func picture(of choice: BagGraphicChoice) -> some View {
+        switch choice {
+        case .look(let image):
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .allowsHitTesting(false)
+        case .art(let name):
+            Image(decorative: name)
+                .resizable()
+                .allowsHitTesting(false)
         }
     }
 }
 
 extension View {
-    /// The layer of a bag behind this screen (M2-T145, M2-T156). Put it before `marbleScreen()`, so it lies
-    /// between the marble and the content; both nil adds none.
-    func bagBackdrop(_ tint: BagTint?, picture: CGImage? = nil) -> some View {
-        modifier(BagBackdrop(tint: tint, picture: picture))
+    /// The layer of a bag behind this screen (M2-T145, M2-T156, M2-T177). Put it before `marbleScreen()`, so it lies
+    /// between the marble and the content; nil adds none.
+    func bagBackdrop(_ choice: BagGraphicChoice?) -> some View {
+        modifier(BagBackdrop(choice: choice))
     }
 }
 

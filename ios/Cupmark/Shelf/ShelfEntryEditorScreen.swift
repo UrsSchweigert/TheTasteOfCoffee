@@ -205,8 +205,8 @@ struct ShelfEntryEditorScreen: View {
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
-        // The soft blur of the bag's package (M2-T156), else its colour on the shelf, faint (M2-T145).
-        .bagBackdrop(backdrop, picture: backdropPicture)
+        // A soft blur of the bag graphic as it sits on the shelf: the look, else the stock art; never the photo (M2-T177).
+        .bagBackdrop(graphicChoice)
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -324,7 +324,7 @@ struct ShelfEntryEditorScreen: View {
     @ViewBuilder
     private var ownPhotoButton: some View {
         if let ownPhoto {
-            BagOwnPhotoButton(model: ownPhoto) {
+            BagOwnPhotoButton(model: ownPhoto, allowsTap: { swipeClock.allowsTap }) {
                 takeOwnPhoto(ownPhoto)
             }
         }
@@ -351,22 +351,6 @@ struct ShelfEntryEditorScreen: View {
     /// the start (M2-T159), else this screen's own.
     private var wholeScreen: CGSize {
         paging?.screen ?? screenSize
-    }
-
-    /// The tint of a stored bag's picture on the shelf; nil while adding (M2-T145).
-    private var backdrop: BagTint? {
-        guard case .edit(let localID) = model.mode else {
-            return nil
-        }
-        return BagTint(art: HomeBagArt.name(for: localID))
-    }
-
-    /// The soft blur of a stored bag's package (M2-T156); nil while adding, without a photo and until it is made.
-    private var backdropPicture: CGImage? {
-        guard case .edit(let localID) = model.mode else {
-            return nil
-        }
-        return model.store.bagLookLibrary.look(of: localID)?.backdrop
     }
 
     /// What the top box draws (M2-T177); nil while adding.
@@ -456,10 +440,12 @@ struct ShelfEntryEditorScreen: View {
         ) {
             // The bag graphic of the shelf (M2-T177): the look once made, else the stock art; never the photo taken.
             if brewRoute != nil, let graphic = graphicChoice {
-                BagGraphicView(choice: graphic, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
-                    .overlay(alignment: .bottomTrailing) {
-                        ownPhotoButton
-                    }
+                // No accessibility modifier on the stack: one there gives the button the frame of the whole graphic, and a
+                // tap in its middle misses the badge. The button carries its own (the name is read before it).
+                ZStack(alignment: .bottomTrailing) {
+                    BagGraphicView(choice: graphic, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
+                    ownPhotoButton
+                }
             }
         } details: {
             if brewRoute != nil {
@@ -494,7 +480,10 @@ struct ShelfEntryEditorScreen: View {
                 guard swipeClock.allowsTap else {
                     return
                 }
-                model.makePrimary()
+                if model.makePrimary() == .moved {
+                    // The button turns into the label: say so, so VoiceOver's focus does not drop silently.
+                    AccessibilityNotification.Announcement(L10n.shelfEntryPrimaryText).post()
+                }
             } label: {
                 Text(L10n.homeBagMakeDefault)
                     .font(.footnote.weight(.semibold))
@@ -508,7 +497,7 @@ struct ShelfEntryEditorScreen: View {
             .accessibilityHint(Text(L10n.shelfEntryMakePrimaryHint))
             .accessibilityIdentifier("shelf-entry-make-primary")
         } else if model.isPrimary {
-            Text(L10n.shelfEntryPrimary)
+            Text(verbatim: L10n.shelfEntryPrimaryText)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -30,4 +30,15 @@ final class BagGraphicTests: XCTestCase {
         XCTAssertEqual(image.width, look.bag.width)
         XCTAssertEqual(image.height, look.bag.height)
     }
+
+    /// The bag screen's backdrop takes the same choice as the top box and never the look's photo-derived `backdrop`.
+    func testTheBackdropSourceIsTheGraphicChoiceNeverThePhoto() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Cupmark")
+        let screen = try String(contentsOf: root.appendingPathComponent("Shelf/ShelfEntryEditorScreen.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains(".bagBackdrop(graphicChoice)"), "the backdrop and the top box share one choice")
+        XCTAssertFalse(screen.contains(".backdrop"), "the photo-derived backdrop of the look is not used")
+        XCTAssertFalse(screen.contains("backdropPicture"))
+        let theme = try String(contentsOf: root.appendingPathComponent("Theme/Theme.swift"), encoding: .utf8)
+        XCTAssertFalse(theme.contains("picture: CGImage"), "the layer takes the choice, no picture of its own")
+    }
 }

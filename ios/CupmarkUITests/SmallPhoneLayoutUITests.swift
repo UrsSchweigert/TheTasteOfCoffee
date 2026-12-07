@@ -504,6 +504,36 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         }
     }
 
+    /// "Set as primary" (M2-T178) in the top box of the second bag, in English and German, at the default and at an
+    /// accessibility text size: the button is inside the window, at least 44 points high, and under the name (it wraps
+    /// below it, never cut).
+    @MainActor
+    func testTheSetAsPrimaryButtonFitsTheTopBoxAtLargeTextSizes() throws {
+        for (language, size) in [("en", "UICTContentSizeCategoryL"), ("de", "UICTContentSizeCategoryAccessibilityXL")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument,
+                "-AppleLanguages", "(\(language))", "-UIPreferredContentSizeCategoryName", size,
+            ]
+            app.launch()
+            let tiles = app.buttons.matching(identifier: "home-bag-tile")
+            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "\(language): the shelf has no bag")
+            let ordered = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+            XCTAssertEqual(ordered.count, 2, "\(language): the fixture has two bags")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(ordered[1], in: app), "\(language): the second bag is not in reach")
+            XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app), "\(language): the tile's menu did not offer More")
+            let button = app.buttons["shelf-entry-make-primary"]
+            XCTAssertTrue(button.waitForExistence(timeout: 15), "\(language): the second bag has no Set as primary")
+            let window = app.windows.firstMatch.frame
+            let name = element("shelf-entry-bean", in: app)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, "\(language): the button is under 44 points")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(language): it runs off the screen")
+            XCTAssertGreaterThanOrEqual(button.frame.minY, name.frame.maxY - 1, "\(language): it is under the name, not over it")
+            app.terminate()
+        }
+    }
+
     /// `UITestKit.expandSection` reads the English value; in German the header is only tapped.
     @MainActor
     private func openGermanBags(_ app: XCUIApplication) -> Bool {
