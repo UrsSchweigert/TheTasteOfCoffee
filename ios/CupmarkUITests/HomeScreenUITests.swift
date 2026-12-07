@@ -561,33 +561,32 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertLessThanOrEqual(photo.frame.maxX, window.maxX)
     }
 
-    /// M2-T90: the "Finished" header comes after the cup shots section (its header and its tiles) on the
-    /// title screen. At the end of the list the last rows are all in the window, so the frames are compared
-    /// there (by identifier and position, not by the order of a query).
+    /// M2-T173 (it was M2-T90: the last section): the "Finished" sub-header is inside "Your bags", after the last current bag
+    /// card and before the cup shots section (its header and its tiles). Frames are compared where both are in the window.
     @MainActor
-    func testTheFinishedSectionIsBelowTheBrewShots() throws {
+    func testTheFinishedSubsectionIsInYourBagsAboveTheBrewShots() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestFinishedBag"])
-        let finished = app.buttons["shelf-finished-header"]
-        // The header is the last row of a lazy list, far down: build the list from the top, then go to its end.
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
-        UITestKit.scrollToEnd(app)
-        XCTAssertTrue(finished.waitForExistence(timeout: 10), "the finished header did not appear (the fixture finishes one bag)")
+        // The sub-header is a part of "Your bags": it is not built while that group is closed.
+        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        let finished = app.buttons["shelf-finished-header"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app), "the finished sub-header did not appear (the fixture finishes one bag)")
         XCTAssertEqual(finished.value as? String, "Collapsed", "collapsed by default")
-        let link = UITestKit.element("shelf-photo-gallery", in: app)
-        let tile = UITestKit.element("home-recent-photo", in: app)
-        XCTAssertTrue(finished.exists && link.exists && tile.exists, "the last rows are in the window; the tree:\n\(Self.treeSummary(app))")
-        XCTAssertLessThan(link.frame.minY, finished.frame.minY, "the gallery header (\(link.frame)) is above the Finished header (\(finished.frame))")
-        let tiles = app.descendants(matching: .any).matching(identifier: "home-recent-photo").allElementsBoundByIndex
-        for each in tiles {
-            XCTAssertLessThanOrEqual(each.frame.maxY, finished.frame.minY + 1, "a photo tile (\(each.frame)) is above the Finished header (\(finished.frame))")
+        XCTAssertGreaterThanOrEqual(finished.frame.height, 44 - 0.01)
+        let current = app.buttons.matching(identifier: "shelf-entry-row").firstMatch
+        if current.exists {
+            XCTAssertLessThanOrEqual(current.frame.maxY, finished.frame.minY + 1, "a current bag card is under the sub-header")
         }
-        // The group still opens, and its card is below the header.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(finished, in: app))
+        // The group opens, and its card is below the sub-header.
         finished.tap()
         XCTAssertEqual(finished.value as? String, "Expanded")
-        // At the end of the list the header is the last row on screen, so the card under it starts off screen.
         let card = app.buttons.matching(identifier: "shelf-finished-row").firstMatch
         XCTAssertTrue(UITestKit.scrollUntilHittable(card, in: app), "the finished bag's card did not come into view")
+        XCTAssertGreaterThan(card.frame.minY, finished.frame.minY, "the card is above its sub-header")
+        // The cup shots come after the finished cards.
+        let link = UITestKit.element("shelf-photo-gallery", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery header did not come into view")
+        XCTAssertGreaterThan(link.frame.minY, card.frame.minY, "the gallery header (\(link.frame)) is above the finished card (\(card.frame))")
     }
 
     /// The distinct rows of the tiles: their tops, 2 points apart or more.

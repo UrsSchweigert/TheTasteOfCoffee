@@ -3422,7 +3422,7 @@
       }
     },
     "brew_photos.limit_reached %@" : {
-      "comment" : "Why the add buttons are disabled; %@ is the limit.",
+      "comment" : "Why the add buttons are dimmed (shown on a tap, M2-T172); %@ is the limit.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

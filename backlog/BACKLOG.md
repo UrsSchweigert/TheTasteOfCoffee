@@ -2349,7 +2349,8 @@ Planning notes (planned 2026-11-25):
 - note (2026-12-05, ios-engineer, branch `task/m2-t168-bag-autosave`, stacked on M2-T140): built. On a stored bag every setter of `ShelfEntryEditorModel` writes at once through `change(_:)`: it reads the bag from the store, changes only that field, writes nothing when the value is the same, else one write with one queued update (`markUpdated`); another coffee is `AccountStore.changeCoffee` at once, after the existing confirmation with brews. The screen reads the bag back after every write and every store save, so a pulled value is never overwritten by an older screen value. "Save" exists only while adding (the add flow, "Wrong coffee?" by scan or description, unchanged); the bag name sheet keeps its own Save (typed text). The swipe's refusal, its hint (`bag.swipe_unsaved`), the line "The photo is saved at once" (`bag_photo.saved_at_once`) and the camera's "save the new coffee first" (`bag_photo.save_first`) are gone. A roast date switched off and on again on the same screen comes back. No contract, backend, schema or outbox change: the outbox already carries changes in a row in one unsent update and queues a second one behind an update on its way. Decision in ADR 0068 (addendum in ADR 0066). Run on the Mac (iPhone 18 Pro, iOS 27.2): all unit tests (1,772, StoreKit session tests skipped as in CI), new `BagAutosaveTests` (11: no write without a change, each change at once offline, several offline changes as one PUT with the last values, a change while a PUT is on its way sent after it, a pulled value kept, a failed write, a parked operation, a newer vocabulary id, the add flow's Save, the roast date switch); UI tests BagSwipe, BagScreen, BagCharacteristics, BagOwnPhoto, AddBagFlow, BagText (29) pass; on cupmark-se the bag screen tests of SmallPhoneLayoutUITests, BagSwipe, the German large-text photo control and Wrong coffee with brews; all script tests and repo checks. Owner, on the phone: change a date, size, price, characteristic and the coffee of a stored bag, leave at once or swipe on, and see each kept after a sync and on a second device. Review fixes (2026-12-05): a characteristic of a newer vocabulary, shown as "Not set", is no longer removed (and sent) by a tap on that "Not set", in every characteristic control; "Use the coffee's value" still removes it. The remembered roast date is for a stored bag only. A bag whose stored purchase date cannot be read says why a change springs back (new string `shelf.entry.needs_purchase_date`, en and de). Three more `BagAutosaveTests`; all 1,775 unit tests pass; BagCharacteristics and BagSwipe UI tests rerun.
 
 ### M2-T173 iOS: the finished (used up) bags are a subsection of "Your bags"
-- status: todo
+- status: done
+- note (2026-12-07): built. The "Finished" group is a sub-header with the count (`FinishedSubheader`) inside "Your bags", under the last current bag and above the cup shots; `FinishedBagsUITests` follows it (checks the order and the 44 pt target).
 - owner: ios-engineer
 - batch: ios-community (the same title screen list as M4-T48), or the next app batch
 - depends: none
@@ -5572,7 +5573,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 
 
 ### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
-- status: todo
+- status: done
+- note (2026-12-07): built. The always-visible line is gone; at 6 photos the buttons are dimmed (opacity, not disabled) and a tap shows the sentence in a popover and adds nothing (`BrewPhotosModel.requestAdd`). VoiceOver: value "Not available" with the sentence (SwiftUI has no dimmed trait; M2-T147 pattern) instead of a hint.
 - owner: ios-engineer
 - batch: ios-images (or the next app batch)
 - depends: none
