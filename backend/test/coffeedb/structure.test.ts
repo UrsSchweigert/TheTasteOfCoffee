@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { catalogueCoffeeId, roasterId } from '../../src/coffeedb/ids.ts';
+import { catalogueCoffeeId, pictureId, roasterId } from '../../src/coffeedb/ids.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
 import * as keys from '../../src/repository/keys.ts';
 import type { Key } from '../../src/repository/keys.ts';
@@ -49,6 +49,7 @@ const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbCoffeeKeptKey: () => keys.coffeeDbCoffeeKeptKey(COFFEE),
   coffeeDbHourBudgetKey: () => keys.coffeeDbHourBudgetKey(new Date('2026-12-06T10:20:30Z')),
   coffeeDbPauseKey: () => keys.coffeeDbPauseKey(),
+  coffeeDbPictureKey: () => keys.coffeeDbPictureKey(pictureId('https://images.example/coffee.jpg')),
 };
 /** The one CoffeeDB-named builder outside `CDB#`: the caller's day counter, in the caller's own partition (a count, nothing from CoffeeDB). */
 const USER_PARTITION_BUILDERS = new Set(['coffeeDbLookupCounterKey']);

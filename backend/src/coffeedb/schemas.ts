@@ -10,8 +10,12 @@
 //   archived, and the four values the mappings turn into prefill attributes
 //   (origin country, variety, process, roast level).
 //
-// Nothing of prices, pictures, tasting notes or descriptions is read (ADR 0067
-// addendum: no pictures; tasting notes are not part of prefill_attributes).
+// Nothing of prices, tasting notes or descriptions is read (tasting notes are
+// not part of prefill_attributes). The one picture field read is a coffee's
+// `image_url` (M7-T93; ADR 0072 option A2): it is kept only when it passes
+// `parseImageUrl`, lives in the 24-hour cache only, and never reaches the app
+// or a log line; the app gets our own `image_id` of it (ids.ts, `picture`).
+// The roaster's logo is not read.
 //
 // Field names follow CoffeeDB's OpenAPI description as read on 2026-12-04 and
 // 2026-12-06 (not in the repository); the description declares no field as
@@ -46,6 +50,9 @@ export const COFFEEDB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 export const ROASTER_SLUG = /^[a-z0-9-]{1,120}$/;
 /** A country code as the lookup sends it: ISO 3166-1 alpha-2, lower case (the source wants lower case). */
 export const COUNTRY_CODE = /^[a-z]{2}$/;
+/** The longest picture address kept (our own bound; the address is never part of a response). */
+export const IMAGE_URL_MAX_LENGTH = 500;
+
 /** A variety, process or roast level id of CoffeeDB, bounded before it reaches a mapping. */
 const REFERENCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ANY_CASE_COUNTRY_CODE = /^[A-Za-z]{2}$/;
@@ -80,6 +87,8 @@ export interface CoffeeDbCoffee {
   readonly varietyId: string | undefined;
   readonly processId: string | undefined;
   readonly roastLevel: string | undefined;
+  /** The source's picture address, checked by parseImageUrl; undefined when there is none or it is not usable. Never part of a response or a log. */
+  readonly imageUrl: string | undefined;
 }
 
 const text = z.string().nullish();
@@ -104,6 +113,7 @@ const coffeeRecord = z.object({
   variety_id: text,
   process_id: text,
   roast_level: text,
+  image_url: text,
 });
 
 /**
@@ -135,6 +145,29 @@ function slugOrUndefined(value: string | null | undefined): string | undefined {
 function wholeText(value: string | null | undefined, maxCodePoints: number): string | undefined {
   const cleaned = cleanText(value, Number.MAX_SAFE_INTEGER);
   return cleaned !== undefined && Array.from(cleaned).length <= maxCodePoints ? cleaned : undefined;
+}
+
+/**
+ * The picture address of a coffee, or undefined. Kept only when it is an
+ * https address of at most IMAGE_URL_MAX_LENGTH characters, with no
+ * whitespace or control character, no userinfo, no port, no fragment, and a
+ * host name (not an IP address). The WHATWG parser must agree: the address is
+ * kept in its normalised form, which parseImageUrl returns again unchanged.
+ * Which addresses may be fetched is decided again at fetch time (pictures/).
+ */
+export function parseImageUrl(value: string | null | undefined): string | undefined {
+  if (typeof value !== 'string' || value.length === 0 || value.length > IMAGE_URL_MAX_LENGTH) return undefined;
+  // eslint-disable-next-line no-control-regex -- control characters are the point
+  if (/[\u0000-\u0020\u007f-\u009f]/.test(value)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '' || url.hash !== '' || value.includes('#')) return undefined;
+  if (url.hostname === '' || url.hostname.startsWith('[') || /^[0-9.]+$/.test(url.hostname)) return undefined;
+  return url.href.length <= IMAGE_URL_MAX_LENGTH ? url.href : undefined;
 }
 
 /** A country, or undefined for a record that cannot be used. */
@@ -177,5 +210,6 @@ export function parseCoffee(value: unknown): CoffeeDbCoffee | undefined {
     varietyId: referenceId(record.variety_id),
     processId: referenceId(record.process_id),
     roastLevel: referenceId(record.roast_level),
+    imageUrl: parseImageUrl(record.image_url),
   };
 }

@@ -8,6 +8,7 @@ import {
   coffeeDbId,
   countryCodeOfId,
   countryId,
+  pictureId,
   roasterCoffeeDbUrl,
   roasterId,
 } from '../../src/coffeedb/ids.ts';
@@ -39,8 +40,9 @@ const slug = (): string => {
 const code = (): string => draw('abcdefghijklmnopqrstuvwxyz', 2);
 
 const RUNS = 2000;
-const SOURCE: Readonly<Record<CoffeeDbRecordKind, () => string>> = { country: code, roaster: slug, coffee: uuid };
-const KINDS: readonly CoffeeDbRecordKind[] = ['country', 'roaster', 'coffee'];
+const address = (): string => `https://${draw('abcdefghijklmnopqrstuvwxyz', 3 + Math.floor(random() * 10))}.example/${draw('abcdef0123456789', 1 + Math.floor(random() * 30))}.jpg`;
+const SOURCE: Readonly<Record<CoffeeDbRecordKind, () => string>> = { country: code, roaster: slug, coffee: uuid, picture: address };
+const KINDS: readonly CoffeeDbRecordKind[] = ['country', 'roaster', 'coffee', 'picture'];
 
 describe('coffeeDbId', () => {
   it.each(KINDS)('%s: the same source id always gives the same Id, in the contract form', (kind) => {
@@ -73,8 +75,8 @@ describe('coffeeDbId', () => {
     }
     const pairs = new Set(KINDS.flatMap((kind) => Array.from({ length: 200 }, () => `${kind}:${SOURCE[kind]()}`)));
     const ids = new Set([...pairs].map((pair) => {
-      const [kind, source] = pair.split(':') as [CoffeeDbRecordKind, string];
-      return coffeeDbId(kind, source);
+      const colon = pair.indexOf(':');
+      return coffeeDbId(pair.slice(0, colon) as CoffeeDbRecordKind, pair.slice(colon + 1));
     }));
     expect(ids.size).toBe(pairs.size);
   });
@@ -90,6 +92,16 @@ describe('coffeeDbId', () => {
     expect(catalogueCoffeeId('00000000-0000-4000-8000-000000000001')).toMatchInlineSnapshot(`"7F05A94D800DP846KFY9JH4385"`);
     expect(roasterId('example-roasters')).toMatchInlineSnapshot(`"4P93K7CAGN1RQ6CXQ2BT2941GS"`);
     expect(countryId('de')).toMatchInlineSnapshot(`"43YXPN97FWM2KNFCZETP3WTPWR"`);
+    // A picture's id is a function of its checked address only (M7-T93): the same address is the same picture on every release.
+    expect(pictureId('https://images.example/coffee.jpg')).toMatchInlineSnapshot(`"34NBT3FNR2HK9J7ZN9Z7S446JG"`);
+  });
+
+  it('a picture id never carries the address, differs by address, and does not equal any other kind\'s id', () => {
+    const a = pictureId('https://shop.example/a.jpg');
+    const b = pictureId('https://shop.example/b.jpg');
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+    expect(a.toLowerCase()).not.toContain('shop');
   });
 
   it.each<[CoffeeDbRecordKind, string]>([
@@ -101,6 +113,11 @@ describe('coffeeDbId', () => {
     ['roaster', 'r'.repeat(121)],
     ['coffee', '00000000-0000-4000-8000-00000000000G'],
     ['coffee', 'example-roasters'],
+    ['picture', 'http://shop.example/a.jpg'],
+    ['picture', 'https://user@shop.example/a.jpg'],
+    ['picture', 'https://127.0.0.1/a.jpg'],
+    ['picture', 'https://Shop.Example/a b.jpg'],
+    ['picture', '00000000-0000-4000-8000-000000000001'],
   ])('refuses %s %j without echoing it', (kind, source) => {
     let caught: unknown;
     try {

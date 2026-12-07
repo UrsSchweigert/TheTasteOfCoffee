@@ -37,6 +37,7 @@ const COFFEE: CoffeeDbCoffee = {
   varietyId: undefined,
   processId: 'washed',
   roastLevel: undefined,
+  imageUrl: undefined,
 };
 const COFFEE_OUR_ID = catalogueCoffeeId(COFFEE_ID);
 const ROASTER_OUR_ID = roasterId(ROASTER_SLUG);

@@ -88,6 +88,7 @@ import {
   WriteConflictError,
 } from '../repository/index.ts';
 import type { CatalogueImageStore } from '../images/catalogue-store.ts';
+import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
@@ -124,6 +125,7 @@ import {
 } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
+import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
 import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
 import { lookupOpenFoodFacts } from './open-food-facts.ts';
@@ -162,6 +164,8 @@ export interface ApiDependencies {
   readonly coffeeDb?: CoffeeDbDependencies;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
+  /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
+  readonly pictures?: PictureService;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -515,6 +519,22 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return getCatalogueImage(deps.catalogueImages, params.image_id ?? '');
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'catalogue_pictures', '{image_id}'],
+    // ImageIdPath: the contract's `Id`.
+    parameters: { image_id: IdSchema },
+    operation: 'getCataloguePicture',
+    handle: async ({ event, user, params, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      try {
+        return await getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)());
+      } catch (error) {
+        // Only a deleted account (401) or a table failure (500) reaches here; the copy's own failures are 503 inside.
+        return outcomeOf(error);
+      }
     },
   },
 ];

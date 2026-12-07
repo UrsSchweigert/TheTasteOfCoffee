@@ -1,7 +1,7 @@
 // The CoffeeDB switch (M7-T74), with a fake SSM client and a fake clock.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { COFFEEDB_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch } from '../../src/coffeedb/switch.ts';
+import { COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/coffeedb-enabled';
 
@@ -94,5 +94,52 @@ describe('CoffeeDB switch', () => {
     const on = coffeeDbSwitch({ parameterName: NAME, client: stub.client });
     expect(await Promise.all([on(), on(), on()])).toEqual([true, true, true]);
     expect(stub.sent).toHaveLength(1);
+  });
+});
+
+describe('pictures switch (M7-T93)', () => {
+  const PICTURES = '/cupmark/dev/pictures-enabled';
+
+  it('is named by PICTURES_SWITCH_PARAMETER and is on only for exactly "on"', async () => {
+    expect(PICTURES_SWITCH_PARAMETER_ENV).toBe('PICTURES_SWITCH_PARAMETER');
+    const stub = ssm(() => value('on'));
+    expect(await picturesSwitch({ parameterName: PICTURES, client: stub.client })()).toBe(true);
+    expect(stub.sent).toEqual([{ Name: PICTURES }]);
+    for (const text of ['off', 'ON', ' on', 'true', '']) {
+      expect(await picturesSwitch({ parameterName: PICTURES, client: ssm(() => value(text)).client })()).toBe(false);
+    }
+  });
+
+  it('is off by default: no parameter name, a missing or unreadable parameter', async () => {
+    const stub = ssm(() => value('on'));
+    expect(await picturesSwitch({ parameterName: undefined, client: stub.client })()).toBe(false);
+    expect(stub.sent).toEqual([]);
+    expect(await picturesSwitch({ parameterName: PICTURES, client: ssm(() => Promise.reject(Object.assign(new Error('ParameterNotFound'), { name: 'ParameterNotFound' }))).client })()).toBe(false);
+  });
+
+  it('reads only its own parameter: not the CoffeeDB switch, not another project\'s, not another stage', async () => {
+    for (const name of ['/cupmark/dev/coffeedb-enabled', '/cupmark/dev/pictures-enabled/x', '/other/dev/pictures-enabled', '/cupmark/test/pictures-enabled', '/cupmark/dev/pictures']) {
+      const stub = ssm(() => value('on'));
+      expect(await picturesSwitch({ parameterName: name, client: stub.client })()).toBe(false);
+      expect(stub.sent).toEqual([]);
+    }
+    const stub = ssm(() => value('on'));
+    expect(await coffeeDbSwitch({ parameterName: PICTURES, client: stub.client })()).toBe(false);
+    expect(await picturesSwitch({ parameterName: NAME, client: stub.client })()).toBe(false);
+    expect(stub.sent).toEqual([]);
+  });
+
+  it('is read again after a minute, not before', async () => {
+    let now = 0;
+    let current = 'off';
+    const stub = ssm(() => value(current));
+    const reader = picturesSwitch({ parameterName: PICTURES, client: stub.client, now: () => now });
+    expect(await reader()).toBe(false);
+    current = 'on';
+    now = SWITCH_REFRESH_MS - 1;
+    expect(await reader()).toBe(false);
+    now = SWITCH_REFRESH_MS;
+    expect(await reader()).toBe(true);
+    expect(stub.sent).toHaveLength(2);
   });
 });

@@ -32,7 +32,8 @@ import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
-import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG } from '../coffeedb/schemas.ts';
+import { pictureId } from '../coffeedb/ids.ts';
+import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from '../coffeedb/schemas.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { AccountDeletedError, CoffeeDbWriteIncompleteError, InvalidValuesError, WriteConflictError } from './errors.ts';
@@ -45,10 +46,12 @@ import {
   coffeeDbHourBudgetKey,
   coffeeDbLookupCounterKey,
   coffeeDbPauseKey,
+  coffeeDbPictureKey,
   coffeeDbRoasterCoffeesKey,
   coffeeDbRoasterKey,
   coffeeDbRoasterPageKey,
   coffeeDbRoasterRefKey,
+  pictureCounterKey,
   tombstoneKey,
   utcOf,
 } from './keys.ts';
@@ -70,7 +73,7 @@ export const COFFEEDB_BATCH_ATTEMPTS = 3;
 const BATCH_BACKOFF_MS = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -96,6 +99,8 @@ export interface StoredRoaster<T> {
 /** A way back to write, keyed by our id. */
 export type CoffeeDbRef =
   | { readonly kind: 'roaster'; readonly roasterId: string; readonly slug: string }
+  /** The way back from a picture id to its address (M7-T93); the id must be pictureId(imageUrl), which the lookup builds. */
+  | { readonly kind: 'picture'; readonly imageId: string; readonly imageUrl: string }
   | { readonly kind: 'coffee'; readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string | undefined };
 
 export interface CoffeeDbLimits {
@@ -106,6 +111,16 @@ export interface CoffeeDbLimits {
 }
 
 export type Reservation = 'reserved' | 'caller_cap' | 'budget' | 'paused';
+
+/** A picture's address and until when its record's 24-hour cache holds it (M7-T93). */
+export interface StoredPicture {
+  readonly imageUrl: string;
+  /** Epoch milliseconds; a copy is never served from this moment on. */
+  readonly expiresAtMs: number;
+}
+
+/** The picture service's part of the store (M7-T93): the way back and the caller's daily picture cap. */
+export type PictureStore = Pick<CoffeeDbStore, 'readPicture' | 'reservePicture'>;
 
 /** The claim of the one build of the countries list: this caller builds (with the id to release it by), or another build runs or one just failed. */
 export type CountriesBuildClaim = { readonly kind: 'claimed'; readonly buildId: string } | { readonly kind: 'busy' };
@@ -194,6 +209,7 @@ const coffeeValue = z
     varietyId: optionalText,
     processId: optionalText,
     roastLevel: optionalText,
+    imageUrl: z.string().refine((value) => parseImageUrl(value) === value).optional(),
   })
   .strict()
   .transform(
@@ -207,6 +223,7 @@ const coffeeValue = z
       varietyId: c.varietyId,
       processId: c.processId,
       roastLevel: c.roastLevel,
+      imageUrl: c.imageUrl,
     }),
   );
 const roasterPageValue = z.object({ items: z.array(roasterValue), hasMore: z.boolean() }).strict();
@@ -227,6 +244,7 @@ const coffeeRefItem = z.object({
   coffee_id: z.string().regex(COFFEEDB_UUID),
   roaster_slug: z.string().regex(ROASTER_SLUG).optional(),
 });
+const pictureRefItem = z.object({ type: z.literal(ITEM.picture), expires_at: epochSeconds, image_url: z.string().refine((value) => parseImageUrl(value) === value) });
 /** The ids of a kept record (M7-T23); its other attributes are that task's. No `expires_at`: kept for good. */
 const keptItem = z.object({ coffee_id: z.string().regex(COFFEEDB_UUID), roaster_slug: z.string().regex(ROASTER_SLUG).optional() });
 /** The whole kept record, as keptCoffeeItem writes it. */
@@ -264,6 +282,12 @@ function cancelledAt(error: unknown): Set<number> | undefined {
 function checked(pattern: RegExp, value: string): string {
   if (!pattern.test(value)) throw new InvalidValuesError('invalid CoffeeDB source id');
   return value;
+}
+
+/** A picture address that passes parseImageUrl and hashes to `imageId`; the value is never echoed. */
+function checkedPicture(imageId: string, imageUrl: string): string {
+  if (parseImageUrl(imageUrl) !== imageUrl || pictureId(imageUrl) !== imageId) throw new InvalidValuesError('invalid picture address');
+  return imageUrl;
 }
 
 function checkHold(ms: number): void {
@@ -466,12 +490,14 @@ export class CoffeeDbStore {
       const item =
         ref.kind === 'roaster'
           ? { ...coffeeDbRoasterRefKey(ref.roasterId), ...base, slug: checked(ROASTER_SLUG, ref.slug) }
-          : {
-              ...coffeeDbCoffeeRefKey(ref.catalogueCoffeeId),
-              ...base,
-              coffee_id: checked(COFFEEDB_UUID, ref.coffeeId),
-              ...(ref.roasterSlug === undefined ? {} : { roaster_slug: checked(ROASTER_SLUG, ref.roasterSlug) }),
-            };
+          : ref.kind === 'picture'
+            ? { ...coffeeDbPictureKey(ref.imageId), ...base, type: ITEM.picture, image_url: checkedPicture(ref.imageId, ref.imageUrl) }
+            : {
+                ...coffeeDbCoffeeRefKey(ref.catalogueCoffeeId),
+                ...base,
+                coffee_id: checked(COFFEEDB_UUID, ref.coffeeId),
+                ...(ref.roasterSlug === undefined ? {} : { roaster_slug: checked(ROASTER_SLUG, ref.roasterSlug) }),
+              };
       unique.set(`${item.pk}\u0000${item.sk}`, item);
     }
     const items = [...unique.values()];
@@ -488,6 +514,73 @@ export class CoffeeDbStore {
       const result = await this.#client.send(new BatchWriteCommand({ RequestItems: { [this.#table]: requests } }));
       const left = result.UnprocessedItems?.[this.#table] ?? [];
       requests = left.flatMap((request) => (request.PutRequest?.Item === undefined ? [] : [{ PutRequest: { Item: request.PutRequest.Item } }]));
+    }
+  }
+
+  // ---- pictures (M7-T93) ----
+
+  /**
+   * The address a picture id stands for, while the record that named it is
+   * live (`expires_at` 24 h after that record was fetched); undefined for an
+   * id that is unknown, expired or does not decode. The item is never trusted
+   * past its own check: the id must hash from the address.
+   */
+  public async readPicture(imageId: string): Promise<StoredPicture | undefined> {
+    const parsed = pictureRefItem.safeParse(await this.#get(coffeeDbPictureKey(imageId)));
+    if (!parsed.success || !this.#fresh(parsed.data.expires_at) || pictureId(parsed.data.image_url) !== imageId) return undefined;
+    return { imageUrl: parsed.data.image_url, expiresAtMs: parsed.data.expires_at * 1000 };
+  }
+
+  /**
+   * Counts one picture copy against the caller's cap for the current UTC day
+   * (`USER#<sub>` / `PICTURE_DAILY#<day>`), apart from the CoffeeDB lookups,
+   * in one transaction with the account tombstone: `ADD pictures 1` on the
+   * condition that the count is below `cap`. A deleted account throws
+   * AccountDeletedError. Nothing is counted when the cap is used up.
+   */
+  public async reservePicture(user: UserId, cap: number): Promise<'reserved' | 'caller_cap'> {
+    checkLimit(cap, 'picture cap');
+    if (!UserId.is(user)) throw new InvalidValuesError('a UserId is required');
+    if (cap === 0) return 'caller_cap';
+    const now = this.#now();
+    const day = utcOf(now).slice(0, 10);
+    try {
+      await this.#client.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.#table,
+                Key: pictureCounterKey(user, day),
+                UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #count :one',
+                ConditionExpression: 'attribute_not_exists(#count) OR #count < :cap',
+                ExpressionAttributeNames: { '#type': 'type', '#count': 'pictures' },
+                ExpressionAttributeValues: {
+                  ':type': ITEM.pictureDaily,
+                  ':expires': toEpochSeconds(new Date(`${day}T00:00:00.000Z`)) + COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS,
+                  ':one': 1,
+                  ':cap': cap,
+                },
+              },
+            },
+            {
+              ConditionCheck: {
+                TableName: this.#table,
+                Key: tombstoneKey(user),
+                ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
+                ExpressionAttributeValues: { ':now': toEpochSeconds(now) },
+              },
+            },
+          ],
+        }),
+      );
+      return 'reserved';
+    } catch (error) {
+      const failed = cancelledAt(error);
+      if (failed === undefined) throw error;
+      if (failed.has(1)) throw new AccountDeletedError('the account is deleted', { cause: error });
+      if (failed.has(0)) return 'caller_cap';
+      throw error;
     }
   }
 

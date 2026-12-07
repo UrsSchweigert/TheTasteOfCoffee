@@ -68,6 +68,8 @@ export const PREFIX = {
   /** Every item that holds anything from CoffeeDB, and the lookup's shared limits (ADR 0053 point 2, ADR 0067). */
   coffeeDb: 'CDB#',
   coffeeDbLookups: 'CDB_LOOKUPS#',
+  /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
+  pictureDaily: 'PICTURE_DAILY#',
 } as const;
 
 export const SORT_KEY = {
@@ -195,6 +197,15 @@ export function lookupCounterKey(user: UserId, utcDay: string): Key {
  */
 export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.coffeeDbLookups}${calendarDate(utcDay, 'lookup day')}` };
+}
+
+/**
+ * `PICTURE_DAILY#<YYYY-MM-DD>`: the caller's picture copies made on that UTC
+ * day (M7-T93; ADR 0072 option A2): a separate cap from the CoffeeDB lookups.
+ * In the caller's partition so account deletion removes it; a count only; TTL.
+ */
+export function pictureCounterKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.pictureDaily}${calendarDate(utcDay, 'picture day')}` };
 }
 
 // ---- label photos (M1-T4d; ADR 0016) ----
@@ -556,6 +567,16 @@ export function coffeeDbCoffeeRefKey(catalogueCoffeeId: string): Key {
 /** `CDB#COFFEE#<catalogueCoffeeId>` / `KEPT`: the kept record of a saved coffee, without TTL (written by M7-T23). */
 export function coffeeDbCoffeeKeptKey(catalogueCoffeeId: string): Key {
   return { pk: coffeeDbCoffeePk(catalogueCoffeeId), sk: COFFEEDB_SK.kept };
+}
+
+/**
+ * `CDB#PICTURE#<imageId>` / `META`: the way back from our picture id to the
+ * source's address (M7-T93; ADR 0072 option A2), with `expires_at` 24 h after
+ * the record that named the address was fetched. Holds the one address that
+ * hashes to the id; never in a response or a log.
+ */
+export function coffeeDbPictureKey(imageId: string): Key {
+  return { pk: `${PREFIX.coffeeDb}PICTURE#${id(imageId, 'image id')}`, sk: COFFEEDB_SK.meta };
 }
 
 const COFFEEDB_LIMIT_PK = `${PREFIX.coffeeDb}LIMIT`;

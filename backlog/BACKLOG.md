@@ -3569,6 +3569,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
   - A static page in `admin/` with sign-in through the operator pool, and views: placements and counters, subscriptions and trials, users and data requests, aggregates and moderation, nightly health, the audit log; every write shows the dry-run result and asks for confirmation; every automated decision shows its reason id, version and an override button.
+  - Phone first (owner, 2026-12-07): the page is built for a phone screen and works as well on a desktop. A viewport meta tag, one column that widens on larger screens, tap targets of at least 44 px, lists as stacked cards instead of wide tables, a bottom or top menu that fits a thumb, confirmation dialogs that fit a small screen, text readable without zooming (16 px minimum for inputs so iOS does not zoom), light and dark mode, safe areas respected, and no horizontal scrolling at 360 px width. Tests check the viewport tag, the absence of fixed widths over 360 px in the built CSS and the card layout; the owner checks it on the phone before M4-T39 goes live.
   - Tests (Vitest with jsdom) for each view's rendering from fixed responses and for the confirm flow; a test that the built page loads no external script or style; labels are ids mapped from the contract's vocabulary, not free text, except the feedback message (text content only, never HTML-injected: a test with a message containing markup).
   - Not deployed by this task.
 
@@ -5083,7 +5084,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `CatalogueCoffee` (list and detail answers) gains `image_id` (optional, a server-generated id, response only; the picture address never reaches the app). New route `GET /catalogue_pictures/{image_id}` (token required): answers the small picture (`image/jpeg` or `image/webp`, about 30 KB), 404 when the copy has expired or never existed, 503 when it cannot be made, 429 like the pick flow. No roaster logo. API version bumped; generated backend and iOS types updated; lints and tests pass; the route is listed as not yet wired until M7-T104 (CONTRACT_ONLY).
 
 ### M7-T93 Backend: fetch, shrink, keep for a day and serve the pictures
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: server-images
 - depends: M7-T92, M7-T104
@@ -5133,13 +5134,13 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Tests: `ExploreSectionTests` for the layout rules (which parts show), a UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
 
 ### M7-T104 Infra: the picture bucket and route
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: server-images
 - depends: M7-T92
 - implements: ADR 0072 addendum of 2026-12-07 (option A2); invariant 5 (pay-per-use only)
 - acceptance:
-  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, deletes with the stack only for dev as the other buckets do), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
+  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, retained in every stage like the other buckets, versioned as the stateful guard requires), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
 
 ## M8 Own coffee database
 
@@ -5581,6 +5582,21 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - VoiceOver: the buttons are announced as dimmed ("Take photo, dimmed") with the sentence as the hint, so a VoiceOver user hears why without tapping; a tap reads or shows the sentence. Strings reuse `brewPhotosLimitReached`; en and de unchanged.
   - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
   - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
+### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
+- status: todo
+- owner: ios-engineer
+- batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching
+- depends: none
+- implements: owner request of 2026-12-07 ("photos taken get stored and sized efficiently rather than as large pngs")
+- acceptance:
+  - Findings to confirm first (put them in the pull request): cup photos (`BrewPhotoLimits.encoding`, 2048 px, up to 2 MiB) and label photos (`LabelPhotoEncoder.Limits.upload`, 4096 px, up to 8 MiB) are already baseline JPEGs without metadata; the large PNGs are the bag look made from the package photo (`BagLookMaker`: the tinted bag and the backdrop are encoded `.png`, the label `.jpeg`).
+  - Bag look: the bag and the backdrop are stored as lossy files at the pixel size they are shown at (the display's pixel size, at most 1200 px on the long side), HEIC or JPEG with the alpha where the cut-out needs it (WebP or HEIC with alpha, or a PNG only where a transparent edge cannot be kept otherwise, at a reduced size and 8 bit); a test shows the stored size of a typical bag look is at most 25 percent of today's.
+  - Cup photos: longest side 1600 px and at most 600 KB (qualities 0.8 down to 0.45); label photos keep what the server accepts (contract, ADR 0016) but are encoded at 2048 px and at most 1 MiB, which stays readable for the label check. State the numbers and the reason in the pull request.
+  - Existing files stay readable and are not rewritten on open; an optional one-time background re-encode on the free-space clean-up may shrink old files (a decision for the pull request, only if it is safe offline and idempotent; never delete an original before the new file is verified).
+  - Backup and export carry the smaller files; the privacy wording does not change.
+  - Tests: encoder size limits with fixed fixture images, orientation and metadata stay stripped, old large files still load, bag look size test.
+  - Mac: the `ios` job.
+
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
 - owner: ios-engineer
@@ -5837,3 +5853,217 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - depends: M10-T8
 - acceptance:
   - One at a time on the phone: the button appears after a method is chosen; the steps and pictures are right for two or three methods the owner knows well (a wrong picture or step is reported); Close and saving a brew work; nothing is slower.
+
+## M11 Operator shop capture and AI proposals
+
+Goal (owner request, 2026-12-07, verbatim): "for the admin panel: i want to be able to walk through the supermarket and photograph all bags and a button that makes use of claude to start agents to search the web to fill in information on the products." The operator walks through a shop, photographs many coffee bags in a row on the phone-first admin page (M4-T40), and presses one button that starts a server-side job: a Claude model reads each photo and, if the owner allows web search, looks the product up; the result is a set of proposals for the operator to review. Nothing is published automatically.
+
+**Cost, EU and third-party decisions block the build.** This milestone sends photos to a model and may send search queries to a search service, so it adds cloud cost, may move data outside the EU (invariant 6), may involve a third party (invariants 7 and 8) and a new kind of input (photos) that ADR 0048 point 9 excluded for any model step. Under CLAUDE.md "Stop and ask the human" none of the build tasks that call a model or search the web (M11-T6 onward, except the plain upload of T5) starts until the owner has answered the decisions of M11-T2. The contract and the plain capture path (T3, T5, T10, T12) do not call a model and may be built after the ADR (T1) without the answers; the owner may also stop at "capture only". Nothing is deployed to prod; the dev deploy follows ADR 0054 and needs no model access until T14.
+
+Design rules the ADR (T1) must keep (from the owner's request and CLAUDE.md):
+- Owner-only (the operator group of ADR 0060's addendum), through the existing operator pool and authorizer (M4-T38); no app route, no app user, no user id from a body (invariant 3).
+- Photos go to a private operator prefix of the existing photo bucket, never served to the app; metadata stripped (ADR 0016, D12); a visit groups photos by a server-generated visit id and a closed shop-kind id, never a typed shop name.
+- "Use Claude" is a job, not a publisher: it reads the photo and proposes; every proposal is an operator-review item with a reason id and an audit record (ADR 0048 point 3: a proposal until confirmed). Every field of a proposal maps to the closed vocabulary or is dropped; a value that does not fit becomes a vocabulary proposal (a contract-keeper change the operator reviews), never a string in the API or in app-facing data (invariant 1).
+- Web text is never copied into an entry (ADR 0069: type from the physical package only; no shop-website or Open Food Facts text in entries); web results may only support vocabulary ids.
+
+Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by the first dev bill). Per bag: photo only, one small-model call, about 0.003 to 0.02 EUR; photo plus web search (several model turns, search results read, 2 to 5 search queries), about 0.05 to 0.30 EUR. One shop visit of 60 bags: about 0.2 to 1.2 EUR photo only, 3 to 18 EUR with search. Proposed cap: 15 EUR a month per stage, a hard stop in the code (T6), an alarm at 80 per cent (T11), and a per-run cap of 100 photos; the owner sets the numbers in T2. No fixed monthly fee (invariant 5): S3 storage, SQS requests, Lambda, per-token model use and per-query search only.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M11-T1 | the ADR; amends ADR 0048 point 9 |
+| alone (human) | M11-T2 | the owner's decisions; blocks T6 onward |
+| alone (contract) | M11-T3, then M11-T4 | contract-keeper first, one PR each |
+| backend-1 | M11-T5, T6, T8 | upload, job runner, proposal store (fake model client in tests) |
+| alone (backend) | M11-T7 | web search step, only after the owner's choice |
+| alone (backend) | M11-T9 | writes to the catalogue path, so on its own |
+| infra | M11-T10, T11 | storage and queue; then model permissions and the spend alarm |
+| admin-page | M11-T12, T13 | capture view, then review view |
+| alone (human) | M11-T14, T15 | model access and dev deploy; the phone check in a shop |
+
+### M11-T1 ADR: operator shop capture and AI proposals
+- status: todo
+- owner: planner (the lead writes it under ADR 0014; the ADR number is the next free one, 0076 at the time of planning, as 0073 to 0075 are reserved)
+- depends: M4-T33, M4-T34 (done), M8-T1 (done, ADR 0069)
+- implements: owner request of 2026-12-07; ADR 0048 (amended: point 9 allowed no photo input to a model); ADR 0060; ADR 0069; ADR 0016 and 0011 (photo handling, metadata strip); CLAUDE.md invariants 1, 5, 6, 7, 8, 9
+- acceptance:
+  - The ADR records the design: (a) capture on the phone-first admin page with the phone camera, many photos in a row, a local queue in the browser (IndexedDB) and a resumable, retrying upload by presigned PUT to a private operator prefix `operator-captures/` of the existing photo bucket (no new bucket), and what happens with no signal in the shop; (b) a visit: a server-generated visit id plus a closed `shop_kind` id list (for example supermarket, discounter, roaster shop, cafe; a new list in `contracts/audit/` or the vocabulary as the contract-keeper decides), no typed shop name, no location; (c) "use Claude": one button per visit, a dry run first (photo count and the estimated cost range), then a server-side job with a per-run cap, a per-photo cap on model turns and queries, and a deadline; (d) what the job returns: proposals only, each with a reason id, a rule or model version and an audit record `mode = proposed`; the operator confirms or rejects on the page, which writes the `decided` record (ADR 0048 points 3 and 4); (e) the mapping rule: every field of a proposal is a vocabulary id or dropped; unknown values become vocabulary proposals (`contracts/` change reviewed by the operator, never applied by the job); the name and maker read from the package are text and follow the owner's answer in T2 (default: held only on the review item, shown as text, never in the app API; the operator types them into the entry form of M8-T17); (f) people and bystanders: the page tells the operator to photograph packaging only; the model call also returns a closed flag for a person visible or a barcode of a person, a photo with that flag is deleted at once and counted; no face is ever stored or analysed beyond that flag; no GPS or other metadata survives (strip on upload, test); (g) retention: photos deleted 30 days after the visit is fully decided, 90 days as a lifecycle backstop, proposals 90 days, audit 24 months.
+  - The ADR lists every resource (`cupmark-` prefix, tag `project=cupmark`), its cost model, the estimate range per bag and per visit above as ESTIMATES, the monthly cap with the hard stop (a month-to-date spend counter in the table, refused jobs past the cap) and the alarm, and states that no resource has a fixed fee. It states how the job's model call and any search call stay in eu-central-1 or an EU-only inference profile, or that the search step is off until the owner chooses.
+  - It states the invariant checks (1 to 9) one by one, the new audit ids (`audit/v4`), what happens when the model, the search or the budget fails (the item stays unanalysed, the operator can retry, nothing is lost), and amends ADR 0048 point 9 explicitly (photo input is allowed for this job only; the other limits of point 9 stay).
+  - It lists the owner's decisions of M11-T2 with the lead's recommendation for each.
+
+### M11-T2 Human: owner decisions for shop capture and AI proposals
+- status: done (owner answered all seven questions on 2026-12-07, issue #397: (1) money: costs acceptable, our own cap of 15 EUR a month with a hard stop, warning at 80 percent, at most 100 photos per run; (2) EU: Claude through Amazon Bedrock in eu-central-1 or an EU-only route; DeepSeek was offered by the owner and declined after the lead pointed out that it breaks invariants 6 and 7; (3) no web search at first; (4) packaging only, photos with people are deleted and counted, never shown to app users; once the lawyer (M8-T29) has said packaging photos are fine and the operator approves each one, a photo may become the catalogue picture copy of a bag in the lookup (ADR 0072 server copy); (5) no typed note; (6) the name and maker read off the pack are shown as text on the operator's review card only; (7) photos deleted 30 days after a visit is decided (90 days at the latest), proposals kept 90 days; the waits of T1 and the ADR text still apply)
+- owner: human
+- depends: M11-T1
+- needs: human. A GitHub issue with the label `human` (created by the lead when T1 is merged) with one checklist, each item with the lead's recommendation and the plain-words question:
+  1. **Cost.** May the job call a model on each photo, and with web search? Per-bag estimate (ESTIMATE): photo only about 0.003 to 0.02 EUR, with web search about 0.05 to 0.30 EUR. Set the monthly cap (recommended 15 EUR a month for dev and again for prod) and the per-run photo cap (recommended 100). The code stops at the cap; the alarm warns at 80 per cent.
+  2. **EU (invariant 6).** Recommended: Claude through Amazon Bedrock in eu-central-1, or an EU-only inference profile (the owner confirms that such a profile counts as "no data leaves the EU"; whether the chosen Claude model is offered there is not verified and is checked in T14). A direct call to a model maker's own API is not recommended and needs a separate yes.
+  3. **Third party (invariants 7 and 8).** The AWS SDK call to Bedrock is not a third-party SDK. Web search is the open point: Bedrock offers no search tool of its own that we know of (not verified), so searching means a search service outside AWS, which receives the product words read off the pack (never a photo or a person's data) and needs an API key. Options: (A) no web search in version 1: the model reads the photo only (cheapest, stays in the EU, recommended first step); (B) a search service with an EU-hosted endpoint, called with a plain `fetch` (no SDK), the key kept as a Parameter Store SecureString in eu-central-1 like the CoffeeDB key of ADR 0067, never in the repo; the owner names the service and its terms; (C) the model maker's own search tool through its direct API (leaves the EU, not recommended). The owner picks A, B or C; T7 is built only for B or C.
+  4. **Photos, rights and people.** Confirm: packaging only, no people; a photo that shows a person is deleted by the job and counted; photos are not published (a curated entry's picture still comes only from a contributor's photo, ADR 0069 point 6). Whether photographing packaging in shops and using it to build the catalogue needs the lawyer: add it to the questions of M8-T29 (D5 is open).
+  5. **The operator note (invariant 1).** Default: no note, no typed field in the capture view; every field is an id. If the owner wants a short note per visit or per photo, that is a new exception to invariant 1: it needs the owner's approval of an ADR exception (length limit, one named file of `admin/`, operator-only, never in an app answer, never sent to the model, like ADR 0043 and 0044) before M11-T16 is built. Recommended: no note.
+  6. **Text read from the pack.** May the job put the product name and maker it reads from the package into the review item as text, for the operator to copy into the entry (ADR 0060 allows the operator to type them)? Recommended yes, review item only, never in the app API and never from web text.
+  7. **Retention** of capture photos (30 days after the visit is decided, 90 days backstop) and proposals (90 days): confirm or change.
+- acceptance:
+  - The issue shows each answer ticked; T1's ADR gets an addendum with the answers; tasks that depend on an answer are unblocked or dropped (T7 for A; T16 for no note).
+
+### M11-T3 Contract: operator capture routes (visits and photos)
+- status: todo (can start after T1; no model involved)
+- owner: contract-keeper
+- depends: M11-T1, M4-T34 (done)
+- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains: `POST /admin/visits` (body: a closed `shop_kind` id; response: server-generated `visit_id`), `GET /admin/visits` (paged, newest first: id, shop kind, time, counts per capture state), `POST /admin/visits/{visit_id}/photos` (returns a presigned PUT target for one JPEG, the maximum size and the content type fixed, and a server-generated `capture_id`), `POST /admin/captures/{capture_id}/complete`, `GET /admin/visits/{visit_id}/captures` (paged: `capture_id`, state id such as `uploaded`, `analysed`, `person_removed`, `failed`, time; no text) and `DELETE /admin/captures/{capture_id}`. The photo itself is read through the existing `GET /admin/photos/{photo_id}` rule of ADR 0069 point 5 (extended to `operator-captures/` here).
+  - The writes follow the dry-run and `confirmation_id` rule where they change the stored data of other records; the upload target and delete follow ADR 0051's pattern (the contract lint says which; no write route without it).
+  - No string field outside the closed lists and server ids; the lint passes with no new `x-free-text` marker (a note field does not exist unless T16 is approved); the shop kind list is in `contracts/` (an `audit/v4` file or the vocabulary, per the ADR) and a test pins its ids. Operator id never in a request.
+  - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
+
+### M11-T4 Contract: start analysis and review proposals; audit ids
+- status: todo (can start after T1 and T3; the routes are contract only, no model is called by the contract)
+- owner: contract-keeper
+- depends: M11-T3
+- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 points 3, 4, 6; ADR 0051
+- acceptance:
+  - Routes: `POST /admin/visits/{visit_id}/analysis/dry_run` (returns photo count, the per-run cap, the estimated cost range as integers in a closed unit and whether the month's cap would be exceeded; starts nothing) and `POST /admin/visits/{visit_id}/analysis` with `confirmation_id` (starts the job; returns a server-generated `run_id`); `GET /admin/runs/{run_id}` (state id, counts, spend so far as an integer); `GET /admin/capture_proposals` (paged by visit and state, newest first: proposal id, capture id, decision id, reason id, version, a map of vocabulary ids per attribute, optional `name` and `maker` marked `x-free-text` read-only only if T2 item 6 is yes, vocabulary proposals as separate items); `POST /admin/capture_proposals/{proposal_id}/decision` (confirm or reject, dry run sibling, `confirmation_id`).
+  - `contracts/audit/v4/audit.json` is v3 with ids appended, v3 not edited: process ids (`capture_analysis`), subject kinds (`visit`, `capture`), decision ids (`proposed_catalogue_entry`, `proposed_vocabulary_value`, `capture_confirmed`, `capture_rejected`), reason ids (`read_from_pack`, `web_supported`, `no_barcode_found`, `unknown_value`, `person_in_photo`, `model_unreadable`, `budget_stopped`). The admin contract and its lint bind v4.
+  - Lint: the only free-text fields are the two read-only response fields named above (and none if T2 says no); no request carries text; every attribute value is a vocabulary id (the existing lint and a test that fails on a free string).
+  - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
+
+### M11-T5 Backend: visits, photo upload and the private prefix
+- status: todo (waits for T3)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M11-T3, M4-T36, M4-T37
+- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0016; CLAUDE.md invariants 1, 3 and 9
+- acceptance:
+  - The routes of T3 behind the operator authorizer (403 without the operator claim; an app-pool token never passes: table test). The operator id comes from the token only.
+  - The presigned PUT is for one key under `operator-captures/<visit_id>/<capture_id>.jpg`, a fixed content type and size limit, short expiry; completion checks that the object exists and is a JPEG, strips all metadata (EXIF, GPS) through the existing strip function of the label photo path (test: a fixture with GPS has none afterwards), refuses another type or too large a file, and stores a capture item with state `uploaded`. A second completion of the same capture is a no-op (retry safe, as the upload queue retries).
+  - Deleting a capture deletes every version of its object; deleting a visit's last capture keeps the visit record.
+  - Photos are never returned by any app route (test over the app routes) and only through the admin photo route.
+  - Tests with the S3 fakes of `backend/test/s3-fakes.ts`: `backend/test/admin/captures.test.ts`.
+
+### M11-T6 Backend: the analysis job runner and the budget guard
+- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M11-T4, M11-T5, M11-T2
+- needs: human. The owner's answers to M11-T2 items 1 to 3 (cost cap, EU region or profile, third party). Until then the task may only be built against a fake model client; it is not marked done and nothing calls a real model.
+- implements: M11-T1's ADR points (c), (d), (f); ADR 0048 points 3 and 9 (as amended); CLAUDE.md invariants 5, 6, 7, 8
+- acceptance:
+  - A `ModelClient` port with one method (photo bytes and a fixed instruction in, a structured result out) and one adapter that calls Amazon Bedrock with the AWS SDK (no third-party SDK) in the configured region only; a test fails if the configured region is not an eu- region or the profile is not an EU profile (invariant 6). The model id and region come from stage configuration; no key exists (IAM role only).
+  - The start route writes a run item and one queue message per photo (T10); the worker reads one photo from the private prefix, calls the model once with an output schema (a closed JSON of vocabulary ids, the closed person flag and the optional name and maker per T2), and stores the raw result only as the structured, validated output (no free model text is kept beyond the two named fields).
+  - Per-run cap (photos), per-photo cap (model turns, queries), deadline per call, and a month-to-date spend counter in the table updated from the token counts the model returns; a run, or a photo, refused once the stage's monthly cap would be exceeded (a `budget_stopped` reason, item stays unanalysed and can be retried next month or after the owner raises the cap). A test with the fake client for: the cap stops runs, a retry after a failure does not double count, a photo with the person flag is deleted at once and counted, a model error leaves the item retryable.
+  - Every run, and each stop, writes an audit record (ids and counts only, `mode = proposed`, version = the model id pattern-bounded); a failed audit write does not lose a proposal.
+  - Tests: `backend/test/admin/capture-analysis.test.ts` with a fake client; no network call in tests.
+
+### M11-T7 Backend: the web search step
+- status: removed (owner, 2026-12-07: no web search at first; reopen as a new task if the owner later names an EU search service)
+- owner: backend-engineer
+- depends: M11-T6, M11-T2
+- needs: human. The owner chooses option B or C of M11-T2 item 3, names the search service and its terms, and creates its API key (a Parameter Store SecureString in eu-central-1 by the owner or under ADR 0054's rules; never in the repo, tests or docs). With option A this task is closed as not needed.
+- implements: M11-T1's ADR point (c); CLAUDE.md invariants 1, 6, 7, 8
+- acceptance:
+  - A `SearchClient` port with one method (a query of at most a fixed number of words built only from the product words read off the pack, never a photo, a user id or an operator id) and one adapter that calls the chosen service with `fetch` (no SDK); the key is read from the parameter at run time and never logged; no key means the step is off and the job continues without it (test).
+  - The model may ask for a search only through this port; the results are passed to the model for support, and the job keeps from them only vocabulary ids and a closed `web_supported` reason; no web text is stored or copied into a proposal (test: a fake result containing text never appears in a stored item or an API answer; ADR 0069 rule).
+  - Per-photo query cap, per-query cost added to the spend counter of T6, a search error leaves the proposal photo-only. Tests with a fake search client: `backend/test/admin/capture-search.test.ts`.
+
+### M11-T8 Backend: the proposal store and mapping to the vocabulary
+- status: todo (can start after T4 and T5 with a fake model output; no model call)
+- owner: backend-engineer
+- batch: backend-1
+- depends: M11-T4, M11-T5
+- implements: M11-T1's ADR point (e); ADR 0048 point 3; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - A mapper from the model's structured output to a proposal: each attribute value is checked against the current vocabulary version (loaded from `contracts/vocabulary/`, never a list in code); a value that is a valid id is kept; a value that does not fit is dropped from the entry proposal and, if it recurs or the model marks it as new, stored as a separate vocabulary proposal item (kind, attribute, a proposed id slug that matches the id pattern, count) that the operator reviews; nothing from the model is applied to the vocabulary (test: the vocabulary files and the catalogue are unchanged after a run).
+  - Proposal items in the table (`PROPOSAL#`), with TTL (90 days unless T2 changes it), listed by visit and state, each with decision id, reason id, version, capture id; the name and maker only if T2 item 6 is yes, and then only in the item, never in an audit record or a log (test).
+  - A duplicate barcode or a bean already in the catalogue is marked on the proposal (a reason id, from the rules of M4-T41), not merged.
+  - The audit writer is called for each proposal with ids only (test as in M4-T35: no string outside the closed lists and server ids).
+  - Tests: `backend/test/admin/capture-proposals.test.ts`.
+
+### M11-T9 Backend: confirm or reject a proposal into the catalogue
+- status: todo (waits for T8 and for M8-T10 and M4-T41)
+- owner: backend-engineer
+- depends: M11-T8, M8-T10, M4-T41, M4-T37
+- implements: M11-T1's ADR point (d); ADR 0048 points 3 and 6; ADR 0060; ADR 0069 points 1 and 5
+- acceptance:
+  - `POST /admin/capture_proposals/{proposal_id}/decision` is a dry run then a confirm (M4-T37's `confirmation_id`). Reject writes a `decided` audit record; confirm creates or updates a curated entry as a **draft** through the same handler and validation as M8-T10 (the rules of M4-T41 run on it first and their reason ids are shown in the dry run), never published: publishing stays its own step (ADR 0069 point 1) (test: after confirm the bean is unchanged for the app until published).
+  - A vocabulary proposal is confirmed only by recording the decision and a task for the contract-keeper: no route changes `contracts/vocabulary/` (test), the operator opens the change as a normal contract task.
+  - A replayed or expired confirmation is refused; a proposal already decided is 409; every decision writes an audit record naming the operator by opaque id, pointing at the proposal (`overrides`).
+  - The name and maker (if present) are not applied by the route: the operator enters them in the entry form of M8-T17 (test: the confirm body has no text field).
+  - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
+
+### M11-T10 Infra: capture prefix, analysis queue and routes
+- status: todo (waits for T3 and T4; deploy later)
+- owner: infra-engineer
+- batch: infra
+- depends: M11-T3, M11-T4, M4-T38, M8-T15
+- implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - The new admin routes use the operator authorizer only (template test: none on the app authorizer). Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the admin functions read, write and delete it).
+  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with reserved concurrency of a small number (no provisioned concurrency), log group retention set. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced.
+  - docs/05 (components) and docs/06 (cost lines: S3, SQS, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+
+### M11-T11 Infra: model permission and the spend alarm
+- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
+- owner: infra-engineer
+- batch: infra
+- depends: M11-T10, M11-T6, M11-T2
+- needs: human. The owner's answers to M11-T2 items 1 and 2 (cap value, region or EU profile); model access enabled in the console is M11-T14.
+- implements: M11-T1's ADR; ADR 0048 point 9 conditions; CLAUDE.md invariants 5, 6, 7, 8
+- acceptance:
+  - The worker role may `bedrock:InvokeModel` only on the named model or inference-profile ARNs in eu-central-1 (template test: no wildcard resource, no other region, no `bedrock:*`); with search option B or C it may read exactly one Parameter Store parameter `/cupmark/<stage>/capture-search-key` and nothing else (template test); no Secrets Manager, no customer-managed key.
+  - The stage configuration holds the monthly cap, per-run cap and the on/off switch of the job (default off, like ADR 0067's switch); a CloudWatch alarm on the month-to-date spend metric the worker publishes (a custom metric, billed: state the cost in the pull request) at 80 per cent of the cap, to the existing `cupmark-<stage>-alerts` topic, and a second alarm on the dead-letter queue depth. Template tests for both; no billing-metric alarm in another region (invariant 6).
+  - `cdk synth` and `npm test` pass. Not deployed.
+
+### M11-T12 Admin page: the capture view (phone first)
+- status: blocked (waits for M4-T40 and T39 and for T5; no model needed)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
+- batch: admin-page
+- depends: M4-T40, M11-T5, M11-T10
+- implements: M11-T1's ADR points (a), (b), (f); ADR 0048 (page rules); M4-T40's phone-first requirement
+- acceptance:
+  - A "Shop visit" view reached from the bottom menu: pick a shop kind from the closed list (large buttons, no typed field), start a visit, then one large capture button that opens the phone camera (`<input type="file" accept="image/*" capture="environment">`) and takes photo after photo in a row without leaving the view; a counter and a strip of thumbnails; a first-time notice "packaging only, no people" that must be acknowledged once per session (test).
+  - A queue in the browser (IndexedDB, no server state, never in `localStorage`): each photo is resized on the phone to a long edge of at most 1600 px as JPEG before queueing, uploaded one at a time by the presigned PUT of T5 with retries and backoff, survives a page reload and a lost connection, resumes on `online`, shows per-photo state (waiting, uploading, uploaded, failed with a retry button), and a confirmed delete of a capture. The app shell works offline when already loaded (a same-origin service worker with no third-party code; the CSP of M4-T39 allows it, test).
+  - Tap targets of at least 44 px, one column, no horizontal scroll at 360 px, safe areas, light and dark mode (the same tests as M4-T40).
+  - Tests (Vitest with jsdom and a fake IndexedDB): queue order, retry with backoff, resume after a reload, no upload without the notice, resize limit, the view has no text input (`scripts/check-no-free-text.sh` passes with no allowance in `admin/`), the built page still loads no external script or style. Not deployed by this task.
+
+### M11-T13 Admin page: the analysis button and the review view
+- status: blocked (waits for T12 and T9; the owner's answers of T2)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: admin-page
+- depends: M11-T12, M11-T9, M8-T17
+- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 point 8; ADR 0069 point 5
+- acceptance:
+  - On a visit: a button "Analyse with Claude" that first shows the dry run (photo count, per-run cap, the cost range and whether the month's cap would be exceeded), asks for confirmation, then shows the run state (polling, count of photos done, spend so far); a stop reason such as `budget_stopped` is shown with its reason id label.
+  - A review list of the visit's proposals as stacked cards: the photo, the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T17 form.
+  - A photo flagged as a person is not shown (placeholder with its reason id). Every decision appears in the audit log view.
+  - Tests: Vitest with jsdom from fixed responses (`admin/test/capture-review.test.ts`): the dry-run and confirm flow, budget stop display, markup in a name, the vocabulary section; the page still loads no external script. Not deployed by this task.
+
+### M11-T14 Human: model access, search key and dev deploy
+- status: blocked (owner action; waits for M11-T2, T6, T10, T11 and T13)
+- owner: human
+- depends: M11-T2, M11-T11, M11-T13
+- needs: human. In the AWS console (dev account, eu-central-1): enable model access for the chosen Claude model or EU inference profile (and fill in any use-case form the model maker requires); confirm the chosen region or profile shows only EU regions; with search option B or C create the key parameter (never in the repo, chat or an issue); confirm the cap numbers. The lead may then deploy the dev stage under ADR 0054 with the job switch still off and turn it on for the phone check; no prod deploy. A GitHub issue with the label `human` lists these steps.
+- acceptance:
+  - A one-photo dry run in dev (the owner's own packaging photo) returns a proposal; the audit record and the spend counter are written; with the cap set to zero the job refuses with `budget_stopped`. The first dev bill line for the model is noted in docs/06 against the estimate.
+
+### M11-T15 Human: shop walk and phone check
+- status: blocked (owner action; waits for M11-T14)
+- owner: human
+- depends: M11-T14
+- acceptance:
+  - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
+
+### M11-T16 Admin page: operator note (only if the owner approves the exception)
+- status: removed (owner, 2026-12-07: no typed note, invariant 1 stays intact)
+- owner: backend-engineer (with contract-keeper first for the marked field)
+- depends: M11-T13, M11-T2
+- needs: human. The owner approves a new exception to invariant 1 as an ADR (length limit, one named file in `admin/`, operator-only, never in an app answer, never sent to the model). The lead then changes `CLAUDE.md` invariant 1 and `scripts/check-no-free-text.sh` in the same pull request, as ADR 0043, 0044, 0058 and 0060 did.
+- implements: owner request of 2026-12-07 (the note, as an owner decision)
+- acceptance:
+  - A contract change marks one operator-only field with `x-free-text: operator_note`, request and read-only response, `maxLength` bounded, rejected by the app lint everywhere else; the page has exactly one new typed input in one named file, rendered as text only; the note is stored with the capture, deleted with it, never in an audit record, a log, an app answer or the model input (tests). `scripts/check-no-free-text.sh` allows exactly that file.
+
+### Proposed additions (not in the backlog, for the owner or the lead)
+- A barcode read from the photo with the phone's own barcode reader on the capture page (browser BarcodeDetector where available) so the proposal needs no model for the barcode; not planned, because support on iOS Safari is not verified.
+- Using a captured package photo as a curated entry's picture: ADR 0069 point 6 allows only a contributor's photo, so this would need a new decision and the lawyer (D5).
+- A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
+- Showing the month's model spend on the admin page's health view (a read route).

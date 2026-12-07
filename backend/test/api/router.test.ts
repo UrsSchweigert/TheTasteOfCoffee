@@ -43,7 +43,6 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
-  '/catalogue_pictures/{image_id}', // M7-T92 (ADR 0072): the handler is M7-T93
 ];
 
 describe('routes', () => {
@@ -62,6 +61,7 @@ describe('routes', () => {
       '/beans',
       '/beans/{bean_id}',
       '/catalogue_images/{image_id}',
+      '/catalogue_pictures/{image_id}',
       '/beans/{bean_id}/label_photos',
       '/label_photos/{photo_id}/complete',
       '/profile',
@@ -84,7 +84,7 @@ describe('routes', () => {
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(37);
+    expect(served).toHaveLength(38);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

@@ -3,6 +3,7 @@
 // minified, with a source map. The architecture is set on the function in
 // infra/; the bundle itself is plain JavaScript.
 import { readdirSync, rmSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { basename, join } from 'node:path';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
@@ -58,13 +59,19 @@ for (const file of entries) {
     // whose require() of an external package throws "Dynamic require is not
     // supported" when the ESM bundle loads.
     mainFields: ['module', 'main'],
+    // The picture tile's WebP decoder is a WebAssembly file: bundled as its bytes (src/pictures/webp.ts).
+    loader: { '.wasm': 'binary' },
+    // jpeg-js and pngjs are CommonJS and require Node built-ins ('zlib', 'stream'): the ESM bundle gets a require for those.
+    banner: { js: "import { createRequire as __cupmarkCreateRequire } from 'node:module';const require = __cupmarkCreateRequire(import.meta.url);" },
     metafile: true,
     logLevel: 'warning',
   });
   // Guard: an external package must only ever be imported, never required.
   for (const [input, meta] of Object.entries(result.metafile.inputs)) {
     for (const imported of meta.imports) {
-      if (imported.external === true && imported.kind === 'require-call') {
+      // Node built-ins are fine: the banner gives the bundle a real require for them.
+      const builtin = imported.path.startsWith('node:') || builtinModules.includes(imported.path);
+      if (imported.external === true && imported.kind === 'require-call' && !builtin) {
         throw new Error(`build: ${input} requires the external ${imported.path}; it would fail at run time in the ESM bundle`);
       }
     }
