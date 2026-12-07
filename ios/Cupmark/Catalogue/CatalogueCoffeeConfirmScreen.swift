@@ -4,7 +4,7 @@ import SwiftUI
 /// coffee's name as the largest text, the coffee and its roaster with their credits (`CatalogueRecordSection`), the
 /// section "Details" with the picks prefilled from `prefill_attributes` and all editable (always open), the community
 /// line, the reference, and the bag's dates, size and price band. One button creates the bean and saves the bag
-/// (`CatalogueCoffeeConfirmModel`). No picture. Nothing is typed.
+/// (`CatalogueCoffeeConfirmModel`). The coffee's picture stands at the top when it has one (M7-T94). Nothing is typed.
 struct CatalogueCoffeeConfirmScreen: View {
     let flow: CataloguePickFlow
     let roaster: API.RoasterSummary
@@ -32,6 +32,13 @@ struct CatalogueCoffeeConfirmScreen: View {
 
     private var form: some View {
         Form {
+            if model.coffee.imageId != nil {
+                Section {
+                    CataloguePictureView(imageID: model.coffee.imageId, loader: flow.listContext.pictures, style: .confirm)
+                        .listRowInsets(EdgeInsets())
+                }
+                .listRowBackground(Color.clear)
+            }
             Section {
                 BagTitleView(
                     summary: ShelfBeanSummary(name: model.coffee.name, brand: nil, attributes: []),

@@ -57,12 +57,14 @@ final class CataloguePickUITests: XCTestCase {
         XCTAssertFalse(app.buttons["catalogue-coffee-\(oldCoffee)"].exists, "a coffee no longer offered is not listed")
         XCTAssertFalse(app.staticTexts["No longer offered"].exists, "no tag")
         XCTAssertTrue(element("catalogue-coffee-\(pickCoffee)-credit", in: app).exists, "each coffee carries Data by coffeeDB")
+        XCTAssertTrue(element("catalogue-picture", in: app).waitForExistence(timeout: 20), "the coffee's picture on its row (M7-T94)")
         coffee.tap()
 
         // The one confirm screen: the name, the roaster and the credits, the picks prefilled.
         let save = app.buttons["catalogue-confirm-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15), "the confirm screen did not follow the coffee")
         XCTAssertEqual(element("catalogue-confirm-name", in: app).label, "Cupmark Pick Lot")
+        XCTAssertTrue(element("catalogue-confirm-picture", in: app).waitForExistence(timeout: 20), "the coffee's picture at the top (M7-T94)")
         XCTAssertTrue(element("catalogue-roaster", in: app).exists, "the roaster is named")
         XCTAssertTrue(element("catalogue-coffee-credit", in: app).exists, "the coffee's credit")
         XCTAssertTrue(element("catalogue-roaster-credit", in: app).exists, "the roaster's credit")

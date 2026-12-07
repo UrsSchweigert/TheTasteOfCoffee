@@ -291,6 +291,9 @@ enum UITestRankingsMode: String, Sendable {
 enum UITestCataloguePickMode: String, Sendable {
     /// The lookup is on: the made-up countries, roasters and coffees.
     case ok
+    /// As `ok`, with long lists (many countries, roasters, coffees and near-me roasters) to count the rows on a screen
+    /// (M7-T105).
+    case many
     /// The lookup is off: `GET /roaster_countries` answers `not_available`.
     case off
     /// CoffeeDB cannot be asked: the pick-flow routes answer 503.
@@ -307,9 +310,9 @@ enum UITestCataloguePickMode: String, Sendable {
     /// The answer of a pick-flow route in this mode; nil for every other request.
     func answer(method: String, path: String, query: [URLQueryItem]) -> (status: Int, body: Data)? {
         let parts = path.split(separator: "/").map(String.init)
-        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees"
+        let isPickRoute = parts.first == "roaster_countries" || parts.first == "roasters" || parts.first == "catalogue_coffees" || parts.first == "catalogue_pictures"
         // Only the lookup that is on makes a bean from a coffee; otherwise `POST /beans` answers as before.
-        let isCreate = self == .ok && method == "POST" && path == "/beans"
+        let isCreate = (self == .ok || self == .many) && method == "POST" && path == "/beans"
         guard isPickRoute || isCreate else {
             return nil
         }
@@ -322,29 +325,34 @@ enum UITestCataloguePickMode: String, Sendable {
             }
             return parts.first == "roasters" && parts.count == 1 ? UITestCataloguePickMode.encoded(API.RoasterPage(items: [])) : (404, Data())
         case .ok:
-            return UITestCataloguePickMode.answerOn(method: method, parts: parts, query: query)
+            return UITestCataloguePickMode.answerOn(method: method, parts: parts, query: query, many: false)
+        case .many:
+            return UITestCataloguePickMode.answerOn(method: method, parts: parts, query: query, many: true)
         }
     }
 
-    private static func answerOn(method: String, parts: [String], query: [URLQueryItem]) -> (status: Int, body: Data) {
+    private static func answerOn(method: String, parts: [String], query: [URLQueryItem], many: Bool) -> (status: Int, body: Data) {
         let value = { (name: String) in query.first { item in item.name == name }?.value }
         switch (method, parts.first ?? "", parts.count) {
         case ("GET", "roaster_countries", 1):
-            return encoded(UITestFixtures.pickCountries())
+            return encoded(UITestFixtures.pickCountries(many: many))
         case ("GET", "roasters", 1):
             if value("limit") == UITestFixtures.nearMeLimit {
-                return encoded(UITestFixtures.nearMeRoasters(country: value("country_id")))
+                return encoded(UITestFixtures.nearMeRoasters(country: value("country_id"), many: many))
             }
-            return encoded(UITestFixtures.pickRoasters(country: value("country_id"), cursor: value("cursor")))
+            return encoded(UITestFixtures.pickRoasters(country: value("country_id"), cursor: value("cursor"), many: many))
         case ("GET", "roasters", 3) where parts[1] == UITestFixtures.pickRoasterID:
-            return encoded(UITestFixtures.pickCoffees())
+            return encoded(UITestFixtures.pickCoffees(many: many))
         case ("GET", "roasters", 3):
             return encoded(API.CatalogueCoffeePage(items: []))
         case ("GET", "catalogue_coffees", 2):
-            guard let detail = UITestFixtures.pickCoffeeDetail(parts[1]) else {
+            guard let detail = UITestFixtures.pickCoffeeDetail(parts[1], many: many) else {
                 return (404, Data())
             }
             return encoded(detail)
+        case ("GET", "catalogue_pictures", 2):
+            // The small picture of the first coffee (M7-T94); any other id is unknown.
+            return parts[1] == UITestFixtures.pickPictureID ? (200, UITestFixtures.catalogueImageJPEG()) : (404, Data())
         case ("POST", "beans", 1):
             return encoded(UITestFixtures.pickBean(), status: 201)
         default:

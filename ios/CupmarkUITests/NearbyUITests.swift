@@ -210,6 +210,11 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(shopPicker, in: app), "the coffee shop radius picker is not in reach")
         XCTAssertGreaterThanOrEqual(roasterPicker.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(shopPicker.frame.height, Self.minimumTarget)
+        // The distance of "Roasters near me" (M7-T105): 50 km until another is chosen.
+        let nearMePicker = UITestKit.element("settings-nearby-near-me-distance", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(nearMePicker, in: app), "the near-me distance picker is not in reach")
+        XCTAssertGreaterThanOrEqual(nearMePicker.frame.height, Self.minimumTarget)
+        XCTAssertEqual(nearMePicker.value as? String, "50 km")
 
         XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the switch is not in reach again")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()

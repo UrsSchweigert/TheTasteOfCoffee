@@ -3280,7 +3280,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.doesNotMatch(appSource.slice(appSource.indexOf('init() {'), appSource.indexOf('var body: some Scene')), /applyControlAppearance/, 'not in App.init');
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
-      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
+      // M7-T105: the near-me distance switch; the amber selected segment was checked on the simulator (the appearance is global).
+      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift', 'Nearby/RoastersNearMeScreen.swift'].includes(rel), `${rel}: a segmented control outside the screens the appearance was checked for`);
     }
   }
   // Every toggle is tinted with the accent.
@@ -3710,14 +3711,20 @@ test('community and Explore data stay off the store and the outbox (M4-T24, M4-T
   }
 });
 
-test('the CoffeeDB views load nothing by themselves: no picture, no remote image URL, links only on a tap (M7-T16)', () => {
+test('the CoffeeDB views load nothing by themselves: no remote image URL, pictures only through our API, links only on a tap (M7-T16, M7-T94)', () => {
   const sources = iosCupmarkSources();
   const files = Object.keys(sources).filter((name) => name.startsWith('Catalogue/'));
   assert.ok(files.length >= 3, 'the catalogue sources are found');
   for (const rel of files) {
     const code = stripSwiftComments(sources[rel]);
-    // No picture of any kind and no request of their own: CoffeeDB pictures are never shown (ADR 0067 addendum).
-    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|imageId|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // No remote picture and no request of their own. Since M7-T94 (ADR 0072, option A2) a picture is shown, but only the
+    // server's copy by `image_id` through `CataloguePictureLoader` and `APIClient`; `imageId` appears only in the files that
+    // hand it to the loader.
+    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift', 'Catalogue/CataloguePickScreens.swift', 'Catalogue/CatalogueCoffeeConfirmScreen.swift'];
+    if (!pictureFiles.includes(rel)) {
+      assert.doesNotMatch(code, /imageId/, `${rel} shows no picture`);
+    }
     // A link opens only on a tap: `Link`, never `openURL` or `UIApplication.shared.open` called by the code.
     assert.doesNotMatch(code, /openURL|UIApplication\.shared\.open/, `${rel} opens nothing by itself`);
     // CoffeeDB text is shown verbatim only.
@@ -3727,4 +3734,25 @@ test('the CoffeeDB views load nothing by themselves: no picture, no remote image
   assert.match(section, /Link\(destination: url\)/);
   assert.match(section, /Text\(verbatim: coffee\.name\)/);
   assert.match(section, /Text\(verbatim: roaster\.name\)/);
+});
+
+test('the coffee picture is decoration, loads lazily and comes only from our API client (M7-T94, ADR 0072)', () => {
+  const sources = iosCupmarkSources();
+  const view = stripSwiftComments(sources['Catalogue/CataloguePictureView.swift']);
+  // Hidden from VoiceOver in Release (the `#else` branch is `true`), never hit-tested, and loaded only by `.task`.
+  assert.match(view, /#else\s+return true\s+#endif/, 'always hidden from VoiceOver in Release');
+  assert.match(view, /\.accessibilityHidden\(hiddenFromVoiceOver\)/);
+  assert.match(view, /\.allowsHitTesting\(false\)/);
+  assert.match(view, /\.task\(id: imageID\)/, 'the load starts when the view appears and is cancelled when it goes');
+  assert.doesNotMatch(view.replace(/#if DEBUG[\s\S]*?#else/, ''), /UITestLaunch/, 'the UI-test hook stays inside #if DEBUG');
+  // The only reader of pictures is the API client (token, our server): no other conformer, no URLSession in the loader.
+  const loader = stripSwiftComments(sources['Catalogue/CataloguePictureLoader.swift']);
+  assert.match(loader, /extension APIClient: CataloguePictureReading \{\}/);
+  assert.doesNotMatch(loader, /URLSession|URLRequest|Data\(contentsOf|AsyncImage/, 'the loader reads through the reader only');
+  const conformers = Object.entries(sources).filter(([, text]) => /:\s*CataloguePictureReading\b/.test(stripSwiftComments(text)));
+  assert.deepEqual(conformers.map(([name]) => name), ['Catalogue/CataloguePictureLoader.swift'], 'APIClient is the one reader in the app');
+  const pick = stripSwiftComments(sources['Catalogue/CataloguePickScreens.swift']);
+  assert.match(pick, /session\.pictures\(reading: client\)/, 'the lists read pictures through the APIClient');
+  // Nothing is written to disk by the picture code.
+  assert.doesNotMatch(loader, /\.write\(|FileManager|URLCache|createDirectory/, 'memory only');
 });

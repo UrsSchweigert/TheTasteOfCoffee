@@ -8,6 +8,8 @@ struct CatalogueCoffeePageContext {
     let countryCode: String?
     /// The pick flow's steps for "Add to shelf"; nil hides the button (nothing to save to).
     let addToShelf: CataloguePickFlow?
+    /// The loader of the coffee's picture (M7-T94); nil shows the placeholder only.
+    var pictures: CataloguePictureLoader? = nil
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
 }
@@ -19,6 +21,16 @@ struct CatalogueCoffeeFact: Equatable {
 }
 
 extension CatalogueBrowse {
+    /// The small leading icon of a fact: decorative, the label and value are read.
+    static func symbol(for field: BeanAttributeField) -> String {
+        switch field {
+        case .origin: return "globe"
+        case .process: return "drop"
+        case .roastLevel: return "flame"
+        default: return "circle"
+        }
+    }
+
     /// The facts of the page's "details" rows in the order Origin, Process, Roast level; an attribute the server could
     /// not map has no row. Nothing else is invented (ADR 0072 point 3).
     static func facts(_ attributes: API.BeanAttributes, vocabulary: VocabularyStore, language: VocabularyLanguage) -> [CatalogueCoffeeFact] {
@@ -59,8 +71,9 @@ extension View {
     }
 }
 
-/// The two buttons of a coffee row on the roaster page: "Learn more" and "Add to shelf" side by side with equal widths,
-/// stacked ("Add to shelf" first) at accessibility text sizes. Each is at least 44 pt high; neither makes the row a button.
+/// The two buttons of a coffee row on the roaster page: "Learn more" and "Add to shelf" side by side, left-aligned and
+/// only as wide as their labels, stacked ("Add to shelf" first) at accessibility text sizes. They stand in the row's text
+/// column; each has a 44 pt hit area (`CompactActionButtonStyle`); neither makes the row a button.
 struct CatalogueCoffeeRowButtons: View {
     let coffeeName: String
     let identifier: String
@@ -74,7 +87,7 @@ struct CatalogueCoffeeRowButtons: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                 addButton
                 learnButton
             }
@@ -82,6 +95,7 @@ struct CatalogueCoffeeRowButtons: View {
             HStack(spacing: 8) {
                 learnButton
                 addButton
+                Spacer(minLength: 0)
             }
         }
     }
@@ -90,12 +104,14 @@ struct CatalogueCoffeeRowButtons: View {
         Button {
             onLearnMore()
         } label: {
-            Text(L10n.catalogueCoffeeLearnMore)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44)
+            Label {
+                Text(L10n.catalogueCoffeeLearnMore)
+            } icon: {
+                Image(systemName: "info.circle")
+                    .accessibilityHidden(true)
+            }
         }
-        .buttonStyle(.bordered)
-        .tint(Theme.accent)
+        .buttonStyle(.compactAction)
         .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeLearnMoreSpoken(coffeeName)))
         .accessibilityIdentifier("\(identifier)-learn")
     }
@@ -107,9 +123,8 @@ struct CatalogueCoffeeRowButtons: View {
                 onAdd()
             } label: {
                 CatalogueAddToShelfLabel(isWorking: isWorking)
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.prominent)
+            .buttonStyle(.compactActionFilled)
             .disabled(isBusy)
             .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeAddToShelfSpoken(coffeeName)))
             .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))
@@ -123,9 +138,12 @@ struct CatalogueAddToShelfLabel: View {
     let isWorking: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if isWorking {
                 ProgressView()
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "plus.circle")
                     .accessibilityHidden(true)
             }
             Text(L10n.catalogueCoffeeAddToShelf)
@@ -157,7 +175,6 @@ struct CatalogueCoffeePageScreen: View {
 
     var body: some View {
         List {
-            // The picture goes here (M7-T94, ADR 0072 point 2): at the top, full width, left out without an image.
             picture
             nameSection
             factsSection
@@ -180,9 +197,22 @@ struct CatalogueCoffeePageScreen: View {
         L10n.catalogueCoffeeAddToShelfSpoken(coffee.name)
     }
 
+    /// The picture at the top, full width and a fixed height, a neutral tile while it loads or without one. Decorative:
+    /// the coffee's name below is what VoiceOver reads (ADR 0072 point 2).
     @ViewBuilder
     private var picture: some View {
-        EmptyView()
+        if coffee.imageId != nil {
+            pictureSection
+        }
+    }
+
+    private var pictureSection: some View {
+        Section {
+            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .page)
+                .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets())
+        }
+        .listRowBackground(Color.clear)
     }
 
     private var nameSection: some View {
@@ -226,13 +256,19 @@ struct CatalogueCoffeePageScreen: View {
         if !facts.isEmpty {
             Section {
                 ForEach(facts, id: \.field) { fact in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(fact.field.title)
-                            .font(.footnote)
+                    HStack(alignment: .center, spacing: 12) {
+                        Image(systemName: CatalogueBrowse.symbol(for: fact.field))
+                            .frame(width: 24)
                             .secondaryText()
-                        Text(verbatim: fact.value)
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fact.field.title)
+                                .font(.footnote)
+                                .secondaryText()
+                            Text(verbatim: fact.value)
+                                .foregroundStyle(Theme.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityElement(children: .combine)
@@ -273,7 +309,6 @@ struct CatalogueCoffeePageScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.prominent)
-                .controlSize(.large)
                 .disabled(choice.pending != nil)
                 .accessibilityLabel(Text(verbatim: spokenAdd))
                 .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))

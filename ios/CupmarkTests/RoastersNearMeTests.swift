@@ -124,6 +124,104 @@ final class RoastersNearMeTests: XCTestCase {
         XCTAssertEqual(content.unrecognised.map(\.roaster.name), ["Unplaced Roastery"])
     }
 
+    // MARK: - The distance setting (M7-T105)
+
+    private func defaults() throws -> UserDefaults {
+        let suite = "cupmark-near-me-distance-test"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    func testTheDistanceIs50KmUntilTheOtherOneIsChosenAndIsKeptOnThePhone() throws {
+        let store = try defaults()
+        let kept = NearbySettings(defaults: store)
+        XCTAssertEqual(kept.nearMeDistance, .km50, "50 km is the standard")
+        XCTAssertEqual(Vocabulary.RoasterRadius.nearMeChoices, [.km50, .km100], "the two choices are entries of the roaster radii")
+        kept.nearMeDistance = .km100
+        XCTAssertEqual(NearbySettings(defaults: store).nearMeDistance, .km100, "kept in the local settings")
+        kept.nearMeDistance = .km25
+        XCTAssertEqual(kept.nearMeDistance, .km100, "another radius is not a choice of this screen")
+        kept.nearMeDistance = .km50
+        XCTAssertEqual(kept.nearMeDistance, .km50)
+        XCTAssertEqual(kept.roasterRadius, Vocabulary.RoasterRadius.defaultValue, "the Nearby section's own roaster radius is a separate setting")
+    }
+
+    func testTheSettingsModelWritesTheChoiceAndIgnoresAnythingElse() throws {
+        let kept = NearbySettings(defaults: try defaults())
+        let model = NearbySettingsModel(settings: kept)
+        XCTAssertEqual(model.nearMeDistance, .km50)
+        model.selectNearMeDistance(.km100)
+        XCTAssertEqual(model.nearMeDistance, .km100)
+        XCTAssertEqual(kept.nearMeDistance, .km100)
+        model.selectNearMeDistance(.km10)
+        XCTAssertEqual(model.nearMeDistance, .km100)
+        XCTAssertEqual(NearbySettingsModel(settings: kept).nearMeDistance, .km100, "a new model reads the kept choice")
+    }
+
+    /// Munich: Augsburg is about 55 km away and Kufstein about 83 km, so 50 km shows neither and 100 km shows both.
+    func testBothDistancesWithAFixedPositionAndFixedTownData() throws {
+        let germany = NearMeCountryRead(country: country(1, "DE"), roasters: [
+            roaster(11, "Alpha Roastery", city: "München"),
+            roaster(12, "Zeta Roastery", city: "Augsburg"),
+        ])
+        let austria = NearMeCountryRead(country: country(2, "AT"), roasters: [roaster(21, "Inn Roastery", city: "Kufstein")])
+        let narrow = NearMeRules.arrange(reads: [germany, austria], table: try table(), position: munich, ownCountryCode: "DE", radiusMeters: Double(Vocabulary.RoasterRadius.km50.meters))
+        XCTAssertEqual(narrow.within.map(\.roaster.name), ["Alpha Roastery"])
+        let wide = NearMeRules.arrange(reads: [germany, austria], table: try table(), position: munich, ownCountryCode: "DE", radiusMeters: Double(Vocabulary.RoasterRadius.km100.meters))
+        XCTAssertEqual(wide.within.map(\.roaster.name), ["Alpha Roastery", "Zeta Roastery", "Inn Roastery"])
+    }
+
+    func testTheModelStartsWithTheChosenDistanceAndSwitchesWithoutANewReadOrPosition() async throws {
+        let recorder = Recorder()
+        let location = FakeNearbyLocation(authorization: .allowed, coordinate: munich)
+        let model = makeModel(location, table: try table(), recorder: recorder, session: try AccountStore.inMemory().catalogueSession, distance: .km50) { countryID, _ in
+            if countryID.rawValue == self.id(1) {
+                return self.page([self.roaster(11, "Alpha Roastery", city: "München"), self.roaster(12, "Zeta Roastery", city: "Augsburg")])
+            }
+            return self.page([self.roaster(21, "Inn Roastery", city: "Kufstein")])
+        }
+        model.open()
+        await wait(model, until: isFinished)
+        guard case .loaded(let narrow) = model.phase else {
+            return XCTFail("not loaded: \(model.phase)")
+        }
+        XCTAssertEqual(narrow.within.map(\.roaster.name), ["Alpha Roastery"], "50 km")
+        XCTAssertEqual(recorder.roasterReads.count, 2, "the lists are read for 100 km whichever is on: Germany and Austria")
+        model.select(distance: .km100)
+        await wait(model) { phase in
+            if case .loaded(let content) = phase { return content.within.count == 3 }
+            return false
+        }
+        guard case .loaded(let wide) = model.phase else {
+            return XCTFail("not loaded: \(model.phase)")
+        }
+        XCTAssertEqual(wide.within.map(\.roaster.name), ["Alpha Roastery", "Zeta Roastery", "Inn Roastery"], "100 km")
+        model.select(distance: .km50)
+        await wait(model) { phase in
+            if case .loaded(let content) = phase { return content.within.count == 1 }
+            return false
+        }
+        XCTAssertEqual(recorder.roasterReads.count, 2, "no new read")
+        XCTAssertEqual(recorder.countryReads, 1)
+        XCTAssertEqual(location.positionCount, 1, "no new position")
+        XCTAssertEqual(model.distance, .km50)
+    }
+
+    // MARK: - The lines of a dense row (M7-T105)
+
+    func testTheSecondLineOfACoffeeRowIsTheLabelsOnOneLineOrNone() {
+        XCTAssertEqual(CatalogueBrowse.secondLine(["Ethiopia", "Washed", "Light"]), "Ethiopia, Washed, Light")
+        XCTAssertEqual(CatalogueBrowse.secondLine(["Ethiopia"]), "Ethiopia")
+        XCTAssertNil(CatalogueBrowse.secondLine([]))
+    }
+
+    func testARoasterRowIsTheNameAndOneSmallLineWithTownAndDistance() throws {
+        let en = try bundle("en")
+        XCTAssertEqual(NearMeRules.line(city: "Potsdam", meters: 26_000, locale: Locale(identifier: "en_AU"), bundle: en), "Potsdam, about 26\u{00A0}km")
+        XCTAssertEqual(NearMeRules.line(city: "Berlin", meters: 600, locale: Locale(identifier: "en_AU"), bundle: en), "In or near Berlin")
+    }
+
     // MARK: - Texts
 
     func testTheLineSaysAboutWholeKilometresAndInOrNearUnderFive() throws {
@@ -150,7 +248,7 @@ final class RoastersNearMeTests: XCTestCase {
 
     func testEveryNearMeAndGeoNamesStringIsInBothLanguages() throws {
         let keys = [
-            "near.within.header", "near.centre", "near.unrecognised.header", "near.unrecognised.explain", "near.honest", "near.none",
+            "near.within.header", "near.centre", "near.unrecognised.header", "near.unrecognised.explain", "near.honest", "near.none %@", "near.distance.label", "settings.nearby.near_me_distance",
             "near.incomplete", "near.locating", "near.permission.ask", "near.permission.ask_button", "near.permission.denied",
             "near.permission.settings_button", "near.position_failed", "near.unavailable", "sources.geonames.name", "sources.geonames.data",
             "sources.link.geonames", "sources.link.cc_by",
@@ -165,8 +263,11 @@ final class RoastersNearMeTests: XCTestCase {
         }
         let en = try bundle("en")
         XCTAssertEqual(en.localizedString(forKey: "near.honest", value: nil, table: nil), "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section.")
-        XCTAssertEqual(en.localizedString(forKey: "near.none", value: nil, table: nil), "CoffeeDB lists no roaster within 100 km of you.")
-        XCTAssertEqual(en.localizedString(forKey: "near.within.header", value: nil, table: nil), "Within 100 km")
+        XCTAssertEqual(NearMeRules.noneText("50\u{00A0}km", bundle: en), "CoffeeDB lists no roaster within 50\u{00A0}km of you.")
+        XCTAssertEqual(NearMeRules.noneText("100\u{00A0}km", bundle: try bundle("de")), "CoffeeDB listet keine Rösterei im Umkreis von 100\u{00A0}km.")
+        XCTAssertEqual(en.localizedString(forKey: "near.within.header", value: nil, table: nil), "Nearest first")
+        XCTAssertEqual(en.localizedString(forKey: "near.distance.label", value: nil, table: nil), "Distance for roasters near me")
+        XCTAssertEqual(en.localizedString(forKey: "settings.nearby.near_me_distance", value: nil, table: nil), "Roasters near me within")
         XCTAssertEqual(en.localizedString(forKey: "near.unrecognised.header", value: nil, table: nil), "Town not recognised")
         XCTAssertEqual(en.localizedString(forKey: "sources.link.geonames", value: nil, table: nil), "Contains data from GeoNames (geonames.org), CC BY 4.0")
     }
@@ -211,6 +312,7 @@ final class RoastersNearMeTests: XCTestCase {
         recorder: Recorder,
         session: CatalogueSession,
         countries: API.RoasterCountryList? = nil,
+        distance: Vocabulary.RoasterRadius = .km100,
         roasters: @escaping @MainActor (ResourceID, String?) async throws -> API.RoasterPage
     ) -> RoastersNearMeModel {
         let list = countries ?? okCountries()
@@ -219,6 +321,7 @@ final class RoastersNearMeTests: XCTestCase {
             tables: store(table: fixtureTable),
             session: session,
             locale: Locale(identifier: "en_GB"),
+            distance: distance,
             readCountries: {
                 recorder.country()
                 return list
@@ -464,6 +567,7 @@ final class RoastersNearMeTests: XCTestCase {
             tables: store(table: try table()),
             session: try AccountStore.inMemory().catalogueSession,
             locale: Locale(identifier: "en_GB"),
+            distance: .km100,
             readCountries: { try await client.listRoasterCountries() },
             readRoasters: { countryID, cursor in try await client.listRoasters(countryID: countryID, cursor: cursor, limit: NearMeRules.pageSize) }
         )

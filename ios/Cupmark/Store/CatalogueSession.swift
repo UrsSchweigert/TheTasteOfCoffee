@@ -39,6 +39,20 @@ final class CatalogueSession {
     private var coffeePages: [PageKey: Held<API.CatalogueCoffeePage>] = [:]
     private var coffees: [String: Held<API.CatalogueCoffeeDetail>] = [:]
 
+    /// The session's picture loader (M7-T94): memory only, so it ends with the session like every other answer here.
+    @MainActor private var pictureLoader: CataloguePictureLoader?
+
+    /// The one loader of this session's coffee pictures, made on first use with `reader`.
+    @MainActor
+    func pictures(reading reader: any CataloguePictureReading) -> CataloguePictureLoader {
+        if let pictureLoader {
+            return pictureLoader
+        }
+        let loader = CataloguePictureLoader(reader: reader)
+        pictureLoader = loader
+        return loader
+    }
+
     init(now: @escaping () -> Date = { Date() }) {
         self.now = now
     }

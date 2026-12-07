@@ -255,6 +255,19 @@ struct SettingsScreen: View {
                             .tag(radius)
                     }
                 }
+                // The distance of "Roasters near me" (M7-T105): 50 km (the standard) or 100 km, the two entries of the
+                // roaster radii that screen offers; the same choice as the control at the top of that screen.
+                MenuPickerRow(
+                    title: L10n.settingsNearbyNearMeDistance,
+                    valueText: Text(verbatim: VocabularyLabels.label(for: nearby.nearMeDistance, in: vocabulary, language: language)),
+                    identifier: "settings-nearby-near-me-distance",
+                    selection: Binding(get: { nearby.nearMeDistance }, set: { nearby.selectNearMeDistance($0) })
+                ) {
+                    ForEach(Vocabulary.RoasterRadius.nearMeChoices) { radius in
+                        Text(verbatim: VocabularyLabels.label(for: radius, in: vocabulary, language: language))
+                            .tag(radius)
+                    }
+                }
                 MenuPickerRow(
                     title: L10n.settingsNearbyCoffeeShopRadius,
                     valueText: Text(verbatim: VocabularyLabels.label(for: nearby.coffeeShopRadius, in: vocabulary, language: language)),

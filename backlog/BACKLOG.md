@@ -5127,7 +5127,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - needs: lead, after the code: read https://coffeedb.pro/brand credit rules are already recorded in the ADR 0072 addendum of 2026-12-07 (text credit "Data by coffeeDB"); nothing more to read.
 
 ### M7-T94 iOS: pictures next to coffees
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93
@@ -5826,7 +5826,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: `scripts/local-check.test.mjs` covers the split (every class in exactly one group, the commands built for both simulators, the merge of two results including one failure); a real full run on this Mac is the demonstration. Docs: the next-task skill and CLAUDE.md "Environment notes" one line each.
 
 ### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: app batch (touches the same screens as M7-T94: build after it is merged)
 - depends: M7-T94, M7-T97

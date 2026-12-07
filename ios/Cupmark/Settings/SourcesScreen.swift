@@ -68,6 +68,9 @@ struct SourcesScreen: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("sources-coffeedb")
                 paragraph(L10n.sourcesCoffeeDBData, licence: .coffeeDB, identifier: "sources-coffeedb-data")
+                Text(L10n.sourcesCoffeeDBPictures)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("sources-coffeedb-pictures")
             }
             .cardRow()
             // GeoNames (M7-T88, ADR 0070 point 3.5): the credit CC BY 4.0 asks for, linked, opened only on a tap.

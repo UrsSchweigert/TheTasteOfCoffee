@@ -38,6 +38,9 @@ final class SourcesTests: XCTestCase {
             let sentences = data.split(separator: ".").filter { part in !part.trimmingCharacters(in: .whitespaces).isEmpty }
             XCTAssertLessThanOrEqual(sentences.count, 2, "\(language): \(data)")
             XCTAssertLessThan(data.count, 200, language)
+            let pictures = bundle.localizedString(forKey: "sources.coffeedb.pictures", value: nil, table: nil)
+            XCTAssertNotEqual(pictures, "sources.coffeedb.pictures", language)
+            XCTAssertTrue(pictures.contains("Data by coffeeDB"), language)
             XCTAssertFalse(data.contains("only when you pick") || data.contains("dort nur, wenn"), language)
         }
     }

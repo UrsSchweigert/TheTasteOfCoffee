@@ -11917,6 +11917,24 @@
         }
       }
     },
+    "settings.nearby.near_me_distance" : {
+      "comment" : "Settings, Nearby: the row that sets the distance of Roasters near me (50 or 100 km), kept on this phone only (M7-T105).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien in meiner Nähe im Umkreis von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters near me within"
+          }
+        }
+      }
+    },
     "settings.nearby.coffee_shop_radius" : {
       "comment" : "Label of the coffee shop radius picker.",
       "extractionState" : "manual",
@@ -14257,6 +14275,24 @@
         }
       }
     },
+    "sources.coffeedb.pictures" : {
+      "comment" : "Sources page: where coffee pictures come from (M7-T94, ADR 0072 option A2, point 6). Must not contradict the privacy page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffeebilder gehören den Röstereien. Unser Server holt sie aus deren Shops und zeigt sie Ihnen, mit dem Hinweis „Data by coffeeDB“. Ihr Gerät kontaktiert die Shops nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee pictures belong to the roasters. Our server fetches them from their shops and shows them to you, with the credit “Data by coffeeDB”. Your device never contacts the shops."
+          }
+        }
+      }
+    },
     "sources.coffeedb.data" : {
       "comment" : "Sources page: what comes from CoffeeDB, in two short sentences (M7-T17, shortened by M7-T79; ADR 0067). The longer account of when our server asks it stays on the privacy page, and this text must not contradict it.",
       "extractionState" : "manual",
@@ -15680,19 +15716,19 @@
       }
     },
     "near.within.header" : {
-      "comment" : "Roasters near me: heading of the list of roasters within 100 km (M7-T88, ADR 0070 point 3.7). The 100 km is the fixed radius of NearbyRules.roasterListRadiusMeters.",
+      "comment" : "Roasters near me: heading of the list of roasters inside the chosen distance, nearest first; the distance itself is on the segmented control above (M7-T88, M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Umkreis von 100 km"
+            "value" : "Nächste zuerst"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Within 100 km"
+            "value" : "Nearest first"
           }
         }
       }
@@ -15841,20 +15877,38 @@
         }
       }
     },
-    "near.none" : {
-      "comment" : "Roasters near me: nothing within 100 km (M7-T88).",
+    "near.none %@" : {
+      "comment" : "Roasters near me: the sentence when no roaster is within the chosen distance; %@ is the distance as the vocabulary writes it (\"50 km\") (M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CoffeeDB listet keine Rösterei im Umkreis von 100 km."
+            "value" : "CoffeeDB listet keine Rösterei im Umkreis von %@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CoffeeDB lists no roaster within 100 km of you."
+            "value" : "CoffeeDB lists no roaster within %@ of you."
+          }
+        }
+      }
+    },
+    "near.distance.label" : {
+      "comment" : "Roasters near me: the label of the segmented control that switches the distance between 50 and 100 km; VoiceOver reads it with the chosen value (M7-T105).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernung für Röstereien in meiner Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance for roasters near me"
           }
         }
       }

@@ -59,6 +59,15 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertFalse(app.buttons["catalogue-coffee-\(pickCoffee)"].exists, "a coffee cannot be picked while browsing")
         XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"].exists, "Learn more on the row")
         XCTAssertEqual(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].label, "Add to shelf, Cupmark Pick Lot")
+        // Compact buttons side by side in the text column, each with a hit area of at least 44 pt that does not reach the
+        // other button (owner, 2026-12-07).
+        let learnFrame = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"].frame
+        let addFrame = app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].frame
+        XCTAssertGreaterThanOrEqual(learnFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(addFrame.height, 44)
+        XCTAssertEqual(learnFrame.midY, addFrame.midY, accuracy: 1, "side by side: \(learnFrame) \(addFrame)")
+        XCTAssertLessThanOrEqual(learnFrame.maxX, addFrame.minX, "the hit areas do not overlap")
+        XCTAssertLessThan(addFrame.width, 220, "the button hugs its label")
         XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "nothing to describe")
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -133,5 +142,25 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
         add.tap()
         XCTAssertTrue(app.buttons["catalogue-confirm-save"].waitForExistence(timeout: 15), "the confirm screen")
+    }
+
+    /// The picture (M7-T94): the stub serves a small JPEG for the fixture `image_id`, the row shows it, and so does the
+    /// coffee page. The row's text and its two buttons stay as they were.
+    @MainActor
+    func testThePictureShowsOnTheRowAndOnTheCoffeePage() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        openRoasterPage(app)
+        let picture = element("catalogue-picture", in: app)
+        XCTAssertTrue(picture.waitForExistence(timeout: 20), "the picture on the coffee row")
+        XCTAssertFalse(element("catalogue-picture-placeholder", in: app).exists, "no placeholder once the picture is there")
+        XCTAssertTrue(element("catalogue-browse-coffee-\(pickCoffee)", in: app).label.hasPrefix("Cupmark Pick Lot, "), "the row's text is unchanged")
+        XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].exists, "Add to shelf is unchanged")
+
+        let learn = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"]
+        XCTAssertTrue(learn.exists)
+        learn.tap()
+        XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
+        XCTAssertTrue(element("catalogue-page-picture", in: app).waitForExistence(timeout: 20), "the picture at the top of the coffee page")
+        XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB stays")
     }
 }
