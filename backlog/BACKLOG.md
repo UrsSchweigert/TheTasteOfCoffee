@@ -5061,7 +5061,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Read-only `cdk diff`, dev deploy (ADR 0054). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
 
 ### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
-- status: todo
+- status: done (ADR 0072, 2026-12-07: option A kept; the roaster logo is left out; the picture host is learned by the lead from a live dev read and starts as an empty allowlist; the brand page could not be fetched by the planner and is read in the T93 step)
 - owner: planner
 - batch: alone (design)
 - depends: M7-T88
@@ -5073,34 +5073,35 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - It fixes the row: a coffee row is no longer one big tap target. It has two buttons, "Learn more" (opens a coffee page in the app: picture, name, roaster, origin, process, roast level, the credit "Data by coffeeDB" linked to the coffee's CoffeeDB page; read only) and "Add to shelf". Owner request, 2026-12-07.
   - Names the privacy delta for the lawyer and for CoffeeDB (#37, #242) and the default taken if they object (switch the pictures off with the lookup switch).
 
-### M7-T92 Contract: the picture address on catalogue coffees
+### M7-T92 Contract: the picture of catalogue coffees (option A2)
 - status: todo
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M7-T91
-- implements: ADR 0072
+- implements: ADR 0072 and its addendum of 2026-12-07
 - acceptance:
-  - `CatalogueCoffee` (and the detail, and the roaster's logo if the ADR keeps it) gain `image_url` (optional, https, length limit, pattern limited to the hosts the ADR names), response only; API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
+  - `CatalogueCoffee` (list and detail answers) gains `image_id` (optional, a server-generated id, response only; the picture address never reaches the app). New route `GET /catalogue_pictures/{image_id}` (token required): answers the small picture (`image/jpeg` or `image/webp`, about 30 KB), 404 when the copy has expired or never existed, 503 when it cannot be made, 429 like the pick flow. No roaster logo. API version bumped; generated backend and iOS types updated; lints and tests pass; the route is listed as not yet wired until M7-T104 (CONTRACT_ONLY).
 
-### M7-T93 Backend: pass the picture address through, checked
+### M7-T93 Backend: fetch, shrink, keep for a day and serve the pictures
 - status: todo
 - owner: backend-engineer
-- batch: server-images (with M7-T92's follow-up server work)
-- depends: M7-T92
-- implements: ADR 0072; invariant 1 (no free text in), ADR 0067
+- batch: server-images
+- depends: M7-T92, M7-T104
+- implements: ADR 0072 addendum of 2026-12-07; ADR 0067; ADR 0011 (metadata stripped); invariants 1, 3, 5
 - acceptance:
-  - The CoffeeDB mapping keeps `image_url` only when it is https and its host is on the ADR's allowlist; anything else is dropped (tests with a fake source: http, other host, userinfo, a very long address, null). The address is cached with the record for at most 24 h and logged nowhere.
-  - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
+  - The CoffeeDB mapping asks for `image_url`; the server derives `image_id` (an opaque id from a hash of the address plus a secret-free salt) and fetches the picture only when `GET /catalogue_pictures/{image_id}` is asked and no copy exists: https only, no redirect to a private or link-local address (SSRF guard, tests for IPv4/IPv6 private ranges, redirects, DNS to private), 3 s timeout, 3 MB cap, image types only (checked by content, not by name), resize to a small tile, metadata stripped, stored in the S3 bucket of M7-T104; the copy is never served after its record's cache (24 h) has expired; the address itself is never sent to the app and never logged. The per-user cap and the hourly budget do not count picture fetches (they are not CoffeeDB calls) but a separate per-user daily picture cap does (tests with fakes).
+  - A `pictures-enabled` parameter (default off in prod) turns the whole thing off: the field and the route answer as if no picture exists. docs/05 and backend README updated; backend tests pass.
+  - needs: lead, after the code: read https://coffeedb.pro/brand credit rules are already recorded in the ADR 0072 addendum of 2026-12-07 (text credit "Data by coffeeDB"); nothing more to read.
 
 ### M7-T94 iOS: pictures next to coffees
 - status: todo
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93
-- implements: ADR 0072
+- implements: ADR 0072 and its addendum of 2026-12-07
 - acceptance:
-  - Coffee rows of the roaster page and the pick lists show the picture (small, square, with a neutral placeholder while loading or when there is none), loaded only from the address the server gave, https only, system URL cache only; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
-  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts get the line the ADR names.
+  - Coffee rows of the roaster page and the pick lists, the confirm screen and the coffee page show the picture (rows 56 pt square, 44 pt at accessibility sizes, placeholder tile while loading, on failure, in Low Data Mode and when the coffee has no `image_id`; sizes per ADR 0072 point 2), loaded with the existing API client from `GET /catalogue_pictures/{image_id}` (token, our server only; the app contacts no other host and names none), memory-only cache for the session; nothing is written to the store, outbox, export or disk; no request before a row is on screen (tests with a stub: a request only for visible rows, none in Low Data Mode, a 404 shows the placeholder).
+  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6, changed to the A2 wording (pictures come from the roasters' own shops through our server).
 
 ### M7-T95 iOS: Add to shelf on the roaster page
 - status: todo
@@ -5109,7 +5110,8 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T91
 - implements: ADR 0072; owner request of 2026-12-07
 - acceptance:
-  - Each coffee row on the roaster page has two buttons, "Learn more" (opens the read-only coffee page of the ADR; VoiceOver "Learn more, <coffee>") and "Add to shelf"; the row itself is not a button. In the pick lists the row keeps its one tap (it is a choice). The "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
+  - The coffee page is one reusable screen `CatalogueCoffeePageScreen` (takes a `CatalogueCoffee`, an optional roaster and a context; makes no request of its own; picture, name, roaster, Origin / Process / Roast level rows, the credit, and a full-width "Add to shelf" at the end; ADR 0072 point 3), reused by M7-T98 and M4-T45. "Add to shelf" ends with the whole browse stack closing to the title screen and the bag on the shelf, through the pick flow's own completion (ADR 0072 point 4).
+  - Each coffee row on the roaster page has two buttons side by side (stacked at accessibility sizes), "Learn more" (opens the read-only coffee page of the ADR; VoiceOver "Learn more, <coffee>") and "Add to shelf"; the row itself is not a button. In the pick lists the row keeps its one tap (it is a choice). The "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
   - UI test: from the title screen to Browse roasters, a roaster, Add to shelf, confirm: the bag is on the shelf. Strings en and de.
 
 ### M7-T96 Human: check pictures and Add to shelf on the phone
@@ -5129,6 +5131,15 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - In the Explore section of the title screen the two rows "Browse roasters" and "Roasters near me" become one row. The left part (about 80% of the width) is "Roasters near me" (its icon and text as today) and opens the near-me screen. The right part (about 20%) is a globe button, "Explore all", and opens the browse of all roasters (country, roaster, roaster page), as the old "Browse roasters" row did. The community Explore row (paid tier, its paywall) is not changed.
   - Two separate buttons, each at least 44 pt high and wide, a thin divider between them; VoiceOver reads "Roasters near me" and "Explore all, browse roasters by country"; Dynamic Type: at the largest sizes the globe button keeps at least 44 pt and the label wraps. The globe is an SF Symbol; strings en and de ("Alle erkunden" / "Alle Röstereien durchstöbern" for VoiceOver). The existing show rules stay: the whole row hides when the roaster lookup gave no answer or no countries; the near-me part never depends on the Nearby switch.
   - Tests: `ExploreSectionTests` for the layout rules (which parts show), a UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
+
+### M7-T104 Infra: the picture bucket and route
+- status: todo
+- owner: infra-engineer
+- batch: server-images
+- depends: M7-T92
+- implements: ADR 0072 addendum of 2026-12-07 (option A2); invariant 5 (pay-per-use only)
+- acceptance:
+  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, deletes with the stack only for dev as the other buckets do), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
 
 ## M8 Own coffee database
 
