@@ -8,8 +8,8 @@ import { markersOf, contains } from '../images/jpeg-fixtures.ts';
 import { SECRETS, busyPixels, jpegOf, pngOf, webpOf, withCameraMetadata } from './picture-fixtures.ts';
 import type { Pixels } from './picture-fixtures.ts';
 
-// Decoding and shrinking real pictures takes a moment, more on a busy CI runner.
-vi.setConfig({ testTimeout: 30_000 });
+// Decoding and shrinking real pictures takes a moment, and the large ones (M7-T109) many seconds when every test file runs at once: no test here may fail for its time.
+vi.setConfig({ testTimeout: 180_000 });
 
 async function okTile(bytes: Uint8Array): Promise<Uint8Array> {
   const tile = await makeTile(bytes);
@@ -459,6 +459,7 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     const { before, frame, after } = parts();
     await expectRefused(new Uint8Array(Buffer.concat([before, after])));
     await expectRefused(beforeEoi(Buffer.concat([before, after]), frame));
+    expect(frame.length).toBe(19);
   });
 
   it('what comes after EOI is not read: a real picture with bytes behind it is still a picture', async () => {
@@ -468,8 +469,7 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     expect((await makeTile(trailing, { memoryMb: 256 })).kind).toBe('ok');
   });
 
-  it('a frame header the header read cannot see (inside a segment the decoder reads past) is stopped by the decoder\'s limits', async () => {
-    // A DQT that says 3 bytes but names a 16-bit table: the decoder reads 128 bytes on, into the APP1 behind it, where a 3000 x 3000 frame header waits.
+  it('a DQT that says 3 bytes but names a 16-bit table (the decoder would read 128 bytes on, into a frame header hidden in the APP1 behind it) is refused', async () => {
     const real = Buffer.from(jpegOf(busyPixels(100, 100)));
     const hidden = frameWith(3000, 3000, [0x11, 0x11, 0x11]);
     const payload = Buffer.alloc(124 + hidden.length + 4);
@@ -478,10 +478,72 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     payload.writeUInt16BE(2, 124 + hidden.length + 2);
     const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 0]), payload]);
     app1.writeUInt16BE(2 + payload.length, 2);
-    const file = new Uint8Array(Buffer.concat([real.subarray(0, 2), Buffer.from([0xff, 0xdb, 0x00, 0x03, 0x10]), app1, real.subarray(2)]));
-    expect(sniffPicture(file)).toStrictEqual({ type: 'jpeg', width: 100, height: 100 });
-    expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
-    expect(await makeTile(file)).toStrictEqual({ kind: 'failed', reason: 'decode' });
+    await expectRefused(new Uint8Array(Buffer.concat([real.subarray(0, 2), Buffer.from([0xff, 0xdb, 0x00, 0x03, 0x10]), app1, real.subarray(2)])));
+  });
+
+  /** The real picture with `segment` put in front of its first marker of the given code. */
+  const insertedBefore = (real: Buffer, code: number, segment: Buffer): Uint8Array => {
+    const at = real.indexOf(Buffer.from([0xff, code]));
+    return new Uint8Array(Buffer.concat([real.subarray(0, at), segment, real.subarray(at)]));
+  };
+  /** The real picture with the declared length of its first segment of the given code changed by `by`, and as many zero bytes put behind the segment (or taken as they are). */
+  const lengthChanged = (real: Buffer, code: number, by: number): Uint8Array => {
+    const at = real.indexOf(Buffer.from([0xff, code]));
+    const length = real.readUInt16BE(at + 2);
+    const copy = Buffer.concat([real.subarray(0, at + 2 + length), Buffer.alloc(Math.max(0, by)), real.subarray(at + 2 + length)]);
+    copy.writeUInt16BE(length + by, at + 2);
+    return new Uint8Array(copy);
+  };
+
+  it('a frame header whose segment is longer than its component list, with a second frame header in the rest, is refused', async () => {
+    const { before, after } = parts();
+    const same = frameWith(16, 16, [0x11, 0x11, 0x11]);
+    for (const hidden of [same, frameWith(16, 16, [0x11, 0x11, 0x11, 0x11]), frameWith(16, 16, new Array<number>(255).fill(0xff)), Buffer.from([0])]) {
+      const outer = Buffer.concat([same, hidden]);
+      outer.writeUInt16BE(same.length - 2 + hidden.length, 2);
+      await expectRefused(new Uint8Array(Buffer.concat([before, outer, after])));
+    }
+    // And a segment shorter than its list.
+    const short = Buffer.from(same);
+    short.writeUInt16BE(same.length - 3, 2);
+    await expectRefused(new Uint8Array(Buffer.concat([before, short, after])));
+  });
+
+  it('a restart-interval or line-count segment longer than its 4 bytes, with a frame header in the rest, is refused', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    const hidden = frameWith(64, 48, [0x11, 0x11, 0x11]);
+    for (const code of [0xdd, 0xdc]) {
+      const slack = Buffer.concat([Buffer.from([0xff, code, 0, 0, 0, 0]), hidden]);
+      slack.writeUInt16BE(4 + hidden.length, 2);
+      await expectRefused(insertedBefore(real, 0xda, slack));
+      await expectRefused(insertedBefore(real, 0xda, Buffer.from([0xff, code, 0, 3, 0])));
+    }
+    // The plain segment of 4 is a picture.
+    expect(sniffPicture(insertedBefore(real, 0xda, Buffer.from([0xff, 0xdd, 0, 4, 0, 0])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+  });
+
+  it('quantization and Huffman tables must end exactly at their segment\'s length, and a scan header be exactly its components', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    expect(sniffPicture(new Uint8Array(real))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    for (const code of [0xdb, 0xc4, 0xda]) {
+      for (const by of [1, 19, -1]) await expectRefused(lengthChanged(real, code, by));
+    }
+    // A table kind the format does not have, and a table cut short.
+    await expectRefused(insertedBefore(real, 0xda, Buffer.concat([Buffer.from([0xff, 0xdb, 0, 67, 0x20]), Buffer.alloc(64)])));
+    await expectRefused(insertedBefore(real, 0xda, Buffer.from([0xff, 0xc4, 0, 10, 0, 1, 1, 1, 1, 1, 1, 1])));
+    // Whole extra tables are a picture: a 16-bit quantization table, and a Huffman table of three values.
+    expect(sniffPicture(insertedBefore(real, 0xda, Buffer.concat([Buffer.from([0xff, 0xdb, 0, 131, 0x13]), Buffer.alloc(128, 1)])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    expect(sniffPicture(insertedBefore(real, 0xda, Buffer.from([0xff, 0xc4, 0, 22, 0x03, 1, 2, ...new Array<number>(14).fill(0), 7, 8, 9])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+  });
+
+  it('where a marker is due there must be one: a segment that ends in FF with a frame code behind it is refused, as is a segment that runs past the file', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    // The decoder takes "FF" at the end of a segment and the code behind it for a marker.
+    const eaten = Buffer.concat([Buffer.from([0xff, 0xfe, 0, 4, 0, 0xff]), frameWith(64, 48, [0x11, 0x11, 0x11]).subarray(1)]);
+    await expectRefused(insertedBefore(real, 0xda, eaten));
+    await expectRefused(beforeEoi(real, eaten));
+    await expectRefused(insertedBefore(real, 0xda, Buffer.from([0xff, 0xfe, 0, 4, 0, 0, 0x55])));
+    await expectRefused(insertedBefore(real, 0xda, Buffer.from([0xff, 0xfe, 0xff, 0xff])));
   });
 
   it('the decoder is given the checked size and a memory limit for it', () => {

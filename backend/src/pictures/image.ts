@@ -107,13 +107,14 @@ const JPEG_WORST_LOAD = 4;
  * The coefficient load of a JPEG frame header at `i` (its marker), from the
  * sampling factors. Undefined for a frame that is refused: no component or
  * more than four (JPEG has grey, three colours or CMYK; the decoder would
- * allocate for every component named), a component list that does not fit
- * the segment or the file, or a sampling factor that is not 1 to 4 (the
- * format allows no other).
+ * allocate for every component named), a segment that is not exactly its
+ * component list (8 + 3 a component: the decoder reads the list and not the
+ * length, so anything more in the segment would be read as the next marker),
+ * or a sampling factor that is not 1 to 4 (the format allows no other).
  */
 function jpegLoad(bytes: Uint8Array, i: number, length: number): number | undefined {
   const count = bytes[i + 9] ?? 0;
-  if (count < 1 || count > 4 || length < 8 + count * 3 || i + 10 + count * 3 > bytes.length) return undefined;
+  if (count < 1 || count > 4 || length !== 8 + count * 3) return undefined;
   let sum = 0;
   let hMax = 1;
   let vMax = 1;
@@ -138,6 +139,47 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const isFrameMarker = (marker: number): boolean => marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
 
+/** Whether the tables of a DQT segment (its content from `start` to `end`) end exactly at its end: a table is its Pq/Tq byte and 64 values of one byte (Pq 0) or two (Pq 1). */
+function wholeQuantizationTables(bytes: Uint8Array, start: number, end: number): boolean {
+  let at = start;
+  while (at < end) {
+    const precision = (bytes[at] ?? 0xff) >> 4;
+    if (precision > 1) return false;
+    at += precision === 0 ? 65 : 129;
+  }
+  return at === end;
+}
+
+/** Whether the tables of a DHT segment end exactly at its end: a table is its class and id byte, 16 counts and as many values as the counts add up to. */
+function wholeHuffmanTables(bytes: Uint8Array, start: number, end: number): boolean {
+  let at = start;
+  while (at < end) {
+    if (at + 17 > end) return false;
+    let values = 0;
+    for (let k = 1; k <= 16; k += 1) values += bytes[at + k] ?? 0;
+    at += 17 + values;
+  }
+  return at === end;
+}
+
+/**
+ * Whether the segment at `i` (its marker, `length` its declared length) is
+ * as long as the decoder reads it. jpeg-js skips APPn and COM by their
+ * length, but reads the others by their content and takes what follows as
+ * the next marker, whatever the length says; a length that differs would
+ * let a frame header sit where this walk steps over it and the decoder does
+ * not. So: a scan header is exactly 6 + 2 a component, DRI and DNL exactly
+ * 4, DQT and DHT whole tables ending at the length. (The frame header's own
+ * length is checked with its components, jpegLoad.)
+ */
+function lengthAsDecoded(bytes: Uint8Array, i: number, marker: number, length: number): boolean {
+  if (marker === 0xda) return length === 6 + 2 * (bytes[i + 4] ?? 0);
+  if (marker === 0xdd || marker === 0xdc) return length === 4;
+  if (marker === 0xdb) return wholeQuantizationTables(bytes, i + 4, i + 2 + length);
+  if (marker === 0xc4) return wholeHuffmanTables(bytes, i + 4, i + 2 + length);
+  return true;
+}
+
 /**
  * The width, height and coefficient load from the frame header of a JPEG
  * (SOF0 to SOF15 but DHT, JPG and DAC), or undefined.
@@ -149,27 +191,33 @@ const isFrameMarker = (marker: number): boolean => marker >= 0xc0 && marker <= 0
  * must come before the first scan, name one to four components and sampling
  * factors of 1 to 4.
  *
- * The walk: a marker is FF and a code; most carry a length and are skipped
- * by it. After a scan header (SOS) comes entropy-coded data, where FF 00 (a
- * stuffed FF), FF D0 to FF D7 (restarts) and FF FF (fill) are data and any
- * other FF and code is the next marker. After the first scan a byte that is
- * no marker where one is due is searched past in the same way, so nothing
- * that looks like a frame header is stepped over except inside a segment's
- * own length. The walk ends at EOI (the decoder reads nothing after it) or
- * at the end of the file.
+ * The walk has to step where the decoder steps. Where a marker is due there
+ * must be one (FF and a code; FF FF is fill); most carry a length, which
+ * must be inside the file and, for the segments the decoder reads by their
+ * content, the length of that content (lengthAsDecoded). After a scan
+ * header (SOS) comes entropy-coded data, which is searched for the next
+ * marker: FF 00 (a stuffed FF) and FF D0 to FF D7 (restarts) are data, any
+ * other FF and code is a marker, so nothing in it that looks like a frame
+ * header is stepped over. The walk ends at EOI (the decoder reads nothing
+ * after it) or at the end of the file.
  */
 function jpegSize(bytes: Uint8Array): Size | undefined {
   let i = 2;
   let frame: Size | undefined;
   let scanned = false;
+  let inScan = false;
   while (i + 1 < bytes.length) {
-    if (bytes[i] !== 0xff) {
-      // Before the first scan the file must be marker after marker.
-      if (!scanned) return undefined;
-      i += 1;
-      continue;
-    }
     const marker = bytes[i + 1] ?? 0;
+    if (inScan) {
+      // Entropy-coded data up to the next marker.
+      if (bytes[i] !== 0xff || marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) {
+        i += 1;
+        continue;
+      }
+      inScan = false;
+    }
+    // A marker is due.
+    if (bytes[i] !== 0xff) return undefined;
     if (marker === 0xff) {
       i += 1;
       continue;
@@ -181,20 +229,23 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
     }
     // EOI: the end of what the decoder reads.
     if (marker === 0xd9) return frame;
-    if (i + 4 > bytes.length) return frame;
+    if (i + 4 > bytes.length) return undefined;
     const length = u16be(bytes, i + 2);
-    if (length < 2) return undefined;
+    if (length < 2 || i + 2 + length > bytes.length) return undefined;
     if (isFrameMarker(marker)) {
       // A second frame header anywhere, or one after a scan has begun.
       if (frame !== undefined || scanned) return undefined;
       const load = jpegLoad(bytes, i, length);
       if (load === undefined) return undefined;
       frame = { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7), load };
+    } else if (!lengthAsDecoded(bytes, i, marker, length)) {
+      return undefined;
     }
     if (marker === 0xda) {
       // A scan with no frame header before it is no picture.
       if (frame === undefined) return undefined;
       scanned = true;
+      inScan = true;
     }
     i += 2 + length;
   }
@@ -275,14 +326,14 @@ export function pixelBudget(input: PixelBudgetInput): number {
 }
 
 /**
- * The limits jpeg-js is given for the one picture that was checked, behind
- * the header read (jpegSize), which already refuses a file with a second
- * frame header: no frame of more pixels than the checked header names, and
- * no more counted memory than a picture of that size and load needs, nor
- * than a share of what the function has free. They stop what the header
- * read cannot see, a frame header the decoder reaches by reading a segment
- * differently than its length says; what the decoder takes before it stops
- * is then at most what the checked picture itself would have taken.
+ * The limits jpeg-js is given for the one picture that was checked: no
+ * frame of more pixels than the checked header names, and no more counted
+ * memory than a picture of that size and load needs, nor than a share of
+ * what the function has free. The header read (jpegSize) already refuses a
+ * file with a second frame header and a segment whose length is not what
+ * the decoder reads; these limits are a second line behind it, in case the
+ * decoder still steps somewhere the walk did not. They do not bound the
+ * process's memory (JPEG_COUNTED_SHARE).
  */
 export function jpegDecoderLimits(input: { readonly pixels: number; readonly load: number; readonly fileBytes: number; readonly memoryMb: number | undefined }): {
   readonly maxResolutionInMP: number;

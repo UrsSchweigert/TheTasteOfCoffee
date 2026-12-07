@@ -13,8 +13,8 @@ import { AccountDeletedError } from '../../src/repository/errors.ts';
 import { verifiedUserId } from '../events.ts';
 import { busyPixels, jpegOf, pngOf, withCameraMetadata } from './picture-fixtures.ts';
 
-// The large pictures of M7-T109 take a moment to make and decode.
-vi.setConfig({ testTimeout: 30_000 });
+// The large pictures of M7-T109 take a moment to make and decode, many seconds when every test file runs at once: no test here may fail for its time.
+vi.setConfig({ testTimeout: 180_000 });
 
 const T0 = Date.parse('2026-12-07T10:00:00.000Z');
 const HOUR = 3600 * 1000;
