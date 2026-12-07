@@ -5441,6 +5441,18 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The script guard pins the design, as the M2-T78 guard does for the shelf.
   - Mac: the `ios` job and the UI run.
 
+
+### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
+- status: todo
+- owner: ios-engineer
+- batch: ios-images (or the next app batch)
+- depends: none
+- implements: owner request of 2026-12-07 ("hide the explanation text why a cup shot cannot be recorded; display it when the inactive button is pressed")
+- acceptance:
+  - In the cup photo section of the brew form (`BrewPhotosSection`) the always-visible line "At 6 photos ... " (`brew-photos-limit`) is gone. At the limit the "Take photo" and "Choose photo" buttons keep their dimmed look but are not `.disabled`: a tap on one shows the same sentence (a short alert or a message that disappears after a few seconds, the app's existing pattern for short messages) and does nothing else. No photo is added at the limit (test).
+  - VoiceOver: the buttons are announced as dimmed ("Take photo, dimmed") with the sentence as the hint, so a VoiceOver user hears why without tapping; a tap reads or shows the sentence. Strings reuse `brewPhotosLimitReached`; en and de unchanged.
+  - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
+  - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: todo
 - owner: ios-engineer
