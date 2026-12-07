@@ -112,6 +112,7 @@ import {
   brewSortKey,
   appleOwnerKey,
   feedbackDailyKey,
+  feedbackIndexKey,
   feedbackKey,
   placementCapKey,
   placementCounterKey,
@@ -1303,6 +1304,8 @@ export class Repository {
     expires.setUTCMonth(expires.getUTCMonth() + FEEDBACK_RETENTION_MONTHS);
     const item = {
       ...feedbackKey(user, feedbackId),
+      // The operator's newest-first list (M4-T36) reads the index; it is gone with the item.
+      ...feedbackIndexKey(utcOf(now), feedbackId),
       type: ITEM_TYPE.feedback,
       feedbackId,
       topic: parsed.data.topic,

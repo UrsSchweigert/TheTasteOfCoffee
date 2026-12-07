@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CsvExportGenerationError, generateExportSource } from '../scripts/codegen/csv-export.ts';
-import { GENERATED_EXPORT_FILE, GENERATED_FILE, OPENAPI_FILE, generateExportFromContract, generateFromContract, parseOpenApi } from '../scripts/codegen/paths.ts';
+import { GENERATED_ADMIN_FILE, GENERATED_EXPORT_FILE, GENERATED_FILE, OPENAPI_FILE, generateAdminFromContract, generateExportFromContract, generateFromContract, parseOpenApi } from '../scripts/codegen/paths.ts';
 import { ContractGenerationError, generateContractSource } from '../scripts/codegen/zod-from-openapi.ts';
 import { componentSchemas } from '../src/generated/contract.ts';
 
@@ -17,6 +17,17 @@ describe('no drift', () => {
   it('src/generated/contract.ts is what the generator makes from contracts/openapi.yaml', () => {
     const committed = readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n');
     expect(committed === generateFromContract(), 'run `npm run generate` and commit the result').toBe(true);
+  });
+
+  it('src/generated/admin.ts is what the generator makes from contracts/admin.openapi.yaml (M4-T36)', () => {
+    const committed = readFileSync(GENERATED_ADMIN_FILE, 'utf8').replace(/\r\n/g, '\n');
+    expect(committed === generateAdminFromContract(), 'run `npm run generate` and commit the result').toBe(true);
+  });
+
+  it('allows the feedback marker with readOnly only for the admin document, where the message is a response field', () => {
+    const message = { A: { type: 'string', minLength: 1, maxLength: 1000, readOnly: true, 'x-free-text': 'feedback' } };
+    expect(() => generateContractSource(documentWith(message))).toThrow(/readOnly/);
+    expect(() => generateContractSource(documentWith(message), 'contracts/admin.openapi.yaml', true)).not.toThrow();
   });
 
   it('exports a schema for every component schema, in contract order', () => {

@@ -60,6 +60,8 @@ export const PREFIX = {
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',
   appleNotification: 'APPLE_NOTIF#',
+  /** The beans the operator hid or blocked (M4-T36 reads, M4-T37 writes). */
+  moderatedBeans: 'MODERATED_BEANS',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
@@ -235,6 +237,19 @@ export function feedbackDailyKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.feedbackDaily}${calendarDate(utcDay, 'feedback day')}` };
 }
 
+/** The partition of the feedback list in `gsi1` (M4-T36): every feedback item carries it, so the operator's newest-first list needs no scan. */
+export const FEEDBACK_INDEX_PK = 'FEEDBACK#ALL';
+
+/** `gsi1pk` and `gsi1sk` (`<createdAt UTC>#<feedbackId>`) of a feedback item; the index drops them with the item (the table's TTL, account deletion). */
+export function feedbackIndexKey(createdAt: string, feedbackId: string): ReviewQueueKey {
+  return { gsi1pk: FEEDBACK_INDEX_PK, gsi1sk: `${fixedWidthUtc(createdAt, 'feedback time')}#${id(feedbackId, 'feedback id')}` };
+}
+
+/** True for a `gsi1sk` of the feedback list; the operator's paging cursor is one. */
+export function isFeedbackIndexSortKey(value: string): boolean {
+  return new RegExp(`^${UTC_MS}#${ULID}$`).test(value);
+}
+
 // ---- placement counters (M4-T16; ADR 0043) ----
 
 /**
@@ -350,6 +365,39 @@ export function auditOnceKey(at: Date, process: string, decision: string, reason
     pk: `${PREFIX.auditOnce}${utcOf(at, 'audit time').slice(0, 10)}`,
     sk: [...words, sub === undefined ? 'none' : accountPart(sub)].join('#'),
   };
+}
+
+/**
+ * The partition of the account the operator looked up (M4-T36, the admin read routes only).
+ * It takes the opaque id the operator typed, never an app caller's: the app's code
+ * builds `USER#` keys from a UserId only (a structural test holds the admin
+ * repository to be the one user of this).
+ */
+export function adminAccountPk(lookupId: string): string {
+  return `${PREFIX.user}${accountPart(lookupId)}`;
+}
+
+/** `DELETED#<sub>` / `META` for the operator's lookup: only to learn that an account was deleted. */
+export function adminTombstoneKey(lookupId: string): Key {
+  return { pk: `${PREFIX.deletedAccount}${accountPart(lookupId)}`, sk: SORT_KEY.tombstone };
+}
+
+/** `AUDIT#<YYYY-MM>`: the partition of one month of the audit log, for the operator's reads. */
+export function auditLogPartition(month: string): string {
+  if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) throw new InvalidKeyError('invalid audit month');
+  return `${PREFIX.audit}${month}`;
+}
+
+/** `AUDIT_SUBJECT#<sub>` for the operator's lookup of one account. */
+export function auditAccountPartition(lookupId: string): string {
+  return `${PREFIX.auditSubject}${accountPart(lookupId)}`;
+}
+
+// ---- moderated beans (M4-T36 reads; M4-T37 writes and removes on unhide) ----
+
+/** `MODERATED_BEANS` / `<beanId>`: one hidden or blocked bean, with its state, the audit record that set it and the time. */
+export function moderatedBeanKey(beanId: string): Key {
+  return { pk: PREFIX.moderatedBeans, sk: id(beanId, 'bean id') };
 }
 
 function accountPart(sub: string): string {
