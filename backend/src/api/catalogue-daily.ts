@@ -1,0 +1,38 @@
+// GET /catalogue_daily (task M7-T100; ADR 0073, "New today"; contracts/openapi.yaml,
+// getCatalogueDaily). Up to three offered coffees of German roasters for the UTC
+// day, the same for every caller. Behind the token like every route, but the
+// caller is not read, counted or stored: the pick and its source calls are the
+// job's own (coffeedb/daily.ts).
+//
+// - 200: `{ date, next_change_at, coffees: [{ coffee, roaster }] }`, possibly
+//   fewer than three or none. Each coffee is the CatalogueCoffee of the coffee
+//   read (with `image_id` while pictures are on), each roaster a RoasterSummary;
+//   the answer is checked against the contract before it is sent and is
+//   `Cache-Control: private, no-store` (CoffeeDB text).
+// - 503: the feature or lookups are off or not set up, the source is paused, or
+//   CoffeeDB cannot be asked and no pick exists for the day.
+// - A query or a body is 400 (the router).
+import type { DailyService } from '../coffeedb/daily.ts';
+import { CatalogueDailySchema } from '../generated/contract.ts';
+import { catalogueCoffeeOf, picturesAreOn, roasterSummaryOf } from './catalogue-coffees.ts';
+import { CoffeeDbNotReachableError } from './catalogue-coffees.ts';
+import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
+import { empty, privateJson } from './http.ts';
+import { CorruptItemError } from '../repository/index.ts';
+
+const UNAVAILABLE: PickFlowOutcome = { result: empty(503), error: CoffeeDbNotReachableError.name };
+
+export async function getCatalogueDaily(daily: DailyService | undefined, coffeeDb: CoffeeDbDependencies | undefined, now: Date): Promise<PickFlowOutcome> {
+  if (daily === undefined) return UNAVAILABLE;
+  const found = await daily.get(now);
+  if (found.kind !== 'ok') return UNAVAILABLE;
+  const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
+  const body = {
+    date: found.date,
+    next_change_at: found.nextChangeAt.toISOString(),
+    coffees: found.items.map((item) => ({ coffee: catalogueCoffeeOf(item.coffee, pictures), roaster: roasterSummaryOf(item.roaster) })),
+  };
+  const checked = CatalogueDailySchema.safeParse(body);
+  if (!checked.success) throw new CorruptItemError('a daily answer does not fit the contract');
+  return { result: privateJson(200, checked.data) };
+}

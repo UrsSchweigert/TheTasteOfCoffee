@@ -213,3 +213,43 @@ export function parseCoffee(value: unknown): CoffeeDbCoffee | undefined {
     imageUrl: parseImageUrl(record.image_url),
   };
 }
+
+// ---- the newest offered lots, for "New today" (M7-T100; ADR 0073 point 1.2) ----
+
+/**
+ * A lot of the newest-offered list: the coffee as every list has it (with the
+ * roaster's slug), when it was released and the country of its roaster. Only
+ * what the pick needs; the roaster's name and city are not read (the roaster
+ * is read by its own call when shown).
+ */
+export interface CoffeeDbPoolLot {
+  readonly coffee: CoffeeDbCoffee;
+  /** `released_at` as epoch milliseconds; undefined when the lot has none or it does not read. */
+  readonly releasedAtMs: number | undefined;
+  /** The country of the lot's roaster, lower case (not the coffee's origin); undefined when the lot does not carry it. */
+  readonly roasterCountryCode: string | undefined;
+}
+
+const poolRecord = coffeeRecord.extend({
+  released_at: text,
+  // The shape of the roaster a lot carries is confirmed by the lead's live read (ADR 0073): a nested object, or flat fields.
+  roaster: z.object({ slug: text, country_code: text, country: text }).nullish(),
+  roaster_country_code: text,
+});
+
+/** A lot of the newest-offered list, or undefined for a record the pick cannot use (no name, no roaster slug, a bad id). */
+export function parsePoolLot(value: unknown): CoffeeDbPoolLot | undefined {
+  const parsed = poolRecord.safeParse(value);
+  if (!parsed.success) return undefined;
+  const record = parsed.data;
+  const coffee = parseCoffee(record);
+  if (coffee === undefined) return undefined;
+  const roasterSlug = slugOrUndefined(record.roaster_slug) ?? slugOrUndefined(record.roaster?.slug);
+  if (roasterSlug === undefined) return undefined;
+  const released = typeof record.released_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.released_at) ? Date.parse(record.released_at) : Number.NaN;
+  return {
+    coffee: { ...coffee, roasterSlug },
+    releasedAtMs: Number.isNaN(released) ? undefined : released,
+    roasterCountryCode: countryCode(record.roaster?.country_code) ?? countryCode(record.roaster?.country) ?? countryCode(record.roaster_country_code),
+  };
+}

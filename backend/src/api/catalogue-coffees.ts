@@ -185,7 +185,7 @@ function refused(found: { readonly kind: 'not_reachable' } | { readonly kind: 'c
 
 // ---- the answers' records ----
 
-function roasterSummaryOf(roaster: { readonly roasterId: string; readonly name: string; readonly city: string | undefined; readonly coffeedbUrl: string }): RoasterSummary {
+export function roasterSummaryOf(roaster: { readonly roasterId: string; readonly name: string; readonly city: string | undefined; readonly coffeedbUrl: string }): RoasterSummary {
   return { roaster_id: roaster.roasterId, name: roaster.name, ...(roaster.city === undefined ? {} : { city: roaster.city }), coffeedb_url: roaster.coffeedbUrl };
 }
 
@@ -195,7 +195,7 @@ function isOffered(coffee: LookupCoffee): boolean {
 }
 
 /** A coffee as an item of a list (always `available: true` there, ADR 0070) or of the detail, where `available` is false for an archived coffee too. */
-function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): CatalogueCoffee {
+export function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): CatalogueCoffee {
   const prefill = prefillOf(coffee);
   return {
     catalogue_coffee_id: coffee.catalogueCoffeeId,
@@ -209,7 +209,7 @@ function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): CatalogueCo
 }
 
 /** Whether pictures are on; a switch that cannot be read is off. */
-async function picturesAreOn(coffeeDb: CoffeeDbDependencies): Promise<boolean> {
+export async function picturesAreOn(coffeeDb: CoffeeDbDependencies): Promise<boolean> {
   try {
     return (await coffeeDb.picturesOn?.()) === true;
   } catch {

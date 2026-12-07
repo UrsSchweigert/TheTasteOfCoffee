@@ -140,6 +140,20 @@ The fetch (`fetcher.ts`, `address.ts`): the name is resolved by the server, ever
 
 Configuration: `PICTURES_BUCKET` (a `cupmark-` bucket; `cupmark-catalogue-pictures-<stage>`, M7-T104) and `PICTURES_SWITCH_PARAMETER` (`/cupmark/<stage>/pictures-enabled`, standard parameter, on only for exactly `on`, re-read at most every 60 s). Logs carry ids and fixed words only; the address is never logged, returned or exported (a structural test in `test/pictures/structure.test.ts` holds it to `coffeedb/` and `pictures/service.ts`).
 
+### "New today": the daily coffees (M7-T100; ADR 0073)
+
+`src/coffeedb/daily.ts`, `src/api/catalogue-daily.ts`, and the job's calls in `src/coffeedb/lookup.ts` (`DailySource`, the only code that calls the client). `GET /catalogue_daily` is free and token-gated, takes no query or body and never reads the user id: the answer is the same for everyone on a UTC day.
+
+| Case | Answer |
+| --- | --- |
+| `/cupmark/<stage>/coffeedb-daily-enabled` not exactly `on` (or not named), or the lookup switch or key off | 503, no body, no table read of a pick, no source call |
+| Source paused (a 429 earlier), shared hour budget spent, or the job's 10 calls of the UTC day used | 503; a failed build writes no pick |
+| A pick exists for today's UTC date | 200 from the stored ids; display data from the 24-hour coffee and roaster caches, else one `GET coffee-lot` / `GET roaster`; a 404 or no-longer-offered coffee is dropped (fewer coffees), never replaced |
+| No pick yet | The first request builds it: up to 3 pages of 200 newest offered lots (stop at 40 German), `pickDaily`, seed the cache, conditional put (`CDB#DAILY#de#<date>` / `PICK`, ids only, TTL the end of the day), picture copies. The loser of a concurrent build reads the winner's item |
+| Fewer than three candidates, or none | 200 with fewer, or `coffees: []` (an empty pick lives one hour) |
+
+The pick (`pickDaily`) is pure: fresh lots (`released_at` within 30 days of the day's start) before the newest others; at most one per roaster; order picture, weekly slot (`FNV-1a(id) mod 7`), then a Fisher-Yates order seeded by mulberry32 from FNV-1a of `cupmark-daily|de|<date>`. How a lot is German is `GERMAN_LOT_SOURCE` in `daily.ts` (`lot_roaster`: the country of the roaster the lot carries; `roaster_list`: the cached German roaster slugs): the lead switches it after one live read (the field names of the roaster object are in `schemas.ts`, `parsePoolLot`, and `FIELDS.newestLots` in `client.ts`). Configuration: `COFFEEDB_DAILY_SWITCH_PARAMETER` (below). Source calls are counted for the job (`CDB#LIMIT` / `DAILYJOB#<day>`, cap `DAILY_JOB_CALL_CAP` = 10) and the shared hour, never a user. Tests: `test/coffeedb/daily.test.ts`, `test/api/catalogue-daily.test.ts`.
+
 ### Open Food Facts lookup (M1-T4b)
 
 `GET /barcodes/{barcode}/open_food_facts` (`src/api/open-food-facts.ts`, docs/05 Barcode lookup, ADR 0005). In this order:
@@ -338,6 +352,7 @@ The contract's `Cursor` is HMAC-signed (`src/api/cursor.ts`): `base64url(HMAC-SH
 | `USER_POOL_ID` | The stage's Cognito user pool id, `^eu-central-1_[A-Za-z0-9]{1,55}$`. Missing or invalid: `DELETE /account` is 500 `UserPoolNotConfigured` before it changes anything; every other route works. `DELETE /account` also needs `PHOTO_BUCKET` (500 `PhotoBucketNotConfigured` without it). |
 | `PICTURES_BUCKET` | The pictures bucket `cupmark-catalogue-pictures-<stage>` (M7-T93, M7-T104), validated as a `cupmark-` bucket name. Missing or invalid: pictures are off. |
 | `PICTURES_SWITCH_PARAMETER` | Name of the Parameter Store value `/cupmark/<stage>/pictures-enabled` (M7-T93, ADR 0072 addendum). Pictures are on only when it is exactly `on`; missing, unreadable or anything else is off (the default). Re-read at most 60 s later. CDK creates no value. |
+| `COFFEEDB_DAILY_SWITCH_PARAMETER` | Name of the Parameter Store value `/cupmark/<stage>/coffeedb-daily-enabled` (M7-T100, ADR 0073). `GET /catalogue_daily` works only when it is exactly `on` and the lookup switch is on too; missing, unreadable or anything else is off (503, no source call). Re-read at most 60 s later. CDK creates no value; infra (M7-T101) must pass the name and grant `ssm:GetParameter` on that exact ARN. |
 | `COFFEEDB_SWITCH_PARAMETER` | Name of the Parameter Store value `/cupmark/<stage>/coffeedb-enabled` (M7-T74, ADR 0067 point 4). Lookups are on only when it is exactly `on`; missing, unreadable or anything else is off. Re-read at most 60 s later. CDK creates neither CoffeeDB parameter (M7-T25). |
 | `COFFEEDB_KEY_PARAMETER` | Name of the SecureString `/cupmark/<stage>/coffeedb-api-key`; read only while the switch is on. No usable key is off. |
 | `CURSOR_KEY_PARAMETER` | Name of a Parameter Store **SecureString** under `/cupmark/` (for example `/cupmark/<stage>/cursor-key`), holding standard base64 of at least 32 random bytes (for example `openssl rand -base64 32`). Missing, unreadable, not a SecureString or too short: list routes are 500 and no cursor is accepted or issued (fail closed); other routes work. A failed read is retried after 60 s at the earliest. |

@@ -1,0 +1,314 @@
+// "New today" (M7-T100; ADR 0073): three offered coffees of German roasters
+// a UTC day, the same for everyone, picked once and kept as ids only.
+//
+// Order of a request (GET /catalogue_daily, api/catalogue-daily.ts):
+// 1. Both switches: `/cupmark/<stage>/coffeedb-daily-enabled` and the lookup
+//    switch (and its key). Either off: unavailable (503), no table read of a
+//    pick and no source call.
+// 2. The stored pick of today's UTC date (`CDB#DAILY#de#<date>`, ids only, TTL
+//    the end of the day). When there is none, one is built: the newest offered
+//    lots are read (up to 3 pages of 200, stopping at 40 German lots), the
+//    three are chosen (pickDaily), the 24-hour cache is seeded with them, and
+//    the pick is stored by a conditional put: the first writer wins and every
+//    other request uses its item. A build that fails writes no pick (so the
+//    next request tries again); a build that finds nothing stores an empty
+//    pick for an hour.
+// 3. The display data of each picked coffee comes from the 24-hour coffee
+//    cache or one `GET coffee-lot` by its UUID; its roaster likewise. A coffee
+//    CoffeeDB no longer has (404) or no longer offers is dropped for the rest
+//    of the day, with no replacement.
+//
+// Every source call is the job's own: counted against the shared hour and the
+// job's cap of DAILY_JOB_CALL_CAP a day (lookup.ts), never a user. The user is
+// not read here at all. One log line with counts only.
+import type { PictureService } from '../pictures/service.ts';
+import type { CoffeeDbStore, DailyPickEntry } from '../repository/coffeedb-store.ts';
+import type { DailyLot, DailySource, LookupCoffee, LookupRoaster } from './lookup.ts';
+
+/** Germany for now; the key and the seed carry the country (ADR 0073 point 1.8). */
+export const DAILY_COUNTRY = 'de';
+/** The pool: source pages of 200 at these offsets, newest first, stopping at GERMAN_LOT_TARGET German lots (ADR 0073 point 1.2). */
+export const POOL_OFFSETS = [0, 200, 400] as const;
+export const GERMAN_LOT_TARGET = 40;
+/** How many coffees a day, and how recent "fresh" is (ADR 0073 point 1.3). */
+export const PICK_SIZE = 3;
+export const FRESH_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A release time this far after the start of the day is not a release time we trust (not fresh). */
+const FUTURE_SLACK_MS = 2 * DAY_MS;
+
+/**
+ * How a lot is known to be German. `lot_roaster`: the country of the roaster
+ * object the lot carries (ADR 0073 point 1.2, the decision). `roaster_list`:
+ * the cached German roaster list as a set of slugs (the fallback, for when a
+ * live read shows that lots do not carry their roaster's country). The lead
+ * switches it here after the one live check; nothing else changes.
+ */
+export type GermanSource = 'lot_roaster' | 'roaster_list';
+export const GERMAN_LOT_SOURCE: GermanSource = 'lot_roaster';
+
+/** German by the roaster the lot carries. */
+export function isGermanByLotRoaster(lot: Pick<DailyLot, 'roasterCountryCode'>): boolean {
+  return lot.roasterCountryCode === DAILY_COUNTRY;
+}
+
+/** German by the roaster's slug being in the cached German roaster list (the fallback). */
+export function isGermanBySlugSet(lot: Pick<DailyLot, 'roasterSlug'>, germanSlugs: ReadonlySet<string>): boolean {
+  return germanSlugs.has(lot.roasterSlug);
+}
+
+// ---- the seeded generator ----
+
+/** FNV-1a, 32 bits, over the UTF-8 bytes of `text`. */
+export function fnv1a(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const byte of Buffer.from(text, 'utf8')) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+/** mulberry32: a small seeded generator giving numbers in [0, 1). */
+export function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The seed text of a day: the same date and country always give the same generator. */
+export function seedText(country: string, date: string): string {
+  return `cupmark-daily|${country}|${date}`;
+}
+
+/** Days since 1970-01-01 of a UTC date `YYYY-MM-DD`. */
+export function dayNumber(date: string): number {
+  return Math.floor(Date.parse(`${date}T00:00:00.000Z`) / DAY_MS);
+}
+
+/** The weekly slot of a coffee: `hash(id) mod 7`. A coffee whose slot is the day's `dayNumber mod 7` is preferred (ADR 0073 point 1.4). */
+export function weeklySlot(catalogueCoffeeId: string): number {
+  return fnv1a(catalogueCoffeeId) % 7;
+}
+
+const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The pick of `date` from the candidates (ADR 0073 points 1.3 to 1.5): pure,
+ * with no clock and no randomness but the seed. The candidates must be
+ * offered lots of German roasters (the caller filters); a repeated coffee is
+ * used once. Fresh lots (released within FRESH_DAYS before the start of the
+ * day) come first, in the order picture, weekly slot, seeded random; at most
+ * one per roaster. When fewer than PICK_SIZE roasters are left, the rest is
+ * filled from the other lots, picture first, then newest release first. The
+ * result is in the order to show.
+ */
+export function pickDaily(candidates: readonly DailyLot[], country: string, date: string): DailyLot[] {
+  const unique = new Map<string, DailyLot>();
+  for (const lot of candidates) if (!unique.has(lot.catalogueCoffeeId)) unique.set(lot.catalogueCoffeeId, lot);
+  // Shuffled from a fixed order, so the pool's own order (the source's) does not matter.
+  const shuffled = [...unique.values()].sort((a, b) => byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
+  const random = mulberry32(fnv1a(seedText(country, date)));
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    const held = shuffled[i];
+    const other = shuffled[j];
+    if (held === undefined || other === undefined) continue;
+    shuffled[i] = other;
+    shuffled[j] = held;
+  }
+  const rank = new Map(shuffled.map((lot, index) => [lot.catalogueCoffeeId, index]));
+  const rankOf = (lot: DailyLot): number => rank.get(lot.catalogueCoffeeId) ?? 0;
+
+  const startOfDay = Date.parse(`${date}T00:00:00.000Z`);
+  const slot = dayNumber(date) % 7;
+  const isFresh = (lot: DailyLot): boolean =>
+    lot.releasedAtMs !== undefined && lot.releasedAtMs >= startOfDay - FRESH_DAYS * DAY_MS && lot.releasedAtMs <= startOfDay + FUTURE_SLACK_MS;
+  const picture = (lot: DailyLot): number => (lot.imageId === undefined ? 1 : 0);
+
+  const fresh = shuffled
+    .filter(isFresh)
+    .sort((a, b) => picture(a) - picture(b) || Number(weeklySlot(b.catalogueCoffeeId) === slot) - Number(weeklySlot(a.catalogueCoffeeId) === slot) || rankOf(a) - rankOf(b));
+  const others = shuffled
+    .filter((lot) => !isFresh(lot))
+    .sort((a, b) => picture(a) - picture(b) || (b.releasedAtMs ?? -Infinity) - (a.releasedAtMs ?? -Infinity) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
+
+  const chosen: DailyLot[] = [];
+  const roasters = new Set<string>();
+  for (const lot of [...fresh, ...others]) {
+    if (chosen.length >= PICK_SIZE) break;
+    if (roasters.has(lot.roasterSlug)) continue;
+    roasters.add(lot.roasterSlug);
+    chosen.push(lot);
+  }
+  return chosen;
+}
+
+// ---- the service ----
+
+/** A picked coffee as it is shown. */
+export interface DailyItem {
+  readonly coffee: LookupCoffee;
+  readonly roaster: LookupRoaster;
+}
+
+export type DailyOutcome =
+  | { readonly kind: 'ok'; readonly date: string; readonly nextChangeAt: Date; readonly items: readonly DailyItem[] }
+  /** Off, not set up, paused, or CoffeeDB cannot be asked and no pick exists (503). */
+  | { readonly kind: 'unavailable' };
+
+export interface DailyService {
+  get(now: Date): Promise<DailyOutcome>;
+}
+
+/** The one log line: fixed keys, fixed words and counts only. */
+export interface DailyLogLine {
+  readonly operation: 'coffeedb-daily';
+  /** off, not_available, not_reachable, built, lost_race, stored. */
+  readonly outcome: string;
+  readonly scanned: number;
+  readonly german: number;
+  readonly picked: number;
+  readonly shown: number;
+  readonly dropped: number;
+}
+
+export type DailyPickStore = Pick<CoffeeDbStore, 'readDailyPick' | 'writeDailyPick'>;
+
+export interface DailyServiceOptions {
+  readonly source: DailySource;
+  readonly store: DailyPickStore;
+  /** The `coffeedb-daily-enabled` switch (switch.ts, dailySwitch). */
+  readonly dailyOn: () => Promise<boolean>;
+  /** Makes the picture copies at build time; absent: none are made (the cards then fetch on first view). */
+  readonly pictures?: Pick<PictureService, 'warm'>;
+  readonly germanSource?: GermanSource;
+  readonly country?: string;
+  readonly log?: (line: DailyLogLine) => void;
+}
+
+interface Pool {
+  readonly candidates: readonly DailyLot[];
+  readonly scanned: number;
+}
+
+function defaultLog(line: DailyLogLine): void {
+  console.log(JSON.stringify(line));
+}
+
+const dayEnd = (date: string): Date => new Date(Date.parse(`${date}T00:00:00.000Z`) + DAY_MS);
+
+export function createDailyService(options: DailyServiceOptions): DailyService {
+  const { source, store } = options;
+  const country = options.country ?? DAILY_COUNTRY;
+  const germanSource = options.germanSource ?? GERMAN_LOT_SOURCE;
+  const log = options.log ?? defaultLog;
+  const unavailable: DailyOutcome = { kind: 'unavailable' };
+
+  /** The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). */
+  async function readPool(date: string): Promise<Pool | undefined> {
+    let slugs: ReadonlySet<string> | undefined;
+    if (germanSource === 'roaster_list') {
+      const listed = await source.germanRoasterSlugs();
+      if (listed.kind !== 'ok') return undefined;
+      slugs = listed.value;
+    }
+    const isGerman = (lot: DailyLot): boolean => (slugs === undefined ? isGermanByLotRoaster(lot) : isGermanBySlugSet(lot, slugs));
+    const candidates = new Map<string, DailyLot>();
+    let scanned = 0;
+    for (const offset of POOL_OFFSETS) {
+      const page = await source.newestOfferedLots(date, offset);
+      if (page.kind === 'not_found') break;
+      if (page.kind !== 'ok') return undefined;
+      scanned += page.value.items.length;
+      for (const lot of page.value.items) if (lot.offered && isGerman(lot)) candidates.set(lot.catalogueCoffeeId, lot);
+      if (candidates.size >= GERMAN_LOT_TARGET || !page.value.hasMore || page.value.items.length === 0) break;
+    }
+    return { candidates: [...candidates.values()], scanned };
+  }
+
+  const entryOf = (lot: DailyLot): DailyPickEntry => ({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
+
+  return {
+    async get(now) {
+      const date = now.toISOString().slice(0, 10);
+      const counts = { scanned: 0, german: 0, picked: 0, shown: 0, dropped: 0 };
+      const line = (outcome: string): void => {
+        log({ operation: 'coffeedb-daily', outcome, ...counts });
+      };
+
+      if (!(await options.dailyOn())) {
+        line('off');
+        return unavailable;
+      }
+      if (!(await source.available())) {
+        line('not_available');
+        return unavailable;
+      }
+
+      let outcome = 'stored';
+      let entries = await store.readDailyPick(country, date);
+      if (entries === undefined) {
+        const pool = await readPool(date);
+        if (pool === undefined) {
+          line('not_reachable');
+          return unavailable;
+        }
+        counts.scanned = pool.scanned;
+        counts.german = pool.candidates.length;
+        const picked = pickDaily(pool.candidates, country, date);
+        // Written before the pick, so a pick is never stored whose display data cannot be had without a call.
+        await source.seed(picked);
+        const mine = picked.map(entryOf);
+        if ((await store.writeDailyPick(country, date, mine, now)) === 'written') {
+          entries = mine;
+          outcome = 'built';
+          const warm = options.pictures;
+          if (warm !== undefined) {
+            await Promise.all(picked.flatMap((lot) => (lot.imageId === undefined ? [] : [warm.warm(lot.imageId)])));
+          }
+        } else {
+          // Another request stored its pick first: its pick is the day's.
+          entries = await store.readDailyPick(country, date);
+          outcome = 'lost_race';
+          if (entries === undefined) {
+            line('not_reachable');
+            return unavailable;
+          }
+        }
+      }
+      counts.picked = entries.length;
+
+      const items: DailyItem[] = [];
+      for (const entry of entries) {
+        const coffee = await source.coffee(entry);
+        if (coffee.kind === 'not_available' || coffee.kind === 'not_reachable') {
+          line(coffee.kind);
+          return unavailable;
+        }
+        if (coffee.kind === 'not_found' || !coffee.value.available || coffee.value.archived) {
+          counts.dropped += 1;
+          continue;
+        }
+        const roaster = await source.roaster(entry.roasterSlug);
+        if (roaster.kind === 'not_available' || roaster.kind === 'not_reachable') {
+          line(roaster.kind);
+          return unavailable;
+        }
+        if (roaster.kind === 'not_found') {
+          counts.dropped += 1;
+          continue;
+        }
+        items.push({ coffee: coffee.value, roaster: roaster.value });
+      }
+      counts.shown = items.length;
+      line(outcome);
+      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items };
+    },
+  };
+}

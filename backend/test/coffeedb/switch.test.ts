@@ -1,7 +1,7 @@
 // The CoffeeDB switch (M7-T74), with a fake SSM client and a fake clock.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, dailySwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/coffeedb-enabled';
 
@@ -141,5 +141,23 @@ describe('pictures switch (M7-T93)', () => {
     now = SWITCH_REFRESH_MS;
     expect(await reader()).toBe(true);
     expect(stub.sent).toHaveLength(2);
+  });
+});
+
+describe('the "New today" switch (M7-T100)', () => {
+  it('names its environment variable and reads only its own parameter, on only for exactly "on"', async () => {
+    expect(COFFEEDB_DAILY_SWITCH_PARAMETER_ENV).toBe('COFFEEDB_DAILY_SWITCH_PARAMETER');
+    const name = '/cupmark/dev/coffeedb-daily-enabled';
+    const stub = ssm(() => value('on'));
+    expect(await dailySwitch({ parameterName: name, client: stub.client })()).toBe(true);
+    expect(stub.sent).toEqual([{ Name: name }]);
+    expect(await dailySwitch({ parameterName: name, client: ssm(() => value('ON')).client })()).toBe(false);
+    for (const other of [NAME, '/cupmark/dev/pictures-enabled', '/other/dev/coffeedb-daily-enabled', '/cupmark/staging/coffeedb-daily-enabled', undefined]) {
+      const untouched = ssm(() => value('on'));
+      expect(await dailySwitch({ parameterName: other, client: untouched.client })()).toBe(false);
+      expect(untouched.sent).toEqual([]);
+    }
+    // The lookup switch does not accept the daily name.
+    expect(await coffeeDbSwitch({ parameterName: name, client: ssm(() => value('on')).client })()).toBe(false);
   });
 });

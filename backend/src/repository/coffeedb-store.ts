@@ -34,7 +34,7 @@ import { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
 import { pictureId } from '../coffeedb/ids.ts';
 import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from '../coffeedb/schemas.ts';
-import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
+import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { AccountDeletedError, CoffeeDbWriteIncompleteError, InvalidValuesError, WriteConflictError } from './errors.ts';
 import {
@@ -43,6 +43,9 @@ import {
   coffeeDbCoffeeRefKey,
   coffeeDbCountriesBuildKey,
   coffeeDbCountriesKey,
+  coffeeDbDailyJobKey,
+  coffeeDbDailyPickKey,
+  coffeeDbDailyPoolKey,
   coffeeDbHourBudgetKey,
   coffeeDbLookupCounterKey,
   coffeeDbPauseKey,
@@ -73,7 +76,7 @@ export const COFFEEDB_BATCH_ATTEMPTS = 3;
 const BATCH_BACKOFF_MS = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -111,6 +114,22 @@ export interface CoffeeDbLimits {
 }
 
 export type Reservation = 'reserved' | 'caller_cap' | 'budget' | 'paused';
+
+/** `job_cap`: the "New today" job's own cap of the UTC day is used up (not a caller's). */
+export type JobReservation = Exclude<Reservation, 'caller_cap'> | 'job_cap';
+
+/** One coffee of a stored daily pick: ids only (our id, CoffeeDB's UUID, the roaster's slug); no name, no address. */
+export interface DailyPickEntry {
+  readonly catalogueCoffeeId: string;
+  readonly coffeeId: string;
+  readonly roasterSlug: string;
+}
+
+/** The attribute names of a daily pick item: a test pins that nothing else is written. */
+export const DAILY_PICK_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'country', 'date', 'picks', 'built_at', 'expires_at'] as const;
+/** An empty pick (nothing found) is kept this long, so a quiet source is not asked at every opening. */
+export const DAILY_EMPTY_PICK_TTL_SECONDS = 60 * 60;
+const SECONDS_PER_DAY = 24 * 60 * 60;
 
 /** A picture's address and until when its record's 24-hour cache holds it (M7-T93). */
 export interface StoredPicture {
@@ -226,10 +245,25 @@ const coffeeValue = z
       imageUrl: c.imageUrl,
     }),
   );
+const poolLotValue = z
+  .object({ coffee: coffeeValue, releasedAtMs: z.number().int().optional(), roasterCountryCode: z.string().regex(COUNTRY_CODE).optional() })
+  .strict()
+  .transform((l): CoffeeDbPoolLot => ({ coffee: l.coffee, releasedAtMs: l.releasedAtMs, roasterCountryCode: l.roasterCountryCode }));
+const poolPageValue = z.object({ items: z.array(poolLotValue), hasMore: z.boolean() }).strict();
 const roasterPageValue = z.object({ items: z.array(roasterValue), hasMore: z.boolean() }).strict();
 const coffeePageValue = z.object({ items: z.array(coffeeValue), hasMore: z.boolean() }).strict();
 
 const epochSeconds = z.number().int().nonnegative();
+const dailyPickItem = z.object({
+  type: z.literal(ITEM.daily),
+  source: z.literal(SOURCE),
+  country: z.string().regex(COUNTRY_CODE),
+  date: z.string(),
+  expires_at: epochSeconds,
+  picks: z
+    .array(z.object({ catalogue_coffee_id: IdSchema, coffee_id: z.string().regex(COFFEEDB_UUID), roaster_slug: z.string().regex(ROASTER_SLUG) }).strict())
+    .max(3),
+});
 const cacheItem = z.object({
   type: z.literal(ITEM.cache),
   source: z.literal(SOURCE),
@@ -288,6 +322,11 @@ function checked(pattern: RegExp, value: string): string {
 function checkedPicture(imageId: string, imageUrl: string): string {
   if (parseImageUrl(imageUrl) !== imageUrl || pictureId(imageUrl) !== imageId) throw new InvalidValuesError('invalid picture address');
   return imageUrl;
+}
+
+/** The first second after the UTC day `date` (a calendar date), as epoch seconds. */
+function dayEndSeconds(date: string): number {
+  return toEpochSeconds(new Date(`${date}T00:00:00.000Z`)) + SECONDS_PER_DAY;
 }
 
 function checkHold(ms: number): void {
@@ -580,6 +619,154 @@ export class CoffeeDbStore {
       if (failed === undefined) throw error;
       if (failed.has(1)) throw new AccountDeletedError('the account is deleted', { cause: error });
       if (failed.has(0)) return 'caller_cap';
+      throw error;
+    }
+  }
+
+  // ---- "New today" (M7-T100; ADR 0073) ----
+
+  /** One cached source page of 200 of the newest offered lots, for the pick of `date` (`offset` 0, 200 or 400). */
+  public async readDailyPool(date: string, offset: number): Promise<CachedLookup<CachedPage<CoffeeDbPoolLot>> | undefined> {
+    return this.#cacheOf(await this.#get(coffeeDbDailyPoolKey(date, offset)), poolPageValue);
+  }
+
+  public async writeDailyPool(date: string, offset: number, result: CachedLookup<CachedPage<CoffeeDbPoolLot>>, fetchedAt: Date): Promise<void> {
+    await this.#putCache(coffeeDbDailyPoolKey(date, offset), result, fetchedAt);
+  }
+
+  /** The stored pick of `date`, while it lives (compared with the clock: the TTL delete comes later); undefined when there is none, it is for another day, or it does not decode. */
+  public async readDailyPick(country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
+    const parsed = dailyPickItem.safeParse(await this.#get(coffeeDbDailyPickKey(country, date)));
+    if (!parsed.success || parsed.data.date !== date || parsed.data.country !== country) return undefined;
+    if (!this.#fresh(parsed.data.expires_at) || parsed.data.expires_at > dayEndSeconds(date)) return undefined;
+    return parsed.data.picks.map((p) => ({ catalogueCoffeeId: p.catalogue_coffee_id, coffeeId: p.coffee_id, roasterSlug: p.roaster_slug }));
+  }
+
+  /**
+   * Stores the pick of `date` once, by a conditional put: the first writer
+   * wins ('written'), every other gets 'exists' and reads the winner's item
+   * (an item whose TTL has passed but is not yet deleted does not count). Ids
+   * only. The TTL is the end of the UTC day, so the item never outlives the
+   * day it was built on; an empty pick lives one hour (at most to the day's
+   * end). `builtAt` must lie on `date`.
+   */
+  public async writeDailyPick(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
+    if (entries.length > 3 || utcOf(builtAt, 'build time').slice(0, 10) !== date) throw new InvalidValuesError('invalid daily pick');
+    const builtSeconds = toEpochSeconds(builtAt);
+    const end = dayEndSeconds(date);
+    const expiresAt = entries.length === 0 ? Math.min(builtSeconds + DAILY_EMPTY_PICK_TTL_SECONDS, end) : end;
+    const item = {
+      ...coffeeDbDailyPickKey(country, date),
+      type: ITEM.daily,
+      source: SOURCE,
+      country,
+      date,
+      picks: entries.map((e) => ({ catalogue_coffee_id: e.catalogueCoffeeId, coffee_id: checked(COFFEEDB_UUID, e.coffeeId), roaster_slug: checked(ROASTER_SLUG, e.roasterSlug) })),
+      built_at: utcOf(builtAt, 'build time'),
+      expires_at: expiresAt,
+    };
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: item,
+          ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
+          ExpressionAttributeValues: { ':now': builtSeconds },
+        }),
+      );
+      return 'written';
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return 'exists';
+      throw error;
+    }
+  }
+
+  /**
+   * Reserves `calls` source calls for the "New today" job, in one transaction:
+   * the shared budget of the current UTC hour, the pause (none in force), and
+   * the job's own counter of the UTC day (`CDB#LIMIT` / `DAILYJOB#<day>`)
+   * below `jobCap`. No caller is counted. Nothing is counted unless all hold.
+   * Order of the answers when several refuse: the job's cap, the pause, the budget.
+   */
+  public async reserveJob(calls: number, limits: CoffeeDbLimits, jobCap: number): Promise<JobReservation> {
+    checkLimit(limits.hourlyBudget, 'hourly budget');
+    checkLimit(jobCap, 'job cap');
+    if (!Number.isSafeInteger(calls) || calls < 1) throw new InvalidValuesError('invalid number of calls');
+    if (calls > jobCap) return 'job_cap';
+    if (calls > limits.hourlyBudget) return 'budget';
+    const now = this.#now();
+    const hourStart = new Date(`${utcOf(now).slice(0, 13)}:00:00.000Z`);
+    const day = utcOf(now).slice(0, 10);
+    try {
+      await this.#client.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Update: {
+                TableName: this.#table,
+                Key: coffeeDbHourBudgetKey(now),
+                UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #calls :n',
+                ConditionExpression: 'attribute_not_exists(#calls) OR #calls <= :room',
+                ExpressionAttributeNames: { '#type': 'type', '#calls': 'calls' },
+                ExpressionAttributeValues: {
+                  ':type': ITEM.budget,
+                  ':expires': toEpochSeconds(hourStart) + COFFEEDB_BUDGET_TTL_SECONDS,
+                  ':n': calls,
+                  ':room': limits.hourlyBudget - calls,
+                },
+              },
+            },
+            {
+              ConditionCheck: {
+                TableName: this.#table,
+                Key: coffeeDbPauseKey(),
+                ConditionExpression: 'attribute_not_exists(pk) OR until_ms <= :now',
+                ExpressionAttributeValues: { ':now': now.getTime() },
+              },
+            },
+            {
+              Update: {
+                TableName: this.#table,
+                Key: coffeeDbDailyJobKey(day),
+                UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #calls :n',
+                ConditionExpression: 'attribute_not_exists(#calls) OR #calls <= :room',
+                ExpressionAttributeNames: { '#type': 'type', '#calls': 'calls' },
+                ExpressionAttributeValues: { ':type': ITEM.job, ':expires': dayEndSeconds(day) + SECONDS_PER_DAY, ':n': calls, ':room': jobCap - calls },
+              },
+            },
+          ],
+        }),
+      );
+      return 'reserved';
+    } catch (error) {
+      const failed = cancelledAt(error);
+      if (failed === undefined) throw error;
+      if (failed.has(2)) return 'job_cap';
+      if (failed.has(1)) return 'paused';
+      if (failed.has(0)) return 'budget';
+      throw error;
+    }
+  }
+
+  /** Counts one picture copy of the "New today" build against the job's own cap of the UTC day (not a caller's). */
+  public async reserveJobPicture(cap: number): Promise<'reserved' | 'job_cap'> {
+    checkLimit(cap, 'picture cap');
+    if (cap === 0) return 'job_cap';
+    const day = utcOf(this.#now()).slice(0, 10);
+    try {
+      await this.#client.send(
+        new UpdateCommand({
+          TableName: this.#table,
+          Key: coffeeDbDailyJobKey(day),
+          UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #pictures :one',
+          ConditionExpression: 'attribute_not_exists(#pictures) OR #pictures < :cap',
+          ExpressionAttributeNames: { '#type': 'type', '#pictures': 'pictures' },
+          ExpressionAttributeValues: { ':type': ITEM.job, ':expires': dayEndSeconds(day) + SECONDS_PER_DAY, ':one': 1, ':cap': cap },
+        }),
+      );
+      return 'reserved';
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return 'job_cap';
       throw error;
     }
   }

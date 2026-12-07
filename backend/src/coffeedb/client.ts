@@ -34,9 +34,10 @@ import {
   pageEnvelope,
   parseCoffee,
   parseCountry,
+  parsePoolLot,
   parseRoaster,
 } from './schemas.ts';
-import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from './schemas.ts';
+import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from './schemas.ts';
 
 export type { Fetch } from '../openfoodfacts/fetching.ts';
 
@@ -55,6 +56,8 @@ export const FIELDS = {
   roaster: 'slug,name,city,country_code,website',
   coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
   coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
+  /** "New today" (M7-T100): the coffee fields plus `released_at` and the roaster the lot carries. The exact name of the roaster's country field is confirmed by one live read (ADR 0073). */
+  newestLots: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,released_at,roaster',
 } as const;
 
 export type CoffeeDbResult<T> =
@@ -101,6 +104,8 @@ export interface CoffeeDbClient {
   roastersOfCountry(countryCode: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbRoaster>>>;
   /** `GET /v1/roasters/{slug}/coffee-lots?available=true`: one page of the coffees the roaster offers (ADR 0070 point 1.1), in the source's order. */
   coffeesOfRoaster(roasterSlug: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbCoffee>>>;
+  /** `GET /v1/coffee-lots?available=true&order=-released`: one page of the newest offered coffees of all roasters ("New today", ADR 0073). Records the pick cannot use are skipped. */
+  newestOfferedLots(position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbPoolLot>>>;
   /** `GET /v1/coffee-lots/{id}`: one coffee. */
   coffee(coffeeId: string): Promise<CoffeeDbResult<CoffeeDbCoffee>>;
   /** `GET /v1/roasters/{slug}`: one roaster. */
@@ -188,6 +193,19 @@ function pageOf<T>(payload: unknown, limit: number, parse: (value: unknown) => T
     return item;
   });
   return { items, hasMore };
+}
+
+/** One page of the newest offered lots: a page that does not say whether more follows is refused; a record the pick cannot use is skipped. */
+function poolPageOf(payload: unknown, limit: number): CoffeeDbPage<CoffeeDbPoolLot> {
+  const { data, hasMore } = listOf(payload, limit);
+  if (hasMore === undefined) throw new CoffeeDbRequestError('malformed');
+  return {
+    items: data.flatMap((value) => {
+      const lot = parsePoolLot(value);
+      return lot === undefined ? [] : [lot];
+    }),
+    hasMore,
+  };
 }
 
 /** The record of a one-record read: `{ data: { ... } }` or the bare record. */
@@ -299,6 +317,11 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
       if (!ROASTER_SLUG.test(roasterSlug) || !isPosition(position)) return invalidRequest();
       const url = requestUrl(`/roasters/${roasterSlug}/coffee-lots`, { available: 'true', fields: FIELDS.coffeeList, ...page(position) });
       return get(url, (payload) => pageOf(payload, position.limit, parseCoffee));
+    },
+    newestOfferedLots(position) {
+      if (!isPosition(position)) return invalidRequest();
+      const url = requestUrl('/coffee-lots', { available: 'true', order: '-released', fields: FIELDS.newestLots, ...page(position) });
+      return get(url, (payload) => poolPageOf(payload, position.limit));
     },
     coffee(coffeeId) {
       if (!COFFEEDB_UUID.test(coffeeId)) return invalidRequest();

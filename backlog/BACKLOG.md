@@ -5026,7 +5026,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `GET /catalogue_daily` (token required; no query parameter now, Germany only; a later `country_id` is a proposed addition, ADR 0073 point 1.8): answers up to three `CatalogueCoffee` items with their roaster and `image_id` (as M7-T92), the UTC date they are for (`date`), and `next_change_at` (next 00:00 UTC); 503 when CoffeeDB cannot be asked, 429 like the pick flow. Response only, no request body. API version bumped, generated types updated, lints and tests pass; the route is in the infra route list as not yet wired until M7-T101.
 
 ### M7-T100 Backend: pick and serve the daily coffees
-- status: todo
+- status: done (not deployed: the route and the parameter are wired by M7-T101; the German-lot source is `GERMAN_LOT_SOURCE` in `backend/src/coffeedb/daily.ts`, `lot_roaster` until the lead's one live read, fallback `roaster_list`; the lot's roaster field names are in `parsePoolLot` and `FIELDS.newestLots` and are to be confirmed by that read)
 - owner: backend-engineer
 - batch: server-daily
 - depends: M7-T99, M7-T93
@@ -5042,6 +5042,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T99
 - implements: ADR 0073
 - acceptance:
+  - Names from M7-T100: environment variable `COFFEEDB_DAILY_SWITCH_PARAMETER` on the API function with the value `/cupmark/<stage>/coffeedb-daily-enabled` (a name matching `^/cupmark/(dev|prod)/coffeedb-daily-enabled$`), and `ssm:GetParameter` on exactly that parameter's ARN; no other new environment variable, resource or permission (the job's counters and the pick are items in the existing table).
   - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; the API function may read `/cupmark/<stage>/coffeedb-daily-enabled` (test); no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
 
 ### M7-T102 iOS: the "New today" section with bag cards
