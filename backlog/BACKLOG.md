@@ -7024,6 +7024,29 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - acceptance:
   - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.
 
+### M7-T109 Backend: accept the larger pictures real shops serve
+- status: todo
+- owner: backend-engineer
+- depends: M7-T93, M7-T104
+- implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.
+- cause (lead, from the dev logs and the source): `getCataloguePicture` answered 503 `image_too_big` for the card's coffee. Its picture (a Shopify PNG, 1705 x 2557 px, 4.7 MB) is over both limits, `MAX_PICTURE_BYTES` 3 MiB (`pictures/fetcher.ts`) and `MAX_PIXELS` 4 million (`pictures/image.ts`). Shop pictures are often this size.
+- acceptance:
+  - Raise the limits to 8 MiB and 9 million pixels (3000 x 3000); the other guards stay (interlaced PNG refused, type by the first bytes, size read from the header before decoding, https only, 2 redirects, SSRF guard). Check the decode of a 9 MP PNG and JPEG stays inside the function's memory and time (measure in a test, or lower the pixel limit and say why); a note in ADR 0072 (addendum) with the new numbers and the reason.
+  - Tests: a 5 MB and a 2500 x 3000 picture now give a tile; one above the new limits is still refused as before; the existing refusal tests follow the new numbers.
+  - The lead deploys to dev after review (ADR 0054) and checks the card on the phone.
+
+### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included
+- status: todo
+- owner: ios-engineer
+- depends: M7-T102, M2-T156 (bag look), M7-T104 (pictures live; the lead switched `pictures-enabled` on in dev, 2026-12-07)
+- implements: owner, 2026-12-07: "of course i want the bag to look like the bag"; on coffees with a good bag the bag screen shows the plain stock bag.
+- acceptance:
+  - Cause found from the owner's screenshots (2026-12-07): the shelf shows the look with the package front on it, but the bag screen's `BagGraphicView` draws only `BagLook.bag` (the plain coloured bag) and leaves out `BagLook.label` (the package front) that the shelf lays on top (`HomeCarouselView`, `look.label`). Fix: the bag screen graphic draws bag and label exactly as the shelf does (one shared view, so they cannot differ again), also in the blurred backdrop; a test that the same look gives the same composition on both. Also a failed look is tried again when pictures come on.
+  - "New today": a card whose coffee has a picture that has not loaded yet shows the stock bag, not the cup icon, then the look when it arrives.
+  - A "New today" card draws the bag look made from the coffee's own picture (same maker as the shelf, M2-T156), with the stock art only where no picture exists or the look is poor; the 72 pt picture tile goes away. Same on the shelf and the bag screen for bags of a catalogue coffee.
+  - Nothing is stored for a card beyond what the shelf look cache keeps; no free text; tests for the choice (picture, no picture, look failed, retry after failure).
+  - Mac: the touched UI tests.
+
 ### M7-T106 iOS: "Roasters near me" places towns the city table does not know
 - status: done
 - owner: ios-engineer
