@@ -44,6 +44,8 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('GET', '/catalogue_images/{image_id}'),
   // ADR 0072 addendum (M7-T104): the server copy of a CoffeeDB picture.
   api('GET', '/catalogue_pictures/{image_id}'),
+  // ADR 0073 (M7-T101): the daily coffees.
+  api('GET', '/catalogue_daily'),
   api('GET', '/shelf'),
   api('POST', '/shelf'),
   api('GET', '/shelf/{shelf_entry_id}'),

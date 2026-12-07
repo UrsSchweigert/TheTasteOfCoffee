@@ -5066,7 +5066,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Picture addresses pass the M7-T93 check; the log line carries counts only. docs/05 and backend README updated; backend tests pass.
 
 ### M7-T101 Infra: route for the daily coffees
-- status: todo
+- status: done (not deployed; the lead sets `/cupmark/<stage>/coffeedb-daily-enabled` by hand)
 - owner: infra-engineer
 - batch: server-daily
 - depends: M7-T99
