@@ -6,8 +6,18 @@
 //   JPEG (FF D8 FF), PNG (the 8-byte signature) or WebP (RIFF....WEBP).
 //   Anything else is refused.
 // - The size is read from the header before anything is decoded; more than
-//   MAX_PIXELS (4 million, 2000 x 2000) is refused, so a small file that
-//   claims to be huge cannot exhaust the function's memory (256 MB).
+//   MAX_PIXELS (9 million, 3000 x 3000; M7-T109, shops serve pictures of 4 to
+//   8 megapixels) is refused, so a small file that claims to be huge cannot
+//   exhaust the function's memory.
+// - Decoding needs far more memory than the file: measured at 9 megapixels,
+//   about 28 bytes a pixel for a PNG, 18 for a WebP and 28 to 45 for a JPEG
+//   (by its chroma subsampling), on top of the function's own 110 MB or so.
+//   That is up to 400 MB, more than a 256 MB function has. So when the
+//   function's memory is known (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE),
+//   a picture whose decode would not fit is refused as `too_big` from its
+//   header, before decoding, instead of the function being killed
+//   (pixelBudget; ADR 0072 addendum of M7-T109). With enough memory the only
+//   limit is MAX_PIXELS.
 // - The picture is decoded to pixels, laid on white (a transparent PNG or
 //   WebP has no background of its own), shrunk to fit TILE_SIDE pixels on the
 //   long side by averaging (never enlarged), and encoded again as a JPEG:
@@ -25,7 +35,18 @@ import { stripJpeg } from '../images/jpeg.ts';
 import { decodeWebp } from './webp.ts';
 import type { Rgba } from './webp.ts';
 
-export const MAX_PIXELS = 4_000_000;
+export const MAX_PIXELS = 9_000_000;
+/** What the function itself holds before a picture is decoded (runtime, bundle, SDK clients), in MB; measured about 85 to 100, rounded up. */
+export const MEMORY_RESERVE_MB = 110;
+/**
+ * Peak memory of a decode in bytes per pixel, over what the function holds
+ * anyway; measured with 3000 x 3000 pictures (ADR 0072 addendum, M7-T109).
+ * A JPEG costs by its coefficients: `jpegBase + jpegPerLoad x load`, where
+ * load is 3 without chroma subsampling (4:4:4), 1.5 for 4:2:0, 1 for grey.
+ */
+export const DECODE_BYTES_PER_PIXEL = { png: 28, webp: 18, jpegBase: 12, jpegPerLoad: 11 } as const;
+/** jpeg-js counts its own big allocations; 9 megapixels at 4:4:4 count about 171 MB, four full components about 216 MB. */
+const JPEG_DECODER_MEMORY_MB = 256;
 export const TILE_SIDE = 320;
 export const TARGET_BYTES = 30 * 1024;
 /** Tried in order; the first result within a tolerance of the target wins, else the smallest. */
@@ -43,6 +64,35 @@ interface Sniffed {
   readonly height: number;
 }
 
+interface Size {
+  readonly width: number;
+  readonly height: number;
+  /** JPEG only: coefficients per pixel, summed over the components (3 at 4:4:4, 1.5 at 4:2:0). */
+  readonly load?: number;
+}
+
+/** The worst a JPEG frame can be: four components, none subsampled. */
+const JPEG_WORST_LOAD = 4;
+
+/** The coefficient load of a JPEG frame header at `i` (its marker), from the sampling factors; the worst when they cannot be read. */
+function jpegLoad(bytes: Uint8Array, i: number): number {
+  const count = bytes[i + 9] ?? 0;
+  if (count < 1 || count > 4 || i + 10 + count * 3 > bytes.length) return JPEG_WORST_LOAD;
+  let sum = 0;
+  let hMax = 1;
+  let vMax = 1;
+  for (let k = 0; k < count; k += 1) {
+    const sampling = bytes[i + 11 + k * 3] ?? 0;
+    const h = sampling >> 4;
+    const v = sampling & 0x0f;
+    if (h < 1 || h > 4 || v < 1 || v > 4) return JPEG_WORST_LOAD;
+    sum += h * v;
+    hMax = Math.max(hMax, h);
+    vMax = Math.max(vMax, v);
+  }
+  return sum / (hMax * vMax);
+}
+
 const u16be = (b: Uint8Array, i: number): number => ((b[i] ?? 0) << 8) | (b[i + 1] ?? 0);
 const u32be = (b: Uint8Array, i: number): number => (((b[i] ?? 0) << 24) | ((b[i + 1] ?? 0) << 16) | ((b[i + 2] ?? 0) << 8) | (b[i + 3] ?? 0)) >>> 0;
 const u24le = (b: Uint8Array, i: number): number => (b[i] ?? 0) | ((b[i + 1] ?? 0) << 8) | ((b[i + 2] ?? 0) << 16);
@@ -50,8 +100,8 @@ const ascii = (b: Uint8Array, i: number, n: number): string => String.fromCharCo
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-/** The width and height from the frame header of a JPEG (SOF0 to SOF15 but DHT, JPG and DAC), or undefined. */
-function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+/** The width, height and coefficient load from the frame header of a JPEG (SOF0 to SOF15 but DHT, JPG and DAC), or undefined. */
+function jpegSize(bytes: Uint8Array): Size | undefined {
   let i = 2;
   while (i + 4 <= bytes.length) {
     if (bytes[i] !== 0xff) return undefined;
@@ -70,14 +120,14 @@ function jpegSize(bytes: Uint8Array): { width: number; height: number } | undefi
     const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
     if (isFrame) {
       if (i + 9 > bytes.length) return undefined;
-      return { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7) };
+      return { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7), load: jpegLoad(bytes, i) };
     }
     i += 2 + length;
   }
   return undefined;
 }
 
-function webpSize(bytes: Uint8Array): { width: number; height: number } | undefined {
+function webpSize(bytes: Uint8Array): Size | undefined {
   const chunk = ascii(bytes, 12, 4);
   if (chunk === 'VP8 ' && bytes.length >= 30 && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
     return { width: (bytes[26] ?? 0) | (((bytes[27] ?? 0) & 0x3f) << 8), height: (bytes[28] ?? 0) | (((bytes[29] ?? 0) & 0x3f) << 8) };
@@ -90,9 +140,8 @@ function webpSize(bytes: Uint8Array): { width: number; height: number } | undefi
   return undefined;
 }
 
-/** The type from the first bytes, and the size from the header; undefined when it is none of the three or the header is not readable. */
-export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
-  let found: { type: PictureType; size: { width: number; height: number } | undefined } | undefined;
+function sniff(bytes: Uint8Array): (Sniffed & { readonly load?: number }) | undefined {
+  let found: { type: PictureType; size: Size | undefined } | undefined;
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     found = { type: 'jpeg', size: jpegSize(bytes) };
   } else if (bytes.length >= 24 && PNG_SIGNATURE.every((byte, index) => bytes[index] === byte) && ascii(bytes, 12, 4) === 'IHDR') {
@@ -103,6 +152,47 @@ export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
   }
   if (found?.size === undefined) return undefined;
   return { type: found.type, ...found.size };
+}
+
+/** The type from the first bytes, and the size from the header; undefined when it is none of the three or the header is not readable. */
+export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
+  const found = sniff(bytes);
+  return found === undefined ? undefined : { type: found.type, width: found.width, height: found.height };
+}
+
+/** Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE (whole MB) as a number; undefined when it is absent or not a plain number (a test, a local run). */
+export function functionMemoryMb(value: string | undefined): number | undefined {
+  return value !== undefined && /^[1-9]\d{1,5}$/.test(value) ? Number(value) : undefined;
+}
+
+export interface PixelBudgetInput {
+  readonly type: PictureType;
+  /** The size of the downloaded file in bytes. */
+  readonly fileBytes: number;
+  /** The function's memory in MB; undefined when it is not known (no limit but MAX_PIXELS). */
+  readonly memoryMb: number | undefined;
+  /** JPEG only (see DECODE_BYTES_PER_PIXEL); the worst is assumed when absent. */
+  readonly jpegLoad?: number;
+}
+
+/**
+ * The most pixels a picture of this type may have: MAX_PIXELS, or fewer when
+ * the function's memory would not hold its decode. The file is counted twice
+ * (the fetch holds its pieces and the joined copy for a moment).
+ */
+export function pixelBudget(input: PixelBudgetInput): number {
+  if (input.memoryMb === undefined) return MAX_PIXELS;
+  const perPixel =
+    input.type === 'jpeg'
+      ? DECODE_BYTES_PER_PIXEL.jpegBase + DECODE_BYTES_PER_PIXEL.jpegPerLoad * (input.jpegLoad ?? JPEG_WORST_LOAD)
+      : DECODE_BYTES_PER_PIXEL[input.type];
+  const free = (input.memoryMb - MEMORY_RESERVE_MB) * 1024 * 1024 - 2 * input.fileBytes;
+  return Math.max(0, Math.min(MAX_PIXELS, Math.floor(free / perPixel)));
+}
+
+export interface TileOptions {
+  /** The function's memory in MB (functionMemoryMb); undefined: only MAX_PIXELS limits a picture. */
+  readonly memoryMb?: number | undefined;
 }
 
 /** Straight RGBA pixels laid on white and shrunk by averaging so that the long side is at most TILE_SIDE. Alpha of the result is 255. */
@@ -149,21 +239,23 @@ function shrink(source: Rgba): Rgba {
 
 async function pixelsOf(bytes: Uint8Array, type: PictureType): Promise<Rgba> {
   if (type === 'jpeg') {
-    const image = decodeJpeg(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: MAX_PIXELS / 1_000_000 + 0.1, maxMemoryUsageInMB: 150 });
+    const image = decodeJpeg(bytes, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: MAX_PIXELS / 1_000_000 + 0.1, maxMemoryUsageInMB: JPEG_DECODER_MEMORY_MB });
     return { width: image.width, height: image.height, data: image.data };
   }
   if (type === 'png') {
     const image = PNG.sync.read(Buffer.from(bytes));
-    return { width: image.width, height: image.height, data: new Uint8Array(image.data) };
+    // A view of the decoder's buffer, not a second copy of the pixels.
+    return { width: image.width, height: image.height, data: new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength) };
   }
   return decodeWebp(bytes);
 }
 
 /** The small JPEG tile of a downloaded file, or the reason it could not be made. Never throws. */
-export async function makeTile(bytes: Uint8Array): Promise<TileResult> {
-  const sniffed = sniffPicture(bytes);
+export async function makeTile(bytes: Uint8Array, options: TileOptions = {}): Promise<TileResult> {
+  const sniffed = sniff(bytes);
   if (sniffed === undefined) return { kind: 'failed', reason: 'not_image' };
-  if (sniffed.width < 1 || sniffed.height < 1 || sniffed.width * sniffed.height > MAX_PIXELS) return { kind: 'failed', reason: 'too_big' };
+  const budget = pixelBudget({ type: sniffed.type, fileBytes: bytes.byteLength, memoryMb: options.memoryMb, ...(sniffed.load === undefined ? {} : { jpegLoad: sniffed.load }) });
+  if (sniffed.width < 1 || sniffed.height < 1 || sniffed.width * sniffed.height > budget) return { kind: 'failed', reason: 'too_big' };
   try {
     const pixels = await pixelsOf(bytes, sniffed.type);
     // The decoder's own size must be the header's: a file that says one size and holds another is refused.

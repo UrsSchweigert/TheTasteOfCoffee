@@ -3,7 +3,7 @@
 import { deflateSync, crc32 } from 'node:zlib';
 import { decode as decodeJpeg } from 'jpeg-js';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PIXELS, TARGET_BYTES, TILE_SIDE, makeTile, sniffPicture } from '../../src/pictures/image.ts';
+import { MAX_PIXELS, TARGET_BYTES, TILE_SIDE, functionMemoryMb, makeTile, pixelBudget, sniffPicture } from '../../src/pictures/image.ts';
 import { markersOf, contains } from '../images/jpeg-fixtures.ts';
 import { SECRETS, busyPixels, jpegOf, pngOf, webpOf, withCameraMetadata } from './picture-fixtures.ts';
 import type { Pixels } from './picture-fixtures.ts';
@@ -144,26 +144,49 @@ describe('metadata is gone (ADR 0011)', () => {
   });
 });
 
+// Headers are patched on small files, so no big picture is made or decoded where only the size check is meant.
+const sized = (width: number, height: number): { jpeg: Uint8Array; png: Uint8Array } => {
+  const jpeg = Buffer.from(jpegOf(busyPixels(16, 16)));
+  const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+  jpeg.writeUInt16BE(height, sof + 5);
+  jpeg.writeUInt16BE(width, sof + 7);
+  const png = Buffer.from(pngOf(busyPixels(16, 16)));
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  return { jpeg: new Uint8Array(jpeg), png: new Uint8Array(png) };
+};
+
+describe('the larger pictures real shops serve (M7-T109)', () => {
+  it('a 2500 x 3000 picture gives a tile, as a PNG and as a JPEG', async () => {
+    const pixels = busyPixels(2500, 3000);
+    expect(sizeOf(await okTile(jpegOf(pixels, 80)))).toStrictEqual({ width: 267, height: TILE_SIDE });
+    expect(sizeOf(await okTile(pngOf(pixels)))).toStrictEqual({ width: 267, height: TILE_SIDE });
+  });
+
+  it('a picture of the size that had no tile (1705 x 2557, over the old 4 million pixels) gives one', async () => {
+    const tile = await okTile(jpegOf(busyPixels(1705, 2557), 80));
+    expect(sizeOf(tile)).toStrictEqual({ width: 213, height: TILE_SIDE });
+    expect(tile.byteLength).toBeLessThanOrEqual(TARGET_BYTES * 1.15);
+  });
+
+  it('a file of more than 5 MB gives a tile', async () => {
+    const png = pngOf(busyPixels(1400, 1400));
+    expect(png.byteLength).toBeGreaterThan(5_000_000);
+    expect(png.byteLength).toBeLessThan(8 * 1024 * 1024);
+    expect(sizeOf(await okTile(png))).toStrictEqual({ width: TILE_SIDE, height: TILE_SIDE });
+  });
+});
+
 describe('size limits and bad files', () => {
-  it('refuses a picture over 4 million pixels, by its header and before decoding', async () => {
-    expect(MAX_PIXELS).toBe(4_000_000);
-    // Headers are patched on small files, so no big picture is made or decoded here.
-    const sized = (width: number, height: number): { jpeg: Uint8Array; png: Uint8Array } => {
-      const jpeg = Buffer.from(jpegOf(busyPixels(16, 16)));
-      const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
-      jpeg.writeUInt16BE(height, sof + 5);
-      jpeg.writeUInt16BE(width, sof + 7);
-      const png = Buffer.from(pngOf(busyPixels(16, 16)));
-      png.writeUInt32BE(width, 16);
-      png.writeUInt32BE(height, 20);
-      return { jpeg: new Uint8Array(jpeg), png: new Uint8Array(png) };
-    };
-    const over = sized(2100, 2000);
+  it('refuses a picture over 9 million pixels, by its header and before decoding', async () => {
+    expect(MAX_PIXELS).toBe(9_000_000);
+    const over = sized(3100, 3000);
     expect(await makeTile(over.jpeg)).toStrictEqual({ kind: 'failed', reason: 'too_big' });
     expect(await makeTile(over.png)).toStrictEqual({ kind: 'failed', reason: 'too_big' });
-    expect(await makeTile(sized(4001, 1000).png)).toStrictEqual({ kind: 'failed', reason: 'too_big' });
-    // Exactly 4 million passes the size check (and then fails as a file whose header lies).
-    const exact = sized(2000, 2000);
+    expect(await makeTile(sized(3001, 3000).png)).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    expect(await makeTile(sized(9001, 1000).png)).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    // Exactly 9 million passes the size check (and then fails as a file whose header lies).
+    const exact = sized(3000, 3000);
     expect(await makeTile(exact.png)).toStrictEqual({ kind: 'failed', reason: 'decode' });
     expect(await makeTile(exact.jpeg)).toStrictEqual({ kind: 'failed', reason: 'decode' });
   });
@@ -235,5 +258,75 @@ describe('a PNG that inflates far past its size', () => {
 
   it('the same data in a non-interlaced PNG is refused as undecodable', async () => {
     expect(await makeTile(bomb(0))).toStrictEqual({ kind: 'failed', reason: 'decode' });
+  });
+});
+
+describe('the function\'s memory (M7-T109): a decode that would not fit is refused from the header', () => {
+  const MIB = 1024 * 1024;
+
+  it('reads Lambda\'s memory variable, and nothing else', () => {
+    expect(functionMemoryMb('256')).toBe(256);
+    expect(functionMemoryMb('1024')).toBe(1024);
+    expect(functionMemoryMb('10240')).toBe(10240);
+    for (const value of [undefined, '', '0', '7', '-256', '256MB', '2.5', '1e3', ' 256', '0256', '12345678']) expect(functionMemoryMb(value)).toBeUndefined();
+  });
+
+  it('with no known memory the only limit is the pixel limit', () => {
+    for (const type of ['jpeg', 'png', 'webp'] as const) expect(pixelBudget({ type, fileBytes: 8 * MIB, memoryMb: undefined })).toBe(MAX_PIXELS);
+  });
+
+  it('at 256 MB: the PNG that had no tile (1705 x 2557, 4.7 MB) fits; 2500 x 3000 does not', () => {
+    const png = pixelBudget({ type: 'png', fileBytes: 4_700_000, memoryMb: 256 });
+    expect(png).toBeGreaterThan(1705 * 2557);
+    expect(png).toBeLessThan(2500 * 3000);
+    // (256 - 110) MB less twice the file, at 28 bytes a pixel.
+    expect(png).toBe(Math.floor((146 * MIB - 2 * 4_700_000) / 28));
+  });
+
+  it('a JPEG costs by its chroma subsampling: 4:2:0 gets more pixels than 4:4:4, an unknown frame the fewest', () => {
+    const at = (jpegLoad?: number): number => pixelBudget({ type: 'jpeg', fileBytes: MIB, memoryMb: 256, ...(jpegLoad === undefined ? {} : { jpegLoad }) });
+    expect(at(1.5)).toBe(Math.floor((144 * MIB) / 28.5));
+    expect(at(3)).toBe(Math.floor((144 * MIB) / 45));
+    expect(at()).toBe(at(4));
+    expect(at(1.5)).toBeGreaterThan(at(3));
+    expect(at(3)).toBeGreaterThan(at());
+    // What worked before still does: 2000 x 2000 at 4:2:0.
+    expect(at(1.5)).toBeGreaterThan(4_000_000);
+  });
+
+  it('with 1024 MB every type gets the whole pixel limit, even at the largest file; with less than the reserve, nothing', () => {
+    for (const type of ['jpeg', 'png', 'webp'] as const) expect(pixelBudget({ type, fileBytes: 8 * MIB, memoryMb: 1024 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 512 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'webp', fileBytes: 8 * MIB, memoryMb: 512 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'jpeg', fileBytes: 8 * MIB, memoryMb: 512, jpegLoad: 1.5 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 100 })).toBe(0);
+    expect(pixelBudget({ type: 'png', fileBytes: 200 * MIB, memoryMb: 256 })).toBe(0);
+  });
+
+  it('makeTile refuses by the budget before decoding, and decodes when the memory is there', async () => {
+    const big = sized(2500, 3000);
+    expect(await makeTile(big.png, { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    expect(await makeTile(big.jpeg, { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    // Enough memory: the size check passes, and the file fails only because its header lies.
+    expect(await makeTile(big.png, { memoryMb: 1024 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
+    expect(await makeTile(big.jpeg, { memoryMb: 1024 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
+    // A real picture well inside the budget is made as before.
+    expect((await makeTile(jpegOf(busyPixels(800, 600)), { memoryMb: 256 })).kind).toBe('ok');
+    expect((await makeTile(jpegOf(busyPixels(800, 600)), { memoryMb: 64 })).kind).toBe('failed');
+  });
+
+  it('reads the sampling factors from the JPEG frame: the same 2000 x 2000 header fits 256 MB at 4:2:0 and not at 4:4:4', async () => {
+    const full = Buffer.from(sized(2000, 2000).jpeg);
+    const sof = full.indexOf(Buffer.from([0xff, 0xc0]));
+    // jpeg-js writes three components with 1 x 1 sampling (4:4:4).
+    expect([full[sof + 9], full[sof + 11], full[sof + 14], full[sof + 17]]).toEqual([3, 0x11, 0x11, 0x11]);
+    expect(await makeTile(new Uint8Array(full), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    const subsampled = Buffer.from(full);
+    subsampled[sof + 11] = 0x22;
+    expect(await makeTile(new Uint8Array(subsampled), { memoryMb: 256 })).not.toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    // Sampling factors that cannot be are taken as the worst.
+    const odd = Buffer.from(full);
+    odd[sof + 11] = 0x00;
+    expect(await makeTile(new Uint8Array(odd), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
   });
 });

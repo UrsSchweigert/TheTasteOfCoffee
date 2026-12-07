@@ -7025,7 +7025,8 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
   - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.
 
 ### M7-T109 Backend: accept the larger pictures real shops serve
-- status: todo
+- status: done
+- note (backend, 2026-12-07): limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 5 million pixels for a PNG or 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum). Dev deploy and phone check are the lead's.
 - owner: backend-engineer
 - depends: M7-T93, M7-T104
 - implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.

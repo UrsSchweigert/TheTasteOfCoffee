@@ -180,3 +180,32 @@ No owner cost decision is needed.
 - **Library.** No `sharp`: its libvips binaries are LGPL (not permissive, CLAUDE.md) and native, which the single-file esbuild bundle cannot carry. The tile is made with `jpeg-js` (BSD-3-Clause) and `pngjs` (MIT), both pure JavaScript, and `@jsquash/webp` (Apache-2.0, libwebp as WebAssembly, decoding only). The output is always a JPEG of at most 320 pixels and about 30 KB, with only pixels kept (no EXIF, XMP, ICC, IPTC or comment).
 - **Limits.** A source picture over 4 million pixels (read from its header) or 3 MB is refused, so the function's memory is not at risk; a refused or failed copy is 503 and the app shows its placeholder. Decoding is CPU-bound: about a second of a full vCPU per 2 megapixels, so the API function (256 MB) may need more memory before large pictures work; this is for the infra follow-up of M7-T104, not a decision here.
 - **Caps.** The caller's picture cap is 200 fetches per UTC day, its own count apart from the CoffeeDB lookup cap and the hour budget; copies that exist are free.
+
+## Addendum, 2026-12-07 (backend, M7-T109): larger pictures, and what a decode costs
+
+- **Why.** A "New today" card had no picture (owner, 2026-12-07): the coffee's picture, a Shopify PNG of 1705 x 2557 pixels and 4.7 MB, was over both limits of M7-T93 (4 million pixels, 3 MB) and the route answered 503 `image_too_big`. Shop pictures are often this size.
+- **New limits.** A file of at most **8 MiB** (`MAX_PICTURE_BYTES`, `pictures/fetcher.ts`) and a picture of at most **9 million pixels**, 3000 x 3000 (`MAX_PIXELS`, `pictures/image.ts`). Every other guard is as it was: https only, a host name, the SSRF check after DNS and on each of at most 2 redirects, one 3 s deadline, the type by the first bytes, the size read from the header before anything is decoded, an interlaced PNG refused, a header that disagrees with the content refused.
+- **Measured** (`backend/test/pictures/large.test.ts` decodes a 3000 x 3000 PNG, JPEG and WebP each in a process of its own and prints the table; the figures below are from that test and from the same measurement on other files, on a development Mac, one core, Node 24). "Added" is the peak resident memory over what the process held before the decode.
+
+  | Picture | CPU | Added memory |
+  |---|---|---|
+  | PNG, 9 million pixels | 0.5 to 0.7 s | 190 to 225 MB (22 to 25 bytes a pixel) |
+  | JPEG 4:4:4, 9 million pixels | 0.8 to 1.5 s | 245 to 390 MB (up to 43 bytes a pixel) |
+  | JPEG 4:2:0 (what shops mostly serve), 9 million pixels | 0.8 s | 240 MB (27 bytes a pixel) |
+  | WebP, 9 million pixels (lossy, lossless) | 0.3 to 0.8 s | 95 to 160 MB (up to 18 bytes a pixel) |
+  | PNG, 1705 x 2557 (the picture of the report) | 0.3 s | 110 MB |
+  | JPEG 4:4:4, 2000 x 2000 (the old limit) | 0.6 s | 195 MB |
+
+  The process itself held 85 to 100 MB before the decode. One cheap saving was taken (the PNG's pixels are no longer copied a second time, about 4 bytes a pixel); the rest is inside `jpeg-js` and `pngjs`.
+- **Finding: 9 million pixels do not fit the API function as it is (256 MB, 10 s).** A decode at the limit needs 300 to 500 MB in all, and the old limit was already at the edge for a JPEG. The function also gets CPU in proportion to its memory, about a seventh of a core at 256 MB, so a 9-megapixel decode would take longer than the 10 seconds (estimated, not measured on Lambda: 7 to 20 s, taking a Lambda core as half as fast as the Mac's).
+- **So the limit is lowered where the function is small, and only there** (the task's "or lower the pixel limit and say why"). When Lambda's `AWS_LAMBDA_FUNCTION_MEMORY_SIZE` is set, `pixelBudget` (`image.ts`) allows a picture only as many pixels as fit: the function's memory, less 110 MB for the function itself, less twice the file (the fetch holds its pieces and the joined copy for a moment), divided by 28 bytes a pixel for a PNG, 18 for a WebP, and `12 + 11 x load` for a JPEG, where the load comes from the sampling factors in its frame header (3 at 4:4:4: 45 bytes; 1.5 at 4:2:0: 28.5 bytes; the worst, 4, when they cannot be read). More than that is `too_big` from the header, before decoding, exactly as a picture over 9 million pixels is: a clean 503 and the app's placeholder, not a killed function. The numbers are the measured ones rounded up; the test fails if a decode adds more than they assume.
+
+  | Function memory | PNG | JPEG 4:2:0 | JPEG 4:4:4 | WebP |
+  |---|---|---|---|---|
+  | 256 MB (today) | about 5.1 million pixels (4.7 MB file) | about 5.3 million (1 MB file) | about 3.4 million | about 8 million |
+  | 512 MB | 9 million | 9 million | 9 million (just under with an 8 MiB file) | 9 million |
+  | 1024 MB | 9 million | 9 million | 9 million | 9 million |
+
+  At 256 MB the picture of the report (4.4 million pixels, PNG) is inside the budget and gets its tile; its decode is estimated at about 4 seconds there, plus the fetch, so it is within the 10 seconds but not by much. A 4:4:4 JPEG between 3.4 and 4 million pixels, which the old limit let through to a decode of about 290 MB in all, is now refused at 256 MB.
+- **Not decided here (infra, a cost question).** For all of the 9 million pixels, and for time to spare, the API function needs more memory: 512 MB holds every decode, 1024 MB also brings a 9-megapixel JPEG to an estimated 5 seconds. Lambda bills by memory times time, so this raises the price of every API request's milliseconds (the picture decode itself costs about the same, since it runs faster); there is no fixed fee. It is the infra follow-up M7-T93 already named; this task changes no infrastructure. The code needs no change when the memory is raised: the budget follows the variable.
+- **Unknowns to check in dev.** The reserve (110 MB) and the bytes per pixel are from a Mac, not from Lambda's Linux; the function's log line `Max Memory Used` after a large picture shows whether they hold. The time figures for Lambda are estimates.
