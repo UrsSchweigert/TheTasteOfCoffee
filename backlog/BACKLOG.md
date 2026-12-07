@@ -5372,7 +5372,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the UI run.
 
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: alone (store and sync)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27

@@ -517,9 +517,9 @@ final class CatalogueBeanSyncTests: XCTestCase {
 
     // MARK: - Pull
 
-    /// A cached bean from a catalogue coffee is read once per session: its kept name is refreshed and its roaster is
-    /// held for the session; the next pull does not ask again.
-    func testAPullReadsACatalogueBeanOncePerSessionAndRefreshesItsName() async throws {
+    /// A pull makes no catalogue read (M7-T78): a cached, verified bean from a catalogue coffee is not asked for again,
+    /// however often the pull runs; the read when a screen shows it is the one way to refresh it.
+    func testAPullMakesNoCatalogueRead() async throws {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         var stored = serverBean(id(900))
@@ -535,29 +535,25 @@ final class CatalogueBeanSyncTests: XCTestCase {
         renamed.catalogueCoffee?.name = "Made-up Washed Lot, renamed"
         server.backend.seed(bean: renamed)
         let puller = Puller(store: store, client: server.client())
+        let originalName = cached.catalogueCoffeeName
 
-        guard case .completed = await puller.pull() else {
-            return XCTFail("the pull did not complete")
+        for _ in 0..<2 {
+            guard case .completed = await puller.pull() else {
+                return XCTFail("the pull did not complete")
+            }
         }
 
-        XCTAssertTrue(server.log.contains("GET /beans/\(id(900))"))
+        XCTAssertFalse(server.log.contains("GET /beans/\(id(900))"), "the pull does not read a catalogue bean")
+        XCTAssertFalse(server.log.contains { entry in entry.contains("/catalogue_coffees") || entry.contains("/roasters") })
+        XCTAssertEqual(cached.catalogueCoffeeName, originalName)
+        XCTAssertNil(store.catalogueSession.roaster(ofBean: id(900)))
+        XCTAssertFalse(store.catalogueSession.hasAnswer(forBean: id(900)))
+
+        // The read when the bean is shown still refreshes the kept name and holds the roaster.
+        let reader = CatalogueRoasterReader()
+        let client = server.client()
+        await reader.show(beanServerID: id(900), isFromCatalogueCoffee: true, store: store, read: { resource in try await client.getBean(resource) })
         XCTAssertEqual(cached.catalogueCoffeeName, "Made-up Washed Lot, renamed")
         XCTAssertEqual(store.catalogueSession.roaster(ofBean: id(900)), roaster)
-
-        let before = server.requests.count
-        guard case .completed = await puller.pull() else {
-            return XCTFail("the second pull did not complete")
-        }
-        XCTAssertFalse(server.log.dropFirst(before).contains("GET /beans/\(id(900))"), "once per session")
-
-        // Switched off: a new session reads it again and keeps the name, without a roaster.
-        server.backend.setCatalogueSwitchedOff(true)
-        store.catalogueSession.removeAll()
-        guard case .completed = await puller.pull() else {
-            return XCTFail("the third pull did not complete")
-        }
-        XCTAssertEqual(cached.catalogueCoffeeName, "Made-up Washed Lot, renamed")
-        XCTAssertNil(store.catalogueSession.roaster(ofBean: id(900)))
-        XCTAssertTrue(store.catalogueSession.hasAnswer(forBean: id(900)))
     }
 }
