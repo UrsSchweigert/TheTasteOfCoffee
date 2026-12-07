@@ -5861,6 +5861,19 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: row-model tests for the lines shown, a UI test counting visible rows on the fixture list, accessibility checks pass; docs/04 and `docs/design/title-screen-look.md` updated.
   - Mac: the `ios` job and the touched UI tests.
 
+### M7-T107 iOS: polish of the dense browse lists (CoffeeDB mark, wrapped names, a little air, one-line credit)
+- status: done
+- owner: ios-engineer
+- batch: the next app batch
+- depends: M7-T105
+- implements: owner phone check of 2026-12-07 on M7-T105
+- acceptance:
+  - Every roaster that comes from CoffeeDB shows a small mark left of its name in the browse lists (roasters of a country, roasters near me including the unrecognised ones, the roaster page header), as the amber bean marks a local place on the nearby strip: a glyph on an opaque espresso badge. The mark is a neutral SF Symbol, not CoffeeDB's logo (no logo file; the brand question stays open, #37). Decorative for VoiceOver; the row label is unchanged. Coffee rows keep their picture tile.
+  - A name or line that wraps keeps every line on the same leading edge.
+  - Dense rows get 3 pt above and below (6 pt per row); at least 8 roasters are still whole on a 393 x 852 pt screen; `DenseListsUITests`, docs/04, docs/design/title-screen-look.md and ios/README.md state the new counts.
+  - "Data by coffeeDB" is on one line in a row, with the unshortened credit words (ADR 0072 point 7), its 44 pt target never covering text or another target at the default and a large text size.
+  - Mac: `DenseListsUITests`, `CatalogueBrowseUITests`, `CataloguePickUITests`, `RoastersNearMeUITests`, `CatalogueCoffeeUITests`.
+
 ### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
 - status: done
 - owner: ios-engineer

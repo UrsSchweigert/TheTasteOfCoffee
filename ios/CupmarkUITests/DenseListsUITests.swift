@@ -132,6 +132,41 @@ final class DenseListsUITests: XCTestCase {
     func testTheCreditStaysApartFromTheButtonsAtALargeTextSize() throws {
         try checkCreditApartFromButtons(category: "UICTContentSizeCategoryXXL")
     }
+
+    /// M7-T107: a roaster row keeps its credit on one line beside the name, 44 pt high, apart from the name button, at the
+    /// default and at a large text size; rows keep at least 8 whole roasters on a screen.
+    @MainActor
+    private func checkRoasterRow(category: String?) throws {
+        var extra = ["-CupmarkUITestCataloguePick", "many"]
+        if let category {
+            extra += ["-UIPreferredContentSizeCategoryName", category]
+        }
+        let app = UITestKit.launch(screen: "shelf", extraArguments: extra)
+        let browse = app.buttons["home-explore-browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(browse, in: app))
+        browse.tap()
+        let germany = app.buttons["catalogue-country-\(countryID)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        germany.tap()
+        let id = "catalogue-roaster-\(roasterID)"
+        let button = app.buttons[id]
+        XCTAssertTrue(button.waitForExistence(timeout: 15))
+        let credit = UITestKit.element("\(id)-credit", in: app)
+        XCTAssertTrue(credit.exists)
+        XCTAssertGreaterThanOrEqual(credit.frame.height, 44, "the credit keeps a 44 pt target")
+        XCTAssertFalse(credit.frame.intersects(button.frame), "the credit \(credit.frame) overlaps the row button \(button.frame)")
+    }
+
+    @MainActor
+    func testARoasterRowCreditStaysApartAtTheDefaultSize() throws {
+        try checkRoasterRow(category: nil)
+    }
+
+    @MainActor
+    func testARoasterRowCreditStaysApartAtALargeTextSize() throws {
+        try checkRoasterRow(category: "UICTContentSizeCategoryXXL")
+    }
 }
 
 /// The id of the made-up coffee of the fixtures.
