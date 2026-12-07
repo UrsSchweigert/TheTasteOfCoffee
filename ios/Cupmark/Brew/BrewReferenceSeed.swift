@@ -1,0 +1,192 @@
+import Foundation
+
+// Sensible first values in the brew form (M14-T4, review Q2). A blank form used to start every stepper at the
+// middle of its vocabulary range (52.5 g of coffee); now choosing a method fills dose, water, temperature and grind
+// from one bundled reference recipe of that method (ADR 0034). The numbers are a start, not advice: the form's
+// labels are unchanged, nothing says "recommended", and the reference stays apart from community data.
+
+/// A field of the brew form that a reference recipe can give its first value.
+enum BrewSeedField: CaseIterable, Sendable {
+    case dose
+    case water
+    case temperature
+    case grind
+
+    /// The seed field a stepper belongs to.
+    init(_ field: BrewNumberField) {
+        switch field {
+        case .dose: self = .dose
+        case .water: self = .water
+        case .temperature: self = .temperature
+        case .grind: self = .grind
+        }
+    }
+}
+
+/// The first values one reference recipe gives: only what the recipe defines.
+struct BrewReferenceSeed: Equatable, Sendable {
+    /// Grams of coffee.
+    let dose: Double?
+    /// Grams of water (for espresso: in the cup).
+    let water: Double?
+    /// A temperature in °C, or `cold`.
+    let temperature: API.WaterTemperature?
+    /// The normalised grind.
+    let grind: Double?
+
+    init(dose: Double? = nil, water: Double? = nil, temperature: API.WaterTemperature? = nil, grind: Double? = nil) {
+        self.dose = dose
+        self.water = water
+        self.temperature = temperature
+        self.grind = grind
+    }
+
+    /// The values of `recipe`, as the form shows them.
+    init(_ recipe: ReferenceRecipe) {
+        let values = BrewDraft(recipe.parameters)
+        self.init(
+            dose: values.value(of: .dose),
+            water: values.value(of: .water),
+            temperature: values.waterTemperature,
+            grind: values.value(of: .grind)
+        )
+    }
+
+    /// Whether the seed has a value for `field`.
+    func defines(_ field: BrewSeedField) -> Bool {
+        switch field {
+        case .dose: dose != nil
+        case .water: water != nil
+        case .temperature: temperature != nil
+        case .grind: grind != nil
+        }
+    }
+}
+
+extension BrewDraft {
+    /// Sets `field` from `seed`: moved into the field's vocabulary range and onto a step (a seed outside the range
+    /// is clamped), and only where the draft's method allows the field. A field the seed does not define is left as
+    /// it is. Returns whether the field has a value from the seed now.
+    @discardableResult
+    mutating func apply(_ seed: BrewReferenceSeed, to field: BrewSeedField) -> Bool {
+        switch field {
+        case .dose:
+            guard let dose = seed.dose, allows(.doseDg) else {
+                return false
+            }
+            setValue(dose, of: .dose)
+            return value(of: .dose) != nil
+        case .water:
+            guard let water = seed.water, allows(.waterG) else {
+                return false
+            }
+            setValue(water, of: .water)
+            return value(of: .water) != nil
+        case .grind:
+            guard let grind = seed.grind, allows(.grindNormalised) else {
+                return false
+            }
+            setValue(grind, of: .grind)
+            return value(of: .grind) != nil
+        case .temperature:
+            switch seed.temperature {
+            case .some(.celsius(let celsius)):
+                guard allows(.waterTempC) else {
+                    return false
+                }
+                setValue(Double(celsius), of: .temperature)
+                return value(of: .temperature) != nil
+            case .some(.special(let special)):
+                guard allows(.waterTempSpecial) else {
+                    return false
+                }
+                chooseTemperature(.special(special), seed: nil)
+                return temperatureChoice == .special(special)
+            case .none:
+                return false
+            }
+        }
+    }
+
+    /// Clears `field`: what a seed of another method had put there goes when the new method's recipe has no value
+    /// for it, so the stepper starts where it always did (the latest brew's value, or the middle of its range).
+    mutating func clearSeed(of field: BrewSeedField) {
+        switch field {
+        case .dose:
+            setValue(nil, of: .dose)
+        case .water:
+            setValue(nil, of: .water)
+        case .grind:
+            setValue(nil, of: .grind)
+        case .temperature:
+            chooseTemperature(.notSet, seed: nil)
+        }
+    }
+}
+
+extension ReferenceRecipeSet {
+    /// The one reference recipe a method's first values come from (M14-T4), nil for a method without reference
+    /// recipes (batch filter, the machine methods of M9). The set has many recipes per method, so the choice is a
+    /// rule, not a list: the recipes with the method's most common published dose (a tie goes to the dose nearer the
+    /// method's median dose, then the smaller one); among them the one whose water is nearest the method's median
+    /// water; then the one with fewer inferred fields; then the first by id. For espresso that is 18 g in, 36 g out.
+    func seedRecipe(for method: Vocabulary.Method) -> ReferenceRecipe? {
+        var candidates: [(recipe: ReferenceRecipe, dose: Int, water: Int)] = []
+        for recipe in recipes where recipe.method == method {
+            if let dose = recipe.parameters.doseDg, let water = recipe.parameters.waterG {
+                candidates.append((recipe, Int(dose), Int(water)))
+            }
+        }
+        guard let medianDose = ReferenceRecipeSet.median(candidates.map { candidate in candidate.dose }),
+              let medianWater = ReferenceRecipeSet.median(candidates.map { candidate in candidate.water }) else {
+            return nil
+        }
+        var doseCounts: [Int: Int] = [:]
+        for candidate in candidates {
+            doseCounts[candidate.dose, default: 0] += 1
+        }
+        var best: (recipe: ReferenceRecipe, dose: Int, water: Int)?
+        for candidate in candidates {
+            guard let current = best else {
+                best = candidate
+                continue
+            }
+            let key = ReferenceRecipeSet.seedOrder(candidate, count: doseCounts[candidate.dose] ?? 0, medianDose: medianDose, medianWater: medianWater)
+            let currentKey = ReferenceRecipeSet.seedOrder(current, count: doseCounts[current.dose] ?? 0, medianDose: medianDose, medianWater: medianWater)
+            if key.lexicographicallyPrecedes(currentKey) || (key == currentKey && candidate.recipe.id < current.recipe.id) {
+                best = candidate
+            }
+        }
+        return best?.recipe
+    }
+
+    /// What a candidate is ordered by, smaller first: more recipes with its dose, a dose nearer the median, a smaller
+    /// dose, water nearer the median, fewer inferred fields.
+    private static func seedOrder(
+        _ candidate: (recipe: ReferenceRecipe, dose: Int, water: Int),
+        count: Int,
+        medianDose: Double,
+        medianWater: Double
+    ) -> [Double] {
+        [
+            -Double(count),
+            abs(Double(candidate.dose) - medianDose),
+            Double(candidate.dose),
+            abs(Double(candidate.water) - medianWater),
+            Double(candidate.recipe.inferred.count),
+        ]
+    }
+
+    /// The median of `values` (the mean of the two middle ones for an even count), nil for none.
+    static func median(_ values: [Int]) -> Double? {
+        guard !values.isEmpty else {
+            return nil
+        }
+        let sorted = values.sorted()
+        let middle = sorted.count / 2
+        if sorted.count.isMultiple(of: 2) {
+            return (Double(sorted[middle - 1]) + Double(sorted[middle])) / 2
+        }
+        return Double(sorted[middle])
+    }
+}
