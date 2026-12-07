@@ -5083,7 +5083,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `CatalogueCoffee` (list and detail answers) gains `image_url` (optional, https pattern, `maxLength` 500), response only (ADR 0072 point 1.2). No roaster logo. No host in the pattern: the host is not known to the repo, and the server's allowlist is the check (T93). API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
 
 ### M7-T93 Backend: pass the picture address through, checked
-- status: blocked (owner decision on the picture source: ADR 0072 addendum of 2026-12-07)
+- status: todo (owner chose A2 on 2026-12-07: the server keeps a 24-hour small copy; ADR 0072 addenda)
 - owner: backend-engineer
 - batch: server-images (with M7-T92's follow-up server work)
 - depends: M7-T92
@@ -5094,7 +5094,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
 
 ### M7-T94 iOS: pictures next to coffees
-- status: blocked (owner decision on the picture source: ADR 0072 addendum of 2026-12-07)
+- status: todo (owner chose A2 on 2026-12-07: the server keeps a 24-hour small copy; ADR 0072 addenda)
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93
@@ -5131,6 +5131,15 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - In the Explore section of the title screen the two rows "Browse roasters" and "Roasters near me" become one row. The left part (about 80% of the width) is "Roasters near me" (its icon and text as today) and opens the near-me screen. The right part (about 20%) is a globe button, "Explore all", and opens the browse of all roasters (country, roaster, roaster page), as the old "Browse roasters" row did. The community Explore row (paid tier, its paywall) is not changed.
   - Two separate buttons, each at least 44 pt high and wide, a thin divider between them; VoiceOver reads "Roasters near me" and "Explore all, browse roasters by country"; Dynamic Type: at the largest sizes the globe button keeps at least 44 pt and the label wraps. The globe is an SF Symbol; strings en and de ("Alle erkunden" / "Alle Röstereien durchstöbern" for VoiceOver). The existing show rules stay: the whole row hides when the roaster lookup gave no answer or no countries; the near-me part never depends on the Nearby switch.
   - Tests: `ExploreSectionTests` for the layout rules (which parts show), a UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
+
+### M7-T104 Infra: the picture bucket and route
+- status: todo
+- owner: infra-engineer
+- batch: server-images
+- depends: M7-T92
+- implements: ADR 0072 addendum of 2026-12-07 (option A2); invariant 5 (pay-per-use only)
+- acceptance:
+  - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, deletes with the stack only for dev as the other buckets do), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
 
 ## M8 Own coffee database
 
