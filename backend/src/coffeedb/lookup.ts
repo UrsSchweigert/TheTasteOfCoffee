@@ -47,7 +47,7 @@ import { WriteConflictError } from '../repository/errors.ts';
 import { LIST_RESULT_LIMIT, PAGE_LIMIT, createCoffeeDbClient } from './client.ts';
 import type { CoffeeDbClient, CoffeeDbResult, Fetch } from './client.ts';
 import { CoffeeDbAccessWithdrawnError, CoffeeDbConfigurationError, CoffeeDbRequestError } from './errors.ts';
-import { catalogueCoffeeId, coffeeCoffeeDbUrl, countryCodeOfId, countryId, roasterCoffeeDbUrl, roasterId } from './ids.ts';
+import { catalogueCoffeeId, coffeeCoffeeDbUrl, countryCodeOfId, countryId, pictureId, roasterCoffeeDbUrl, roasterId } from './ids.ts';
 import { COFFEEDB_KEY_PARAMETER_ENV, coffeeDbKeyFromParameterStore } from './key.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbRoaster } from './schemas.ts';
 import { COFFEEDB_SWITCH_PARAMETER_ENV, coffeeDbSwitch } from './switch.ts';
@@ -125,6 +125,8 @@ export interface LookupCoffee {
   readonly processId: string | undefined;
   readonly roastLevel: string | undefined;
   readonly coffeedbUrl: string;
+  /** Our id of the coffee's picture (contract `image_id`), derived from its checked address; undefined without a usable address. The address is not part of this value. */
+  readonly imageId: string | undefined;
   /** Our id of the coffee's roaster; undefined when the source names none. */
   readonly roasterId: string | undefined;
   /** CoffeeDB's identifiers, for the kept record of M7-T23 only. Never part of a response or a log. */
@@ -259,9 +261,17 @@ function coffeeOf(coffee: CoffeeDbCoffee): LookupCoffee {
     processId: coffee.processId,
     roastLevel: coffee.roastLevel,
     coffeedbUrl: coffeeCoffeeDbUrl(coffee.id),
+    imageId: coffee.imageUrl === undefined ? undefined : pictureId(coffee.imageUrl),
     roasterId: slug === undefined ? undefined : roasterId(slug),
     source: { coffeeId: coffee.id, roasterSlug: slug },
   };
+}
+
+/** The way back of every picture the coffees name (M7-T93): written with the records, whatever the pictures switch says. */
+function pictureRefsOf(coffees: readonly CoffeeDbCoffee[]): CoffeeDbRef[] {
+  return coffees.flatMap((coffee): CoffeeDbRef[] =>
+    coffee.imageUrl === undefined ? [] : [{ kind: 'picture', imageId: pictureId(coffee.imageUrl), imageUrl: coffee.imageUrl }],
+  );
 }
 
 function countryOf(country: CoffeeDbCountry): LookupCountry {
@@ -449,7 +459,10 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       // The path names the roaster: its slug goes with every coffee of the page.
       const page = { items: fetched.value.items.map((coffee) => ({ ...coffee, roasterSlug: slug })), hasMore: fetched.value.hasMore };
       await store.writeRefs(
-        page.items.map((coffee): CoffeeDbRef => ({ kind: 'coffee', catalogueCoffeeId: catalogueCoffeeId(coffee.id), coffeeId: coffee.id, roasterSlug: slug })),
+        [
+          ...page.items.map((coffee): CoffeeDbRef => ({ kind: 'coffee', catalogueCoffeeId: catalogueCoffeeId(coffee.id), coffeeId: coffee.id, roasterSlug: slug })),
+          ...pictureRefsOf(page.items),
+        ],
         fetchedAt,
       );
       await store.writeRoasterCoffees(id, offset, { kind: 'ok', value: page }, fetchedAt);
@@ -473,7 +486,8 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? known.roasterSlug };
       // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13). Written before the coffee is cached.
       const slug = coffee.roasterSlug;
-      if (slug !== undefined) await store.writeRefs([{ kind: 'roaster', roasterId: roasterId(slug), slug }], fetchedAt);
+      const refs: CoffeeDbRef[] = [...(slug === undefined ? [] : [{ kind: 'roaster' as const, roasterId: roasterId(slug), slug }]), ...pictureRefsOf([coffee])];
+      if (refs.length > 0) await store.writeRefs(refs, fetchedAt);
       await store.writeCoffee(id, { kind: 'ok', value: coffee }, fetchedAt);
       return { kind: 'ok', value: coffeeOf(coffee) };
     },

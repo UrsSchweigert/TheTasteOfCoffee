@@ -53,8 +53,8 @@ export const FIELDS = {
   probe: 'id',
   roasterList: 'slug,name,city',
   roaster: 'slug,name,city,country_code,website',
-  coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level',
-  coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level',
+  coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
+  coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
 } as const;
 
 export type CoffeeDbResult<T> =
