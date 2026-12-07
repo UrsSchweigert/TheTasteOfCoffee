@@ -5073,35 +5073,35 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - It fixes the row: a coffee row is no longer one big tap target. It has two buttons, "Learn more" (opens a coffee page in the app: picture, name, roaster, origin, process, roast level, the credit "Data by coffeeDB" linked to the coffee's CoffeeDB page; read only) and "Add to shelf". Owner request, 2026-12-07.
   - Names the privacy delta for the lawyer and for CoffeeDB (#37, #242) and the default taken if they object (switch the pictures off with the lookup switch).
 
-### M7-T92 Contract: the picture address on catalogue coffees
+### M7-T92 Contract: the picture of catalogue coffees (option A2)
 - status: todo
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M7-T91
-- implements: ADR 0072
+- implements: ADR 0072 and its addendum of 2026-12-07
 - acceptance:
-  - `CatalogueCoffee` (list and detail answers) gains `image_url` (optional, https pattern, `maxLength` 500), response only (ADR 0072 point 1.2). No roaster logo. No host in the pattern: the host is not known to the repo, and the server's allowlist is the check (T93). API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
+  - `CatalogueCoffee` (list and detail answers) gains `image_id` (optional, a server-generated id, response only; the picture address never reaches the app). New route `GET /catalogue_pictures/{image_id}` (token required): answers the small picture (`image/jpeg` or `image/webp`, about 30 KB), 404 when the copy has expired or never existed, 503 when it cannot be made, 429 like the pick flow. No roaster logo. API version bumped; generated backend and iOS types updated; lints and tests pass; the route is listed as not yet wired until M7-T104 (CONTRACT_ONLY).
 
-### M7-T93 Backend: pass the picture address through, checked
-- status: todo (owner chose A2 on 2026-12-07: the server keeps a 24-hour small copy; ADR 0072 addenda)
+### M7-T93 Backend: fetch, shrink, keep for a day and serve the pictures
+- status: todo
 - owner: backend-engineer
-- batch: server-images (with M7-T92's follow-up server work)
-- depends: M7-T92
-- implements: ADR 0072; invariant 1 (no free text in), ADR 0067
+- batch: server-images
+- depends: M7-T92, M7-T104
+- implements: ADR 0072 addendum of 2026-12-07; ADR 0067; ADR 0011 (metadata stripped); invariants 1, 3, 5
 - acceptance:
-  - needs: lead (Mac, dev key, ADR 0054) before the allowlist is filled: read one coffee and one roaster from CoffeeDB with `image_url` asked for, record only the picture host names (no record data) in an addendum to ADR 0072, and read https://coffeedb.pro/brand and /brand/manifest.json and record the credit rules there. Until then the allowlist stays empty and no picture is passed.
-  - `FIELDS` ask for `image_url`. The mapping keeps it only when it is https, the host is an exact entry of `backend/src/coffeedb/image-hosts.ts` (lower case, no wildcard, no IP, empty by default), no userinfo, no non-default port, no fragment, no whitespace, at most 500 characters; anything else is dropped without an error (tests with a fake source: http, other host, userinfo, port, fragment, a 501-character address, null, the empty allowlist). The address is cached with the record for at most 24 h, never stored for a saved coffee, and logged nowhere (the log line counts kept and dropped). A test that a cached page of 200 coffees with addresses stays under the item limit.
-  - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
+  - The CoffeeDB mapping asks for `image_url`; the server derives `image_id` (an opaque id from a hash of the address plus a secret-free salt) and fetches the picture only when `GET /catalogue_pictures/{image_id}` is asked and no copy exists: https only, no redirect to a private or link-local address (SSRF guard, tests for IPv4/IPv6 private ranges, redirects, DNS to private), 3 s timeout, 3 MB cap, image types only (checked by content, not by name), resize to a small tile, metadata stripped, stored in the S3 bucket of M7-T104; the copy is never served after its record's cache (24 h) has expired; the address itself is never sent to the app and never logged. The per-user cap and the hourly budget do not count picture fetches (they are not CoffeeDB calls) but a separate per-user daily picture cap does (tests with fakes).
+  - A `pictures-enabled` parameter (default off in prod) turns the whole thing off: the field and the route answer as if no picture exists. docs/05 and backend README updated; backend tests pass.
+  - needs: lead, after the code: read https://coffeedb.pro/brand credit rules are already recorded in the ADR 0072 addendum of 2026-12-07 (text credit "Data by coffeeDB"); nothing more to read.
 
 ### M7-T94 iOS: pictures next to coffees
-- status: todo (owner chose A2 on 2026-12-07: the server keeps a 24-hour small copy; ADR 0072 addenda)
+- status: todo
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T93
-- implements: ADR 0072
+- implements: ADR 0072 and its addendum of 2026-12-07
 - acceptance:
-  - Coffee rows of the roaster page and the pick lists, the confirm screen and the coffee page show the picture (rows 56 pt square, 44 pt at accessibility sizes, placeholder tile while loading, on failure, in Low Data Mode and when there is none; sizes per ADR 0072 point 2), loaded only from the address the server gave, https only (redirects only to https, image type, at most 3 MB), one `URLSession` without cookies and `Referer`, memory-only `URLCache` and thumbnail cache, `allowsConstrainedNetworkAccess = false`; the app names no picture host; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
-  - "Data by coffeeDB" stays next to each coffee (and follows any rule the lead recorded from the brand page in the ADR 0072 addendum); accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6.
+  - Coffee rows of the roaster page and the pick lists, the confirm screen and the coffee page show the picture (rows 56 pt square, 44 pt at accessibility sizes, placeholder tile while loading, on failure, in Low Data Mode and when the coffee has no `image_id`; sizes per ADR 0072 point 2), loaded with the existing API client from `GET /catalogue_pictures/{image_id}` (token, our server only; the app contacts no other host and names none), memory-only cache for the session; nothing is written to the store, outbox, export or disk; no request before a row is on screen (tests with a stub: a request only for visible rows, none in Low Data Mode, a 404 shows the placeholder).
+  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6, changed to the A2 wording (pictures come from the roasters' own shops through our server).
 
 ### M7-T95 iOS: Add to shelf on the roaster page
 - status: todo
