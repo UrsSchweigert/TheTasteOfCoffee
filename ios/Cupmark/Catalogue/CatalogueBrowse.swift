@@ -174,7 +174,7 @@ struct CatalogueRoasterPageScreen: View {
     }
 
     /// One compact row (M7-T105): a 40 pt picture, the name, one small line of labels, then the two small capsule buttons
-    /// under the text with "Data by coffeeDB" at the trailing end of the same line (under the buttons at accessibility text
+    /// under the text, with "Data by coffeeDB" beside the name and labels (under the buttons at accessibility text
     /// sizes). No card box; the list's thin dividers separate the rows.
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
