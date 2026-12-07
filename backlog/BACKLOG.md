@@ -5005,7 +5005,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The lawyer's answer and CoffeeDB's reply are recorded on the issues and in ADR 0070; each change they ask for becomes a task.
 
 ### M7-T98 Design: "New today", three fresh German coffees a day as bags on the title screen
-- status: todo
+- status: done (ADR 0073, 2026-12-07: UTC day; pool of the newest offered lots, up to 3 source calls a day, German roasters filtered from each lot's roaster because the lots `country` filter is the origin; fresh = released within 30 days, else newest; one per roaster, pictures first, weekly slot instead of a 14-day list; the pick is stored once a day as ids only with the day's end as TTL; its own switch beside the lookup switch; section between Nearby and Explore; no owner decision)
 - owner: planner
 - batch: alone (design)
 - depends: M7-T91
@@ -5023,7 +5023,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T98, M7-T92
 - implements: ADR 0073
 - acceptance:
-  - `GET /catalogue_daily` (token required; query `country_id` optional later, absent means Germany for now): answers up to three `CatalogueCoffee` items with their roaster and picture address (as M7-T92), the date they are for, and `next_change_at`; 503 when CoffeeDB cannot be asked, 429 like the pick flow. Response only, no request body. API version bumped, generated types updated, lints and tests pass; the route is in the infra route list as not yet wired until M7-T101.
+  - `GET /catalogue_daily` (token required; no query parameter now, Germany only; a later `country_id` is a proposed addition, ADR 0073 point 1.8): answers up to three `CatalogueCoffee` items with their roaster and `image_id` (as M7-T92), the UTC date they are for (`date`), and `next_change_at` (next 00:00 UTC); 503 when CoffeeDB cannot be asked, 429 like the pick flow. Response only, no request body. API version bumped, generated types updated, lints and tests pass; the route is in the infra route list as not yet wired until M7-T101.
 
 ### M7-T100 Backend: pick and serve the daily coffees
 - status: todo
@@ -5032,7 +5032,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T99, M7-T93
 - implements: ADR 0073; ADR 0067 (budget, 24 h cache, switch)
 - acceptance:
-  - The handler reads the newest offered coffees of Germany with one source call (`order=-released`, `available=true`, `country=DE`), caches the page under the day's key, and picks 3 by a date-seeded generator, one per roaster, pictures first (tests with a fake source: the same date gives the same three, another date other ones, fewer than three available gives fewer, none gives an empty list). Costs counted as real source calls only; switch off or paused gives 503 as the pick flow does.
+  - First, the lead confirms on one live dev read that a lot carries its roaster's country (the lots `country` filter is the origin, so it is not used); fallback: the cached German roaster list as a slug set (ADR 0073). The handler walks the newest offered lots (`order=-released`, `available=true`, up to 3 pages of 200, stop at 40 German lots), keeps lots of German roasters, and picks 3 as ADR 0073 point 1 says: fresh (released within 30 days) first else newest, one per roaster, pictures first, weekly slot, mulberry32 seeded from `cupmark-daily|<country>|<date>`. The pick is stored once per UTC day by a conditional put as `CDB#DAILY#<country>#<date>` holding ids, UUIDs and roaster slugs only, TTL the end of the UTC day; display data comes from the 24 h coffee cache or `GET /v1/coffee-lots/{id}`; a 404 coffee is dropped. Tests with a fake source: the same date and pool give the same three, another date other ones, a changed pool does not change a stored pick, two concurrent builds give one pick, the item holds no name or address, TTL is the day's end, fewer than three gives fewer, none gives an empty list (an hour's TTL). Costs counted as real source calls only (shared hour budget and a daily cap of 10 for this job, not the user's 100). A second switch `/cupmark/<stage>/coffeedb-daily-enabled` (on only when exactly `on`) next to the lookup switch; either off, or paused, gives 503 and no source call, as the pick flow does. Picture copies are made at build time.
   - Picture addresses pass the M7-T93 check; the log line carries counts only. docs/05 and backend README updated; backend tests pass.
 
 ### M7-T101 Infra: route for the daily coffees
@@ -5042,7 +5042,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T99
 - implements: ADR 0073
 - acceptance:
-  - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
+  - The route is wired to the API function (token required) in `infra/src/routes.ts`; the CONTRACT_ONLY list in `infra/test/api.test.ts` loses it; the API function may read `/cupmark/<stage>/coffeedb-daily-enabled` (test); no new resource, no fixed cost (invariant 5); `cdk synth` and infra tests pass; docs/05 and docs/06 updated.
 
 ### M7-T102 iOS: the "New today" section with bag cards
 - status: todo
@@ -5051,7 +5051,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - depends: M7-T100, M7-T94, M7-T95
 - implements: ADR 0073
 - acceptance:
-  - The title screen shows "New today" with up to three bag cards in the shelf's look (reuse the shelf card component; picture from M7-T94 when there is one), read once per day per sign-in from `GET /catalogue_daily` (not at every opening; the session keeps the answer); nothing is stored in the store, outbox or export (test). The section is hidden when the lookup is off, the answer is empty or fails (tests for each).
+  - The title screen shows "New today" / "Neu heute" directly under Nearby and above Explore (ADR 0073 point 5; ADR 0070 gets a pointer line) with up to three bag cards in the shelf's look, without rating, count, date or shelf actions (reuse the shelf card component; picture from M7-T94 when there is one), read once per day per sign-in from `GET /catalogue_daily` (not at every opening; the session keeps the answer); nothing is stored in the store, outbox or export (test). The section is hidden when the lookup is off, the answer is empty or fails (tests for each).
   - A tap on a card opens the coffee page (M7-T95); "Add to shelf" there creates the bag as the pick flow does. The cards are plain buttons with VoiceOver "<coffee>, <roaster>, new today"; Dynamic Type; strings en and de; the privacy wording (site en/de, lawyer checklist) gets the once-a-day line.
   - Tests over the display model; UI test with fixtures: three cards, tap opens the coffee page, add puts a bag on the shelf. docs/04 and `docs/design/title-screen-look.md` updated.
 
@@ -5060,7 +5060,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - owner: human
 - depends: M7-T101, M7-T102
 - acceptance:
-  - Read-only `cdk diff`, dev deploy (ADR 0054). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
+  - Read-only `cdk diff`, dev deploy (ADR 0054); the lead sets `/cupmark/dev/coffeedb-daily-enabled` to `on` (standard parameter, no fee). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
 
 ### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
 - status: done (ADR 0072, 2026-12-07: option A kept; the roaster logo is left out; the picture host is learned by the lead from a live dev read and starts as an empty allowlist; the brand page could not be fetched by the planner and is read in the T93 step)
