@@ -224,7 +224,8 @@ struct RoastersNearMeScreen: View {
             creditURL: CatalogueRecord.creditURL(row.roaster.coffeedbUrl),
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
-            isWorking: false
+            isWorking: false,
+            showsSourceMark: true
         ) {
             selected = row
         }
@@ -239,7 +240,8 @@ struct RoastersNearMeScreen: View {
             creditURL: CatalogueRecord.creditURL(row.roaster.coffeedbUrl),
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
-            isWorking: false
+            isWorking: false,
+            showsSourceMark: true
         ) {
             selected = row
         }

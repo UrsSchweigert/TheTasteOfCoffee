@@ -114,17 +114,23 @@ struct CatalogueRoasterPageScreen: View {
 
     private var header: some View {
         Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: roaster.name)
-                    .font(.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
-                    Text(verbatim: place)
-                        .font(.footnote)
-                        .secondaryText()
+            HStack(spacing: 8) {
+                CatalogueSourceMark()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: roaster.name)
+                        .font(.headline)
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
+                        Text(verbatim: place)
+                            .font(.footnote)
+                            .secondaryText()
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 44)
