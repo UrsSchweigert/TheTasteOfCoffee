@@ -225,6 +225,8 @@ export interface DailyLot {
   readonly offered: boolean;
   /** Our id of the lot's picture (ADR 0072); undefined when it has none or the address does not pass the check. */
   readonly imageId: string | undefined;
+  /** When the page this lot was read from was fetched: everything seeded from the lot lives at most 24 h from then (ADR 0067). */
+  readonly fetchedAt: Date;
   readonly source: CoffeeDbPoolLot;
 }
 
@@ -481,7 +483,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     return result.kind === 'ok' ? { kind: 'ok', value: result.value } : NOT_FOUND;
   }
 
-  const lotOf = (lot: CoffeeDbPoolLot): DailyLot | undefined => {
+  const lotOf = (lot: CoffeeDbPoolLot, fetchedAt: Date): DailyLot | undefined => {
     const slug = lot.coffee.roasterSlug;
     if (slug === undefined) return undefined;
     return {
@@ -492,12 +494,13 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       releasedAtMs: lot.releasedAtMs,
       offered: lot.coffee.available && !lot.coffee.archived,
       imageId: lot.coffee.imageUrl === undefined ? undefined : pictureId(lot.coffee.imageUrl),
+      fetchedAt,
       source: lot,
     };
   };
-  const lotsOf = (page: CachedPage<CoffeeDbPoolLot>): LookupPage<DailyLot> => ({
+  const lotsOf = (page: CachedPage<CoffeeDbPoolLot>, fetchedAt: Date): LookupPage<DailyLot> => ({
     items: page.items.flatMap((lot) => {
-      const mapped = lotOf(lot);
+      const mapped = lotOf(lot, fetchedAt);
       return mapped === undefined ? [] : [mapped];
     }),
     hasMore: page.hasMore,
@@ -510,12 +513,12 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       checkOffset(offset);
       if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
       const cached = await dailyStore.readDailyPool(date, offset);
-      if (cached?.kind === 'ok') return { kind: 'ok', value: lotsOf(cached.value) };
+      if (cached?.kind === 'ok') return { kind: 'ok', value: lotsOf(cached.value, cached.fetchedAt) };
       const fetchedAt = new Date(now());
       const fetched = await jobFetch(dailyStore, 'lots', (source) => source.newestOfferedLots({ offset, limit: SOURCE_PAGE }));
       if (fetched.kind !== 'ok') return fetched;
       await dailyStore.writeDailyPool(date, offset, { kind: 'ok', value: fetched.value }, fetchedAt);
-      return { kind: 'ok', value: lotsOf(fetched.value) };
+      return { kind: 'ok', value: lotsOf(fetched.value, fetchedAt) };
     },
 
     async germanRoasterSlugs() {
@@ -548,14 +551,18 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
 
     async seed(lots) {
       if (dailyStore === undefined || lots.length === 0) return;
-      const at = new Date(now());
-      const refs: CoffeeDbRef[] = lots.flatMap((lot): CoffeeDbRef[] => [
-        { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug },
-        { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },
-        ...pictureRefsOf([lot.source.coffee]),
-      ]);
-      await dailyStore.writeRefs(refs, at);
-      for (const lot of lots) await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, at);
+      // Each lot is seeded with the fetch time of the page it came from, never with now: a page cached hours ago must not
+      // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
+      for (const lot of lots) {
+        if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
+        const refs: CoffeeDbRef[] = [
+          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug },
+          { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },
+          ...pictureRefsOf([lot.source.coffee]),
+        ];
+        await dailyStore.writeRefs(refs, lot.fetchedAt);
+        await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt);
+      }
     },
 
     async coffee(entry) {

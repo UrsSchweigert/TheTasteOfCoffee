@@ -46,6 +46,8 @@ export interface World {
   /** The slugs the German roaster list names; by default the roasters of the lots that say DE. */
   germanRoasters?: string[];
   down: boolean;
+  /** List offsets whose page fails (a 500). */
+  failOffsets?: Set<number>;
 }
 
 export function respondWith(world: World): (url: URL) => Response {
@@ -54,6 +56,7 @@ export function respondWith(world: World): (url: URL) => Response {
     const path = url.pathname.replace('/api/v1', '');
     if (path === '/coffee-lots') {
       const offset = Number(url.searchParams.get('offset'));
+      if (world.failOffsets?.has(offset) === true) return json({ error: { code: 'unavailable' } }, 500);
       const limit = Number(url.searchParams.get('limit'));
       const offered = world.lots.filter((l) => l.available !== false);
       return page(offered.slice(offset, offset + limit).map(lotRecord), offset + limit < offered.length);

@@ -11,6 +11,7 @@ import {
   ROASTER_CITY_MAX_CODE_POINTS,
   ROASTER_NAME_MAX_CODE_POINTS,
   ROASTER_WEBSITE_MAX_CODE_POINTS,
+  parsePoolLot,
 } from '../../src/coffeedb/schemas.ts';
 import { COFFEE_ID, FAKE_KEY, OTHER_COFFEE_ID, ROASTER_SLUG, coffeeRecord, countryRecord, roasterRecord } from './fixtures.ts';
 
@@ -510,5 +511,28 @@ describe('the newest offered lots (M7-T100, "New today")', () => {
     const noMore = setup(() => json({ data: [] }));
     await expect(noMore.client.newestOfferedLots(FIRST)).rejects.toThrow(CoffeeDbRequestError);
     await expect(setup(() => page([])).client.newestOfferedLots({ offset: 900, limit: 200 })).rejects.toThrow(CoffeeDbRequestError);
+  });
+});
+
+describe('the roaster a lot carries is read leniently (M7-T100)', () => {
+  const lotWith = (extra: Record<string, unknown>): ReturnType<typeof parsePoolLot> => parsePoolLot(coffeeRecord(extra));
+
+  it.each<[string, Record<string, unknown>, string | undefined]>([
+    ['a code', { roaster: { country_code: 'DE' } }, 'de'],
+    ['a name', { roaster: { country: 'Germany' } }, 'de'],
+    ['a German name', { roaster: { country: ' Deutschland ' } }, 'de'],
+    ['an object with a code', { roaster: { country: { code: 'DE', name: 'Germany' } } }, 'de'],
+    ['an object with an iso code', { roaster: { country: { iso_code: 'at' } } }, 'at'],
+    ['an object with only a name', { roaster: { country: { name: 'Germany' } } }, 'de'],
+    ['a flat code', { roaster: null, roaster_country_code: 'DE' }, 'de'],
+    ['a name that is no country we know', { roaster: { country: 'Atlantis' } }, undefined],
+    ['a roaster that is a string', { roaster: 'nonsense' }, undefined],
+    ['a roaster that is a list', { roaster: [1, 2] }, undefined],
+    ['a country that is a number', { roaster: { country: 7 } }, undefined],
+  ])('%s', (_name, extra, expected) => {
+    const parsed = lotWith(extra);
+    // An unparsable roaster never drops the lot (its slug is on the lot itself).
+    expect(parsed).toBeDefined();
+    expect(parsed?.roasterCountryCode).toBe(expected);
   });
 });

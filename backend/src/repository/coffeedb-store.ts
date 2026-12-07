@@ -626,8 +626,13 @@ export class CoffeeDbStore {
   // ---- "New today" (M7-T100; ADR 0073) ----
 
   /** One cached source page of 200 of the newest offered lots, for the pick of `date` (`offset` 0, 200 or 400). */
-  public async readDailyPool(date: string, offset: number): Promise<CachedLookup<CachedPage<CoffeeDbPoolLot>> | undefined> {
-    return this.#cacheOf(await this.#get(coffeeDbDailyPoolKey(date, offset)), poolPageValue);
+  public async readDailyPool(date: string, offset: number): Promise<(CachedLookup<CachedPage<CoffeeDbPoolLot>> & { readonly fetchedAt: Date }) | undefined> {
+    const raw = await this.#get(coffeeDbDailyPoolKey(date, offset));
+    const cached = this.#cacheOf(raw, poolPageValue);
+    const expires = raw?.expires_at;
+    if (cached === undefined || typeof expires !== 'number') return undefined;
+    // The page's own fetch time (its TTL is 24 h from it): what was read from it is cached no longer than 24 h from then.
+    return { ...cached, fetchedAt: new Date((expires - COFFEEDB_CACHE_TTL_SECONDS) * 1000) };
   }
 
   public async writeDailyPool(date: string, offset: number, result: CachedLookup<CachedPage<CoffeeDbPoolLot>>, fetchedAt: Date): Promise<void> {

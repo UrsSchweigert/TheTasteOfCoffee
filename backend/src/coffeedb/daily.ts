@@ -32,6 +32,8 @@ export const POOL_OFFSETS = [0, 200, 400] as const;
 export const GERMAN_LOT_TARGET = 40;
 /** How many coffees a day, and how recent "fresh" is (ADR 0073 point 1.3). */
 export const PICK_SIZE = 3;
+/** The first request makes picture copies only while this little time has passed since it began (the function has 10 s); the next request can make the rest. */
+export const WARM_BUDGET_MS = 4_000;
 export const FRESH_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A release time this far after the start of the day is not a release time we trust (not fresh). */
@@ -96,6 +98,12 @@ export function weeklySlot(catalogueCoffeeId: string): number {
   return fnv1a(catalogueCoffeeId) % 7;
 }
 
+/** Newest release first; a lot with no release time after every dated one (never NaN from two undated). */
+function releasedDesc(a: DailyLot, b: DailyLot): number {
+  if (a.releasedAtMs === undefined || b.releasedAtMs === undefined) return Number(a.releasedAtMs === undefined) - Number(b.releasedAtMs === undefined);
+  return b.releasedAtMs - a.releasedAtMs;
+}
+
 const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -136,7 +144,7 @@ export function pickDaily(candidates: readonly DailyLot[], country: string, date
     .sort((a, b) => picture(a) - picture(b) || Number(weeklySlot(b.catalogueCoffeeId) === slot) - Number(weeklySlot(a.catalogueCoffeeId) === slot) || rankOf(a) - rankOf(b));
   const others = shuffled
     .filter((lot) => !isFresh(lot))
-    .sort((a, b) => picture(a) - picture(b) || (b.releasedAtMs ?? -Infinity) - (a.releasedAtMs ?? -Infinity) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
+    .sort((a, b) => picture(a) - picture(b) || releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
 
   const chosen: DailyLot[] = [];
   const roasters = new Set<string>();
@@ -189,6 +197,8 @@ export interface DailyServiceOptions {
   readonly pictures?: Pick<PictureService, 'warm'>;
   readonly germanSource?: GermanSource;
   readonly country?: string;
+  /** A monotonic clock in milliseconds, for the time budget of the picture copies; default `performance.now`. */
+  readonly monotonicMs?: () => number;
   readonly log?: (line: DailyLogLine) => void;
 }
 
@@ -209,6 +219,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const germanSource = options.germanSource ?? GERMAN_LOT_SOURCE;
   const log = options.log ?? defaultLog;
   const unavailable: DailyOutcome = { kind: 'unavailable' };
+  const monotonic = options.monotonicMs ?? (() => performance.now());
 
   /** The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). */
   async function readPool(date: string): Promise<Pool | undefined> {
@@ -236,6 +247,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
 
   return {
     async get(now) {
+      const began = monotonic();
       const date = now.toISOString().slice(0, 10);
       const counts = { scanned: 0, german: 0, picked: 0, shown: 0, dropped: 0 };
       const line = (outcome: string): void => {
@@ -270,7 +282,12 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
           outcome = 'built';
           const warm = options.pictures;
           if (warm !== undefined) {
-            await Promise.all(picked.flatMap((lot) => (lot.imageId === undefined ? [] : [warm.warm(lot.imageId)])));
+            // One after the other, within the time budget, and no more than the job's cap allows: what is left is made by a later request's view.
+            for (const lot of picked) {
+              if (lot.imageId === undefined) continue;
+              if (monotonic() - began > WARM_BUDGET_MS) break;
+              if ((await warm.warm(lot.imageId)) === 'cap') break;
+            }
           }
         } else {
           // Another request stored its pick first: its pick is the day's.

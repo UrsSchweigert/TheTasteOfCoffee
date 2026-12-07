@@ -49,6 +49,7 @@ function lot(fields: Partial<DailyLot> & { roaster?: string; n?: number } = {}):
     releasedAtMs: Date.parse(DATE) - 2 * DAY,
     offered: true,
     imageId: undefined,
+    fetchedAt: new Date(T0),
     source: { coffee: { id: uuid } as never, releasedAtMs: undefined, roasterCountryCode: 'de' },
     ...fields,
   };
@@ -182,6 +183,8 @@ interface SetupOptions {
   readonly limits?: CoffeeDbLimits;
   readonly germanSource?: 'lot_roaster' | 'roaster_list';
   readonly clock?: { now: number };
+  readonly monotonicMs?: () => number;
+  readonly warmAnswer?: (n: number) => 'made' | 'cap';
 }
 
 function setup(options: SetupOptions = {}): Setup {
@@ -212,7 +215,7 @@ function setup(options: SetupOptions = {}): Setup {
   const pictures: Pick<PictureService, 'warm'> = {
     warm: (imageId) => {
       warmed.push(imageId);
-      return Promise.resolve('made');
+      return Promise.resolve(options.warmAnswer?.(warmed.length) ?? 'made');
     },
   };
   const service = createDailyService({
@@ -220,6 +223,7 @@ function setup(options: SetupOptions = {}): Setup {
     store,
     dailyOn: () => Promise.resolve(state.dailyOn),
     pictures,
+    ...(options.monotonicMs === undefined ? {} : { monotonicMs: options.monotonicMs }),
     ...(options.germanSource === undefined ? {} : { germanSource: options.germanSource }),
     log: (line) => logs.push(line),
   });
@@ -508,5 +512,56 @@ describe('the daily service', () => {
     const text = JSON.stringify(s.logs);
     for (const word of ['Example', 'roaster-', uuidOf(1), 'https', FAKE_KEY]) expect(text).not.toContain(word);
     for (const line of s.logs) expect(Object.keys(line).sort()).toStrictEqual(['dropped', 'german', 'operation', 'outcome', 'picked', 'scanned', 'shown']);
+  });
+
+  it('seeds the cache with the fetch time of the pool page, never with now: nothing outlives 24 h from its fetch (partial build)', async () => {
+    const lots: LotSpec[] = Array.from({ length: 400 }, (_, i) =>
+      i < 200 ? { n: i + 1, country: i % 50 === 0 ? 'DE' : 'FR', daysAgo: 1 } : { n: i + 1, country: 'DE', daysAgo: 100 },
+    );
+    const early = Date.parse('2026-12-07T00:05:00.000Z');
+    const late = Date.parse('2026-12-07T23:00:00.000Z');
+    const s = setup({ lots, clock: { now: early } });
+    // Page 0 has four German lots, so page 1 is read: it fails, and nothing is stored.
+    s.world.failOffsets = new Set([200]);
+    expect(await s.service.get(new Date(early))).toStrictEqual({ kind: 'unavailable' });
+    expect(s.table.keys('CDB#DAILY#')).toStrictEqual([]);
+    // Retried at 23:00: page 0 comes from the cache (fetched 00:05), page 1 is fetched now.
+    s.world.failOffsets = new Set();
+    const outcome = await s.service.get(at(s.clock, late));
+    expect(outcome.kind).toBe('ok');
+    const cacheItems = [...s.table.items.values()].filter((item) => typeof item.pk === 'string' && (item.pk.startsWith('CDB#COFFEE#') || item.pk.startsWith('CDB#PICTURE#')));
+    expect(cacheItems.length).toBeGreaterThan(0);
+    for (const item of cacheItems) {
+      const expires = Number(item.expires_at);
+      expect(expires).toBeLessThanOrEqual(Math.floor(early / 1000) + 86400);
+      expect(expires).toBeGreaterThan(Math.floor(late / 1000));
+    }
+    // Nothing is held longer than 24 h from the fetch of the data it carries, for any item the build wrote.
+    for (const item of s.table.items.values()) {
+      if (typeof item.pk === 'string' && item.pk.startsWith('CDB#') && typeof item.expires_at === 'number' && item.type !== 'CDB_DAILY') {
+        expect(item.expires_at).toBeLessThanOrEqual(Math.floor(late / 1000) + 2 * 86400);
+      }
+    }
+  });
+
+  it('does not make picture copies once the first request has used its time budget, and stops at the job cap', async () => {
+    let tick = 0;
+    const slow = setup({ lots: germanLots(10, 1, { picture: true }), monotonicMs: () => (tick += 3000) });
+    await slow.service.get(new Date(T0));
+    // began at 3000; each check adds 3000: the first check (6000 - 3000 = 3000) passes, the second (9000 - 3000) does not.
+    expect(slow.warmed).toHaveLength(1);
+    const capped = setup({ lots: germanLots(10, 1, { picture: true }), warmAnswer: (n) => (n >= 2 ? 'cap' : 'made') });
+    await capped.service.get(new Date(T0));
+    expect(capped.warmed).toHaveLength(2);
+  });
+});
+
+describe('pickDaily with several lots that have no release date', () => {
+  it('sorts them after the dated ones and gives a stable answer', () => {
+    const undated = [1, 2, 3, 4].map((n) => lot({ n: 900 + n, releasedAtMs: undefined }));
+    const dated = lot({ n: 950, releasedAtMs: Date.parse(DATE) - 90 * DAY });
+    const first = pickDaily([...undated, dated], 'de', DATE);
+    expect(first[0]?.catalogueCoffeeId).toBe(dated.catalogueCoffeeId);
+    expect(ids(pickDaily([dated, ...[...undated].reverse()], 'de', DATE))).toStrictEqual(ids(first));
   });
 });

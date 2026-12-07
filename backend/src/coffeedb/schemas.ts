@@ -232,10 +232,38 @@ export interface CoffeeDbPoolLot {
 
 const poolRecord = coffeeRecord.extend({
   released_at: text,
-  // The shape of the roaster a lot carries is confirmed by the lead's live read (ADR 0073): a nested object, or flat fields.
-  roaster: z.object({ slug: text, country_code: text, country: text }).nullish(),
-  roaster_country_code: text,
+  // The shape of the roaster a lot carries is confirmed by the lead's live read (ADR 0073); read leniently below, and never a reason to drop the lot.
+  roaster: z.unknown().optional(),
+  roaster_country_code: z.unknown().optional(),
 });
+
+const GERMAN_NAMES = new Set(['germany', 'deutschland', 'federal republic of germany']);
+
+/**
+ * A country as a lot may carry it: a two-letter code, a name ("Germany",
+ * "Deutschland"), or an object with `code`, `iso_code`, `country_code` or
+ * `name`. Anything else is undefined (not German), and never an error.
+ */
+function lenientCountry(value: unknown, depth = 0): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    const code = countryCode(trimmed);
+    if (code !== undefined) return code;
+    return GERMAN_NAMES.has(trimmed.toLowerCase()) ? 'de' : undefined;
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value) && depth < 2) {
+    const record = value as Record<string, unknown>;
+    for (const key of ['code', 'iso_code', 'country_code', 'name']) {
+      const found = lenientCountry(record[key], depth + 1);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+function nestedField(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
+}
 
 /** A lot of the newest-offered list, or undefined for a record the pick cannot use (no name, no roaster slug, a bad id). */
 export function parsePoolLot(value: unknown): CoffeeDbPoolLot | undefined {
@@ -244,12 +272,16 @@ export function parsePoolLot(value: unknown): CoffeeDbPoolLot | undefined {
   const record = parsed.data;
   const coffee = parseCoffee(record);
   if (coffee === undefined) return undefined;
-  const roasterSlug = slugOrUndefined(record.roaster_slug) ?? slugOrUndefined(record.roaster?.slug);
+  const nestedSlug = nestedField(record.roaster, 'slug');
+  const roasterSlug = slugOrUndefined(record.roaster_slug) ?? slugOrUndefined(typeof nestedSlug === 'string' ? nestedSlug : undefined);
   if (roasterSlug === undefined) return undefined;
   const released = typeof record.released_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(record.released_at) ? Date.parse(record.released_at) : Number.NaN;
   return {
     coffee: { ...coffee, roasterSlug },
     releasedAtMs: Number.isNaN(released) ? undefined : released,
-    roasterCountryCode: countryCode(record.roaster?.country_code) ?? countryCode(record.roaster?.country) ?? countryCode(record.roaster_country_code),
+    roasterCountryCode:
+      lenientCountry(nestedField(record.roaster, 'country_code')) ??
+      lenientCountry(nestedField(record.roaster, 'country')) ??
+      lenientCountry(record.roaster_country_code),
   };
 }
