@@ -5655,6 +5655,110 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
 
+### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T178, M2-T179, M2-T180; same screen, one macOS run)
+- depends: none
+- implements: owner request of 2026-12-07 ("do not display the picture taken but the bag graphic"); docs/04 bag screen; `docs/design/title-screen-look.md` (bag look, M2-T156)
+- reading (checked in the code): today the left of the top box (`BagTitleView.photo` in `ShelfEntryEditorScreen.titleView`) is `BagPackagePhotoView` (M2-T129): the own label photo, else the catalogue picture. "The bag graphic" is what the shelf draws for the same bag (`HomeCarouselView.bagPicture`): the generated bag look (`store.bagLookLibrary.look(of:)?.bag`, M2-T156) once it exists, else the stock art `HomeBagArt.name(for: localID)` (kraft, black or cream).
+- acceptance:
+  - The top box shows that bag graphic at the size of a shelf bag (`BagPackagePhotoSize.bagSize`), decorative for VoiceOver (the name beside it says it), identifier `shelf-entry-bag-graphic`. The name, score and maker are not drawn on it (they are beside it, as now). While the look is not made yet, or for a bag without a photo, the stock art shows; when the look arrives (`AccountStore.didSaveNotification`, `bagLabelPhotoDidChangeNotification`) the graphic switches without reopening the screen.
+  - The own photo and the catalogue picture are no longer shown on the bag screen (`shelf-entry-package-photo-own` and `-catalogue` do not exist) and `loadsPackagePhoto` no longer runs there, so the screen makes no catalogue-image request of its own. The own photo stays stored and used for the bag look and the soft backdrop (M2-T156), and "Add Photo", "Retake Photo", "Remove Photo" in "Information" (M2-T166) are unchanged. Nothing in the store, the sync or the contract changes; the credits for the catalogue picture stay on the Sources page (M2-T146).
+  - At accessibility text sizes the graphic stays above the texts as the photo did; the layout of a small phone (SmallPhoneLayoutUITests) is not wider than before.
+  - Tests: a unit test of the choice (look, else stock art by local id, same art as the shelf for the same bag); UI tests: the graphic exists on a bag with and without a look (fixtures), the package-photo identifiers are gone, the existing own-photo tests (`BagOwnPhotoUITests`) still pass with the identifiers they use; the old package-photo UI tests are changed to the graphic, not deleted without a replacement.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
+
+### M2-T178 iOS: "Set as primary" button in the top box, "Order in shelf" is removed
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T179, M2-T180)
+- depends: none (the top box is also edited by M2-T177: build in the same branch, T177 first)
+- implements: owner request of 2026-12-07 ("take out order in shelf but add a small make primary button to the top box"); ADR 0041, M2-T78, M2-T123
+- reading (checked in the code): "primary" is the first current bag of the shelf, the one Add Brew uses by default (`ShelfOrder.Place.isFirst`, `AccountStore.defaultBrewBag`); on the shelf a bag's menu has "Set as primary" / "Als Hauptpackung" (`L10n.homeBagMakeDefault`, `ShelfModel.makeDefault`, which moves the bag to place 0 with `AccountStore.moveShelfEntry(_:to: 0)`). The control to remove is the section "Order in shelf" / "Reihenfolge im Regal" (`orderSection`, `form-order`, buttons `shelf-entry-move-up` and `shelf-entry-move-down`). Move up and Move down stay on the shelf (drag, menu, VoiceOver actions of the tiles).
+- acceptance:
+  - The section `form-order` and its two buttons are gone from the bag screen (also the strings `shelf.entry.order.header` and `.hint`, if nothing else uses them).
+  - The top box of a stored bag has a small button with the existing text "Set as primary" (en) / "Als Hauptpackung" (de), identifier `shelf-entry-make-primary`, at least 44 pt tall, under the maker line (beside the name at accessibility text sizes it wraps below, never cut). It is shown only for a current bag that is not first and has another current bag (`shelfPlace.canMoveUp`); for the primary bag it is replaced by a small non-button label "Primary" / "Hauptpackung" (new string pair, en and de) so the person sees the state; finished bags and a bag alone on the shelf show neither.
+  - A tap writes at once through the same path as the shelf (`ShelfModel.makeDefault` or `moveShelfEntry(_:to: 0)`, one store write, outbox as before), the button turns into the label, a failed write shows the existing save-failed message and changes nothing. No new sync field or contract change (the `position` field exists, ADR 0041). VoiceOver: label "Set as primary", hint says that Add Brew will start with this bag; after the tap the label reads "Primary".
+  - The tap of the button does not turn the page or start the swipe of the title area (`swipeClock.allowsTap`, own tap as the pencil).
+  - Tests: model test (makePrimary moves to place 0, the others shift, idempotent, failed write leaves the order); `BagOrderUITests` and the other tests that used `shelf-entry-move-up` or `-down` are changed to the new button (the shelf order after a tap, Add Brew defaulting to this bag) and nothing is weakened; a UI test that the button is absent for the first bag.
+  - Mac: the `ios` job and the touched UI tests.
+
+### M2-T179 iOS: the purchase date appears once, size and price move into a collapsed "Details" group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T180)
+- depends: none
+- implements: owner request of 2026-12-07 ("kaufdatum is double, only use the first one. size and prize can go into details"); docs/04 bag screen
+- reading (checked in the code): on a stored bag "Kaufdatum" is shown twice: as a read-only row in "Information" (`shelf-entry-info-purchase-date`, first on the screen) and as a date picker in "Dates" (`ShelfEntryDatesSection`, `shelf-entry-purchase-date`, last group). "Only use the first one": keep the one in "Information", which stays the place of the date. Because the picker is the only way to change the date, the kept row becomes the editable one (a compact date picker in that row, the existing `model.setPurchaseDate`, written at once as now) and the second one is removed. The roast date (toggle and picker in "Dates") is not touched. Size and price are `ShelfEntryBagSection` ("Packung und Preis"), plus the read-only rows `shelf-entry-info-bag-size` and `-price-band` in "Information".
+- acceptance:
+  - A stored bag shows the purchase date once, in "Information", with a date picker (same bounds as now, `latestDate`; accent tint) under the identifier `shelf-entry-purchase-date`; `shelf-entry-info-purchase-date` and the picker in "Dates" are gone on the stored bag. Changing it still writes at once and changes the order key as before. The add and confirm screens (`ShelfEntryDatesSection` with `isAdding`) keep their one picker, unchanged.
+  - A new group "Details" / "Details" (header string, en and de) starts collapsed (`CollapsibleFormSection`, `form-details`), holds the two pick lists bag size and price band (identifiers `shelf-entry-bag-size`, `shelf-entry-price-band` kept) and replaces the group "Bag and price" on the stored bag; the read-only size and price rows in "Information" are removed (they were the same facts twice). While adding, "Bag and price" stays as it is.
+  - The offline note and `showsOfflineNote` behaviour of the add screen are unchanged. No value, store field or contract field changes; the vocabulary pick lists come from the bundle.
+  - Tests: UI tests expand `form-details` by its header, pick a size and a price band and see them kept after reopening; `shelf-entry-purchase-date` exists once on a stored bag (count = 1), the old identifiers are gone; the add flow tests pass unchanged; existing tests that used `form-bag` or the date picker in "Dates" are changed, not weakened. A unit test of the model: the purchase date set from "Information" writes once and queues one update.
+  - Mac: the `ios` job and the touched UI tests.
+
+### M2-T180 iOS: the photos group is always shown and open, the groups of the bag screen come in the new order
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-1 (with M2-T177, M2-T178, M2-T179)
+- depends: M2-T179
+- implements: owner request of 2026-12-07 ("the merkmale need to sit above the characteristics ... always show the photos (default expanded)"); docs/04 bag screen
+- reading (checked in the code): "Merkmale" is the group `ShelfEntryCharacteristicsSection` (`form-characteristics`; German header "Merkmale", English "Characteristics": origin, species, process, variety, roast level of the bag). The owner's "characteristics" below it are, as I read it, the taste criteria (the "My brews" group with the bars of the criteria, `CoffeeAveragesSection`, redone by M2-T181 and M2-T182). Today the order is: top box, actions, Information, catalogue record, taste reference card, Merkmale, recipes, "My brews", photos, dates, bag. The photos group (`BagPhotosSection`, `form-photos`, "Photos of this bag") starts closed and shows an empty line when there are none.
+- acceptance:
+  - Order on the stored bag, top to bottom: top box, actions, Information, catalogue record, Merkmale (`form-characteristics`, starts open as now), taste reference card (moved down: it is the reference of the criteria, so it stands next to them), recipes, "My brews" (the criteria), photos, Dates, Details. A UI test reads the vertical positions of the headers and asserts this order (Merkmale above "My brews", photos below it).
+  - The photos group is always in the list for a stored bag (also with no photos, and while the list is loading) and starts expanded (`startsOpen: true`); it can still be collapsed; the empty line shows when there are none. The group's state is not stored (as every group).
+  - Nothing else changes in the groups; the add and confirm screens keep their order (a test shows it).
+  - Tests: the UI test of the order, a UI test that the photos group is expanded on opening (header value "Expanded") with and without photos; the tests that expanded `form-photos` first are changed to not tap when it is already open; the small-phone and Dynamic Type layout tests pass.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`).
+
+### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (with M2-T182, M2-T183)
+- depends: none
+- implements: owner request of 2026-12-07 ("maybe a spider diagram and the sliders as details to unfold"); docs/04 (criteria, ranges), `docs/design/title-screen-look.md`, ADR 0027 addendum (averages)
+- reading (checked in the code): there are no sliders on the bag screen; the "sliders" are the bars of the criteria in "My brews" (`CoffeeAverageRowView`: label, value, bar with the reference band and the community ring). The diagram draws the same numbers as those bars, from the same `CoffeeAveragesShown.rows`, one axis per criterion in vocabulary order (`Vocabulary.Criterion`, from `contracts/vocabulary/`, never a list of names in the code).
+- acceptance:
+  - A view `CriteriaRadarView` and a pure `CriteriaRadarGeometry` (axis angles from the first axis at the top, clockwise; point of a value on its axis as a share of the scale's top; polygon; ring radii). Inputs: rows (criterion, label, mean), the scale top from the vocabulary range of the criterion, optional reference bands per criterion (`ReferenceSpread`) drawn as a light band polygon, nothing else. No typed text, no new vocabulary, no free string: labels are vocabulary labels in the app's language.
+  - Drawn with shapes in the app's palette (accent polygon with a solid edge; rings in secondary colour; the reference band as a lighter fill with a dashed edge so it is not colour alone). A criterion with no value has no point on its axis and the polygon skips it; fewer than 3 axes with a value: no diagram (the caller shows the bars, see M2-T182).
+  - Accessibility: one element with the label "Your ratings of this coffee, as a diagram" (new string, en and de) and a value that lists every criterion with its value and the scale ("Aroma 3.5 of 5, Acidity 4.0 of 5 ..." using `RatingFormat.spokenScore`) and, where there is one, the reference range; the axis labels are decorative for VoiceOver (the value says them). Dynamic Type: the axis labels scale and wrap, the diagram grows in height with the text size (at accessibility sizes it is at least 320 pt wide drawn and the labels stack outside, never cut); minimum 44 pt for anything tappable (the diagram itself is not a button). Reduce Motion: no animation. Dark mode and increased contrast: colours from `Theme`, audited by the existing colour audit.
+  - Tests: geometry tests with fixed numbers (angles for 3, 5, 8 axes, value zero, value at top, a missing value, clamping above the top), a snapshot-free structure test of the view's accessibility value for a fixture, the string audit and the colour audit pass.
+  - Mac: the `ios` job.
+
+### M2-T182 iOS: "My brews" shows the diagram first and the bars as an unfoldable "Details" group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (with M2-T181, M2-T183)
+- depends: M2-T181, M2-T180
+- implements: owner request of 2026-12-07 ("a spider diagram and the sliders as details to unfold"); docs/04 bag screen, ADR 0027 addendum
+- acceptance:
+  - In `CoffeeAveragesSection` (group `form-averages`, still opened by the summary row at the top, anchor kept) the order is: method chips (as now), the rated-brews count, the diagram of the shown choice (`CriteriaRadarView`; the chips switch it too), then a nested group "Details" (new header string "Details" reuses the string of M2-T179 where the text is the same) collapsed by default, identifier `form-averages-details`, which holds the bars (`CoffeeAverageRowView` rows with the reference band and the community lines) exactly as today. The unfold state is view state only (not stored, not synced), like every group.
+  - With fewer than 3 criteria with a value (see M2-T181), and with no rated brew, there is no diagram: the group shows what it shows today (the empty line or the bars, and the Details group is not nested then), so no information is lost.
+  - The community numbers (M4) stay in the bars; the diagram draws the person's own numbers and the reference band only. The one-brew footer sentence and the many-brews sentence stay in the header's info (as now).
+  - No change to what is computed (`StatisticsRules.coffeeAverages`, `withCommunity`), to the store, the sync or the contract.
+  - Existing identifiers are kept (`coffee-averages-count`, `coffee-averages-method-*`, `coffee-averages-empty`, the row identifiers); tests that read the bar rows first expand `form-averages-details-header`.
+  - Tests: model tests of when the diagram is offered (0, 1, 2, 3 and more criteria, one brew, a method choice), UI tests: the diagram exists after a rated brew, the bars are not visible until Details is opened and then are, the chips change the diagram's accessibility value, a bag with no rated brew shows the empty line and no diagram; the averages UI tests are changed for the extra step, not weakened.
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
+
+### M2-T183 iOS: less text on the bag screen, the explanations move into the info (i) of their group
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (last: after the groups have their final shape; with M2-T181, M2-T182)
+- depends: M2-T177, M2-T178, M2-T179, M2-T180, M2-T182
+- implements: owner request of 2026-12-07 ("too much text please put more in the info"); the info placement rule of M2-T114, M2-T116, M2-T122 (`InfoSpec`, `CollapsibleFormSection(info:)`, `RowWithInfo`)
+- acceptance:
+  - First list, in the pull request, every sentence a stored bag shows now without being opened or tapped, and what it becomes. The default state of the screen is the measure. The candidates found in the code, to be moved into an info icon in the header or row they explain (the same text, en and de, no new wording unless a sentence is shortened; no text is lost):
+    - the second line under a Merkmale row that holds the bag's own value ("Your value for this bag. The bean's: Light.", `shelf-entry-attribute-own-*`) becomes a short marker (an accent dot or the word "Own" with the bean's value in the row's value) and the full sentence moves into the info of the group (`info-shelf-entry-attributes-footer` is extended or a second info on the row); the button "Use the coffee's value" stays visible and 44 pt;
+    - the taste reference card's notes (`referenceAssumedHint`, `referenceAssumedSetHint`, `referenceLegend`, `referenceStandardRobusta`) go into the info of the reference (`info-reference-note`), only the ranges stay in the open;
+    - the empty lines "Rate a brew to see your averages here" and "No brew photos of this bag yet." become one short line each (or an empty state without a sentence) with the full sentence in the group's info;
+    - the "Status" row of "Information" and any other row that carries a sentence keeps its existing info.
+  - Not moved: the legal credit of the catalogue (`catalogueCredit`, M7-T16, M2-T146), error and sync messages, the reason why an action is off (M2-T147), and the alerts.
+  - Each moved sentence is reachable by its info button (44 pt, VoiceOver label names the subject, M2-T163) and opens the same sheet as the other info icons; no information that was on the screen is gone.
+  - The count of body-size static sentences on a stored bag in the default state is lower and is stated in the pull request (before and after, on a 393 pt phone and at the largest accessibility size).
+  - Tests: UI tests that the moved sentences are no longer visible in the default state and appear in the info sheet (by `info-*` identifiers); string audit (en and de complete), accessibility audit, small-phone layout; `shelf-entry-attribute-own-*` identifiers and every other existing identifier kept where the element still exists; docs/04 (bag screen) and `docs/design/title-screen-look.md` updated for the whole bag-screen batch (top box graphic and primary, order of the groups, Details, diagram).
+  - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`); the shared UI-run rule: builders run only their own tests, the lead runs the full run once per batch.
+
 ### M7-T105 iOS: "Roasters near me" has a 50 or 100 km setting, and the browse lists are dense
 - status: todo
 - owner: ios-engineer
