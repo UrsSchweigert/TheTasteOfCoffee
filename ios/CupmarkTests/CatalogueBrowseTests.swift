@@ -168,4 +168,90 @@ final class CatalogueBrowseTests: XCTestCase {
         XCTAssertTrue(try store.beans().isEmpty, "no bean was made")
         XCTAssertTrue(try store.outboxOperations().isEmpty, "nothing was queued")
     }
+
+    // MARK: - Add to shelf (M7-T95, ADR 0072)
+
+    private func browsingFlow(server: FakeSyncServer, store: AccountStore, saved: @escaping @MainActor (UUID) -> Void = { _ in }) throws -> CataloguePickFlow {
+        let client = server.client()
+        let shelf = ShelfAddContext(store: store, onSaved: saved)
+        return CataloguePickFlow(client: client, shelf: shelf, vocabulary: try VocabularyStore.load(from: appBundle), language: .en) { picks in
+            BeanEntryModel(barcode: nil, client: client, picks: picks)
+        }
+    }
+
+    func testBrowsingStaysGetOnlyUntilAddToShelfAndThenMakesThePickFlowsOwnCreate() async throws {
+        let server = try FakeSyncServer()
+        let countryID = id(803)
+        let roasterID = id(802)
+        let listed = coffee(801, name: "Made-up Lot", prefill: API.BeanAttributes(origin: try StoreFixtures.first(Vocabulary.Origin.self)))
+        server.backend.seed(roasterCountries: [API.RoasterCountry(countryId: countryID, label: "Germany", countryCode: "de")])
+        server.backend.seed(roasters: [API.RoasterSummary(roasterId: roasterID, name: "Made-up Roasters", city: "Madeupburg", coffeedbUrl: "https://coffeedb.pro/roasters/made-up")], country: countryID)
+        server.backend.seed(coffees: [listed], roaster: roasterID)
+        server.backend.seed(catalogueCoffee: API.BeanCatalogueCoffee(catalogueCoffeeId: id(801), name: "Made-up Lot", coffeedbUrl: listed.coffeedbUrl), roaster: nil)
+        let store = try AccountStore.inMemory()
+        let flow = try browsingFlow(server: server, store: store)
+        let context = CatalogueListContext.browsing(client: server.client(), store: store, vocabulary: flow.vocabulary, language: .en, addToShelf: flow)
+        XCTAssertTrue(context.isBrowsing, "the lists stay read-only")
+        XCTAssertNil(context.pick, "nothing is picked by a row")
+
+        // Browsing: reads only.
+        let client = server.client()
+        let coffees = CataloguePageList(fetch: CataloguePickReads.coffees(roaster: try XCTUnwrap(ResourceID(roasterID)), session: context.session) { id, cursor in
+            try await client.listRoasterCoffees(id, cursor: cursor)
+        })
+        await coffees.loadFirst()
+        XCTAssertTrue(server.log.allSatisfy { line in line.hasPrefix("GET ") }, "only reads before the tap: \(server.log)")
+
+        // The tap on "Add to shelf": the pick flow's choice, then its confirm screen.
+        let choice = CatalogueCoffeeChoice(store: store, reads: CatalogueCoffeeReads(client: client))
+        await choice.choose(try XCTUnwrap(coffees.items.first))
+        guard case .newBean(let detail) = choice.destination else {
+            return XCTFail("the confirm screen of a new bean")
+        }
+        XCTAssertFalse(server.log.contains { line in line.hasPrefix("POST ") }, "nothing is written before the confirm screen's button")
+        let bag = ShelfEntryEditorModel(mode: .addConfirming, store: store)
+        let model = CatalogueCoffeeConfirmModel(coffee: detail, bag: bag, client: client)
+        let saved = await model.save()
+        XCTAssertNotNil(saved, "the bag is on the shelf")
+        XCTAssertEqual(server.log.filter { line in line == "POST /beans" }.count, 1)
+        let sent = try XCTUnwrap(server.requests.first { request in request.method == "POST" && request.path == "/beans" })
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(sent.body)) as? [String: Any])
+        XCTAssertEqual(json["catalogue_coffee_id"] as? String, id(801))
+        XCTAssertEqual(try store.shelfEntries().count, 1)
+    }
+
+    func testAddToShelfThatCannotReadTheCoffeeSaysSoAndWritesNothing() async throws {
+        let server = try FakeSyncServer()
+        let store = try AccountStore.inMemory()
+        server.backend.setOverride { _ in StubResponse(status: 404) }
+        let choice = CatalogueCoffeeChoice(store: store, reads: CatalogueCoffeeReads(client: server.client()))
+        await choice.choose(coffee(801, name: "Made-up Lot"))
+        XCTAssertNil(choice.destination)
+        XCTAssertEqual(choice.problem, .unavailable)
+        XCTAssertTrue(try store.beans().isEmpty)
+        XCTAssertTrue(try store.outboxOperations().isEmpty)
+    }
+
+    func testTheCoffeePageShowsOriginProcessAndRoastLevelAsLabelsInOrderAndNothingElse() throws {
+        let vocabulary = try VocabularyStore.load(from: appBundle)
+        let origin = try StoreFixtures.first(Vocabulary.Origin.self)
+        let process = try StoreFixtures.first(Vocabulary.Process.self)
+        let roast = try StoreFixtures.first(Vocabulary.RoastLevel.self)
+        let facts: [CatalogueCoffeeFact] = CatalogueBrowse.facts(API.BeanAttributes(process: process, roastLevel: roast, origin: origin), vocabulary: vocabulary, language: .en)
+        XCTAssertEqual(facts.map(\.field), [.origin, .process, .roastLevel])
+        XCTAssertEqual(facts.map(\.value), [
+            VocabularyLabels.label(for: origin, in: vocabulary, language: .en),
+            VocabularyLabels.label(for: process, in: vocabulary, language: .en),
+            VocabularyLabels.label(for: roast, in: vocabulary, language: .en)
+        ])
+        XCTAssertEqual(CatalogueBrowse.facts(API.BeanAttributes(origin: origin), vocabulary: vocabulary, language: .en).map(\.field), [.origin], "an attribute the server could not map has no row")
+        XCTAssertTrue(CatalogueBrowse.facts(API.BeanAttributes(), vocabulary: vocabulary, language: .en).isEmpty)
+    }
+
+    func testTheButtonsAreReadAsLearnMoreAndAddToShelfWithTheCoffee() throws {
+        XCTAssertEqual(L10n.catalogueCoffeeLearnMoreSpoken("Made-up Lot", bundle: try bundle("en")), "Learn more, Made-up Lot")
+        XCTAssertEqual(L10n.catalogueCoffeeAddToShelfSpoken("Made-up Lot", bundle: try bundle("en")), "Add to shelf, Made-up Lot")
+        XCTAssertEqual(L10n.catalogueCoffeeLearnMoreSpoken("Made-up Lot", bundle: try bundle("de")), "Mehr erfahren, Made-up Lot")
+        XCTAssertEqual(L10n.catalogueCoffeeAddToShelfSpoken("Made-up Lot", bundle: try bundle("de")), "Zum Regal hinzufügen, Made-up Lot")
+    }
 }

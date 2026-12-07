@@ -154,6 +154,7 @@ struct ShelfScreen: View {
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.apiClient) private var apiClient
     @Environment(SyncHost.self) private var sync: SyncHost?
+    @Environment(AuthModel.self) private var auth: AuthModel?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The logo beside the app's name in the top row (M2-T123).
@@ -173,6 +174,27 @@ struct ShelfScreen: View {
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
         _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
+    }
+
+    /// "Browse roasters" and "Roasters near me": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
+    /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
+    /// screen, where the new bag shows with the same effect as after a scan.
+    private func browsingContext(client: APIClient) -> CatalogueListContext {
+        let shelf = ShelfAddContext(store: store, onSaved: { localID in
+            if var path = rootPath?.wrappedValue, !path.isEmpty {
+                path.removeLast(path.count)
+                rootPath?.wrappedValue = path
+            }
+            addedBag = BagBurst.starting(for: localID)
+        })
+        let store = self.store
+        let flow = CataloguePickFlow(client: client, shelf: shelf, vocabulary: vocabulary, language: language) { picks in
+            let labelPhotos = auth.flatMap { auth in
+                auth.accountID.map { LabelPhotoAccount.live(account: $0, session: auth.session) }
+            }
+            return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
+        }
+        return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
     }
 
     private func checkExploreSection(again: Bool = false) async {
@@ -467,14 +489,14 @@ struct ShelfScreen: View {
         // "Browse roasters" (M7-T86): the pick flow's lists, read-only; nothing is picked, saved or queued.
         .navigationDestination(for: BrowseRoastersRoute.self) { _ in
             if let apiClient {
-                RoasterCountryListScreen(context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language))
+                RoasterCountryListScreen(context: browsingContext(client: apiClient))
             }
         }
         // "Roasters near me" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
         .navigationDestination(for: NearMeRoute.self) { _ in
             if let apiClient {
                 RoastersNearMeScreen(
-                    context: .browsing(client: apiClient, store: store, vocabulary: vocabulary, language: language),
+                    context: browsingContext(client: apiClient),
                     services: nearbyServices
                 )
             }

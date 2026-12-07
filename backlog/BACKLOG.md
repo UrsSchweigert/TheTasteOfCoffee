@@ -5105,7 +5105,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts (site en and de, lawyer checklist) get the lines of ADR 0072 point 6, changed to the A2 wording (pictures come from the roasters' own shops through our server).
 
 ### M7-T95 iOS: Add to shelf on the roaster page
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-images
 - depends: M7-T91
@@ -5123,7 +5123,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - One at a time on the phone: pictures show next to coffees; none in Low Data Mode; Add to shelf puts the bag on the shelf; the credit is next to each picture.
 
 ### M7-T97 iOS: one row for roasters near me and browse all (the globe)
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: ios-images (or the next app batch)
 - depends: M7-T85, M7-T86, M7-T88

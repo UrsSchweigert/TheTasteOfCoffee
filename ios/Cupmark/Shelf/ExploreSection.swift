@@ -31,6 +31,12 @@ final class ExploreSectionModel {
         entry.isOffered && ExploreSectionModel.hasNearMeScreen
     }
 
+    /// The parts of the one lookup row (M7-T97): "Roasters near me" and the globe "Explore all". The row hides when
+    /// neither shows; a part that does not show leaves the full width to the other.
+    var rowParts: ExploreRowParts {
+        ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse)
+    }
+
     private var isChecking = false
 
     /// Asks the server once per opening of the title screen (a repeat keeps the answer, so the rows do not flicker).
@@ -60,10 +66,74 @@ final class ExploreSectionModel {
     }
 }
 
+/// The two parts of the lookup row in the Explore section (M7-T97, owner request of 2026-12-07): about 80% of the
+/// width for "Roasters near me", about 20% for the globe "Explore all", each at least 44 pt wide.
+struct ExploreRowParts: Equatable {
+    static let nearShare: CGFloat = 0.8
+    static let minimumSide: CGFloat = 44
+
+    let showsNearMe: Bool
+    let showsAll: Bool
+
+    var isShown: Bool {
+        showsNearMe || showsAll
+    }
+
+    /// The widths of the parts in `total` points, the near-me part first; a hidden part is 0.
+    func widths(total: CGFloat) -> (near: CGFloat, all: CGFloat) {
+        switch (showsNearMe, showsAll) {
+        case (true, true):
+            let all = max(ExploreRowParts.minimumSide, total * (1 - ExploreRowParts.nearShare))
+            return (total - all, all)
+        case (true, false):
+            return (total, 0)
+        case (false, true):
+            return (0, total)
+        case (false, false):
+            return (0, 0)
+        }
+    }
+}
+
+/// Lays the two parts of the lookup row side by side with `ExploreRowParts.widths`; the row is as high as the higher part.
+private struct ExploreRowLayout: Layout {
+    let parts: ExploreRowParts
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let total = proposal.width ?? 320
+        let widths = childWidths(total: total, count: subviews.count)
+        var height: CGFloat = ExploreRowParts.minimumSide
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: widths[index], height: nil))
+            height = max(height, size.height)
+        }
+        return CGSize(width: total, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = childWidths(total: bounds.width, count: subviews.count)
+        var x = bounds.minX
+        for index in subviews.indices {
+            subviews[index].place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: widths[index], height: bounds.height))
+            x += widths[index]
+        }
+    }
+
+    private func childWidths(total: CGFloat, count: Int) -> [CGFloat] {
+        let widths = parts.widths(total: total)
+        if count >= 2 {
+            return [widths.near, widths.all]
+        }
+        return [max(widths.near, widths.all)]
+    }
+}
+
 /// The Explore section of the title screen (M7-T85): a header and card rows, between the nearby strips and "Your bags".
-/// Identifiers: `home-explore-header`, `home-explore-browse`, `home-explore-near`, `home-explore-community`.
+/// Identifiers: `home-explore-header`, `home-explore-near` (the 80% part), `home-explore-browse` (the globe),
+/// `home-explore-community`.
 struct ExploreSection: View {
     let model: ExploreSectionModel
+    @Environment(\.rootNavigationPath) private var rootPath
 
     var body: some View {
         Section {
@@ -71,23 +141,12 @@ struct ExploreSection: View {
                 .accessibilityIdentifier("home-explore-header")
                 .marbleRow(horizontal: 0)
         }
-        if model.showsBrowse {
+        if model.rowParts.isShown {
             Section {
-                NavigationLink(value: BrowseRoastersRoute()) {
-                    row(title: L10n.homeExploreBrowse, icon: Theme.Art.iconList)
-                }
-                .accessibilityIdentifier("home-explore-browse")
+                lookupRow
             }
             .cardRow()
-        }
-        if model.showsNearMe {
-            Section {
-                NavigationLink(value: NearMeRoute()) {
-                    row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
-                }
-                .accessibilityIdentifier("home-explore-near")
-            }
-            .cardRow()
+            .listRowInsets(EdgeInsets())
         }
         Section {
             // Paid: the community's numbers and the rankings. Open to everyone; the screen shows the locked state with
@@ -98,6 +157,50 @@ struct ExploreSection: View {
             .accessibilityIdentifier("home-explore-community")
         }
         .cardRow()
+    }
+
+    /// One row, two buttons (M7-T97): "Roasters near me" and the globe "Explore all", a thin divider between them.
+    private var lookupRow: some View {
+        ExploreRowLayout(parts: model.rowParts) {
+            if model.rowParts.showsNearMe {
+                Button {
+                    rootPath?.wrappedValue.append(NearMeRoute())
+                } label: {
+                    row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
+                        .padding(.horizontal, 16)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityIdentifier("home-explore-near")
+            }
+            if model.rowParts.showsAll {
+                Button {
+                    rootPath?.wrappedValue.append(BrowseRoastersRoute())
+                } label: {
+                    Label {
+                        Text(L10n.homeExploreAll)
+                    } icon: {
+                        Image(systemName: "globe")
+                            .font(.title3)
+                    }
+                    .labelStyle(.iconOnly)
+                    .accentText()
+                    .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
+                    .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(Theme.textSecondary.opacity(0.35))
+                        .frame(width: 1)
+                        .padding(.vertical, 8)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+                .accessibilityIdentifier("home-explore-browse")
+            }
+        }
     }
 
     private func row(title: LocalizedStringKey, icon: String) -> some View {

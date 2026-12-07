@@ -2968,6 +2968,7 @@ const SCREEN_STRUCTS = {
   'Catalogue/CatalogueCoffeeConfirmScreen.swift': ['CatalogueCoffeeConfirmScreen'],
   // M7-T86: a roaster's page in Browse roasters.
   'Catalogue/CatalogueBrowse.swift': ['CatalogueRoasterPageScreen'],
+  'Catalogue/CatalogueCoffeePageScreen.swift': ['CatalogueCoffeePageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],

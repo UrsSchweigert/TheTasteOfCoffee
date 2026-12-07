@@ -16020,6 +16020,132 @@
           }
         }
       }
+    },
+    "catalogue.coffee.learn_more" : {
+      "comment" : "Button on a coffee row of a roaster page: opens the coffee page (M7-T95).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr erfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn more"
+          }
+        }
+      }
+    },
+    "catalogue.coffee.add_to_shelf" : {
+      "comment" : "Button on a coffee row and on the coffee page: starts the confirmation that puts a bag of the coffee on the shelf (M7-T95).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Regal hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to shelf"
+          }
+        }
+      }
+    },
+    "catalogue.coffee.learn_more_spoken %@" : {
+      "comment" : "VoiceOver label of Learn more; the argument is the coffee name (M7-T95).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr erfahren, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn more, %@"
+          }
+        }
+      }
+    },
+    "catalogue.coffee.add_to_shelf_spoken %@" : {
+      "comment" : "VoiceOver label of Add to shelf; the argument is the coffee name (M7-T95).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Regal hinzufügen, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to shelf, %@"
+          }
+        }
+      }
+    },
+    "catalogue.coffee.add_to_shelf.hint" : {
+      "comment" : "VoiceOver hint of Add to shelf: nothing is saved yet (M7-T95).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Bestätigung. Erst mit deiner Bestätigung wird etwas gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the confirmation. Nothing is saved until you confirm."
+          }
+        }
+      }
+    },
+    "home.explore.all" : {
+      "comment" : "Globe button beside Roasters near me in the Explore section: browse all roasters (M7-T97).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle erkunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore all"
+          }
+        }
+      }
+    },
+    "home.explore.all.accessibility" : {
+      "comment" : "VoiceOver label of the globe button (M7-T97).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle erkunden, Röstereien nach Land durchstöbern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore all, browse roasters by country"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
