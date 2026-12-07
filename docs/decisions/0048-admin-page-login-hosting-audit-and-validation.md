@@ -173,3 +173,9 @@ Owner decision: until the admin page exists, a failed audit write is one fixed l
 - Who may use the routes: every user of the operator pool. The pool is the gate: no sign-up, users created only by the owner or a named deputy (ADR 0060 addendum), TOTP for all. The group `admins` lists them. The authorizer cannot check a group, and the backend guard checks `token_use`, `client_id` and `sub`, not `cognito:groups`; this is accepted because the pool holds only admins. If a non-admin were ever added to the pool, a `cognito:groups` check in `admin/operator.ts` would be the second gate; it is not needed now, and is a small backend change if the owner wants defence in depth.
 - No access logs on the admin API at first: API Gateway log delivery needs account-wide CloudWatch Logs permissions (`PutResourcePolicy` and others on `*`) that would widen the execution policy of a shared account. The Lambda's own log group has the app-level lines. Reopen if the owner approves such a policy change.
 - No policy change is needed for this change.
+
+## Addendum 2026-12-07 (M4-T37)
+
+- A threshold change is stored and audited by `POST /admin/thresholds` and shown by `GET /admin/thresholds`, but the nightly rebuild reads the constants of `aggregation/config.ts` until the task that wires `CONFIG#THRESHOLDS` into it lands (M4-T51). "Reversible by changing a threshold" holds from that task on.
+- The write routes are served by their own Lambda (`admin-write`) with its own role (M4-T50); the read Lambda stays read only.
+- Confirming a `suggest_verify` proposal is added with M4-T41; M4-T37 answers 400 for it.

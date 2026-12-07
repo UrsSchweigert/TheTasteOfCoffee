@@ -33,3 +33,11 @@ export function newUlid(time: number = Date.now()): string {
   }
   return timePart + randomPart;
 }
+
+/** The time (milliseconds) a ULID encodes, or undefined if `value` is not a ULID. */
+export function ulidTime(value: string): number | undefined {
+  if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(value)) return undefined;
+  let time = 0;
+  for (const char of value.slice(0, 10)) time = time * 32 + ALPHABET.indexOf(char);
+  return time <= MAX_TIME ? time : undefined;
+}

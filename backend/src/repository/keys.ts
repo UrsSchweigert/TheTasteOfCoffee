@@ -62,6 +62,10 @@ export const PREFIX = {
   appleNotification: 'APPLE_NOTIF#',
   /** The beans the operator hid or blocked (M4-T36 reads, M4-T37 writes). */
   moderatedBeans: 'MODERATED_BEANS',
+  /** The operator's pending confirmations, one per dry run (M4-T37; only the admin write repository). */
+  adminConfirmation: 'ADMIN_CONFIRM#',
+  /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write (M4-T37). */
+  adminClosed: 'ADMIN_CLOSED#',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
@@ -409,6 +413,31 @@ export function auditAccountPartition(lookupId: string): string {
 /** `MODERATED_BEANS` / `<beanId>`: one hidden or blocked bean, with its state, the audit record that set it and the time. */
 export function moderatedBeanKey(beanId: string): Key {
   return { pk: PREFIX.moderatedBeans, sk: id(beanId, 'bean id') };
+}
+
+// ---- operator writes (M4-T37; only repository/admin-write-repository.ts builds these, except the threshold reads) ----
+
+/** `ADMIN_CONFIRM#<confirmationId>` / `META`: one dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
+export function adminConfirmationKey(confirmationId: string): Key {
+  return { pk: `${PREFIX.adminConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
+}
+
+/** `ADMIN_CLOSED#<auditId>` / `META`: written once, in the transaction of the write that confirms, rejects or overrides that record. */
+export function adminClosedKey(auditId: string): Key {
+  return { pk: `${PREFIX.adminClosed}${id(auditId, 'audit id')}`, sk: 'META' };
+}
+
+const SETTING_WORD = /^[a-z][a-z0-9_]{1,39}$/;
+
+/** `CONFIG#THRESHOLDS` / `<setting id>`: the stored value of one plausibility threshold (absent: the code's constant). */
+export function thresholdKey(settingId: string): Key {
+  if (!SETTING_WORD.test(settingId)) throw new InvalidKeyError('invalid setting id');
+  return { pk: thresholdPartition(), sk: settingId };
+}
+
+/** The partition of every stored threshold. */
+export function thresholdPartition(): string {
+  return `${PREFIX.config}THRESHOLDS`;
 }
 
 function accountPart(sub: string): string {
