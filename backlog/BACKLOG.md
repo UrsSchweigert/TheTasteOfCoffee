@@ -5734,6 +5734,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - implements: reviewer finding on M2-T177 to M2-T189
 - acceptance:
   - Remove, with their tests: `ShelfEntryEditorModel.chooseBean`, `beanChoices`, `coffeeChangeMoves`, `canChangeBean`, the `replacing` add-mode and `ShelfAddContext.replacing` (and its plumbing through the lookup, catalogue and bean-entry screens), `BagPackagePhotoModel` / `BagPackagePhoto.swift`, `PackagePhotoInstruction` and `PackageBackdrop` and `BagLook.backdrop` (the photo-derived backdrop, unused since M2-T177; the record field may stay for old stores) if nothing else uses them.
+  - Also remove, with their tests and the colour sets: `Theme.bagTintKraft/Black/Cream` and `bagTintKraftOpacity/BlackOpacity/CreamOpacity` and `BagTint.colour`/`.opacity` (only `BagTint.isShown` and `BagTint(art:)` are live; keep or rename those), `BagLook.backdrop` and `PackageBackdrop` if nothing else uses them, and update `scripts/check-ios-colours.mjs` (`BAG_TINTS`) to describe what the bag screen really draws.
+  - Fix stale text: docs/04 line ~48 (M2-T168: "written as picked", "asks first when brews move", "Wrong coffee? scans or describes"), `ios/README.md` lines ~300 to 303 (tests that no longer exist), the docs/04 sentence "dimmed only as far as cream text needs" (the backdrop dims by a fixed amount), and give the order test a catalogue fixture so it covers the catalogue record.
   - Keep what `SyncEngine`, `AccountStore.stageCoffeeChange`, the pull and the `change_bean` outbox operation need, with their tests.
   - The audits, the unit tests of the touched classes and the touched UI tests pass.
 

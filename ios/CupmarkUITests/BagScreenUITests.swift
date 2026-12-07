@@ -94,7 +94,7 @@ final class BagScreenUITests: XCTestCase {
     /// brews, with no icon of its own; and (since M2-T180) the reference card, with no header, below the
     /// recipes and directly above "My brews". "My brews" has no card of its own any more.
     @MainActor
-    func testInformationHoldsTheLastBrewAndWrongCoffeeAndTheReferenceFollowsIt() throws {
+    func testInformationHoldsTheLastBrewAndTheReferenceFollowsIt() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
 
