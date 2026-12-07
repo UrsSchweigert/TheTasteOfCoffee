@@ -87,17 +87,15 @@ enum UITestKit {
         expandSection("shelf-finished-header", in: app, timeout: timeout)
     }
 
-    /// Opens a bag from its tile on the shelf (M2-T123): a tap opens the small menu, "More" opens the
-    /// bag. False when the menu did not come up.
+    /// Opens a bag from its tile on the shelf with one tap (M14-T6, ADR 0074 c; until then a tap opened a small menu
+    /// and "More" opened the bag). False when the bag screen did not come up, or a menu did.
     @MainActor
     static func openBag(fromTile tile: XCUIElement, in app: XCUIApplication) -> Bool {
         tile.tap()
-        let more = app.buttons["home-bag-menu-more"]
-        guard more.waitForExistence(timeout: 10) else {
+        guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 15) else {
             return false
         }
-        more.tap()
-        return true
+        return !app.buttons["home-bag-menu-more"].exists && !app.buttons["home-bag-menu-primary"].exists
     }
 
     /// A button that is greyed out but still takes the tap that says why (M2-T147): it stays enabled, and

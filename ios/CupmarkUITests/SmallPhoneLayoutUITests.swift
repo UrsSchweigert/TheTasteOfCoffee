@@ -521,7 +521,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let ordered = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
             XCTAssertEqual(ordered.count, 2, "\(language): the fixture has two bags")
             XCTAssertTrue(UITestKit.scrollUntilHittable(ordered[1], in: app), "\(language): the second bag is not in reach")
-            XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app), "\(language): the tile's menu did not offer More")
+            XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app), "\(language): one tap on the tile did not open the bag")
             let button = app.buttons["shelf-entry-make-primary"]
             XCTAssertTrue(button.waitForExistence(timeout: 15), "\(language): the second bag has no Set as primary")
             let window = app.windows.firstMatch.frame
@@ -797,11 +797,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         assertSmallerSectionTitlesFit(language: "de")
     }
 
-    /// The title screen's top row and a bag tile's menu (M2-T123): the name at the left and the gear at the right
-    /// do not overlap, the shelf starts below them, and the menu is inside the window with 44-point entries, at the
+    /// The title screen's top row and what a tap on a bag tile opens (M14-T6: the bag screen, with "Set as primary" in
+    /// its top box; until then a small menu, M2-T123): the name at the left and the gear at the right do not overlap,
+    /// the shelf starts below them, and "Set as primary" is inside the window and at least 44 points high, at the
     /// standard and the largest text size. The screenshots are kept for a look.
     @MainActor
-    func testTheTitleRowAndTheTileMenuFitTheScreen() throws {
+    func testTheTitleRowFitsAndATileOpensTheBagWithSetAsPrimaryInReach() throws {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             let scan = app.buttons["shelf-scan"]
@@ -818,18 +819,16 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let bags = app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
             let second = try XCTUnwrap(bags.last)
             XCTAssertTrue(UITestKit.scrollUntilHittable(second, in: app))
-            second.tap()
-            for identifier in ["home-bag-menu-primary", "home-bag-menu-more"] {
-                let entry = app.buttons[identifier]
-                XCTAssertTrue(entry.waitForExistence(timeout: 10), "\(identifier) is missing at \(size)")
-                XCTAssertTrue(entry.isHittable, "\(identifier) at \(size)")
-                XCTAssertGreaterThanOrEqual(entry.frame.height, 44 - 0.01)
-                XCTAssertGreaterThanOrEqual(entry.frame.minX, window.minX)
-                XCTAssertLessThanOrEqual(entry.frame.maxX, window.maxX)
-                XCTAssertLessThanOrEqual(entry.frame.maxY, window.maxY)
-            }
+            XCTAssertTrue(UITestKit.openBag(fromTile: second, in: app), "one tap did not open the bag at \(size)")
+            let entry = app.buttons["shelf-entry-make-primary"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 15), "Set as primary is missing on the bag screen at \(size)")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(entry, in: app), "Set as primary is not in reach at \(size)")
+            XCTAssertGreaterThanOrEqual(entry.frame.height, 44 - 0.01)
+            XCTAssertGreaterThanOrEqual(entry.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(entry.frame.maxX, window.maxX)
+            XCTAssertLessThanOrEqual(entry.frame.maxY, window.maxY)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "title row and tile menu \(size)"
+            screenshot.name = "title row and the bag a tile opens \(size)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
             app.terminate()
