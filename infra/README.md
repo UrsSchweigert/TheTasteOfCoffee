@@ -71,8 +71,9 @@ Everything here is `RemovalPolicy.RETAIN` (CloudFormation `DeletionPolicy` and `
 | Item | `gsi1pk` | `gsi1sk` | When |
 | --- | --- | --- | --- |
 | Bean (`BEAN#<beanId>` / `META`) with status unverified | `REVIEW#UNVERIFIED` | `<createdAt ISO 8601>#<beanId>` | Set when the bean is created unverified (F1, M1-T4). |
+| Feedback message (`USER#<id>` / `FEEDBACK#<feedbackId>`) | `FEEDBACK#ALL` | `<createdAt ISO 8601>#<feedbackId>` | Set when the message is stored (M4-T36); the operator's newest-first list reads it (admin read Lambda, `dynamodb:Query` on `gsi1`, wired in M4-T38). The index copy goes with the item (TTL, account deletion). No new resource. |
 
-Verifying (or rejecting) a bean removes both attributes in the same write, which drops it from the queue. No other item sets `gsi1pk` or `gsi1sk`. The repository module (`backend/src/repository/`, M1-T3) owns these formats; this table is the contract. `test/table-schema.test.ts` fails if the synthesised keys, index or stream differ from `backend/src/repository/table.ts`, which the backend's DynamoDB Local tests create their table from.
+Verifying (or rejecting) a bean removes both attributes in the same write, which drops it from the queue. No other item sets `gsi1pk` or `gsi1sk` (apart from the feedback rows above). The repository module (`backend/src/repository/`, M1-T3) owns these formats; this table is the contract. `test/table-schema.test.ts` fails if the synthesised keys, index or stream differ from `backend/src/repository/table.ts`, which the backend's DynamoDB Local tests create their table from.
 
 ### Buckets
 
@@ -213,6 +214,10 @@ The only S3 delete and list actions any role holds are the api role's account-de
 **Outbound HTTPS.** The functions are not in a VPC. A Lambda function outside a VPC has internet access through the Lambda service, so the API function reaches the Open Food Facts API and image host over HTTPS without a VPC, NAT gateway or VPC endpoint (all fixed-fee, invariant 5). Which hosts it calls is the backend's concern (docs/05, Barcode lookup); there is no egress filter, which would need a NAT gateway or a firewall.
 
 **Not done, on purpose:** no API access logging (it would need a log delivery setup and adds log charges; the function logs one line per request); no custom domain (would need ACM and Route 53, denied by `CupmarkCfnExecution`).
+
+## Admin pool and API (`src/admin.ts`, M4-T38; not deployed)
+
+See docs/05, "Admin infrastructure", and the ADR 0048 addendum of 2026-12-07. Owner steps, in order, after a dev deploy has run (no policy change is needed): read the stack outputs `OperatorUserPoolId` and `AdminApiUrl`; create each admin with `aws cognito-idp admin-create-user` (no invitation message, a temporary password you choose and share out of band, nothing in the repository), add them to the group `admins`, and let them sign in once on the hosted domain to set the password and scan the TOTP code. Only the owner and a named deputy may hold `cognito-idp:AdminCreateUser` on this pool. The page, its address and the callback URLs come with M4-T39.
 
 ## First-deploy setup (one script)
 

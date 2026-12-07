@@ -12,6 +12,7 @@ import {
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
 import { CupmarkNightly } from './nightly.ts';
+import { CupmarkAdmin } from './admin.ts';
 import { CupmarkApi } from './api.ts';
 import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 import { CupmarkData } from './data.ts';
@@ -64,6 +65,8 @@ export class CupmarkStage extends Stage {
   public readonly data: CupmarkData;
   public readonly identity: CupmarkIdentity;
   public readonly api: CupmarkApi;
+  /** The admin pool, authorizer, read function and API (M4-T38). */
+  public readonly admin: CupmarkAdmin;
   public readonly weeklyExport: CupmarkExport;
   public readonly nightly: CupmarkNightly;
 
@@ -90,6 +93,8 @@ export class CupmarkStage extends Stage {
       openFoodFacts: props.openFoodFacts ?? {},
       backend: props.backend ?? {},
     });
+
+    this.admin = new CupmarkAdmin(this.core, 'Admin', { stage: props.stage, data: this.data });
 
     this.weeklyExport = new CupmarkExport(this.core, 'Export', { stage: props.stage, data: this.data });
     this.nightly = new CupmarkNightly(this.core, 'Nightly', {

@@ -122,3 +122,13 @@ export const AUDIT_SETTINGS = [
   'straight_lining_min_brews',
 ] as const;
 export type AuditSetting = (typeof AUDIT_SETTINGS)[number];
+
+/** The bounds of each plausibility threshold the operator may change (settings of audit.json; the server answers 400 outside them). */
+export const AUDIT_SETTING_BOUNDS: Readonly<Record<AuditSetting, { readonly minimum: number; readonly maximum: number; readonly step: number }>> = {
+  daily_cap: { minimum: 1, maximum: 10, step: 1 },
+  future_skew_ms: { minimum: 0, maximum: 3600000, step: 1000 },
+  burst_window_ms: { minimum: 1000, maximum: 600000, step: 1000 },
+  burst_count: { minimum: 2, maximum: 100, step: 1 },
+  bag_dose_margin_percent: { minimum: 100, maximum: 200, step: 1 },
+  straight_lining_min_brews: { minimum: 5, maximum: 1000, step: 1 },
+};

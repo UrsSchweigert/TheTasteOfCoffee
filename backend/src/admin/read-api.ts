@@ -1,0 +1,326 @@
+// The admin read routes (M4-T36; ADR 0048, ADR 0051; contracts/admin.openapi.yaml).
+// Their own Lambda and entry (src/handlers/admin-read.ts), not part of the app's
+// router: the app's routes never see an operator token, and these routes never
+// accept an app token.
+//
+// Routes here (GET only; nothing writes):
+//   /admin/placements, /admin/placement_counters, /admin/feedback,
+//   /admin/subscriptions/{lookup_id}, /admin/data_requests/{lookup_id},
+//   /admin/rebuild_status, /admin/audit, /admin/proposals,
+//   /admin/moderated_beans, /admin/thresholds.
+// The brand, roaster, review-queue, photo, curated-entry and contributor reads
+// of the same contract belong to their own tasks (M7, M8); an unrouted path is 404.
+//
+// Order of checks for every request:
+// 1. Route: method and `rawPath`. No match is 404, no body.
+// 2. Caller: operatorFromEvent (access token of the operator client). Not an
+//    operator, or the client id is not configured, is 403.
+// 3. Input: the path id (an opaque account id), the query (only the route's own
+//    names, each against its contract schema), 400 otherwise.
+// 4. The read; the answer is parsed against the contract's response schema
+//    before it is sent (an answer that does not fit is a 500, never sent).
+//
+// Aggregates and rankings are not read here at all (invariant 4: aggregate data
+// is served only by readAggregate, and no admin route shows any). A read leaves
+// no audit record (ADR 0048 point 6: every applied write does, a read does not).
+// One log line per request: operation, status, request id and, on failure, the
+// error class name. Never an id, a query, a message or a token.
+import type { z } from 'zod';
+import { computeEntitlement } from '../entitlement/entitlement.ts';
+import {
+  AccountSummarySchema,
+  ActorSchema,
+  AuditPageSchema,
+  BeanStateSchema,
+  CursorSchema,
+  DaySchema,
+  DecisionSchema,
+  FeedbackPageSchema,
+  ModeratedBeanPageSchema,
+  OpaqueIdSchema,
+  PlacementCounterListSchema,
+  PlacementIdSchema,
+  PlacementListSchema,
+  ProcessSchema,
+  RebuildStatusSchema,
+  SubjectKindSchema,
+  SubscriptionStateSchema,
+  ThresholdListSchema,
+} from '../generated/admin.ts';
+import type { AuditRecord, RebuildRun } from '../generated/admin.ts';
+import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repository/index.ts';
+import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
+import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
+import type { ApiEvent, ApiResult } from '../api/http.ts';
+import type { LogEntry } from '../api/router.ts';
+import { operatorFromEvent } from './operator.ts';
+import { listThresholds } from './thresholds.ts';
+
+export interface AdminReadDependencies {
+  readonly store: AdminReadStore;
+  /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
+  readonly operatorClientId: string | undefined;
+  /** One structured line per request. */
+  readonly log?: (entry: LogEntry) => void;
+  /** Clock, for tests. */
+  readonly now?: () => Date;
+}
+
+/** A nightly run older than this is not healthy (the job runs once a day; the margin covers a late start). */
+export const REBUILD_MAX_AGE_MS = 36 * 60 * 60 * 1000;
+
+const SUBSCRIPTION_PROCESSES = ['subscription_transaction', 'subscription_notification'] as const;
+const REQUEST_PROCESSES = ['account_deletion', 'export', 'consent_withdrawal'] as const;
+/** The contract's `recent` holds at most 50 records, `requests` at most 100. */
+const MAX_RECENT = 50;
+const MAX_REQUESTS = 100;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface RouteContext {
+  readonly event: ApiEvent;
+  readonly deps: AdminReadDependencies;
+  readonly now: Date;
+  readonly param: string | undefined;
+}
+
+/** What a handler returns: the answer, or a status with no body; `error` is a fixed class name for the log. */
+interface Outcome {
+  readonly result: ApiResult;
+  readonly error?: string;
+}
+
+const bad = (): Outcome => ({ result: empty(400) });
+const ok = <T>(schema: z.ZodType<T>, body: unknown): Outcome => {
+  const parsed = schema.safeParse(body);
+  // An answer that does not fit its own contract is a bug or a corrupt item; it is never sent.
+  return parsed.success ? { result: json(200, parsed.data) } : { result: empty(500), error: 'ResponseInvalid' };
+};
+
+function parseParam<T>(schema: z.ZodType<T>, value: string | undefined): T | undefined {
+  if (value === undefined) return undefined;
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function parseLimitAndCursor(query: Map<string, string>): { limit: number; cursor: string | undefined } | undefined {
+  const limit = parseLimit(query.get('limit'));
+  const cursor = query.get('cursor');
+  if (limit === undefined || (cursor !== undefined && !CursorSchema.safeParse(cursor).success)) return undefined;
+  return { limit, cursor };
+}
+
+async function listPlacements(context: RouteContext): Promise<Outcome> {
+  if (parseQuery(context.event, []) === undefined) return bad();
+  return ok(PlacementListSchema, { items: await context.deps.store.placements() });
+}
+
+async function listCounters(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['from', 'to', 'placement_id']);
+  const from = parseParam(DaySchema, query?.get('from'));
+  const to = parseParam(DaySchema, query?.get('to'));
+  const rawPlacement = query?.get('placement_id');
+  const placementId = rawPlacement === undefined ? undefined : parseParam(PlacementIdSchema, rawPlacement);
+  if (query === undefined || from === undefined || to === undefined || (rawPlacement !== undefined && placementId === undefined)) return bad();
+  const days = (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / DAY_MS + 1;
+  if (days < 1 || days > MAX_COUNTER_DAYS) return bad();
+  const items = await context.deps.store.placementCounters({ from, to, placementId });
+  // Narrower than the contract's list allows: ask for a shorter range or one placement.
+  if (items.length > MAX_COUNTER_ITEMS) return bad();
+  return ok(PlacementCounterListSchema, { items });
+}
+
+async function listFeedback(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  const page = await context.deps.store.feedback(paging);
+  return ok(FeedbackPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
+async function getSubscription(context: RouteContext): Promise<Outcome> {
+  const lookupId = parseParam(OpaqueIdSchema, context.param);
+  if (lookupId === undefined || parseQuery(context.event, []) === undefined) return bad();
+  const { store } = context.deps;
+  const [account, recent] = await Promise.all([store.account(lookupId), store.accountAudit(lookupId, SUBSCRIPTION_PROCESSES, MAX_RECENT)]);
+  if (account.profile === undefined && !account.tombstone && recent.length === 0) return { result: empty(404) };
+  const { profile } = account;
+  const entitlement = computeEntitlement({ createdAt: profile?.createdAt, subscription: profile?.subscription }, context.now);
+  const subscription = profile?.subscription;
+  return ok(SubscriptionStateSchema, {
+    state: entitlement.state,
+    ...(entitlement.trial_ends_on === undefined ? {} : { trial_ends_on: entitlement.trial_ends_on }),
+    ...(profile?.createdAt === undefined ? {} : { profile_created_at: profile.createdAt }),
+    ...(subscription === undefined
+      ? {}
+      : {
+          subscription: {
+            product: subscription.product_id,
+            expires_at: subscription.expires_at,
+            environment: subscription.environment,
+            ...(subscription.revoked_at === undefined ? {} : { revoked_at: subscription.revoked_at }),
+            source: subscription.source,
+          },
+        }),
+    recent,
+  });
+}
+
+async function getDataRequests(context: RouteContext): Promise<Outcome> {
+  const lookupId = parseParam(OpaqueIdSchema, context.param);
+  if (lookupId === undefined || parseQuery(context.event, []) === undefined) return bad();
+  const { store } = context.deps;
+  const [account, requests] = await Promise.all([store.account(lookupId), store.accountAudit(lookupId, REQUEST_PROCESSES, MAX_REQUESTS)]);
+  if (account.profile === undefined && !account.tombstone && requests.length === 0) return { result: empty(404) };
+  const { profile } = account;
+  return ok(AccountSummarySchema, {
+    profile_exists: profile !== undefined,
+    ...(profile === undefined ? {} : { locale: profile.locale, consent: profile.consent, item_counts: await store.itemCounts(lookupId) }),
+    requests,
+  });
+}
+
+/** The newest record of the nightly job that ended a run. */
+function runOf(record: AuditRecord): RebuildRun {
+  return {
+    run_id: record.subject_id,
+    at: record.at,
+    outcome: record.decision_id,
+    duration_s: record.counts?.duration_s ?? 0,
+    counts: record.counts ?? {},
+    // The run records no alarm of its own; a failed run is the one that raises it (ADR 0035 point 7, docs/05 Failure rule).
+    alarm: record.decision_id === 'rebuild_failed',
+  };
+}
+
+async function getRebuildStatus(context: RouteContext): Promise<Outcome> {
+  if (parseQuery(context.event, []) === undefined) return bad();
+  const page = await context.deps.store.auditPage({ limit: 20, filter: { process_id: 'nightly_rebuild', actor: 'job' } });
+  const last = page.items.find((record) => record.decision_id === 'rebuild_completed' || record.decision_id === 'rebuild_failed');
+  if (last === undefined) return ok(RebuildStatusSchema, { healthy: false });
+  const run = runOf(last);
+  const age = context.now.getTime() - Date.parse(run.at);
+  return ok(RebuildStatusSchema, { healthy: last.decision_id === 'rebuild_completed' && age <= REBUILD_MAX_AGE_MS, last_run: run });
+}
+
+function auditFilter(query: Map<string, string>): AuditFilter | undefined {
+  const filter: { -readonly [K in keyof AuditFilter]: AuditFilter[K] } = {};
+  const process = query.get('process_id');
+  const decision = query.get('decision_id');
+  const actor = query.get('actor');
+  const kind = query.get('subject_kind');
+  if (process !== undefined) {
+    const parsed = ProcessSchema.safeParse(process);
+    if (!parsed.success) return undefined;
+    filter.process_id = parsed.data;
+  }
+  if (decision !== undefined) {
+    const parsed = DecisionSchema.safeParse(decision);
+    if (!parsed.success) return undefined;
+    filter.decision_id = parsed.data;
+  }
+  if (actor !== undefined) {
+    const parsed = ActorSchema.safeParse(actor);
+    if (!parsed.success) return undefined;
+    filter.actor = parsed.data;
+  }
+  if (kind !== undefined) {
+    const parsed = SubjectKindSchema.safeParse(kind);
+    if (!parsed.success) return undefined;
+    filter.subject_kind = parsed.data;
+  }
+  return filter;
+}
+
+async function listAudit(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['process_id', 'decision_id', 'actor', 'subject_kind', 'cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  const filter = query === undefined ? undefined : auditFilter(query);
+  if (paging === undefined || filter === undefined) return bad();
+  const page = await context.deps.store.auditPage({ ...paging, filter });
+  return ok(AuditPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
+async function listProposals(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  const page = await context.deps.store.auditPage({ ...paging, filter: { mode: 'proposed' }, openOnly: true });
+  return ok(AuditPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
+async function listModeratedBeans(context: RouteContext): Promise<Outcome> {
+  const query = parseQuery(context.event, ['state', 'cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  const rawState = query?.get('state');
+  const state = rawState === undefined ? undefined : parseParam(BeanStateSchema, rawState);
+  if (paging === undefined || (rawState !== undefined && state === undefined)) return bad();
+  const page = await context.deps.store.moderatedBeans({ ...paging, state });
+  return ok(ModeratedBeanPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
+}
+
+function getThresholds(context: RouteContext): Promise<Outcome> {
+  if (parseQuery(context.event, []) === undefined) return Promise.resolve(bad());
+  return Promise.resolve(ok(ThresholdListSchema, { items: listThresholds() }));
+}
+
+interface Route {
+  readonly operation: string;
+  readonly pattern: RegExp;
+  readonly handle: (context: RouteContext) => Promise<Outcome>;
+}
+
+const ID_PART = '([^/]{1,64})';
+
+/** GET routes only. A path with a parameter keeps it as the one capture group; it is validated by its handler. */
+const ROUTES: readonly Route[] = [
+  { operation: 'adminListPlacements', pattern: /^\/admin\/placements$/, handle: listPlacements },
+  { operation: 'adminListPlacementCounters', pattern: /^\/admin\/placement_counters$/, handle: listCounters },
+  { operation: 'adminListFeedback', pattern: /^\/admin\/feedback$/, handle: listFeedback },
+  { operation: 'adminGetSubscription', pattern: new RegExp(`^/admin/subscriptions/${ID_PART}$`), handle: getSubscription },
+  { operation: 'adminGetDataRequests', pattern: new RegExp(`^/admin/data_requests/${ID_PART}$`), handle: getDataRequests },
+  { operation: 'adminGetRebuildStatus', pattern: /^\/admin\/rebuild_status$/, handle: getRebuildStatus },
+  { operation: 'adminListAudit', pattern: /^\/admin\/audit$/, handle: listAudit },
+  { operation: 'adminListProposals', pattern: /^\/admin\/proposals$/, handle: listProposals },
+  { operation: 'adminListModeratedBeans', pattern: /^\/admin\/moderated_beans$/, handle: listModeratedBeans },
+  { operation: 'adminListThresholds', pattern: /^\/admin\/thresholds$/, handle: getThresholds },
+];
+
+function errorName(error: unknown): string {
+  return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
+}
+
+/** The handler of the admin read Lambda. It never throws: every failure is a status. */
+export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEvent) => Promise<ApiResult> {
+  const log = deps.log ?? ((): void => undefined);
+  return async (event) => {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
+    const requestId = event.requestContext?.requestId ?? '';
+    const finish = (operation: string, outcome: Outcome): ApiResult => {
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      return outcome.result;
+    };
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
+    const method = event.requestContext?.http?.method;
+    const path = event.rawPath;
+    let matched: { route: Route; param: string | undefined } | undefined;
+    if (method === 'GET') {
+      for (const route of ROUTES) {
+        const found = route.pattern.exec(path);
+        if (found !== null) matched = { route, param: found[1] };
+      }
+    }
+    if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
+    const { route, param } = matched;
+    try {
+      if (operatorFromEvent(event, deps.operatorClientId) === undefined) {
+        return finish(route.operation, { result: empty(403), ...(deps.operatorClientId === undefined || deps.operatorClientId === '' ? { error: 'OperatorClientMissing' } : {}) });
+      }
+      if (!hasNoBody(event)) return finish(route.operation, bad());
+      return finish(route.operation, await route.handle({ event, deps, now: deps.now?.() ?? new Date(), param }));
+    } catch (error) {
+      if (error instanceof InvalidCursorError) return finish(route.operation, { result: empty(400), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error) });
+    }
+  };
+}

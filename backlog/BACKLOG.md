@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header).
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark) and M13 (roaster outreach research) sit at the end of this file.
 
 ---
 
@@ -3523,7 +3523,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Items expire by TTL after the ADR's retention.
 
 ### M4-T36 Backend: admin read routes
-- status: todo (T33, T34 and T35 are done)
+- status: done (2026-12-07: ten GET routes of admin API 0.4.0 in `backend/src/admin/` with their own entry `handlers/admin-read.ts`, reads in `repository/admin-repository.ts`, feedback list through `gsi1` (`FEEDBACK#ALL`, set by `createFeedback`, no new resource); admin zod schemas generated to `src/generated/admin.ts`; infra wiring, the operator authorizer and the `Query` grant on `gsi1` are M4-T38. Not in this task, left to their own tasks: the brand, roaster, review-queue, photo, curated and contributor reads of the same contract (M7, M8). No aggregate is read by any admin route, so the 5-rater rule is held by a structural test)
 - owner: backend-engineer
 - depends: M4-T35, M4-T14, M4-T16
 - implements: ADR 0048
@@ -3544,7 +3544,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - User-facing behaviour of the app's routes does not change for a bean not hidden.
 
 ### M4-T38 Infra: operator login and admin API authorizer
-- status: todo (unblocked 2026-12-04: its dependencies are done; the admin page is wanted, ADR 0060)
+- status: done (2026-12-07: `infra/src/admin.ts`, built and tested, not deployed. Separate pool `cupmark-<stage>-operator` with TOTP and the group `admins`, a separate admin HTTP API with a JWT authorizer on that pool and client only, the ten T36 GET routes, the `admin-read` Lambda with a read-only role, no access logs (they would need a wider execution policy), tests in `infra/test/admin.test.ts`. Owner, after a dev deploy: create the admin users with TOTP. See ADR 0048 addendum of 2026-12-07)
 - owner: infra-engineer
 - needs: human to deploy only (T31 style approval); building and `cdk synth` need no approval once the cost is approved.
 - depends: M4-T33
@@ -6094,3 +6094,591 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
 - Using a captured package photo as a curated entry's picture: ADR 0069 point 6 allows only a contributor's photo, so this would need a new decision and the lawyer (D5).
 - A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
 - Showing the month's model spend on the admin page's health view (a read route).
+
+## M12 Early appeal and offers
+
+Owner request (2026-12-07, verbatim): "please put your suggestions to make the app attractive in the early stage on the backlog. also prepare the app for points 1 and 2 regarding affiliates/advertisement. can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The basis is the research report of 2026-12-07 (affiliate options, legal and platform rules, a subscription worth paying for at zero community ratings). This milestone holds the app and server side of the first two parts; the roaster research mechanism is M13.
+
+Owner decisions of 2026-12-07 (points 1 and 2 of the report): (1) the version 1 scope is reopened for affiliate links (docs/03 lists them as out of scope; M12-T1 changes that line); (2) the strict opt-in stays (ADR 0059 and its addendum: nothing paid is shown unless the user switched it on). Decisions 3 to 6 of the report are still open or taken by the lead under ADR 0014 (see the list at the end of the milestone).
+
+**Built dark.** Everything in this milestone is built so that nothing paid can be seen until the owner decides, with three locks that all must be open: (a) the "Show offers" setting in the app, OFF by default; (b) a server-side offers switch per stage, OFF by default and off when unset, like ADR 0067's CoffeeDB switch; (c) the lawyer check (M12-T4, with M8-T29 and issue #37) and the owner's go in M12-T47 before the switch is turned on anywhere but a dev test. With the switch off the offers route returns nothing, the redirect answers 404 and the app never asks the person. Fixed rules for every task: no Amazon links and no Amazon price (the report, section B); a commission never influences a rating, an aggregate, a ranking, an order, a search result or the 5-rater rule (a repository-layer test greps that no aggregate or ranking code reads offers); an offer sits in its own card, labelled "Anzeige" (de) or "Ad" (en) on the card itself, never in a list, search result, widget or notification; a plain unpaid link to the roaster stays where there is one; the link goes through the server redirect `/go/{placement_id}` with no user id, no cookie, no IP address logged and only an anonymous day counter (ADR 0043, 0059); no third-party SDK (invariant 7), no secret in the repository (invariant 8), no fixed-fee resource (invariant 5), eu-central-1 (invariant 6). Nothing is deployed to prod by a task here.
+
+ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077, 0078 and 0079; the lead takes the real next free number when a task is built.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M12-T1, then M12-T2 | the offers ADR and the lawyer and wording list |
+| alone (human) | M12-T3, M12-T4 | the operator-text decision; the lawyer check |
+| alone (contract) | M12-T5, then M12-T6 | contract-keeper first, one PR each |
+| backend-offers | M12-T7, T8, T9 | switch and read, redirect and counter, admin registry |
+| alone (infra) | M12-T10 | the new unauthenticated route stands alone |
+| alone (deploy) | M12-T11 | dev deploy with the switch off |
+| ios-offers | M12-T12 to T15 | the setting, the card on two screens, audits; one full UI run |
+| alone (human) | M12-T16 | phone check of the dark state |
+| alone (design) | M12-T17 | the early-appeal ADR (empty state, paid personal features, trial order) |
+| ios-appeal-1 | M12-T18, T19, T21, T22 | empty state, trial order, dial-in model and card |
+| alone (contract) | M12-T20 | the dial-in reference file |
+| ios-appeal-2 | M12-T23, T24, T25, T26, T29 | beans like yours, year, share image, reminders, first tutorial free |
+| alone (human, then iOS) | M12-T27, M12-T28 | App Group, then the widget (project target change) |
+| lists | M12-T30 (contract, alone), T31, T32, T33, T34 | curated lists; the contract and the backend stand alone |
+| alone (human) | M12-T35, T36, T37 | founders' price, lifetime, App Store Connect |
+| alone (design, human, iOS, tooling) | M12-T38 to T42 | seeding raters: QR code, link, share card |
+| alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
+
+### M12-T1 ADR: affiliate and roaster offers (reopens the version 1 scope)
+- status: todo
+- owner: planner (the lead writes it under ADR 0014; ADR 0077 at planning time)
+- batch: alone (design)
+- depends: M4-T16 (done), M4-T28 (done)
+- implements: owner decisions 1 and 2 of 2026-12-07; ADR 0039, 0043, 0059 and its addendum; docs/03, docs/08 sections on placements and affiliate links; the research report sections A to C
+- acceptance:
+  - The ADR records: (a) the scope is reopened: docs/03 line "A shop or affiliate links" under "Out of scope for version 1" is changed in the same pull request to say that labelled, opt-in offers are in scope and nothing else about a shop is; docs/08 (placements, "affiliate links until v1 scope is reopened") and docs/04 follow; (b) the opt-in of ADR 0059 stays: off by default, one switch in Settings, asked once after the first finished bag and only when the server says offers exist; (c) the labelling: "Anzeige" in German and "Ad" in English on the card itself (the teaser, not only after a tap), the sentence under the card "Cupmark may earn a commission. It never changes a rating or a ranking." in en and de, and that the exact wording is the lawyer's (M12-T4); (d) the offer kinds: `coupon_code` (roaster deal, the code is the proof, no cookie, no link parameter), `partner_link` (a network link such as Awin; the redirect target carries only our publisher id) and `own_shop_link` (a plain link, unpaid; never labelled as an ad and never counted as paid); (e) the independence rule: one neutral rule decides which offer is shown (the roaster's own shop first, else the partner that stocks it, never "the one that pays most"), offers never touch an aggregate, ranking, order or search result, a paying roaster's coffees are rated like any other and nobody is rewarded for rating them, the plain unpaid link stays where there is one; (f) Amazon is excluded (no link, no price, no PartnerNet application) until a new ADR; (g) the redirect `/go/{placement_id}`: a GET without sign-in, no token read, so no user id can reach it (invariant 3 by construction); the placement must be registered and active and the offers switch on, else 404 with no write; the target is read from the operator's registry, must be `https` and on a host allow-list set by the operator, never taken from the request (no open redirect); it adds one to the anonymous counter of placement and UTC day (the existing `opened_in_store` event of ADR 0043) and nothing else; no cookie, no IP address or user agent logged or stored (the access log of that route omits them), `Cache-Control: no-store`, no body; (h) the abuse limits of an unauthenticated route: stage and route throttling in the API's own settings (no WAF, invariant 5), a per-placement daily cap on counter writes so cost cannot be driven up, a 404 for an unknown id with no write, and an alarm on the route's request count to the existing alerts topic; the cost is stated (cents a month); (i) coupon codes: how invariant 1 is met is stated precisely: the code is an operator-held catalogue value entered on the admin page, never typed by an app user and never accepted from the app; its pattern is fixed (upper-case letters and digits, 4 to 20 characters); it is response-only to the app; the open point is whether that is covered by the operator-text rule of ADR 0060 or needs an owner-approved exception to invariant 1 in CLAUDE.md (flagged for M12-T3, nothing is built that returns the code before the owner answers); the discount itself ("10 percent") is a vocabulary id, not text; (j) the app opens the redirect in Safari with `openURL`, never in a web view (the Amazon rule and a clean referrer); (k) the question of showing a rater count below 5: the ADR decides, recommendation: show only "Not enough raters yet" and the person's own rating, never a count, because a count of 1 or 2 hints at who rated; (l) counters: the app's `shown` and `tapped` events use the existing batcher and its consent (M4-T28, M4-T29); the server's `opened_in_store` count comes from the redirect; (m) the alternatives (a card for everyone, an ad network, Amazon, a per-user count) and the revisit points.
+  - The public promise is changed from "no ads" to "no ads, no tracking; clearly labelled offers only if you switch them on" in the drafts the repo holds (`docs/design/` wording and `docs/08`); the companion page is the owner's offline stream, so the ADR lists the exact new sentence in en and de for M12-T46.
+  - It states the invariant checks 1 to 9 one by one and the cost (cents a month, no fixed fee).
+
+### M12-T2 Docs: lawyer questions, App Privacy re-check and wording drafts
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M12-T1
+- implements: ADR from M12-T1; the research report section B; `docs/design/privacy-lawyer-checklist.md`; M8-T29; issue #37
+- acceptance:
+  - `docs/design/privacy-lawyer-checklist.md` and the questions of M8-T29 gain one section "Offers" with the report's questions, each one line: the label wording ("Anzeige", "Werbung", "Bezahlter Link") and whether a paid listing is an ad; whether the label on the card itself is enough; whether the DSA ad transparency duty (Art. 26, who paid) applies to us; price statements (PAngV, none shown); joint responsibility for a plain link to a network (UWG and DDG, the publisher terms of Awin and a data annex); the privacy policy text; whether a redirect from our own domain is allowed by the network; Apple 3.2.2(iii) and 2.5.18 (no ads in widgets or notifications; a way to report an ad: the feedback screen); the coupon code deal as a written agreement (one page, M12-T44); and, for M13, whether a first contact with a roaster by email or phone needs prior consent (UWG section 7) or must go by letter or contact form.
+  - A list of the App Privacy answers and privacy manifest lines to re-check before the switch is turned on (no tracking prompt expected: nothing is passed to anyone; no new data type collected; the anonymous counters already named in M4-T29) and the public sentences to change (companion page, privacy policy, App Store description), in en and de, for the owner's offline stream.
+  - No code changes.
+
+### M12-T3 Human: may the operator-entered coupon code and list titles stay inside invariant 1?
+- status: blocked (owner action; stops M12-T5 from returning the code and M12-T30 from returning list titles)
+- owner: human
+- batch: alone (human)
+- depends: M12-T1
+- needs: human. One question (the lead's recommendation first): the coupon code of an offer (for example CUPMARK10) and the title and one-line blurb of an editorial list (M12-T30) are texts the operator types on the admin page and the app only displays; no app user types them and no app route accepts them. Is that covered by the operator-text rule of ADR 0060 (the catalogue's names and makers)? Recommended: yes, with fixed patterns (code: upper-case letters and digits, 4 to 20; list title and blurb: a length limit), both read-only in responses, marked in the contract like the catalogue's `x-free-text` fields, listed by name in the ADR. If the answer is no, the app shows the code only through a fixed list of codes in a vocabulary version per deal, which is slow; the owner decides. If a new exception is wanted, it is an ADR and the lead changes CLAUDE.md invariant 1 and `scripts/check-no-free-text.sh` in the same pull request, as for ADR 0043, 0044, 0058 and 0060.
+- acceptance:
+  - A GitHub issue with the label `human` holds the question and the answer; the ADR of M12-T1 gets an addendum with it; tasks that depend on the answer are unblocked.
+
+### M12-T4 Human: lawyer check for offers (opens the lock for turning the switch on)
+- status: blocked (owner action; the offers switch stays off until this is done)
+- owner: human
+- batch: alone (human)
+- depends: M12-T2, M8-T29
+- needs: human. The owner's lawyer (the same one as issue #37) answers the questions of M12-T2 and confirms the label wording and the sentence under the card. Nothing else of M12 waits for this; only M12-T47 (switch on) and M12-T43 (Awin) and any first contact with a roaster (M13) do.
+- acceptance:
+  - The answers are recorded in the issue and in the ADR of M12-T1 as an addendum; each change they ask for becomes a task (string, text or contract change). If the lawyer says the label wording differs, the strings of M12-T13 follow.
+
+### M12-T5 Contract: offer kinds, the offers read routes and the redirect
+- status: todo (the code field waits for M12-T3)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T1
+- implements: ADR from M12-T1 points (d), (g), (i); ADR 0043; CLAUDE.md invariants 1, 2, 3
+- acceptance:
+  - A new vocabulary version after v7 (v8 at planning; v1 to v7 untouched, a test pins them) adds `offer_kinds` (`coupon_code`, `partner_link`, `own_shop_link`) and `offer_discounts` (`pct_5`, `pct_10`, `pct_15`, `pct_20`), labels en and de; `VocabularyVersion.maximum` follows and the backend accepts the version (deploy order: backend before app, the note of M2-T73a).
+  - `contracts/openapi.yaml` (the next minor version) gains: `GET /offers/status` (authenticated; `{ "available": boolean }`, true only when the server switch is on and at least one placement is active; no other field), `GET /beans/{bean_id}/offers` (authenticated; at most one offer: `placement_id` (server id pattern), `offer_kind` and optional `discount` (vocabulary ids), optional `code` (the operator-held coupon code: pattern `^[A-Z0-9]{4,20}$`, read-only, marked `x-free-text: offer_code` only if M12-T3 says it needs the marker; the field is not added before the answer), the shop's display name is the catalogue roaster name already in the bean answer, not a new field; an empty list when nothing applies) and `GET /go/{placement_id}` (no security scheme, answers 302 with a `Location` header and no body, 404 otherwise; a response header list that excludes `Set-Cookie`).
+  - Lint and tests: no request or response field is a free string except the marked code; `/go` has no parameter named like a user, device or token and no request body (test); the schema of the offers answer has no aggregate, count, price or ranking field (test); the redirect target never appears in a schema (the app learns only the placement id); `contracts/test/` extended; `contracts/README.md` notes the version.
+
+### M12-T6 Contract: the operator's placement registry with offer fields
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T5, M4-T35 (done), M4-T36, M4-T37
+- implements: ADR from M12-T1 points (d), (g), (h); ADR 0048 (placement registry, richer shape), ADR 0051
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains the read and the dry-run-then-confirm write of the placement registry entries: placement id (server-generated), the bean or roaster id it belongs to (server ids), `offer_kind`, `discount`, the active flag, an optional `from` and `until` day, the operator's coupon code and the target URL (operator-entered; both marked `x-free-text` and bounded: code pattern as in M12-T5, URL `https` only with a maximum length), the allowed host list as part of the stage settings, the per-day counter cap, and the read of counters per placement and day (`opened_in_store`, `shown`, `tapped`; integers). The operator id is never in a request.
+  - Writes follow the dry-run and `confirmation_id` rule (the contract lint says which route lacks it). `audit` ids needed for a placement change (decision and subject kind) are appended in the next `audit/v<N>` file (earlier files untouched) if the existing ones do not fit. The app contract and its lint are untouched (test).
+  - Tests: `contracts/test/admin.test.mjs` extended; the admin lint allows exactly the two named fields as free text.
+
+### M12-T7 Backend: the offers switch, `GET /offers/status` and `GET /beans/{bean_id}/offers`
+- status: todo
+- owner: backend-engineer
+- batch: backend-offers
+- depends: M12-T5, M12-T6
+- implements: ADR from M12-T1 points (b), (d), (e); ADR 0067 (the switch pattern); CLAUDE.md invariants 1, 3, 4
+- acceptance:
+  - A server-side setting per stage `offers_enabled`, off when unset or when the registry is missing. Off: `/offers/status` says `available: false` and `/beans/{id}/offers` returns an empty list, with no registry read beyond the switch (test).
+  - The offer for a bean follows the neutral rule of the ADR in one pure function (own shop link first, else the partner that stocks it, else none; ties by the oldest placement id, never by commission or counter), unit-tested; inactive, not yet started and expired placements are ignored by day.
+  - The user id from the token is used for authentication only and is stored nowhere by these routes (test: no write, no log of the id); the code is returned only if M12-T3 allows it.
+  - A repository-layer test greps that no aggregate, ranking, nightly rebuild or search code imports the offers module (offers never influence ratings or rankings).
+  - Tests: `backend/test/offers/read.test.ts`, with the switch on and off, expiry, a bean without a placement, a plain `own_shop_link`.
+
+### M12-T8 Backend: the redirect `GET /go/{placement_id}` and the anonymous counter
+- status: todo
+- owner: backend-engineer
+- batch: backend-offers
+- depends: M12-T5, M12-T6, M4-T16 (done)
+- implements: ADR from M12-T1 points (g), (h); ADR 0043 (anonymous counters); CLAUDE.md invariants 3, 5, 6
+- acceptance:
+  - A handler with no authorizer: it reads no `Authorization` header, cookie or body. An active registered placement with the switch on gives a 302 to the registry's target with `Cache-Control: no-store` and no `Set-Cookie`; everything else (switch off, unknown or malformed id, inactive, expired, a target that is not `https` or not on the host allow-list) gives a 404 with no write (table test, including `http://`, a `javascript:` value, a host not on the list and a redirect target with credentials).
+  - The counter adds one to the item of placement and UTC day with an atomic add (the item of M4-T16: no user id, no device id, no time finer than the day; a test asserts the stored attribute names); the per-placement daily cap stops writes past the cap but the redirect still works (test); two parallel requests sum correctly.
+  - Nothing about the caller is read or logged: a test captures all log output for a request with an IP address and a user agent in the event and finds neither; the log line holds only the placement id and the result id.
+  - The partner link in the registry is never rewritten, no parameter is added or removed by the handler (test), so the only tracking is whatever the owner put in the target.
+  - Tests: `backend/test/offers/go.test.ts`; DynamoDB Local scenario for the parallel add (skips silently when the local port is not available, the existing rule).
+
+### M12-T9 Backend: the admin placement registry and the offers counters read
+- status: todo
+- owner: backend-engineer
+- batch: backend-offers
+- depends: M12-T6, M4-T36, M4-T37, M4-T38
+- implements: ADR from M12-T1 points (d), (g), (h); ADR 0048, ADR 0051
+- acceptance:
+  - The admin routes of M12-T6 behind the operator authorizer (403 without the operator claim; an app token never passes: table test), with dry run then confirm for every write; the reader of `Repository.registeredPlacementIds` migrates to the richer shape and drops inactive ids (the note of M4-T16); a confirmed write writes an audit record naming the operator by opaque id; the coupon code and the URL are validated (pattern, `https`, allow-list) and never written to an audit record or a log (test).
+  - Counters per placement and day are read by the operator only; no route returns a counter to an app user.
+  - Tests: `backend/test/admin/placements.test.ts`; the existing M4-T16 tests pass unchanged.
+
+### M12-T10 Infra: the route, throttling and the switch
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T7, M12-T8, M12-T9
+- implements: ADR from M12-T1 points (g), (h); CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - `GET /go/{placement_id}` is added with no authorizer (template test: the only unauthenticated app route besides those that already exist is named in the test, and no other route lost its authorizer); the API access log format of the stage omits the source IP address and the user agent, or the route has no access log (template test); route-level throttling (rate and burst) is set in the API's own settings (no WAF); the Lambda has a small reserved concurrency (no provisioned concurrency) and a log retention.
+  - The stage configuration holds `offers_enabled` (default false) and the daily cap; an alarm on the route's request count above a threshold to the existing `cupmark-<stage>-alerts` topic (a CloudWatch alarm: state the cost in the pull request).
+  - Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes and authorizers unchanged, no other project's resource referenced. docs/05 (components) and docs/06 (cost lines as estimates) updated. `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+
+### M12-T11 Dev: deploy the offers server with the switch off
+- status: blocked (waits for M12-T10; the ratings deploy hold of M2-T136 still applies, no server merge until a dev deploy has run)
+- owner: human (the lead may approve and run the dev deploy under ADR 0054)
+- batch: alone (deploy)
+- depends: M12-T10
+- needs: human. The lead's dev deploy approval (ADR 0054, dev stage, `cupmark-` resources only). The switch stays off. For the phone check of M12-T16 the lead turns it on in dev only, with one test placement the owner knows (a dummy code and a dummy target on the allow-list), and off again afterwards.
+- acceptance:
+  - In dev with the switch off: `/offers/status` says false, `/go/<id>` is 404 and writes nothing, the offers read is empty. With the switch on and a test placement: the redirect returns 302 and the counter of the day is 1; the log of that call has no IP address. Results noted in the issue.
+
+### M12-T12 iOS: the "Show offers" setting, off by default, asked once
+- status: todo
+- owner: ios-engineer
+- batch: ios-offers
+- depends: M12-T7 (contract M12-T5), M4-T29, M4-T22
+- implements: ADR from M12-T1 points (b), (l); ADR 0059 and its addendum
+- acceptance:
+  - A switch "Show offers" in Settings, off by default, kept only on the device (one defaults key; "Remove local data" and account deletion forget it; no sync, so no store or sync change). The row exists only when `GET /offers/status` (asked at most once a day, only when signed in) says `available`; with `available: false` or an error the row is absent and nothing else about offers appears. The info icon (shared `InfoButton`) explains in plain words: what offers are, that they are labelled "Ad" or "Anzeige", that Cupmark may earn a commission and that it never changes a rating or a ranking.
+  - The one-time question after the first finished bag appears only when the server says `available`, once, with two plain choices; "Not now" keeps it off and does not ask again for 90 days; either choice is recorded on the device only.
+  - Switching off drops every held offer and cancels pending offer events; switching on makes nothing visible until the card of M12-T13 finds an offer.
+  - Tests: pure model tests (default off, availability false hides the row, the ask-once and 90-day rules with a fake clock, switching off clears state); a UI test with the launch argument that fakes the server's status; strings en and de through the catalogue; no network call to the offers route while the setting is off (fake client test).
+
+### M12-T13 iOS: the labelled offer card and the coffee page
+- status: todo
+- owner: ios-engineer
+- batch: ios-offers
+- depends: M12-T12, M7-T91 (done), M4-T28 (done)
+- implements: ADR from M12-T1 points (c), (d), (e), (j), (l)
+- acceptance:
+  - A shared `OfferCard`: title "Buy again" (de equivalent), the shop or roaster name from the bean, the discount "10 percent" from the vocabulary id and the code as selectable text with a "Copy code" button (copying to the pasteboard is not typing), a button "Open shop" of at least 44 pt that opens `https://<api host>/go/<placement_id>` with `openURL` (Safari, never an in-app web view), a tag "Ad" (en) or "Anzeige" (de) inside the card's own frame at the top, and under the card the sentence of the ADR; no price, no Amazon wording. The card for an `own_shop_link` has no tag and is not counted as paid.
+  - It appears on the coffee page only when the setting is on, the server says available and the offers route returned an offer for that coffee; otherwise nothing is drawn and no space is kept. It is never in a list, a search result, a ranking, Explore, a widget or a notification (a test lists the views that may host the card: the coffee page and the bag screen).
+  - Events: `shown` once per placement and day when the card is on screen, `tapped` on "Open shop", through the existing batcher and its consent (nothing recorded before consent, ADR 0043 addendum).
+  - VoiceOver reads "Ad" first, then the card; Dynamic Type wraps and scrolls; light and dark; strings en and de.
+  - Tests: model tests (every visibility rule above), snapshot-free UI test with a faked offer: the tag is inside the card; tapping "Open shop" asks the URL opener with the expected URL; with the setting off no card exists.
+
+### M12-T14 iOS: the offer card on the bag screen
+- status: todo
+- owner: ios-engineer
+- batch: ios-offers
+- depends: M12-T13
+- implements: ADR from M12-T1 point (c); ADR 0065 (the bag screen)
+- acceptance:
+  - The same card below the facts on the bag screen of a bag whose coffee has an offer, with the same rules and tests; it never appears on a finished-bag row or on the shelf tile; the repeat-brew path and the screen's scroll behaviour are unchanged (the existing UI tests pass without edits).
+
+### M12-T15 iOS: audits and docs for the offers batch
+- status: todo
+- owner: ios-engineer
+- batch: ios-offers
+- depends: M12-T14
+- implements: ADR from M12-T1
+- acceptance:
+  - docs/04 and the design notes updated; the Sources page needs no change (state why); the privacy manifest and `docs/design/privacy-lawyer-checklist.md` are checked and a line added only if something changed; the colour, accessibility and string audits pass; `scripts/check-no-free-text.sh` passes. Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+
+### M12-T16 Human: check the dark state on the phone
+- status: blocked (owner action; waits for M12-T15 and M12-T11)
+- owner: human
+- batch: alone (human)
+- depends: M12-T15, M12-T11
+- needs: human. On the phone against dev, one at a time: with the server switch off nothing about offers is visible anywhere (Settings has no row, no question after a finished bag); with the lead's test placement on, the Settings row appears, off by default; switch it on, the card shows on the coffee page and the bag screen with the tag "Ad" or "Anzeige" on the card itself; "Open shop" opens Safari; switching off removes it; the card is not in any list or search.
+- acceptance:
+  - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
+
+### M12-T17 ADR: early appeal, paid personal features and the empty state
+- status: todo
+- owner: planner (the lead writes it under ADR 0014; ADR 0078 at planning time)
+- batch: alone (design)
+- depends: M12-T1, M10-T1
+- implements: owner request of 2026-12-07; the research report section D and E; docs/03 tiers; ADR 0039, 0046; docs/08
+- acceptance:
+  - The ADR records, one decision each with the lead's recommendation: (a) community data below 5 raters shows only "Not enough raters yet" next to the person's own rating, never a count, "3 of 5" included; (b) the trial month leads with personal features: dial-in assistant, "Beans like yours", the coffee year and trends, freshness reminders, and the paywall and trial banner list those first, the community features after; (c) which new features are paid: dial-in assistant, "Beans like yours", coffee year with the yearly review image, freshness reminders, the home-screen widget, curated lists (recommendation: the newest list free, older lists paid); "statistics, export and sync stay free" is kept and nothing free today moves behind the paywall (a free user keeps what they have); (d) the first tutorial (M10) is free, recommended: the tutorial of the method the person uses most often among the basic ones, the rest paid; if the owner keeps all tutorials free, M12-T29 is dropped; (e) the dial-in rules are a reference file (`contracts/reference/`), local to the phone, from the person's own brews and the reference recipes of ADR 0034, with no model call and nothing sent; (f) "Beans like yours" uses catalogue attributes only (origin, process, roast, notes) from the person's best-rated bags (4 or 5 beans, ADR 0057) against offered-only catalogue coffees (ADR 0070), with no community score read; (g) the coffee year: months, best bag per method, cost per cup only where the person entered a price, the yearly review as an image made on the phone with no free text and no own bag name or maker in it (ADR 0058); (h) freshness reminders: local notifications from the bag's roast date, a closed choice of days, the permission asked only when the person turns them on, the text generic (no bag name on a lock screen), no offer in a notification (Apple 2.5.18); (i) the widget approach: a read-only snapshot the app writes to an App Group container (days since roast of the open bag, the last brew), not a move of the store; the store move is the alternative and needs its own ADR (L1); no offers and no ads in a widget; (j) curated lists: an operator list is a title, a short blurb and an ordered set of catalogue coffee ids, marked "Editorial" on screen, never a community score or ranking.
+  - It states the invariant checks 1 to 9, the cost (none beyond on-demand items for lists) and that every feature runs on the phone except the lists.
+
+### M12-T18 iOS: the honest empty state for community data
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T17, M4-T23, M4-T24, M4-T48
+- implements: ADR from M12-T17 point (a); ADR 0057; CLAUDE.md invariant 4
+- acceptance:
+  - Wherever a community number would show and the server answers "not enough raters" (the community strip on the bag card, the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 5", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
+  - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 4 raters (all show the sentence only) and for 5 (the number shows).
+  - Existing community UI tests follow the new wording without weakening what they prove.
+
+### M12-T19 iOS: the trial month and the paywall lead with personal features
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T17, M4-T22
+- implements: ADR from M12-T17 point (b); docs/08 (paywall placement)
+- acceptance:
+  - The paywall and the trial banner list the personal features first and the community features after (a model test pins the order), in plain words, en and de; the paywall is still never shown at onboarding or in the logging flow (existing tests pass); where a free person meets a paid personal feature the sheet opens the same paywall, no new purchase path. No change to products, prices or the entitlement logic. StoreKit tests run on the Mac only (ADR 0055).
+
+### M12-T20 Contract: the dial-in reference file
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T17
+- implements: ADR from M12-T17 point (e); ADR 0034 (reference recipes); CLAUDE.md invariant 2
+- acceptance:
+  - `contracts/reference/dialin.v1.json` maps a rated criterion id and a direction (for example `acidity` too high, `bitterness` too high) to ordered change ids (`grind_finer`, `grind_coarser`, `water_hotter`, `water_cooler`, `time_longer`, `time_shorter`, `dose_more`, `dose_less`) per method id, ids from the vocabulary where they exist; no text (the phrases live in the app's catalogue). A lint checks every method id and criterion id exists in the current vocabulary and every change id is listed once; no machine-method entry has a grind change (M9 machine wheels). `contracts/README.md` notes it.
+
+### M12-T21 iOS: the dial-in model (pure)
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T20, M9-T6
+- implements: ADR from M12-T17 point (e)
+- acceptance:
+  - A pure `DialInAdvisor`: from a rated brew and the person's earlier brews of the same bean and method it returns at most two ordered change ids from the reference file (what has already been tried and rated worse is skipped; with no earlier brew it returns the reference recipe's direction); nothing is written to a brew and nothing leaves the phone. Tests with fixed brews: too sour then finer or hotter, too bitter then coarser or cooler, a change tried before is not repeated, a method without rules returns none, a machine method never suggests a grind change.
+
+### M12-T22 iOS: the dial-in card after a rated brew (paid)
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-1
+- depends: M12-T21, M12-T19, M4-T22
+- implements: ADR from M12-T17 points (b), (c), (e)
+- acceptance:
+  - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
+
+### M12-T23 iOS: "Beans like yours" (paid)
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19
+- implements: ADR from M12-T17 point (f)
+- acceptance:
+  - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
+  - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
+
+### M12-T24 iOS: coffee year and trends (paid)
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M12-T19
+- implements: ADR from M12-T17 point (g)
+- acceptance:
+  - A "My coffee year" screen reached from Statistics (the free statistics stay as they are): how taste shifted over months (the average per criterion per month from the person's own brews), the best bag per method, cups per month and cost per cup only where a price was entered; a pure model with fixed brews tests the months, a missing price and an empty year; subscribers and the trial see it, a free person sees the title and a locked line. Everything runs on the phone; Dynamic Type, VoiceOver summaries for charts, strings en and de.
+
+### M12-T25 iOS: the yearly review and a rating card as share images
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T24
+- implements: ADR from M12-T17 point (g); the research report (seeding raters: a share card)
+- acceptance:
+  - From the coffee year, the person shares a yearly review image (`ImageRenderer`, the system share sheet; nothing is uploaded and nothing is typed); and from a rated catalogue coffee a rating card image with the coffee and the person's own rating. Each image holds only vocabulary labels, numbers and the catalogue's own coffee and maker name; a test fails if the image model takes an own bag name, an own maker, a note or a photo (ADR 0058, 0044). No tracking link in the image; a small Cupmark mark only.
+  - Tests: the image model with fixed data (the fields it accepts), a render smoke test; strings en and de.
+
+### M12-T26 iOS: freshness reminders (paid)
+- status: todo
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M12-T19
+- implements: ADR from M12-T17 point (h)
+- acceptance:
+  - A switch "Freshness reminders" in Settings (off by default) with a closed choice of days after the roast date (for example 7, 14, 21, 35); turning it on asks the system permission then, not before; a local notification is scheduled per open bag that has a roast date and removed when the bag is finished or deleted; the text is generic ("A bag is at its best now", en and de) with no bag name; nothing is sent to the server and no offer ever appears in a notification (test over the strings). "Remove local data" and account deletion cancel them.
+  - Tests: a pure scheduler with a fake clock (the date for each choice, a bag without a roast date is skipped, a finished bag is cancelled), a fake notification centre; no UI test needs the permission dialog.
+
+### M12-T27 Human: the App Group for the widget
+- status: blocked (owner action; before M12-T28)
+- owner: human
+- batch: alone (human)
+- depends: M12-T17
+- needs: human. In the Apple Developer account the owner creates the App Group and the widget's App ID (as for Sign in with Apple); the lead adds the entitlements to the project.
+- acceptance:
+  - The identifiers are noted in the issue (never any key or profile in the repo).
+
+### M12-T28 iOS: a read-only home-screen widget (paid)
+- status: todo
+- owner: ios-engineer (Opus, the project target changes)
+- batch: alone (project target)
+- depends: M12-T27, M12-T26
+- implements: ADR from M12-T17 point (i); L1
+- acceptance:
+  - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
+
+### M12-T29 iOS: the first tutorial is free
+- status: todo (dropped if the owner keeps all tutorials free, M12-T17 point (d))
+- owner: ios-engineer
+- batch: ios-appeal-2
+- depends: M12-T17, M10-T7, M12-T19
+- implements: ADR from M12-T17 point (d); ADR 0075
+- acceptance:
+  - The tutorial of the one free method opens for everyone; the others open for subscribers and trial users and open the paywall for a free person; the "How to brew" button stays visible everywhere and the repeat-brew path keeps its tap count. A model test pins which methods are free; existing tutorial tests pass.
+
+### M12-T30 Contract: curated lists
+- status: todo (list titles and blurbs wait for M12-T3)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T17, M12-T3, M8-T10
+- implements: ADR from M12-T17 point (j); ADR 0060, 0069
+- acceptance:
+  - App contract: `GET /lists` (authenticated, paged: list id, title, blurb, number of coffees, a `free` flag) and `GET /lists/{list_id}` (ordered catalogue bean ids only, the app resolves them through its normal catalogue reads); title and blurb read-only and marked as operator text per M12-T3; no score, count of raters or ranking field; `editorial: true` is constant. Admin contract: create, edit, publish and unpublish a list (dry run then confirm, operator-entered title and blurb bounded and marked, coffee ids as server ids, the operator may only add published catalogue coffees). Lint and tests as for M12-T5; version bump noted.
+
+### M12-T31 Backend: curated lists
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend; new store items and an admin write path)
+- depends: M12-T30, M4-T37, M8-T10
+- implements: ADR from M12-T17 point (j)
+- acceptance:
+  - The app routes read published lists only; the admin routes write with dry run, confirm and an audit record; a list may only hold published catalogue coffees and a coffee that is later unpublished drops out of the read with no error; no aggregate or ranking code reads lists (repository grep test); the newest published list has `free: true`, the others `false` (ADR); the user id comes from the token and is not stored. Tests: `backend/test/lists/`.
+
+### M12-T32 Infra: curated lists routes
+- status: todo
+- owner: infra-engineer
+- batch: lists
+- depends: M12-T31
+- implements: ADR from M12-T17 point (j); CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - The app routes on the app authorizer, the admin routes on the operator authorizer only (template tests); no new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 updated. Not deployed.
+
+### M12-T33 Admin page: the lists view
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: lists
+- depends: M12-T31, M4-T40, M8-T17
+- implements: ADR from M12-T17 point (j); ADR 0048
+- acceptance:
+  - A phone-first "Lists" view: create, reorder and publish a list; the title and blurb are the only typed inputs of the view, in one named file allowed in the check script by the owner's answer of M12-T3 (otherwise the task keeps them out); the coffee picker is the existing catalogue search; the dry run and confirmation dialog as in the other views. Vitest with jsdom; the page loads no external script. Not deployed.
+
+### M12-T34 iOS: curated lists in Explore
+- status: todo
+- owner: ios-engineer
+- batch: lists
+- depends: M12-T31, M12-T33, M12-T19
+- implements: ADR from M12-T17 point (j)
+- acceptance:
+  - A "Picks" section in Explore: list rows with the tag "Editorial" on each; a list opens to its coffees (the normal coffee page); a locked list shows the paywall for a free person, the free list opens; no score, rater count or rank on a list row; strings en and de. Tests: model tests for the free and locked rules; UI test with a fake lists answer. Mac: the `ios` job and the touched UI tests.
+
+### M12-T35 Human: the founders' price (one question)
+- status: blocked (owner decision)
+- owner: human
+- batch: alone (human)
+- depends: M12-T17
+- needs: human. One question: should early subscribers get a locked first-year founders' price, and at what price? Lead's recommendation: yes, a first-year introductory price below the 19.99 EUR a year of docs/08, for example 14.99 EUR, available until a set date or a number of subscribers, then the normal price; it costs nothing in the cloud. Statistics, export and sync stay free unless the owner says otherwise in the same issue.
+- acceptance:
+  - The answer is recorded in the issue and docs/08; the next tasks follow it.
+
+### M12-T36 Human: an optional lifetime purchase (one question)
+- status: blocked (owner decision)
+- owner: human
+- batch: alone (human)
+- depends: M12-T17
+- needs: human. One question: is a one-off lifetime purchase offered, and at what price? Lead's recommendation: not now. docs/08 advised waiting six months because a lifetime sale hides the renewal signal; at zero community data early cash and goodwill may matter more, so if the owner says yes, an early-supporter lifetime at about 2.5 times the yearly price (about 50 EUR), for a limited time. Lifetime changes how the entitlement works (it never expires), so it is not a small switch.
+- acceptance:
+  - The answer is in the issue and docs/08; with "yes" the planner expands M12-T38; with "no" M12-T38 is closed.
+
+### M12-T37 Human: App Store Connect products for the founders' price
+- status: blocked (owner action; waits for M12-T35)
+- owner: human
+- batch: alone (human)
+- depends: M12-T35
+- needs: human. In App Store Connect the owner sets the introductory or promotional price and the dates as decided (a human step, ADR 0039; no code change if the product ids stay the same). Never any key in the repo.
+- acceptance:
+  - A GitHub issue with the label `human` lists the steps; the StoreKit test configuration in the repo is updated by an engineer to match; the paywall shows Apple's price strings, not hard-coded ones (existing test).
+
+### M12-T38 Planner: expand the lifetime purchase (only if M12-T36 says yes)
+- status: blocked (waits for M12-T36)
+- owner: planner
+- batch: alone (design)
+- depends: M12-T36
+- acceptance:
+  - A short ADR and tasks for the entitlement change (a non-consumable product, the backend entitlement that never expires, refunds and revocation, the paywall, the privacy answers), each task with an owner agent and acceptance criteria. Closed as not needed if M12-T36 says no.
+
+### M12-T39 ADR: the roaster QR code, the link and the share card
+- status: todo
+- owner: planner (ADR 0079 at planning time)
+- batch: alone (design)
+- depends: M12-T1
+- implements: the research report (seeding first raters); ADR 0043; CLAUDE.md invariants 1, 3, 7
+- acceptance:
+  - The ADR records: a QR code on a roaster's bag or flyer that holds one https link of the companion site, `https://<site>/c/<coffee id>` (a server catalogue id; no user, no campaign or tracking parameter), which opens the coffee page in the app through a universal link and, when the app is not installed, shows the App Store page; the same QR may carry the roaster's offer code on a card printed by the roaster (the code is shown in the app's offer card, not in the link); no analytics on the site beyond what the owner's host already logs (the privacy text says so); the QR images are made by an operator script (M12-T42); the share card of M12-T25 carries no link. The ADR names what the owner's offline stream must host (the apple-app-site-association file) and the Associated Domains capability (human, M12-T40). Import from other apps is excluded (it would need typed text).
+
+### M12-T40 Human: the link domain for coffee QR codes
+- status: blocked (owner action; waits for M12-T39)
+- owner: human
+- batch: alone (human)
+- depends: M12-T39
+- needs: human. The owner hosts the apple-app-site-association file on the companion site's domain and adds the Associated Domains capability to the app's identifier in the Apple Developer account; the lead adds the entitlement. The file's content is prepared by the lead in the issue.
+- acceptance:
+  - A GitHub issue with the label `human`; a test link opens the app on the phone.
+
+### M12-T41 iOS: open a coffee from its link
+- status: todo
+- owner: ios-engineer
+- batch: alone (project entitlement)
+- depends: M12-T40, M7-T91 (done)
+- implements: ADR from M12-T39
+- acceptance:
+  - A universal link with a catalogue coffee id opens the coffee page (signed-in people; others go to onboarding first and then the page); an unknown or malformed id shows the app's normal not-found state; the link is read for its id only, nothing is stored or sent because of it, no parameter other than the id is read (test with fixed URLs, including extra parameters and a foreign host). Mac: the `ios` job and a UI test with the launch URL.
+
+### M12-T42 Tool: the QR code maker for roasters
+- status: todo
+- owner: infra-engineer
+- batch: alone (tooling)
+- depends: M12-T39
+- implements: ADR from M12-T39
+- acceptance:
+  - `scripts/qr/make-qr.mjs <coffee id> --out <dir>` writes an SVG and a PNG of the link of the ADR (a small MIT-licensed QR library or a self-written encoder, no network call, no SDK; the licence is checked and noted), refuses an id that does not match the id pattern and an output directory inside the repo's tracked paths other than an ignored one; Node tests for the pattern, the output names and that the encoded text equals the link exactly (a decoder in the test or a fixed module matrix). No secret, no network.
+
+### M12-T43 Human: the Awin publisher account (only after the lawyer check)
+- status: blocked (waits for M12-T4)
+- owner: human
+- batch: alone (human)
+- depends: M12-T4, M12-T46
+- needs: human. The owner opens an Awin publisher account: a website with imprint and privacy policy, bank details and the small refundable deposit; registers the App Store link as the promotional site; applies to one merchant at a time. Awin's terms and any data annex go to the lawyer before signing. The partner link goes into the admin page's registry (M12-T9), never into the repository, a chat or an issue.
+- acceptance:
+  - A GitHub issue with the label `human` holds the steps; the first approved merchant and its commission are noted (no account data).
+
+### M12-T44 Human: roaster talks and the one-page deal
+- status: blocked (owner action; waits for M12-T4 and the M13 proposal)
+- owner: human
+- batch: alone (human)
+- depends: M12-T4, M13-T5, M13-T7
+- needs: human. The owner talks to three to five roasters from the reviewed list of M13 using the proposal template, and signs a one-page agreement per roaster (coupon code, discount, commission or flat fee, what the roaster may say, that ratings are never influenced, an end date, no data exchange). The lawyer may look at one agreement (M12-T4's issue). Nothing is sent automatically (M13).
+- acceptance:
+  - Per roaster: a line in the issue (name only, no personal data), the agreement signed, the code and discount for the admin page; the first deal is entered by the operator in M12-T9's registry in dev, then prod after M12-T47.
+
+### M12-T45 Human: tax adviser for commission income
+- status: blocked (owner action)
+- owner: human
+- batch: alone (human)
+- depends: M12-T1
+- needs: human. The owner asks the tax adviser about commission and listing income (registration, VAT, invoicing, the income from Awin and from roasters) before the first payout.
+- acceptance:
+  - The answer is noted in the issue and docs/08 (no figures about the owner).
+
+### M12-T46 Human: App Privacy answers and the public wording
+- status: blocked (owner action; before the switch is turned on)
+- owner: human
+- batch: alone (human)
+- depends: M12-T2, M12-T4
+- needs: human. The owner (offline stream) changes the companion page, the privacy policy and the App Store description to the sentences of M12-T1, and re-checks the App Privacy answers in App Store Connect with the list of M12-T2.
+- acceptance:
+  - A GitHub issue with the label `human`, ticked; the lead checks `site/` copies in the repo for the same sentences (en and de).
+
+### M12-T47 Human: the switch-on gate
+- status: blocked (owner decision; waits for M12-T4, M12-T46, M12-T44 and M12-T16)
+- owner: human
+- batch: alone (human)
+- depends: M12-T4, M12-T16, M12-T44, M12-T46
+- needs: human. The owner says yes or no to turning the offers switch on in prod, with at least one signed roaster deal, the lawyer's check done, the public wording live and the phone check passed. A prod deploy and the switch are the owner's decision (CLAUDE.md); the lead does not turn it on alone.
+- acceptance:
+  - The issue holds the four ticked preconditions and the decision; the switch value is changed through the stage settings by the owner's approved deploy.
+
+### M12-T48 Human: check the early-appeal features on the phone
+- status: blocked (owner action; waits for ios-appeal-1, ios-appeal-2, the widget and the lists)
+- owner: human
+- batch: alone (human)
+- depends: M12-T22, M12-T26, M12-T28, M12-T34
+- needs: human. One at a time on the phone: "Not enough raters yet" with no count; the trial lists personal features first; the dial-in card after a rated brew; "Beans like yours"; the coffee year and a shared image (no own bag name in it); a freshness reminder; the widget; a list and its "Editorial" tag; the first tutorial free and a locked one.
+- acceptance:
+  - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
+
+### M12 owner decisions that remain
+- Report decision 3 (direct roaster deals first, Awin second, Amazon not now): the plan assumes yes (Amazon excluded in M12-T1).
+- Report decision 4 (which new features are paid; "statistics stay free" final): the lead decides in M12-T17 under ADR 0014 unless the owner changes it; no cost.
+- M12-T3 (operator-entered text inside invariant 1), M12-T35 (founders' price), M12-T36 (lifetime: yes or no and price).
+- The human gates: lawyer (M12-T4), Awin (M12-T43), roaster deals (M12-T44), tax adviser (M12-T45), App Privacy and wording (M12-T46), switch-on (M12-T47).
+
+### M12 proposed additions (not in the backlog, for the owner or the lead)
+- A café or forum pilot (Kaffee-Netz, Home-Barista) to seed first raters: owner's time, no code.
+- A neutral "equipment" offer kind (grinders, De'Longhi through Awin): the offer kinds already allow it; the question is only whether it appears on a method or machine screen.
+- Showing the card to subscribers who asked to hide it is covered by the setting; a separate "hide for subscribers" is not needed.
+
+## M13 Roaster outreach research
+
+Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The mechanism does the research later, on the owner's trigger, and sends nothing: a read-only operator script that lists German roasters into a private file outside the repo, a playbook an agent follows, a one-page proposal template (coupon code deal, first-raters QR code, commissions never change ratings), and a human gate where the owner reviews the list before anyone is contacted.
+
+**Built dark.** Nothing in this milestone contacts anyone. No email, form, message or call is automated; no agent may send anything (a rule in the playbook and a check in the tool: it has no send function and no network call except GET). The list is business contact data and is never committed: it lives outside the repository and the repository refuses it (a check). Only business, not personal, data: a roaster's name, city, shop address on the web, and the URL of a contact page; no person's name, no personal email address, no phone number. Dependencies: the offers ADR (M12-T1) defines the deal the proposal offers; the lawyer check (M12-T4) must be done before any first contact with a roaster (and answers whether first contact by email needs prior consent, UWG section 7; the playbook says first contact by letter, contact form or a personal introduction until then). The research and the review may happen earlier. Source terms: CoffeeDB's terms (updated 2 December 2026, ADR 0067) allow caching for 24 hours, forbid copying the catalogue, and free use is non-commercial; a one-off list of a country's roasters for business outreach may not be covered, so M13-T2 asks first. No secrets in the repository: the CoffeeDB key is read from the environment at run time and never printed or written.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M13-T1 | the ADR and the source question |
+| alone (human) | M13-T2 | CoffeeDB's answer or the fallback source |
+| tooling | M13-T3, T4 | the list script and the list check |
+| docs | M13-T5, T6 | the playbook and the proposal template |
+| alone (human) | M13-T7 | the owner triggers the research run and reviews the list |
+
+### M13-T1 ADR: the roaster outreach research mechanism
+- status: todo
+- owner: planner (ADR 0080 at planning time)
+- batch: alone (design)
+- depends: M12-T1
+- implements: owner request of 2026-12-07; ADR 0067 (CoffeeDB terms), ADR 0061; CLAUDE.md invariants 6, 7, 8
+- acceptance:
+  - The ADR records: the purpose (find German roasters for the coupon-code deal of M12 and the first-raters idea); the data (business data only; the columns of M13-T3; no personal data; a status column); where it lives (a private folder outside the repo, default `~/Documents/cupmark-outreach/`, never committed, never in an issue, a chat or a pull request; the repo check of M13-T4); the sources in order: (1) the CoffeeDB roasters API if CoffeeDB's written answer allows a one-off business use, (2) our own catalogue's roaster list (M8, curated entries), (3) the owner's own list, (4) public pages found by an agent with web search under the playbook; what the agent may do (read public pages, fill columns, never send, never sign up, never fill a contact form, never create an account); what is never done (scraping behind a login, buying lists, emailing, phoning); retention (the file is kept while outreach runs and deleted when it ends; a roaster who says no is marked and not contacted again); and that GDPR applies to any personal data that slips in, so the check rejects it.
+  - It lists the owner's open points (M13-T2, M13-T7) with the lead's recommendation.
+
+### M13-T2 Human: CoffeeDB permission for a one-off research read, or the fallback
+- status: blocked (owner action; may be answered in issue #242)
+- owner: human
+- batch: alone (human)
+- depends: M13-T1
+- needs: human. One question to CoffeeDB (in the existing written exchange, issue #242): may we make a one-off read of the German roasters' public list (name, city, shop url) for the owner's own business outreach and keep it in a private file for the length of that outreach? Without a yes, M13-T3 runs only on source (2) and (3) of the ADR and the agent's research fills the rest; the owner may also say to drop CoffeeDB as a source.
+- acceptance:
+  - The answer is in the issue and the ADR gets an addendum; M13-T3's default source follows the answer.
+
+### M13-T3 Tool: `scripts/outreach/list-roasters.mjs`
+- status: todo
+- owner: infra-engineer
+- batch: tooling
+- depends: M13-T1, M13-T2 (the default source follows the answer)
+- implements: ADR from M13-T1; ADR 0067 (the API facts: `GET /v1/roasters`, `country`, `limit` at most 200, `offset` at most 10000, `fields`, the key as a header)
+- acceptance:
+  - A read-only Node script (no dependency beyond Node's `fetch`, no SDK, no secret in the repo) that lists German roasters (`country=de`) page by page into a CSV outside the repo (`--out`, default `~/Documents/cupmark-outreach/roasters-de.csv`; it refuses an output path inside the repository, tested) with the columns `name`, `city`, `shop_url`, `has_affiliate_page` (empty: filled by the agent), `on_awin_or_network` (empty), `size_hint`, `specialty_focus`, `contact_page_url` (empty unless the source holds a public contact page; business contact only), `source` and `status` (`new`, `researched`, `approved_to_contact`, `contacted`, `declined`, `skip`). Only `GET` is possible (a test: the fetch wrapper throws for any other method); the key comes from the environment (`COFFEEDB_API_KEY`) and is never printed or written; with no key the script says what is missing and exits cleanly.
+  - It respects the source's terms in code: it asks only for the fields it needs, pages at the documented limits, backs off on 429 using `Retry-After`, makes at most a stated number of calls per run and stops, keeps no response cache beyond 24 hours (raw pages in a temporary folder that is deleted at the end), a `--dry-run` prints the number of calls and writes nothing.
+  - Re-running merges by shop url and never overwrites a row's `status` or the columns the agent or the owner filled (test with a half-filled file); a run summary prints counts only.
+  - Node tests with fixture pages (no network): paging, the merge, the dry run, the refused path, GET only, no key. `scripts/outreach/README.md` explains how to run it on the owner's Mac.
+
+### M13-T4 Tool: the outreach list check and the repository guard
+- status: todo
+- owner: infra-engineer
+- batch: tooling
+- depends: M13-T3
+- implements: ADR from M13-T1
+- acceptance:
+  - `scripts/outreach/check-list.mjs <file>` validates a private list: the column names are exactly those of M13-T3, `status` is one of the allowed ids, urls are `https`, and no cell holds an email address, a phone number or a name-like personal field (a `mailto:` or `@` fails); it prints the first failing row number only, never the cell content. Node tests with fixtures.
+  - `scripts/check-no-outreach-data.sh` fails if a tracked file under the repository matches `*roasters-de*.csv` or `*outreach*.csv`/`.xlsx`, or if `docs/outreach/` holds any file other than the playbook, the proposal template and a README; `.gitignore` lists the private folder name; the script is called from `scripts/local-check.sh` and CI, with a test that a planted file makes it fail.
+
+### M13-T5 Docs: the research playbook
+- status: todo
+- owner: planner
+- batch: docs
+- depends: M13-T1, M12-T1
+- implements: ADR from M13-T1; the research report sections A and C
+- acceptance:
+  - `docs/outreach/playbook.md`: how an agent researches the list on request, in steps: (1) read the private file, never copy its content into the repo, an issue or a pull request; (2) for each `new` row open the roaster's own shop and answer the columns: does the shop have an affiliate or partner page (look for "Partner", "Affiliate", "Partnerprogramm" in the footer), does the roaster appear on Awin, Adtraction, Daisycon or another network (public network pages or the roaster's own affiliate page; never sign up), a size hint (one small shop, a few products or a large range) and a specialty focus from the public site, and the url of the contact page; (3) sources: the roaster's own site, the public network listings, the roastmarket and Awin merchant pages; (4) what to skip: chains and supermarket brands, roasters with no shop, closed shops, anyone who refuses partners, personal pages and private persons; (5) the rules: never email, call, fill in a form, sign up or send anything; never record a person's name, email or phone number, only a business contact page; stop and ask when a page asks for a login; mark uncertain cells `unclear` instead of guessing; (6) the output is the private file only, the status moves to `researched`, and the agent reports counts in chat, no names. A short list of the report's rates as context (marked as estimates). The first contact rule (letter, contact form or personal introduction until the lawyer has answered, M12-T4).
+
+### M13-T6 Docs: the one-page proposal template, German and English
+- status: todo
+- owner: planner
+- batch: docs
+- depends: M13-T1, M12-T1
+- implements: ADR from M12-T1 (the coupon-code deal); the research report section E
+- acceptance:
+  - `docs/outreach/proposal-template.md` with a plain one-page proposal in German and in English: who Cupmark is (a free app for rating and logging coffee, no ads, no tracking, offers only if the user switches them on, labelled "Anzeige"/"Ad"); the proposal: a visible coupon code in the app for the roaster's coffees (a percentage the roaster sets), the roaster pays a commission or a flat fee per order that used the code (to be agreed; the template leaves the numbers as fields), no cookie, no tracking link, nothing about the customer reaches Cupmark; the first-raters idea: a QR code on the bag opens the coffee page in the app; the independence promise stated plainly: a commission never changes a rating, an aggregate, a ranking or a search result, the roaster's coffees are rated like every other and nobody is rewarded for rating them; what the roaster does not get: user data, individual ratings (averages only after five raters); end date and 14 days' notice; the contact is the owner by business address only. No claim about user numbers; placeholders for the owner's name and address are marked and never filled in the repo.
+  - The wording is marked "draft until the lawyer has checked it (M12-T4)".
+
+### M13-T7 Human: trigger the research run and review the list before any contact
+- status: blocked (owner action; at a later date, on the owner's request)
+- owner: human
+- batch: alone (human)
+- depends: M13-T3, M13-T4, M13-T5, M13-T6, M12-T4 (for any contact)
+- needs: human. When the owner is ready, the owner (1) runs the list script on the Mac (or asks the lead to), (2) asks an agent to follow the playbook on the private file, (3) opens the file and reviews every row: ticks the roasters to approach (`approved_to_contact`), marks the others `skip`, and removes anything that looks personal, (4) decides how and when to make the first contact, after the lawyer's answer and with the signed-off proposal. No sending is automated by anything in the repository; each contact is the owner's own action.
+- acceptance:
+  - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.

@@ -26,7 +26,8 @@ function templateOf(stage: StageName): Template {
 }
 
 function only(template: Template, type: string): [string, Resource] {
-  const found = Object.entries(template.findResources(type)) as [string, Resource][];
+  // The admin construct's pool, client and domain (`Admin...`, M4-T38) are tested in admin.test.ts.
+  const found = (Object.entries(template.findResources(type)) as [string, Resource][]).filter(([id]) => !id.startsWith('Admin'));
   expect(found, type).toHaveLength(1);
   const first = found[0];
   if (first === undefined) throw new Error(`no ${type}`);
