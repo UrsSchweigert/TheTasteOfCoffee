@@ -3138,7 +3138,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - No code. If the design needs a new vocabulary or aggregate item shape, T5 and T13 carry it.
 
 ### M4-T5 Contract: top recipes route and aggregate item shape
-- status: done
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T3, M4-T4
 - implements: ADR 0047 (T4); docs/04-specification.md F4 (Top recipes); `contracts/README.md` (aggregate item shapes)
@@ -3150,7 +3150,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note: done on Linux (openapi 0.12.0, `x-api-enum: top_recipes_status`, `cut_overall` forbidden name, README `AGG#TOP#<method>`, backend and Swift types regenerated). Needs a Mac run: the client method `APIClient.getBeanTopRecipes(_:method:)`, its `Route` entry in `APIClientTests` and the type and decode tests in `APITypesTests` are written (on Linux, not compiled); the `ios` job compiles them first. The response carries no rater count (decided here, see contracts/README.md).
 
 ### M4-T6 Contract: vocabulary v5 (feedback topics and counter events), feedback and counter routes, free-text marker
-- status: done
+- status: needs-mac-verification
 - owner: contract-keeper
 - depends: M4-T1
 - implements: ADR 0043; CLAUDE.md invariant 1
