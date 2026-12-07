@@ -116,6 +116,7 @@ import {
   feedbackKey,
   placementCapKey,
   placementCounterKey,
+  moderatedBeanKey,
   placementRegistryKey,
   parseBrewSortKey,
   parseRecipeSortKey,
@@ -583,11 +584,13 @@ export class Repository {
     try {
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanUsable(values.bean_id) },
+        // A bean the operator blocked takes no new shelf entry (M4-T37): the same answer as an unknown bean.
+        { ConditionCheck: this.#beanNotBlocked(values.bean_id) },
         { Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
       ]);
     } catch (error) {
       const failed = failedConditions(error);
-      if (failed?.includes(0)) throw new BeanNotFoundError('no such bean');
+      if (failed?.includes(0) || failed?.includes(1)) throw new BeanNotFoundError('no such bean');
       if (failed?.length) throw new ItemExistsError('shelf entry exists');
       throw error;
     }
@@ -624,14 +627,16 @@ export class Repository {
     try {
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanUsable(values.bean_id) },
+        // A blocked bean is not taken on by a replace either (M4-T37); an entry that already names it keeps it, below.
+        { ConditionCheck: this.#beanNotBlocked(values.bean_id) },
         { Update: this.#shelfReplaceUpdate(key, values, 'attribute_exists(pk)') },
       ]);
     } catch (error) {
       const failed = failedConditions(error);
       // The only condition on the entry is that it exists.
-      if (failed?.includes(1)) throw new ItemNotFoundError('no such shelf entry');
-      if (failed?.includes(0)) {
-        // Only the bean check failed: the bean is unknown or rejected. If the entry already names it, keep it.
+      if (failed?.includes(2)) throw new ItemNotFoundError('no such shelf entry');
+      if (failed?.includes(0) || failed?.includes(1)) {
+        // Only a bean check failed: the bean is unknown, rejected or blocked. If the entry already names it, keep it.
         const shelf = await this.#shelfItem(user, shelfEntryId);
         if (shelf?.beanId !== values.bean_id) throw new BeanNotFoundError('no such bean');
         await this.#replaceKeepingBean(user, key, values);
@@ -1893,6 +1898,23 @@ export class Repository {
   /** ConditionCheck: the bean is in the catalogue, whatever its status. */
   #beanExists(beanId: string): { TableName: string; Key: Key; ConditionExpression: string } {
     return { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk)' };
+  }
+
+  /** ConditionCheck: the operator has not blocked the bean (M4-T37); a hidden bean passes. */
+  #beanNotBlocked(beanId: string): {
+    TableName: string;
+    Key: Key;
+    ConditionExpression: string;
+    ExpressionAttributeNames: Record<string, string>;
+    ExpressionAttributeValues: Record<string, unknown>;
+  } {
+    return {
+      TableName: this.#table,
+      Key: moderatedBeanKey(beanId),
+      ConditionExpression: 'attribute_not_exists(pk) OR #state <> :blocked',
+      ExpressionAttributeNames: { '#state': 'state' },
+      ExpressionAttributeValues: { ':blocked': 'blocked' },
+    };
   }
 
   /** ConditionCheck: the bean is in the catalogue and not rejected, so a shelf entry may newly name it (M1-T11). */

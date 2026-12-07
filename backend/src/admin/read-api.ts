@@ -259,9 +259,9 @@ async function listModeratedBeans(context: RouteContext): Promise<Outcome> {
   return ok(ModeratedBeanPageSchema, { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) });
 }
 
-function getThresholds(context: RouteContext): Promise<Outcome> {
-  if (parseQuery(context.event, []) === undefined) return Promise.resolve(bad());
-  return Promise.resolve(ok(ThresholdListSchema, { items: listThresholds() }));
+async function getThresholds(context: RouteContext): Promise<Outcome> {
+  if (parseQuery(context.event, []) === undefined) return bad();
+  return ok(ThresholdListSchema, { items: listThresholds(await context.deps.store.thresholdValues()) });
 }
 
 interface Route {
