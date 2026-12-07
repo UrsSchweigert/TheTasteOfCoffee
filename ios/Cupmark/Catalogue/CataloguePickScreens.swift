@@ -51,10 +51,10 @@ struct CatalogueListContext {
 // MARK: - Dense rows (M7-T105)
 
 extension View {
-    /// The insets of a dense row: the system's side margin and no extra height, so a row is as high as its own content
-    /// (at least 44 pt where it is a button) and the thin divider under it is all that separates it from the next.
+    /// The insets of a dense row: the system's side margin and 3 pt above and below (M7-T107: 6 pt per row, put back after
+    /// the first dense version was too tight), so a row is its content (at least 44 pt where it is a button) plus 6 pt.
     func denseRowInsets() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
     }
 
     /// A dense list (M7-T105): the plain style with thin dividers, no card boxes, and no minimum row height of its own,
@@ -234,7 +234,8 @@ struct RoasterListScreen: View {
                     creditURL: CatalogueRecord.creditURL(summary.coffeedbUrl),
                     creditHint: L10n.catalogueRoasterCreditHint,
                     identifier: "catalogue-roaster-\(summary.roasterId)",
-                    isWorking: false
+                    isWorking: false,
+                    showsSourceMark: true
                 ) {
                     roaster = summary
                 }
@@ -458,6 +459,8 @@ struct CataloguePickRecordRow: View {
     /// The coffee's picture (M7-T94), left of the text; nil for roasters and countries. Decoration only: the whole row
     /// stays the one tap.
     var picture: CataloguePictureSpec? = nil
+    /// A roaster from CoffeeDB shows the source mark left of the text (M7-T107), as a coffee shows its picture tile.
+    var showsSourceMark = false
     let onPick: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -486,6 +489,8 @@ struct CataloguePickRecordRow: View {
             HStack(spacing: 8) {
                 if let picture {
                     CataloguePictureView(imageID: picture.imageID, loader: picture.loader, style: .tile)
+                } else if showsSourceMark {
+                    CatalogueSourceMark()
                 }
                 texts
                 Spacer(minLength: 4)
@@ -502,15 +507,20 @@ struct CataloguePickRecordRow: View {
     }
 
     private var texts: some View {
+        // A button label centres wrapped text by default: leading alignment keeps every line on the same edge (M7-T107).
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: title)
                 .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let subtitle {
                 Text(verbatim: subtitle)
                     .font(.footnote)
                     .secondaryText()
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -536,16 +546,15 @@ struct CataloguePickCredit: View {
     }
 }
 
-/// "Data by coffeeDB" as a small link in a dense row (M7-T105). Two short lines at the trailing edge of a roaster or pick
-/// row (about 32 pt high, in a row that is at least 44 pt high anyway); `isInline` on one line of footnote text beside
-/// the name and labels of the coffee row, in a 44 pt high column of its own above the capsule buttons, so its target
-/// never overlaps theirs. Safari opens the record's page only on a tap.
+/// "Data by coffeeDB" as a small link in a dense row (M7-T105, M7-T107): the full credit words on one line of footnote text
+/// (ADR 0072 point 7: the text CoffeeDB asks for, unshortened), at the trailing edge of a roaster or pick row, or beside
+/// the name and labels of the coffee row (`isInline`, in a 44 pt high column of its own above the capsule buttons, so its
+/// target never overlaps theirs). The target is 44 pt high. Safari opens the record's page only on a tap.
 struct CatalogueCompactCredit: View {
     let url: URL
     let hint: LocalizedStringKey
     let identifier: String
     var isInline = false
-    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 64
 
     var body: some View {
         Link(destination: url) {
@@ -556,27 +565,15 @@ struct CatalogueCompactCredit: View {
         .accessibilityIdentifier(identifier)
     }
 
-    @ViewBuilder
     private var label: some View {
-        if isInline {
-            Text(L10n.catalogueCredit)
-                .font(.footnote)
-                .accentText()
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 4)
-                .frame(minHeight: 44, alignment: .bottom)
-                .contentShape(Rectangle())
-        } else {
-            Text(L10n.catalogueCredit)
-                .font(.footnote)
-                .accentText()
-                .multilineTextAlignment(.trailing)
-                .frame(width: width, alignment: .trailing)
-                .padding(.vertical, 6)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
+        Text(L10n.catalogueCredit)
+            .font(.footnote)
+            .accentText()
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 4)
+            .frame(minHeight: 44, alignment: isInline ? .bottom : .center)
+            .contentShape(Rectangle())
     }
 }
 

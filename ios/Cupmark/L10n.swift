@@ -107,9 +107,9 @@ enum L10n {
     static var beanEntryFailedTitle: LocalizedStringKey { "bean_entry.failed.title" }
     static var beanEntryFailedMessage: LocalizedStringKey { "bean_entry.failed.message" }
     // The own photo of a stored bag (M2-T166); retake, remove, preparing and failure are the label photo's.
+    static var bagPhotoMenu: LocalizedStringKey { "bag_photo.menu" }
     static var bagPhotoAdd: LocalizedStringKey { "bag_photo.add" }
-    static var bagPhotoFooter: LocalizedStringKey { "bag_photo.footer" }
-    static var bagPhotoInfoSubject: LocalizedStringKey { "bag_photo.info_subject" }
+    static var bagPhotoStaysHint: LocalizedStringKey { "bag_photo.stays_hint" }
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     // The bean rating control (M2-T139): an unset row.
@@ -159,8 +159,8 @@ enum L10n {
     static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
     static var shelfEntryFinished: String { String(localized: "shelf.entry.finished") }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
-    static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
-    static var shelfEntryOrderHint: LocalizedStringKey { "shelf.entry.order.hint" }
+    static var shelfEntryPrimaryText: String { String(localized: "shelf.entry.primary") }
+    static var shelfEntryMakePrimaryHint: LocalizedStringKey { "shelf.entry.make_primary.hint" }
     static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
     static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
     // Change the bag of a brew before it starts (M2-T70).
@@ -183,28 +183,18 @@ enum L10n {
     static var shelfEntryAddTitle: LocalizedStringKey { "shelf.entry.add_title" }
     static var shelfEntryEditTitle: LocalizedStringKey { "shelf.entry.edit_title" }
     static var shelfEntryBeanHeader: LocalizedStringKey { "shelf.entry.bean_header" }
-    /// VoiceOver name of the own label photo on the bag screen (M2-T129).
-    static var shelfEntryPackagePhotoOwn: LocalizedStringKey { "shelf.entry.package_photo.own" }
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
+    static var shelfEntryDetailsHeader: LocalizedStringKey { "shelf.entry.details_header" }
     static var shelfEntryBagHeader: LocalizedStringKey { "shelf.entry.bag_header" }
     static var shelfEntryBagSize: LocalizedStringKey { "shelf.entry.bag_size" }
     static var shelfEntryPriceBand: LocalizedStringKey { "shelf.entry.price_band" }
     static var shelfEntrySave: LocalizedStringKey { "shelf.entry.save" }
     static var shelfEntryCancel: LocalizedStringKey { "shelf.entry.cancel" }
-    static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
-    static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
-    static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
-    static var shelfEntryScanDifferentHeader: LocalizedStringKey { "shelf.entry.scan_different.header" }
-    static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
-    static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }
     // Another coffee for a bag with brews (M2-T152, ADR 0064): the confirmation names what moves.
-    static var shelfEntryChangeCoffeeConfirmTitle: LocalizedStringKey { "shelf.entry.change_coffee.confirm_title" }
-    static func shelfEntryChangeCoffeeConfirmMessage(brews: String, ratings: String, bundle: Bundle = .main) -> String { String(localized: "shelf.entry.change_coffee.confirm_message \(brews) \(ratings)", bundle: bundle) }
-    static var shelfEntryChangeCoffeeConfirmContinue: LocalizedStringKey { "shelf.entry.change_coffee.confirm_continue" }
     /// What VoiceOver reads as the value of a greyed-out button (M2-T147): that it is off, and why. A `Text`
     /// inside a `Text`, so the reason keeps its own catalogue key.
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
@@ -415,6 +405,10 @@ enum L10n {
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
     // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
     static var exploreTitle: LocalizedStringKey { "explore.title" }
+    // The New today section of the title screen (M7-T102).
+    static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
+    static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
+    static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The Explore section of the title screen (M7-T85).
     static var homeExploreHeader: LocalizedStringKey { "home.explore.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
@@ -750,6 +744,16 @@ enum L10n {
     static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
     /// The spoken range of a criterion: "reference range 3.5 to 4.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
+    // The criteria diagram (M2-T181).
+    /// VoiceOver label of the diagram.
+    static var radarLabel: String { String(localized: "radar.label") }
+    /// Legend entries: the own shape and the community shape.
+    static var radarLegendYou: String { String(localized: "radar.legend.you") }
+    static var radarLegendCommunity: String { String(localized: "radar.legend.community") }
+    /// One criterion of the diagram's spoken value: "Aroma 3.5 of 5" (the score is already spoken on the scale).
+    static func radarValueOwn(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.own \(criterion) \(score)", bundle: bundle) }
+    /// "Community Aroma 3.7 of 5".
+    static func radarValueCommunity(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.community \(criterion) \(score)", bundle: bundle) }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
@@ -1008,7 +1012,6 @@ enum L10n {
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
-    static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
     // Roasters near me (M7-T88) and the GeoNames credit on the Sources page.

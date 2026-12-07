@@ -27,7 +27,8 @@ struct RoastersNearMeScreen: View {
             readCountries: { try await client.listRoasterCountries() },
             readRoasters: { id, cursor in
                 try await client.listRoasters(countryID: id, cursor: cursor, limit: NearMeRules.pageSize)
-            }
+            },
+            townLocator: services.townLocator
         ))
     }
 
@@ -224,7 +225,8 @@ struct RoastersNearMeScreen: View {
             creditURL: CatalogueRecord.creditURL(row.roaster.coffeedbUrl),
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
-            isWorking: false
+            isWorking: false,
+            showsSourceMark: true
         ) {
             selected = row
         }
@@ -239,7 +241,8 @@ struct RoastersNearMeScreen: View {
             creditURL: CatalogueRecord.creditURL(row.roaster.coffeedbUrl),
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
-            isWorking: false
+            isWorking: false,
+            showsSourceMark: true
         ) {
             selected = row
         }

@@ -109,9 +109,6 @@ struct ShelfScreen: View {
     let language: VocabularyLanguage
     @State private var model: ShelfModel
     @State private var isScanning = false
-    /// The bag that "Scan or describe another coffee" puts on a new coffee (M2-T110, M2-T152): the scan flow's Save
-    /// changes this bag's coffee instead of adding a bag; leaving the flow without saving changes nothing.
-    @State private var replacingBag: UUID?
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
     /// the announcement says so, and it clears itself once the effect is over.
     @State private var addedBag: BagBurst?
@@ -144,6 +141,8 @@ struct ShelfScreen: View {
     @State private var exploreNames = ExploreNames()
     /// Which rows of the Explore section show (M7-T85): the free ones follow the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
+    /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
+    @State private var newToday = NewTodayModel()
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
     /// app start and per sign-in (a sign-in makes a new title screen).
     @State private var welcome: WelcomeModel?
@@ -196,6 +195,15 @@ struct ShelfScreen: View {
             return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
         }
         return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
+    }
+
+    /// Reads the day's coffees once per sign-in and day (M7-T102); a held answer makes no request.
+    private func loadNewToday() async {
+        guard let client = apiClient else {
+            await newToday.load(read: nil)
+            return
+        }
+        await newToday.load(read: { try await client.getCatalogueDaily() })
     }
 
     private func checkExploreSection(again: Bool = false) async {
@@ -332,7 +340,10 @@ struct ShelfScreen: View {
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
             // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
             NearbySection(model: nearby, vocabulary: vocabulary, language: language)
-            // Explore (M7-T85, ADR 0070 point 2): under the nearby strips, above "Your bags".
+            // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
+            // Explore; nothing at all while there are none.
+            NewTodaySection(model: newToday, pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) })
+            // Explore (M7-T85, ADR 0070 point 2): under "New today", above "Your bags".
             ExploreSection(model: exploreSection)
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
@@ -440,15 +451,7 @@ struct ShelfScreen: View {
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
             // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
-            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language, onChooseDifferentBean: { entryID in
-                // Back to the shelf and into the scanner; the bag gets the coffee the flow saves (M2-T152).
-                if var path = rootPath?.wrappedValue, !path.isEmpty {
-                    path.removeLast(path.count)
-                    rootPath?.wrappedValue = path
-                }
-                replacingBag = entryID
-                isScanning = true
-            })
+            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language)
         }
         // The brew list of a shelf entry and the rating a brew opens (M2-T40), at the root too.
         .brewNavigationDestinations(store: store, vocabulary: vocabulary, language: language)
@@ -480,6 +483,27 @@ struct ShelfScreen: View {
                 )
             }
         }
+        // The coffee page of a "New today" card (M7-T102): the day's answer is its value, so it makes no request; its
+        // "Add to shelf" is the pick flow's own and ends back here with the bag on the shelf.
+        .navigationDestination(for: NewTodayRoute.self) { route in
+            if let apiClient, let item = newToday.item(coffeeID: route.coffeeID) {
+                let context = browsingContext(client: apiClient)
+                CatalogueCoffeePageScreen(
+                    coffee: item.coffee,
+                    roaster: item.roaster,
+                    context: CatalogueCoffeePageContext(
+                        vocabulary: vocabulary,
+                        language: language,
+                        countryCode: NewTodayModel.countryCode,
+                        addToShelf: context.addToShelf,
+                        pictures: context.pictures
+                    )
+                )
+            } else {
+                // The day ended while the card was open, or the answer is gone: one line instead of an empty page.
+                NewTodayGoneScreen()
+            }
+        }
         .navigationDestination(for: ExploreBeanRoute.self) { route in
             ExploreBeanScreen(route: route, reader: apiClient, names: exploreNames, vocabulary: vocabulary, language: language)
         }
@@ -501,13 +525,9 @@ struct ShelfScreen: View {
                     client: apiClient,
                     vocabulary: vocabulary,
                     language: language,
-                    shelf: ShelfAddContext(store: store, replacing: replacingBag, onSaved: { localID in
-                        if replacingBag == nil {
-                            // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
-                            addedBag = BagBurst.starting(for: localID)
-                        }
-                        // A bag put on another coffee is the same bag in the same place: no "Bag added" (M2-T152).
-                        replacingBag = nil
+                    shelf: ShelfAddContext(store: store, onSaved: { localID in
+                        // Back to the shelf, where the new entry is listed, with the effect for it (M2-T101).
+                        addedBag = BagBurst.starting(for: localID)
                         isScanning = false
                     })
                 )
@@ -557,6 +577,10 @@ struct ShelfScreen: View {
         .task {
             await checkExploreSection()
         }
+        // "New today" (M7-T102): one read per sign-in and day; the held answer is used when the screen is shown again.
+        .task {
+            await loadNewToday()
+        }
         // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
         .task {
             await trialBanner.reload(from: entitlementProvider)
@@ -566,12 +590,6 @@ struct ShelfScreen: View {
                 await trialBanner.reload(from: entitlementProvider)
                 // The welcome's first month follows the server's answer, also while it is open.
                 await welcome?.reload(from: entitlementProvider)
-            }
-        }
-        .onChange(of: isScanning) { _, scanning in
-            if !scanning {
-                // Left the flow, saved or not: nothing is replaced later.
-                replacingBag = nil
             }
         }
         .onChange(of: cupShot.outcome) { _, outcome in
@@ -589,6 +607,8 @@ struct ShelfScreen: View {
                 nearby.screenAppeared()
                 Task {
                     await checkExploreSection(again: true)
+                    // Only a day that has passed asks again (the held answer is current until `next_change_at`).
+                    await loadNewToday()
                 }
             } else if phase == .background {
                 // The next opening asks again.

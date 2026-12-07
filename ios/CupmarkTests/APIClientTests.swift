@@ -96,6 +96,7 @@ final class APIClientTests: XCTestCase {
             operatorAttributes: API.BeanAttributes()
         )
         let product = API.OpenFoodFactsProduct(imageId: imageID.rawValue)
+        let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
         let upload = API.LabelPhotoUpload(
             photoId: photoID.rawValue,
             upload: API.LabelPhotoUploadForm(
@@ -179,6 +180,9 @@ final class APIClientTests: XCTestCase {
             },
             Route(endpoint: .listRoasterCoffees, method: "GET", path: "/roasters/\(b)/coffees", query: ["cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.CatalogueCoffeePage(items: []))) { client in
                 _ = try await client.listRoasterCoffees(beanID, cursor: "abc_-1", limit: 20)
+            },
+            Route(endpoint: .getCatalogueDaily, method: "GET", path: "/catalogue_daily", query: [:], requestBody: nil, response: try encoded(daily)) { client in
+                _ = try await client.getCatalogueDaily()
             },
             Route(endpoint: .getCatalogueCoffee, method: "GET", path: "/catalogue_coffees/\(b)", query: [:], requestBody: nil, response: try encoded(API.CatalogueCoffeeDetail(catalogueCoffeeId: b, name: "Example coffee", available: true, vocabularyVersion: Vocabulary.version, prefillAttributes: attributes, coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"))) { client in
                 _ = try await client.getCatalogueCoffee(beanID)
@@ -317,8 +321,6 @@ final class APIClientTests: XCTestCase {
         .createContribution,
         .deleteContribution,
         .createContributionPhotoUpload,
-        // Contract 0.27.0 (M7-T99, ADR 0073): the daily coffees, M7-T102.
-        .getCatalogueDaily,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {

@@ -90,3 +90,7 @@ The old coffee stays in the shared catalogue with its barcode. The change correc
 - ADR 0012's sentence "a brew can never be stored under the wrong bean" now holds for the entry's coffee; the brew's copy may be old.
 - ADR 0052's "only the bean change and the delete stay locked" now means only the delete. ADR 0025's 409 rule for a shelf `PUT` stays in the app as a fallback (point 18).
 - The statements of this ADR about the app are requirements for M2-T152, not a description of the current build.
+
+## Addendum, 2026-12-07 (owner, M2-T189)
+
+The control that this ADR describes ("Wrong coffee?" on the bag screen, with the confirmation of point 16 and "Scan or describe another coffee") was removed from the app by the owner. The app no longer offers a change of a bag's coffee. The server's ability (`PUT /shelf/{id}` with a new `bean_id`, brews and ratings moving with the bag) and the store and sync code (`change_bean` outbox operation, `stageCoffeeChange`, the pull of a change made on another device) stay, so queued operations and other devices still work. A separate mechanism for moving brews between bags is planned (M2-T190 and later). A bag with a wrong coffee is fixed by removing it while it has no brews.

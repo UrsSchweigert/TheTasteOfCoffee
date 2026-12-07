@@ -1,97 +1,35 @@
 import SwiftUI
 import UIKit
 
-/// The rows of "Information" for the own photo of a stored bag (M2-T166): "Add Photo" without one, else "Retake
-/// Photo" and "Remove Photo". With camera access denied the Settings link stands in the place of the camera button.
-/// Without a camera there is no row at all. The info icon says that the photo stays on this phone. Under the button
-/// stands how to take the photo, and above it, after a photo no shelf label can be made from, a hint (the button then
-/// retakes it).
-///
-/// Taps to add a photo from the bag screen: "Add Photo", the shutter, "Use Photo" (3).
+/// What "Information" says about the own photo of a stored bag (M2-T166, M2-T189): only what needs saying, never the
+/// buttons. With camera access denied the Settings link; while a capture is prepared a progress line; after a failed
+/// capture the error; after a photo no shelf label can be made from, the hint (the button on the bag graphic retakes
+/// it). Without a camera there is nothing. "Add Photo", "Retake Photo" and "Remove Photo" are on the bag graphic in the
+/// top box (`BagOwnPhotoButton`).
 struct BagOwnPhotoRows: View {
     let model: BagOwnPhotoModel
-    /// Opens the camera.
-    let capture: @MainActor () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         if model.availability != .unavailable {
-            RowWithInfo(InfoSpec(L10n.bagPhotoFooter, identifier: "info-bag-photo-footer"), subject: L10n.bagPhotoInfoSubject) {
-                main
+            if model.activity == .preparing {
+                HStack(spacing: 12) {
+                    ProgressView()
+                        .accessibilityHidden(true)
+                    Text(L10n.labelPhotoPreparing)
+                }
+                .frame(minHeight: 44)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("bag-photo-preparing")
+            } else if model.availability == .permissionDenied {
+                permissionDenied
+            } else if model.hasNoLabel {
+                NoShelfLabelHint(rule: model.noLabelRule, identifier: "bag-photo-no-label")
             }
             if model.activity == .failed {
                 failure
             }
-            if model.hasPhoto, model.activity != .preparing {
-                removeButton
-            }
         }
-    }
-
-    @ViewBuilder
-    private var main: some View {
-        if model.activity == .preparing {
-            HStack(spacing: 12) {
-                ProgressView()
-                    .accessibilityHidden(true)
-                Text(L10n.labelPhotoPreparing)
-            }
-            .frame(minHeight: 44)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("bag-photo-preparing")
-        } else if model.availability == .permissionDenied {
-            permissionDenied
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                if model.hasNoLabel {
-                    NoShelfLabelHint(rule: model.noLabelRule, identifier: "bag-photo-no-label")
-                }
-                captureButton
-                PackagePhotoInstruction(identifier: "bag-photo-instruction")
-            }
-        }
-    }
-
-    private var captureButton: some View {
-        Button {
-            capture()
-        } label: {
-            actionLabel(model.hasPhoto ? L10n.labelPhotoRetake : L10n.bagPhotoAdd, colour: Theme.textPrimary) {
-                Image(systemName: "camera")
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-            }
-        }
-        .ownTapInSharedRow()
-        .accessibilityIdentifier(model.hasPhoto ? "bag-photo-retake" : "bag-photo-add")
-    }
-
-    private var removeButton: some View {
-        Button(role: .destructive) {
-            model.isConfirmingRemoval = true
-        } label: {
-            actionLabel(L10n.labelPhotoRemove, colour: Theme.errorText) {
-                ThemeGlyph(Theme.Art.iconTrash)
-                    .foregroundStyle(Theme.errorText)
-            }
-        }
-        .buttonStyle(.borderless)
-        .minimumTapTarget()
-        .accessibilityIdentifier("bag-photo-remove")
-    }
-
-    private func actionLabel<Icon: View>(_ title: LocalizedStringKey, colour: Color, @ViewBuilder icon: () -> Icon) -> some View {
-        Label {
-            Text(title)
-                .foregroundStyle(colour)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            icon()
-                .accessibilityHidden(true)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
     }
 
     private var permissionDenied: some View {
@@ -112,7 +50,8 @@ struct BagOwnPhotoRows: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .ownTapInSharedRow()
+            .buttonStyle(.borderless)
+            .minimumTapTarget()
             .accessibilityIdentifier("bag-photo-settings")
         }
     }
@@ -131,6 +70,88 @@ struct BagOwnPhotoRows: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("bag-photo-error")
+    }
+}
+
+/// The small button on the bag graphic of the top box (M2-T189): "Add Photo" while the bag has no own photo, else a
+/// menu with "Retake Photo" and "Remove Photo" (which asks first). 44 points, VoiceOver label, no button without a
+/// camera, with access denied (the Settings link is in "Information") or while a capture is prepared. The photo stays on
+/// this phone.
+struct BagOwnPhotoButton: View {
+    let model: BagOwnPhotoModel
+    /// False at the end of a swipe that started on the title area (`ShelfDragClock.allowsTap`): such a tap is ignored.
+    var allowsTap: @MainActor () -> Bool = { true }
+    /// Opens the camera.
+    let capture: @MainActor () -> Void
+
+    var body: some View {
+        if model.availability == .available, model.activity != .preparing {
+            if model.hasPhoto {
+                Menu {
+                    Button {
+                        if allowsTap() {
+                            capture()
+                        }
+                    } label: {
+                        Label {
+                            Text(L10n.labelPhotoRetake)
+                        } icon: {
+                            Image(systemName: "camera")
+                        }
+                    }
+                    .accessibilityIdentifier("bag-photo-retake")
+                    Button(role: .destructive) {
+                        if allowsTap() {
+                            model.isConfirmingRemoval = true
+                        }
+                    } label: {
+                        Label {
+                            Text(L10n.labelPhotoRemove)
+                        } icon: {
+                            Image(systemName: "trash")
+                        }
+                    }
+                    .accessibilityIdentifier("bag-photo-remove")
+                } label: {
+                    badge
+                }
+                .fixedSize()
+                // VoiceOver reads the name column of the top box first, then this button.
+                .accessibilitySortPriority(-1)
+                .accessibilityLabel(Text(L10n.bagPhotoMenu))
+                .accessibilityHint(Text(L10n.bagPhotoStaysHint))
+                .accessibilityIdentifier("bag-photo-menu")
+            } else {
+                Button {
+                    if allowsTap() {
+                        capture()
+                    }
+                } label: {
+                    badge
+                }
+                .buttonStyle(.borderless)
+                .fixedSize()
+                .minimumTapTarget()
+                .accessibilitySortPriority(-1)
+                .accessibilityLabel(Text(L10n.bagPhotoAdd))
+                .accessibilityHint(Text(L10n.bagPhotoStaysHint))
+                .accessibilityIdentifier("bag-photo-add")
+            }
+        }
+    }
+
+    /// The picture of the button: a small round badge in a 44 by 44 point target. The size is exact (`.frame`, not a
+    /// minimum), so the button never grows to the whole graphic.
+    private var badge: some View {
+        Image(systemName: "camera.fill")
+            // The button and the menu carry the label.
+            .accessibilityHidden(true)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Theme.onAccent)
+            .padding(8)
+            .background(Theme.accent, in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -206,8 +227,8 @@ struct PackagePhotoInstruction: View {
     }
 }
 
-/// No shelf label can be made from the photo just taken (M2-T166). A note only: the photo stays, and the screen's
-/// "Retake Photo" beside it takes another one. It names the rule the photo missed where the check knows it (M2-T167).
+/// No shelf label can be made from the photo just taken (M2-T166). A note only: the photo stays, and the
+/// photo button on the bag graphic ("Retake Photo" in its menu) takes another one. It names the rule the photo missed where the check knows it (M2-T167).
 /// VoiceOver is told once, by the model, when the answer arrives (`NoShelfLabelNote.announce`), not each time the row
 /// scrolls back into view.
 struct NoShelfLabelHint: View {

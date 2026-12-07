@@ -295,4 +295,43 @@ final class RoasterCityMatcherTests: XCTestCase {
         XCTAssertGreaterThan(hits, 700)
         XCTAssertLessThan(elapsed, 0.2)
     }
+
+    // MARK: - Qualifiers (M7-T106)
+
+    private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
+
+    func testTheRealTablePlacesEmmerichAmRheinAndLeavesRheinmuensterOut() throws {
+        let real = try CityTable.load(from: appBundle)
+        let matcher = RoasterCityMatcher(places: real.places(inCountry: "DE"))
+        // The two city texts as CoffeeDB lists them (owner phone check, 2026-12-07).
+        let emmerich = try XCTUnwrap(matcher.match("Emmerich am Rhein"))
+        XCTAssertEqual(emmerich.name, "Emmerich")
+        XCTAssertNil(matcher.match("Rheinmünster"), "not in GeoNames cities1000: only Apple Maps can place it")
+        // Plain towns of the same list still match as before.
+        XCTAssertEqual(matcher.match("Berlin")?.name, "Berlin")
+        XCTAssertNotNil(matcher.match("Gundremmingen"))
+    }
+
+    func testAQualifierIsDroppedOnlyWhenOnePlaceCarriesTheName() throws {
+        let table = try CityTable.parse("""
+        name\tascii_name\tlat\tlon\tpopulation\talternate_names
+        =DE
+        Emmerich\t\t51.84\t6.25\t31829
+        Neustadt\t\t50.00\t9.00\t1000
+        Neustadt\t\t53.00\t10.00\t2000
+        Frankfurt am Main\t\t50.12\t8.68\t650000
+        """)
+        let matcher = RoasterCityMatcher(places: table.places(inCountry: "DE"))
+        XCTAssertEqual(matcher.match("Emmerich am Rhein")?.name, "Emmerich")
+        XCTAssertEqual(matcher.match("Emmerich an der Ruhr")?.name, "Emmerich")
+        XCTAssertEqual(matcher.match("Emmerich im Wald")?.name, "Emmerich")
+        XCTAssertEqual(matcher.match("Emmerich i. Wald")?.name, "Emmerich")
+        XCTAssertNil(matcher.match("Neustadt im Schwarzwald"), "two towns carry the name: no guess")
+        XCTAssertNil(matcher.match("Nowhere am Rhein"))
+        XCTAssertNil(matcher.match("am Rhein"), "nothing before the qualifier")
+        XCTAssertEqual(matcher.match("Frankfurt am Main")?.name, "Frankfurt am Main", "the whole text wins")
+        XCTAssertEqual(RoasterCityMatcher.baseBeforeQualifier("Villingen i. Schwarzwald"), "Villingen")
+        XCTAssertNil(RoasterCityMatcher.baseBeforeQualifier("Bad Kissingen"))
+    }
 }
+

@@ -26,6 +26,8 @@ struct NearbyServices {
     let settings: NearbySettingsModel
     let makeLocation: @MainActor () -> NearbyLocationProviding
     let search: NearbyPlaceSearching
+    /// Places a roaster's town the city table does not know (M7-T106); nil in a launch that must not ask Apple Maps.
+    var townLocator: TownLocating?
 }
 
 extension NearbyServices {
@@ -35,7 +37,8 @@ extension NearbyServices {
         NearbyServices(
             settings: NearbySettingsModel(),
             makeLocation: { SystemNearbyLocation() },
-            search: MapKitNearbySearch()
+            search: MapKitNearbySearch(),
+            townLocator: MapKitTownLocator()
         )
     }
 }

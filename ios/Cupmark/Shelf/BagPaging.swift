@@ -120,8 +120,6 @@ struct BagScreen: View {
     let store: AccountStore
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
-    /// "Wrong coffee?" through the scanner (M2-T110), with the bag then shown.
-    let onChooseDifferentBean: @MainActor (UUID) -> Void
     @State private var bag: UUID
     @State private var neighbours = BagNeighbours()
     @State private var motion = BagTurnMotion()
@@ -131,13 +129,11 @@ struct BagScreen: View {
         store: AccountStore,
         bag: UUID,
         vocabulary: VocabularyStore,
-        language: VocabularyLanguage,
-        onChooseDifferentBean: @escaping @MainActor (UUID) -> Void
+        language: VocabularyLanguage
     ) {
         self.store = store
         self.vocabulary = vocabulary
         self.language = language
-        self.onChooseDifferentBean = onChooseDifferentBean
         _bag = State(initialValue: bag)
     }
 
@@ -150,8 +146,7 @@ struct BagScreen: View {
                     mode: .edit(page),
                     vocabulary: vocabulary,
                     language: language,
-                    paging: BagPaging(neighbours: neighbours, isShown: page == bag, screen: screenSize, motion: motion, turn: turn),
-                    onChooseDifferentBean: onChooseDifferentBean
+                    paging: BagPaging(neighbours: neighbours, isShown: page == bag, screen: screenSize, motion: motion, turn: turn)
                 )
                 .modifier(BagPagePlace(motion: motion, isShown: page == bag))
             }

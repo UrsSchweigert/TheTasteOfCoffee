@@ -28,7 +28,7 @@ final class BagTypeScaleTests: XCTestCase {
             .appendingPathComponent("Cupmark")
         let screens = [
             "Rating/RatingScreen.swift": 1, "BrewPhoto/BrewPhotoViewerScreen.swift": 1, "Brew/BrewFormScreen.swift": 1,
-            "Brew/RecipeViews.swift": 1, "Brew/StartingPointViews.swift": 2, "Shelf/ShelfEntryEditorScreen.swift": 1,
+            "Brew/RecipeViews.swift": 1, "Brew/StartingPointViews.swift": 2, "Shelf/ShelfEntryEditorScreen.swift": 0,
             "Brew/BrewBagChoiceScreen.swift": 1, "BeanEntry/BeanEntryScreen.swift": 1,
         ]
         for (file, count) in screens {

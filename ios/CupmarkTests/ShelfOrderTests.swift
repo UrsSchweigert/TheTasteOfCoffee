@@ -371,6 +371,52 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertFalse(alone.shelfPlace.isOffered)
     }
 
+    func testMakePrimaryMovesTheBagToPlaceZeroAndTheOthersShift() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1, 2], in: store)
+        let editor = ShelfEntryEditorModel(mode: .edit(e[2].localID), store: store)
+        XCTAssertTrue(editor.canMakePrimary)
+        XCTAssertFalse(editor.isPrimary)
+
+        let saves = SaveCounter(store)
+        XCTAssertEqual(editor.makePrimary(), .moved)
+        XCTAssertEqual(saves.count, 1, "one store write")
+        XCTAssertEqual(try order(store), [e[2], e[0], e[1]].map(\.localID))
+        XCTAssertFalse(editor.canMakePrimary)
+        XCTAssertTrue(editor.isPrimary, "the button turns into the label")
+        XCTAssertNil(editor.failure)
+
+        // Idempotent: the first bag writes nothing.
+        XCTAssertEqual(editor.makePrimary(), .nothingToMove)
+        XCTAssertEqual(saves.count, 1)
+        XCTAssertEqual(try order(store), [e[2], e[0], e[1]].map(\.localID))
+    }
+
+    func testAFailedMakePrimaryLeavesTheOrderAndSaysSo() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1], in: store)
+        let editor = ShelfEntryEditorModel(mode: .edit(e[1].localID), store: store)
+        store.willSave = { throw WriteFailed() }
+        XCTAssertEqual(editor.makePrimary(), .failed)
+        store.willSave = nil
+        XCTAssertEqual(editor.failure, .saveFailed)
+        XCTAssertEqual(try order(store), [e[0], e[1]].map(\.localID))
+        XCTAssertTrue(editor.canMakePrimary, "still offered")
+    }
+
+    func testNeitherControlForAFinishedBagOrABagAlone() throws {
+        let store = try AccountStore.inMemory()
+        let e = try shelf([0, 1], in: store)
+        try store.setFinished(true, for: e[1])
+        let alone = ShelfEntryEditorModel(mode: .edit(e[0].localID), store: store)
+        XCTAssertFalse(alone.canMakePrimary)
+        XCTAssertFalse(alone.isPrimary, "a bag alone is not labelled")
+        let finished = ShelfEntryEditorModel(mode: .edit(e[1].localID), store: store)
+        XCTAssertFalse(finished.canMakePrimary)
+        XCTAssertFalse(finished.isPrimary)
+        XCTAssertEqual(finished.makePrimary(), .nothingToMove)
+    }
+
     // MARK: - Sync
 
     private func pull(_ harness: Harness) async throws -> PullReport {

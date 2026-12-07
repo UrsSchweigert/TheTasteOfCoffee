@@ -579,6 +579,54 @@ enum UITestFixtures {
         )
     }
 
+    /// The three coffees of the day (M7-T102, ADR 0073): the first is the pick flow's coffee (so "Add to shelf" can read
+    /// its detail and `POST /beans` answers its bean), the others are made-up. The day ends in 24 hours, so the answer
+    /// is current whenever the test runs.
+    static let dailySecondCoffeeName = "Cupmark Daily Lot Two"
+    static let dailyThirdCoffeeName = "Cupmark Daily Lot Three"
+
+    static func catalogueDaily() -> API.CatalogueDaily? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
+        let today = calendar.dateComponents([.year, .month, .day], from: Date())
+        guard let year = today.year, let month = today.month, let day = today.day,
+              let date = API.CalendarDate(year: year, month: month, day: day),
+              let next = API.Timestamp(Date().addingTimeInterval(24 * 60 * 60)) else {
+            return nil
+        }
+        let first = API.CatalogueDailyItem(
+            coffee: pickCoffees().items[0],
+            roaster: API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters")
+        )
+        let second = API.CatalogueDailyItem(
+            coffee: API.CatalogueCoffee(
+                catalogueCoffeeId: manyID("D", 2),
+                name: dailySecondCoffeeName,
+                available: true,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: pickPrefill(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000b2"
+            ),
+            roaster: API.RoasterSummary(roasterId: pickSecondRoasterID, name: pickSecondRoasterName, city: "Berlin", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-second-roastery")
+        )
+        let third = API.CatalogueDailyItem(
+            coffee: API.CatalogueCoffee(
+                catalogueCoffeeId: manyID("D", 3),
+                name: dailyThirdCoffeeName,
+                available: true,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: API.BeanAttributes(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000b3"
+            ),
+            roaster: API.RoasterSummary(roasterId: manyID("R", 3), name: "Cupmark Third Roasters", city: "Hamburg", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-third-roasters")
+        )
+        return API.CatalogueDaily(
+            date: date,
+            nextChangeAt: next,
+            coffees: [first, second, third]
+        )
+    }
+
     /// The bean `POST /beans` makes from the picked coffee, as the server answers it.
     static func pickBean() -> API.Bean {
         API.Bean(

@@ -52,8 +52,9 @@ final class BagLookUITests: XCTestCase {
     func testTheShelfBagAndItsScreenTakeThePackagesLookAndVoiceOverReadsAsBefore() throws {
         let plain = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(tiles(plain).firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
-        let labels = tiles(plain).allElementsBoundByIndex.map(\.label)
-        let frames = tiles(plain).allElementsBoundByIndex.map(\.frame)
+        // The query's order is not the visual order on every runtime, so tiles are compared from left to right.
+        let labels = tiles(plain).allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.map(\.label)
+        let frames = tiles(plain).allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }
         plain.terminate()
 
         let app = UITestKit.launch(screen: "shelf", extraArguments: BagLookUITests.lookArguments)
@@ -67,8 +68,8 @@ final class BagLookUITests: XCTestCase {
         }
         keepScreenshot(app.screenshot(), "shelf-with-package-look")
         XCTAssertTrue(coloured, "the first bag did not take the package's colour")
-        XCTAssertEqual(tiles(app).allElementsBoundByIndex.map(\.label), labels, "VoiceOver reads the bags differently")
-        XCTAssertEqual(tiles(app).allElementsBoundByIndex.map(\.frame), frames, "a look moved or resized a tile")
+        XCTAssertEqual(tiles(app).allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.map(\.label), labels, "VoiceOver reads the bags differently")
+        XCTAssertEqual(tiles(app).allElementsBoundByIndex.map(\.frame).sorted { $0.minX < $1.minX }, frames, "a look moved or resized a tile")
 
         // The cream strip under the photo label, at its left edge, where no letter is.
         let picture = first.screenshot().image
@@ -87,7 +88,12 @@ final class BagLookUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         let screen = app.screenshot()
         keepScreenshot(screen, "bag-screen-with-package-background")
-        // The margin beside the cards: the package's blue, not the brown marble.
+        // The top box shows the look's bag graphic (M2-T177), in the package's colour, and no photo view.
+        let graphic = UITestKit.element("shelf-entry-bag-graphic", in: app)
+        XCTAssertTrue(graphic.waitForExistence(timeout: 10), "no bag graphic in the top box")
+        XCTAssertTrue(try hasThePackagesColour(graphic), "the graphic did not take the package's colour")
+        XCTAssertFalse(UITestKit.element("shelf-entry-package-photo-own", in: app).exists, "no photo view")
+        // The margin beside the cards is the blurred bag graphic, not the photo: the package's blue, not the brown marble.
         let margin = try colour(of: screen.image, x: 0.012, y: 0.3)
         XCTAssertGreaterThan(margin.blue, margin.red, "no package background: \(margin)")
     }
