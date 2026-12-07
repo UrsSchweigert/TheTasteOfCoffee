@@ -5612,7 +5612,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - note (2026-12-07, ios-engineer): built on the Mac; test results are in the pull request.
 
 ### M2-T176 iOS: remove the hidden offer preview before the public launch
-- status: todo (owner-triggered: only when the owner says the offer is decided or the public launch is near)
+- status: todo (owner-triggered: when the owner says the offer is decided or the public launch is near; and in every case before the first App Store or App Review submission, because App Review builds carry a sandbox receipt and would open the gate, guideline 2.3.1)
 - owner: ios-engineer
 - depends: M2-T175
 - implements: M2-T175

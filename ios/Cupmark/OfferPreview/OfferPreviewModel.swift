@@ -37,7 +37,7 @@ final class OfferPreviewModel {
 
     /// The provider the screens get: the real one wrapped so the preview can override it. Nil stays nil while off.
     func provider(over base: (any EntitlementProvider)?) -> (any EntitlementProvider)? {
-        guard isAvailable else {
+        guard isAvailable, base != nil || mode != nil else {
             return base
         }
         return PreviewEntitlementProvider(base: base, mode: mode)
