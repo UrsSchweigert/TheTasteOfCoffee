@@ -136,7 +136,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation create and configure every bucket of the stack, unchanged by ADR 0017', () => {
     const buckets = Object.values(template.Resources).filter((r) => r.Type === 'AWS::S3::Bucket');
-    expect(buckets).toHaveLength(3);
+    expect(buckets).toHaveLength(4);
     for (const b of buckets) {
       const arn = `arn:aws:s3:::${arnOf(b.Properties.BucketName, template.Resources)}`;
       for (const action of [
