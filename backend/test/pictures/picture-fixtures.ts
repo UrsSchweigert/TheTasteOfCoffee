@@ -44,6 +44,33 @@ export function pngOf(pixels: Pixels): Uint8Array {
   return new Uint8Array(PNG.sync.write(png));
 }
 
+/** The picture as a PNG with 16 bits a sample (each 8-bit value repeated in both bytes). */
+export function png16Of(pixels: Pixels): Uint8Array {
+  const deep = Buffer.alloc(pixels.data.length * 2);
+  for (let i = 0; i < pixels.data.length; i += 1) {
+    deep[i * 2] = pixels.data[i] ?? 0;
+    deep[i * 2 + 1] = pixels.data[i] ?? 0;
+  }
+  const png = new PNG({ width: pixels.width, height: pixels.height, bitDepth: 16, colorType: 6, inputHasAlpha: true });
+  png.data = deep;
+  return new Uint8Array(PNG.sync.write(png, { bitDepth: 16, colorType: 6, inputHasAlpha: true }));
+}
+
+/**
+ * The JPEG with its frame header rewritten to name four components (as a
+ * CMYK file does) over the scan of three: the decoder allocates for four and
+ * then fails, which is what a measurement of the worst frame needs. No
+ * encoder here writes a real four-component JPEG.
+ */
+export function withFourComponents(jpeg: Uint8Array): Uint8Array {
+  const file = Buffer.from(jpeg);
+  const sof = file.indexOf(Buffer.from([0xff, 0xc0]));
+  const end = sof + 2 + file.readUInt16BE(sof + 2);
+  const frame = Buffer.concat([file.subarray(sof, sof + 9), Buffer.from([4, 1, 0x11, 0, 2, 0x11, 1, 3, 0x11, 1, 4, 0x11, 0])]);
+  frame.writeUInt16BE(8 + 4 * 3, 2);
+  return new Uint8Array(Buffer.concat([file.subarray(0, sof), frame, file.subarray(end)]));
+}
+
 let webpReady: Promise<void> | undefined;
 
 export async function webpOf(pixels: Pixels, quality = 80): Promise<Uint8Array> {

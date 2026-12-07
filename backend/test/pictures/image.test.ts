@@ -279,14 +279,15 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
     const png = pixelBudget({ type: 'png', fileBytes: 4_700_000, memoryMb: 256 });
     expect(png).toBeGreaterThan(1705 * 2557);
     expect(png).toBeLessThan(2500 * 3000);
-    // (256 - 110) MB less twice the file, at 28 bytes a pixel.
-    expect(png).toBe(Math.floor((146 * MIB - 2 * 4_700_000) / 28));
+    // (256 - 110) MB less twice the file, at 32 bytes a pixel.
+    expect(png).toBe(Math.floor((146 * MIB - 2 * 4_700_000) / 32));
   });
 
   it('a JPEG costs by its chroma subsampling: 4:2:0 gets more pixels than 4:4:4, an unknown frame the fewest', () => {
     const at = (jpegLoad?: number): number => pixelBudget({ type: 'jpeg', fileBytes: MIB, memoryMb: 256, ...(jpegLoad === undefined ? {} : { jpegLoad }) });
-    expect(at(1.5)).toBe(Math.floor((144 * MIB) / 28.5));
-    expect(at(3)).toBe(Math.floor((144 * MIB) / 45));
+    expect(at(1.5)).toBe(Math.floor((144 * MIB) / 37.5));
+    expect(at(3)).toBe(Math.floor((144 * MIB) / 60));
+    expect(at(4)).toBe(Math.floor((144 * MIB) / 75));
     expect(at()).toBe(at(4));
     expect(at(1.5)).toBeGreaterThan(at(3));
     expect(at(3)).toBeGreaterThan(at());
@@ -296,9 +297,13 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
 
   it('with 1024 MB every type gets the whole pixel limit, even at the largest file; with less than the reserve, nothing', () => {
     for (const type of ['jpeg', 'png', 'webp'] as const) expect(pixelBudget({ type, fileBytes: 8 * MIB, memoryMb: 1024 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'jpeg', fileBytes: 8 * MIB, memoryMb: 1024 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 1024, pngDeep: true })).toBe(MAX_PIXELS);
+    // 512 MB holds a PNG, a WebP and a 4:2:0 JPEG at the limit, not a 4:4:4 JPEG.
     expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 512 })).toBe(MAX_PIXELS);
     expect(pixelBudget({ type: 'webp', fileBytes: 8 * MIB, memoryMb: 512 })).toBe(MAX_PIXELS);
     expect(pixelBudget({ type: 'jpeg', fileBytes: 8 * MIB, memoryMb: 512, jpegLoad: 1.5 })).toBe(MAX_PIXELS);
+    expect(pixelBudget({ type: 'jpeg', fileBytes: 8 * MIB, memoryMb: 512, jpegLoad: 3 })).toBeLessThan(MAX_PIXELS);
     expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 100 })).toBe(0);
     expect(pixelBudget({ type: 'png', fileBytes: 200 * MIB, memoryMb: 256 })).toBe(0);
   });
@@ -315,7 +320,7 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
     expect((await makeTile(jpegOf(busyPixels(800, 600)), { memoryMb: 64 })).kind).toBe('failed');
   });
 
-  it('reads the sampling factors from the JPEG frame: the same 2000 x 2000 header fits 256 MB at 4:2:0 and not at 4:4:4', async () => {
+  it('reads the sampling factors from the JPEG frame: the same 2000 x 2000 header fits 256 MB at 4:2:0 and not at 4:4:4, and factors outside 1 to 4 are refused', async () => {
     const full = Buffer.from(sized(2000, 2000).jpeg);
     const sof = full.indexOf(Buffer.from([0xff, 0xc0]));
     // jpeg-js writes three components with 1 x 1 sampling (4:4:4).
@@ -324,10 +329,13 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
     const subsampled = Buffer.from(full);
     subsampled[sof + 11] = 0x22;
     expect(await makeTile(new Uint8Array(subsampled), { memoryMb: 256 })).not.toStrictEqual({ kind: 'failed', reason: 'too_big' });
-    // Sampling factors that cannot be are taken as the worst.
-    const odd = Buffer.from(full);
-    odd[sof + 11] = 0x00;
-    expect(await makeTile(new Uint8Array(odd), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'too_big' });
+    // Sampling factors that cannot be (0, or more than 4) are no picture.
+    for (const factor of [0x00, 0x15, 0x51, 0xff, 0x10, 0x01]) {
+      const odd = Buffer.from(full);
+      odd[sof + 11] = factor;
+      expect(sniffPicture(new Uint8Array(odd))).toBeUndefined();
+      expect(await makeTile(new Uint8Array(odd), { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'not_image' });
+    }
   });
 });
 
@@ -385,11 +393,93 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     expect(sniffPicture(withCount(4))).toStrictEqual({ type: 'jpeg', width: 16, height: 16 });
   });
 
-  it('a second, huge frame header after the first scan is stopped by the decoder\'s own limits, not decoded', async () => {
+  /** `extra` put in front of EOI, after the scan. */
+  const beforeEoi = (jpeg: Buffer, ...extra: Buffer[]): Uint8Array => new Uint8Array(Buffer.concat([jpeg.subarray(0, jpeg.length - 2), ...extra, jpeg.subarray(jpeg.length - 2)]));
+  /** A frame header of the given size, components (their sampling bytes) and marker. */
+  const frameWith = (width: number, height: number, sampling: readonly number[], marker = 0xc0): Buffer => {
+    const made = Buffer.alloc(10 + sampling.length * 3);
+    made.set([0xff, marker, 0, 0, 8, 0, 0, 0, 0, sampling.length]);
+    made.writeUInt16BE(8 + sampling.length * 3, 2);
+    made.writeUInt16BE(height, 5);
+    made.writeUInt16BE(width, 7);
+    sampling.forEach((value, k) => { made.set([k + 1, value, 0], 10 + k * 3); });
+    return made;
+  };
+  /** Refused from the header: no size is read, so nothing is handed to the decoder. */
+  const expectRefused = async (file: Uint8Array): Promise<void> => {
+    expect(sniffPicture(file)).toBeUndefined();
+    expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual(refused);
+    expect(await makeTile(file)).toStrictEqual(refused);
+  };
+
+  it('a second frame header after the scan is refused: of the same size, a huge one, and of every frame kind', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    expect(sniffPicture(new Uint8Array(real))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    const same = frameWith(64, 48, [0x11, 0x11, 0x11]);
+    await expectRefused(beforeEoi(real, same));
+    await expectRefused(beforeEoi(real, same, same));
+    await expectRefused(beforeEoi(real, frameWith(3000, 3000, [0x11, 0x11, 0x11])));
+    for (const marker of [0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]) await expectRefused(beforeEoi(real, frameWith(64, 48, [0x11, 0x11, 0x11], marker)));
+    // DHT, JPG and DAC share the range and are no frame headers: a Huffman table after the scan is still a picture.
+    const table = Buffer.from([0xff, 0xc4, 0x00, 0x02]);
+    expect(sniffPicture(beforeEoi(real, table))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+  });
+
+  it('a frame header after the scan is found behind fill bytes, restarts, bytes that are no marker, and a segment', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    const second = frameWith(64, 48, [0x11, 0x11, 0x11]);
+    await expectRefused(beforeEoi(real, Buffer.from([0xff, 0xff, 0xff]), second));
+    await expectRefused(beforeEoi(real, Buffer.from([0xff, 0xd0, 0xff, 0xd7, 0xff, 0x00]), second));
+    await expectRefused(beforeEoi(real, Buffer.from([1, 2, 3, 4]), second));
+    await expectRefused(beforeEoi(real, Buffer.from([0xff, 0xfe, 0x00, 0x04, 9, 9]), second));
+    // And when the file ends without EOI.
+    await expectRefused(new Uint8Array(Buffer.concat([real.subarray(0, real.length - 2), second])));
+  });
+
+  it('a four-component frame header followed by more frame headers is refused; the four-component file alone is a size', async () => {
+    const { before, after } = parts();
+    const four = frameWith(16, 16, [0x11, 0x11, 0x11, 0x11]);
+    const alone = Buffer.concat([before, four, after]);
+    expect(sniffPicture(new Uint8Array(alone))).toStrictEqual({ type: 'jpeg', width: 16, height: 16 });
+    await expectRefused(beforeEoi(alone, four));
+    await expectRefused(beforeEoi(alone, four, four));
+    await expectRefused(new Uint8Array(Buffer.concat([before, four, four, after])));
+  });
+
+  it('a sampling factor of 15 is refused, alone and with 255 components behind it', async () => {
+    const { before, after } = parts();
+    const wide = Buffer.concat([before, frameWith(1600, 1600, [0xff, 0xff, 0xff, 0xff]), after]);
+    await expectRefused(new Uint8Array(wide));
+    await expectRefused(beforeEoi(wide, frameWith(1600, 1600, new Array<number>(255).fill(0xff))));
+    await expectRefused(new Uint8Array(Buffer.concat([before, frameWith(16, 16, [0x11, 0x1f, 0x11]), after])));
+    await expectRefused(new Uint8Array(Buffer.concat([before, frameWith(16, 16, [0x51, 0x11, 0x11]), after])));
+  });
+
+  it('a scan with no frame header before it, and a frame header only after the scan, are refused', async () => {
     const { before, frame, after } = parts();
-    // In front of EOI: the header read stops at the scan, so only the decoder meets it.
-    const file = new Uint8Array(Buffer.concat([before, frame, after.subarray(0, after.length - 2), frameOf(frame, 3000, 3000), after.subarray(after.length - 2)]));
-    expect(sniffPicture(file)).toStrictEqual({ type: 'jpeg', width: 16, height: 16 });
+    await expectRefused(new Uint8Array(Buffer.concat([before, after])));
+    await expectRefused(beforeEoi(Buffer.concat([before, after]), frame));
+  });
+
+  it('what comes after EOI is not read: a real picture with bytes behind it is still a picture', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    const trailing = new Uint8Array(Buffer.concat([real, Buffer.from([0, 1, 2, 0xff, 0xc0, 0, 17, 8, 0x0b, 0xb8, 0x0b, 0xb8, 3])]));
+    expect(sniffPicture(trailing)).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    expect((await makeTile(trailing, { memoryMb: 256 })).kind).toBe('ok');
+  });
+
+  it('a frame header the header read cannot see (inside a segment the decoder reads past) is stopped by the decoder\'s limits', async () => {
+    // A DQT that says 3 bytes but names a 16-bit table: the decoder reads 128 bytes on, into the APP1 behind it, where a 3000 x 3000 frame header waits.
+    const real = Buffer.from(jpegOf(busyPixels(100, 100)));
+    const hidden = frameWith(3000, 3000, [0x11, 0x11, 0x11]);
+    const payload = Buffer.alloc(124 + hidden.length + 4);
+    hidden.copy(payload, 124);
+    payload.set([0xff, 0xfe], 124 + hidden.length);
+    payload.writeUInt16BE(2, 124 + hidden.length + 2);
+    const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 0]), payload]);
+    app1.writeUInt16BE(2 + payload.length, 2);
+    const file = new Uint8Array(Buffer.concat([real.subarray(0, 2), Buffer.from([0xff, 0xdb, 0x00, 0x03, 0x10]), app1, real.subarray(2)]));
+    expect(sniffPicture(file)).toStrictEqual({ type: 'jpeg', width: 100, height: 100 });
     expect(await makeTile(file, { memoryMb: 256 })).toStrictEqual({ kind: 'failed', reason: 'decode' });
     expect(await makeTile(file)).toStrictEqual({ kind: 'failed', reason: 'decode' });
   });
@@ -400,13 +490,13 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     expect(small.maxResolutionInMP * 1_000_000).toBeGreaterThanOrEqual(256);
     expect(small.maxResolutionInMP * 1_000_000).toBeLessThan(257);
     expect(small.maxMemoryUsageInMB).toBeLessThan(3);
-    // A picture's own need: 23 bytes a pixel at 4:4:4, 15.5 at 4:2:0, and two megabytes.
-    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 3, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBeCloseTo(23_000_000 / MIB + 2, 6);
-    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 1.5, fileBytes: 0, memoryMb: 1024 }).maxMemoryUsageInMB).toBeCloseTo(15_500_000 / MIB + 2, 6);
-    // Never more than the function has free, over 1.8, nor than 256 MB.
-    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 0, memoryMb: 256 }).maxMemoryUsageInMB).toBeCloseTo(146 / 1.8, 6);
+    // A picture's own need: 24.5 bytes a pixel at 4:4:4, 16.25 at 4:2:0, and two megabytes.
+    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 3, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBeCloseTo(24_500_000 / MIB + 2, 6);
+    expect(jpegDecoderLimits({ pixels: 1_000_000, load: 1.5, fileBytes: 0, memoryMb: 1024 }).maxMemoryUsageInMB).toBeCloseTo(16_250_000 / MIB + 2, 6);
+    // Never more than the function has free, over 2.3, nor than 288 MB.
+    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 0, memoryMb: 256 }).maxMemoryUsageInMB).toBeCloseTo(146 / 2.3, 6);
     expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 200 * MIB, memoryMb: 256 }).maxMemoryUsageInMB).toBe(0);
-    expect(jpegDecoderLimits({ pixels: 30_000 * 30_000, load: 4, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBe(256);
+    expect(jpegDecoderLimits({ pixels: 30_000 * 30_000, load: 4, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBe(288);
   });
 
   it('a real picture at the very edge of its pixel budget still decodes within those limits', async () => {
@@ -424,11 +514,11 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
 describe('a PNG with 16 bits a sample costs more (M7-T109 review)', () => {
   const MIB = 1024 * 1024;
 
-  it('the budget is 40 bytes a pixel instead of 28', () => {
-    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: true })).toBe(Math.floor((144 * MIB) / 40));
-    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: false })).toBe(Math.floor((144 * MIB) / 28));
-    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256 })).toBe(Math.floor((144 * MIB) / 28));
-    expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 512, pngDeep: true })).toBe(MAX_PIXELS);
+  it('the budget is 68 bytes a pixel instead of 32', () => {
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: true })).toBe(Math.floor((144 * MIB) / 68));
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256, pngDeep: false })).toBe(Math.floor((144 * MIB) / 32));
+    expect(pixelBudget({ type: 'png', fileBytes: MIB, memoryMb: 256 })).toBe(Math.floor((144 * MIB) / 32));
+    expect(pixelBudget({ type: 'png', fileBytes: 8 * MIB, memoryMb: 1024, pngDeep: true })).toBe(MAX_PIXELS);
   });
 
   it('the bit depth is read from IHDR: the same 2000 x 2000 header fits 256 MB at 8 bits and not at 16', async () => {
