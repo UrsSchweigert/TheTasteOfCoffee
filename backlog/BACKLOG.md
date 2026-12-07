@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark) and M13 (roaster outreach research) sit at the end of this file.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) and M14 (design review: flow, density and delight) sit at the end of this file.
 
 ---
 
@@ -5998,7 +5998,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - implements: ADR 0071; invariants 2 to 4
 - acceptance:
   - Brew create and update accept and validate the two new fields by the field rules of v7 (400 for a field the method does not allow); old brews read as before; the vocabulary version is stored with the brew as today.
-  - The nightly aggregates and the recipe answers count the wheel steps for the machine methods (most chosen strength and amount among at least 5 distinct raters; invariant 4), and grams for the others. Export and account deletion include the new fields (tests).
+  - The nightly aggregates and the recipe answers count the wheel steps for the machine methods (most chosen strength and amount among at least the community threshold of distinct raters, ADR of M2-T184, currently 3; invariant 4), and grams for the others. Export and account deletion include the new fields (tests).
   - Tests (storing, with the in-memory store): the step counts per bean and method in the nightly rebuild (keyed `machine_strength_<id>`, `machine_amount_<id>`), the `TopRecipes` step parts (most chosen step, tie to the smaller `order`, own 5-rater minimum, absent for a non-machine method), and the CSV export values of the two wheel columns for a brew and a recipe.
   - The endpoint rules of M9-T2 (wheels need vocabulary 7, machine methods take no grams, pod machine no temperature, old brews keep their rules) are in `backend/test/api/method-rules.test.ts`; keep them green.
   - docs/05 and backend README updated; backend tests pass.
@@ -6057,7 +6057,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - depends: M9-T3, M9-T7
 - implements: ADR 0071; ADR 0047 (Community, top quarter)
 - acceptance:
-  - Where the app shows recipe ranges or the community's top recipe for a method, a machine method shows the most chosen strength and amount (paid tier, aggregate rules unchanged: at least 5 raters), not grams. Free tier shows nothing new.
+  - Where the app shows recipe ranges or the community's top recipe for a method, a machine method shows the most chosen strength and amount (paid tier, aggregate rules unchanged: the community threshold, ADR of M2-T184, currently 3 raters), not grams. Free tier shows nothing new.
   - Tests over the display model; strings en and de.
 
 ### M9-T9 iOS: audits and docs for the methods batch
@@ -6432,7 +6432,7 @@ ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077
 - depends: M4-T16 (done), M4-T28 (done)
 - implements: owner decisions 1 and 2 of 2026-12-07; ADR 0039, 0043, 0059 and its addendum; docs/03, docs/08 sections on placements and affiliate links; the research report sections A to C
 - acceptance:
-  - The ADR records: (a) the scope is reopened: docs/03 line "A shop or affiliate links" under "Out of scope for version 1" is changed in the same pull request to say that labelled, opt-in offers are in scope and nothing else about a shop is; docs/08 (placements, "affiliate links until v1 scope is reopened") and docs/04 follow; (b) the opt-in of ADR 0059 stays: off by default, one switch in Settings, asked once after the first finished bag and only when the server says offers exist; (c) the labelling: "Anzeige" in German and "Ad" in English on the card itself (the teaser, not only after a tap), the sentence under the card "Cupmark may earn a commission. It never changes a rating or a ranking." in en and de, and that the exact wording is the lawyer's (M12-T4); (d) the offer kinds: `coupon_code` (roaster deal, the code is the proof, no cookie, no link parameter), `partner_link` (a network link such as Awin; the redirect target carries only our publisher id) and `own_shop_link` (a plain link, unpaid; never labelled as an ad and never counted as paid); (e) the independence rule: one neutral rule decides which offer is shown (the roaster's own shop first, else the partner that stocks it, never "the one that pays most"), offers never touch an aggregate, ranking, order or search result, a paying roaster's coffees are rated like any other and nobody is rewarded for rating them, the plain unpaid link stays where there is one; (f) Amazon is excluded (no link, no price, no PartnerNet application) until a new ADR; (g) the redirect `/go/{placement_id}`: a GET without sign-in, no token read, so no user id can reach it (invariant 3 by construction); the placement must be registered and active and the offers switch on, else 404 with no write; the target is read from the operator's registry, must be `https` and on a host allow-list set by the operator, never taken from the request (no open redirect); it adds one to the anonymous counter of placement and UTC day (the existing `opened_in_store` event of ADR 0043) and nothing else; no cookie, no IP address or user agent logged or stored (the access log of that route omits them), `Cache-Control: no-store`, no body; (h) the abuse limits of an unauthenticated route: stage and route throttling in the API's own settings (no WAF, invariant 5), a per-placement daily cap on counter writes so cost cannot be driven up, a 404 for an unknown id with no write, and an alarm on the route's request count to the existing alerts topic; the cost is stated (cents a month); (i) coupon codes: how invariant 1 is met is stated precisely: the code is an operator-held catalogue value entered on the admin page, never typed by an app user and never accepted from the app; its pattern is fixed (upper-case letters and digits, 4 to 20 characters); it is response-only to the app; the open point is whether that is covered by the operator-text rule of ADR 0060 or needs an owner-approved exception to invariant 1 in CLAUDE.md (flagged for M12-T3, nothing is built that returns the code before the owner answers); the discount itself ("10 percent") is a vocabulary id, not text; (j) the app opens the redirect in Safari with `openURL`, never in a web view (the Amazon rule and a clean referrer); (k) the question of showing a rater count below 5: the ADR decides, recommendation: show only "Not enough raters yet" and the person's own rating, never a count, because a count of 1 or 2 hints at who rated; (l) counters: the app's `shown` and `tapped` events use the existing batcher and its consent (M4-T28, M4-T29); the server's `opened_in_store` count comes from the redirect; (m) the alternatives (a card for everyone, an ad network, Amazon, a per-user count) and the revisit points.
+  - The ADR records: (a) the scope is reopened: docs/03 line "A shop or affiliate links" under "Out of scope for version 1" is changed in the same pull request to say that labelled, opt-in offers are in scope and nothing else about a shop is; docs/08 (placements, "affiliate links until v1 scope is reopened") and docs/04 follow; (b) the opt-in of ADR 0059 stays: off by default, one switch in Settings, asked once after the first finished bag and only when the server says offers exist; (c) the labelling: "Anzeige" in German and "Ad" in English on the card itself (the teaser, not only after a tap), the sentence under the card "Cupmark may earn a commission. It never changes a rating or a ranking." in en and de, and that the exact wording is the lawyer's (M12-T4); (d) the offer kinds: `coupon_code` (roaster deal, the code is the proof, no cookie, no link parameter), `partner_link` (a network link such as Awin; the redirect target carries only our publisher id) and `own_shop_link` (a plain link, unpaid; never labelled as an ad and never counted as paid); (e) the independence rule: one neutral rule decides which offer is shown (the roaster's own shop first, else the partner that stocks it, never "the one that pays most"), offers never touch an aggregate, ranking, order or search result, a paying roaster's coffees are rated like any other and nobody is rewarded for rating them, the plain unpaid link stays where there is one; (f) Amazon is excluded (no link, no price, no PartnerNet application) until a new ADR; (g) the redirect `/go/{placement_id}`: a GET without sign-in, no token read, so no user id can reach it (invariant 3 by construction); the placement must be registered and active and the offers switch on, else 404 with no write; the target is read from the operator's registry, must be `https` and on a host allow-list set by the operator, never taken from the request (no open redirect); it adds one to the anonymous counter of placement and UTC day (the existing `opened_in_store` event of ADR 0043) and nothing else; no cookie, no IP address or user agent logged or stored (the access log of that route omits them), `Cache-Control: no-store`, no body; (h) the abuse limits of an unauthenticated route: stage and route throttling in the API's own settings (no WAF, invariant 5), a per-placement daily cap on counter writes so cost cannot be driven up, a 404 for an unknown id with no write, and an alarm on the route's request count to the existing alerts topic; the cost is stated (cents a month); (i) coupon codes: how invariant 1 is met is stated precisely: the code is an operator-held catalogue value entered on the admin page, never typed by an app user and never accepted from the app; its pattern is fixed (upper-case letters and digits, 4 to 20 characters); it is response-only to the app; the open point is whether that is covered by the operator-text rule of ADR 0060 or needs an owner-approved exception to invariant 1 in CLAUDE.md (flagged for M12-T3, nothing is built that returns the code before the owner answers); the discount itself ("10 percent") is a vocabulary id, not text; (j) the app opens the redirect in Safari with `openURL`, never in a web view (the Amazon rule and a clean referrer); (k) the question of showing a rater count below the community threshold (ADR of M2-T184, currently 3 raters): the ADR decides, recommendation: show only "Not enough raters yet" and the person's own rating, never a count, because a count of 1 or 2 hints at who rated; (l) counters: the app's `shown` and `tapped` events use the existing batcher and its consent (M4-T28, M4-T29); the server's `opened_in_store` count comes from the redirect; (m) the alternatives (a card for everyone, an ad network, Amazon, a per-user count) and the revisit points.
   - The public promise is changed from "no ads" to "no ads, no tracking; clearly labelled offers only if you switch them on" in the drafts the repo holds (`docs/design/` wording and `docs/08`); the companion page is the owner's offline stream, so the ADR lists the exact new sentence in en and de for M12-T46.
   - It states the invariant checks 1 to 9 one by one and the cost (cents a month, no fixed fee).
 
@@ -6603,7 +6603,7 @@ ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077
 - depends: M12-T1, M10-T1
 - implements: owner request of 2026-12-07; the research report section D and E; docs/03 tiers; ADR 0039, 0046; docs/08
 - acceptance:
-  - The ADR records, one decision each with the lead's recommendation: (a) community data below 5 raters shows only "Not enough raters yet" next to the person's own rating, never a count, "3 of 5" included; (b) the trial month leads with personal features: dial-in assistant, "Beans like yours", the coffee year and trends, freshness reminders, and the paywall and trial banner list those first, the community features after; (c) which new features are paid: dial-in assistant, "Beans like yours", coffee year with the yearly review image, freshness reminders, the home-screen widget, curated lists (recommendation: the newest list free, older lists paid); "statistics, export and sync stay free" is kept and nothing free today moves behind the paywall (a free user keeps what they have); (d) the first tutorial (M10) is free, recommended: the tutorial of the method the person uses most often among the basic ones, the rest paid; if the owner keeps all tutorials free, M12-T29 is dropped; (e) the dial-in rules are a reference file (`contracts/reference/`), local to the phone, from the person's own brews and the reference recipes of ADR 0034, with no model call and nothing sent; (f) "Beans like yours" uses catalogue attributes only (origin, process, roast, notes) from the person's best-rated bags (4 or 5 beans, ADR 0057) against offered-only catalogue coffees (ADR 0070), with no community score read; (g) the coffee year: months, best bag per method, cost per cup only where the person entered a price, the yearly review as an image made on the phone with no free text and no own bag name or maker in it (ADR 0058); (h) freshness reminders: local notifications from the bag's roast date, a closed choice of days, the permission asked only when the person turns them on, the text generic (no bag name on a lock screen), no offer in a notification (Apple 2.5.18); (i) the widget approach: a read-only snapshot the app writes to an App Group container (days since roast of the open bag, the last brew), not a move of the store; the store move is the alternative and needs its own ADR (L1); no offers and no ads in a widget; (j) curated lists: an operator list is a title, a short blurb and an ordered set of catalogue coffee ids, marked "Editorial" on screen, never a community score or ranking.
+  - The ADR records, one decision each with the lead's recommendation: (a) community data below the community threshold (ADR of M2-T184, currently 3 raters) shows only "Not enough raters yet" next to the person's own rating, never a count, "x of 3" included; (b) the trial month leads with personal features: dial-in assistant, "Beans like yours", the coffee year and trends, freshness reminders, and the paywall and trial banner list those first, the community features after; (c) which new features are paid: dial-in assistant, "Beans like yours", coffee year with the yearly review image, freshness reminders, the home-screen widget, curated lists (recommendation: the newest list free, older lists paid); "statistics, export and sync stay free" is kept and nothing free today moves behind the paywall (a free user keeps what they have); (d) the first tutorial (M10) is free, recommended: the tutorial of the method the person uses most often among the basic ones, the rest paid; if the owner keeps all tutorials free, M12-T29 is dropped; (e) the dial-in rules are a reference file (`contracts/reference/`), local to the phone, from the person's own brews and the reference recipes of ADR 0034, with no model call and nothing sent; (f) "Beans like yours" uses catalogue attributes only (origin, process, roast, notes) from the person's best-rated bags (4 or 5 beans, ADR 0057) against offered-only catalogue coffees (ADR 0070), with no community score read; (g) the coffee year: months, best bag per method, cost per cup only where the person entered a price, the yearly review as an image made on the phone with no free text and no own bag name or maker in it (ADR 0058); (h) freshness reminders: local notifications from the bag's roast date, a closed choice of days, the permission asked only when the person turns them on, the text generic (no bag name on a lock screen), no offer in a notification (Apple 2.5.18); (i) the widget approach: a read-only snapshot the app writes to an App Group container (days since roast of the open bag, the last brew), not a move of the store; the store move is the alternative and needs its own ADR (L1); no offers and no ads in a widget; (j) curated lists: an operator list is a title, a short blurb and an ordered set of catalogue coffee ids, marked "Editorial" on screen, never a community score or ranking.
   - It states the invariant checks 1 to 9, the cost (none beyond on-demand items for lists) and that every feature runs on the phone except the lists.
 
 ### M12-T18 iOS: the honest empty state for community data
@@ -6613,8 +6613,8 @@ ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077
 - depends: M12-T17, M4-T23, M4-T24, M4-T48
 - implements: ADR from M12-T17 point (a); ADR 0057; CLAUDE.md invariant 4
 - acceptance:
-  - Wherever a community number would show and the server answers "not enough raters" (the community strip on the bag card, the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 5", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
-  - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 4 raters (all show the sentence only) and for 5 (the number shows).
+  - Wherever a community number would show and the server answers "not enough raters" (the community strip on the bag card, the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 3", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
+  - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 2 raters (all show the sentence only) and for the community threshold (ADR of M2-T184, currently 3 raters; the number shows).
   - Existing community UI tests follow the new wording without weakening what they prove.
 
 ### M12-T19 iOS: the trial month and the paywall lead with personal features
@@ -6971,7 +6971,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - depends: M13-T1, M12-T1
 - implements: ADR from M12-T1 (the coupon-code deal); the research report section E
 - acceptance:
-  - `docs/outreach/proposal-template.md` with a plain one-page proposal in German and in English: who Cupmark is (a free app for rating and logging coffee, no ads, no tracking, offers only if the user switches them on, labelled "Anzeige"/"Ad"); the proposal: a visible coupon code in the app for the roaster's coffees (a percentage the roaster sets), the roaster pays a commission or a flat fee per order that used the code (to be agreed; the template leaves the numbers as fields), no cookie, no tracking link, nothing about the customer reaches Cupmark; the first-raters idea: a QR code on the bag opens the coffee page in the app; the independence promise stated plainly: a commission never changes a rating, an aggregate, a ranking or a search result, the roaster's coffees are rated like every other and nobody is rewarded for rating them; what the roaster does not get: user data, individual ratings (averages only after five raters); end date and 14 days' notice; the contact is the owner by business address only. No claim about user numbers; placeholders for the owner's name and address are marked and never filled in the repo.
+  - `docs/outreach/proposal-template.md` with a plain one-page proposal in German and in English: who Cupmark is (a free app for rating and logging coffee, no ads, no tracking, offers only if the user switches them on, labelled "Anzeige"/"Ad"); the proposal: a visible coupon code in the app for the roaster's coffees (a percentage the roaster sets), the roaster pays a commission or a flat fee per order that used the code (to be agreed; the template leaves the numbers as fields), no cookie, no tracking link, nothing about the customer reaches Cupmark; the first-raters idea: a QR code on the bag opens the coffee page in the app; the independence promise stated plainly: a commission never changes a rating, an aggregate, a ranking or a search result, the roaster's coffees are rated like every other and nobody is rewarded for rating them; what the roaster does not get: user data, individual ratings (averages only from the community threshold, ADR of M2-T184, currently 3 raters); end date and 14 days' notice; the contact is the owner by business address only. No claim about user numbers; placeholders for the owner's name and address are marked and never filled in the repo.
   - The wording is marked "draft until the lawyer has checked it (M12-T4)".
 
 ### M13-T7 Human: trigger the research run and review the list before any contact
@@ -6982,3 +6982,380 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 - needs: human. When the owner is ready, the owner (1) runs the list script on the Mac (or asks the lead to), (2) asks an agent to follow the playbook on the private file, (3) opens the file and reviews every row: ticks the roasters to approach (`approved_to_contact`), marks the others `skip`, and removes anything that looks personal, (4) decides how and when to make the first contact, after the lawyer's answer and with the signed-off proposal. No sending is automated by anything in the repository; each contact is the owner's own action.
 - acceptance:
   - A GitHub issue with the label `human` holds the steps and counts only (no names, no contact data); the private file stays outside the repo; contact starts only after M12-T4 is done.
+
+## M14 Design review: flow, density and delight
+
+Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 to Q10, next batch N1 to N10, bigger bets B1 to B6; kept in the lead's scratch notes, not in the repo). Every task names its review id in `implements:`. The review read the code and did not see the app running: the look, contrast and feel claims are unchecked, so each app batch ends with the owner's normal phone look (M2-T195 style) and nothing here is judged on looks alone.
+
+**Order chosen:** the review's own ranking (impact for effort: Q1, Q2, Q4, Q3, then N1, N2 with N3, Q5, N4, Q6, N5), with the tasks that share files grouped into batches of six, so one macOS run and one full UI run serve a batch (ADR 0063). The quick wins come first, then the next batch, then the bigger bets. Anything that needs a design ADR or an owner decision has a preceding design task and is `blocked` until it is answered. The repeat-brew path (Add Brew, Save, last rating, Save = 4 taps today) must never get longer: every task that touches it says its count, and a UI test asserts it. No task here adds typed text (invariant 1), a third-party SDK, a fixed-fee resource or a new store schema, except where a design task asks the owner first (B3, B5). Planned elsewhere and only referenced, not duplicated: the radar diagram (M2-T181, T182), tutorials (M10), dial-in card (M12-T22), coffee year (M12-T24), share images (M12-T25), freshness reminders (M12-T26), widget (M12-T27, T28), machine wheels (M9-T6). The 3-rater threshold is the ADR of M2-T184; wherever a task here says "community threshold" it means that number, never a literal.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M14-T1 | one ADR with the addenda for Q1, Q4, Q5, Q6, Q7, Q9 |
+| ios-design-1 (brew path and home pill) | M14-T2 to T7 | Q1, Q4, Q2, Q3, Q5, Q8; one full UI run |
+| ios-design-2 (home entry, wording) | M14-T8 to T13 | Q9, Q10, Q6, Q7, N9, N7; one full UI run |
+| alone (design) | M14-T14 | N5 rating in two layers (ADR) |
+| ios-design-3 (brew form and rating) | M14-T15 to T18 | N4, N6, N1, N5; one full UI run |
+| alone (design, owner) | M14-T19 | N2 with N3 (home diet) |
+| ios-design-4 (home structure, onboarding, settings) | M14-T20 to T22 | N2 with N3, N8, N10; T20 alone in its pull request if it grows past the soft goal |
+| alone | M14-T23 | B1 "Same again" |
+| alone (design, owner), then charts | M14-T24, T25 | B6 |
+| alone | M14-T26 | B4 Live Activity |
+| alone (design, owner), then iOS | M14-T27, T28 | B2 bottom bar |
+| alone (design, owner) | M14-T29 | B3 quick rating, follow-up tasks only after the answer |
+| alone (design, owner), then iOS | M14-T30, T31 | B5 local filter |
+
+Owner decisions in this milestone (the lead opens one GitHub issue with the label `human`, "M14 design decisions", when M14-T1 is merged, one checkbox per question, and keeps it current): M14-T19 (home order), M14-T22 (Settings headings), M14-T21 (consent page layout, lawyer), M14-T24 (free or paid charts), M14-T27 (bottom bar), M14-T29 (rating with Overall only), M14-T30 (typed text in a list filter).
+
+### M14-T1 ADR and docs: the quick wins of the design review (addenda and the word table)
+- status: todo
+- owner: planner (the lead writes it under ADR 0014; next free ADR number at planning time)
+- batch: alone (design)
+- depends: none
+- implements: review Q1, Q4, Q5, Q6, Q7, Q9; ADR 0028 (addendum), ADR 0041 and M2-T123 (addendum: a tap opens the bag), ADR 0045 (addendum: the location prompt on demand), M2-T124 (the welcome shows once), M2-T172 (wording only); docs/04 word table
+- acceptance:
+  - One ADR "Design review quick wins" records, each as one decision with the lead's recommendation and the superseded part named: (a) Q1: the home Add Brew opens a form prefilled from the last brew of the target bag (extends ADR 0028; the blank form stays for a bag with no brew); (b) Q4: Brew Shot shows only in the 20 minutes after a brew and Add Brew shows the target bag as a second line; (c) Q5: a tap on a bag tile opens the bag screen, "Set as primary" lives on the bag screen (M2-T178) and as an accessibility action (reverses the tile menu of ADR 0041 in part); (d) Q6: the welcome sheet shows once after onboarding, stays reachable from Settings, has no "Do not show again" switch (people who already switched it off stay off); (e) Q9: the system location prompt appears only after a tap on the nearby tile (ADR 0045: same data, same consent, later moment); (f) Q7: the word table below.
+  - `docs/04-specification.md` gets the word table (one word per action, en and de, with the retired variants listed): start a brew "Add Brew / Brew hinzufügen"; plans "Plans / Abos" (recommendation; the lead picks one German word and writes it); empty bag "Finished / Leer"; voice "Your / Deine" (recommendation); "home / Start" instead of "title screen / Startbildschirm" in user text; photos "Brew Shot" for the picture and "Gallery" for the list. It names the places this changes in `ios/Cupmark/Localizable.xcstrings`.
+  - States for each decision the invariant check (1 to 9: none is touched) and that there is no cost. Docs only: `scripts/check-no-free-text.sh` passes.
+
+## Quick wins, batch ios-design-1: the brew path and the home pill
+
+### M14-T2 iOS: "Add Brew" repeats the last brew of the target bag
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1 (with M14-T3 to T7)
+- depends: M14-T1
+- implements: review Q1; ADR 0028 and the ADR of M14-T1 (a); docs/03 "under 30 seconds for a repeat brew"; `BrewStart.lastBrew`, `BrewRoute`
+- taps: repeat with the last numbers: 6 before (tile, More, Repeat, Save, last rating, Save; the 4-tap home path gave a blank form with no numbers); 4 after (Add Brew, Save, "start from the last rating", Save). First brew of a bag: unchanged (blank form).
+- acceptance:
+  - When the target bag has an earlier brew, the home Add Brew opens the form prefilled from it (method, dose, water, temperature, grind, all other fields `lastBrew` already copies) with the existing "copied from" line; every field stays editable; with no earlier brew it opens the blank form as today (`BrewRoute.start` is `.lastBrew` or `.blank`, decided by one pure function).
+  - Tests: unit tests of the choice (no brew, one brew, brews on another bag only, finished bag); a UI test with a fixture bag does Add Brew, Save, last rating, Save in exactly 4 taps and the stored brew has the earlier numbers; the existing Repeat paths on the bag screen and the shelf swipe still work.
+  - Mac: the `ios` job and the touched UI tests; the batch's one full UI run.
+
+### M14-T3 iOS: "Brew Shot" shows only when usable, Add Brew shows its target bag
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1
+- depends: M14-T1, M14-T2 (same pill)
+- implements: review Q4; ADR of M14-T1 (b); M2-T172 wording only
+- taps: unchanged everywhere (Add Brew 1 tap; Brew Shot 1 tap when shown).
+- acceptance:
+  - The Brew Shot pill and the permanent explanatory note under it show only while a brew of the last 20 minutes exists (the existing rule, one pure function), otherwise neither exists in the layout and Add Brew takes the full width; when the window opens or closes while the screen is open, the layout follows without a relaunch.
+  - Add Brew shows a second line with the target bag's name (own name, else the catalogue coffee name; shown on the phone only, never sent, logged or put in a share image, ADR 0058); with no bag the second line is absent; VoiceOver reads "Add Brew, <bag>".
+  - Tests: the visibility function at 0, 19, 20, 21 minutes; UI tests for the two layouts, the second line with and without an own name, the 44 pt target and a large Dynamic Type size; the existing Brew Shot UI tests set up a brew first and follow, not weakened.
+
+### M14-T4 iOS: sensible first values in the brew form
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1
+- depends: none
+- implements: review Q2; ADR 0034 (bundled reference recipes), `Brew/BrewDraft.swift` (`step`, `middle`), `Brew/ReferenceRecipes.swift`
+- taps: first Dose tap from the blank form: the value starts at the method's reference dose (for example 18 g) instead of 52.5 g; steps from the old start to 18 g: 345 before, 0 after. Taps otherwise unchanged.
+- acceptance:
+  - With no earlier brew to copy, choosing a method seeds dose, water, temperature and grind from the reference recipe of that method (where it defines them); a field the recipe does not define keeps the middle of its range as today; changing the method re-seeds only fields the person has not touched; a field set by the person or copied from a brew is never overwritten. The label is unchanged (no "recommended" claim, the reference stays apart from community data); machine methods (M9) are unchanged.
+  - Tests: seeding per method for every reference recipe in the bundle, the touched-field rule, a copied brew wins, the ranges stay respected (a seed outside a range is clamped); a UI test: first brew, method espresso, one Dose tap shows the reference value plus one step.
+
+### M14-T5 iOS: Save at the thumb on the rating
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1
+- depends: none
+- implements: review Q3; `Rating/RatingScreen.swift`; the Save pill of the brew form is the pattern
+- taps: Save stays 1 tap; the reach changes (top bar to bottom of the screen). Repeat path unchanged at 4.
+- acceptance:
+  - A bottom Save pill as on the brew form, enabled when the rating can be saved and showing "3 still to score" (plural forms, en and de) while criteria are missing; the top bar Save stays, so no existing test or habit breaks; both do the same thing; the pill is at least 44 pt, stacks at large text sizes and is never covered by the home indicator; VoiceOver reads "Save, 3 still to score".
+  - Tests: the label for 8, 3, 1, 0 missing; the pill enables at the same moment as the top bar Save; UI test saves with the bottom pill; the audit and small-phone tests pass.
+
+### M14-T6 iOS: one tap opens a bag
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1
+- depends: M14-T1, M2-T178 ("Set as primary" on the bag screen)
+- implements: review Q5; ADR 0041, M2-T123, ADR of M14-T1 (c)
+- taps: open a bag 2 (tile, More) before, 1 after. Repeat brew from a tile (6) becomes 5.
+- acceptance:
+  - A tap on a bag tile opens the bag screen directly; the small menu and its "More" / "Mehr" / "Details" entry are removed; "Set as primary" is reachable on the bag screen and as a VoiceOver and Voice Control custom action on the tile (same action as before); the swipes on the shelf rows stay.
+  - Tests: UI tests that opened the menu follow the new path (one tap); a test of the accessibility action; the carousel's half-bean and scan tile behaviour is unchanged (existing tests pass untouched).
+
+### M14-T7 iOS: haptics on the moments that matter
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-1
+- depends: none
+- implements: review Q8; `Home/HomeCarouselView.swift` (the one existing haptic); invariant 7 (system APIs only)
+- taps: none changed.
+- acceptance:
+  - One small haptic helper (a protocol with a real and a spy implementation, system feedback APIs only, so it follows the system haptics setting): a light tick when a rating bean is set, success when a brew or a rating is saved, a tick when the brew timer starts and stops; the existing carousel haptic uses the same helper. Nothing fires on a failed or empty save.
+  - Tests: unit tests with the spy for each moment and for "no fire when nothing was saved"; no UI test needed beyond the existing ones passing.
+  - Mac: the batch's full UI run runs once on the last task of the batch to be built; the pull request body lists M14-T2 to T7 with the tap counts above.
+
+## Quick wins, batch ios-design-2: home entry and wording
+
+### M14-T8 iOS: ask for location on demand
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2 (with M14-T9 to T13)
+- depends: M14-T1
+- implements: review Q9; ADR 0045 and the ADR of M14-T1 (e); `Nearby/NearbyRules.swift` (`shouldAsk`)
+- taps: first launch to first rated brew about 23 before, 22 after (the location prompt is no longer in the path); the nearby tile costs 1 extra tap only for people who want it.
+- acceptance:
+  - The nearby tile shows one short sentence (the long explanation behind its (i)) and a button; the system location prompt appears only after that tap, never on the first appearance of the home screen; with permission already given or refused the tile follows the known state; no location is read before the tap.
+  - Tests: `shouldAsk` is false until the tap in every state; a UI test (location prompt interruption monitor) on first launch sees no prompt and one after the tap; strings en and de.
+
+### M14-T9 iOS: "Add a bag" is the visible way in, with and without a barcode
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2
+- depends: M14-T1
+- implements: review Q10; `Scanner/ScannerScreen.swift`; the word table of the ADR of M14-T1 (f)
+- taps: scan a bag: unchanged (2 plus the scan); a bag without a barcode: unchanged count, but the path is the visible primary pill instead of a hidden one.
+- acceptance:
+  - The home tile reads "Add a bag" (de "Packung hinzufügen", the word table of M14-T1 decides); the scanner keeps the camera first and shows "No barcode? Pick the roaster" (de picks the same words as the table) as the clearly primary pill under the camera; the identifiers used by UI tests stay or are renamed with the tests.
+  - Tests: UI tests of both paths (scan with the fixture code, pick by roaster) in the same tap counts as `CataloguePickUITests` today; the string audit passes.
+
+### M14-T10 iOS: the welcome sheet shows once
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2
+- depends: M14-T1
+- implements: review Q6; M2-T124; `Welcome/WelcomeModel.swift`; ADR of M14-T1 (d)
+- taps: 1 tap (Close) at every start before, 0 after the first start.
+- acceptance:
+  - The sheet shows once, after onboarding; it is reachable from a row in Settings (same content, in the subscription group); the "Do not show again" switch is gone; people who switched it off before stay off; the local flag is the existing one (if a store or sync change turns out to be needed, stop and split).
+  - Tests: model tests for fresh install, installed with the old switch on and off, second launch; a UI test that the sheet is absent on the second launch and opens from Settings.
+
+### M14-T11 iOS: one word per action
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2
+- depends: M14-T1, M14-T6 (the menu word disappears there), M2-T183 (bag screen strings)
+- implements: review Q7; the word table of M14-T1
+- taps: none.
+- acceptance:
+  - Every retired variant of the table is gone from `Localizable.xcstrings`, `L10n.swift` and VoiceOver labels (en and de); a test lists the retired variants and fails if one returns; UI tests that look for a retired string follow the new one, not weakened.
+  - The string audit passes; no new string without both languages.
+
+### M14-T12 iOS: swipe actions get a visible twin
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2
+- depends: none
+- implements: review N9; M2-T123 (swipes), M2-T173
+- taps: repeat from "Your bags": unfold, swipe, Repeat, Save, last rating, Save (6, one hidden gesture) before; unfold, Repeat icon, Save, last rating, Save (5) after.
+- acceptance:
+  - Each current bag row in "Your bags" has a trailing Repeat icon button (44 pt, label "Repeat", shown only where a repeat is possible, the same action as the swipe); the swipes stay; the Finished sub-group is unchanged.
+  - Tests: UI test of the icon path in 5 taps; the swipe test still passes; the audit test passes.
+
+### M14-T13 iOS: a first-run home screen with one invitation
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-2
+- depends: M14-T8, M14-T9, M14-T3
+- implements: review N7; `Shelf/ShelfScreen.swift`; ADR 0073 (New today stays)
+- taps: unchanged; blocks on the first-run home screen 5 grey blocks before, 2 after (the shelf with one large invitation, and New today).
+- acceptance:
+  - With no bag and no brew: the shelf scene with one large invitation ("Add your first bag", the same action as the tile) and New today; the nearby strips, Explore, Your bags, Brew Shots, the Add Brew pill and every explanatory note are not in the layout; with the first bag the blocks appear as today (sync notes and the trial banner still show when present). Strings en and de.
+  - Tests: the block list as a pure function of (bag count, brew count) at 0/0, 1/0, 1/1; UI tests for the empty and the first-bag states and that the invitation opens the add flow.
+  - Mac: one full UI run for the batch; the pull request body lists M14-T8 to T13.
+
+## Next batch, rating and brew-form inputs
+
+### M14-T14 ADR: the rating in two layers
+- status: todo
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: none
+- implements: review N5; ADR 0026 (defaults), ADR 0035 (straight-lining and plausibility), docs/04 F3
+- acceptance:
+  - The ADR decides, with the lead's recommendation: the seven other criteria are prefilled from the bag's last rating, shown folded as "Same as last time: change", and all eight scores are stored as today; whether the server's straight-lining rule (ADR 0035) and the aggregates see a prefilled, unchanged row as a real score (recommendation: yes, the person confirmed the row by saving, and nothing in the contract changes; if the checks show that this would flatten the aggregates, the ADR says what is needed and asks the owner instead); the first rating of a bag keeps all eight rows open; the "Start from the last rating" pill is removed in favour of the fold. No contract, backend or store change; if one turns out to be needed, the task stops and a contract-keeper task is planned first.
+  - States invariant checks 1 to 9 and no cost.
+
+### M14-T15 iOS: a wheel or chips for numbers
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-3 (with M14-T16 to T18)
+- depends: M14-T4 (reference values), M9-T6 (machine methods keep their own wheels; this task touches only gram and degree fields)
+- implements: review N4; docs/04 ("stepper or wheel"); `Brew/BrewDraft.swift`
+- taps: a first brew's dose to 18 g: 345 steps (hold-repeat) before; 3 taps after (tap the value, tap the chip "18 g", Done); a copied brew needs none.
+- acceptance:
+  - A tap on a number value opens a small sheet with a wheel (whole units and tenths where the step is 0.1) and chips of method-typical values taken from the reference recipes (for example 15, 18, 20 g); the stepper stays for fine changes; values respect the ranges; no typed text (invariant 1; `scripts/check-no-free-text.sh` passes); VoiceOver adjustable; large Dynamic Type stacks.
+  - Tests: wheel to value and back for dose, water, temperature, grind (ranges and steps from the vocabulary, never hard-coded); chips per method from the bundle; a UI test reaches 18.0 g in at most 3 taps; the stepper tests still pass.
+
+### M14-T16 iOS: "your usual notes" as one-tap chips
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-3
+- depends: none
+- implements: review N6; the statistics already computing the most-picked notes
+- taps: five flavour notes: category, note, back for each note, so up to 10 or more taps before; 5 after when all five are usual notes.
+- acceptance:
+  - A "Your usual notes" row above the category list with up to 8 chips of the person's most-picked notes (from the local store, after at least 3 rated brews; the row is absent before); a chip toggles the note and respects the limit of five; chips are vocabulary note ids only; nothing new is stored or sent.
+  - Tests: the chip selection from fixture history (ties, fewer than 8, none), the limit of five, toggle off; a UI test picks five notes in 5 taps; VoiceOver labels.
+
+### M14-T17 iOS: a result moment after a rating
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-3
+- depends: M14-T5
+- implements: review N1; M12-T22 (the dial-in card will use the same view, not built here); CLAUDE.md invariant 4 (community numbers only from the server rules)
+- taps: the repeat path stays 4: the card never needs a tap, it closes by itself after 5 seconds or by a swipe or a tap anywhere; with VoiceOver on it does not time out and has one "Done" button.
+- acceptance:
+  - After Save of a rating, a short card replaces the instant close: the overall score, "above/below your average for this bag by 0.4" (own numbers, on the phone), "brew number N of this bag", the community line only when the entitled community answer is already in memory on that screen (no new request, nothing stored, below the community threshold nothing is shown), and a "Done" button; no paywall, no offer, no ad on this card (logging flow).
+  - Tests: the text model (first brew of a bag, above, below, equal, no history), the auto-close timer with a fake clock, Reduce Motion path, VoiceOver path; a UI test saves and lands on the home screen with no extra tap required.
+  - Mac: one full UI run for the batch.
+
+### M14-T18 iOS: rating in two layers
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-3
+- depends: M14-T14, M14-T5, M14-T17
+- implements: review N5; the ADR of M14-T14
+- taps: fresh rating of a bag that has a last rating: Add Brew, Save, eight criteria, Save (12) before; Add Brew, Save, Overall, Save (4) after; the first rating of a bag: unchanged. The repeat path is not longer.
+- acceptance:
+  - Overall is first and large; the seven other rows are prefilled from the last rating of this bag and folded as "Same as last time: change" (unfolds to the usual rows) when a last rating exists; Save is possible once Overall is set; all eight scores are stored; the first rating of a bag shows all eight rows open; the "Start from the last rating" pill is gone where the fold replaces it.
+  - Tests: the model for with and without a last rating, the stored eight scores equal the prefilled ones, an edited row wins; UI tests for both layouts and the 4-tap path; existing rating UI tests follow, not weakened.
+  - Mac: the batch's one full UI run; the pull request body lists M14-T15 to T18.
+
+## Next batch, home structure, onboarding and settings
+
+### M14-T19 ADR: the home screen diet and "Your week"
+- status: blocked (needs: owner decision)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: M14-T13
+- implements: review N2 and N3; ADR 0070 (addendum: placement of Explore and the nearby strips), ADR 0073 (addendum: New today moves to the end), docs/04 home screen
+- needs: owner decision. One question: should the home screen become a fixed order of shelf, Add Brew, "Your week", one Explore card (near me, all roasters, rankings) and New today, with the nearby strips moved into "Roasters near me", Brew Shots reduced to a row that opens the Gallery, and "Your bags" opened from an "All bags" link? (The lead recommends yes.)
+- acceptance:
+  - The ADR records the fixed order, what moves where, that the Statistics row leaves Settings (the card opens Statistics), the "Your week" card (brews this week, average overall, top note; on-device numbers; an invitation when empty), and the tap counts before and after; invariant checks 1 to 9, no cost.
+
+### M14-T20 iOS: the home screen diet with "Your week" (Statistics in one tap)
+- status: blocked (waits for M14-T19)
+- owner: ios-engineer
+- batch: ios-design-4 (with M14-T21, T22)
+- depends: M14-T19, M14-T12, M14-T13
+- implements: review N2 and N3 (shipped together, as the review says)
+- taps: Statistics 2 (gear, Statistics) before, 1 after; rankings: 1 after a long scroll before, 1 on the Explore card after, with no scroll; All bags 1; repeat from the shelf unchanged at 4, repeat from the list (via All bags) 5 (not longer than M14-T12).
+- acceptance:
+  - The home screen follows the ADR of M14-T19 (order, one Explore card with three entries, nearby strips inside "Roasters near me", Brew Shots as a row to the Gallery, "All bags" link to the full list including Finished); the "Your week" card opens Statistics and the Statistics row leaves Settings; first-run (M14-T13) and the offers and sync notes keep working; nothing is removed that has no new way in (test: every old destination is reachable).
+  - Tests: the block order as a pure function; the week numbers from fixture brews (empty week, one brew, many); UI tests for each entry, the one-tap Statistics path, the old tests updated to the new layout without weakening what they prove.
+  - Mac: the batch's one full UI run; this task may be its own pull request if it passes the soft size goal.
+
+### M14-T21 iOS: onboarding on one page and a short consent page
+- status: todo
+- owner: ios-engineer
+- batch: ios-design-4
+- depends: M14-T10
+- implements: review N8; `Onboarding/OnboardingScreen.swift`; `docs/design/privacy-lawyer-checklist.md`
+- taps: onboarding 3 (Next, Next, Get Started) before, 2 after (Get started, then the consent page's Continue), plus the consent switch if the person wants it; first launch to first rated brew about 23 before, 21 after together with M14-T8.
+- needs: human (owner, a lawyer question, not blocking the merge): the consent page is shown in a new layout (three icon bullets: what is shared, who sees it, what never leaves) with the full current text one tap away behind an (i); the meaning of the words does not change and consent stays off by default. A new entry in `docs/design/privacy-lawyer-checklist.md` records the layout change; the lead opens a `human` issue; the owner decides whether to ship it before the answer.
+- acceptance:
+  - Page one: three icon lines (log, private, offline) and "Get started"; page two: the consent page as above; the existing consent states and the Settings switch behave as before; strings en and de; the full old text is reachable.
+  - Tests: the page flow, consent off by default, consent on stores what it stored before; a UI test of the two-tap path; the audit tests pass.
+
+### M14-T22 iOS: Settings in four headed groups
+- status: blocked (needs: owner decision)
+- owner: ios-engineer
+- batch: ios-design-4
+- depends: M14-T20 (the Statistics row has left), M14-T10 (the welcome row)
+- implements: review N10; reverses the "Settings has no section headings" wish of M2-T122
+- needs: owner decision. One question: may Settings get four headings (Your data, Privacy, Subscription, About) although you earlier asked for none? (The lead recommends yes: it was twelve unlabelled groups.)
+- acceptance:
+  - Four headed groups; every existing row appears exactly once (a test lists the rows before and after); headings are in the strings en and de and are VoiceOver headings; the test "Settings has no section headings" becomes "Settings has exactly the four headings".
+  - Tests: the model of the grouping, the UI test, the audit test.
+
+## Bigger bets
+
+### M14-T23 iOS: "Same again" saves the usual brew in one tap
+- status: todo
+- owner: ios-engineer
+- batch: alone (new code path with App Intents, not batched)
+- depends: M14-T2, M14-T3, M14-T7
+- implements: review B1; docs/03 "under 30 seconds"; ADR 0028; the Lock Screen control and the widget button are left to M12-T27 and M12-T28 (not duplicated)
+- taps: usual brew: Add Brew, Save, last rating, Save (4) before; "Same again", last rating, Save (3) after, and 1 tap when the person chooses "Later" on the rating; with the App Shortcut 0 taps to start. Add Brew keeps its 4-tap path unchanged.
+- acceptance:
+  - A visible second button next to Add Brew ("Same again", shown only when the target bag has an earlier brew; a visible control, not a long press, because hidden gestures are a finding) saves a brew with the last brew's numbers and the current time through the existing save path and opens the rating; "Later" keeps the brew, the rating screen still can delete it. A VoiceOver action does the same.
+  - An App Shortcut "Log my usual" (App Intents in the app target, on-device, no network, no third-party code, no new entitlement) runs the same code; the phrase and title are strings en and de; the shortcut does nothing and says so when there is no earlier brew.
+  - Tests: the pure "usual brew" builder (bag with and without a brew, finished bag, second call within a minute makes a second brew only after a second tap), the stored brew equals the last numbers, the intent calls the same function; UI test of 3 taps and of "Later"; no store schema change (if one is needed, stop and split).
+
+### M14-T24 ADR: trends and charts, what stays free
+- status: blocked (needs: owner decision)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: M12-T17 (the ADR that splits free and paid personal features)
+- implements: review B6; M12-T24 (paid coffee year and trends); docs/03 tiers
+- needs: owner decision. One question: which of weekly brews, score over the life of a bag (days since roast against overall) and method comparison are free, and which belong to the paid coffee year? (The lead recommends weekly brews and the bag chart free, method comparison paid.)
+- acceptance:
+  - The ADR records the split, uses Apple's Swift Charts (a system framework, not a third-party SDK), keeps "statistics, export and sync stay free" as M12-T17 states it, and says that nothing free today moves behind the paywall.
+
+### M14-T25 iOS: charts for the personal log
+- status: blocked (waits for M14-T24)
+- owner: ios-engineer
+- batch: alone
+- depends: M14-T24, M14-T20, M2-T182
+- implements: review B6; the ADR of M14-T24; the geometry and constant style of M2-T181
+- taps: Statistics stays 1 tap from the home screen (M14-T20).
+- acceptance:
+  - The charts the ADR lists, in the Statistics screen, built from the local store only (pure series models: weekly brews, overall against days since roast for one bag, per-method averages); a locked chart shows the existing paywall entry only where the ADR says paid; every chart has an accessibility chart description and a data table fallback; Reduce Motion respected; no community number appears.
+  - Tests: the series models with fixtures (empty, one point, many, a bag with no roast date), the free and paid visibility, a UI test per chart, the audit test.
+
+### M14-T26 iOS: the brew timer as a Live Activity
+- status: todo
+- owner: ios-engineer (Opus, the project target changes)
+- batch: alone
+- depends: M12-T28 (the widget extension target), M12-T27 (the App Group, human)
+- implements: review B4; invariant 5 and 7 (local only, no push server, no SDK)
+- taps: timer start and stop unchanged (1 each).
+- acceptance:
+  - The running brew timer shows on the Lock Screen and in the Dynamic Island with the elapsed time and the method name; started and ended by the app (ActivityKit, local updates only, no push tokens, no server); no bag name or own name on it (a lock screen is visible to others, ADR of M12-T17 (h)); it ends when the timer stops, the app is killed or after the maximum timer length; with Live Activities switched off in the system the timer works as today.
+  - Tests: the activity content model, start and end on timer events with a fake activity client, no own-name field in the model; Mac: the `ios` job; the device look is part of the owner's phone check. needs: human only if M12-T27 is not done (the extension target and its identifier are the owner's).
+
+### M14-T27 ADR: a bottom bar with Shelf, Explore and Me
+- status: blocked (needs: owner decision)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: M14-T20, M14-T22
+- implements: review B2; ADR 0070 (replaced in part), the no-tab-bar choice of the shelf design
+- needs: owner decision. One question: do you want a bottom bar with three places (Shelf, Explore, Me for statistics, year and export), keeping the shelf the first and branded screen, or is the single long home screen with M14-T20 enough? (The lead recommends waiting for the phone check of M14-T20 before deciding.)
+- acceptance:
+  - The ADR records the answer; for a yes it records what lives in each place, how Add Brew and the scanner stay one tap from the shelf, the deep links and widget entries, and the tap counts; for a no M14-T28 is dropped.
+
+### M14-T28 iOS: bottom bar with three places
+- status: blocked (waits for M14-T27)
+- owner: ios-engineer
+- batch: alone (a navigation change touching every screen's tests)
+- depends: M14-T27
+- implements: review B2; the ADR of M14-T27
+- taps: statistics 1, rankings 1, repeat brew 4: all unchanged.
+- acceptance:
+  - The bar and the three places as the ADR says; the shelf stays first and branded; every screen reachable before is reachable after (a test walks the old destinations); the repeat path is not longer; Reduce Motion, large text and small phone tests pass; UI tests follow, not weakened; one full UI run.
+
+### M14-T29 ADR: saving a rating with Overall alone
+- status: blocked (needs: owner decision)
+- owner: planner (the lead writes it under ADR 0014; contract-keeper reads it before the follow-up)
+- batch: alone (design)
+- depends: M14-T18
+- implements: review B3; docs/04 F3; ADR 0035; `contracts/` and aggregates (changes only after the owner says yes)
+- needs: owner decision. One question: may a rating be saved with Overall alone (the other seven criteria optional), which changes the data model, the per-criterion rater counts in aggregates and the plausibility rules? (The lead recommends no for now; M14-T18 already cuts a repeat rating to 4 taps.)
+- acceptance:
+  - The ADR records the answer and the effects (contract fields optional, per-criterion counts against the community threshold, the straight-lining rule, export, deletion); for a yes it lists the follow-up tasks in contract-keeper, backend-engineer, ios-engineer order and the planner writes them then with `/plan-milestone`; for a no it is closed. No code in this task.
+
+### M14-T30 ADR: a local filter in long lists (fourth typed-text exception)
+- status: blocked (needs: owner decision)
+- owner: planner (the lead writes it under ADR 0014)
+- batch: alone (design)
+- depends: M14-T20
+- implements: review B5; CLAUDE.md invariant 1 (ADR 0043, 0044, 0058 are the precedent)
+- needs: owner decision. One question: may one filter field exist in the roaster, coffee and country lists that narrows the list on the phone only, never stored, sent, logged or exported, as a fourth exception to the no-typed-text rule? (The lead recommends no for now: an alphabetical index and recents, which need no typed text, come first; see the proposed additions.)
+- acceptance:
+  - The ADR records the answer; for a yes it lists the directory (`ios/Cupmark/ListFilter/`), the rules (not stored, sent, logged, exported or restored; length limit; cleared on leaving) and the exact one-sentence edit the owner approves for CLAUDE.md invariant 1 (the lead makes it, not an agent); for a no it is closed and M14-T31 is dropped.
+
+### M14-T31 iOS: the local list filter
+- status: blocked (waits for M14-T30)
+- owner: ios-engineer
+- batch: alone
+- depends: M14-T30
+- implements: review B5; the ADR of M14-T30
+- taps: finding a roaster in a long list: scroll before, a few keystrokes after; the add path counts are unchanged.
+- acceptance:
+  - A filter field in the lists the ADR names, in `ios/Cupmark/ListFilter/` only; the text exists only in view state; autocorrect, suggestions and dictation settings as the ADR says; no logging, no analytics, no state restoration, not read by anything but the filter function; `scripts/check-no-free-text.sh` is changed to allow exactly that directory and a test shows it still fails for any other typed field.
+  - Tests: the pure filter function (case, diacritics, empty, no match), the clear on leaving, a UI test; the string audit passes.
