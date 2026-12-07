@@ -285,14 +285,15 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
 
   it('a JPEG costs by its chroma subsampling: 4:2:0 gets more pixels than 4:4:4, an unknown frame the fewest', () => {
     const at = (jpegLoad?: number): number => pixelBudget({ type: 'jpeg', fileBytes: MIB, memoryMb: 256, ...(jpegLoad === undefined ? {} : { jpegLoad }) });
-    expect(at(1.5)).toBe(Math.floor((144 * MIB) / 37.5));
-    expect(at(3)).toBe(Math.floor((144 * MIB) / 60));
-    expect(at(4)).toBe(Math.floor((144 * MIB) / 75));
+    expect(at(1.5)).toBe(Math.floor((144 * MIB) / 42.5));
+    expect(at(3)).toBe(Math.floor((144 * MIB) / 65));
+    expect(at(4)).toBe(Math.floor((144 * MIB) / 80));
     expect(at()).toBe(at(4));
     expect(at(1.5)).toBeGreaterThan(at(3));
     expect(at(3)).toBeGreaterThan(at());
-    // What worked before still does: 2000 x 2000 at 4:2:0.
-    expect(at(1.5)).toBeGreaterThan(4_000_000);
+    // At 256 MB a 4:2:0 JPEG gets about 3.5 million pixels: fewer than the old limit of 4 million let through.
+    expect(at(1.5)).toBeGreaterThan(3_500_000);
+    expect(at(1.5)).toBeLessThan(4_000_000);
   });
 
   it('with 1024 MB every type gets the whole pixel limit, even at the largest file; with less than the reserve, nothing', () => {
@@ -320,8 +321,8 @@ describe('the function\'s memory (M7-T109): a decode that would not fit is refus
     expect((await makeTile(jpegOf(busyPixels(800, 600)), { memoryMb: 64 })).kind).toBe('failed');
   });
 
-  it('reads the sampling factors from the JPEG frame: the same 2000 x 2000 header fits 256 MB at 4:2:0 and not at 4:4:4, and factors outside 1 to 4 are refused', async () => {
-    const full = Buffer.from(sized(2000, 2000).jpeg);
+  it('reads the sampling factors from the JPEG frame: the same 1800 x 1800 header fits 256 MB at 4:2:0 and not at 4:4:4, and factors outside 1 to 4 are refused', async () => {
+    const full = Buffer.from(sized(1800, 1800).jpeg);
     const sof = full.indexOf(Buffer.from([0xff, 0xc0]));
     // jpeg-js writes three components with 1 x 1 sampling (4:4:4).
     expect([full[sof + 9], full[sof + 11], full[sof + 14], full[sof + 17]]).toEqual([3, 0x11, 0x11, 0x11]);
@@ -536,6 +537,28 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     expect(sniffPicture(insertedBefore(real, 0xda, Buffer.from([0xff, 0xc4, 0, 22, 0x03, 1, 2, ...new Array<number>(14).fill(0), 7, 8, 9])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
   });
 
+  it('after the first scan, FF and a frame code are refused wherever they stand: a frame header inside a segment the decoder can jump into (restart code, then 00 E0 and a length)', async () => {
+    const real = Buffer.from(jpegOf(busyPixels(64, 48)));
+    const hidden = frameWith(64, 48, [0x11, 0x11, 0x11]);
+    const app2 = Buffer.concat([Buffer.from([0xff, 0xe2, 0, 0]), hidden]);
+    app2.writeUInt16BE(2 + hidden.length, 2);
+    // The decoder ends the scan, meets FF D0, then takes 00 E0 for a malformed APP0 and jumps 6 on, into the APP2's content.
+    await expectRefused(beforeEoi(real, Buffer.from([0xff, 0xd0, 0x00, 0xe0, 0x00, 0x06]), app2));
+    // In a comment after the scan, and with only the two bytes.
+    const comment = Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), hidden]);
+    comment.writeUInt16BE(2 + hidden.length, 2);
+    await expectRefused(beforeEoi(real, comment));
+    for (const code of [0xc0, 0xc1, 0xc2, 0xc9, 0xcf]) await expectRefused(beforeEoi(real, Buffer.from([0xff, 0xfe, 0, 5, 0xff, code, 0])));
+    // The same bytes before the frame header (as an EXIF thumbnail has them), and behind EOI, are a picture.
+    const sof = real.indexOf(Buffer.from([0xff, 0xc0]));
+    const early = new Uint8Array(Buffer.concat([real.subarray(0, sof), comment, real.subarray(sof)]));
+    expect(sniffPicture(early)).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    expect((await makeTile(early, { memoryMb: 256 })).kind).toBe('ok');
+    expect(sniffPicture(new Uint8Array(Buffer.concat([real, comment])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+    // A Huffman table code in a comment after the scan is no frame code.
+    expect(sniffPicture(beforeEoi(real, Buffer.from([0xff, 0xfe, 0, 5, 0xff, 0xc4, 0])))).toStrictEqual({ type: 'jpeg', width: 64, height: 48 });
+  });
+
   it('where a marker is due there must be one: a segment that ends in FF with a frame code behind it is refused, as is a segment that runs past the file', async () => {
     const real = Buffer.from(jpegOf(busyPixels(64, 48)));
     // The decoder takes "FF" at the end of a segment and the code behind it for a marker.
@@ -555,8 +578,8 @@ describe('a JPEG that holds more than its header says (M7-T109 review)', () => {
     // A picture's own need: 24.5 bytes a pixel at 4:4:4, 16.25 at 4:2:0, and two megabytes.
     expect(jpegDecoderLimits({ pixels: 1_000_000, load: 3, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBeCloseTo(24_500_000 / MIB + 2, 6);
     expect(jpegDecoderLimits({ pixels: 1_000_000, load: 1.5, fileBytes: 0, memoryMb: 1024 }).maxMemoryUsageInMB).toBeCloseTo(16_250_000 / MIB + 2, 6);
-    // Never more than the function has free, over 2.3, nor than 288 MB.
-    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 0, memoryMb: 256 }).maxMemoryUsageInMB).toBeCloseTo(146 / 2.3, 6);
+    // Never more than the function has free, over 2.8, nor than 288 MB.
+    expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 0, memoryMb: 256 }).maxMemoryUsageInMB).toBeCloseTo(146 / 2.8, 6);
     expect(jpegDecoderLimits({ pixels: 9_000_000, load: 4, fileBytes: 200 * MIB, memoryMb: 256 }).maxMemoryUsageInMB).toBe(0);
     expect(jpegDecoderLimits({ pixels: 30_000 * 30_000, load: 4, fileBytes: 0, memoryMb: undefined }).maxMemoryUsageInMB).toBe(288);
   });

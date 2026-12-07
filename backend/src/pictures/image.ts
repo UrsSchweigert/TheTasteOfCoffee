@@ -11,7 +11,7 @@
 //   exhaust the function's memory.
 // - Decoding needs far more memory than the file: measured at 9 megapixels,
 //   up to 32 bytes a pixel for a PNG (68 at 16 bits a sample), 22 for a WebP
-//   and 30 to 75 for a JPEG (by its components and chroma subsampling), on
+//   and 35 to 80 for a JPEG (by its components and chroma subsampling), on
 //   top of the function's own 110 MB or so. At 9 megapixels that is 300 to
 //   500 MB in all, more than a 256 MB function has. So when the
 //   function's memory is known (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE),
@@ -51,9 +51,10 @@ export const MEMORY_RESERVE_MB = 110;
  * PNG 33, PNG with 16 bits a sample 60, WebP 17, and for a JPEG by its
  * coefficients, `jpegBase + jpegPerLoad x load`, where load is 1 for grey
  * (28 seen), 1.5 for 4:2:0 (36), 2 for 4:2:2 (40), 3 for 4:4:4 (57) and 4
- * for four components (56).
+ * for four components (56). The JPEG figures are above what was seen for
+ * the decoder's memory limit (JPEG_COUNTED_SHARE).
  */
-export const DECODE_BYTES_PER_PIXEL = { png: 32, png16: 68, webp: 22, jpegBase: 15, jpegPerLoad: 15 } as const;
+export const DECODE_BYTES_PER_PIXEL = { png: 32, png16: 68, webp: 22, jpegBase: 20, jpegPerLoad: 15 } as const;
 /**
  * jpeg-js counts its own big allocations and stops at a limit it is given.
  * Measured, it counts about 10 bytes a pixel for grey, 14.7 at 4:2:0, 17.3
@@ -65,15 +66,16 @@ const JPEG_COUNTED_BYTES_PER_PIXEL = { base: 8, perLoad: 5.5 } as const;
 /** The decoder's limit without a known function memory, and its ceiling with one: 9 megapixels with four full components count about 250 MB. */
 const JPEG_DECODER_MEMORY_MB = 288;
 /**
- * A backstop only: the decoder's limit is also never more than the free
- * memory divided by this. A picture at the very edge of its pixel budget
- * counts up to 0.39 of the free memory (the counted bytes over the assumed
- * ones above), so 1 / 2.3 = 0.43 lets every picture the budget lets in
- * decode. It is not a bound on the process: that takes up to about 2.5 times
- * what the decoder counts. What bounds the process is that the file holds
- * one frame header (jpegSize) and the pixel budget for it.
+ * The decoder's limit is also never more than the free memory divided by
+ * this. The process takes up to about 2.6 times what the decoder counts
+ * (57 against 22 bytes a pixel at 4:4:4), so with 2.8 a decoder that stops
+ * at its limit has not taken more than the free memory, as far as that was
+ * measured. For every picture the budget lets in to decode under it, the
+ * JPEG figures above are at least 2.8 times what the decoder counts for
+ * that kind (20 + 15 x load against about 7.4 + 4.9 x load): that, and not
+ * a measured cost, is why they are as high as they are.
  */
-const JPEG_COUNTED_SHARE = 2.3;
+const JPEG_COUNTED_SHARE = 2.8;
 export const TILE_SIDE = 320;
 export const TARGET_BYTES = 30 * 1024;
 /** Tried in order; the first result within a tolerance of the target wins, else the smallest. */
@@ -181,6 +183,18 @@ function lengthAsDecoded(bytes: Uint8Array, i: number, marker: number, length: n
 }
 
 /**
+ * Whether FF and a frame-header code stand next to each other anywhere in
+ * `bytes` from `start` up to `end`, whatever they are part of (a segment's
+ * content included).
+ */
+function frameCodeWithin(bytes: Uint8Array, start: number, end: number): boolean {
+  for (let at = start; at + 1 < end; at += 1) {
+    if (bytes[at] === 0xff && isFrameMarker(bytes[at + 1] ?? 0)) return true;
+  }
+  return false;
+}
+
+/**
  * The width, height and coefficient load from the frame header of a JPEG
  * (SOF0 to SOF15 but DHT, JPG and DAC), or undefined.
  *
@@ -200,12 +214,27 @@ function lengthAsDecoded(bytes: Uint8Array, i: number, marker: number, length: n
  * other FF and code is a marker, so nothing in it that looks like a frame
  * header is stepped over. The walk ends at EOI (the decoder reads nothing
  * after it) or at the end of the file.
+ *
+ * After the first scan the decoder can leave the path of this walk: it ends
+ * a scan by its own count of blocks, and it recovers from some malformed
+ * markers by jumping ahead by a length it reads there, which can land it
+ * inside a segment this walk skips. So from the first scan's data to the
+ * walk's end, FF and a frame-header code next to each other are refused
+ * wherever they stand, inside a segment's content too. Real files do not
+ * have them there: in entropy-coded data an FF is followed by 00 or a
+ * restart code, and a second picture (a thumbnail in EXIF) comes before the
+ * frame header. Bytes after EOI are not looked at: phones append a second
+ * picture there, and the decoder stops at EOI.
  */
 function jpegSize(bytes: Uint8Array): Size | undefined {
   let i = 2;
   let frame: Size | undefined;
   let scanned = false;
   let inScan = false;
+  /** Where the first scan's data begins. */
+  let firstScan = bytes.length;
+  /** The picture at the walk's end (`end`: its EOI, or the end of the file), unless something after the first scan looks like a frame header. */
+  const found = (end: number): Size | undefined => (frame !== undefined && frameCodeWithin(bytes, firstScan, end) ? undefined : frame);
   while (i + 1 < bytes.length) {
     const marker = bytes[i + 1] ?? 0;
     if (inScan) {
@@ -228,7 +257,7 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
       continue;
     }
     // EOI: the end of what the decoder reads.
-    if (marker === 0xd9) return frame;
+    if (marker === 0xd9) return found(i);
     if (i + 4 > bytes.length) return undefined;
     const length = u16be(bytes, i + 2);
     if (length < 2 || i + 2 + length > bytes.length) return undefined;
@@ -244,13 +273,14 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
     if (marker === 0xda) {
       // A scan with no frame header before it is no picture.
       if (frame === undefined) return undefined;
+      if (!scanned) firstScan = i + 2 + length;
       scanned = true;
       inScan = true;
     }
     i += 2 + length;
   }
   // No EOI: what was found is still a size (the decoder then decides about the file).
-  return frame;
+  return found(bytes.length);
 }
 
 function webpSize(bytes: Uint8Array): Size | undefined {
@@ -328,12 +358,13 @@ export function pixelBudget(input: PixelBudgetInput): number {
 /**
  * The limits jpeg-js is given for the one picture that was checked: no
  * frame of more pixels than the checked header names, and no more counted
- * memory than a picture of that size and load needs, nor than a share of
- * what the function has free. The header read (jpegSize) already refuses a
- * file with a second frame header and a segment whose length is not what
- * the decoder reads; these limits are a second line behind it, in case the
- * decoder still steps somewhere the walk did not. They do not bound the
- * process's memory (JPEG_COUNTED_SHARE).
+ * memory than a picture of that size and load needs, nor than the free
+ * memory over JPEG_COUNTED_SHARE. The header read (jpegSize) is the first
+ * line: it refuses a second frame header, a segment whose length is not what
+ * the decoder reads, and anything after the first scan that looks like a
+ * frame header. These limits are the second line, for a path through the
+ * file that the walk did not foresee: on it the decoder can allocate once
+ * more for a frame of the checked size, and stops at the memory limit.
  */
 export function jpegDecoderLimits(input: { readonly pixels: number; readonly load: number; readonly fileBytes: number; readonly memoryMb: number | undefined }): {
   readonly maxResolutionInMP: number;

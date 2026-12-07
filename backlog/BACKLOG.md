@@ -7026,7 +7026,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 
 ### M7-T109 Backend: accept the larger pictures real shops serve
 - status: in-progress
-- note (backend, 2026-12-07): code and review fixes are in; done only after the lead's dev deploy and phone check. Limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 4.5 million pixels for a PNG and 4 million for a 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, by 3 %; 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum).
+- note (backend, 2026-12-07): code and review fixes are in; done only after the lead's dev deploy and phone check. Limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 4.5 million pixels for a PNG and 3.5 million for a 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, by 3 %; 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum).
 - owner: backend-engineer
 - depends: M7-T93, M7-T104
 - implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.
