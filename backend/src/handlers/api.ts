@@ -42,6 +42,7 @@ import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
 import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
+import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
@@ -89,6 +90,8 @@ function build(): typeof api {
     fetch: createPictureFetcher(),
     // The picture copies of the "New today" build count against the job's own cap (M7-T100).
     jobStore: coffeeDbStore,
+    // Set by the Lambda runtime: a picture whose decode would not fit this function is refused (M7-T109).
+    functionMemoryMb: functionMemoryMb(process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE),
   });
   // The only path to CoffeeDB (ADR 0067): the switch, the key, the cache and the limits are the lookup's.
   const lookup = coffeeDbLookupFromEnvironment(process.env, { store: coffeeDbStore, daily: coffeeDbStore, ssm });

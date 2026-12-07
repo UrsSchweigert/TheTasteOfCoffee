@@ -1,8 +1,9 @@
 // The picture service (M7-T93) over fakes: a fake store (way back and cap), a
 // fake bucket, a fake source and the real tile maker. The switch, the 24-hour
 // rule, the cap, and that a copy in the bucket makes no fetch.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pictureId } from '../../src/coffeedb/ids.ts';
+import { MAX_PICTURE_BYTES, createPictureFetcher } from '../../src/pictures/fetcher.ts';
 import type { PictureFetcher, PictureFetchResult } from '../../src/pictures/fetcher.ts';
 import { COPY_MAX_AGE_MS, DEFAULT_PICTURE_DAILY_CAP, createPictureService } from '../../src/pictures/service.ts';
 import type { PictureServiceOptions } from '../../src/pictures/service.ts';
@@ -10,7 +11,10 @@ import type { PictureCopy, PictureStorage } from '../../src/pictures/store.ts';
 import type { PictureStore, StoredPicture } from '../../src/repository/coffeedb-store.ts';
 import { AccountDeletedError } from '../../src/repository/errors.ts';
 import { verifiedUserId } from '../events.ts';
-import { busyPixels, jpegOf, withCameraMetadata } from './picture-fixtures.ts';
+import { busyPixels, jpegOf, pngOf, withCameraMetadata } from './picture-fixtures.ts';
+
+// The large pictures of M7-T109 take a moment to make and decode, many seconds when every test file runs at once: no test here may fail for its time.
+vi.setConfig({ testTimeout: 180_000 });
 
 const T0 = Date.parse('2026-12-07T10:00:00.000Z');
 const HOUR = 3600 * 1000;
@@ -71,7 +75,7 @@ interface Rig {
   readonly state: { switchOn: boolean; answer: PictureFetchResult | (() => Promise<PictureFetchResult>) };
 }
 
-function rig(options: Partial<Pick<PictureServiceOptions, 'dailyCap' | 'storage'>> & { withoutBucket?: boolean } = {}): Rig {
+function rig(options: Partial<Pick<PictureServiceOptions, 'dailyCap' | 'storage' | 'functionMemoryMb' | 'fetch'>> & { withoutBucket?: boolean } = {}): Rig {
   clock.now = T0;
   const store = new FakeStore();
   store.pictures.set(IMAGE_ID, { imageUrl: ADDRESS, expiresAtMs: T0 + 20 * HOUR });
@@ -86,9 +90,10 @@ function rig(options: Partial<Pick<PictureServiceOptions, 'dailyCap' | 'storage'
     switchOn: () => Promise.resolve(state.switchOn),
     store,
     storage: options.withoutBucket === true ? undefined : bucket,
-    fetch,
+    fetch: options.fetch ?? fetch,
     now: () => clock.now,
     ...(options.dailyCap === undefined ? {} : { dailyCap: options.dailyCap }),
+    ...(options.functionMemoryMb === undefined ? {} : { functionMemoryMb: options.functionMemoryMb }),
   });
   return { service, store, bucket, fetched, state };
 }
@@ -276,6 +281,74 @@ describe('failures are "unavailable", with a fixed word', () => {
       results.push(await r.service.get(ALICE, IMAGE_ID));
     }
     expect(JSON.stringify(results.map((result) => (result.kind === 'ok' ? { ...result, jpeg: undefined } : result)))).not.toMatch(/shop\.example|coffee\.jpg/);
+  });
+});
+
+describe('the larger pictures real shops serve (M7-T109)', () => {
+  /** The real fetcher (its limits) over a fake host that serves `bytes` in pieces. */
+  const serving = (bytes: Uint8Array): PictureFetcher =>
+    createPictureFetcher({
+      resolve: () => Promise.resolve(['93.184.216.34']),
+      transport: () =>
+        Promise.resolve({
+          status: 200,
+          location: undefined,
+          contentLength: bytes.byteLength,
+          body: (async function* () {
+            await Promise.resolve();
+            for (let at = 0; at < bytes.byteLength; at += 65536) yield bytes.subarray(at, at + 65536);
+          })(),
+          close: () => undefined,
+        }),
+    });
+
+  it('a picture of more than 5 MB is fetched and gives a tile', async () => {
+    const png = pngOf(busyPixels(1400, 1400));
+    expect(png.byteLength).toBeGreaterThan(5_000_000);
+    expect(png.byteLength).toBeLessThanOrEqual(MAX_PICTURE_BYTES);
+    const r = rig({ fetch: serving(png) });
+    const result = await r.service.get(ALICE, IMAGE_ID);
+    expect(result.kind === 'ok' ? result.source : result).toBe('made');
+    expect(r.bucket.puts).toEqual([IMAGE_ID]);
+  });
+
+  it('a 2500 x 3000 picture gives a tile', async () => {
+    const r = rig();
+    r.state.answer = { kind: 'ok', bytes: jpegOf(busyPixels(2500, 3000), 80) };
+    const result = await r.service.get(ALICE, IMAGE_ID);
+    expect(result.kind === 'ok' ? result.source : result).toBe('made');
+  });
+
+  it('a file over 8 MiB is still refused by the fetch, and nothing is kept', async () => {
+    const r = rig({ fetch: serving(new Uint8Array(MAX_PICTURE_BYTES + 1)) });
+    expect(await r.service.get(ALICE, IMAGE_ID)).toStrictEqual({ kind: 'unavailable', reason: 'fetch_too_large' });
+    expect(r.bucket.puts).toEqual([]);
+  });
+
+  it('a picture over 9 million pixels is still refused by its header, and nothing is kept', async () => {
+    const png = Buffer.from(pngOf(busyPixels(16, 16)));
+    png.writeUInt32BE(3001, 16);
+    png.writeUInt32BE(3000, 20);
+    const r = rig();
+    r.state.answer = { kind: 'ok', bytes: new Uint8Array(png) };
+    expect(await r.service.get(ALICE, IMAGE_ID)).toStrictEqual({ kind: 'unavailable', reason: 'image_too_big' });
+    expect(r.bucket.puts).toEqual([]);
+  });
+
+  it('a function too small for the decode refuses the picture instead of trying it', async () => {
+    const png = Buffer.from(pngOf(busyPixels(16, 16)));
+    png.writeUInt32BE(2500, 16);
+    png.writeUInt32BE(3000, 20);
+    const small = rig({ functionMemoryMb: 256 });
+    small.state.answer = { kind: 'ok', bytes: new Uint8Array(png) };
+    expect(await small.service.get(ALICE, IMAGE_ID)).toStrictEqual({ kind: 'unavailable', reason: 'image_too_big' });
+    // With the memory, the same header passes the size check (and the file fails as the fake it is).
+    const large = rig({ functionMemoryMb: 1024 });
+    large.state.answer = { kind: 'ok', bytes: new Uint8Array(png) };
+    expect(await large.service.get(ALICE, IMAGE_ID)).toStrictEqual({ kind: 'unavailable', reason: 'image_decode' });
+    // An ordinary picture is made at 256 MB as before.
+    const ordinary = rig({ functionMemoryMb: 256 });
+    expect((await ordinary.service.get(ALICE, IMAGE_ID)).kind).toBe('ok');
   });
 });
 
