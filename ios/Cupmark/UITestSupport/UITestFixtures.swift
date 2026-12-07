@@ -175,6 +175,13 @@ enum UITestFixtures {
         AccountID(subject: subject)
     }
 
+    /// Launch argument (M14-T3): the newest fixture brew is two minutes old, so a brew of the last 20 minutes exists.
+    static let recentBrewArgument = "-CupmarkUITestRecentBrew"
+    /// Launch argument (M14-T3): the first fixture bag has the person's own name, `ownBagName`.
+    static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
+    /// The own name of the first bag with `ownBagNameArgument`.
+    static let ownBagName = "Morning bag"
+
     /// The store and the local ids the screens open.
     struct Seeded {
         let store: AccountStore
@@ -214,6 +221,13 @@ enum UITestFixtures {
             serverID: shelfEntryID
         )
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
+        // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
+        // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
+        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) {
+            try store.write {
+                try store.stageOwnTexts(name: ownBagName, maker: nil, ofShelfEntry: entry.localID)
+            }
+        }
         // The first bag's own label photo (M2-T129), as the add flow keeps it.
         if hasPackagePhotos {
             let large = ProcessInfo.processInfo.arguments.contains(packageLookArgument)
@@ -281,8 +295,11 @@ enum UITestFixtures {
             try store.addBrew(second, shelfEntry: entry, syncState: .synced)
         }
         let newestMethod = try methods.first ?? first(Vocabulary.Method.self)
+        // With `recentBrewArgument` (M14-T3) the newest brew is two minutes old, inside the 20 minutes of the Brew
+        // Shot, so the home screen shows that pill. Off by default: the brew is an hour old and the pill is not there.
+        let recent = ProcessInfo.processInfo.arguments.contains(recentBrewArgument)
         let unrated = try StoredBrew(
-            try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now),
+            try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now, secondsAgo: recent ? 120 : 3600),
             serverID: brewID(methods.count)
         )
         try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
@@ -699,9 +716,16 @@ enum UITestFixtures {
         )
     }
 
-    private static func brewInput(method: Vocabulary.Method, index: Int, daysAgo: Int, rated: Bool, now: Date) throws -> API.BrewInput {
-        // Whole seconds an hour before `now`, minus whole days: a valid, past timestamp.
-        let seconds = (now.timeIntervalSince1970 - 3600).rounded(.down) - Double(daysAgo * 86_400)
+    private static func brewInput(
+        method: Vocabulary.Method,
+        index: Int,
+        daysAgo: Int,
+        rated: Bool,
+        now: Date,
+        secondsAgo: Double = 3600
+    ) throws -> API.BrewInput {
+        // Whole seconds an hour (`secondsAgo`) before `now`, minus whole days: a valid, past timestamp.
+        let seconds = (now.timeIntervalSince1970 - secondsAgo).rounded(.down) - Double(daysAgo * 86_400)
         guard let brewedAt = API.Timestamp(millisecondsSince1970: Int64(seconds) * 1000) else {
             throw FixtureError.invalid
         }

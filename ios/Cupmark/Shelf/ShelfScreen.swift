@@ -332,8 +332,9 @@ struct ShelfScreen: View {
             }
             Section {
                 HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
-                    // The existing brew sheet of a shelf entry (M2-T19).
-                    brewing = BrewRoute(shelfEntryLocalID: id)
+                    // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
+                    // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
+                    brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
                 }
                 .marbleRow(horizontal: 0)
             }

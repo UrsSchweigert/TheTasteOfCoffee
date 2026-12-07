@@ -296,6 +296,11 @@ enum L10n {
     static var brewListNotRated: LocalizedStringKey { "brew_list.not_rated" }
     static var ratingTitle: LocalizedStringKey { "rating.title" }
     static var ratingSave: LocalizedStringKey { "rating.save" }
+    // The Save pill at the bottom of the rating (M14-T5): how many criteria still have no score, in the two plural
+    // forms English and German have, and what VoiceOver reads ("Save, 3 still to score"; `ratingSave` alone when none is missing).
+    static func ratingSaveRemainingOne(bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.one", bundle: bundle) }
+    static func ratingSaveRemainingOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.other \(count)", bundle: bundle) }
+    static func ratingSaveWithRemaining(_ remaining: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining \(remaining)", bundle: bundle) }
     static var ratingLater: LocalizedStringKey { "rating.later" }
     static var ratingBrewHeader: LocalizedStringKey { "rating.brew_header" }
     static var ratingBrewedAt: LocalizedStringKey { "rating.brewed_at" }
@@ -757,7 +762,6 @@ enum L10n {
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
-    static var homeCupShotNoBrew: LocalizedStringKey { "home.cup_shot.no_brew" }
     static var homeCupShotNoCamera: LocalizedStringKey { "home.cup_shot.no_camera" }
     static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
     static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
@@ -778,7 +782,6 @@ enum L10n {
     static var homeBagMoveUp: LocalizedStringKey { "home.bag_tile.move_up" }
     static var homeBagMoveDown: LocalizedStringKey { "home.bag_tile.move_down" }
     static var homeBagMakeDefault: LocalizedStringKey { "home.bag_tile.make_default" }
-    static var homeBagMore: LocalizedStringKey { "home.bag_tile.more" }
     static var homeBagOpen: LocalizedStringKey { "home.bag_tile.open" }
     // The Sources page of Settings (M2-T146).
     static var sourcesTitle: LocalizedStringKey { "sources.title" }
@@ -801,6 +804,8 @@ enum L10n {
     static var homePhotosEmpty: LocalizedStringKey { "home.photos.empty" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
+    // The Add Brew pill names its bag (M14-T3): what VoiceOver reads, "Add Brew, <bag>" (without a bag `homeAddBrew` alone).
+    static func homeAddBrewWithBag(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.with_bag \(bag)", bundle: bundle) }
     static func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String { String(localized: "home.carousel.position \(position) \(count)", bundle: bundle) }
     // Nearby roasters and coffee shops (M2-T73b).
     static var nearbyRoastersHeader: LocalizedStringKey { "nearby.roasters.header" }

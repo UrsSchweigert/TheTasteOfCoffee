@@ -3,13 +3,36 @@ import Foundation
 /// What a new brew starts from (M2-T27, docs/04 F2). A repeat opens the brew form prefilled
 /// with every parameter, the timer ready, so it can be saved at once and rated.
 enum BrewStart: Hashable, Sendable {
-    /// An empty form; only the method of the bag's latest brew is preselected (M2-T19).
+    /// An empty form; only the method of the bag's latest brew is preselected (M2-T19), and a method's reference
+    /// recipe gives the first values (M14-T4).
     case blank
     /// A copy of the last brew (`AccountStore.lastBrewToRepeat(for:)`): the bag's newest brew,
     /// or the newest brew on the device.
     case lastBrew
     /// A copy of the recipe with this local id.
     case recipe(UUID)
+}
+
+extension BrewStart {
+    /// What the home screen's Add Brew starts from (M14-T2, ADR 0074 a): the last brew of the target bag when the bag
+    /// has a brew of its own, so the usual brew is repeated with its numbers; else the blank form. A brew of another
+    /// bag never counts: Add Brew is not "Repeat Last Brew" (whose fallback to the newest brew on the device, ADR 0028,
+    /// stays on the bag screen and the shelf swipe), and a blank form is the honest first brew of a new bag. A finished
+    /// bag is not a target of Add Brew and starts blank. Pure, so it is tested without a store.
+    static func forAddBrew(bagHasOwnBrew: Bool, bagIsFinished: Bool) -> BrewStart {
+        bagHasOwnBrew && !bagIsFinished ? .lastBrew : .blank
+    }
+}
+
+extension AccountStore {
+    /// `BrewStart.forAddBrew` for the bag with this local id, read from the store now; blank for a bag that is gone
+    /// or being removed.
+    func addBrewStart(forBag localID: UUID) -> BrewStart {
+        guard let entry = try? shelfEntry(localID: localID), entry.syncState != .pendingDelete else {
+            return .blank
+        }
+        return BrewStart.forAddBrew(bagHasOwnBrew: !entry.liveBrewsNewestFirst.isEmpty, bagIsFinished: entry.finished)
+    }
 }
 
 /// How a recipe, or the brew a repeat copies, is shown. A recipe has no name (invariant 1),

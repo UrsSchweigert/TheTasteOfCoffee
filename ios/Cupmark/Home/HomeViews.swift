@@ -1,24 +1,27 @@
 import SwiftUI
 import UIKit
 
-/// The two pill buttons of the title screen and what belongs to the Cup Shot (M2-T55, M2-T59, M2-T60):
-/// why the Cup Shot is dimmed, and how the last one ended. The pills are the title pill art (`TitlePillArt`),
-/// with the icon and the text next to it as one centred group: cream on the calm dark pill (Cup
-/// Shot), dark espresso on the bright amber pill (Add Brew).
+/// The pill buttons of the title screen and what belongs to the Cup Shot (M2-T55, M2-T59, M2-T60, M14-T3). The pills
+/// are the title pill art (`TitlePillArt`), with the icon and the text next to it as one centred group: cream on the
+/// calm dark pill (Cup Shot), dark espresso on the bright amber pill (Add Brew).
 ///
-/// - "Cup Shot" opens the camera flow of M2-T42b first; the brew the photo belongs to is asked for
-///   after the picture, and only among the brews of the last 20 minutes (`CupShotModel`). It is
-///   dimmed, with the reason as its hint, when there is no such brew, no camera or access was
-///   denied.
-/// - "Add Brew" is the existing brew sheet (`BrewRoute`) for `brewBag`, the bag the carousel is
-///   on (the newest bag while the scan tile is selected); dimmed without a bag.
-/// - Under them a note says why Cup Shot is dimmed while no brew is from the last 20 minutes.
+/// - "Cup Shot" (shown as "Brew Shot") exists only while a brew of the last 20 minutes exists (M14-T3, ADR 0074 b,
+///   `CupShotModel.showsBrewShot`): otherwise neither the pill nor a note about it is in the layout and Add Brew takes
+///   the full width. The layout follows while the screen is open: a saved brew reloads the model, and the brews are
+///   read again every 30 seconds, so the pill goes when the last brew is too old. It opens the camera flow of
+///   M2-T42b first; the brew the photo belongs to is asked for after the picture, and only among the brews of the
+///   last 20 minutes (`CupShotModel`). While it is shown it is dimmed, with the reason as its hint, when there is no
+///   camera or access was denied.
+/// - "Add Brew" is the existing brew sheet (`BrewRoute`) for `brewBag`, the bag the carousel is on (the primary bag
+///   while the scan tile is selected); dimmed without a bag. Its second line is that bag's name (the person's own
+///   name, else the catalogue's): shown on the phone only, never sent, logged or put in a share image (ADR 0058).
+///   VoiceOver reads "Add Brew, <bag>"; without a bag there is no second line.
 ///
-/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-cup-shot-note`, `home-cup-shot-saved`,
+/// Identifiers: `home-cup-shot`, `home-add-brew`, `home-cup-shot-saved`,
 /// `home-cup-shot-error`, `home-cup-shot-settings`.
 struct HomeActionsView: View {
     let cupShot: CupShotModel
-    /// The bag "Add Brew" is for, with its name for the hint; nil without a bag.
+    /// The bag "Add Brew" is for, with its name for the second line; nil without a bag.
     let brewBag: (id: UUID, title: String)?
     /// Bags exist but every one is finished (M2-T68): the hint of the dimmed Add Brew says so.
     var allBagsFinished = false
@@ -29,12 +32,11 @@ struct HomeActionsView: View {
     var body: some View {
         VStack(spacing: 12) {
             pills
-            noBrewNote
             status
         }
         .task {
             // The 20 minutes run out while the screen stays open: read the brews again now and then,
-            // so the button dims when the last brew is too old (and `start()` checks once more).
+            // so the Brew Shot pill goes when the last brew is too old (and `start()` checks once more).
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(30))
                 if !Task.isCancelled {
@@ -49,35 +51,46 @@ struct HomeActionsView: View {
             ? AnyLayout(VStackLayout(spacing: 12))
             : AnyLayout(HStackLayout(spacing: 12))
         return layout {
-            Button {
-                cupShot.start()
-            } label: {
-                TitlePillLabel(kind: .dark, icon: Theme.Art.iconCupShot, title: L10n.homeCupShot)
+            // Only while a brew of the last 20 minutes exists (M14-T3); otherwise Add Brew has the row to itself.
+            if cupShot.hasRecentBrew {
+                Button {
+                    cupShot.start()
+                } label: {
+                    TitlePillLabel(kind: .dark, icon: Theme.Art.iconCupShot, title: L10n.homeCupShot)
+                }
+                .buttonStyle(.titlePill(.dark))
+                .disabled(!cupShot.canTakePhoto)
+                .accessibilityHint(cupShotHint)
+                .accessibilityIdentifier("home-cup-shot")
             }
-            .buttonStyle(.titlePill(.dark))
-            .disabled(!cupShot.canTakePhoto)
-            .accessibilityHint(cupShotHint)
-            .accessibilityIdentifier("home-cup-shot")
 
             Button {
                 if let brewBag {
                     onAddBrew(brewBag.id)
                 }
             } label: {
-                TitlePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.homeAddBrew)
+                TitlePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
             }
             .buttonStyle(.titlePill(.amber))
             .disabled(brewBag == nil)
+            // "Add Brew, <bag>" (M14-T3); the bag's name stays on the phone (ADR 0058).
+            .accessibilityLabel(addBrewLabel)
+            // Voice Control: "Tap Add Brew" still works with the bag's name in the label.
+            .accessibilityInputLabels([Text(L10n.homeAddBrew)])
             .accessibilityHint(addBrewHint)
             .accessibilityIdentifier("home-add-brew")
         }
     }
 
-    /// Why Cup Shot is dimmed, or what it does.
-    private var cupShotHint: Text {
-        guard cupShot.hasRecentBrew else {
-            return Text(L10n.homeCupShotNoBrew)
+    private var addBrewLabel: Text {
+        if let label = HomeAddBrewLabel.accessibilityLabel(bag: brewBag?.title) {
+            return Text(verbatim: label)
         }
+        return Text(L10n.homeAddBrew)
+    }
+
+    /// Why the shown Cup Shot is dimmed, or what it does.
+    private var cupShotHint: Text {
         switch cupShot.cameraAvailability {
         case .unavailable: return Text(L10n.homeCupShotNoCamera)
         case .permissionDenied: return Text(L10n.brewPhotosPermissionDenied)
@@ -90,15 +103,6 @@ struct HomeActionsView: View {
             return Text(allBagsFinished ? L10n.homeAddBrewAllFinished : L10n.homeAddBrewNoBag)
         }
         return Text(verbatim: L10n.homeAddBrewHint(brewBag.title))
-    }
-
-    /// Why there is no Cup Shot: no brew in the last 20 minutes. Nothing is asked before the
-    /// picture; the choice of a brew, if there are several, comes after it (`ShelfScreen`).
-    @ViewBuilder
-    private var noBrewNote: some View {
-        if !cupShot.hasRecentBrew {
-            note(Text(L10n.homeCupShotNoBrew), identifier: "home-cup-shot-note")
-        }
     }
 
     @ViewBuilder
@@ -148,6 +152,24 @@ struct HomeActionsView: View {
             .themeCard(cornerRadius: 16)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The texts of the Add Brew pill (M14-T3, ADR 0074 b). Pure, so they are tested without a view. The bag's name is
+/// the person's own name of ADR 0058 or the catalogue's: it is shown and read on the phone and goes nowhere else.
+enum HomeAddBrewLabel {
+    /// The second line of the pill: the target bag's name, nil without a bag or for a name that is empty.
+    static func secondLine(bag: String?) -> String? {
+        guard let bag else {
+            return nil
+        }
+        let name = bag.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
+    /// What VoiceOver reads with a bag: "Add Brew, <bag>". Nil without one: the pill's own title, "Add Brew", is read.
+    static func accessibilityLabel(bag: String?, bundle: Bundle = .main) -> String? {
+        secondLine(bag: bag).map { name in L10n.homeAddBrewWithBag(name, bundle: bundle) }
     }
 }
 
