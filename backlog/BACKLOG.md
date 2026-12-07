@@ -4859,7 +4859,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 
 ### M7-T84 Dev: deploy the offered-only lists and the roaster pages
 - note: backend-engineer, 2026-12-06: after the deploy, a coffee list that is already open with an old numeric cursor may show Try Again until it is reopened (the cursor format is now `<source page offset>-<items served>`).
-- status: todo
+- status: done (2026-12-06: deploy run 47706110359, diff showed only Lambda code)
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
 - depends: M7-T81, M7-T82
