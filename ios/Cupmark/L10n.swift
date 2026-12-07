@@ -159,8 +159,8 @@ enum L10n {
     static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
     static var shelfEntryFinished: String { String(localized: "shelf.entry.finished") }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
-    static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
-    static var shelfEntryOrderHint: LocalizedStringKey { "shelf.entry.order.hint" }
+    static var shelfEntryPrimary: LocalizedStringKey { "shelf.entry.primary" }
+    static var shelfEntryMakePrimaryHint: LocalizedStringKey { "shelf.entry.make_primary.hint" }
     static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
     static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
     // Change the bag of a brew before it starts (M2-T70).

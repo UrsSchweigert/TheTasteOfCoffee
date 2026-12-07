@@ -201,10 +201,6 @@ struct ShelfEntryEditorScreen: View {
             }
             ShelfEntryDatesSection(model: model, showsDaysSinceRoast: brewRoute == nil)
             ShelfEntryBagSection(model: model, vocabulary: vocabulary, language: language)
-            // The order on the shelf (M2-T78): a current bag with another current bag to move past.
-            if brewRoute != nil, model.shelfPlace.isOffered {
-                orderSection
-            }
         }
         // The text inside the sections is smaller than their titles and the name (M2-T118).
         .font(BagTypeScale.text)
@@ -487,7 +483,39 @@ struct ShelfEntryEditorScreen: View {
                 // The bean's community overall at once, under the bag's own score and before any rating (M4-T24),
                 // for a user who may read it.
                 CommunityOverallLine(state: community.state, identifier: "bag-community-overall")
+                primaryControl
             }
+        }
+    }
+
+    /// "Set as primary" under the maker line of the top box, or the label "Primary" for the first bag (M2-T178). Its tap
+    /// is its own: it neither turns the page nor starts the swipe of the title area.
+    @ViewBuilder
+    private var primaryControl: some View {
+        if model.canMakePrimary {
+            Button {
+                guard swipeClock.allowsTap else {
+                    return
+                }
+                model.makePrimary()
+            } label: {
+                Text(L10n.homeBagMakeDefault)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint(Text(L10n.shelfEntryMakePrimaryHint))
+            .accessibilityIdentifier("shelf-entry-make-primary")
+        } else if model.isPrimary {
+            Text(L10n.shelfEntryPrimary)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("shelf-entry-primary")
         }
     }
 
@@ -659,36 +687,6 @@ struct ShelfEntryEditorScreen: View {
             .minimumTapTarget()
         }
         .accessibilityIdentifier("shelf-entry-brews")
-    }
-
-    /// "Move up" and "Move down" (M2-T78, ADR 0041): the reliable way to change the order of the
-    /// bags, besides the scene's drag and drop and accessibility actions. A button
-    /// that cannot move (the first bag up, the last one down) is disabled and drawn in the secondary
-    /// text colour; it writes at once, like the switch above.
-    private var orderSection: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryOrderHeader, identifier: "form-order") {
-            moveButton(L10n.homeBagMoveUp, systemImage: "arrow.up", offset: -1, isEnabled: model.shelfPlace.canMoveUp, identifier: "shelf-entry-move-up")
-            moveButton(L10n.homeBagMoveDown, systemImage: "arrow.down", offset: 1, isEnabled: model.shelfPlace.canMoveDown, identifier: "shelf-entry-move-down")
-        }
-    }
-
-    private func moveButton(_ title: LocalizedStringKey, systemImage: String, offset: Int, isEnabled: Bool, identifier: String) -> some View {
-        Button {
-            _ = model.moveOnShelf(by: offset)
-        } label: {
-            Label {
-                Text(title)
-                    .foregroundStyle(isEnabled ? Theme.textPrimary : Theme.textSecondary)
-            } icon: {
-                Image(systemName: systemImage)
-                    .foregroundStyle(isEnabled ? Theme.accent : Theme.textSecondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .disabled(!isEnabled)
-        .accessibilityHint(Text(L10n.shelfEntryOrderHint))
-        .accessibilityIdentifier(identifier)
     }
 
     // MARK: - Bindings and actions

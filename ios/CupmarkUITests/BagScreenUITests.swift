@@ -194,15 +194,11 @@ final class BagScreenUITests: XCTestCase {
         let groups: [(String, String)] = [
             ("form-information", "Expanded"), ("form-characteristics", "Expanded"), ("form-repeat", "Collapsed"),
             ("form-averages", "Collapsed"), ("form-photos", "Collapsed"), ("form-dates", "Collapsed"),
-            ("form-bag", "Collapsed"), ("form-order", "Collapsed"),
+            ("form-bag", "Collapsed"),
         ]
         for (group, value) in groups {
             let header = app.buttons["\(group)-header"]
-            if !UITestKit.scrollUntilHittable(header, in: app, attempts: 25) {
-                // The order group is offered only with another bag to move past; the others always.
-                XCTAssertEqual(group, "form-order", "\(group): the header is on the bag screen")
-                continue
-            }
+            XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app, attempts: 25), "\(group): the header is on the bag screen")
             XCTAssertEqual(header.value as? String, value, "\(group) at the start")
             XCTAssertLessThan(header.frame.height, 90, "\(group): the header is one line: \(header.frame.height) points")
         }
