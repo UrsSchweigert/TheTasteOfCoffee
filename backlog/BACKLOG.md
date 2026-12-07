@@ -5877,7 +5877,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - It lists the owner's decisions of M11-T2 with the lead's recommendation for each.
 
 ### M11-T2 Human: owner decisions for shop capture and AI proposals
-- status: blocked (needs human; CLAUDE.md "Stop and ask the human": cost, EU, third party, secrets, a new exception to invariant 1; waits for the ADR text of M11-T1)
+- status: done (owner answered all seven questions on 2026-12-07, issue #397: (1) money: costs acceptable, our own cap of 15 EUR a month with a hard stop, warning at 80 percent, at most 100 photos per run; (2) EU: Claude through Amazon Bedrock in eu-central-1 or an EU-only route; DeepSeek was offered by the owner and declined after the lead pointed out that it breaks invariants 6 and 7; (3) no web search at first; (4) packaging only, photos with people are deleted and counted, never shown to app users; once the lawyer (M8-T29) has said packaging photos are fine and the operator approves each one, a photo may become the catalogue picture copy of a bag in the lookup (ADR 0072 server copy); (5) no typed note; (6) the name and maker read off the pack are shown as text on the operator's review card only; (7) photos deleted 30 days after a visit is decided (90 days at the latest), proposals kept 90 days; the waits of T1 and the ADR text still apply)
 - owner: human
 - depends: M11-T1
 - needs: human. A GitHub issue with the label `human` (created by the lead when T1 is merged) with one checklist, each item with the lead's recommendation and the plain-words question:
@@ -5927,7 +5927,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - Tests with the S3 fakes of `backend/test/s3-fakes.ts`: `backend/test/admin/captures.test.ts`.
 
 ### M11-T6 Backend: the analysis job runner and the budget guard
-- status: blocked (needs human: decisions 1 and 2 of M11-T2, cost and EU; the fake-client part may be built first)
+- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M11-T4, M11-T5, M11-T2
@@ -5941,7 +5941,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - Tests: `backend/test/admin/capture-analysis.test.ts` with a fake client; no network call in tests.
 
 ### M11-T7 Backend: the web search step
-- status: blocked (needs human: decision 3 of M11-T2; dropped if the owner chooses option A)
+- status: removed (owner, 2026-12-07: no web search at first; reopen as a new task if the owner later names an EU search service)
 - owner: backend-engineer
 - depends: M11-T6, M11-T2
 - needs: human. The owner chooses option B or C of M11-T2 item 3, names the search service and its terms, and creates its API key (a Parameter Store SecureString in eu-central-1 by the owner or under ADR 0054's rules; never in the repo, tests or docs). With option A this task is closed as not needed.
@@ -5988,7 +5988,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - docs/05 (components) and docs/06 (cost lines: S3, SQS, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
 
 ### M11-T11 Infra: model permission and the spend alarm
-- status: blocked (needs human: decisions 1 and 2 of M11-T2; the template can be built against the owner's chosen region and model id once given)
+- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
 - owner: infra-engineer
 - batch: infra
 - depends: M11-T10, M11-T6, M11-T2
@@ -6039,7 +6039,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
 
 ### M11-T16 Admin page: operator note (only if the owner approves the exception)
-- status: blocked (needs human: decision 5 of M11-T2; drop this task if the owner says no, the recommendation)
+- status: removed (owner, 2026-12-07: no typed note, invariant 1 stays intact)
 - owner: backend-engineer (with contract-keeper first for the marked field)
 - depends: M11-T13, M11-T2
 - needs: human. The owner approves a new exception to invariant 1 as an ADR (length limit, one named file in `admin/`, operator-only, never in an app answer, never sent to the model). The lead then changes `CLAUDE.md` invariant 1 and `scripts/check-no-free-text.sh` in the same pull request, as ADR 0043, 0044, 0058 and 0060 did.
