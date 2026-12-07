@@ -13,7 +13,7 @@
 // issuer, audience, expiry and scopes only), so the pool is the gate and the group is a
 // second label that the backend may check (docs/05, Admin read routes).
 
-import { CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { CfnOutput, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -231,6 +231,5 @@ export class CupmarkAdmin extends Construct {
       'Cognito hosted sign-in domain of the admins',
     );
     out(OPERATOR_OUTPUTS.apiUrl, this.httpApi.apiEndpoint, 'Admin HTTP API base URL ($default stage)');
-    void Stack.of(this);
   }
 }
