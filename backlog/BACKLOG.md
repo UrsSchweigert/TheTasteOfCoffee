@@ -5725,3 +5725,98 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - implements: owner request of 2026-12-07
 - acceptance:
   - A GitHub issue with the label `human` lists, one at a time: the order of the picker; the switch and the per-method rows; the wheels for the owner's own Vollautomat (do the steps match the machine?); an old brew still opens; a V60 brew stays visible with the switch off.
+
+## M10 Brew tutorials
+
+Goal (owner, 2026-12-07): when a brew is made, the person can open a tutorial for the preparation method they chose: step by step instructions with helpful pictures made with fal.ai.
+
+Facts and defaults: fal.ai is already approved by the owner for the app's art (2026-11-30, D17; `scripts/art/README.md`, `art/title-screen/README.md`); the key is never stored in the repo (`FAL_KEY` in the environment or the proxy), and a flux call costs a few cents. The tutorial pictures are made offline by a script and shipped in the app's asset catalogue; the app calls no image service (invariant 7). The texts are written by us (original wording, no copied guides), kept in the app's string catalogue in en and de, one tutorial per method id of the vocabulary (basic methods first, the advanced ones and the machine methods of M9 after). No user text is involved (invariant 1). An owner budget cap for image calls is part of M10-T1.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M10-T1 | the ADR: scope, format, picture style, budget cap |
+| alone (content) | M10-T2 | the step texts en and de for every method, reviewed by the owner |
+| tooling | M10-T3, T4 | the picture script and the first sample; the owner checks the style |
+| ios | M10-T5 to T8 | the tutorial in the brew form, strings, pictures, tests; one full UI run |
+| alone (human) | M10-T9 | the phone check |
+
+### M10-T1 Design: tutorials per brew method
+- status: todo
+- owner: planner
+- depends: M9-T1
+- implements: owner request of 2026-12-07
+- acceptance:
+  - ADR 0075 decides: where the tutorial is offered in the brew form (a "How to brew" button under the method choice that opens a sheet or a pushed screen; it never blocks saving a brew, and the repeat-brew path keeps its tap count), the screen (one card per step, swipe or next, the picture above the text, a progress indicator, the amounts of the person's own recipe shown where the method has them, no timer in version 1), the content source (`contracts/reference/tutorials.v1.json`: per method id an ordered list of step ids with the picture name, the texts live in the string catalogue under `tutorial.<method>.<step>`; the single definition rule of invariant 2 applies to method ids, which come from the vocabulary), which methods (every method of vocabulary v7 after M9-T2: the six basic ones first, then the advanced ones and the machine methods: for a fully automatic and a pod machine the steps are about the wheels and cleaning, not grams), how many steps (about 5 to 8 per method), safety lines (hot water, steam), and that a tutorial is information only: nothing is stored, sent or counted.
+  - Picture style (one style sheet): the same flat illustrated look as the title screen art, no person, no brand or logo, no text in the picture, each step one clear action; models and prompts follow `scripts/art/README.md`; every prompt and seed is kept in the repo like the title art; the pictures are reviewed by the owner before they ship (M10-T4); rights statement as in `art/title-screen/README.md`, with the licence-terms check noted as still open there.
+  - Budget: an estimate (about 70 pictures, a few cents each, repeats allowed) and a hard cap for the whole milestone proposed to the owner (default 15 USD); the script stops at the cap.
+  - Size: the pictures are shipped as compressed images; the ADR gives the expected app growth (target at most 8 MB) and, if more, the plan to fetch nothing from the network (the app stays offline-capable) and cut resolution instead.
+
+### M10-T2 Content: the step texts for every method, en and de
+- status: todo
+- owner: planner
+- depends: M10-T1, M9-T2
+- implements: ADR 0075
+- acceptance:
+  - `contracts/reference/tutorials.v1.json` (step order and picture names) and the texts for every method of vocabulary v7, en and de, each step one or two short sentences in plain words, original wording, no brand names, quantities only as ranges the vocabulary or the recipe ranges already contain; safety lines where hot water or steam is used. A lint checks every method id has a tutorial, every step has both languages and a picture name, and no text is longer than the ADR's limit.
+  - The owner reads the texts (a GitHub issue with the label `human`, one checklist per method group) before pictures are made; changes become edits of this task.
+
+### M10-T3 Tooling: the tutorial picture script
+- status: todo
+- owner: infra-engineer
+- depends: M10-T1
+- implements: ADR 0075; D17 (fal.ai approved for the app's art)
+- acceptance:
+  - `scripts/art/tutorials/` with a script that reads the step list and a prompt file (one prompt and seed per picture, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap, writes the pictures to an empty work directory and then runs the finishing step (resize, compress, asset names) into `ios/Cupmark/Assets.xcassets/Tutorial*.imageset/`, and writes a contact sheet for review. A dry run prints the call count and the estimated cost without calling anything. Node tests for the cap, the dry run and the file names (no call to fal in tests).
+  - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
+
+### M10-T4 Pictures: the first sample for the owner, then all
+- status: blocked (needs the owner's budget cap, and the owner's look at the sample)
+- owner: human
+- depends: M10-T2, M10-T3
+- needs: human. (1) Confirm the budget cap proposed by the ADR. (2) Look at the sample contact sheet (one method, all its steps, and the first picture of two others) and say whether the style is right. Then the lead runs the whole set under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget, a wrong pour) are made again.
+- acceptance:
+  - A GitHub issue with the label `human` holds the two checks and the contact sheets. The finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
+
+### M10-T5 iOS: the tutorial screen
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T4, M10-T1
+- implements: ADR 0075
+- acceptance:
+  - A generic tutorial screen driven by the reference file and the method id: step card with the picture and the text, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue. Pure model tests (step order, first and last step, a method without a tutorial gives none).
+
+### M10-T6 iOS: the "How to brew" entry in the brew form
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T5
+- implements: ADR 0075
+- acceptance:
+  - After a method is chosen, the brew form shows "How to brew" (a button of at least 44 pt) that opens the tutorial of that method; changing the method changes the tutorial; a method without a tutorial hides the button; nothing is saved or sent by opening it; the repeat-brew path and the Save button take the same taps as before (count in the PR). Where the person's recipe has amounts (dose, water), the matching steps show them (display only).
+  - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
+
+### M10-T7 iOS: the tutorials for all methods
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T6, M9-T6
+- implements: ADR 0075
+- acceptance:
+  - The pictures, texts and reference entries of every method of vocabulary v7 are in the app, including the machine methods; a test fails if a method id has no tutorial or a tutorial points to a missing picture. The app size effect is measured and written in the PR; the colour, accessibility and string audits pass.
+
+### M10-T8 iOS: audits and docs for the tutorials batch
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials
+- depends: M10-T7
+- implements: ADR 0075
+- acceptance:
+  - docs/04 (brew logging) and the design notes updated; Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+
+### M10-T9 Human: check the tutorials on the phone
+- status: blocked (owner action; waits for the ios-tutorials batch)
+- owner: human
+- depends: M10-T8
+- acceptance:
+  - One at a time on the phone: the button appears after a method is chosen; the steps and pictures are right for two or three methods the owner knows well (a wrong picture or step is reported); Close and saving a brew work; nothing is slower.
