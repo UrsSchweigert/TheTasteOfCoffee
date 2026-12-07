@@ -133,12 +133,11 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["form-reference-header"].exists, "the card has no section header")
     }
 
-    /// The package photo left of the name (M2-T129), on the fixture with photos (`-CupmarkUITestLabelPhoto`) and four
-    /// bags: the bag with its own label photo shows that one, not the catalogue picture; another bag of the same bean
-    /// shows the Open Food Facts picture, with no credit line under it (M2-T146); the described bean's bag shows none. The photo is as wide
-    /// as a bag on the title screen's shelf and stands left of the name.
+    /// The top box shows the bag graphic of the shelf, never a photo (M2-T177): on the fixture with photos and four
+    /// bags, every bag, with its own photo or the catalogue picture or neither, has the graphic as wide as a bag on the
+    /// title screen's shelf left of the name, and no package-photo view exists.
     @MainActor
-    func testThePackagePhotoIsTheOwnPhotoElseTheCataloguePictureElseNone() throws {
+    func testTheTopBoxShowsTheBagGraphicNeverAPhoto() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestLabelPhoto", "-CupmarkUITestManyBags"])
         let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 30), "the shelf has no bag")
@@ -147,9 +146,6 @@ final class BagScreenUITests: XCTestCase {
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
 
-        // The list builds its cards lazily, so the bags are told apart by their labels (name and dates differ), not
-        // by an index: the next card not opened yet, swiping up when none is built.
-        var seen: [String] = []
         var opened = Set<String>()
         var attempts = 0
         while opened.count < 4, attempts < 12 {
@@ -164,52 +160,16 @@ final class BagScreenUITests: XCTestCase {
             row.tap()
             let name = element("shelf-entry-bean", in: app)
             XCTAssertTrue(name.waitForExistence(timeout: 10), "\(label) did not open")
-            let own = element("shelf-entry-package-photo-own", in: app)
-            let catalogue = element("shelf-entry-package-photo-catalogue", in: app)
-            let attribution = element("shelf-entry-package-photo-attribution", in: app)
-            let hasBrews = UITestKit.isOff(element("shelf-entry-delete", in: app))
-            // The catalogue picture comes through the stub API: wait for it on a bag of that bean.
-            _ = own.waitForExistence(timeout: 3) || catalogue.waitForExistence(timeout: 3)
-            if own.exists {
-                seen.append("own")
-                XCTAssertTrue(hasBrews, "the own photo is the first bag's, the one with brews")
-                XCTAssertFalse(catalogue.exists, "the own photo wins over the catalogue picture")
-                XCTAssertFalse(attribution.exists, "no credit line stands under a photo")
-                XCTAssertEqual(own.label, "Your photo of this bag's label")
-                assertPhoto(own, isLeftOf: name, bagWidth: bagWidth)
-                let screenshot = XCTAttachment(screenshot: app.screenshot())
-                screenshot.name = "bag-screen-own-photo"
-                screenshot.lifetime = .keepAlways
-                add(screenshot)
-            } else if catalogue.exists {
-                seen.append("catalogue")
-                XCTAssertEqual(name.label, "Cupmark Test Blend", "only the bean with an Open Food Facts picture")
-                XCTAssertEqual(catalogue.label, "Photo of the coffee from Open Food Facts")
-                XCTAssertFalse(attribution.exists, "the credit is on the Sources page of Settings")
-                assertPhoto(catalogue, isLeftOf: name, bagWidth: bagWidth)
-                let screenshot = XCTAttachment(screenshot: app.screenshot())
-                screenshot.name = "bag-screen-catalogue-picture"
-                screenshot.lifetime = .keepAlways
-                add(screenshot)
-            } else {
-                seen.append("none")
-                XCTAssertNotEqual(name.label, "Cupmark Test Blend", "every bag of the catalogue bean has a picture")
-                XCTAssertFalse(attribution.exists)
-            }
+            let graphic = element("shelf-entry-bag-graphic", in: app)
+            XCTAssertTrue(graphic.waitForExistence(timeout: 10), "\(label) has no bag graphic")
+            XCTAssertFalse(element("shelf-entry-package-photo-own", in: app).exists, "no own photo view")
+            XCTAssertFalse(element("shelf-entry-package-photo-catalogue", in: app).exists, "no catalogue picture view")
+            XCTAssertLessThanOrEqual(graphic.frame.maxX, name.frame.minX + 1, "the graphic is left of the name")
+            XCTAssertEqual(graphic.frame.width, bagWidth, accuracy: 2, "as wide as a bag on the shelf: \(graphic.frame) for \(bagWidth)")
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "back did not show the shelf")
         }
         XCTAssertEqual(opened.count, 4, "the four bags of the fixture, each with its own label: \(opened)")
-        XCTAssertEqual(seen.filter { $0 == "own" }.count, 1, "one bag has its own photo: \(seen)")
-        XCTAssertEqual(seen.filter { $0 == "catalogue" }.count, 1, "the other bag of the catalogue bean shows its picture: \(seen)")
-        XCTAssertEqual(seen.filter { $0 == "none" }.count, 2, "the described bean's bags show none: \(seen)")
-    }
-
-    @MainActor
-    private func assertPhoto(_ photo: XCUIElement, isLeftOf name: XCUIElement, bagWidth: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertLessThanOrEqual(photo.frame.maxX, name.frame.minX + 1, "the photo is left of the name", file: file, line: line)
-        XCTAssertEqual(photo.frame.width, bagWidth, accuracy: 2, "as wide as a bag on the shelf: \(photo.frame) for \(bagWidth)", file: file, line: line)
-        XCTAssertTrue(photo.isHittable || photo.frame.minY >= 0, "on the screen", file: file, line: line)
     }
 
     /// A bag without brews has no "last brew" row, and "Wrong coffee?" is not off.

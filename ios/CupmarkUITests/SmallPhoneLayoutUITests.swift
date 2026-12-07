@@ -478,7 +478,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// of the name, inside the window; the name keeps room beside it; the action row and the start of "Information"
     /// are still on the first screen.
     @MainActor
-    func testThePackagePhotoFitsTheSmallPhone() throws {
+    func testTheBagGraphicFitsTheSmallPhone() throws {
         for language in ["en", "de"] {
             let app = XCUIApplication()
             app.launchArguments = [
@@ -495,16 +495,16 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "\(language): bag \(index) is in reach")
                 rows.element(boundBy: index).tap()
                 XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "\(language): the bag screen did not open")
-                if element("shelf-entry-package-photo-own", in: app).waitForExistence(timeout: 3) {
+                if element("shelf-entry-bag-graphic", in: app).waitForExistence(timeout: 3) {
                     opened = true
                     break
                 }
                 app.navigationBars.buttons.firstMatch.tap()
                 XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
             }
-            XCTAssertTrue(opened, "\(language): no bag shows its own photo")
+            XCTAssertTrue(opened, "\(language): no bag shows its graphic")
             let window = app.windows.firstMatch.frame
-            let photo = element("shelf-entry-package-photo-own", in: app)
+            let photo = element("shelf-entry-bag-graphic", in: app)
             let name = element("shelf-entry-bean", in: app)
             XCTAssertGreaterThanOrEqual(photo.frame.minX, window.minX, "\(language): the photo is off the screen")
             XCTAssertLessThanOrEqual(photo.frame.maxX, name.frame.minX + 1, "\(language): the photo covers the name")
@@ -520,7 +520,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             }
             XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "bag-screen-package-photo-small-\(language)"
+            screenshot.name = "bag-screen-bag-graphic-small-\(language)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
             app.terminate()

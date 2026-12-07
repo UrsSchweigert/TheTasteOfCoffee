@@ -70,8 +70,11 @@ final class BagOwnPhotoUITests: XCTestCase {
     func testAPhotoIsAddedRetakenAndRemovedOnTheBagScreen() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [BagOwnPhotoUITests.camera])
         openFirstBag(app)
+        // The top box shows the bag graphic, never the photo taken (M2-T177).
         let own = element("shelf-entry-package-photo-own", in: app)
-        XCTAssertFalse(own.exists, "the fixture bag has no photo")
+        let graphic = element("shelf-entry-bag-graphic", in: app)
+        XCTAssertTrue(graphic.exists, "the stock bag graphic stands in the top box")
+        XCTAssertFalse(own.exists, "no photo view on the bag screen")
         XCTAssertFalse(try hasPackageBackground(app))
 
         // One tap here opens the camera on a phone; then the shutter and "Use Photo": 3 taps.
@@ -96,7 +99,8 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertFalse(element("bag-photo-no-label", in: app).exists)
         keepScreenshot(app, "bag-photo-retake-remove")
         UITestKit.scrollToTop(app, until: own)
-        XCTAssertTrue(own.waitForExistence(timeout: 10), "the header has no photo")
+        XCTAssertTrue(graphic.waitForExistence(timeout: 10), "the header has no bag graphic")
+        XCTAssertFalse(own.exists, "the photo taken is not shown on the bag screen")
         XCTAssertTrue(try waitForPackageBackground(true, in: app), "the background did not follow")
         keepScreenshot(app, "bag-screen-with-the-new-photo")
 
@@ -118,6 +122,7 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertFalse(remove.exists)
         UITestKit.scrollToTop(app, until: element("shelf-entry-bean", in: app))
         XCTAssertFalse(own.exists, "the header still has the removed photo")
+        XCTAssertTrue(graphic.exists, "the bag graphic stays after the removal")
         XCTAssertTrue(try waitForPackageBackground(false, in: app), "the background did not follow the removal")
     }
 

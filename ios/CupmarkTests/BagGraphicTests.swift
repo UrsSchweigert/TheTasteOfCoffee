@@ -1,0 +1,33 @@
+import XCTest
+@testable import Cupmark
+
+/// What the top box of the bag screen draws (M2-T177): the look once made, else the stock art of the shelf; the
+/// backdrop's source is the same choice, never the photo taken.
+final class BagGraphicTests: XCTestCase {
+    func testWithoutALookTheStockArtOfTheShelfShows() throws {
+        for _ in 0..<12 {
+            let id = UUID()
+            let choice = BagGraphicChoice.choose(look: nil, localID: id)
+            XCTAssertEqual(choice.artName, HomeBagArt.name(for: id), "the same art as the shelf for the same bag")
+            XCTAssertTrue(HomeBagArt.names.contains(try XCTUnwrap(choice.artName)))
+            XCTAssertNotNil(BagTint(art: try XCTUnwrap(choice.artName)), "the backdrop's colour follows the same art")
+        }
+    }
+
+    func testTheArtStaysTheSameForTheSameBag() {
+        let id = UUID()
+        XCTAssertEqual(BagGraphicChoice.choose(look: nil, localID: id).artName, BagGraphicChoice.choose(look: nil, localID: id).artName)
+    }
+
+    func testWithALookTheLookShowsAndNotTheArt() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        let look = try XCTUnwrap(BagLook(record))
+        let choice = BagGraphicChoice.choose(look: look, localID: UUID())
+        XCTAssertNil(choice.artName)
+        guard case .look(let image) = choice else {
+            return XCTFail("the look is the choice")
+        }
+        XCTAssertEqual(image.width, look.bag.width)
+        XCTAssertEqual(image.height, look.bag.height)
+    }
+}

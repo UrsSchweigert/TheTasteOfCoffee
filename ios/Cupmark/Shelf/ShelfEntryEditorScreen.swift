@@ -51,9 +51,6 @@ struct ShelfEntryEditorScreen: View {
     @State private var isChoosingBean = false
     /// The brew photos of this bag (M2-T118); nil while adding.
     @State private var photos: BagPhotosModel?
-    /// The package photo left of the name (M2-T129): the own label photo, else the catalogue picture, else none; nil
-    /// while adding.
-    @State private var packagePhoto: BagPackagePhotoModel?
     /// Takes, replaces and removes the own photo of a stored bag (M2-T166); nil while adding.
     @State private var ownPhoto: BagOwnPhotoModel?
     @Environment(\.bagPhotoCamera) private var bagPhotoCamera
@@ -94,7 +91,6 @@ struct ShelfEntryEditorScreen: View {
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
-            _packagePhoto = State(initialValue: BagPackagePhotoModel(entryLocalID: localID, store: store))
             _ownPhoto = State(initialValue: BagOwnPhotoModel(entryLocalID: localID, store: store))
         }
         self.vocabulary = vocabulary
@@ -274,14 +270,12 @@ struct ShelfEntryEditorScreen: View {
             model.refresh()
             repeats?.reload()
             photos?.reload()
-            packagePhoto?.reload()
             ownPhoto?.reload()
             refreshLook()
         }
         // A bag's own photo is written after the bag was saved, off the main actor (M2-T129), and taken or removed
         // on its screen (M2-T166).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: model.store)) { _ in
-            packagePhoto?.reload(photoChanged: true)
             ownPhoto?.reload()
             refreshLook()
         }
@@ -298,7 +292,6 @@ struct ShelfEntryEditorScreen: View {
                 readCamera()
             }
         }
-        .loadsPackagePhoto(brewRoute == nil ? nil : packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
         .onGeometryChange(for: CGSize.self) { proxy in
             // The whole screen, as the title screen measures it for its shelf.
             CGSize(
@@ -386,6 +379,14 @@ struct ShelfEntryEditorScreen: View {
         return model.store.bagLookLibrary.look(of: localID)?.backdrop
     }
 
+    /// What the top box draws (M2-T177); nil while adding.
+    private var graphicChoice: BagGraphicChoice? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return BagGraphicChoice.choose(look: model.store.bagLookLibrary.look(of: localID), localID: localID)
+    }
+
     private func refreshLook() {
         guard case .edit(let localID) = model.mode else {
             return
@@ -463,9 +464,9 @@ struct ShelfEntryEditorScreen: View {
             onNext: turnAction(paging?.neighbours.next),
             identifier: "shelf-entry-bean"
         ) {
-            // The package photo (M2-T129): own, else the catalogue's, else nothing.
-            if brewRoute != nil, let packagePhoto {
-                BagPackagePhotoView(model: packagePhoto, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
+            // The bag graphic of the shelf (M2-T177): the look once made, else the stock art; never the photo taken.
+            if brewRoute != nil, let graphic = graphicChoice {
+                BagGraphicView(choice: graphic, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
             }
         } details: {
             if brewRoute != nil {
