@@ -15,6 +15,8 @@ final class CataloguePictureLoaderTests: XCTestCase {
         private var cancelledCalls = 0
         private var answer: CataloguePictureAnswer
         private var gated: Bool
+        /// A reply that has already left the server arrives even when the caller is cancelled.
+        var ignoresCancellation = false
         private var gateWaiters: [CheckedContinuation<Void, Never>] = []
 
         init(answer: CataloguePictureAnswer, gated: Bool = false) {
@@ -60,9 +62,13 @@ final class CataloguePictureLoaderTests: XCTestCase {
                 } onCancel: {
                     // A cancelled call stays parked until `open()`; it is counted here.
                     self.lock.withLock { self.cancelledCalls += 1 }
-                    self.open()
+                    if !self.ignoresCancellation {
+                        self.open()
+                    }
                 }
-                try Task.checkCancellation()
+                if !ignoresCancellation {
+                    try Task.checkCancellation()
+                }
             }
             return lock.withLock { answer }
         }
@@ -286,16 +292,22 @@ final class CataloguePictureLoaderTests: XCTestCase {
     }
 
     func testAnAnswerThatArrivesForAGoneRowIsStillCached() async {
-        let reader = FakeReader(answer: .image(jpeg()))
+        let reader = FakeReader(answer: .image(jpeg()), gated: true)
+        reader.ignoresCancellation = true
         let loader = CataloguePictureLoader(reader: reader)
         let id = imageID(934)
         let row = Task { await loader.image(for: id, maxPixelSize: 100) }
+        await settle()
+        XCTAssertEqual(reader.requested, [id])
+        // The row goes off screen, and the reply arrives anyway.
         row.cancel()
+        await settle()
+        reader.open()
         _ = await row.value
         await settle()
         let again = await loader.image(for: id, maxPixelSize: 100)
-        XCTAssertNotNil(again)
-        XCTAssertLessThanOrEqual(reader.requested.count, 2)
+        XCTAssertNotNil(again, "the picture that arrived was kept")
+        XCTAssertEqual(reader.requested.count, 1, "the second call makes no new request")
     }
 
     func testLowDataModeMakesNoRequestAndShowsThePlaceholder() async {
@@ -311,9 +323,9 @@ final class CataloguePictureLoaderTests: XCTestCase {
         XCTAssertEqual(reader.requested.count, 1)
     }
 
-    /// Rows load by the view's `.task`, which a lazy list starts only for rows on screen; the loader makes a request only
-    /// for a call it gets, so a long list of which three rows are on screen costs three requests.
-    func testOnlyTheCallsOfVisibleRowsMakeRequests() async {
+    /// The loader asks only for the calls it gets, and a lazy list's `.task` calls it only for rows on screen (the script
+    /// test `the coffee picture is decoration, loads lazily ...` pins that): three calls of forty ids are three requests.
+    func testTheLoaderRequestsOnlyForTheCallsItGets() async {
         let reader = FakeReader(answer: .image(jpeg()))
         let loader = CataloguePictureLoader(reader: reader)
         let all = (0..<40).map { n in imageID(940 + n) }

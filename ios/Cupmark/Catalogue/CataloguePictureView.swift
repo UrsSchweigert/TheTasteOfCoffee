@@ -43,6 +43,11 @@ struct CataloguePictureView: View {
                     guard let loader else {
                         return
                     }
+                    // A picture already in memory is there at once, with no fade.
+                    if let cached = loader.cachedImage(for: imageID, maxPixelSize: pixelSize) {
+                        picture = cached
+                        return
+                    }
                     let loaded = await loader.image(for: imageID, maxPixelSize: pixelSize)
                     // A short cross-fade, none with Reduce Motion.
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: CataloguePictureView.fadeDuration)) {

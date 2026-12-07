@@ -132,6 +132,21 @@ final class CataloguePictureLoader {
         return false
     }
 
+    /// The picture from memory alone (no request, no wait), or nil. A view uses it to show a cached picture at once,
+    /// without the cross-fade.
+    func cachedImage(for imageID: String?, maxPixelSize: Int) -> UIImage? {
+        guard let imageID, let id = ResourceID(imageID), maxPixelSize > 0 else {
+            return nil
+        }
+        if let image = images.object(forKey: "\(id.rawValue)@\(maxPixelSize)" as NSString) {
+            return image
+        }
+        guard let data = bytes.object(forKey: id.rawValue as NSString) else {
+            return nil
+        }
+        return decoded(data as Data, key: "\(id.rawValue)@\(maxPixelSize)" as NSString, maxPixelSize: maxPixelSize)
+    }
+
     /// The picture at most `maxPixelSize` pixels on its longer side, or nil for the placeholder (no id, an unknown id, a
     /// pause, a failure, or this call cancelled).
     func image(for imageID: String?, maxPixelSize: Int) async -> UIImage? {

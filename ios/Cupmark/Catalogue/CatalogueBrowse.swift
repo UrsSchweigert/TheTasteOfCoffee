@@ -145,37 +145,39 @@ struct CatalogueRoasterPageScreen: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
                 CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: coffee.name)
-                        .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !labels.isEmpty {
-                        Text(verbatim: CatalogueBrowse.line(labels))
-                            .font(.footnote)
-                            .secondaryText()
+                VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: coffee.name)
+                            .foregroundStyle(Theme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if !labels.isEmpty {
+                            Text(verbatim: CatalogueBrowse.line(labels))
+                                .font(.footnote)
+                                .secondaryText()
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: spoken))
+                    .accessibilityIdentifier(identifier)
+                    CatalogueCoffeeRowButtons(
+                        coffeeName: coffee.name,
+                        identifier: identifier,
+                        canAdd: choice != nil,
+                        isWorking: isWorking,
+                        isBusy: choice?.pending != nil,
+                        onLearnMore: {
+                            learning = coffee
+                        },
+                        onAdd: {
+                            Task {
+                                await choice?.choose(coffee)
+                            }
+                        }
+                    )
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: spoken))
-                .accessibilityIdentifier(identifier)
             }
-            CatalogueCoffeeRowButtons(
-                coffeeName: coffee.name,
-                identifier: identifier,
-                canAdd: choice != nil,
-                isWorking: isWorking,
-                isBusy: choice?.pending != nil,
-                onLearnMore: {
-                    learning = coffee
-                },
-                onAdd: {
-                    Task {
-                        await choice?.choose(coffee)
-                    }
-                }
-            )
             if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
                 CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
             }

@@ -71,8 +71,9 @@ extension View {
     }
 }
 
-/// The two buttons of a coffee row on the roaster page: "Learn more" and "Add to shelf" side by side with equal widths,
-/// stacked ("Add to shelf" first) at accessibility text sizes. Each is at least 44 pt high; neither makes the row a button.
+/// The two buttons of a coffee row on the roaster page: "Learn more" and "Add to shelf" side by side, left-aligned and
+/// only as wide as their labels, stacked ("Add to shelf" first) at accessibility text sizes. They stand in the row's text
+/// column; each has a 44 pt hit area (`CompactActionButtonStyle`); neither makes the row a button.
 struct CatalogueCoffeeRowButtons: View {
     let coffeeName: String
     let identifier: String
@@ -86,7 +87,7 @@ struct CatalogueCoffeeRowButtons: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
                 addButton
                 learnButton
             }
@@ -94,6 +95,7 @@ struct CatalogueCoffeeRowButtons: View {
             HStack(spacing: 8) {
                 learnButton
                 addButton
+                Spacer(minLength: 0)
             }
         }
     }

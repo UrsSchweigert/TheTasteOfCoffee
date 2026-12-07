@@ -165,15 +165,18 @@ extension ButtonStyle where Self == ProminentButtonStyle {
 }
 
 /// A small capsule button for the secondary actions of a list row ("Learn more", "Add to shelf" on a roaster page's coffee
-/// row). The capsule is about 30 pt high; the hit area is at least 44 pt (the frame and `contentShape`), so the visual
-/// size is small and the target is not. `filled` is the accent capsule, otherwise an outline in the accent colour.
+/// row). It is only as wide as its label and the capsule is about 28 pt high, which is all the height it takes in the
+/// layout. Its hit area is 44 pt high: 9 pt of padding above and below inside the content shape, taken back from the
+/// layout with the same negative padding, so the touch area reaches past the capsule but, with the 8 pt between two
+/// buttons, never into the other one. `filled` is the accent capsule, otherwise an outline in the accent colour.
 struct CompactActionButtonStyle: ButtonStyle {
     var filled = false
+    /// Hit area above and below the capsule: 28 + 2 x 9 = 46 pt, at least 44.
+    static let hitInset: CGFloat = 9
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .labelStyle(.titleAndIcon)
             .font(.footnote.weight(.semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
@@ -186,8 +189,9 @@ struct CompactActionButtonStyle: ButtonStyle {
                     Capsule().strokeBorder(Theme.accent, lineWidth: 1)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .padding(.vertical, CompactActionButtonStyle.hitInset)
             .contentShape(Rectangle())
+            .padding(.vertical, -CompactActionButtonStyle.hitInset)
             .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
     }
 }
