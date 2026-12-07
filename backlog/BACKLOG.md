@@ -5001,6 +5001,76 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - Read-only `cdk diff`, dev deploy (ADR 0054). Then one at a time on the phone: three German coffees show; the same three after reopening; a tap opens the coffee page; Add to shelf works; the section is gone when the lookup is off.
 
+### M7-T91 Design: CoffeeDB pictures next to coffees, and an Add to shelf button
+- status: todo
+- owner: planner
+- batch: alone (design)
+- depends: M7-T88
+- implements: owner request of 2026-12-07 ("most coffee pages have pictures: show them next to the coffee with a button Add to shelf")
+- acceptance:
+  - ADR 0072 decides how a picture reaches the screen. Facts: CoffeeDB's API gives `CoffeeLot.image_url` ("the image to render") and `Roaster.logo_image_url`; our server drops them today. Options: (A) the app loads the picture directly from the address CoffeeDB gives (https only, host checked by the server against CoffeeDB's published image hosts, shown in memory and the system URL cache only, never stored in the bag, the store, the outbox or an export; the phone's address reaches CoffeeDB's picture host, which the privacy text must say, issue #37); (B) our server fetches and serves a copy (extra storage, cost and a licence question; ADR 0011 does this for Open Food Facts, but the CoffeeDB terms allow answers to be kept 24 hours only). Recommendation: A, with the privacy line and a reading of https://coffeedb.pro/brand (credit "Data by coffeeDB" stays next to each picture).
+  - It fixes where pictures show (roaster page coffee rows, pick-flow coffee lists, the confirm screen; not the shelf or bag), the size and placeholder, VoiceOver (decorative: the coffee name is read, not the picture), Dynamic Type, and the data saver rule (no picture when Low Data Mode is on).
+  - It fixes the Add to shelf button: on the roaster page (browse) each coffee row gets "Add to shelf", which opens the same confirm screen as the pick flow (`CatalogueCoffeeConfirmScreen`), and then saves the bag as the pick flow does (no new API; `POST /beans` with the catalogue coffee id). Browse stays read only until the button is tapped.
+  - It fixes the row: a coffee row is no longer one big tap target. It has two buttons, "Learn more" (opens a coffee page in the app: picture, name, roaster, origin, process, roast level, the credit "Data by coffeeDB" linked to the coffee's CoffeeDB page; read only) and "Add to shelf". Owner request, 2026-12-07.
+  - Names the privacy delta for the lawyer and for CoffeeDB (#37, #242) and the default taken if they object (switch the pictures off with the lookup switch).
+
+### M7-T92 Contract: the picture address on catalogue coffees
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M7-T91
+- implements: ADR 0072
+- acceptance:
+  - `CatalogueCoffee` (and the detail, and the roaster's logo if the ADR keeps it) gain `image_url` (optional, https, length limit, pattern limited to the hosts the ADR names), response only; API version bumped; generated backend and iOS types updated; lints and tests pass. No request field is added.
+
+### M7-T93 Backend: pass the picture address through, checked
+- status: todo
+- owner: backend-engineer
+- batch: server-images (with M7-T92's follow-up server work)
+- depends: M7-T92
+- implements: ADR 0072; invariant 1 (no free text in), ADR 0067
+- acceptance:
+  - The CoffeeDB mapping keeps `image_url` only when it is https and its host is on the ADR's allowlist; anything else is dropped (tests with a fake source: http, other host, userinfo, a very long address, null). The address is cached with the record for at most 24 h and logged nowhere.
+  - Offered-only list and single-coffee reads answer it; docs/05 and backend README updated; backend tests pass.
+
+### M7-T94 iOS: pictures next to coffees
+- status: todo
+- owner: ios-engineer
+- batch: ios-images
+- depends: M7-T93
+- implements: ADR 0072
+- acceptance:
+  - Coffee rows of the roaster page and the pick lists show the picture (small, square, with a neutral placeholder while loading or when there is none), loaded only from the address the server gave, https only, system URL cache only; nothing is written to the store, outbox, export or disk by the app; none in Low Data Mode (tests with a stub loader; a test that no picture request happens in browse before a row is on screen).
+  - "Data by coffeeDB" stays next to each coffee; accessibility: the picture is hidden from VoiceOver. Strings en and de. docs/04 F1 updated; the Sources and privacy texts get the line the ADR names.
+
+### M7-T95 iOS: Add to shelf on the roaster page
+- status: todo
+- owner: ios-engineer
+- batch: ios-images
+- depends: M7-T91
+- implements: ADR 0072; owner request of 2026-12-07
+- acceptance:
+  - Each coffee row on the roaster page has two buttons, "Learn more" (opens the read-only coffee page of the ADR; VoiceOver "Learn more, <coffee>") and "Add to shelf"; the row itself is not a button. In the pick lists the row keeps its one tap (it is a choice). The "Add to shelf" button (min 44 pt, VoiceOver "Add to shelf, <coffee>") that opens the confirm screen of the pick flow and saves the bag exactly as that flow does (same outbox item, same 409 and 404 handling). Browse remains GET only until the button is tapped (test: the existing read-only test still passes for browsing; a new test for the add path).
+  - UI test: from the title screen to Browse roasters, a roaster, Add to shelf, confirm: the bag is on the shelf. Strings en and de.
+
+### M7-T96 Human: check pictures and Add to shelf on the phone
+- status: blocked (owner action; waits for M7-T94, T95 and a dev deploy of M7-T93)
+- owner: human
+- depends: M7-T94, T95
+- acceptance:
+  - One at a time on the phone: pictures show next to coffees; none in Low Data Mode; Add to shelf puts the bag on the shelf; the credit is next to each picture.
+
+### M7-T97 iOS: one row for roasters near me and browse all (the globe)
+- status: todo
+- owner: ios-engineer
+- batch: ios-images (or the next app batch)
+- depends: M7-T85, M7-T86, M7-T88
+- implements: owner request of 2026-12-07, revised the same day after a screenshot ("I want these two rows merged": "Röstereien durchstöbern" and "Röstereien in meiner Nähe"; "for explore all use a globe and 20% of the space")
+- acceptance:
+  - In the Explore section of the title screen the two rows "Browse roasters" and "Roasters near me" become one row. The left part (about 80% of the width) is "Roasters near me" (its icon and text as today) and opens the near-me screen. The right part (about 20%) is a globe button, "Explore all", and opens the browse of all roasters (country, roaster, roaster page), as the old "Browse roasters" row did. The community Explore row (paid tier, its paywall) is not changed.
+  - Two separate buttons, each at least 44 pt high and wide, a thin divider between them; VoiceOver reads "Roasters near me" and "Explore all, browse roasters by country"; Dynamic Type: at the largest sizes the globe button keeps at least 44 pt and the label wraps. The globe is an SF Symbol; strings en and de ("Alle erkunden" / "Alle Röstereien durchstöbern" for VoiceOver). The existing show rules stay: the whole row hides when the roaster lookup gave no answer or no countries; the near-me part never depends on the Nearby switch.
+  - Tests: `ExploreSectionTests` for the layout rules (which parts show), a UI test that each button opens its own screen; `docs/04` F4 and `docs/design/title-screen-look.md` updated.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -5429,8 +5499,20 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The script guard pins the design, as the M2-T78 guard does for the shelf.
   - Mac: the `ios` job and the UI run.
 
-### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
+
+### M2-T172 iOS: the "limit reached" text of cup photos shows on a tap of the inactive button
 - status: todo
+- owner: ios-engineer
+- batch: ios-images (or the next app batch)
+- depends: none
+- implements: owner request of 2026-12-07 ("hide the explanation text why a cup shot cannot be recorded; display it when the inactive button is pressed")
+- acceptance:
+  - In the cup photo section of the brew form (`BrewPhotosSection`) the always-visible line "At 6 photos ... " (`brew-photos-limit`) is gone. At the limit the "Take photo" and "Choose photo" buttons keep their dimmed look but are not `.disabled`: a tap on one shows the same sentence (a short alert or a message that disappears after a few seconds, the app's existing pattern for short messages) and does nothing else. No photo is added at the limit (test).
+  - VoiceOver: the buttons are announced as dimmed ("Take photo, dimmed") with the sentence as the hint, so a VoiceOver user hears why without tapping; a tap reads or shows the sentence. Strings reuse `brewPhotosLimitReached`; en and de unchanged.
+  - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
+  - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
+### M7-T78 iOS sync: drop the pull's once-per-session read of catalogue beans
+- status: done
 - owner: ios-engineer
 - batch: alone (store and sync)
 - depends: M4-T26, M2-T169, M2-T170, M7-T16, M7-T17, M7-T27
