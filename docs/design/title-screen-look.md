@@ -261,3 +261,7 @@ The contact sheet shows every icon large and at 24 pt in the three tints; the we
 group (three outlines), both still readable; the reset arrow's head is the least refined drawing.
 
 Bottom bars that keep `.regularMaterial` (a gap, M2-T79c): the "Add to Shelf" bar (`Shelf/AddToShelf.swift`), the bean entry's save bar (`BeanEntry/BeanEntryScreen.swift`) and the Open Food Facts confirmation's bar (`Lookup/OpenFoodFactsViews.swift`) are still a translucent system material behind an amber or dark pill. The pills carry the colour; the owner decides whether the bars should be an espresso plate.
+
+## Compact action buttons on the roaster page (owner, 2026-12-07)
+
+The two buttons of a coffee row ("Learn more", "Add to shelf") are small capsules: footnote semibold text with a decorative leading SF Symbol (`info.circle`, `plus.circle`), about 30 pt high to look at, a 44 pt frame with a rectangular hit shape to touch. "Learn more" is an outline in `Accent`, "Add to shelf" is `Accent` filled with `OnAccent` text (both ADR 0032 pairings, no new colour). They sit side by side and stack only at accessibility text sizes. The coffee page's full-width "Add to shelf" stays the prominent button at its normal size, with the same icon. The coffee page's facts carry a small leading icon in `TextSecondary` (globe, drop, flame), hidden from VoiceOver.

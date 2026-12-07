@@ -59,6 +59,12 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertFalse(app.buttons["catalogue-coffee-\(pickCoffee)"].exists, "a coffee cannot be picked while browsing")
         XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"].exists, "Learn more on the row")
         XCTAssertEqual(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].label, "Add to shelf, Cupmark Pick Lot")
+        // Compact buttons side by side, each with a hit area of at least 44 pt (owner, 2026-12-07).
+        let learnFrame = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"].frame
+        let addFrame = app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].frame
+        XCTAssertGreaterThanOrEqual(learnFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(addFrame.height, 44)
+        XCTAssertEqual(learnFrame.minY, addFrame.minY, accuracy: 1, "side by side")
         XCTAssertFalse(app.buttons["catalogue-pick-describe"].exists, "nothing to describe")
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
         let screenshot = XCTAttachment(screenshot: app.screenshot())

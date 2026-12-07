@@ -21,6 +21,16 @@ struct CatalogueCoffeeFact: Equatable {
 }
 
 extension CatalogueBrowse {
+    /// The small leading icon of a fact: decorative, the label and value are read.
+    static func symbol(for field: BeanAttributeField) -> String {
+        switch field {
+        case .origin: return "globe"
+        case .process: return "drop"
+        case .roastLevel: return "flame"
+        default: return "circle"
+        }
+    }
+
     /// The facts of the page's "details" rows in the order Origin, Process, Roast level; an attribute the server could
     /// not map has no row. Nothing else is invented (ADR 0072 point 3).
     static func facts(_ attributes: API.BeanAttributes, vocabulary: VocabularyStore, language: VocabularyLanguage) -> [CatalogueCoffeeFact] {
@@ -92,12 +102,14 @@ struct CatalogueCoffeeRowButtons: View {
         Button {
             onLearnMore()
         } label: {
-            Text(L10n.catalogueCoffeeLearnMore)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44)
+            Label {
+                Text(L10n.catalogueCoffeeLearnMore)
+            } icon: {
+                Image(systemName: "info.circle")
+                    .accessibilityHidden(true)
+            }
         }
-        .buttonStyle(.bordered)
-        .tint(Theme.accent)
+        .buttonStyle(.compactAction)
         .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeLearnMoreSpoken(coffeeName)))
         .accessibilityIdentifier("\(identifier)-learn")
     }
@@ -109,9 +121,8 @@ struct CatalogueCoffeeRowButtons: View {
                 onAdd()
             } label: {
                 CatalogueAddToShelfLabel(isWorking: isWorking)
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.prominent)
+            .buttonStyle(.compactActionFilled)
             .disabled(isBusy)
             .accessibilityLabel(Text(verbatim: L10n.catalogueCoffeeAddToShelfSpoken(coffeeName)))
             .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))
@@ -125,9 +136,12 @@ struct CatalogueAddToShelfLabel: View {
     let isWorking: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             if isWorking {
                 ProgressView()
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "plus.circle")
                     .accessibilityHidden(true)
             }
             Text(L10n.catalogueCoffeeAddToShelf)
@@ -240,13 +254,19 @@ struct CatalogueCoffeePageScreen: View {
         if !facts.isEmpty {
             Section {
                 ForEach(facts, id: \.field) { fact in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(fact.field.title)
-                            .font(.footnote)
+                    HStack(alignment: .center, spacing: 12) {
+                        Image(systemName: CatalogueBrowse.symbol(for: fact.field))
+                            .frame(width: 24)
                             .secondaryText()
-                        Text(verbatim: fact.value)
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fact.field.title)
+                                .font(.footnote)
+                                .secondaryText()
+                            Text(verbatim: fact.value)
+                                .foregroundStyle(Theme.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityElement(children: .combine)
@@ -287,7 +307,6 @@ struct CatalogueCoffeePageScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.prominent)
-                .controlSize(.large)
                 .disabled(choice.pending != nil)
                 .accessibilityLabel(Text(verbatim: spokenAdd))
                 .accessibilityHint(Text(L10n.catalogueCoffeeAddToShelfHint))

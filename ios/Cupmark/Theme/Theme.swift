@@ -164,6 +164,41 @@ extension ButtonStyle where Self == ProminentButtonStyle {
     static var prominent: ProminentButtonStyle { ProminentButtonStyle() }
 }
 
+/// A small capsule button for the secondary actions of a list row ("Learn more", "Add to shelf" on a roaster page's coffee
+/// row). The capsule is about 30 pt high; the hit area is at least 44 pt (the frame and `contentShape`), so the visual
+/// size is small and the target is not. `filled` is the accent capsule, otherwise an outline in the accent colour.
+struct CompactActionButtonStyle: ButtonStyle {
+    var filled = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.titleAndIcon)
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                if filled {
+                    Capsule().fill(Theme.accent)
+                } else {
+                    Capsule().strokeBorder(Theme.accent, lineWidth: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+extension ButtonStyle where Self == CompactActionButtonStyle {
+    /// `.buttonStyle(.compactAction)`: the outlined small capsule.
+    static var compactAction: CompactActionButtonStyle { CompactActionButtonStyle() }
+    /// `.buttonStyle(.compactActionFilled)`: the filled small capsule.
+    static var compactActionFilled: CompactActionButtonStyle { CompactActionButtonStyle(filled: true) }
+}
+
 // MARK: - The marble look (M2-T55, reworked in M2-T59; docs/design/title-screen-look.md)
 
 /// The page background of the title screen: the dark marble art (`Theme.Art.marble`), as it is
