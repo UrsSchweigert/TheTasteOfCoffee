@@ -141,16 +141,38 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertEqual(nearby.roasters, .searching, "no search was made")
     }
 
-    func testThePromptIsAskedOnceAtTheFirstDisplayAndTheAnswerStartsTheSearch() async throws {
+    /// M14-T8: the first showing asks nothing and reads no position; the tile's button asks, and the answer
+    /// starts the search.
+    func testThePromptComesOnlyFromTheButtonAndTheAnswerStartsTheSearch() async throws {
         let choices = try settings()
         let location = FakeNearbyLocation(authorization: .notDetermined, grantsOnRequest: true)
         let nearby = model(choices, location)
         nearby.screenAppeared()
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 0, "no prompt at the first showing, or at a later one")
+        XCTAssertFalse(choices.hasAskedForLocation)
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
+        XCTAssertEqual(location.positionCount, 0, "no position is read before the tap")
+
+        nearby.requestAuthorization()
         XCTAssertEqual(location.requestCount, 1)
         XCTAssertTrue(choices.hasAskedForLocation)
         XCTAssertEqual(nearby.section, .strips, "the answer came at once")
         await wait { nearby.roasters != .searching }
         XCTAssertNotEqual(nearby.roasters, .searching)
+        XCTAssertEqual(location.positionCount, 1)
+    }
+
+    func testTheButtonAsksNothingOnceTheStatusIsKnown() throws {
+        for authorization in [NearbyAuthorization.denied, .allowed] {
+            let choices = try settings()
+            let location = FakeNearbyLocation(authorization: authorization)
+            let nearby = model(choices, location)
+            nearby.screenAppeared()
+            nearby.requestAuthorization()
+            XCTAssertEqual(location.requestCount, 0)
+            XCTAssertFalse(choices.hasAskedForLocation)
+        }
     }
 
     func testAnUndeterminedStatusIsNotAskedAgainAfterTheFirstTime() throws {
@@ -175,9 +197,12 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertEqual(nearby.section, .hidden)
         XCTAssertEqual(location.requestCount, 0)
         XCTAssertFalse(choices.hasAskedForLocation)
+        nearby.requestAuthorization()
+        XCTAssertEqual(location.requestCount, 0, "a switched-off section asks nothing")
         choices.setShown(true)
         nearby.screenAppeared()
-        XCTAssertEqual(location.requestCount, 1)
+        XCTAssertEqual(location.requestCount, 0, "switched on again: still only the button asks")
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
     }
 
     func testAChangedRadiusSearchesAgainAndAnUnchangedScreenDoesNot() async throws {
@@ -204,7 +229,8 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertFalse(choices.hasAskedForLocation)
         XCTAssertEqual(nearby.section, .hidden)
         nearby.screenAppeared()
-        XCTAssertEqual(location.requestCount, 1, "asked at the first showing")
+        XCTAssertEqual(location.requestCount, 0, "nor at the first showing (M14-T8)")
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
     }
 
     func testTheFailureMapOfMapKit() {

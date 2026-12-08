@@ -334,9 +334,10 @@ struct NearbyTileBackground: View {
     }
 }
 
-/// The one tile shown while the position is not allowed: what it is for, and a button. Not
-/// determined: the button shows the system prompt. Refused: only the Settings app can change it, so
-/// the button opens it. Shown always and quietly: no prompt is repeated.
+/// The one tile shown while the position is not allowed: one short sentence, the long explanation behind its
+/// info icon (`info-nearby-permission`), and a button (M14-T8). Not determined: the button shows the system
+/// prompt, which appears at no other moment. Refused: only the Settings app can change it, so the button opens
+/// it. Shown always and quietly: no prompt is repeated.
 struct NearbyPermissionTile: View {
     let authorization: NearbyAuthorization
     let request: () -> Void
@@ -344,11 +345,15 @@ struct NearbyPermissionTile: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(L10n.nearbyPermissionMessage)
-                .font(.footnote)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 4) {
+                Text(L10n.nearbyPermissionShort)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("nearby-permission-text")
+                InfoButton(L10n.nearbyPermissionMessage, identifier: "info-nearby-permission", subject: L10n.nearbyPermissionSubject)
+            }
             Button {
                 if authorization == .notDetermined {
                     request()

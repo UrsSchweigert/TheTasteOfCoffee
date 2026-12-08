@@ -826,6 +826,8 @@ enum L10n {
     static var nearbyFailedUnavailable: LocalizedStringKey { "nearby.failed.unavailable" }
     static var nearbyRetry: LocalizedStringKey { "nearby.retry" }
     static var nearbyPermissionMessage: LocalizedStringKey { "nearby.permission.message" }
+    static var nearbyPermissionShort: LocalizedStringKey { "nearby.permission.short" }
+    static var nearbyPermissionSubject: LocalizedStringKey { "nearby.permission.subject" }
     static var nearbyPermissionButton: LocalizedStringKey { "nearby.permission.button" }
     static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
     static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }

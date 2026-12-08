@@ -11827,6 +11827,42 @@
         }
       }
     },
+    "nearby.permission.short" : {
+      "comment" : "The one short sentence of the tile shown while location is not allowed; the long text is behind its info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien und Cafés in deiner Nähe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters and coffee shops near you."
+          }
+        }
+      }
+    },
+    "nearby.permission.subject" : {
+      "comment" : "What the info icon of that tile explains (VoiceOver: \"More about places near you\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in deiner Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "places near you"
+          }
+        }
+      }
+    },
     "nearby.permission.button" : {
       "comment" : "Button of that tile.",
       "extractionState" : "manual",
