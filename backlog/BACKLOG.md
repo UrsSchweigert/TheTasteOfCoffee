@@ -7335,9 +7335,9 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: wheel to value and back for dose, water, temperature, grind (ranges and steps from the vocabulary, never hard-coded); chips per method from the bundle; a UI test reaches 18.0 g in at most 3 taps; the stepper tests still pass.
 
 ### M14-T16 iOS: "your usual notes" as one-tap chips
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `UsualNotesTests`, `PersonalStatisticsTests`, `RatingTests` and the UI classes `UsualNotesUITests`, `RatingStableLayoutUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; moved into batch ios-design-2 by the owner's decision of 2026-12-08; the rating screen's flavour notes section starts with "Your usual notes" / "Deine üblichen Aromen": up to 8 chips (`UsualNotes.notes(of:)`, the statistics' own ranking `PersonalStatistics.rankedFlavourNotes`, a note once per rating, ties in vocabulary order) from the person's other rated, not removed brews, absent below 3 of them; a chip toggles its note in the draft, the others are disabled at five; nothing is stored or sent for the chips; the chips stand on the rating screen above the link to the category list, so five usual notes are 5 taps)
 - owner: ios-engineer
-- batch: ios-design-3
+- batch: ios-design-2 (moved from ios-design-3, owner 2026-12-08)
 - depends: none
 - implements: review N6; the statistics already computing the most-picked notes
 - taps: five flavour notes: category, note, back for each note, so up to 10 or more taps before; 5 after when all five are usual notes.

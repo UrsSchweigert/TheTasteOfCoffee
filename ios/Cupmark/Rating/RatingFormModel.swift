@@ -87,6 +87,10 @@ final class RatingFormModel {
     /// The cupping reference of the brew's bag (M2-T141), from the bundled file: nil when nothing matches.
     private(set) var reference: TasteReferenceMatch?
 
+    /// The person's most-picked flavour notes (M14-T16, `UsualNotes`), read when the screen opens: one-tap chips.
+    /// Empty before enough brews are rated. Never stored or sent.
+    private(set) var usualNotes: [Vocabulary.FlavourNote] = []
+
     /// Stores the rating and saves (`AccountStore.rateBrew`). Tests replace it to make the
     /// write fail.
     private let rate: (AccountStore, StoredBrew, RatingValues) throws -> Void
@@ -139,6 +143,7 @@ final class RatingFormModel {
         }
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: localID, store: store)
         reference = RatingReferenceLine.match(for: brew?.shelfEntry)
+        usualNotes = failure == .notFound ? [] : UsualNotes.notes(excluding: localID, store: store)
     }
 
     /// The averages of the other rated brews of `brewLocalID`'s shelf entry; empty when the

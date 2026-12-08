@@ -797,6 +797,19 @@ enum UITestFixtures {
         )
     }
 
+    /// With this launch argument (M14-T16) every rated brew of the fixture has five flavour notes, a window of the
+    /// vocabulary's first seven that moves with the brew, so the rating screen has usual notes to offer. Off by
+    /// default: other tests read the two notes of the plain fixture.
+    static let usualNotesArgument = "-CupmarkUITestUsualNotes"
+
+    private static func flavourNotes(_ index: Int) -> [Vocabulary.FlavourNote] {
+        let all = Vocabulary.FlavourNote.allCases
+        guard ProcessInfo.processInfo.arguments.contains(usualNotesArgument) else {
+            return Array(all.prefix(2))
+        }
+        return Array(all.dropFirst(index % 3).prefix(RatingDraft.maxFlavourNotes))
+    }
+
     /// A score for every criterion on the scale's half steps, different per brew, two flavour
     /// notes, and buy again on every other brew.
     private static func rating(_ index: Int) throws -> API.Rating {
@@ -809,7 +822,7 @@ enum UITestFixtures {
         let scores = try JSONDecoder().decode(API.Scores.self, from: JSONEncoder().encode(values))
         return API.Rating(
             scores: scores,
-            flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(2)),
+            flavourNotes: flavourNotes(index),
             buyAgain: index.isMultiple(of: 2)
         )
     }

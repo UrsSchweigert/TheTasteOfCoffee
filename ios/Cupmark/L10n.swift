@@ -320,6 +320,8 @@ enum L10n {
     static var ratingIntensityClear: LocalizedStringKey { "rating.intensity.clear" }
     static var ratingNotesHeader: LocalizedStringKey { "rating.notes.header" }
     static var ratingNotesChoose: LocalizedStringKey { "rating.notes.choose" }
+    static var ratingNotesUsual: LocalizedStringKey { "rating.notes.usual" }
+    static var ratingNotesUsualHint: LocalizedStringKey { "rating.notes.usual.hint" }
     static var ratingNotesFooter: LocalizedStringKey { "rating.notes.footer" }
     static var ratingNotesPicked: LocalizedStringKey { "rating.notes.picked" }
     static var ratingNotesMax: LocalizedStringKey { "rating.notes.max" }

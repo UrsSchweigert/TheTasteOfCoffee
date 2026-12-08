@@ -16416,6 +16416,42 @@
           }
         }
       }
+    },
+    "rating.notes.usual" : {
+      "comment" : "Title of the chip row of the person's most-picked flavour notes on the rating screen (M14-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine üblichen Aromen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your usual notes"
+          }
+        }
+      }
+    },
+    "rating.notes.usual.hint" : {
+      "comment" : "VoiceOver hint of a usual-note chip that is not picked (M14-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählt dieses Aroma aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picks this flavour note."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

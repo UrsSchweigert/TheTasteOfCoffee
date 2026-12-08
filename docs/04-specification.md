@@ -124,7 +124,7 @@ Each brew is scored on eight criteria with five beans, 1 to 5 in half steps (voc
 Three additions keep the picture complete without text:
 
 - **Intensity** of acidity, body and bitterness, each low, medium or high. This separates "how much" from "how good".
-- **Flavour notes:** up to five picks from a closed two-level vocabulary (for example fruity > berry, nutty > hazelnut), about 80 terms.
+- **Flavour notes:** up to five picks from a closed two-level vocabulary (for example fruity > berry, nutty > hazelnut), about 80 terms. Above the link to the categories the rating screen shows "Your usual notes" / "Deine üblichen Aromen" (M14-T16): up to 8 chips of the notes the person picked most often in their own ratings (counted on the phone from the local store, a note once per rating; absent until 3 other brews are rated). A tap on a chip picks or removes the note, within the same limit of five; nothing is stored or sent for the chips.
 - **Buy again:** yes or no.
 
 The vocabulary and criteria are versioned. A rating stores the version it was made with, so later changes do not corrupt old aggregates.
