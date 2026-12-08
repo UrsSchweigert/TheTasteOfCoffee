@@ -110,6 +110,48 @@ extension CoffeeAverages {
     }
 }
 
+// MARK: - The diagram of the shown choice (M2-T182)
+
+extension CoffeeAveragesShown {
+    /// Whether "My brews" shows the criteria diagram for this choice: with a rated brew and at least
+    /// `CriteriaRadarGeometry.minimumAxes` criteria with a value. Below that the section shows the bars as before.
+    var offersDiagram: Bool {
+        ratedBrews > 0 && rows.count >= CriteriaRadarGeometry.minimumAxes
+    }
+
+    /// The axes of the diagram, nil when it is not offered. The numbers are the rows' own, so the diagram and the
+    /// bars cannot differ:
+    /// - the own value of an axis is its row's mean;
+    /// - the community point of an axis is its row's community mean (`CoffeeAverages.withCommunity`: only what the
+    ///   server returned, and only on the rows of all methods);
+    /// - the reference range of an axis is `references`, left out on an axis whose community point is drawn (the
+    ///   bars' rule: community replaces reference per row). The community shape needs `minimumAxes` points; with
+    ///   fewer (a free read holds the overall only) it is not drawn and every range stays.
+    func radarAxes(
+        labels: (Vocabulary.Criterion) -> String,
+        references: (Vocabulary.Criterion) -> ReferenceSpread? = { _ in nil }
+    ) -> [CriteriaRadarAxis]? {
+        guard offersDiagram else {
+            return nil
+        }
+        var community: [Vocabulary.Criterion: Double] = [:]
+        for row in rows {
+            if let value = row.community {
+                community[row.criterion] = value.mean
+            }
+        }
+        let drawsCommunity = community.count >= CriteriaRadarGeometry.minimumAxes
+        return CriteriaRadarAxis.axes(
+            rows: rows,
+            labels: labels,
+            references: { criterion in
+                drawsCommunity && community[criterion] != nil ? nil : references(criterion)
+            },
+            community: drawsCommunity ? community : [:]
+        )
+    }
+}
+
 extension StatisticsRules {
     /// The averages of the rated brews of the shelf entry `shelfEntry` (M2-T44):
     /// - a brew counts if it belongs to that entry (not to another bag of the same bean), has

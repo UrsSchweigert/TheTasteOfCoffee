@@ -136,10 +136,17 @@ struct BeanRatingControl: View {
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Text(verbatim: valueText)
-                    .font(.headline)
-                    .monospacedDigit()
-                    .foregroundStyle(value == nil ? Theme.textSecondary : Theme.accent)
+                // The value keeps the width of "Not rated" (M14-T35): the title beside it wraps the same before and
+                // after the first tap, so the row keeps its height and nothing below it moves.
+                ZStack(alignment: .trailing) {
+                    Text(verbatim: L10n.beanRatingNotRated())
+                        .font(.headline)
+                        .hidden()
+                    Text(verbatim: valueText)
+                        .font(.headline)
+                        .monospacedDigit()
+                        .foregroundStyle(value == nil ? Theme.textSecondary : Theme.accent)
+                }
             }
             .accessibilityHidden(true)
             if let question {

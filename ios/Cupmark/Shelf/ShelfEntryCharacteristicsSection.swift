@@ -5,8 +5,9 @@ import SwiftUI
 /// closed pick list; nothing is typed (invariant 1).
 ///
 /// - Each row shows the value in use: the bag's own, else the bean's (the operator's, then the picked
-///   one). A row holding the bag's own value says so in words ("Your value for this bag", with the
-///   bean's value beside it) and offers "Use the bean's value", which removes it.
+///   one). A row holding the bag's own value says so with a short mark ("Own", with the bean's value
+///   beside it; the sentence "your value for this bag" is in the group's info, M2-T183) and offers
+///   "Use the bean's value", which removes it.
 /// - Editable with brews or without: only the removal is locked by brews (ADR 0012, ADR 0064). The
 ///   values change only this bag, never the shared bean or the brews. On a stored bag each pick is
 ///   written at once, like the dates (M2-T168); while adding they are saved with the bag.
@@ -20,7 +21,7 @@ struct ShelfEntryCharacteristicsSection: View {
     var startsOpen = false
 
     var body: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryAttributesHeader, identifier: "form-characteristics", info: InfoSpec(L10n.shelfEntryAttributesFooter, identifier: "info-shelf-entry-attributes-footer"), startsOpen: startsOpen) {
+        CollapsibleFormSection(title: L10n.shelfEntryAttributesHeader, identifier: "form-characteristics", info: InfoSpec(L10n.shelfEntryAttributesFooter, identifier: "info-shelf-entry-attributes-footer", more: [L10n.shelfEntryAttributesOwnInfo]), startsOpen: startsOpen) {
             field(.origin) {
                 IndexedPickListRow(
                     title: BeanAttributeField.origin.title,
@@ -86,7 +87,7 @@ struct ShelfEntryCharacteristicsSection: View {
             if model.isOwnAttribute(field) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: ownMark(field))
-                        .font(.footnote)
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,7 +109,8 @@ struct ShelfEntryCharacteristicsSection: View {
         }
     }
 
-    /// "Your value for this bag. The bean's: Light." (or "The bean has none.").
+    /// The short mark (M2-T183): "Own (coffee: Light)", or "Own (coffee: none)". What "Own" means is the second
+    /// paragraph behind the group's info icon.
     private func ownMark(_ field: BeanAttributeField) -> String {
         guard let beanID = model.beanAttributeID(for: field) else {
             return L10n.shelfEntryAttributeOwnBeanNone

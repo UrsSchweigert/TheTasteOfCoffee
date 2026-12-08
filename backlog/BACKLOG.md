@@ -5729,6 +5729,38 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
+### M2-T198 iOS: the criteria diagram stands first under the button bar, not inside the collapsed "My brews"
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3 (with M7-T108 bag look fix, M14-T36, M14-T37, M2-T196, M2-T174)
+- depends: M2-T182
+- implements: owner phone check of M2-T182, 2026-12-08: "it shows collapsed in my brews. i would expect that first thing under the button bar."
+- acceptance:
+  - On the bag screen of a stored bag with a rated brew (3 or more criteria with a value), the spider diagram (own, reference range, community) is drawn directly under the action button bar (Capture / Again / Empty / Remove), outside any collapsed group; the group "My brews" keeps the counts and the "Details" bars. With fewer than 3 criteria no diagram, as today.
+  - The diagram keeps its info (i), its accessibility summary and its numbers equal to the bars'; text amount on the screen does not grow (M2-T183 count stays); docs/04 follows.
+  - Tests: unit test of the placement rule; UI test: a bag with 3 scored criteria shows the diagram without opening any group, a bag with only an overall score shows none.
+
+### M14-T36 iOS: the brew form is seeded when it opens, not only when the method is changed
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3 (with the M7-T108 bag look fix, M2-T198, M14-T37, M2-T196, M2-T174)
+- depends: M14-T33
+- implements: owner phone check of M14-T33, 2026-12-08: "when i open it is it not set, when i change the method is it set"
+- acceptance:
+  - A blank form (no brew to copy) that opens with a method already chosen (the default or the last used) is seeded from that method's reference recipe at once, with the same rules as M14-T33 (touched or copied fields never overwritten; machine methods unchanged until M9-T6).
+  - Tests: opening with the default method gives the seeded values; choosing another method re-seeds only untouched fields; a form with a copied brew keeps the copy; UI test: open the form, one Dose tap shows the reference plus one step without choosing a method.
+
+### M14-T37 iOS: Brew Shot picks one brew, not several
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3
+- depends: M14-T34
+- implements: owner phone check of M14-T34, 2026-12-08: a picture was saved to one brew although two were selected; "please make the shot selection a single selection"
+- acceptance:
+  - With several recent brews the sheet before the camera is a single choice (one brew selected, the newest at first); one picture goes to that one brew. With one recent brew the camera opens at once. The shared-file code and once-per-bag display of M14-T34 may stay as unused capability or be removed (the builder decides, with the reason in the status note); no store schema change.
+  - Also find out why two selected brews gave one visible picture (the owner saw it on one brew only): if it is the once-per-bag display or the viewer, explain it in the status note.
+  - Tests: the choice with one, three and zero recent brews; the picture links to exactly the chosen brew; UI test with three recent brews.
+
 ### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
 - status: todo
 - owner: ios-engineer
@@ -5773,9 +5805,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job.
 
 ### M2-T182 iOS: "My brews" shows the diagram first and the bars as an unfoldable "Details" group
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; `CoffeeAveragesSection`: chips, count, `CriteriaRadarView` (community shape only when the server returned its numbers), the community note, then the nested "Details" (`NestedGroupHeader`, `form-averages-details-header`, closed at first) with the bars; no diagram under 3 criteria or without a rated brew; `CoffeeAveragesDiagramTests`, UI: `CoffeeAveragesUITests`, `CoffeeAveragesSwitcherUITests`, `CommunityNumbersUITests`. Deviation: the "not enough ratings" / locked line stands under the diagram, above Details, when there is a diagram)
 - owner: ios-engineer
-- batch: ios-bag-2 (with M2-T181, M2-T183, M7-T108, M14-T33, M14-T34, M14-T35)
+- batch: ios-bag-2 (with M2-T183, M7-T108, M14-T33, M14-T34, M14-T35)
 - depends: M2-T181, M2-T180
 - implements: owner request of 2026-12-07 ("a spider diagram and the sliders as details to unfold"); docs/04 bag screen, ADR 0027 addendum
 - acceptance:
@@ -5788,7 +5820,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch.
 
 ### M2-T183 iOS: less text on the bag screen, the explanations move into the info (i) of their group
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; the reference notes, the own-value sentence and the two empty sentences are behind the info icons (`InfoSpec(more:)`); short lines on the screen ("Own (coffee: Light)", "No rated brew yet", "No photos yet"); body sentences of a stored bag in the default state: 4 plus one per own value before, 1 after, the same count at 393 pt and at the largest accessibility size; `BagLessTextUITests`, `BagCharacteristicsUITests`; docs/04 and `docs/design/title-screen-look.md` updated. Deviations: the sentence behind "Own" is a new general wording ("Own" marks your value for this bag. The coffee's value stands beside it.), since the old one carried the value; no German UI test)
 - owner: ios-engineer
 - batch: ios-bag-2 (last: after the groups have their final shape; with M2-T181, M2-T182)
 - depends: M2-T177, M2-T178, M2-T179, M2-T180, M2-T182
@@ -6096,6 +6128,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - UI test for each of the two methods; unit tests for the field rules in the form model.
   - Guard the `BrewDraft` setters for dose, water and grind (a machine method sets none) and restore the unconditional `fill` of `BrewMethodRulesTests`.
   - Lift the app pin (`APP_VOCABULARY_VERSION` to 7, here or in M9-T4; the folder reference, both generated files and the script tests follow) only after the dev deploy of M9-T3 is done. No TestFlight build between lifting the pin and the deploy.
+  - From M14-T33 (owner, 2026-12-08: "Vollautomat does not seem to have a reference, please infer"): in a blank form (no brew to copy for that bag), strength and amount start at the middle step of their vocabulary ranges (not unset), by the same seeding path as the other methods (`BrewFormModel.seedFromReference`); a touched wheel and a copied brew are never overwritten. M14-T33 could not do this: the app has no machine fields before this task (ADR 0034, addendum M14-T33).
 
 ### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
 - status: todo
@@ -7053,7 +7086,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
   - The lead deploys to dev after review (ADR 0054) and checks the card on the phone.
 
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; one view `BagFigure` (`BagLook/BagFigure.swift`) draws bag and label on the shelf, in the bag screen's top box, in the backdrop and on the "New today" cards (`NewTodayLooks`, memory only; the 72 pt tile is gone); a picture that failed to load is asked again after 60 s; `BagFigureTests`, `NewTodayLooksTests`, `BagLookLibraryTests`, UI: `BagLookUITests`, `NewTodayUITests`. The point "same for stored bags of a catalogue coffee" is not part of this task any more: it moved to M7-T110, see the note of 2026-12-08)
 - owner: ios-engineer
 - batch: ios-bag-2 (with M2-T182, M2-T183, M14-T33, M14-T34, M14-T35)
 - depends: M7-T102, M2-T156 (bag look), M7-T104 (pictures live; the lead switched `pictures-enabled` on in dev, 2026-12-07)
@@ -7064,6 +7097,25 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
   - A "New today" card draws the bag look made from the coffee's own picture (same maker as the shelf, M2-T156), with the stock art only where no picture exists or the look is poor; the 72 pt picture tile goes away. Same on the shelf and the bag screen for bags of a catalogue coffee.
   - Nothing is stored for a card beyond what the shelf look cache keeps; no free text; tests for the choice (picture, no picture, look failed, retry after failure).
   - Mac: the touched UI tests.
+  - Note, 2026-12-08 (acceptance narrowed): "Same on the shelf and the bag screen for bags of a catalogue coffee" is taken out of this task and is M7-T110. A stored bag of a CoffeeDB coffee keeps the stock bag for now: the store holds no picture id for it, and ADR 0072 keeps CoffeeDB pictures off the phone's disk (the shelf's look cache would hold a crop of one). This task covers: one shared view for the shelf, the bag screen and the backdrop (bags with an own photo or an Open Food Facts picture), the "New today" cards (look in memory only), and the retry after a failed load.
+
+### M7-T110 iOS: a stored bag of a catalogue coffee looks like its bag
+- status: blocked (owner decision needed, see "decision")
+- owner: ios-engineer (store change: stands alone in review)
+- batch: alone
+- depends: M7-T108; the decision below
+- implements: the point taken out of M7-T108 on 2026-12-08 (owner, 2026-12-07: "of course i want the bag to look like the bag").
+- decision (owner): may the app's store keep the opaque CoffeeDB picture id (`image_id`, a hash of the checked picture address, never the address) of a saved bag, so that the look is made in memory from a fresh server copy each time, with nothing of the picture or the look on disk? It touches ADR 0072 point 4 and the 24-hour rule of CoffeeDB's terms (ADR 0067, ADR 0072 addendum "24 hours stays").
+- options:
+  - A. Keep the `image_id` with the saved bag (one optional local field, a store schema change; not synced, not exported). At each app start the look is made in memory from `GET /catalogue_pictures/{image_id}` (as the "New today" cards do, `NewTodayLooks`) and dropped with the screen. Open points: the id comes from a CoffeeDB answer, so keeping it longer than 24 hours needs the owner's reading of the terms; and the server's way back from the id lives only 24 hours after the record was read, so an old id can stop working and the bag falls back to the stock bag until the id is renewed.
+  - B. Keep nothing new. The app asks the server for the current picture id of the bag's catalogue coffee when the shelf is read (at most once per sign-in and day, held in memory like "New today"), then makes the look in memory. No schema change and no question about the 24 hours, but it needs the bag to carry a reference to its catalogue coffee (to be checked: what the stored bean keeps) and a server answer that names the `image_id` for it (a contract change if no route does today), and it costs one small request per shelf read (pay per use, no fixed fee).
+  - C. Leave it: a bag of a catalogue coffee shows the stock bag until the person takes the bag's own photo (M2-T166), which gives a look that is theirs to keep.
+- recommendation (builder, 2026-12-08): B if the stored bean already carries the catalogue reference, because nothing of CoffeeDB is kept longer than today and an old id cannot go stale; otherwise A with the id treated as CoffeeDB data (renewed whenever the coffee is read again, and not used once it stops resolving). C stays the behaviour until the decision.
+- acceptance (after the decision):
+  - A stored bag of a catalogue coffee with a picture shows, on the shelf, on the bag screen and in the backdrop, the look made from that picture (`BagFigure`, same maker as M2-T156); the stock bag while it loads, without a picture, with `pictures-enabled` off, offline and for a poor look.
+  - Nothing of the picture or of its look is written to disk (no entry in the shelf look cache, no file); a test proves it. An own photo of the bag still wins over the catalogue picture.
+  - No free text; the look is retried after a failed load (as M7-T108); tests for the choice (own photo, catalogue picture, none, failed, retry) and a UI test with the stub API.
+  - Mac: the `ios` job and the touched UI tests.
 
 ### M7-T106 iOS: "Roasters near me" places towns the city table does not know
 - status: done
@@ -7472,7 +7524,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - No typed text anywhere: no text field, search bar or `searchable` in these lists; `scripts/check-no-free-text.sh` passes unchanged.
   - Tests: the pure sectioning function (letters, diacritics and case folding, umlauts, digits to `#`, empty, one item), the recents function (order, cap, duplicates, ids no longer in the vocabulary dropped), a UI test of the letter jump and of a recent entry, the string audit and the accessibility audit.
 ### M14-T33 iOS: reference first values for every blank form, also for the common methods
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; every method is seeded in a blank form (`ReferenceRecipeSet.seed(for:)`; `brewedMethods` is gone); a missing value is the middle of the typical range (`BrewReferenceSeed.inferring(from:)`, ADR 0034 addendum); espresso seeds all four values, moka pot dose, water and grind (it has no temperature field); `BrewReferenceSeedTests`, UI: `BrewPathUITests` (espresso, 18 g then 18.1 g). Not done: fully automatic and pod machine, because the app is on vocabulary v6 without the machine fields (M9-T4, M9-T6); M9-T6 carries the rule)
 - owner: ios-engineer
 - batch: ios-bag-2 (with M2-T182, M2-T183, M7-T108, M14-T34, M14-T35)
 - depends: M14-T4
@@ -7482,9 +7534,10 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - In a blank form (no brew to copy for that bag), choosing a method always seeds dose, water, temperature and grind from the reference recipe (the original M14-T4 rule); a field the person touched or a copied brew is never overwritten. The "only when never brewed" rule goes; docs/04 F2 follows.
   - Check that espresso (Siebträger) and moka pot really seed from the bundle (the bundle has recipes for both); if a value is missing, infer it from the method's typical range and say so in the ADR 0034 addendum. Fully automatic (Vollautomat): no dose or water, so seed the machine fields (strength, amount) with a sensible middle value from the vocabulary; a pod machine likewise. Reference stays apart from community data (no "recommended").
   - Tests: seeding per method including espresso, moka pot, fully automatic; a phone with earlier brews of that method is seeded in a blank form; the touched-field and copied-brew rules; UI test for espresso (one Dose tap shows the reference plus one step).
+  - Note, 2026-12-08: the machine-fields part of this task (strength and amount of the fully automatic machine, likewise the pod machine) moved to M9-T6. The app is on vocabulary v6, which has no machine fields (they come with v7 in M9-T4 and M9-T6), so there was nothing to seed; this task covers dose, water, temperature and grind for every method of v6.
 
 ### M14-T34 iOS: Brew Shot can take several brews
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; no store schema change: one file, one `StoredBrewPhoto` per chosen brew with the same file name (`AccountStore.addBrewPhoto(toBrewsWithLocalIDs:)`; the delete path already keeps a file another record lists); checklist sheet before the camera with several recent brews (`CupShotSelectionSheet`), the camera at once with one; the home row shows a shared picture once, "Photos of this Bag" and the gallery once per bag (review, 2026-12-08); the checklist sheet is on the marble; `CupShotModelTests`, `RecentPhotosModelTests`, UI: `BrewShotUITests` (three brews, one brew) with a camera stand-in. Taps: 3 with one brew (as before), 4 with several (as before). Changed on the way: the question after the picture is gone; a brew that ages past 20 minutes while the camera is up keeps its photo)
 - owner: ios-engineer
 - batch: ios-bag-2
 - depends: M14-T3
@@ -7495,7 +7548,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the choice with one, three and zero recent brews; the picture links to exactly the chosen brews; delete of one brew keeps the picture for the others; UI test with three brews. Store change: stands alone in review if the store schema changes (the lead decides; prefer no schema change).
 
 ### M14-T35 iOS: no jump of the rating screen on the first bean tap
-- status: todo
+- status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; cause: a criteria row grew at its first score (the reference and average lines appear only then), the header grew at the first overall score, the pill lost its count line at accessibility sizes; the room is now kept from the start (hidden, not read out), the pill has one height, the "still to score" row stays down to 0; `RatingStableLayoutUITests` (default and largest size), `RatingReferenceLineTests`, `ShownScaleTests`. Also (coordinator, owner 2026-12-08): Brew Shot and Add Brew are equally high whenever both are shown (`EqualHeightPills`, `Theme.swift`; default, XXXL and accessibility sizes, en and de), `SmallPhoneLayoutUITests.testTheBrewShotAndAddBrewPillsAreEquallyHigh`, also run on an iPhone SE simulator)
 - owner: ios-engineer
 - batch: ios-bag-2
 - depends: M14-T5

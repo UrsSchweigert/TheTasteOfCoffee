@@ -7,6 +7,8 @@ import SwiftUI
 struct NewTodaySection: View {
     let model: NewTodayModel
     let pictures: CataloguePictureLoader?
+    /// The bag looks made from the cards' pictures (M7-T108).
+    let looks: NewTodayLooks
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -51,21 +53,54 @@ struct NewTodaySection: View {
         Button {
             rootPath?.wrappedValue.append(NewTodayRoute(coffeeID: card.id))
         } label: {
-            NewTodayCardView(card: card, pictures: pictures)
+            NewTodayCardView(card: card, choice: looks.choice(for: card))
                 .minimumTapTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: card.spokenLabel))
         .accessibilityIdentifier("home-new-today-card")
+        // The look is made when the card appears, and tried again when it appears again after a failure.
+        .task(id: card.imageID) {
+            await looks.load(card.imageID, read: pictureReader)
+        }
+        .overlay(alignment: .topLeading) {
+            lookMarker(card)
+        }
+    }
+
+    private var pictureReader: NewTodayLooks.ReadPicture? {
+        guard let pictures else {
+            return nil
+        }
+        return { imageID in
+            await pictures.data(for: imageID)
+        }
+    }
+
+    /// UI tests only (a Debug build's UI-test launch): an element that says a card is drawn with its look. The bag
+    /// picture itself is decoration and stays hidden from VoiceOver.
+    @ViewBuilder
+    private func lookMarker(_ card: NewTodayCard) -> some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains(UITestLaunch.argument), looks.choice(for: card).look != nil {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("home-new-today-look")
+        }
+        #endif
     }
 }
 
-/// One card: the shelf's bag picture (the coffee's own picture when it has one, a neutral tile while it loads) above the
-/// coffee's name and the roaster. CoffeeDB text, verbatim; the pictures are decoration and hidden from VoiceOver.
+/// One card: a bag as the shelf draws it (`BagFigure`, M7-T108) above the coffee's name and the roaster. The bag looks
+/// like the coffee's own package once the look is made from its picture; it is the stock bag while the picture
+/// loads, when there is none and when the look is poor. CoffeeDB text, verbatim; the bag is decoration and hidden
+/// from VoiceOver.
 struct NewTodayCardView: View {
     static let artHeight: CGFloat = 72
     let card: NewTodayCard
-    let pictures: CataloguePictureLoader?
+    let choice: BagGraphicChoice
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -82,18 +117,12 @@ struct NewTodayCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    @ViewBuilder
+    /// The bag, `artHeight` high, with the proportions of a bag of the shelf; no name or score on it.
     private var art: some View {
-        if card.imageID != nil {
-            CataloguePictureView(imageID: card.imageID, loader: pictures, style: .tile)
-                .frame(height: NewTodayCardView.artHeight)
-        } else {
-            Image(decorative: card.artName)
-                .resizable()
-                .scaledToFit()
-                .frame(height: NewTodayCardView.artHeight)
-                .accessibilityHidden(true)
-        }
+        let scene = HomeSceneLayout.Scene.self
+        let layout = HomeSceneLayout(bagWidth: NewTodayCardView.artHeight * CGFloat(scene.tileWidth / scene.tileHeight))
+        return BagFigure(choice: choice, layout: layout)
+            .accessibilityHidden(true)
     }
 
     private var texts: some View {

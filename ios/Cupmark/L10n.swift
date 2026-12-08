@@ -212,8 +212,11 @@ enum L10n {
     static var shelfEntryAttributesUseBeanProcess: LocalizedStringKey { "shelf.entry.attributes.use_bean.process" }
     static var shelfEntryAttributesUseBeanRoastLevel: LocalizedStringKey { "shelf.entry.attributes.use_bean.roast_level" }
     /// `%@` is the bean's value of the field: "Your value for this bag. The bean's: Light."
-    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own \(beanValue)") }
-    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_bean_none") }
+    /// The short mark of a characteristic that holds the bag's own value (M2-T183): "Own (coffee: Light)".
+    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own_short \(beanValue)") }
+    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_short_none") }
+    /// What the mark "Own" means, the second paragraph of the group's info (M2-T183).
+    static var shelfEntryAttributesOwnInfo: LocalizedStringKey { "shelf.entry.attributes.own_info" }
     static var syncIssuesTitle: LocalizedStringKey { "sync_issues.title" }
     static var syncIssuesNone: LocalizedStringKey { "sync_issues.none" }
     static var syncIssuesRetry: LocalizedStringKey { "sync_issues.retry" }
@@ -391,6 +394,8 @@ enum L10n {
     // My brews of this coffee, on the shelf entry screen (M2-T44).
     static var coffeeAveragesHeader: LocalizedStringKey { "coffee_averages.header" }
     static var coffeeAveragesEmpty: LocalizedStringKey { "coffee_averages.empty" }
+    /// The one short line of the empty state (M2-T183); the sentence above is behind the group's info icon.
+    static var coffeeAveragesEmptyShort: LocalizedStringKey { "coffee_averages.empty_short" }
     static var coffeeAveragesRatedCount: LocalizedStringKey { "coffee_averages.rated_count" }
     static var coffeeAveragesFooterMany: LocalizedStringKey { "coffee_averages.footer_many" }
     static var coffeeAveragesFooterSingle: LocalizedStringKey { "coffee_averages.footer_single" }
@@ -768,8 +773,11 @@ enum L10n {
     static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
     /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
-    static var homeCupShotChooseTitle: LocalizedStringKey { "home.cup_shot.choose_title" }
-    static var homeCupShotChooseCancel: LocalizedStringKey { "home.cup_shot.choose_cancel" }
+    /// The Brew Shot's checklist of the brews of the last 20 minutes (M14-T34).
+    static var homeCupShotSelectTitle: LocalizedStringKey { "home.cup_shot.select_title" }
+    static var homeCupShotSelectNote: LocalizedStringKey { "home.cup_shot.select_note" }
+    static var homeCupShotSelectTake: LocalizedStringKey { "home.cup_shot.select_take" }
+    static var homeCupShotSelectNone: LocalizedStringKey { "home.cup_shot.select_none" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
     /// The announcement after a bag was added (M2-T101); `name` is the bag's title on the shelf.
@@ -1013,6 +1021,8 @@ enum L10n {
     static var shelfEntryInformationHeader: LocalizedStringKey { "shelf.entry.information_header" }
     static var shelfEntryPhotosHeader: LocalizedStringKey { "shelf.entry.photos_header" }
     static var shelfEntryPhotosEmpty: LocalizedStringKey { "shelf.entry.photos_empty" }
+    /// The one short line of the empty photos group (M2-T183); the sentence above is behind the group's info icon.
+    static var shelfEntryPhotosEmptyShort: LocalizedStringKey { "shelf.entry.photos_empty_short" }
     static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }

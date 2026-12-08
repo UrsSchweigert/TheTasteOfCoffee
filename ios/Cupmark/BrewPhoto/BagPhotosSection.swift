@@ -19,9 +19,10 @@ final class BagPhotosModel {
         self.init(shelfEntry: shelfEntry, gallery: BrewPhotoGalleryModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    /// This bag's photos only; another bag's, or a brew without a bag, never.
+    /// This bag's photos only; another bag's, or a brew without a bag, never. A Brew Shot picture that several of
+    /// the bag's brews share (M14-T34) is shown once.
     var items: [BrewPhotoGalleryItem] {
-        gallery.allItems.filter { item in item.shelfEntryID == shelfEntryID }
+        BrewPhotoGalleryItem.oncePerBag(gallery.allItems.filter { item in item.shelfEntryID == shelfEntryID })
     }
 
     var loadFailed: Bool { gallery.loadFailed }
@@ -41,18 +42,27 @@ struct BagPhotosSection: View {
     @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = 88
 
     var body: some View {
-        CollapsibleFormSection(title: L10n.shelfEntryPhotosHeader, identifier: "form-photos", startsOpen: true) {
+        CollapsibleFormSection(title: L10n.shelfEntryPhotosHeader, identifier: "form-photos", info: emptyInfo, startsOpen: true) {
             if model.loadFailed {
                 Text(L10n.shelfStoreErrorTitle)
                     .secondaryText()
             } else if model.items.isEmpty {
-                Text(L10n.shelfEntryPhotosEmpty)
+                Text(L10n.shelfEntryPhotosEmptyShort)
                     .secondaryText()
                     .accessibilityIdentifier("bag-photos-empty")
             } else {
                 grid
             }
         }
+    }
+
+    /// With no photo the group shows one short line; the sentence that says whose photos these are is behind the
+    /// header's info icon (M2-T183). Nothing to explain once there are photos.
+    private var emptyInfo: InfoSpec? {
+        guard !model.loadFailed, model.items.isEmpty else {
+            return nil
+        }
+        return InfoSpec(L10n.shelfEntryPhotosEmpty, identifier: "info-bag-photos-empty")
     }
 
     private var grid: some View {

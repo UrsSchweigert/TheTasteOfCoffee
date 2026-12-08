@@ -91,6 +91,11 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
             return
         }
         XCTAssertTrue(count.label.contains("4"), "all methods count every rated brew: \(count.label)")
+        // The diagram of all methods, read before the pick (M2-T182).
+        let radar = element("criteria-radar", in: app)
+        XCTAssertTrue(radar.waitForExistence(timeout: 10) || scrollTo("criteria-radar", in: app) != nil, "the diagram is below the count")
+        let allValue = radar.value as? String ?? ""
+        XCTAssertFalse(allValue.isEmpty, "the diagram reads the numbers of all methods")
         for _ in 0..<3 where !chip.isHittable {
             app.swipeDown()
         }
@@ -121,6 +126,11 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         }
         XCTAssertTrue(chosenCount.label.contains("2"), "the count is that of the method: \(chosenCount.label)")
         XCTAssertFalse(chosenCount.label.contains("4"), "not the count of all methods: \(chosenCount.label)")
+        // The chips switch the diagram too (M2-T182): its value is now the method's numbers.
+        let chosenRadar = element("criteria-radar", in: app)
+        XCTAssertTrue(chosenRadar.waitForExistence(timeout: 10) || scrollTo("criteria-radar", in: app) != nil, "the diagram is still there after the pick")
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", allValue), object: chosenRadar)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 10), .completed, "the diagram did not follow the chip: \(String(describing: chosenRadar.value))")
 
         // The chips settle after the tap: wait (at most 5 s) for the chosen state.
         let chosenChip = app.buttons.matching(identifier: "coffee-averages-method-option").firstMatch

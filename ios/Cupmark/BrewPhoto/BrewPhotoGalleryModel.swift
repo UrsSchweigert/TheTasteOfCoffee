@@ -16,6 +16,23 @@ struct BrewPhotoGalleryItem: Identifiable, Equatable, Sendable {
     let fileURL: URL?
     /// "Espresso, Ethiopia washed bag, 12 Nov 2026", in the device language.
     let accessibilityLabel: String
+    /// The name of the photo's file. One Brew Shot picture can belong to several brews (M14-T34): their records
+    /// share it, and a list of a bag's photos shows the picture once (`oncePerBag`).
+    var fileName = ""
+
+    /// `items` with a picture that several brews of one bag share shown once for that bag: the first of its
+    /// records in the list's order (newest first: the newest of those brews) stands for it. The same picture on
+    /// brews of two bags is one tile per bag; a record without a file name is never merged.
+    static func oncePerBag(_ items: [BrewPhotoGalleryItem]) -> [BrewPhotoGalleryItem] {
+        struct Place: Hashable {
+            let fileName: String
+            let shelfEntryID: UUID?
+        }
+        var seen = Set<Place>()
+        return items.filter { item in
+            item.fileName.isEmpty || seen.insert(Place(fileName: item.fileName, shelfEntryID: item.shelfEntryID)).inserted
+        }
+    }
 }
 
 /// One bag in the bag filter's pick list.
@@ -85,12 +102,14 @@ final class BrewPhotoGalleryModel {
 
     // MARK: - State
 
-    /// The photos that pass the filters, newest first.
+    /// The photos that pass the filters, newest first. A Brew Shot picture of several brews of one bag (M14-T34)
+    /// is one tile for that bag, counted once; the filters are applied first, so a method filter still finds the
+    /// picture through any of its brews of that method.
     var items: [BrewPhotoGalleryItem] {
-        allItems.filter { item in
+        BrewPhotoGalleryItem.oncePerBag(allItems.filter { item in
             (methodFilter == nil || item.method == methodFilter)
                 && (bagFilter == nil || item.shelfEntryID == bagFilter)
-        }
+        })
     }
 
     var count: Int { items.count }
@@ -205,7 +224,8 @@ final class BrewPhotoGalleryModel {
                 method: method,
                 shelfEntryID: bag?.localID,
                 fileURL: url,
-                accessibilityLabel: texts.photoLabel(method: method, bag: bag, date: photo.createdAt)
+                accessibilityLabel: texts.photoLabel(method: method, bag: bag, date: photo.createdAt),
+                fileName: name
             ))
         }
         return items

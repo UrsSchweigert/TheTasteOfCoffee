@@ -8101,42 +8101,6 @@
         }
       }
     },
-    "shelf.entry.attributes.own %@" : {
-      "comment" : "Under a bag's own bean characteristic; the placeholder is the bean's value of it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Kaffee: %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your value for this bag. The coffee's: %@."
-          }
-        }
-      }
-    },
-    "shelf.entry.attributes.own_bean_none" : {
-      "comment" : "Under a bag's own bean characteristic when the bean has no value for it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Der Kaffee hat keinen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your value for this bag. The coffee has none."
-          }
-        }
-      }
-    },
     "shelf.entry.attributes.use_bean.origin" : {
       "comment" : "VoiceOver name of the button that uses the bean's origin again for this bag.",
       "extractionState" : "manual",
@@ -11684,7 +11648,7 @@
       }
     },
     "home.cup_shot.hint" : {
-      "comment" : "Hint of Brew Shot: opens the camera; the brew is asked for after the picture.",
+      "comment" : "Hint of Brew Shot: opens the camera (after a checklist of the brews when there are several).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -11697,42 +11661,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Takes a photo of a brew from the last 20 minutes"
-          }
-        }
-      }
-    },
-    "home.cup_shot.choose_title" : {
-      "comment" : "Title of the choice shown after a Brew Shot photo when several brews were made in the last 20 minutes.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu welchem Brew gehört das Foto?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Which brew is the photo of?"
-          }
-        }
-      }
-    },
-    "home.cup_shot.choose_cancel" : {
-      "comment" : "Cancel button of that choice: the photo is not saved.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbrechen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
           }
         }
       }
@@ -16269,6 +16197,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explore all, browse roasters by country"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_short %@" : {
+      "comment" : "The short mark under a characteristic of a stored bag that holds the bag's own value (M2-T183); %@ is the coffee's value of that characteristic, a vocabulary label. The sentence that explains it is shelf.entry.attributes.own_info, behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigen (Kaffee: %@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own (coffee: %@)"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_short_none" : {
+      "comment" : "The short mark under a characteristic of a stored bag that holds the bag's own value while the coffee has none (M2-T183).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigen (Kaffee: keiner)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own (coffee: none)"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_info" : {
+      "comment" : "Second paragraph behind the info icon of the characteristics group of a bag (M2-T183): what the mark \"Own\" under a characteristic means. It replaces the sentence that stood under each such row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Eigen“ kennzeichnet deinen Wert für diese Packung. Der Wert des Kaffees steht daneben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Own\" marks your value for this bag. The coffee's value stands beside it."
+          }
+        }
+      }
+    },
+    "coffee_averages.empty_short" : {
+      "comment" : "The one short line in the group of a bag's own averages while no brew of the bag is rated (M2-T183). The full sentence, coffee_averages.empty, is behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein bewerteter Brew"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rated brew yet"
+          }
+        }
+      }
+    },
+    "shelf.entry.photos_empty_short" : {
+      "comment" : "The one short line in the photos group of a bag that has no brew photo (M2-T183). The full sentence, shelf.entry.photos_empty, is behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photos yet"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_title" : {
+      "comment" : "Title of the Brew Shot checklist, shown before the camera when several brews were made in the last 20 minutes: which brews the photo is of (M14-T34).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews auf diesem Foto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews in this photo"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_note" : {
+      "comment" : "Footer of the Brew Shot checklist: one photo is taken and it is shown with every ticked brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto, zu sehen bei jedem angehakten Brew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One photo, shown with each ticked brew."
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_take" : {
+      "comment" : "Button of the Brew Shot checklist: opens the camera for the ticked brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto aufnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take photo"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_none" : {
+      "comment" : "VoiceOver hint of the dimmed Take photo button of the Brew Shot checklist when no brew is ticked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hake mindestens einen Brew an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick at least one brew."
           }
         }
       }

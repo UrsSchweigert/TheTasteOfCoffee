@@ -1,9 +1,11 @@
 import Foundation
 
-// Sensible first values in the brew form (M14-T4, review Q2). A blank form used to start every stepper at the
-// middle of its vocabulary range (52.5 g of coffee); now choosing a method fills dose, water, temperature and grind
-// from one bundled reference recipe of that method (ADR 0034). The numbers are a start, not advice: the form's
-// labels are unchanged, nothing says "recommended", and the reference stays apart from community data.
+// Sensible first values in the brew form (M14-T4, review Q2; M14-T33). A blank form used to start every stepper at
+// the middle of its vocabulary range (52.5 g of coffee); now choosing a method always fills dose, water, temperature
+// and grind from one bundled reference recipe of that method (ADR 0034), whether or not the phone has earlier brews
+// of it. A value the recipe does not publish is inferred from the method's typical range, where the set has one
+// (ADR 0034, addendum M14-T33). The numbers are a start, not advice: the form's labels are unchanged, nothing says
+// "recommended", and the reference stays apart from community data.
 
 /// A field of the brew form that a reference recipe can give its first value.
 enum BrewSeedField: CaseIterable, Sendable {
@@ -49,6 +51,21 @@ struct BrewReferenceSeed: Equatable, Sendable {
             water: values.value(of: .water),
             temperature: values.waterTemperature,
             grind: values.value(of: .grind)
+        )
+    }
+
+    /// The seed with the fields it lacks filled from what is typical for the method among its reference recipes
+    /// (M14-T33): the median of the published values, the temperature in whole degrees. A field with no typical
+    /// value stays undefined; a field the method does not allow is never applied (`BrewDraft.apply`).
+    func inferring(from typical: ReferenceRange?) -> BrewReferenceSeed {
+        guard let typical else {
+            return self
+        }
+        return BrewReferenceSeed(
+            dose: dose ?? typical.doseG.median,
+            water: water ?? typical.waterG.median,
+            temperature: temperature ?? typical.waterTempC.map { spread in API.WaterTemperature.celsius(Int(spread.median.rounded())) },
+            grind: grind ?? typical.grindNormalised?.median
         )
     }
 
@@ -125,6 +142,14 @@ extension BrewDraft {
 }
 
 extension ReferenceRecipeSet {
+    /// The first values of `method` (M14-T33): those of its seed recipe and, for a field that recipe does not publish,
+    /// the method's typical value. Nil for a method without reference recipes (batch filter, fully automatic).
+    func seed(for method: Vocabulary.Method) -> BrewReferenceSeed? {
+        seedRecipe(for: method).map { recipe in
+            BrewReferenceSeed(recipe).inferring(from: typicalRange(for: method))
+        }
+    }
+
     /// The one reference recipe a method's first values come from (M14-T4), nil for a method without reference
     /// recipes (batch filter, the machine methods of M9). The set has many recipes per method, so the choice is a
     /// rule, not a list: the recipes with the method's most common published dose (a tie goes to the dose nearer the

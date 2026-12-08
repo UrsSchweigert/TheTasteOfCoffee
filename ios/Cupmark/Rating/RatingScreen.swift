@@ -258,15 +258,23 @@ struct RatingScreen: View {
             if !dynamicTypeSize.isAccessibilitySize {
                 Spacer(minLength: 0)
             }
-            if let text = model.scoreText(for: criterion, locale: locale) {
-                Text(verbatim: text)
+            // The card is as high as the large number from the start (M14-T35): "Not rated" is smaller, and the
+            // first tap on the overall beans would make the card grow and push the rows below it down.
+            ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing) {
+                Text(verbatim: RatingScreen.widestScoreText(locale: locale))
                     .font(Theme.titleFont(.largeTitle))
                     .monospacedDigit()
-                    .accentText()
-            } else {
-                Text(verbatim: L10n.beanRatingNotRated())
-                    .font(.title3)
-                    .secondaryText()
+                    .hidden()
+                if let text = model.scoreText(for: criterion, locale: locale) {
+                    Text(verbatim: text)
+                        .font(Theme.titleFont(.largeTitle))
+                        .monospacedDigit()
+                        .accentText()
+                } else {
+                    Text(verbatim: L10n.beanRatingNotRated())
+                        .font(.title3)
+                        .secondaryText()
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -274,6 +282,11 @@ struct RatingScreen: View {
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityValue(scoreHeaderValue(for: criterion))
         .accessibilityIdentifier("rating-header-score")
+    }
+
+    /// A score as the header writes it, for the room the header keeps: the top of the shown scale, one decimal.
+    static func widestScoreText(locale: Locale) -> String {
+        RatingScale.shownScale.maximum.formatted(StatisticsRules.meanStyle().locale(locale))
     }
 
     private func scoreHeaderValue(for criterion: Vocabulary.Criterion) -> Text {
@@ -354,10 +367,14 @@ struct RatingScreen: View {
                     markerIdentifier: "rating-marker-\(criterion.rawValue)",
                     rowIdentifier: "rating-score-\(criterion.rawValue)",
                     reference: model.referenceLine(for: criterion),
-                    referenceIdentifier: "rating-reference-\(criterion.rawValue)"
+                    referenceIdentifier: "rating-reference-\(criterion.rawValue)",
+                    reservedMarkers: model.markersOnceScored(for: criterion),
+                    reservedReference: model.referenceLineOnceScored(for: criterion)
                 )
             }
-            if !model.draft.isComplete {
+            // While the rating can be changed the row stays, down to 0 (M14-T35): the tap that scores the last
+            // criterion does not take a row away and move what is below.
+            if !model.draft.isComplete || !model.isReadOnly {
                 LabeledContent {
                     Text(model.draft.missingCriteria.count, format: .number)
                 } label: {
@@ -499,7 +516,9 @@ struct RatingScreen: View {
         return Button {
             save()
         } label: {
-            RatingSavePillLabel(remaining: remaining)
+            // The pill keeps the room of the count's line also when nothing is missing (M14-T35): one height from
+            // the first tap to the last.
+            RatingSavePillLabel(remaining: remaining, reserved: model.isReadOnly ? nil : RatingSavePill.remainingText(missing: 2))
         }
         .buttonStyle(.titlePill(.amber))
         .disabled(!model.canSave)
@@ -566,6 +585,11 @@ struct RatingBeanRow: View {
     /// The cupping reference as text (M2-T141), nil until the score is set and where there is none.
     var reference: RatingReferenceLine? = nil
     var referenceIdentifier = "rating-reference"
+    /// The markers and the reference the row gets once its score is set (M14-T35). Before that their lines are
+    /// laid out but not drawn and not read out (no number shows, so nothing anchors the rating): the row has its
+    /// final height from the start, and the first tap on its beans moves nothing below it.
+    var reservedMarkers: RatingMarkers? = nil
+    var reservedReference: RatingReferenceLine? = nil
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -580,10 +604,18 @@ struct RatingBeanRow: View {
                 question: question
             )
             if let markers {
-                markerLabels(markers)
+                markerLabels(markers, identified: true)
+            } else if value == nil, let reservedMarkers {
+                markerLabels(reservedMarkers, identified: false)
+                    .hidden()
+                    .accessibilityHidden(true)
             }
             if let reference {
-                referenceLabel(reference)
+                referenceLabel(reference, identified: true)
+            } else if value == nil, let reservedReference {
+                referenceLabel(reservedReference, identified: false)
+                    .hidden()
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 4)
@@ -591,7 +623,7 @@ struct RatingBeanRow: View {
 
     /// The cupping reference (M2-T141): text only, labelled as the cuppers' reference, never as community or raters;
     /// VoiceOver reads it with the scale.
-    private func referenceLabel(_ reference: RatingReferenceLine) -> some View {
+    private func referenceLabel(_ reference: RatingReferenceLine, identified: Bool) -> some View {
         Text(verbatim: reference.text(locale: locale))
             .font(.footnote)
             .monospacedDigit()
@@ -599,7 +631,7 @@ struct RatingBeanRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(Text(verbatim: reference.spoken(locale: locale)))
-            .accessibilityIdentifier(referenceIdentifier)
+            .accessibilityIdentifier(identified ? referenceIdentifier : "")
     }
 
     /// The numbers of the markers, under the beans at every text size so they never push the
@@ -607,7 +639,7 @@ struct RatingBeanRow: View {
     /// 3.5 of 5", present only while the marker is (after the score is set). Each starts with
     /// the shape of its marker on the row.
     @ViewBuilder
-    private func markerLabels(_ markers: RatingMarkers) -> some View {
+    private func markerLabels(_ markers: RatingMarkers, identified: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let own = markers.own {
                 let mean = own.formatted(StatisticsRules.meanStyle().locale(locale))
@@ -626,7 +658,7 @@ struct RatingBeanRow: View {
                 .accessibilityLabel(Text(verbatim: L10n.ratingMarkerOwnSpoken(
                     AccessibilityValue.ofScale(mean, maximum: RatingScale.shownScale.maximum, locale: locale)
                 )))
-                .accessibilityIdentifier(markerIdentifier)
+                .accessibilityIdentifier(identified ? markerIdentifier : "")
             }
             if let community = markers.community {
                 let text = L10n.coffeeAveragesCommunity(
@@ -646,7 +678,7 @@ struct RatingBeanRow: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: CommunitySpoken.text(community, locale: locale)))
-                .accessibilityIdentifier("\(markerIdentifier)-community")
+                .accessibilityIdentifier(identified ? "\(markerIdentifier)-community" : "")
             }
         }
     }
@@ -794,13 +826,18 @@ enum RatingSavePill {
 }
 
 /// The label of the rating's Save pill: "Save" and, while criteria are missing, how many, side by side; one under the
-/// other at accessibility text sizes, so neither is cut.
+/// other at accessibility text sizes, so neither is cut. There the count's line keeps its room when nothing is
+/// missing any more (`reserved`, drawn hidden), so the pill has one height all the way (M14-T35); side by side the
+/// pill's height is the same with and without the count, and "Save" stays in the middle.
 private struct RatingSavePillLabel: View {
     let remaining: String?
+    /// A count's text of the usual length, for the room kept at accessibility sizes; nil keeps none.
+    var reserved: String? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
             ? AnyLayout(VStackLayout(spacing: 2))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return layout {
@@ -810,14 +847,23 @@ private struct RatingSavePillLabel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
             if let remaining {
-                Text(verbatim: remaining)
-                    .font(.subheadline)
-                    .foregroundStyle(TitlePillKind.amber.contentColour)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(TitlePillMetrics.lineLimit)
-                    .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+                countLine(remaining)
+            } else if stacked, let reserved {
+                countLine(reserved)
+                    .hidden()
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// One line at accessibility sizes (it shrinks instead of wrapping), so the pill's height does not depend on
+    /// the number.
+    private func countLine(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(TitlePillKind.amber.contentColour)
+            .multilineTextAlignment(.center)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : TitlePillMetrics.lineLimit)
+            .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
     }
 }

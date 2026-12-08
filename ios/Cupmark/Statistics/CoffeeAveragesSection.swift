@@ -9,12 +9,16 @@ import SwiftUI
 ///
 /// - Read-only and offline: it shows what `StatisticsRules.coffeeAverages` made from the
 ///   local store. Nothing is typed, nothing is sent.
-/// - No rated brew: one line, "Rate a brew to see your averages here", never zeros.
+/// - No rated brew: one short line, "No rated brew yet", never zeros; "Rate a brew to see your averages here" is
+///   behind the header's info icon (M2-T183).
 /// - One rated brew: its values, and a footer that says they are the one brew's, not an
 ///   average.
 /// - A row is a label, the value (one decimal, device locale) and a bar of the mean as a
 ///   share of the top of the scale, drawn with shapes in the accent colour. The community
 ///   value (M4) shows under the row only when the row has one.
+/// - With three or more criteria that have a value (M2-T182) the order is: chips, count, the diagram of the
+///   shown choice (`CriteriaRadarView`), then the bars inside a nested group "Details"
+///   (`form-averages-details`) that starts closed. With fewer there is no diagram and the bars show directly.
 struct CoffeeAveragesSection: View {
     let averages: CoffeeAverages
     let vocabulary: VocabularyStore
@@ -33,6 +37,9 @@ struct CoffeeAveragesSection: View {
     static let anchor = "coffee-averages-section"
 
     @State private var choice: CoffeeAveragesChoice = .all
+    /// The nested "Details" group with the bars (M2-T182): closed when the screen is made, view state only.
+    @State private var details = SectionCollapse()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -42,7 +49,8 @@ struct CoffeeAveragesSection: View {
     /// The explanation in the header plate: one brew is not an average, several are (M2-T116: it was the last row).
     private var averagesInfo: InfoSpec? {
         if averages.isEmpty {
-            return nil
+            // The empty state is one short line; the sentence that says what to do is here (M2-T183).
+            return InfoSpec(L10n.coffeeAveragesEmpty, identifier: "info-coffee-averages-footer")
         }
         return InfoSpec(shown.ratedBrews == 1 ? L10n.coffeeAveragesFooterSingle : L10n.coffeeAveragesFooterMany, identifier: "info-coffee-averages-footer")
     }
@@ -50,7 +58,7 @@ struct CoffeeAveragesSection: View {
     private var summarySection: some View {
         CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion, info: averagesInfo) {
             if averages.isEmpty {
-                Text(L10n.coffeeAveragesEmpty)
+                Text(L10n.coffeeAveragesEmptyShort)
                     .secondaryText()
                     .accessibilityIdentifier("coffee-averages-empty")
                 // Before the first rated brew the bean's community numbers stand on their own (M4-T24).
@@ -74,15 +82,36 @@ struct CoffeeAveragesSection: View {
                     Text(L10n.statisticsNoKnownScores)
                         .secondaryText()
                 }
-                ForEach(shown.rows) { row in
-                    CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
+                if let axes = radarAxes {
+                    // The diagram first; the bars are the same numbers, one tap away (M2-T182).
+                    CriteriaRadarView(axes: axes)
+                        .frame(maxWidth: .infinity)
+                    // What the community's shape is missing for stands under the diagram, not under the closed bars.
+                    communityNotes
+                    NestedGroupHeader(title: L10n.shelfEntryDetailsHeader, isExpanded: details.isExpanded, identifier: "form-averages-details-header") {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                            details.toggle()
+                        }
+                    }
+                    if details.isExpanded {
+                        bars
+                    }
+                } else {
+                    // Too few criteria for a diagram: the bars as before, not nested, so nothing is lost.
+                    bars
+                    communityNotes
                 }
-                if community.isUnverified {
-                    CommunityUnverifiedLabel()
-                }
-                communityLine
             }
         }
+    }
+
+    /// The marks under the numbers: "unverified" and the community's state without a number.
+    @ViewBuilder
+    private var communityNotes: some View {
+        if community.isUnverified {
+            CommunityUnverifiedLabel()
+        }
+        communityLine
     }
 
     /// The bean's community numbers while the bag has no rated brew (M4-T24): the number of raters once, then one row
@@ -132,6 +161,18 @@ struct CoffeeAveragesSection: View {
 
     private var shown: CoffeeAveragesShown {
         averages.shown(for: choice)
+    }
+
+    /// The bars: one row per criterion with the reference band and the community lines.
+    private var bars: some View {
+        ForEach(shown.rows) { row in
+            CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
+        }
+    }
+
+    /// The axes of the diagram of the shown choice, nil when there is none (`CoffeeAveragesShown.radarAxes`).
+    private var radarAxes: [CriteriaRadarAxis]? {
+        shown.radarAxes(labels: { criterion in label(criterion) }, references: { criterion in reference?.range(for: criterion) })
     }
 
     /// The method switcher (M2-T52, chips in M2-T56b): "All Methods" and each method with enough
