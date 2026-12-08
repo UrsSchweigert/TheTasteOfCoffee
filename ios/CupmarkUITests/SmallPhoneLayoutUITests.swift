@@ -42,7 +42,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         var reachedStatus = false
         for _ in 0..<20 {
             reachedStatus = reachedStatus || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Subscription Status'")).firstMatch.exists
-                || element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status")
+                || (element("settings-subscription-state", in: app).exists && element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status"))
             guard UITestKit.swipeUpIfPossible(app) else { break }
             assertNoHeading()
         }

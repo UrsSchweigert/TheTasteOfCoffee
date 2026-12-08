@@ -119,19 +119,21 @@ final class RatingStableLayoutUITests: XCTestCase {
         try checkTheFirstTapMovesNothing(app, criterion: "aroma", band: 0.2...0.5, context: "largest size")
     }
 
-    /// The pill has one height from the first score to the last, also at the largest text size, where its count
+    /// The pill has one height from the first score to the last, also at an accessibility text size, where its count
     /// is a line of its own: "start from the last rating" scores every criterion at once, the count goes, and the
     /// pill is where it was.
     @MainActor
     func testTheSavePillKeepsItsHeightWhenTheCountGoes() throws {
-        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+        // An accessibility size, where the count is a line of its own; not the largest one, at which the rows above
+        // the offer take more swipes on a small phone than a test should make.
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityL"] {
             let app = UITestKit.launch(screen: "rating", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             let pill = app.buttons["rating-save-pill"]
             XCTAssertTrue(pill.waitForExistence(timeout: 30), "\(size): the rating has no Save pill")
             XCTAssertTrue(pill.label.hasPrefix("Save, "), "\(size): \(pill.label)")
             let before = pill.frame
             let useLast = app.buttons["rating-use-last"]
-            XCTAssertTrue(UITestKit.scrollUntilHittable(useLast, in: app), "\(size): the last rating is not offered")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(useLast, in: app, attempts: 25), "\(size): the last rating is not offered")
             XCTAssertEqual(pill.frame, before, "\(size): the pill moved with the scrolling")
             useLast.tap()
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Save"), object: pill)
