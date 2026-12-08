@@ -8101,42 +8101,6 @@
         }
       }
     },
-    "shelf.entry.attributes.own %@" : {
-      "comment" : "Under a bag's own bean characteristic; the placeholder is the bean's value of it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Kaffee: %@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your value for this bag. The coffee's: %@."
-          }
-        }
-      }
-    },
-    "shelf.entry.attributes.own_bean_none" : {
-      "comment" : "Under a bag's own bean characteristic when the bean has no value for it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Wert für diese Packung. Der Kaffee hat keinen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your value for this bag. The coffee has none."
-          }
-        }
-      }
-    },
     "shelf.entry.attributes.use_bean.origin" : {
       "comment" : "VoiceOver name of the button that uses the bean's origin again for this bag.",
       "extractionState" : "manual",
@@ -16269,6 +16233,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explore all, browse roasters by country"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_short %@" : {
+      "comment" : "The short mark under a characteristic of a stored bag that holds the bag's own value (M2-T183); %@ is the coffee's value of that characteristic, a vocabulary label. The sentence that explains it is shelf.entry.attributes.own_info, behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigen (Kaffee: %@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own (coffee: %@)"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_short_none" : {
+      "comment" : "The short mark under a characteristic of a stored bag that holds the bag's own value while the coffee has none (M2-T183).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigen (Kaffee: keiner)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own (coffee: none)"
+          }
+        }
+      }
+    },
+    "shelf.entry.attributes.own_info" : {
+      "comment" : "Second paragraph behind the info icon of the characteristics group of a bag (M2-T183): what the mark \"Own\" under a characteristic means. It replaces the sentence that stood under each such row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Eigen“ kennzeichnet deinen Wert für diese Packung. Der Wert des Kaffees steht daneben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Own\" marks your value for this bag. The coffee's value stands beside it."
+          }
+        }
+      }
+    },
+    "coffee_averages.empty_short" : {
+      "comment" : "The one short line in the group of a bag's own averages while no brew of the bag is rated (M2-T183). The full sentence, coffee_averages.empty, is behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein bewerteter Brew"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No rated brew yet"
+          }
+        }
+      }
+    },
+    "shelf.entry.photos_empty_short" : {
+      "comment" : "The one short line in the photos group of a bag that has no brew photo (M2-T183). The full sentence, shelf.entry.photos_empty, is behind the group's info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photos yet"
           }
         }
       }

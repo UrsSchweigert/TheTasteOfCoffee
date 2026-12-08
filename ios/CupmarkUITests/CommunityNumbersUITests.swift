@@ -18,7 +18,8 @@ final class CommunityNumbersUITests: XCTestCase {
         UITestKit.element(identifier, in: app)
     }
 
-    /// Opens the first bag of the shelf that has rated brews and scrolls to the averages (a tap on the summary row).
+    /// Opens the first bag of the shelf that has rated brews, scrolls to the averages (a tap on the summary row) and
+    /// opens their "Details" group, where the bars are (M2-T182).
     @MainActor
     private func openBagWithAverages(_ app: XCUIApplication) -> Bool {
         guard UITestKit.expandBags(in: app) else {
@@ -39,7 +40,11 @@ final class CommunityNumbersUITests: XCTestCase {
             let summary = element("coffee-summary", in: app)
             if summary.exists {
                 summary.tap()
-                return element("coffee-averages-count", in: app).waitForExistence(timeout: 10)
+                guard element("coffee-averages-count", in: app).waitForExistence(timeout: 10) else {
+                    return false
+                }
+                // The bars are inside the nested "Details" group, closed at first (M2-T182).
+                return UITestKit.expandFormSection("form-averages-details", in: app)
             }
             app.navigationBars.buttons.firstMatch.tap()
             guard rows.firstMatch.waitForExistence(timeout: 10) else {
@@ -107,7 +112,21 @@ final class CommunityNumbersUITests: XCTestCase {
         let withCommunity = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community average")
         )
-        XCTAssertTrue(withCommunity.firstMatch.waitForExistence(timeout: 15), "the overall row has no community value")
+        // The overall is the last bar, below the diagram and the other bars (M2-T182): the list builds it once it is near.
+        var reached = withCommunity.firstMatch.waitForExistence(timeout: 5)
+        var seenWithCommunity = Set<String>()
+        for _ in 0..<12 where !reached {
+            for row in withCommunity.allElementsBoundByIndex where row.exists {
+                seenWithCommunity.insert(row.label)
+            }
+            guard UITestKit.swipeUpIfPossible(app) else { break }
+            reached = withCommunity.firstMatch.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(reached, "the overall row has no community value")
+        for row in withCommunity.allElementsBoundByIndex where row.exists {
+            seenWithCommunity.insert(row.label)
+        }
+        XCTAssertEqual(seenWithCommunity, ["Overall"], "more than the overall shows a community value")
         XCTAssertEqual(withCommunity.count, 1, "more than the overall shows a community value")
         XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 3.7 of 5, from 12 raters"))
     }
@@ -132,6 +151,33 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertFalse(element("coffee-averages-community-upgrade", in: app).exists)
         let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
         XCTAssertEqual(withCommunity.count, 0)
+    }
+
+    // MARK: - The diagram (M2-T182)
+
+    /// Above the threshold (the server returned the numbers of every criterion) the diagram has the community's
+    /// shape: its value names the community numbers. Below it (not enough raters) it has the user's own only.
+    @MainActor
+    func testTheDiagramNamesTheCommunityNumbersOnlyAboveTheThreshold() throws {
+        let above = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
+        XCTAssertTrue(openBagWithAverages(above), "the bag with averages did not open")
+        let radar = element("criteria-radar", in: above)
+        XCTAssertTrue(UITestKit.scrollToMiddle(radar, in: above, band: 0.1...0.9, attempts: 12), "the diagram is not on the screen")
+        let named = NSPredicate(format: "value CONTAINS %@", "Community")
+        let arrives = XCTNSPredicateExpectation(predicate: named, object: radar)
+        XCTAssertEqual(XCTWaiter().wait(for: [arrives], timeout: 15), .completed, "the diagram does not name the community: \(String(describing: radar.value))")
+        let value = radar.value as? String ?? ""
+        XCTAssertNotNil(value.range(of: #"Community [^;]+ \d+(\.\d)? of 5"#, options: .regularExpression), "the diagram reads '\(value)'")
+        above.terminate()
+
+        let below = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
+        XCTAssertTrue(openBagWithAverages(below), "the bag with averages did not open")
+        XCTAssertTrue(element("coffee-averages-community-not-enough", in: below).waitForExistence(timeout: 15), "no 'not enough ratings' line")
+        let ownOnly = element("criteria-radar", in: below)
+        XCTAssertTrue(UITestKit.scrollToMiddle(ownOnly, in: below, band: 0.1...0.9, attempts: 12), "the diagram is not on the screen")
+        let ownValue = ownOnly.value as? String ?? ""
+        XCTAssertFalse(ownValue.isEmpty, "the diagram has the user's own numbers")
+        XCTAssertFalse(ownValue.contains("Community"), "a community number is read below the threshold: \(ownValue)")
     }
 
     // MARK: - The rating

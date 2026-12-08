@@ -70,7 +70,7 @@ struct CollapsibleSectionHeader: View {
             GeometryReader { proxy in
                 if let anchor, let info {
                     let slot = proxy[anchor]
-                    InfoButton(info.text, identifier: info.identifier, subject: title)
+                    InfoButton(info.text, identifier: info.identifier, subject: title, more: info.more)
                         .frame(width: slot.width, height: slot.height)
                         .position(x: slot.midX, y: slot.midY)
                 }
@@ -122,5 +122,41 @@ struct FinishedSubheader: View {
         .accessibilityHint(Text(L10n.shelfSectionHint))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("shelf-finished-header")
+    }
+}
+
+/// The header of a group nested inside a card of the bag screen (M2-T182: "Details" with the bars inside "My brews"):
+/// a lighter row on the card itself (not the marble plate of a section header), so it reads as a part of the group
+/// around it. One button of at least 44 points; VoiceOver reads the title, the button trait and the value "Expanded"
+/// or "Collapsed". Colours: `TextPrimary` and `Accent` on `Surface` (no new pairing).
+struct NestedGroupHeader: View {
+    let title: LocalizedStringKey
+    let isExpanded: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(Theme.titleFont(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(isExpanded ? L10n.shelfSectionExpanded : L10n.shelfSectionCollapsed))
+        .accessibilityHint(Text(L10n.shelfSectionHint))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(identifier)
     }
 }

@@ -3,8 +3,8 @@ import XCTest
 /// "My brews of this coffee" on the shelf entry screen (M2-T44). The app is started on the
 /// shelf with the Debug-only launch argument (`UITestLaunch`); its fixture store holds one bag
 /// with three rated brews (one per method) and one unrated brew, and a second bag without
-/// brews. One test (one launch) opens the bag with brews and reads the dimension rows and the
-/// number of rated brews, goes back, then opens the bag without brews and reads the empty state. Nothing
+/// brews. One test (one launch) opens the bag with brews and reads the diagram, the dimension rows
+/// (inside the nested "Details" group, M2-T182) and the number of rated brews, goes back, then opens the bag without brews and reads the empty state. Nothing
 /// is typed (invariant 1). The unit tests (`CoffeeAveragesTests`) check the values; this
 /// checks that the section is on the screen, read by VoiceOver as "label, x of 5".
 final class CoffeeAveragesUITests: XCTestCase {
@@ -119,6 +119,7 @@ final class CoffeeAveragesUITests: XCTestCase {
         XCTAssertFalse(element("coffee-averages-empty", in: app).exists, "no empty state beside the values")
 
         checkReferenceCard(app)
+        checkDiagramAndDetails(app)
         checkReferenceBand(app)
 
         // The rows, read by scrolling down through the list (it is lazy): each is one element
@@ -186,6 +187,32 @@ final class CoffeeAveragesUITests: XCTestCase {
 
     }
 
+    /// The diagram comes first and the bars are inside the nested "Details" group, closed at first (M2-T182).
+    @MainActor
+    private func checkDiagramAndDetails(_ app: XCUIApplication) {
+        let radar = element("criteria-radar", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(radar, in: app, band: 0.1...0.9, attempts: 25), "the diagram is on the screen after a rated brew")
+        XCTAssertEqual(radar.label, "Your ratings of this coffee, as a diagram")
+        let value = radar.value as? String ?? ""
+        XCTAssertNotNil(value.range(of: #"Aroma \d+(\.\d)? of 5"#, options: .regularExpression), "the diagram reads its numbers: \(value)")
+        // The bars are not built while Details is closed.
+        let details = app.buttons["form-averages-details-header"]
+        XCTAssertTrue(UITestKit.scrollToMiddle(details, in: app, band: 0.12...0.8, attempts: 12), "the Details group is below the diagram")
+        XCTAssertEqual(details.label, "Details")
+        XCTAssertEqual(details.value as? String, "Collapsed", "Details starts closed")
+        XCTAssertGreaterThan(details.frame.minY, radar.frame.minY, "Details is below the diagram")
+        XCTAssertGreaterThanOrEqual(details.frame.height, 44, "the Details header is a 44 point target")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "coffee-average-row").count, 0, "the bars are not shown until Details is opened")
+        XCTAssertTrue(UITestKit.expandFormSection("form-averages-details", in: app), "Details did not open")
+        XCTAssertTrue(element("coffee-average-row", in: app).waitForExistence(timeout: 10), "the bars are shown once Details is open")
+        // It closes again, and opens again: view state only.
+        details.tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapsed"), object: details)
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Details did not close")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "coffee-average-row").count, 0, "the bars go when Details closes")
+        XCTAssertTrue(UITestKit.expandFormSection("form-averages-details", in: app), "Details did not open again")
+    }
+
     /// The band of a criterion with a range on the user's own bar: its own element, read as "reference range x to y".
     @MainActor
     private func checkReferenceBand(_ app: XCUIApplication) {
@@ -208,13 +235,27 @@ final class CoffeeAveragesUITests: XCTestCase {
         guard let empty = openBag(showing: "coffee-averages-empty", in: app) else {
             return
         }
-        XCTAssertEqual(empty.label, "Rate a brew to see your averages here")
+        // One short line; the sentence is behind the group's info icon (M2-T183).
+        XCTAssertEqual(empty.label, "No rated brew yet")
+        XCTAssertFalse(app.staticTexts["Rate a brew to see your averages here"].exists, "the sentence is no longer on the screen")
+        let info = element("info-coffee-averages-footer", in: app)
+        XCTAssertTrue(info.exists, "the group's header has the info icon")
+        info.tap()
+        let infoText = element("info-coffee-averages-footer-text", in: app)
+        XCTAssertTrue(infoText.waitForExistence(timeout: 5), "the info opens")
+        XCTAssertEqual(infoText.label, "Rate a brew to see your averages here")
+        element("info-coffee-averages-footer-close", in: app).tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: infoText)
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 10), .completed, "Close did not close the info")
         XCTAssertFalse(element("coffee-averages-count", in: app).exists, "no count without rated brews")
         XCTAssertFalse(element("coffee-average-row", in: app).exists, "no rows, and no zeros, without rated brews")
+        XCTAssertFalse(element("criteria-radar", in: app).exists, "no diagram without rated brews")
+        XCTAssertFalse(app.buttons["form-averages-details-header"].exists, "no nested Details without a diagram")
         // M2-T97: a bag without a species gets the arabica reference, and the card says it is assumed.
         UITestKit.scrollToTop(app, until: app.buttons["shelf-entry-brew"])
         let card = element("reference-card", in: app)
         XCTAssertTrue(scrollToMiddle(card, in: app), "a bag without a species shows the assumed arabica card")
         XCTAssertTrue(card.label.contains("Assumed arabica"), "the card says the species is assumed: \(card.label)")
+        XCTAssertFalse(card.label.contains("Species not set"), "why it is assumed is behind the info icon (M2-T183): \(card.label)")
     }
 }

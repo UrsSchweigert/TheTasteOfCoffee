@@ -18,13 +18,16 @@ struct InfoButton: View {
     /// What the icon explains, in words that are on the screen: the header or the row it sits in (M2-T115, M2-T122).
     /// VoiceOver says "More about <subject>".
     let subject: LocalizedStringKey
+    /// Further paragraphs under `text` (M2-T183): notes that stood on the screen and moved behind the icon.
+    let more: [LocalizedStringKey]
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey) {
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey, more: [LocalizedStringKey] = []) {
         self.text = text
         self.identifier = identifier
         self.subject = subject
+        self.more = more
     }
 
     var body: some View {
@@ -42,7 +45,7 @@ struct InfoButton: View {
         .accessibilityHint(Text(L10n.infoHint))
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isShowing) {
-            InfoOverlay(text: text, identifier: identifier) {
+            InfoOverlay(text: text, more: more, identifier: identifier) {
                 isShowing = false
             }
             // A bubble where it fits; a sheet at the accessibility sizes, where the text needs the width.
@@ -84,6 +87,9 @@ private struct InfoOverlay: View {
     private static let width: CGFloat = 280
 
     let text: LocalizedStringKey
+    /// Further paragraphs under `text`; with any, VoiceOver and the UI tests read all of them as the one element
+    /// `<identifier>-text`.
+    var more: [LocalizedStringKey] = []
     let identifier: String
     let close: () -> Void
 
@@ -101,12 +107,19 @@ private struct InfoOverlay: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("\(identifier)-close")
             ScrollView {
-                Text(text)
-                    .font(.callout)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if more.isEmpty {
+                    paragraph(text)
+                        .accessibilityIdentifier("\(identifier)-text")
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        paragraph(text)
+                        ForEach(Array(more.enumerated()), id: \.offset) { _, extra in
+                            paragraph(extra)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("\(identifier)-text")
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -114,6 +127,14 @@ private struct InfoOverlay: View {
         .frame(minWidth: Self.width, idealWidth: Self.width, maxWidth: 400)
         .presentationBackground(Theme.surface)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func paragraph(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -128,11 +149,14 @@ struct InfoSpec {
     /// What the icon explains, where the header's own title does not say it: beside a second icon of the same
     /// header, which VoiceOver could not tell apart otherwise (M2-T163).
     let subject: LocalizedStringKey?
+    /// Further paragraphs under `text` (M2-T183).
+    let more: [LocalizedStringKey]
 
-    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey? = nil) {
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey? = nil, more: [LocalizedStringKey] = []) {
         self.text = text
         self.identifier = identifier
         self.subject = subject
+        self.more = more
     }
 }
 
@@ -145,7 +169,7 @@ struct HeaderInfoButton: View {
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier, subject: spec.subject ?? section)
+            InfoButton(spec.text, identifier: spec.identifier, subject: spec.subject ?? section, more: spec.more)
         }
     }
 }
@@ -170,7 +194,7 @@ struct RowWithInfo<Row: View>: View {
             row
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let info {
-                InfoButton(info.text, identifier: info.identifier, subject: subject)
+                InfoButton(info.text, identifier: info.identifier, subject: subject, more: info.more)
             }
         }
     }

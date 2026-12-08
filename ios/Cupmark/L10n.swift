@@ -212,8 +212,11 @@ enum L10n {
     static var shelfEntryAttributesUseBeanProcess: LocalizedStringKey { "shelf.entry.attributes.use_bean.process" }
     static var shelfEntryAttributesUseBeanRoastLevel: LocalizedStringKey { "shelf.entry.attributes.use_bean.roast_level" }
     /// `%@` is the bean's value of the field: "Your value for this bag. The bean's: Light."
-    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own \(beanValue)") }
-    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_bean_none") }
+    /// The short mark of a characteristic that holds the bag's own value (M2-T183): "Own (coffee: Light)".
+    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own_short \(beanValue)") }
+    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_short_none") }
+    /// What the mark "Own" means, the second paragraph of the group's info (M2-T183).
+    static var shelfEntryAttributesOwnInfo: LocalizedStringKey { "shelf.entry.attributes.own_info" }
     static var syncIssuesTitle: LocalizedStringKey { "sync_issues.title" }
     static var syncIssuesNone: LocalizedStringKey { "sync_issues.none" }
     static var syncIssuesRetry: LocalizedStringKey { "sync_issues.retry" }
@@ -391,6 +394,8 @@ enum L10n {
     // My brews of this coffee, on the shelf entry screen (M2-T44).
     static var coffeeAveragesHeader: LocalizedStringKey { "coffee_averages.header" }
     static var coffeeAveragesEmpty: LocalizedStringKey { "coffee_averages.empty" }
+    /// The one short line of the empty state (M2-T183); the sentence above is behind the group's info icon.
+    static var coffeeAveragesEmptyShort: LocalizedStringKey { "coffee_averages.empty_short" }
     static var coffeeAveragesRatedCount: LocalizedStringKey { "coffee_averages.rated_count" }
     static var coffeeAveragesFooterMany: LocalizedStringKey { "coffee_averages.footer_many" }
     static var coffeeAveragesFooterSingle: LocalizedStringKey { "coffee_averages.footer_single" }
@@ -1016,6 +1021,8 @@ enum L10n {
     static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
+    /// The one short line of the empty photos group (M2-T183); the sentence above is behind the group's info icon.
+    static var shelfEntryPhotosEmptyShort: LocalizedStringKey { "shelf.entry.photos_empty_short" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
