@@ -3,6 +3,7 @@
 - Status: accepted (the owner's answers of 2026-12-01 to decisions 1 to 4 of the M4 planning; the lead's design under ADR 0014 for everything else)
 - Date: 2026-12-01
 - Decided by: owner (hosting, operator login, audit store and retention, rules-only validation first, new routes in the existing API); agent (lead) for the rest
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 

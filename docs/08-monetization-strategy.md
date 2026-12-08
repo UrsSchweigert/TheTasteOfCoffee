@@ -20,7 +20,7 @@ Not pursued: ad networks, paid ranking positions, selling individual ratings or 
 
 - 19.99 EUR a year or 2.99 EUR a month, through Apple In-App Purchase.
 - Every new account has the paid features for 30 days without a card, then stays free or subscribes.
-- Paid: community averages and markers, method breakdown, top recipes, rankings, adding private notes. Free: all personal logging, statistics, export, and the community overall for a coffee the user rated (5-rater rule).
+- Paid: community averages and markers, method breakdown, top recipes, rankings, adding private notes. Free: all personal logging, statistics, export, and the community overall for a coffee the user rated (3-rater rule).
 - This replaces the 29.99 / 3.99 recommendation and the "no free trial" advice below.
 
 ### Retailers
@@ -92,10 +92,10 @@ Numbers in brackets like [S3] point to the Sources section.
 ## Executive summary
 
 1. **Primary path: one consumer subscription, sold through StoreKit 2, priced higher than planned and switched on only where there is data.** Comparable hobby apps charge 33 to 55 a year (Filtru, Vivino, Whiskybase, Untappd) [R]; the planned 19.99 EUR is about half of that. Recommended list price: **29.99 EUR a year, 3.99 EUR a month**, with a first-year launch offer of 19.99 EUR.
-2. **The product must never sell emptiness.** The 5-rater rule means almost no bean has community data at launch. The paywall is shown only on beans that have data, it states how many coffees have data today, and the paid tier is not sold in a storefront before a measurable coverage gate is met (section 4).
+2. **The product must never sell emptiness.** The 3-rater rule means almost no bean has community data at launch. The paywall is shown only on beans that have data, it states how many coffees have data today, and the paid tier is not sold in a storefront before a measurable coverage gate is met (section 4).
 3. **Give-to-get is the trial and the growth loop.** It must depend on having rated the bean, never on consenting to share: making a benefit conditional on consent collides with GDPR Art. 7(4) [A] and with App Review 5.1.1 [V].
 4. **Cloud cost is not the constraint.** A subscriber nets about 1.19 EUR a month at 19.99 and about 1.79 EUR at 29.99 [E]; a user costs well under 0.01 USD a month [D]. About 560 subscribers at 29.99 give 1,000 EUR a month; about 2,240 give 4,000 EUR [E]. The constraint is reach and data density.
-5. **Roasters are the cold-start engine first and a revenue line second.** A roaster who puts an App Store link and an offer code on the bag concentrates ratings on a few beans, which is exactly what the 5-rater rule needs. In return the roaster gets the aggregate view of its own beans. Charge for that only after 24 months or 50 active roasters, 19 to 39 EUR a month, invoiced outside the app.
+5. **Roasters are the cold-start engine first and a revenue line second.** A roaster who puts an App Store link and an offer code on the bag concentrates ratings on a few beans, which is exactly what the 3-rater rule needs. In return the roaster gets the aggregate view of its own beans. Charge for that only after 24 months or 50 active roasters, 19 to 39 EUR a month, invoiced outside the app.
 6. **Rejected or deferred:** advertising and ad networks (invariant 7), sponsored ranking positions (trust), selling or licensing rating data below aggregates (invariant, GDPR, App Review 5.1.2 [V]), Family Sharing at launch (cannot be undone [V]), lifetime purchase and tip jar until the subscription has six months of data, affiliate links until v1 scope is reopened (docs/03 puts them out of scope [D]).
 7. **Measurement works without analytics.** App Store Connect gives subscription retention, conversion, offer performance and peer benchmarks [V]; the nightly job's log line can carry counts (beans above the threshold, entitled profiles). No SDK, no custom metric, no user id.
 8. **Illustrative 36-month net revenue (not a forecast):** conservative about 1,000 EUR, base about 14,000 to 19,000 EUR, ambitious about 100,000 to 160,000 EUR [E]. The spread is the honest message: this is a side income unless distribution through roasters or a second platform works.
@@ -139,7 +139,7 @@ Rules that protect the promise on the companion page ("Your history and your own
 
 ### Give-to-get threshold
 
-Recommended: the user sees the community overall for a bean once they have **one rated brew of that bean in their own log**, and the bean has 5 distinct raters. Derived from the user's own brews, as docs/04 already foresees (there is no per-bean rater list) [D].
+Recommended: the user sees the community overall for a bean once they have **one rated brew of that bean in their own log**, and the bean has 3 distinct raters. Derived from the user's own brews, as docs/04 already foresees (there is no per-bean rater list) [D].
 
 Two collisions to avoid:
 
@@ -199,7 +199,7 @@ Regional prices: Apple offers 800 price points and can equalise from a base stor
 
 | Line | What it is | Collision | Compliant variant | Verdict |
 | --- | --- | --- | --- | --- |
-| **Roaster view of own beans** | The aggregates of a roaster's beans in one place, as a PDF or CSV made by the operator CLI | Invariant 4 (5 raters); App Review 5.1.2: data may not be repurposed without further consent [V]; roasters know their customers, so small cohorts leak | Show only what any subscriber could already see (same aggregates, same threshold, same purpose: "community averages"), bundled per roaster. Delivered outside the app, so no in-app unlock and no IAP question. Free in the first 24 months in exchange for distribution | **Secondary option 1** |
+| **Roaster view of own beans** | The aggregates of a roaster's beans in one place, as a PDF or CSV made by the operator CLI | Invariant 4 (3 raters); App Review 5.1.2: data may not be repurposed without further consent [V]; roasters know their customers, so small cohorts leak | Show only what any subscriber could already see (same aggregates, same threshold, same purpose: "community averages"), bundled per roaster. Delivered outside the app, so no in-app unlock and no IAP question. Free in the first 24 months in exchange for distribution | **Secondary option 1** |
 | **Roaster insight report, paid** | Deeper cuts: trend over time, method mix, flavour-note distribution, comparison with an anonymous peer group | New purpose: needs the consent text to name it from the start, or a new consent. Re-identification in small cohorts (section 8) | Minimum 20 raters per cell, monthly snapshots (not nightly), peer group of at least 10 roasters, no cell below the minimum, lawyer review first | Later, 19 to 39 EUR a month, invoiced |
 | Anonymous benchmark dashboard | "Your washed Ethiopians score 0.4 above the peer median" | As above; also a web client and login, which do not exist | Start as a line in the PDF report; no dashboard until 50 paying roasters | Later |
 | Verified roaster page | A roaster confirms its beans and their attributes | Invariant 1: a roaster-written description is free text; a self-service portal is out of scope [D] | Roaster confirms attributes from pick lists through the operator; a shop link is operator-curated catalogue data, response-only like the Open Food Facts name (ADR 0005) [D]. A "verified by the roaster" label, no text | Bundle with the roaster view |
@@ -228,7 +228,7 @@ The owner wants to sell two kinds of placements. This replaces "Reject for 24 mo
 
 Conditions that keep the design inside the invariants and the trust the numbers depend on (all lead recommendations, to confirm at M4 planning):
 
-- **Never in a ranking or a search result list.** A placement sits on its own shelf or card, labelled "Sponsored" ("Anzeige" in German) for premium and "Paid link" for affiliate, in every language the app speaks. It never changes the order, the mean, the spread or the 5-rater rule of any aggregate. The roaster terms say so; the paying roaster's own beans are rated like any other.
+- **Never in a ranking or a search result list.** A placement sits on its own shelf or card, labelled "Sponsored" ("Anzeige" in German) for premium and "Paid link" for affiliate, in every language the app speaks. It never changes the order, the mean, the spread or the 3-rater rule of any aggregate. The roaster terms say so; the paying roaster's own beans are rated like any other.
 - **No ad network, no tracking (invariants 1, 7, 8).** The operator curates the placements in the catalogue (like the bean catalogue, D3 and ADR 0005): the strings (names, link, logo) are operator-written catalogue data that the app only displays; no user types anything and no API field takes an arbitrary string from a client (the client sends a placement id at most, never a string). No impression or click log per user; first-party counts only, as in section 6 (the number of times a placement was served, not who saw it). Affiliate links are plain outbound links opened in the system browser with a fixed partner parameter; the retailer's own cookies are the retailer's.
 - **"Local" without the location permission.** Premium placements are bound to a region from a closed list (for example the German federal states and the neighbouring countries), chosen by the user once from a pick list in Settings (a vocabulary id, no free text) and by the operator for each placement. This needs no location permission of its own. Since M2-T73b the app does ask for when-in-use location, for the on-device nearby roaster and coffee shop search (ADR 0045), and the privacy policy says so; the regions do not use it. A user who picks no region sees no premium shelf. Coarse location would be a separate decision (privacy manifest, App Privacy answers).
 - **Cost (invariant 5):** a small catalogue table, read through the same path as bean data; a few cents a month at the sizes of section 5. No fixed-fee resource. The owner's invoices need no cloud resource.
@@ -242,9 +242,9 @@ Open decisions: who sees which placement (free, paid, both); the fee model and p
 
 ### Where the value comes from
 
-A bean page is worth something when at least 5 distinct people rated the bean [D]. Value therefore grows with ratings per bean, not with users. Ten thousand users who each rate a different micro-lot produce nothing.
+A bean page is worth something when at least 3 distinct people rated the bean [D]. Value therefore grows with ratings per bean, not with users. Ten thousand users who each rate a different micro-lot produce nothing.
 
-Rough density model [E]. Assume 1,000 consenting users who each rate 10 different beans a year: 10,000 user-bean pairs. Spread evenly over 2,000 beans that is 5 per bean, just at the threshold, so real (uneven) distribution leaves most beans below it. Concentrated on 400 beans it is 25 per bean. Density is a matter of concentration: one region, one catalogue.
+Rough density model [E]. Assume 1,000 consenting users who each rate 10 different beans a year: 10,000 user-bean pairs. Spread evenly over 2,000 beans that is 5 per bean, only a little above the threshold of 3, so real (uneven) distribution leaves many beans below it. Concentrated on 400 beans it is 25 per bean. Density is a matter of concentration: one region, one catalogue.
 
 Three consequences:
 
@@ -254,7 +254,7 @@ Three consequences:
 
 ### How monetization avoids selling emptiness
 
-1. **Coverage gate before the paid tier is sold.** Do not offer the subscription in a storefront until both hold [A]: at least 200 beans have 5 raters, and at least 30% of users active in the last 30 days have 3 or more beans on their shelf with community data. Both are counts the nightly job can write to its log line. Until then the app is free and says "community data is growing".
+1. **Coverage gate before the paid tier is sold.** Do not offer the subscription in a storefront until both hold [A]: at least 200 beans have 3 raters, and at least 30% of users active in the last 30 days have 3 or more beans on their shelf with community data. Both are counts the nightly job can write to its log line. Until then the app is free and says "community data is growing".
 2. **The paywall appears only on a bean that has data.** A bean below the threshold shows "not enough ratings yet", with no purchase prompt. This is already the mitigation in docs/03 [D].
 3. **The paywall states coverage as a number**: "Community data for N coffees, M of them on your shelf". A number from the nightly job, not text.
 4. **Launch price while thin**: the first-year offer of 19.99.
@@ -262,13 +262,13 @@ Three consequences:
 
 ### Roaster-driven onboarding
 
-A roaster adds an App Store link and a code to bags, shipping notes and the shop. Its customers all own the same few beans, so those beans pass 5 raters within weeks. The roaster gets the aggregate view (section 3). Two Apple mechanisms make this measurable without tracking: App Store Connect campaign links attribute downloads to a source, and offer codes can be custom words whose redemptions are reported by App Store Server Notifications [V]. One code per roaster gives a per-roaster count with no SDK and no user-level data.
+A roaster adds an App Store link and a code to bags, shipping notes and the shop. Its customers all own the same few beans, so those beans pass 3 raters within weeks. The roaster gets the aggregate view (section 3). Two Apple mechanisms make this measurable without tracking: App Store Connect campaign links attribute downloads to a source, and offer codes can be custom words whose redemptions are reported by App Store Server Notifications [V]. One code per roaster gives a per-roaster count with no SDK and no user-level data.
 
 Risk: a roaster's fans rate kindly. The daily one-vote rule, the cap and the plausibility rules of ADR 0035 limit volume, not bias [D]. Mitigation in section 8.
 
 ### Give-to-get as the loop
 
-Rate a bean, see the community overall, see that the full profile exists, buy or keep rating. Every rating also moves another bean towards 5. The loop only turns if a meaningful share of rated beans have data, which is why the coverage gate and the regional focus come first.
+Rate a bean, see the community overall, see that the full profile exists, buy or keep rating. Every rating also moves another bean towards 3. The loop only turns if a meaningful share of rated beans have data, which is why the coverage gate and the regional focus come first.
 
 ## 5 Unit economics
 
@@ -360,7 +360,7 @@ Invariant 5 needs an approved ADR for each [D]. A rule the owner can apply [A]: 
 
 Counts only, no user id, no bean id, no text, written to the nightly job's one log line (ADR 0035 keeps custom metrics out, and they would cost a fee per metric) [D]:
 
-- beans with 5 or more raters, in total and added this week;
+- beans with 3 or more raters, in total and added this week;
 - share of shelf entries whose bean has community data (the coverage the user actually feels);
 - profiles that consent to sharing, as a count;
 - profiles with an active entitlement, by product id (a closed list);
@@ -414,7 +414,7 @@ Family Sharing, lifetime, tip jar, free trial, roaster portal, affiliate links, 
 | Lapsed subscriber | Explore locks; everything else stays; win-back offers after one month | Holding own data back would break the free promise |
 | Price ids | Products configurable in App Store Connect, not hard-coded prices in the app | Every price test needs a release |
 | Top-recipe ranges | Part of paid; minimum cups per method decided in M4 [D] | This is the prosumer's and the café's reason to pay |
-| Ranking rule | Rank only beans with a higher minimum than 5 raters and by a cautious estimate, not the raw mean [A] | Rankings of 5-rater beans are noise and easy to game |
+| Ranking rule | Rank only beans with a higher minimum than 3 raters and by a cautious estimate, not the raw mean [A] | Rankings of 3-rater beans are noise and easy to game |
 
 ## 8 Legal, ethical and trust risks
 
@@ -424,8 +424,8 @@ Not legal advice. Every row marked [A] or [R] needs a lawyer before the paid lau
 | --- | --- | --- |
 | Consent that is not free | A benefit tied to consent; unclear purpose | Give-to-get independent of consent; the consent text names each use; withdrawal in one tap, effective at the next nightly run [D] |
 | Purpose creep (B2B) | App Review: data collected for one purpose may not be repurposed without further consent; data may be shared with third parties only to improve the app or serve advertising [V]. Whether anonymous aggregates are "data collected from apps" in that sense is untested [A] | Roaster view limited to what subscribers see; anything deeper only after consent wording, lawyer review and a higher minimum |
-| "They sell my data" | Named as a risk in docs/03 [D] | Say it plainly at onboarding: "Subscribers and the roaster of a bean see averages. Nobody sees your ratings." No licensing of the data set. Publish the 5-rater rule and the roaster rules on the companion page |
-| Re-identification in small cohorts | Differencing: if a bean goes from 5 to 6 raters overnight, the new rater's score is about 6 x new mean minus 5 x old mean. With means rounded to 0.1 the error is about plus or minus 0.55 points [E]. A roaster may know who bought yesterday. The per-part 5-rater rule [D] prevents reading one user out of a part, not this | For anything a roaster sees: minimum 20 raters, monthly snapshots, no day-level history. For subscribers: consider showing the rater count in bands and delaying the first display until a second rater joins after the fifth [A]. European guidance names singling out, linkability and inference as the tests [S23] [R]; new EDPB guidelines on anonymisation are reported for 2026 and should be read by the lawyer [S23] [R] |
+| "They sell my data" | Named as a risk in docs/03 [D] | Say it plainly at onboarding: "Subscribers and the roaster of a bean see averages. Nobody sees your ratings." No licensing of the data set. Publish the 3-rater rule and the roaster rules on the companion page |
+| Re-identification in small cohorts | Differencing: if a bean goes from 3 to 4 raters overnight, the new rater's score is about 4 x new mean minus 3 x old mean. With means rounded to 0.1 the error is about plus or minus 0.35 points [E]. A roaster may know who bought yesterday. The per-part 3-rater rule [D] prevents reading one user out of a part, not this | For anything a roaster sees: minimum 20 raters, monthly snapshots, no day-level history. For subscribers: consider showing the rater count in bands and delaying the first display until a second rater joins after the third [A]. European guidance names singling out, linkability and inference as the tests [S23] [R]; new EDPB guidelines on anonymisation are reported for 2026 and should be read by the lawyer [S23] [R] |
 | Cancellation button | German law requires a cancellation button for paid subscriptions concluded online; the Federal Court of Justice is reported to have held in autumn 2026 that this also covers apps [S24] [R]. Whether the developer or Apple is the obliged party for an In-App Purchase is open [A] | "Manage subscription" in Settings (system sheet), plus a cancellation notice and contact on the companion page |
 | Withdrawal right and button | 14-day withdrawal for digital content, which ends early only with express consent and confirmation [S25] [R]; a withdrawal button for online contracts, apps included, is reported to apply in Germany from 19 June 2026 [S26] [R]. Apple handles purchase and refund; the split of duties is open [A] | Lawyer; describe the refund path in the terms |
 | Renewal terms | German rules on automatic renewal of consumer contracts may limit yearly renewal [A] | Lawyer; if in doubt, sell the monthly plan prominently |
@@ -494,7 +494,7 @@ First-party or App Store Connect signals only. Review at 6 and 12 months after t
 
 | Signal | Source | Continue | Rethink |
 | --- | --- | --- | --- |
-| Beans with 5 or more raters | Nightly log line | 200 at month 6; 500 at month 12 (docs/03 aims at the 500 most-logged beans within six months [D]) | Under 50 at month 6 |
+| Beans with 3 or more raters | Nightly log line | 200 at month 6; 500 at month 12 (docs/03 aims at the 500 most-logged beans within six months [D]) | Under 50 at month 6 |
 | Share of shelf entries with community data | Nightly log line | 30% or more | Under 10% |
 | Share of users who consent to sharing | Count of profiles | 60% or more | Under 30%: the wording or the trust is wrong |
 | First rated brew on day one | Count of profiles with a rated brew within a day of creation | 60% (docs/03 target [D]) | Under 30% |

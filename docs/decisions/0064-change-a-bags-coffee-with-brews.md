@@ -4,6 +4,7 @@
 - Date: 2026-12-04
 - Decided by: owner for the change itself (2026-12-04: allow it with existing brews, even if that means recalculation); lead (ADR 0014) for everything else
 - Changes: the bean lock of D14 (docs/07, ADR 0012). The delete lock stays.
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 
