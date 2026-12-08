@@ -19,9 +19,10 @@ final class BagPhotosModel {
         self.init(shelfEntry: shelfEntry, gallery: BrewPhotoGalleryModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    /// This bag's photos only; another bag's, or a brew without a bag, never.
+    /// This bag's photos only; another bag's, or a brew without a bag, never. A Brew Shot picture that several of
+    /// the bag's brews share (M14-T34) is shown once.
     var items: [BrewPhotoGalleryItem] {
-        gallery.allItems.filter { item in item.shelfEntryID == shelfEntryID }
+        BrewPhotoGalleryItem.oncePerBag(gallery.allItems.filter { item in item.shelfEntryID == shelfEntryID })
     }
 
     var loadFailed: Bool { gallery.loadFailed }

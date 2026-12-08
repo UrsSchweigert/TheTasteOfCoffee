@@ -2437,9 +2437,12 @@ test('the title screen: no typed text, no network, device photos only, the old i
   }
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   // A bag's name is untrusted Open Food Facts text: verbatim only.
-  assert.match(masked(`${dir}/HomeCarouselView.swift`), /Text\(verbatim: title\)/);
-  // Cup Shot goes through the brew photos flow, the photos row reads the store.
-  assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
+  // (M7-T108: the name is drawn by the one shared bag view, `BagFigure`, which the carousel uses.)
+  assert.match(masked('ios/Cupmark/BagLook/BagFigure.swift'), /Text\(verbatim: title\)/);
+  assert.match(masked(`${dir}/HomeCarouselView.swift`), /BagFigure\(/);
+  // Brew Shot stores through the brew photos part of the store (M14-T34: one file, a record per chosen brew),
+  // the photos row reads the store.
+  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: brews, jpeg: jpeg/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
@@ -2482,8 +2485,12 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(cupShot, /static let recentWindow: TimeInterval = 20 \* 60/);
   assert.match(cupShot, /age >= 0 && age <= recentWindow/);
   assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
-  assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
-  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
+  // M14-T34: with several recent brews a checklist sheet comes before the camera (the dialog after the picture is
+  // gone); the camera opens when the sheet has closed.
+  assert.doesNotMatch(shelfCode, /\.confirmationDialog\(/);
+  assert.match(shelfCode, /\.sheet\(isPresented: \$cupShot\.isSelecting, onDismiss:/);
+  assert.match(shelfCode, /CupShotSelectionSheet\(cupShot: cupShot\)/);
+  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing\)/);
   // M2-T60: no navigation bar on the title screen: the app's name (M2-T123: logo and word, the VoiceOver heading)
   // and the gear are a row in the top safe-area inset; the navigation title stays only as the back button label.
   assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
@@ -2517,8 +2524,10 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
+  // (M7-T108: the name and the score on the bag are drawn by the shared `BagFigure`.)
+  const bagFigure = masked('ios/Cupmark/BagLook/BagFigure.swift');
+  assert.match(bagFigure, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
+  assert.match(bagFigure, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
   assert.match(carousel, /HomeBagScore\.text/);
   assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
@@ -2953,6 +2962,8 @@ const SCREEN_STRUCTS = {
   'Brew/BrewListScreen.swift': ['BrewListScreen'],
   'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
   'BagName/BagNameSheet.swift': ['BagNameSheet'],
+  // M14-T34: the Brew Shot's checklist of the recent brews, a sheet over the title screen.
+  'Home/CupShotSelectionSheet.swift': ['CupShotSelectionSheet'],
   'Brew/RecipeViews.swift': ['RecipeListScreen'],
   'Brew/StartingPointViews.swift': ['StartingPointGroupScreen', 'StartingPointScreen'],
   'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
@@ -3588,7 +3599,7 @@ test('every confirmation of a destructive step is an alert with an explicit Canc
   for (const file of walk('ios/Cupmark')) {
     const text = raw(file);
     assert.doesNotMatch(
-      text.replace(/\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)[\s\S]*?\n        \}\n/, ''),
+      text,
       /\.confirmationDialog\(/,
       `${file}: a confirmation is an .alert (a popover confirmation dialog has no Cancel button)`
     );

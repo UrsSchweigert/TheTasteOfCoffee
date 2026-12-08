@@ -71,6 +71,55 @@ final class BagPhotosModelTests: XCTestCase {
         XCTAssertEqual(minutes(try model(second, store)), [2])
     }
 
+    /// M14-T34: one Brew Shot picture of three brews of a bag is one tile of that bag, and one of another bag whose
+    /// brew is in the picture too; the gallery counts it once per bag. Removing it from the brew that stands for
+    /// it leaves it with the next one, so the picture stays until its last brew of the bag lets go of it.
+    func testAPictureSharedByBrewsOfABagIsShownOncePerBag() throws {
+        let store = try makeStore()
+        let first = try StoreFixtures.syncedShelfEntry(in: store)
+        let second = try secondBag(in: store)
+        let brews = try [brew(in: store, on: first, photoAt: []), brew(in: store, on: first, photoAt: [1]), brew(in: store, on: first, photoAt: [])]
+        let other = try brew(in: store, on: second, photoAt: [])
+        let shared = try store.addBrewPhoto(
+            toBrewsWithLocalIDs: brews.map(\.localID) + [other.localID], jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: 5)
+        )
+        XCTAssertEqual(shared.count, 4)
+
+        let ofFirst = try model(first, store)
+        XCTAssertEqual(minutes(ofFirst), [5, 1], "the shared picture once, then the brew's own photo")
+        XCTAssertEqual(minutes(try model(second, store)), [5])
+
+        let vocabulary = try VocabularyStore.load(from: Bundle(for: AppBundleToken.self))
+        let gallery = BrewPhotoGalleryModel(store: store, vocabulary: vocabulary, language: .en)
+        gallery.reload()
+        XCTAssertEqual(gallery.allItems.count, 5, "a record per brew")
+        XCTAssertEqual(gallery.count, 3, "the shared picture once per bag, and the own photo")
+        gallery.bagFilter = first.localID
+        XCTAssertEqual(gallery.count, 2)
+
+        // The tile's record is removed: the picture is still on two brews of the bag, so the tile stays.
+        let shown = try XCTUnwrap(ofFirst.items.first)
+        try store.deleteBrewPhoto(localID: shown.id)
+        ofFirst.reload()
+        XCTAssertEqual(minutes(ofFirst), [5, 1])
+        XCTAssertNotEqual(ofFirst.items.first?.id, shown.id)
+        XCTAssertNotNil(ofFirst.items.first?.fileURL, "the file is kept for the others")
+    }
+
+    func testTheSameFileIsMergedOnlyWithinOneBagAndNeverWithoutAName() {
+        let bag = UUID()
+        let otherBag = UUID()
+        func item(_ file: String, _ bag: UUID?) -> BrewPhotoGalleryItem {
+            BrewPhotoGalleryItem(
+                id: UUID(), brewLocalID: UUID(), createdAt: BrewPhotoFixtures.start, method: nil, shelfEntryID: bag,
+                fileURL: nil, accessibilityLabel: file, fileName: file
+            )
+        }
+        let items = [item("a.jpg", bag), item("a.jpg", bag), item("a.jpg", otherBag), item("b.jpg", bag), item("", bag), item("", bag), item("a.jpg", nil), item("a.jpg", nil)]
+        let once = BrewPhotoGalleryItem.oncePerBag(items)
+        XCTAssertEqual(once.map(\.id), [items[0], items[2], items[3], items[4], items[5], items[6]].map(\.id))
+    }
+
     func testABagWithoutPhotosHasNoneAlthoughAnotherBagHas() throws {
         let store = try makeStore()
         let first = try StoreFixtures.syncedShelfEntry(in: store)

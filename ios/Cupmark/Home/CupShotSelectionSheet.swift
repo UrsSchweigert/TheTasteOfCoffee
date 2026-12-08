@@ -21,8 +21,11 @@ struct CupShotSelectionSheet: View {
                     }
                 } footer: {
                     Text(L10n.homeCupShotSelectNote)
+                        .sectionNotePlate()
                 }
+                .surfaceRow()
             }
+            .marbleScreen()
             .accessibilityIdentifier("cup-shot-selection")
             .safeAreaInset(edge: .bottom) {
                 Button {

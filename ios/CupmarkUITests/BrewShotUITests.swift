@@ -21,7 +21,7 @@ final class BrewShotUITests: XCTestCase {
         add(screenshot)
     }
 
-    /// The number of brew photos the gallery counts (one per photo and brew); the gallery is left again.
+    /// The number of brew photos the gallery counts (a picture once per bag); the gallery is left again.
     @MainActor
     private func galleryCount(_ app: XCUIApplication) throws -> Int {
         let link = UITestKit.element("shelf-photo-gallery", in: app)
@@ -92,7 +92,41 @@ final class BrewShotUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("home-cup-shot-saved", in: app).waitForExistence(timeout: 15), "the photo was not saved")
         XCTAssertFalse(options.firstMatch.exists, "no question after the picture")
 
-        XCTAssertEqual(try galleryCount(app), before + 2, "the picture is on the two ticked brews and not on the third")
+        // One picture: the gallery shows it once for the bag, although two brews have it.
+        XCTAssertEqual(try galleryCount(app), before + 1, "one picture of two brews of one bag is one tile in the gallery")
+
+        // Exactly the ticked brews have it: the bag's brew list is newest first, as the checklist was, so the
+        // first and the third brew show the photo on their rating and the second (unticked) has none.
+        let tile = app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.first
+        XCTAssertTrue(UITestKit.openBag(fromTile: try XCTUnwrap(tile, "the shelf has no bag"), in: app), "the bag did not open")
+        // "Photos of this Bag" shows the picture once too, beside the fixture's photos of this bag.
+        let brews = UITestKit.element("shelf-entry-brews", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
+        brews.tap()
+        let rows = app.buttons.matching(identifier: "brew-list-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "the brew list did not open")
+        XCTAssertEqual(try (0..<3).map { index in try brewHasPhoto(at: index, in: app) }, [true, false, true], "the picture is on the two ticked brews and not on the third")
+    }
+
+    /// Opens the brew at `index` of the brew list, reads whether its rating shows a photo, and goes back.
+    @MainActor
+    private func brewHasPhoto(at index: Int, in app: XCUIApplication) throws -> Bool {
+        let rows = app.buttons.matching(identifier: "brew-list-row")
+        let row = rows.element(boundBy: index)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "brew \(index) is not in reach")
+        row.tap()
+        XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 15), "the rating of brew \(index) did not open")
+        let photo = UITestKit.element("brew-photo-thumbnail", in: app)
+        let none = UITestKit.element("brew-photos-empty", in: app)
+        // The photos are below the criteria: the list builds them once they are near.
+        for _ in 0..<20 where !photo.exists && !none.exists {
+            guard UITestKit.swipeUpIfPossible(app) else { break }
+        }
+        XCTAssertTrue(photo.exists || none.exists, "the photos of brew \(index) did not come into view")
+        let has = photo.exists
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "the brew list did not come back")
+        return has
     }
 
     /// One recent brew: as before M14-T34, the camera opens at once and the photo is saved on that brew.
