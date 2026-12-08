@@ -224,7 +224,6 @@ extension BagLookMaker {
         return BagLookMaker(
             vision: vision,
             art: { isBlack in isBlack ? black : cream },
-            cream: Theme.creamComponents,
             labelAspect: HomeSceneLayout.photoLabelAspect
         )
     }

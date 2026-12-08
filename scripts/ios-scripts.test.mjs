@@ -1458,7 +1458,11 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   // M2-T147: off but tappable, so the action itself guards and a tap says why.
   // M2-T189: the screen has no control to change the coffee any more (the store path stays for the sync).
   assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
-  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the store path of a coffee change is kept');
+  // M2-T196: the editor's own change of the coffee is gone with its last caller; the store path stays for the sync.
+  assert.doesNotMatch(editor, /chooseBean|takeReplacedBag|coffeeChangeMoves|stageCoffeeChange/, 'no coffee change in the editor model');
+  const shelfStore = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Store/AccountStore+Shelf.swift'), 'utf8')).masked;
+  assert.match(shelfStore, /func changeCoffee\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
+  assert.match(shelfStore, /func stageCoffeeChange\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
   assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });

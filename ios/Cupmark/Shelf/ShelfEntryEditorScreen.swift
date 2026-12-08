@@ -81,10 +81,9 @@ struct ShelfEntryEditorScreen: View {
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
-        replacing: UUID? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
-        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store, replacing: replacing))
+        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
@@ -127,10 +126,10 @@ struct ShelfEntryEditorScreen: View {
                 CatalogueRecordSection(record: catalogueRecord)
             }
             if let route = brewRoute {
+                actionsSection(route)
                 // The criteria diagram, first under the action bar and in no group (M2-T198); nothing with fewer
                 // than three criteria with a value.
                 CoffeeDiagramSection(averages: shownAverages, choice: averagesChoice, vocabulary: vocabulary, language: language, reference: model.tasteReference)
-                actionsSection(route)
             }
             if let issue = model.issue {
                 Section {
@@ -368,12 +367,12 @@ struct ShelfEntryEditorScreen: View {
         }
         return BagGraphicChoice.choose(look: model.store.bagLookLibrary.look(of: localID), localID: localID)
     }
+
     /// The bag's own averages with the bean's community numbers on the rows the server gave them (M4-T23): what the
     /// diagram and "My brews" both show.
     private var shownAverages: CoffeeAverages {
         model.averages.withCommunity(community.state.values)
     }
-
 
     /// The score the shelf writes on this bag (`HomeBagScore`): the bag's own mean overall, nil without a rated brew.
     private var bagScore: String? {

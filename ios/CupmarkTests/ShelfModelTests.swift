@@ -93,19 +93,18 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertTrue(entries.allSatisfy { entry in entry.bean?.localID == cached.localID })
     }
 
-    func testANewEntryHasNoBeanChangeAndNoRemoval() throws {
+    func testANewEntryHasNoRemoval() throws {
         let store = try AccountStore.inMemory()
         let model = try editor(.add(try pickedBean(otherBeanID)), store)
-        XCTAssertFalse(model.canChangeBean)
         XCTAssertFalse(model.canDelete)
         XCTAssertFalse(model.delete())
         XCTAssertNil(model.bean.name)
         XCTAssertEqual(model.bean.attributes.map(\.field), [.process])
     }
 
-    // MARK: - With brews: the removal is off, the coffee can change (ADR 0012, ADR 0064)
+    // MARK: - With brews: the removal is off (ADR 0012)
 
-    func testWithABrewTheRemovalIsDisabledWithAReasonAndTheCoffeeCanChange() throws {
+    func testWithABrewTheRemovalIsDisabledWithAReason() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(to: entry, in: store)
@@ -114,7 +113,6 @@ final class ShelfModelTests: XCTestCase {
 
         XCTAssertEqual(model.brewCount, 1)
         XCTAssertEqual(model.lockReason, .hasBrews)
-        XCTAssertTrue(model.canChangeBean, "ADR 0064: another coffee with brews")
         XCTAssertFalse(model.canDelete)
         XCTAssertFalse(model.delete())
         XCTAssertEqual(try store.shelfEntries().map(\.localID), [entry.localID])
@@ -128,26 +126,24 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(try queue(store), ["update shelf_entry"])
     }
 
-    // MARK: - A wrong scan can be removed or put on another coffee (M2-T110, M2-T152)
+    // MARK: - A wrong scan can be removed (M2-T110); the coffee change is the store's (ADR 0064)
 
-    func testABagWithoutBrewsOffersBothWaysOutAndABagWithBrewsOnlyTheCoffeeChange() throws {
+    func testABagWithoutBrewsCanBeRemovedAndABagWithBrewsSaysWhyNot() throws {
         let store = try AccountStore.inMemory()
         let free = try StoreFixtures.syncedShelfEntry(in: store)
         let freeModel = try editor(.edit(free.localID), store)
-        XCTAssertTrue(freeModel.canChangeBean, "Choose a different coffee")
         XCTAssertTrue(freeModel.canDelete, "Remove this bag")
         XCTAssertNil(freeModel.lockReason)
-        XCTAssertEqual(freeModel.coffeeChangeMoves(), CoffeeChangeMoves(brews: 0, ratings: 0), "nothing moves: no confirmation")
 
         try addBrew(to: free, in: store)
         let lockedModel = try editor(.edit(free.localID), store)
-        XCTAssertTrue(lockedModel.canChangeBean)
         XCTAssertFalse(lockedModel.canDelete)
         XCTAssertEqual(lockedModel.lockReason, .hasBrews, "the screen explains why")
     }
 
-    /// The confirmation counts what this device knows (ADR 0064 point 16): live brews, and of them the rated ones.
-    func testTheConfirmationCountsTheLiveBrewsAndTheRatedOnes() throws {
+    /// What a coffee change moves with the bag (ADR 0064 point 16), as the store counts it: live brews, and of them
+    /// the rated ones.
+    func testABagCountsItsLiveBrewsAndTheRatedOnes() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(to: entry, in: store)
@@ -156,19 +152,19 @@ final class ShelfModelTests: XCTestCase {
         let removed = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T10:00:00.000Z"), serverID: "01JD00000000000000000BREW3")
         try store.addBrew(removed, shelfEntry: entry, syncState: .synced)
         try store.markDeleted(removed)
-        let model = try editor(.edit(entry.localID), store)
 
-        XCTAssertEqual(model.coffeeChangeMoves(), CoffeeChangeMoves(brews: 2, ratings: 1))
+        XCTAssertEqual(entry.liveBrewCount, 2)
+        XCTAssertEqual(entry.liveRatedBrewCount, 1)
 
-        // A brew logged while the screen is open is counted at the tap.
         let later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T11:00:00.000Z"), serverID: "01JD00000000000000000BREW4")
         try store.addBrew(later, shelfEntry: entry, syncState: .synced)
-        XCTAssertEqual(model.coffeeChangeMoves(), CoffeeChangeMoves(brews: 3, ratings: 2))
-        XCTAssertNil(try editor(.add(try StoreFixtures.bean()), store).coffeeChangeMoves(), "a bag being added has none")
+        XCTAssertEqual(entry.liveBrewCount, 3)
+        XCTAssertEqual(entry.liveRatedBrewCount, 2)
     }
 
-    /// The change with brews (ADR 0064): one local write of the same bag and one queued `change_bean`; the brews do
-    /// not change and queue nothing; the bag keeps its other values.
+    /// The change with brews (ADR 0064), as the store writes it (the bag screen has no control for it since
+    /// M2-T189): one local write of the same bag and one queued `change_bean`; the brews do not change and queue
+    /// nothing; the bag keeps its other values, and an open bag screen shows the new coffee after its refresh.
     func testABagWithBrewsMovesToAnotherCoffeeWithItsBrewsInOneUpdate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
@@ -178,10 +174,12 @@ final class ShelfModelTests: XCTestCase {
         let purchase = entry.purchaseDate
         let model = try editor(.edit(entry.localID), store)
 
-        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
-        XCTAssertFalse(model.canSave, "written as it is chosen (M2-T168)")
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
+        model.refresh()
 
         XCTAssertNil(model.failure)
+        XCTAssertFalse(model.canSave, "a stored bag has no Save (M2-T168)")
+        XCTAssertEqual(model.bean, ShelfBeanSummary(other), "the open screen shows the new coffee")
         XCTAssertEqual(entry.bean?.localID, other.localID)
         XCTAssertEqual(entry.purchaseDate, purchase)
         XCTAssertEqual(entry.syncState, .pendingUpdate)
@@ -192,45 +190,6 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertEqual(try entry.apiInput().beanId, otherBeanID)
         // The personal statistics follow: the brew's coffee is the bag's.
         XCTAssertEqual(StatisticsBrew.values(of: [brew]).first?.bean?.id, other.localID)
-    }
-
-    /// "Scan or describe another coffee" (M2-T152, ADR 0064 point 11): the flow's Save puts the same bag on the new
-    /// coffee with its own dates, and adds no bag; the old way (add a bag, remove the old one) is gone.
-    func testTheScanFlowPutsTheSameBagOnTheNewCoffee() throws {
-        let store = try AccountStore.inMemory()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        try addBrew(to: entry, in: store)
-        let purchase = entry.purchaseDate
-        let roast = entry.roastDate
-        let now = try today()
-        let flow = ShelfEntryEditorModel(mode: .add(try pickedBean(otherBeanID)), store: store, replacing: entry.localID, now: { now }, calendar: try calendar())
-        XCTAssertEqual(flow.draft.purchaseDate, purchase, "the bag's own dates, not today")
-        XCTAssertEqual(flow.draft.roastDate, roast)
-        XCTAssertFalse(flow.needsName, "a bag put on another coffee is not asked for a name")
-        XCTAssertTrue(flow.canSave)
-
-        XCTAssertEqual(flow.save(), entry.localID)
-
-        XCTAssertEqual(try store.shelfEntries().map(\.localID), [entry.localID])
-        XCTAssertEqual(entry.bean?.serverID, otherBeanID)
-        XCTAssertEqual(entry.purchaseDate, purchase)
-        XCTAssertEqual(entry.liveBrewCount, 1)
-        XCTAssertEqual(try queue(store), ["change_bean shelf_entry"])
-        XCTAssertFalse(flow.canSave, "saved once")
-    }
-
-    func testTheScanFlowForABagThatIsGoneSavesNothing() throws {
-        let store = try AccountStore.inMemory()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let flow = ShelfEntryEditorModel(mode: .add(try pickedBean(otherBeanID)), store: store, replacing: entry.localID)
-        try store.markDeleted(entry)
-
-        XCTAssertNil(flow.save())
-
-        XCTAssertEqual(flow.failure, .notFound)
-        XCTAssertNil(try store.bean(serverID: otherBeanID), "the catalogue bean it would have cached is not kept")
-        XCTAssertEqual(try queue(store), ["delete shelf_entry"])
-        XCTAssertNil(ShelfEntryEditorModel(mode: .add(try pickedBean(otherBeanID)), store: store, replacing: UUID()).save(), "an unknown bag")
     }
 
     func testARemovalIsRefusedIfABrewWasAddedMeanwhile() throws {
@@ -258,7 +217,6 @@ final class ShelfModelTests: XCTestCase {
 
         XCTAssertEqual(model.brewCount, 0)
         XCTAssertNil(model.lockReason)
-        XCTAssertTrue(model.canChangeBean)
         XCTAssertTrue(model.canDelete)
     }
 
@@ -271,7 +229,6 @@ final class ShelfModelTests: XCTestCase {
         model.refresh()
         XCTAssertEqual(model.brewCount, 1)
         XCTAssertFalse(model.canDelete)
-        XCTAssertTrue(model.canChangeBean)
     }
 
     func testTheAveragesCoverOnlyTheRatedBrewsOfThisEntryAndFollowARefresh() throws {
@@ -299,17 +256,18 @@ final class ShelfModelTests: XCTestCase {
 
     // MARK: - Editing and removing without brews
 
-    func testChangingTheBeanAndTheValuesQueuesOneUpdate() throws {
+    /// A coffee change waiting in the outbox and a value changed on the bag screen after it are one queued operation.
+    func testAValueChangedAfterACoffeeChangeRidesOnItsQueuedOperation() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let other = StoredBean(try pickedBean(otherBeanID))
         try store.addBean(other, syncState: .synced)
         let model = try editor(.edit(entry.localID), store)
         XCTAssertFalse(model.canSave, "a stored bag has no Save")
-        XCTAssertEqual(Set(model.beanChoices().map(\.id)), Set([entry.bean?.localID, other.localID].compactMap { $0 }))
 
         // Each change is written as it is made (M2-T168); the second rides on the first's queued operation.
-        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
+        model.refresh()
         XCTAssertEqual(entry.bean?.localID, other.localID)
         model.setHasRoastDate(false)
         XCTAssertNil(model.save(), "nothing to save")
@@ -338,7 +296,6 @@ final class ShelfModelTests: XCTestCase {
         let model = try editor(.edit(UUID()), store)
         XCTAssertEqual(model.failure, .notFound)
         XCTAssertFalse(model.canSave)
-        XCTAssertFalse(model.canChangeBean)
         XCTAssertFalse(model.canDelete)
         XCTAssertNil(model.save())
     }

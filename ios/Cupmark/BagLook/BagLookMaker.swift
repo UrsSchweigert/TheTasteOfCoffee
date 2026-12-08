@@ -18,7 +18,9 @@ struct BagLookRecord: Codable, Equatable, Sendable {
     var label: Data?
     /// The second colour, for the plain label of a bag without a photo label.
     var accent: PackageRGB?
-    /// The bag screen's background (PNG).
+    /// The photo-derived background of the bag screen (PNG), made until M2-T196. No longer made or read: the bag
+    /// screen's backdrop is the bag graphic itself since M2-T177. The field stays so that records of older builds
+    /// still decode; a new record leaves it nil.
     var backdrop: Data?
 
     init(source: String, bag: Data? = nil, label: Data? = nil, accent: PackageRGB? = nil, backdrop: Data? = nil) {
@@ -42,7 +44,6 @@ struct BagLookMaker: Sendable {
     var vision: PackageVision
     /// The bag art: the black one (true) or the cream one.
     var art: @Sendable (Bool) -> CGImage?
-    var cream: PackageRGB
     /// The photo label's width over its height (`HomeSceneLayout`).
     var labelAspect: CGFloat
 
@@ -76,8 +77,6 @@ struct BagLookMaker: Sendable {
         if case .label(let front) = PackageFront.make(image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect) {
             record.label = BagLookMaker.encode(front, as: .jpeg)
         }
-        record.backdrop = PackageBackdrop.make(image: image, mask: mask, shape: shape, cream: cream)
-            .flatMap { picture in BagLookMaker.encode(picture, as: .png) }
         return record
     }
 
@@ -117,7 +116,6 @@ struct BagLook: Sendable {
     /// Whether `bag` has a printed label of another colour than its body (the black art has one, the cream art has
     /// none).
     let hasPrintedLabel: Bool
-    let backdrop: CGImage?
 
     /// Nil for a record without a look.
     init?(_ record: BagLookRecord) {
@@ -132,7 +130,6 @@ struct BagLook: Sendable {
         body = colours?.body ?? accent
         hasPrintedLabel = colours.map { $0.body.distance($0.label) > BagLook.printedLabelDistance } ?? false
         label = record.label.flatMap { BagLookMaker.decode($0, maxPixelSize: size) }
-        backdrop = record.backdrop.flatMap { BagLookMaker.decode($0, maxPixelSize: size) }
     }
 
     /// A printed label is at least this far from the body's colour; the folds of a bag without one stay well below.

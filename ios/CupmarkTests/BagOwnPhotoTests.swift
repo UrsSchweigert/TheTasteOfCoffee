@@ -109,11 +109,10 @@ final class BagOwnPhotoTests: XCTestCase {
 
     // MARK: - Adding
 
-    func testAddingAPhotoWritesItOnTheDeviceAndTheHeaderAndLookFollow() async throws {
+    func testAddingAPhotoWritesItOnTheDeviceAndTheLookFollows() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let id = entry.localID
-        let header = BagPackagePhotoModel(entryLocalID: id, store: store)
         let model = BagOwnPhotoModel(entryLocalID: id, store: store)
         XCTAssertFalse(model.hasPhoto)
         let posted = expectation(forNotification: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
@@ -125,13 +124,10 @@ final class BagOwnPhotoTests: XCTestCase {
         XCTAssertEqual(model.activity, .idle)
         XCTAssertEqual(bags.entries(), [id])
         XCTAssertEqual(BrewPhotoFileStore.isExcludedFromBackup(bags.url(of: id)), true)
-        header.reload(photoChanged: true)
-        XCTAssertEqual(header.candidates.first, .own(bags.url(of: id)))
-        await header.load(pixelSize: 64, readers: .live(client: nil))
-        XCTAssertEqual(header.shown?.isOwn, true)
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: id, in: store).first, .own(bags.url(of: id)))
         let record = await look(of: id, in: store)
         XCTAssertTrue(record?.source.hasPrefix("own:") == true)
-        XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.backdrop)
+        XCTAssertNotNil(store.bagLookLibrary.look(of: id)?.bag)
     }
 
     func testAPhotoFromTheBagScreenIsNeverQueuedPutInTheOutboxOrSent() async throws {
@@ -173,13 +169,12 @@ final class BagOwnPhotoTests: XCTestCase {
 
     // MARK: - Replacing
 
-    func testRetakingReplacesThePhotoAndTheHeaderAndLookAreMadeAgain() async throws {
+    func testRetakingReplacesThePhotoAndTheLookIsMadeAgain() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let id = entry.localID
         let model = BagOwnPhotoModel(entryLocalID: id, store: store)
         await model.attach(try capture())
-        let header = BagPackagePhotoModel(entryLocalID: id, store: store)
         let firstData = try Data(contentsOf: bags.url(of: id))
         let firstLook = await look(of: id, in: store)
 
@@ -188,8 +183,6 @@ final class BagOwnPhotoTests: XCTestCase {
         XCTAssertEqual(bags.entries(), [id])
         XCTAssertNotEqual(try Data(contentsOf: bags.url(of: id)), firstData)
         XCTAssertNil(store.bagLookLibrary.look(of: id), "the old package's look is gone at once")
-        header.reload(photoChanged: true)
-        XCTAssertEqual(header.revision, 1, "the same file name is read again")
         let secondLook = await look(of: id, in: store)
         XCTAssertNotNil(secondLook)
         XCTAssertNotEqual(secondLook?.source, firstLook?.source)
@@ -232,9 +225,7 @@ final class BagOwnPhotoTests: XCTestCase {
         let model = BagOwnPhotoModel(entryLocalID: id, store: store)
         await model.attach(try capture())
         _ = await look(of: id, in: store)
-        let header = BagPackagePhotoModel(entryLocalID: id, store: store)
-        await header.load(pixelSize: 64, readers: .live(client: nil))
-        XCTAssertEqual(header.shown?.isOwn, true)
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: id, in: store).first, .own(bags.url(of: id)))
         let posted = expectation(forNotification: AccountStore.bagLabelPhotoDidChangeNotification, object: store)
 
         model.remove()
@@ -244,10 +235,7 @@ final class BagOwnPhotoTests: XCTestCase {
         XCTAssertTrue(bags.entries().isEmpty)
         XCTAssertNil(looks.record(of: id))
         XCTAssertNil(store.bagLookLibrary.look(of: id))
-        header.reload(photoChanged: true)
-        XCTAssertNil(header.shown, "the removed photo leaves the screen before the next source loads")
-        XCTAssertEqual(header.candidates, BagPackagePhotoSource.candidates(ofShelfEntry: id, in: store))
-        XCTAssertEqual(header.candidates.count, 1, "the catalogue picture")
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: id, in: store).count, 1, "the catalogue picture")
         XCTAssertEqual(try store.outboxOperations().count, operations)
     }
 
@@ -484,9 +472,10 @@ final class BagOwnPhotoTests: XCTestCase {
         try store.addBean(other, syncState: .synced)
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
 
-        editor.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
+        editor.refresh()
 
-        XCTAssertEqual(entry.bean?.localID, other.localID, "the coffee is written as it is chosen")
+        XCTAssertEqual(entry.bean?.localID, other.localID, "the coffee is written at once")
         XCTAssertEqual(editor.beanLocalID, other.localID)
         XCTAssertEqual(try store.outboxOperations().map(\.actionRaw), ["change_bean"])
         XCTAssertNil(editor.save(), "nothing is left to save")

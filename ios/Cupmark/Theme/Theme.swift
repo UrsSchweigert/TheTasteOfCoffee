@@ -45,19 +45,13 @@ enum Theme {
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")
-    /// The colours of the three bags of the title screen's shelf (M2-T145), for the faint layer behind a bag's
-    /// screen (`BagBackdrop`). Never text.
-    static let bagTintKraft = Color("BagTintKraft")
-    static let bagTintBlack = Color("BagTintBlack")
-    static let bagTintCream = Color("BagTintCream")
-    /// How strong that layer is, per colour: the dark one needs more to be seen on the dark marble.
-    /// `scripts/check-ios-colours.mjs` recomputes the plates' text over the marble under each.
-    static let bagTintKraftOpacity = 0.26
-    static let bagTintBlackOpacity = 0.5
-    static let bagTintCreamOpacity = 0.2
+    /// How much espresso lies over the blurred bag graphic behind a bag's screen (`BagBackdrop`, M2-T177): a fixed
+    /// amount, whatever the bag's colours. `scripts/check-ios-colours.mjs` recomputes the plates' cream text over
+    /// the lightest pixel a bag can have (white) under it.
+    static let bagBackdropDimOpacity = 0.45
 
-    /// `cream`'s own components, for the work on a bag's photo (M2-T156): the bag screen's background is made only as
-    /// dark as cream text needs. A test checks them against the colour set.
+    /// `cream`'s own components, as numbers (M2-T156): the tests of the bag's label compare a pixel with them. A
+    /// test checks them against the colour set.
     static let creamComponents = PackageRGB(r: creamShare(243), g: creamShare(227), b: creamShare(200))
 
     /// The note over the system camera (M2-T166): cream on an almost opaque espresso plate, as on the title screen's
@@ -306,38 +300,9 @@ extension View {
 
 // MARK: - The bag screen's backdrop (M2-T145)
 
-/// The colour a bag has on the title screen's shelf, with the strength of its layer.
-enum BagTint: CaseIterable, Sendable {
-    case kraft
-    case black
-    case cream
-
-    /// The tint of a bag picture of the shelf (`HomeBagArt.name(for:)`); nil for any other name.
-    init?(art: String) {
-        switch art {
-        case Theme.Art.bagKraft: self = .kraft
-        case Theme.Art.bagBlack: self = .black
-        case Theme.Art.bagCream: self = .cream
-        default: return nil
-        }
-    }
-
-    var colour: Color {
-        switch self {
-        case .kraft: Theme.bagTintKraft
-        case .black: Theme.bagTintBlack
-        case .cream: Theme.bagTintCream
-        }
-    }
-
-    var opacity: Double {
-        switch self {
-        case .kraft: Theme.bagTintKraftOpacity
-        case .black: Theme.bagTintBlackOpacity
-        case .cream: Theme.bagTintCreamOpacity
-        }
-    }
-
+/// When the layer behind a bag's screen is drawn at all. (Until M2-T177 the layer was a flat tint in the bag's shelf
+/// colour, `BagTint`; the colours and their strengths went with M2-T196.)
+enum BagBackdropRule {
     /// With Reduce Transparency or Increase Contrast there is no layer: the screen is as plain as every other.
     static func isShown(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
         !reduceTransparency && !increasedContrast
@@ -345,8 +310,8 @@ enum BagTint: CaseIterable, Sendable {
 }
 
 /// What lies between the screen background and the content of a bag's screen: a soft blur of the bag graphic as it sits
-/// on the shelf (M2-T177, owner 2026-12-07): the generated look once it exists, else the stock art, dimmed a little so
-/// cream text keeps its contrast. Never the photo taken. With Reduce Transparency or Increase Contrast there is
+/// on the shelf (M2-T177, owner 2026-12-07): the generated look once it exists, else the stock art, dimmed by a fixed
+/// amount (`Theme.bagBackdropDimOpacity`) so cream text keeps its contrast on any bag. Never the photo taken. With Reduce Transparency or Increase Contrast there is
 /// nothing. Decorative: hidden from VoiceOver, and it takes no touches.
 private struct BagBackdrop: ViewModifier {
     let choice: BagGraphicChoice?
@@ -355,12 +320,12 @@ private struct BagBackdrop: ViewModifier {
 
     /// The blur and the dimming of the layer, in one place for the audits.
     static let blurRadius: CGFloat = 40
-    static let dimOpacity = 0.45
+    static let dimOpacity = Theme.bagBackdropDimOpacity
     static let zoom: CGFloat = 2.4
 
     func body(content: Content) -> some View {
         content.background {
-            if let choice, BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
+            if let choice, BagBackdropRule.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
                 ZStack {
                     picture(of: choice)
                         // Only the middle of the bag, which is all package, so no see-through edge of the cut-out shows.
