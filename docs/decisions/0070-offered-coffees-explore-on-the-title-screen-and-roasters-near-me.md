@@ -176,7 +176,7 @@ Owner request of 2026-12-08 (quoted in the backlog). Confirmed by the owner: "Mo
 
 1. The home roaster strip, "Roasters near you" / "Röstereien in der Nähe", holds Apple Maps results and CoffeeDB roasters within the person's roaster radius.
 2. The 50/100 km list holds Apple Maps results too. Apple returns about 25 results by relevance per search, so the list is never complete.
-3. A roaster found in both is shown once and the CoffeeDB entry wins. Matching is on the phone, by normalised name and town; in doubt both are shown.
+3. A roaster found in both is shown once and the CoffeeDB entry wins. Matching is on the phone, by normalised name and town; in doubt both are shown. A matching town text counts only if Apple's pin is within 50 km of the CoffeeDB town, which keeps same-named towns apart.
 4. A matched entry takes its distance from Apple's pin, in memory only; otherwise the distance is to the town centre.
 5. Amends point 3.3: a nearby country's roaster list is also read when the home screen shows nearby roasters (permission given, Nearby switch on), held in memory for the session, never in the background. Our API gets more requests (pay per use, cents); CoffeeDB calls stay bounded by the shared 24-hour cache.
 6. Amends point 3.7: the "only roasters that CoffeeDB lists" line goes.

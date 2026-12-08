@@ -334,7 +334,7 @@ struct CatalogueCoffeePageScreen: View {
     }
 
     private var shownDescription: (heading: String, text: String)? {
-        guard let roasterText, let heading = CatalogueDescriptionSource.heading(roaster: roaster?.name) else { return nil }
+        guard let roasterText, CatalogueRecord.creditURL(coffee.coffeedbUrl) != nil, let heading = CatalogueDescriptionSource.heading(roaster: roaster?.name) else { return nil }
         return (heading, roasterText)
     }
 
