@@ -5742,6 +5742,22 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Keep what `SyncEngine`, `AccountStore.stageCoffeeChange`, the pull and the `change_bean` outbox operation need, with their tests.
   - The audits, the unit tests of the touched classes and the touched UI tests pass.
 
+### M2-T197 UI tests: a smoke set per batch, the full suite before a build and every night on the Mac
+- status: done
+- owner: lead (scripts and docs; no app code)
+- depends: none
+- implements: owner decision of 2026-12-08; ADR 0075 (supersedes the full UI run per batch of ADR 0063)
+- acceptance:
+  - `docs/ci/ui-run-analysis-2026-12-08.md`: where the time of the full run of batch ios-bag-2 goes (per test and class, the slowest 20, launches, retries and timeouts, the Mac's other load) and five speed-ups ranked by saving.
+  - `scripts/ci/smoke-ui-tests.txt`: 24 tests, one `-only-testing` id per line with its reason, covering screen flow, integrations, key components and accessibility basics; `scripts/ci/smoke-ui-tests.test.mjs` holds the format, the size (20 to 30), the reasons and the areas, and runs in the contracts job.
+  - `scripts/local-check.sh --ui-smoke` runs exactly that list and is the default for a change under `ios/Cupmark/` or `ios/CupmarkUITests/`; `--ui-full` stays (the run before a build, and after a failed smoke set); `--ui` stays as an option; usage text and `scripts/local-check.test.mjs` updated.
+  - `scripts/nightly/full-ui-run.sh`: own worktree at `origin/main`, a clean simulator that is deleted afterwards, no start while a build, a UI run or the local check is active or under 30 GB of free disk, a dated log, a summary (date, commit, counts, failed tests, duration), a `last-success` marker, `--status` with a loud line for a missed night; tests against stubs in `scripts/nightly-full-ui-run.test.mjs`; a launchd plist template and `scripts/nightly/README.md` with the install steps. Nothing is installed by the task.
+  - ADR 0075 with the proposed wording for CLAUDE.md (the lead applies it); `ios/README.md` updated.
+- result (2026-12-08, Mac, a new iPhone 18 Pro simulator on iOS 27.2, Xcode 27.2):
+  - First run, `scripts/local-check.sh --only ios --ui-smoke` with 26 tests: green, 1,357 s in all (build 58 s, StoreKit prime 225 s, unit tests 225 s, smoke step 847 s with 714 s of tests), while other script tests ran on the Mac. Two tests were then taken out to keep the step clear of 15 minutes.
+  - Second run, the smoke step alone with the 24 tests and nothing else running: green, 692 s (11.5 minutes; 585 s of tests). The full UI step of the last batch took 5,936 s.
+  - Not verified here: the nightly script against a real simulator and launchd (its tests use stubs; the lead's first run by hand, step 1 of the README, is that check).
+
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
 - status: done
 - owner: ios-engineer
