@@ -5336,7 +5336,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 1. The home strip "Roasters near you" / "Röstereien in der Nähe" shows Apple Maps results and CoffeeDB roasters within the same distance (the person's roaster radius).
 2. The 50/100 km lists hold Apple Maps results too.
 3. A roaster found in both appears once; the CoffeeDB entry wins.
-4. The home screen's entries are the strip "Roasters near you", the button "More Artisans" and the globe; the Explore section goes. Its third row, "Rankings and community numbers" (paid), is not named by the owner and is its only way in: it goes back to Settings under Statistics (as before ADR 0070).
+4. The home screen's entries are the strip "Roasters near you", the button "More Artisans" and the globe; the Explore section goes. Its third row, "Rankings and community numbers" (paid), is not named by the owner and is its only way in: decided by the owner the same day: it gets a home-screen section "Community".
 
 **Limits that stay (say them to the owner, do not promise more):**
 - Apple Maps has no roaster category: the app searches the fixed phrase ("Kaffeerösterei" / "coffee roaster"). One search gives about 25 results, ranked by Apple's relevance, not by distance, with no further pages; the 50 or 100 km region is a hint, and the app drops what lies outside. A 50 or 100 km list is therefore never complete, may hold cafés and may miss real roasters, and Apple may throttle.
@@ -5399,10 +5399,11 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - batch: ios-nearby
 - depends: M7-T112, M7-T122, M7-T123
 - implements: owner request of 2026-12-08 (confirmed: "More Artisans" opens the longer list); ADR 0070 addendum of 2026-12-08 point 7; replaces the Explore section of M7-T85 and M7-T97
+- owner decision, 2026-12-08: the paid "Rankings and community numbers" get their own section on the home screen called "Community" (de "Community"), not a row in Settings; this replaces any other default written below, and the section keeps the paid-tier rules of the Explore entry it comes from. Tests cover the section for free and paid users.
 - acceptance:
   - The header "Explore" and the section are gone. One row "More Artisans" plus the globe stands directly under the roaster strip (under the permission tile or in the strip's place when there is none). "More Artisans" opens the 50/100 km list, whose title is "More Artisans". German, until the owner says otherwise: "Weitere Artisan Röstereien". No "Artisan Roasters" or "Roasters near me" string is left for this feature (test); `RetiredWordsTests` and docs/04's word table follow; Settings' distance row follows.
   - "More Artisans" shows also with the CoffeeDB lookup off or the Nearby switch off; the globe shows only under today's rule (`GET /roaster_countries` ok with a country).
-  - "Rankings and community numbers" is a row in Settings under Statistics, opening the unchanged `ExploreRoute` with its locked state; every former destination stays reachable (test).
+  - "Rankings and community numbers" is in a home-screen section "Community", opening the unchanged `ExploreRoute` with its locked state; every former destination stays reachable (test).
   - The first-run home screen (M14-T13) still shows neither strip nor row. "New today" keeps its place above "Your bags".
   - Both labels are not cut at the largest Dynamic Type size; 44 pt targets. `ExploreSectionUITests`, `CatalogueBrowseUITests`, `DenseListsUITests`, `RoastersNearMeUITests`, `ExploreUITests`, `NewTodayUITests`, `FirstRunHomeUITests` and the block-list unit tests follow, not weakened.
 

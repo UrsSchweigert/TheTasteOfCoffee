@@ -180,6 +180,6 @@ Owner request of 2026-12-08 (quoted in the backlog). Confirmed by the owner: "Mo
 4. A matched entry takes its distance from Apple's pin, in memory only; otherwise the distance is to the town centre.
 5. Amends point 3.3: a nearby country's roaster list is also read when the home screen shows nearby roasters (permission given, Nearby switch on), held in memory for the session, never in the background. Our API gets more requests (pay per use, cents); CoffeeDB calls stay bounded by the shared 24-hour cache.
 6. Amends point 3.7: the "only roasters that CoffeeDB lists" line goes.
-7. Replaces point 2.2 and 2.4: the Explore section goes. "More Artisans" and the globe sit under the roaster strip. "Rankings and community numbers" goes back to Settings under Statistics, so the ADR 0046 addendum of 2026-12-06 applies again.
+7. Replaces point 2.2 and 2.4: the Explore section goes. "More Artisans" and the globe sit under the roaster strip. "Rankings and community numbers" gets its own home-screen section, "Community" (owner, 2026-12-08).
 8. The position still never reaches our server. The privacy pages and the lawyer checklist are updated (M7-T125). CoffeeDB's terms, as recorded, say nothing about mixing sources; the question goes to #242.
 
