@@ -24,13 +24,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hochlandarabica von den Hängen rund um den Mount Kenya, meist gewaschen und über Kooperativen und Auktionen verkauft. Bekannt für lebhafte Säure und Frucht, die an schwarze Johannisbeere erinnert."
+            "value" : "Hochlandarabica vor allem aus dem zentralen Hochland rund um den Mount Kenya, meist gewaschen und über Kooperativen und Auktionen verkauft. Bekannt für lebhafte Säure und Frucht, die an schwarze Johannisbeere erinnert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "High-grown arabica from the slopes around Mount Kenya, mostly washed and sold through cooperatives and auctions. Known for bright acidity and fruit that recalls blackcurrant."
+            "value" : "High-grown arabica mainly from the central highlands around Mount Kenya, mostly washed and sold through cooperatives and auctions. Known for bright acidity and fruit that recalls blackcurrant."
           }
         }
       }
@@ -245,13 +245,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einer der ältesten Orte des Kaffeeanbaus, Äthiopien gegenüber am Roten Meer. Der Kaffee wächst auf steilen Terrassen und trocknet in der Kirsche; das gibt Noten von Trockenfrüchten und Gewürzen."
+            "value" : "Einer der ältesten Orte des Kaffeeanbaus, gegenüber dem Horn von Afrika am Roten Meer. Der Kaffee wächst auf steilen Terrassen und trocknet in der Kirsche; das gibt Noten von Trockenfrüchten und Gewürzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One of the oldest places where coffee has been farmed, across the Red Sea from Ethiopia. It grows on steep terraces and is dried in the cherry, which gives dried-fruit and spice notes."
+            "value" : "One of the oldest places where coffee has been farmed, across the Red Sea from the Horn of Africa. It grows on steep terraces and is dried in the cherry, which gives dried-fruit and spice notes."
           }
         }
       }
@@ -364,13 +364,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arabica aus vulkanischem Hochland, mit eigenen Anbaugebieten wie Antigua und Huehuetenango. Meist gewaschen; von schokoladig bis lebhaft und fruchtig."
+            "value" : "Arabica aus dem Hochland, mit eigenen Anbaugebieten wie dem vulkanischen Antigua und Huehuetenango. Meist gewaschen; von schokoladig bis lebhaft und fruchtig."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arabica from volcanic highlands, with distinct growing regions such as Antigua and Huehuetenango. Mostly washed; cups range from chocolatey to bright and fruity."
+            "value" : "Arabica from the highlands, with distinct growing regions such as volcanic Antigua and Huehuetenango. Mostly washed; cups range from chocolatey to bright and fruity."
           }
         }
       }
@@ -704,13 +704,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine kleine Vulkaninsel östlich von Bali. Arabica kommt aus dem Hochland um Bajawa und Ruteng und wird meist gewaschen oder nass geschält (wet-hulled)."
+            "value" : "Eine Vulkaninsel östlich von Bali. Arabica kommt aus dem Hochland um Bajawa und Ruteng und wird meist gewaschen oder nass geschält (wet-hulled)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A small volcanic island east of Bali. Arabica comes from the highlands around Bajawa and Ruteng and is usually washed or wet-hulled."
+            "value" : "A volcanic island east of Bali. Arabica comes from the highlands around Bajawa and Ruteng and is usually washed or wet-hulled."
           }
         }
       }
@@ -840,13 +840,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Baut alle vier gehandelten Kaffeearten an: Arabica, Robusta, Liberica und Excelsa. Liberica, vor Ort Barako genannt, ist eine Spezialität der Provinz Batangas."
+            "value" : "Baut alle vier gehandelten Kaffeesorten an: Arabica, Robusta, Liberica und Excelsa. Liberica, vor Ort Barako genannt, ist eine Spezialität der Provinz Batangas."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grows all four traded coffee species: arabica, robusta, liberica and excelsa. Liberica, locally called barako, is a speciality of the province of Batangas."
+            "value" : "Grows all four traded types of coffee: arabica, robusta, liberica and excelsa. Liberica, locally called barako, is a speciality of the province of Batangas."
           }
         }
       }
@@ -908,13 +908,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bohnen aus mehr als einem Land, vom Röster gemischt. Eine Mischung soll über das Jahr gleich schmecken oder zu einer Zubereitung wie Espresso passen."
+            "value" : "Bohnen aus mehr als einer Herkunft, vom Röster gemischt. Eine Mischung soll über das Jahr gleich schmecken oder zu einer Zubereitung wie Espresso passen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beans from more than one country, mixed by the roaster. A blend aims for a taste that stays the same through the year or that suits a brewing method such as espresso."
+            "value" : "Beans from more than one origin, mixed by the roaster. A blend aims for a taste that stays the same through the year or that suits a brewing method such as espresso."
           }
         }
       }
