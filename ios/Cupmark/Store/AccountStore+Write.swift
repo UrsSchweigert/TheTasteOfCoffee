@@ -943,6 +943,8 @@ extension StoredBrew: SavedValuesRestorable {
             .attribute("milkID", \.milkID),
             .attribute("grinderID", \.grinderID),
             .attribute("grindSetting", \.grindSetting),
+            .attribute("machineStrengthID", \.machineStrengthID),
+            .attribute("machineAmountID", \.machineAmountID),
             .attribute("ratingData", \.ratingData),
             .toOne("shelfEntry", \.shelfEntry, id: \StoredShelfEntry.localID) { store, saved in store.liveShelfEntry(saved) },
         ]
@@ -981,6 +983,8 @@ extension StoredRecipe: SavedValuesRestorable {
             .attribute("milkID", \.milkID),
             .attribute("grinderID", \.grinderID),
             .attribute("grindSetting", \.grindSetting),
+            .attribute("machineStrengthID", \.machineStrengthID),
+            .attribute("machineAmountID", \.machineAmountID),
         ]
     }
 }

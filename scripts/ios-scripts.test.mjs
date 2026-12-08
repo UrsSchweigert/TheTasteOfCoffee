@@ -21,6 +21,8 @@ import {
   appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
+  brewFieldLists,
+  publishedFieldRules,
   publishedScoreScales,
   lowerCamel,
   singular,
@@ -235,8 +237,91 @@ test('generateSwift output changes when an id is added (the drift check can see 
 test('the committed Vocabulary.swift matches the app vocabulary', () => {
   const version = appVocabularyVersion();
   const brewFields = brewParameterFields(loadOpenApi());
-  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales() });
+  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales(), fieldRuleVersions: publishedFieldRules() });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
+});
+
+// M9-T4 (ADR 0071 point 5): the method field rules of every published version, also of versions the
+// app does not bundle. A brew keeps the rules of the vocabulary_version stored with it.
+test('brewFieldLists names the vocabulary list of each BrewParameters field that has one', () => {
+  const lists = brewFieldLists(loadOpenApi());
+  assert.equal(lists.method, 'methods');
+  assert.equal(lists.grinder, 'grinders');
+  assert.equal(lists.machine_strength, 'machine_strength');
+  assert.equal(lists.machine_amount, 'machine_amount');
+  // A number has no list.
+  for (const field of ['dose_dg', 'water_g', 'brew_time_s', 'grind_normalised', 'grind_setting', 'water_temp_c']) assert.ok(!(field in lists), field);
+  assert.throws(() => brewFieldLists({}), /BrewParameters\.properties is missing/);
+});
+
+test('publishedFieldRules: the rules of each version\'s brew.json, and no method for a field whose list the version lacks', () => {
+  const versions = publishedFieldRules();
+  assert.deepEqual(versions.map((v) => v.version), publishedScoreScales().map((s) => s.version), 'every published version');
+  const methodsOf = (version, field) => versions.find((v) => v.version === version).rules.find((rule) => rule.field === field)?.methods;
+  for (const { version, rules } of versions) {
+    const file = loadVocabulary(version).brew;
+    const fileRules = file.field_rules ?? {};
+    for (const { field, methods } of rules) {
+      if (field in fileRules) assert.deepEqual(methods, Object.keys(fileRules[field].allowed_methods), `v${version} ${field}`);
+      else assert.deepEqual(methods, [], `v${version} ${field}: not in the file, so its list is missing and no method allows it`);
+    }
+    // Every rule of the file is there.
+    for (const field of Object.keys(fileRules)) assert.ok(rules.some((rule) => rule.field === field), `v${version} ${field}`);
+    // The wheels: no method while the version has no such list, the file's rule from then on.
+    for (const field of ['machine_strength', 'machine_amount']) {
+      if (field in file) assert.deepEqual(methodsOf(version, field), Object.keys(fileRules[field].allowed_methods), `v${version} ${field}`);
+      else assert.deepEqual(methodsOf(version, field), [], `v${version} ${field}`);
+    }
+    // The grinder and the setting on its scale: no method before the version has grinders.
+    if (!('grinders' in file)) {
+      assert.deepEqual(methodsOf(version, 'grinder'), [], `v${version}`);
+      assert.deepEqual(methodsOf(version, 'grind_setting'), [], `v${version}`);
+    }
+    // In BrewParameters order.
+    const order = brewParameterFields(loadOpenApi());
+    assert.deepEqual(rules.map((rule) => rule.field), order.filter((field) => rules.some((rule) => rule.field === field)), `v${version}`);
+  }
+  // ADR 0071 point 4: a machine brew is in grams up to v6 and on the wheels from v7.
+  assert.equal(methodsOf(6, 'dose_dg'), undefined, 'v6: every method takes a dose');
+  assert.ok(!methodsOf(7, 'dose_dg').includes('fully_automatic'));
+  assert.ok(!methodsOf(7, 'dose_dg').includes('pod_machine'));
+  assert.deepEqual(methodsOf(7, 'machine_strength'), ['fully_automatic', 'pod_machine']);
+  assert.deepEqual(methodsOf(6, 'machine_strength'), []);
+});
+
+test('the committed Vocabulary.swift has the field rules of every published version, v7 included while the app bundles v6', () => {
+  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  const index = swiftBlock(swift, 'static let fieldRulesByVersion: [Int: [Vocabulary.BrewField: Set<String>]] = [');
+  assert.deepEqual(index.split('\n').slice(1).map((row) => row.trim()), [...publishedFieldRules().map(({ version }) => `${version}: fieldRulesV${version},`), ']']);
+  for (const { version, rules } of publishedFieldRules()) {
+    const table = swiftBlock(swift, `private static let fieldRulesV${version}: [Vocabulary.BrewField: Set<String>] = [`);
+    // The last table is followed by the closing brace of the extension.
+    assert.deepEqual(table.split('\n').slice(1).map((row) => row.trim()).filter((row) => row !== '}'), [
+      ...rules.map(({ field, methods }) => `.${swiftMember(field)}: [${methods.map((id) => JSON.stringify(id)).join(', ')}],`),
+      ']',
+    ], `v${version}`);
+  }
+  // Method ids are strings there, not cases: v7's pod_machine is no case of the bundled v6 enum.
+  assert.match(swift, /\.machineStrength: \["fully_automatic", "pod_machine"\],/);
+  assert.doesNotMatch(swift, /case podMachine/);
+});
+
+test('generateSwift checks the field rules it is given', () => {
+  const rules = (version, list) => ({ version, rules: list });
+  const own = publishedFieldRules().find((entry) => entry.version === 3);
+  const generate = (fieldRuleVersions) => generateSwift({ version: 3, files: v3Files(), languages: LANGUAGES, brewFields: v3BrewFields(), fieldRuleVersions });
+  const ok = generate([rules(4, []), own]);
+  assert.match(ok, /        3: fieldRulesV3,\n        4: fieldRulesV4,/, 'sorted by version');
+  assert.match(ok, /private static let fieldRulesV4: \[Vocabulary\.BrewField: Set<String>\] = \[:\]/, 'a version without a rule is an empty table');
+  assert.doesNotMatch(generateV3(), /fieldRulesByVersion/, 'only when asked for');
+  assert.throws(() => generate([rules(4, [])]), /bundled v3 is missing/);
+  assert.throws(() => generate([own, own]), /appears twice/);
+  assert.throws(() => generate([rules(3, own.rules.filter((rule) => rule.field !== 'grinder'))]), /differs from its brew\.json field_rules for grinder/);
+  assert.throws(() => generate([rules(3, own.rules.map((rule) => (rule.field === 'grinder' ? { ...rule, methods: ['espresso'] } : rule)))]), /differs from its brew\.json field_rules for grinder/);
+  assert.throws(() => generate([own, rules(4, [{ field: 'colour', methods: [] }])]), /not a BrewParameters field/);
+  assert.throws(() => generate([own, rules(4, [{ field: 'grinder', methods: [] }, { field: 'grinder', methods: [] }])]), /rules grinder twice/);
+  // A version without field rules has no BrewField type to key them by.
+  assert.throws(() => generateSwift({ version: 2, files: loadVocabulary(2), languages: LANGUAGES, fieldRuleVersions: [rules(2, [])] }), /needs a bundled version with field_rules/);
 });
 
 // M2-T137: the rating scale of every published version, also of versions the app does not bundle.
@@ -432,11 +517,22 @@ test('the app vocabulary is pinned to v6: the types, the bundled folder and --ch
 
 // M9-T2 (ADR 0071): the app keeps the v6 rules; the contract's v7 types are in API.swift.
 test('pinned on v6: no pod_machine, no tier, v6 field rules; the wheels are API-local enums in the 0.25.0 types', () => {
-  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  const committed = readFileSync(GENERATED_FILE, 'utf8');
+  // The rules of every published version (M9-T4) name v7's methods as ids, in their own extension at
+  // the end of the types; the types and the bundled version's own table are those of v6.
+  const rulesStart = committed.indexOf('\nextension Vocabulary {\n    /// brew.field_rules of every published vocabulary version');
+  assert.ok(rulesStart > 0, 'the rules of every published version are generated');
+  const rulesEnd = committed.indexOf('\n}\n', rulesStart);
+  const swift = committed.slice(0, rulesStart) + committed.slice(rulesEnd);
   assert.doesNotMatch(swift, /podMachine|pod_machine|enum MachineStrength|enum MachineAmount|var tier/);
+  const byVersion = committed.slice(rulesStart, rulesEnd);
+  assert.doesNotMatch(byVersion, /podMachine|enum |var tier/);
+  assert.equal(byVersion.match(/pod_machine/g).length, 2, 'only the two wheel rules of v7 name it');
   // The two fields exist as BrewField cases (the generator reads them from BrewParameters) and no method has a rule for them.
   assert.match(swift, /case machineStrength = "machine_strength"/);
   assert.doesNotMatch(swift, /\.machineStrength: \[/);
+  // Under the bundled version the app allows them with no method (the server refuses a wheel below v7).
+  assert.match(byVersion, /fieldRulesV6: \[Vocabulary\.BrewField: Set<String>\] = \[\n(?:.*\n)*?        \.machineStrength: \[\],\n        \.machineAmount: \[\],\n    \]/);
   assert.match(swift, /\.grinder: \[\.espresso, \.mokaPot, \.v60, \.chemex, \.kalita, \.batchFilter, \.aeropress, \.frenchPress, \.coldBrew, \.cezve, \.siphon\],/);
   assert.doesNotMatch(swift, /\.doseDg: \[/, 'v6 has no dose rule: fully_automatic keeps its grams');
   const api = readFileSync(API_GENERATED_FILE, 'utf8');
@@ -1516,7 +1612,13 @@ test('the brew form has no typed text, takes its ranges from the vocabulary and 
   assert.deepEqual(literals.filter((value) => rangeNumbers.has(value)), [], 'no range bound or step in the view');
 
   // Method rules and the grinder (M2-T26): the generated rules and scales, an A to Z list, no search.
-  assert.match(draft, /method\.allows\(field\)/, 'the draft reads the generated method rules');
+  // From M9-T4 the rules are those of the draft's vocabulary version (ADR 0071 point 5), read from the generated
+  // table of every published version; no version number and no method is typed in the rules or the draft.
+  assert.match(draft, /BrewVersionRules\.allows\(field, method: method, version: vocabularyVersion\)/, 'the draft reads the generated method rules of its version');
+  const versionRules = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewParameterRules.swift'), 'utf8')).masked;
+  assert.match(versionRules, /Vocabulary\.fieldRulesByVersion\[version\]/, 'the rules are the generated ones of every published version');
+  assert.doesNotMatch(versionRules, /\.fullyAutomatic\b|\.podMachine\b|\.espresso\b/, 'no method is named in the rules');
+  assert.doesNotMatch(versionRules, /(version|Version)\s*(==|>=|<=|<|>)\s*[4-9]\b/, 'no version of the wheels is typed in the rules');
   assert.match(draft, /grinder\?\.scale/, 'the grind setting range is the grinder\'s generated scale');
   assert.match(screen, /IndexedPickListRow\(\s*title: L10n\.brewGrinder/, 'the grinder is an A to Z pick list');
   assert.match(screen, /model\.shows\(\.grinder\)/, 'the grinder is shown only where the method allows it');
@@ -1860,7 +1962,7 @@ test('recipes: no name, no typed text, written through AccountStore, and one tap
   assert.match(store, /try markDeleted\(recipe\)/);
   // The brew form keeps the recipe in the brew's one save, queued after the brew.
   const model = masked('ios/Cupmark/Brew/BrewFormModel.swift');
-  assert.match(model, /try store\.write \{[^}]*try addBrew\(store, brew, entry\) \{[^}]*stageRecipe\(parameters\)/);
+  assert.match(model, /try store\.write \{[^}]*try addBrew\(store, brew, entry\) \{[^}]*stageRecipe\(parameters, storedWith: version\)/);
   // The rating offer says where it comes from (ADR 0026, Addendum M2-T27).
   const rating = masked('ios/Cupmark/Rating/RatingScreen.swift');
   for (const key of ['ratingUseLast', 'ratingUseLastSameBean', 'ratingUseLastRepeatedBrew']) {
@@ -3676,6 +3778,9 @@ test('"Don\'t add this bag" is centred in the not-coffee notice (M2-T120)', () =
 // (which replaces the rating on the new scale), the edit rule (which refuses to move a rated brew
 // across a change of scale) and the apply of the server's values; shelf entries, recipes and beans
 // have no rating. A new place fails here, so it is checked against the rule before it is added.
+// M9-T4 (ADR 0071 point 5): the brew draft holds the version a new brew is written with, the bundled
+// one or the older one a copied brew's values need; `BrewVersionRules.writeVersion` only ever gives a
+// version with the bundled version's score scale, so the brew is rated on the scale it is stored with.
 test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true })
     .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
@@ -3689,6 +3794,7 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
     }
   }
   assert.deepEqual([...setters].sort(), [
+    'ios/Cupmark/Brew/BrewDraft.swift',
     'ios/Cupmark/Brew/BrewParameterRules.swift',
     'ios/Cupmark/Shelf/ShelfEntryDraft.swift',
     'ios/Cupmark/Store/AccountStore+Rating.swift',
@@ -3698,6 +3804,8 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   // No scale number is typed in the app: the scales are the generated ones.
   const rating = readFileSync(join(repoRoot, 'ios/Cupmark/Store/RatingScale.swift'), 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(rating, /Vocabulary\.scoreScales\[version\]/);
+  const versionRules = readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewParameterRules.swift'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(versionRules, /RatingScale\.sameScale\(version, appVersion\)/, 'an older version is written only with the same score scale');
   assert.doesNotMatch(rating, /\b(10|5)(\.0)?\b/, 'RatingScale.swift types no scale bound');
 });
 

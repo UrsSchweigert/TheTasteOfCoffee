@@ -23,7 +23,8 @@ import SwiftData
 // Version 8 (M4-T19, ADR 0044) adds `PrivateNote`, a note the user typed that stays on the device;
 // like the brew photo it is not synced, so the sync rules above do not apply to it. Version 9
 // (M2-T128, ADR 0058) adds `OwnBagText`; version 10 (M7-T26, ADR 0067) the catalogue coffee of a
-// bean (`catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`).
+// bean (`catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`); version 11 (M9-T4,
+// ADR 0071) the two machine wheels of brews and recipes (`machineStrengthID`, `machineAmountID`).
 //
 // `OutboxOperation` (M2-T16, ADR 0025) joined version 1 before any release: no store with
 // the shorter model list exists outside development, so no migration stage is needed.
@@ -1649,6 +1650,324 @@ enum CupmarkSchemaV10: VersionedSchema {
     }
 }
 
+/// Version 11 of the local schema (M9-T4, ADR 0071): `StoredBrew` and `StoredRecipe` gain the two
+/// machine wheels (`machineStrengthID`, `machineAmountID`), both optional, so a store of version 10
+/// migrates with one lightweight stage and every existing brew and recipe reads as having none
+/// (nil): a fully automatic brew logged in grams keeps its grams and shows as before.
+///
+/// As in version 3, `StoredBean` and `StoredShelfEntry` change nothing but are listed again for
+/// their relationships to the brew; the other models are those of versions 1 to 9, unchanged.
+enum CupmarkSchemaV11: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(11, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        [
+            StoredBean.self, StoredShelfEntry.self, StoredBrew.self, StoredRecipe.self,
+            CupmarkSchemaV1.StoredProfile.self, CupmarkSchemaV1.OutboxOperation.self, CupmarkSchemaV2.QueuedLabelPhoto.self,
+            CupmarkSchemaV4.StoredBrewPhoto.self, CupmarkSchemaV8.PrivateNote.self, CupmarkSchemaV9.OwnBagText.self,
+        ]
+    }
+
+    /// A catalogue bean the user has on a shelf entry or has scanned (API `Bean`), or a bean
+    /// picked from lists on the device and not yet created (API `BeanCreate`).
+    @Model
+    final class StoredBean {
+        /// The only unique attribute: the outbox (M2-T16) finds items by it.
+        @Attribute(.unique) var localID: UUID = UUID()
+        /// `bean_id`.
+        var serverID: String?
+        var vocabularyVersion: Int = Vocabulary.version
+        var syncStateRaw: String = SyncState.pendingCreate.rawValue
+        /// A `SyncIssue` raw value, nil while the item has none.
+        var syncIssueRaw: String?
+
+        /// 13-digit `barcode`, as the server stores it.
+        var barcode: String?
+        var verified: Bool = false
+        /// `open_food_facts_match`.
+        var openFoodFactsMatch: Bool = false
+        /// `open_food_facts_confirmed` of a bean created on the device.
+        var openFoodFactsConfirmed: Bool = false
+        /// Whether the server sent an `open_food_facts` object.
+        var hasOpenFoodFactsProduct: Bool = false
+        /// Untrusted text from the server's Open Food Facts copy (ADR 0005). Shown as plain
+        /// text only, never logged, never sent back.
+        var openFoodFactsName: String?
+        var openFoodFactsBrand: String?
+        var openFoodFactsImageID: String?
+
+        /// `picked_attributes`, as contract ids.
+        var pickedProcessID: String?
+        var pickedRoastLevelID: String?
+        var pickedOriginID: String?
+        var pickedSpeciesID: String?
+        var pickedVarietyID: String?
+
+        /// `operator_attributes`, as contract ids.
+        var operatorProcessID: String?
+        var operatorRoastLevelID: String?
+        var operatorOriginID: String?
+        var operatorSpeciesID: String?
+        var operatorVarietyID: String?
+
+        /// `catalogue_coffee` (version 10, M7-T26, ADR 0067 point 3): the catalogue coffee the bean
+        /// was created from, nil for every other bean (and for every bean of an older store). The
+        /// server's id of the coffee (never CoffeeDB's), also the `catalogue_coffee_id` a bean made
+        /// on the device from a picked coffee is created with; the coffee's name, untrusted CoffeeDB
+        /// text shown as plain text only, never logged and never sent back; and its `coffeedb_url`,
+        /// the target of the credit "Data by coffeeDB". Kept with the cached bean as ADR 0067 point
+        /// 3 allows for a saved coffee, and refreshed from every answer of the server that names the
+        /// bean. Nothing else of CoffeeDB is stored: `Bean.roaster` and the pick lists are held for
+        /// the session only (`CatalogueSession`).
+        var catalogueCoffeeID: String?
+        var catalogueCoffeeName: String?
+        var catalogueCoffeeURL: String?
+
+        @Relationship(deleteRule: .nullify, inverse: \StoredShelfEntry.bean)
+        var shelfEntries: [StoredShelfEntry] = []
+
+        init(
+            localID: UUID = UUID(),
+            serverID: String? = nil,
+            vocabularyVersion: Int = Vocabulary.version,
+            barcode: String? = nil
+        ) {
+            self.localID = localID
+            self.serverID = serverID
+            self.vocabularyVersion = vocabularyVersion
+            self.syncStateRaw = SyncState.pendingCreate.rawValue
+            self.syncIssueRaw = nil
+            self.barcode = barcode
+            self.verified = false
+            self.openFoodFactsMatch = false
+            self.openFoodFactsConfirmed = false
+            self.hasOpenFoodFactsProduct = false
+            self.openFoodFactsName = nil
+            self.openFoodFactsBrand = nil
+            self.openFoodFactsImageID = nil
+            self.pickedProcessID = nil
+            self.pickedRoastLevelID = nil
+            self.pickedOriginID = nil
+            self.pickedSpeciesID = nil
+            self.pickedVarietyID = nil
+            self.operatorProcessID = nil
+            self.operatorRoastLevelID = nil
+            self.operatorOriginID = nil
+            self.operatorSpeciesID = nil
+            self.operatorVarietyID = nil
+            self.catalogueCoffeeID = nil
+            self.catalogueCoffeeName = nil
+            self.catalogueCoffeeURL = nil
+            self.shelfEntries = []
+        }
+    }
+
+    /// A bag on the user's shelf (API `ShelfEntryInput` / `ShelfEntry`).
+    @Model
+    final class StoredShelfEntry {
+        @Attribute(.unique) var localID: UUID = UUID()
+        /// `shelf_entry_id`.
+        var serverID: String?
+        var vocabularyVersion: Int = Vocabulary.version
+        var syncStateRaw: String = SyncState.pendingCreate.rawValue
+        /// A `SyncIssue` raw value, nil while the item has none.
+        var syncIssueRaw: String?
+        /// When the item was made on this device; orders entries with the same purchase date.
+        var createdAt: Date = Date.now
+
+        /// The bean; its `serverID` is the entry's `bean_id`.
+        var bean: StoredBean?
+        /// `purchase_date`, `YYYY-MM-DD`. Sorts as a string.
+        var purchaseDateRaw: String = ""
+        /// `roast_date`, `YYYY-MM-DD`.
+        var roastDateRaw: String?
+        /// `bag_size`, a contract id.
+        var bagSizeID: String?
+        /// `price_band`, a contract id.
+        var priceBandID: String?
+        /// `finished` (version 5, M2-T67, ADR 0038): the bag is finished and no longer on the
+        /// shelf. Set by hand only (`AccountStore.setFinished`). An entry of an older store, and
+        /// a server value without the field, read as false. Always sent as a boolean.
+        var finished: Bool = false
+        /// `position` (version 6, M2-T78, ADR 0041): the bag's place in the user's order of the
+        /// current bags, lower is earlier; nil for a finished bag and for a bag never ordered (an
+        /// entry of an older store, a server value without the field). Read through
+        /// `AccountStore.currentShelfEntriesInOrder()`, never as a sort key alone. Always sent
+        /// as it is (a PUT is a full replace).
+        var position: Int?
+        /// `attribute_overrides` (version 7, M2-T104, ADR 0052): the user's own species, origin,
+        /// process, roast level and variety for this bag, as a JSON-encoded `BeanAttributeIDs`
+        /// (contract ids, the same value type as the bean's `pickedAttributeIDs`); nil while the
+        /// bag has no override (an entry of an older store, a server value without the field, or
+        /// every attribute cleared). Read and written through `attributeOverrideIDs`, never
+        /// directly. One optional attribute rather than five columns or a composite attribute, so
+        /// the stage from version 6 is lightweight (as `ratingData` holds a brew's rating). It
+        /// never changes the shared bean and is always sent as it is (a PUT is a full replace).
+        var attributeOverridesData: Data?
+
+        @Relationship(deleteRule: .nullify, inverse: \StoredBrew.shelfEntry)
+        var brews: [StoredBrew] = []
+
+        init(
+            localID: UUID = UUID(),
+            serverID: String? = nil,
+            vocabularyVersion: Int = Vocabulary.version,
+            purchaseDate: API.CalendarDate,
+            createdAt: Date = Date.now
+        ) {
+            self.localID = localID
+            self.serverID = serverID
+            self.vocabularyVersion = vocabularyVersion
+            self.syncStateRaw = SyncState.pendingCreate.rawValue
+            self.syncIssueRaw = nil
+            self.createdAt = createdAt
+            self.bean = nil
+            self.purchaseDateRaw = purchaseDate.description
+            self.roastDateRaw = nil
+            self.bagSizeID = nil
+            self.priceBandID = nil
+            self.finished = false
+            self.position = nil
+            self.attributeOverridesData = nil
+            self.brews = []
+        }
+    }
+
+    /// One brew with its optional rating (API `BrewInput` / `Brew`).
+    @Model
+    final class StoredBrew {
+        @Attribute(.unique) var localID: UUID = UUID()
+        /// `brew_id`.
+        var serverID: String?
+        var vocabularyVersion: Int = Vocabulary.version
+        var syncStateRaw: String = SyncState.pendingCreate.rawValue
+        /// A `SyncIssue` raw value, nil while the item has none.
+        var syncIssueRaw: String?
+
+        /// The shelf entry; its `serverID` is the brew's `shelf_entry_id`.
+        var shelfEntry: StoredShelfEntry?
+        /// `brewed_at` in whole milliseconds since 1970, exactly as `API.Timestamp` holds it.
+        var brewedAtMilliseconds: Int64 = 0
+
+        /// `parameters` (see `BrewParameterColumns`).
+        var methodID: String = ""
+        var doseDg: Int?
+        var waterG: Int?
+        var waterTempC: Int?
+        var waterTempSpecialID: String?
+        var brewTimeS: Int?
+        var grindNormalised: Double?
+        var waterTypeID: String?
+        var milkID: String?
+        /// `grinder`, a contract id (vocabulary v3 on, M2-T26).
+        var grinderID: String?
+        /// `grind_setting`, on the scale of the grinder.
+        var grindSetting: Double?
+        /// `machine_strength`, a contract id of the list of that name (version 11, M9-T4, ADR 0071;
+        /// vocabulary v7 on): the strength wheel of a fully automatic or pod machine. Nil for every
+        /// other brew and for every brew of an older store.
+        var machineStrengthID: String?
+        /// `machine_amount`, a contract id of the list of that name: the amount wheel.
+        var machineAmountID: String?
+
+        /// `rating`, a JSON-encoded `RatingValues` (criterion, dimension and note ids as
+        /// keys and values), nil for an unrated brew. Read it through `rating`.
+        var ratingData: Data?
+
+        init(
+            localID: UUID = UUID(),
+            serverID: String? = nil,
+            vocabularyVersion: Int = Vocabulary.version,
+            brewedAtMilliseconds: Int64,
+            methodID: String
+        ) {
+            self.localID = localID
+            self.serverID = serverID
+            self.vocabularyVersion = vocabularyVersion
+            self.syncStateRaw = SyncState.pendingCreate.rawValue
+            self.syncIssueRaw = nil
+            self.shelfEntry = nil
+            self.brewedAtMilliseconds = brewedAtMilliseconds
+            self.methodID = methodID
+            self.doseDg = nil
+            self.waterG = nil
+            self.waterTempC = nil
+            self.waterTempSpecialID = nil
+            self.brewTimeS = nil
+            self.grindNormalised = nil
+            self.waterTypeID = nil
+            self.milkID = nil
+            self.grinderID = nil
+            self.grindSetting = nil
+            self.machineStrengthID = nil
+            self.machineAmountID = nil
+            self.ratingData = nil
+        }
+    }
+
+    /// A saved set of brew parameters (API `RecipeInput` / `Recipe`).
+    @Model
+    final class StoredRecipe {
+        @Attribute(.unique) var localID: UUID = UUID()
+        /// `recipe_id`.
+        var serverID: String?
+        var vocabularyVersion: Int = Vocabulary.version
+        var syncStateRaw: String = SyncState.pendingCreate.rawValue
+        /// A `SyncIssue` raw value, nil while the item has none.
+        var syncIssueRaw: String?
+        /// When the recipe was made on this device; recipes list newest first.
+        var createdAt: Date = Date.now
+
+        var methodID: String = ""
+        var doseDg: Int?
+        var waterG: Int?
+        var waterTempC: Int?
+        var waterTempSpecialID: String?
+        var brewTimeS: Int?
+        var grindNormalised: Double?
+        var waterTypeID: String?
+        var milkID: String?
+        /// `grinder`, a contract id (vocabulary v3 on, M2-T26).
+        var grinderID: String?
+        /// `grind_setting`, on the scale of the grinder.
+        var grindSetting: Double?
+        /// `machine_strength`, a contract id of the list of that name (version 11, M9-T4, ADR 0071;
+        /// vocabulary v7 on): the strength wheel of a fully automatic or pod machine. Nil for every
+        /// other recipe and for every recipe of an older store.
+        var machineStrengthID: String?
+        /// `machine_amount`, a contract id of the list of that name: the amount wheel.
+        var machineAmountID: String?
+
+        init(
+            localID: UUID = UUID(),
+            serverID: String? = nil,
+            vocabularyVersion: Int = Vocabulary.version,
+            methodID: String,
+            createdAt: Date = Date.now
+        ) {
+            self.localID = localID
+            self.serverID = serverID
+            self.vocabularyVersion = vocabularyVersion
+            self.syncStateRaw = SyncState.pendingCreate.rawValue
+            self.syncIssueRaw = nil
+            self.createdAt = createdAt
+            self.methodID = methodID
+            self.doseDg = nil
+            self.waterG = nil
+            self.waterTempC = nil
+            self.waterTempSpecialID = nil
+            self.brewTimeS = nil
+            self.grindNormalised = nil
+            self.waterTypeID = nil
+            self.milkID = nil
+            self.grinderID = nil
+            self.grindSetting = nil
+            self.machineStrengthID = nil
+            self.machineAmountID = nil
+        }
+    }
+}
+
 /// Migrations between local schema versions. A new version adds its schema to `schemas` and
 /// a `MigrationStage` here.
 enum CupmarkMigrationPlan: SchemaMigrationPlan {
@@ -1656,6 +1975,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
         [
             CupmarkSchemaV1.self, CupmarkSchemaV2.self, CupmarkSchemaV3.self, CupmarkSchemaV4.self, CupmarkSchemaV5.self,
             CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self, CupmarkSchemaV9.self, CupmarkSchemaV10.self,
+            CupmarkSchemaV11.self,
         ]
     }
 
@@ -1668,7 +1988,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// an entity (`PrivateNote`) and changes none: lightweight. Version 8 to 9 adds an entity
     /// (`OwnBagText`) and changes none: lightweight. Version 9 to 10 adds three optional attributes
     /// to one entity (`StoredBean.catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`,
-    /// nil): lightweight.
+    /// nil): lightweight. Version 10 to 11 adds two optional attributes to two entities
+    /// (`machineStrengthID` and `machineAmountID` of `StoredBrew` and `StoredRecipe`, nil): lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV1.self, toVersion: CupmarkSchemaV2.self),
@@ -1680,6 +2001,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV7.self, toVersion: CupmarkSchemaV8.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV8.self, toVersion: CupmarkSchemaV9.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV9.self, toVersion: CupmarkSchemaV10.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV10.self, toVersion: CupmarkSchemaV11.self),
         ]
     }
 }
@@ -1694,11 +2016,13 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
 // (M2-T104) for `attributeOverridesData`. Version 8 (M4-T19) changes none of them and adds the
 // private note, so only that alias is new; version 9 (M2-T128) likewise adds the bag texts.
 // Version 10 (M7-T26) changes `StoredBean` and lists `StoredShelfEntry` and `StoredBrew` again for
-// their relationships, so those three aliases move to it.
-typealias StoredBean = CupmarkSchemaV10.StoredBean
-typealias StoredShelfEntry = CupmarkSchemaV10.StoredShelfEntry
-typealias StoredBrew = CupmarkSchemaV10.StoredBrew
-typealias StoredRecipe = CupmarkSchemaV3.StoredRecipe
+// their relationships, so those three aliases move to it. Version 11 (M9-T4) changes `StoredBrew`
+// and `StoredRecipe` (the machine wheels) and lists `StoredBean` and `StoredShelfEntry` again for
+// their relationships, so those four aliases move to it.
+typealias StoredBean = CupmarkSchemaV11.StoredBean
+typealias StoredShelfEntry = CupmarkSchemaV11.StoredShelfEntry
+typealias StoredBrew = CupmarkSchemaV11.StoredBrew
+typealias StoredRecipe = CupmarkSchemaV11.StoredRecipe
 typealias StoredProfile = CupmarkSchemaV1.StoredProfile
 typealias OutboxOperation = CupmarkSchemaV1.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV2.QueuedLabelPhoto
