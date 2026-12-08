@@ -3,6 +3,7 @@
 - Status: accepted (the lead's design under ADR 0014; it adds no resource and no fixed fee, only a few small items per bean in a table that already exists, see point 9)
 - Date: 2026-12-01
 - Decided by: agent (lead), M4-T4, drafted by the planner
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 

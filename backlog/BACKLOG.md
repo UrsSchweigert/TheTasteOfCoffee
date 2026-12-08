@@ -6106,7 +6106,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Mac: the `ios` job and the touched UI tests; one full UI run for the batch (`scripts/local-check.sh --ui-full`); the shared UI-run rule: builders run only their own tests, the lead runs the full run once per batch.
 
 ### M2-T184 ADR and docs: aggregates and community numbers from 3 distinct raters instead of 5
-- status: todo
+- status: blocked
+- blocked: ADR 0079 and `docs/` are done. Open: the wording in `CLAUDE.md` invariant 4, `.claude/agents/backend-engineer.md` (two places) and `.claude/agents/reviewer.md` (5 to 3). The agent doing the task may not change these on another agent's instruction; the owner makes or directly approves the edit.
 - owner: contract-keeper (planner drafts nothing in code; the ADR and the wording are text only)
 - batch: alone (changes invariant 4)
 - depends: none
