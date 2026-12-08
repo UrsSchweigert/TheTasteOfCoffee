@@ -1319,6 +1319,24 @@ final class TitlePillMetricsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(TitlePillMetrics.minimumHeight, 44)
     }
 
+    /// M14-T35: pills that stand together get one height, side by side in equal widths or one under the other.
+    func testPillsThatStandTogetherAreEquallyHighAndWide() {
+        let row = EqualHeightPills.frames(count: 2, width: 343, height: 62, stacked: false, spacing: 12)
+        XCTAssertEqual(row.count, 2)
+        XCTAssertEqual(row[0], CGRect(x: 0, y: 0, width: 165.5, height: 62))
+        XCTAssertEqual(row[1], CGRect(x: 177.5, y: 0, width: 165.5, height: 62))
+        XCTAssertEqual(row[1].maxX, 343, accuracy: 0.001, "the row fills the width")
+
+        let column = EqualHeightPills.frames(count: 2, width: 343, height: 90, stacked: true, spacing: 12)
+        XCTAssertEqual(column[0], CGRect(x: 0, y: 0, width: 343, height: 90))
+        XCTAssertEqual(column[1], CGRect(x: 0, y: 102, width: 343, height: 90))
+
+        // One pill alone (no recent brew: Add Brew only) has the whole width.
+        XCTAssertEqual(EqualHeightPills.frames(count: 1, width: 343, height: 56, stacked: false, spacing: 12), [CGRect(x: 0, y: 0, width: 343, height: 56)])
+        XCTAssertEqual(EqualHeightPills.frames(count: 0, width: 343, height: 56, stacked: false, spacing: 12), [])
+        XCTAssertEqual(EqualHeightPills.pillWidth(count: 2, width: 10, stacked: false, spacing: 12), 0, "never negative")
+    }
+
     func testTheIconScalesWithTheTextOnlyUpToACap() {
         XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30), 30)
         XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30 * 3), TitlePillMetrics.maximumIconSide)
