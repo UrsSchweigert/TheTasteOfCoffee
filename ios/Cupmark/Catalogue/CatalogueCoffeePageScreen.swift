@@ -19,10 +19,12 @@ struct CatalogueCoffeePageContext {
     var locale: Locale { BeanEntryScreen.locale(for: language) }
 }
 
-/// One read-only fact of a coffee: the attribute and its vocabulary label.
+/// One read-only fact of a coffee: the attribute, its vocabulary label and, where the app has one, the short
+/// explanation of the value (M7-T114).
 struct CatalogueCoffeeFact: Equatable {
     let field: BeanAttributeField
     let value: String
+    var explanation: String? = nil
 }
 
 extension CatalogueBrowse {
@@ -30,6 +32,7 @@ extension CatalogueBrowse {
     static func symbol(for field: BeanAttributeField) -> String {
         switch field {
         case .origin: return "globe"
+        case .variety: return "leaf"
         case .process: return "drop"
         case .roastLevel: return "flame"
         default: return "circle"
@@ -38,18 +41,41 @@ extension CatalogueBrowse {
 
     /// The facts of the page's "details" rows in the order Origin, Process, Roast level; an attribute the server could
     /// not map has no row. Nothing else is invented (ADR 0072 point 3).
-    static func facts(_ attributes: API.BeanAttributes, vocabulary: VocabularyStore, language: VocabularyLanguage) -> [CatalogueCoffeeFact] {
+    static func facts(
+        _ attributes: API.BeanAttributes,
+        vocabulary: VocabularyStore,
+        language: VocabularyLanguage,
+        bundle: Bundle = .main
+    ) -> [CatalogueCoffeeFact] {
         var facts: [CatalogueCoffeeFact] = []
         if let origin = attributes.origin {
-            facts.append(CatalogueCoffeeFact(field: .origin, value: VocabularyLabels.label(for: origin, in: vocabulary, language: language)))
+            facts.append(fact(.origin, origin, vocabulary: vocabulary, language: language, bundle: bundle))
+        }
+        if let variety = attributes.variety {
+            facts.append(fact(.variety, variety, vocabulary: vocabulary, language: language, bundle: bundle))
         }
         if let process = attributes.process {
-            facts.append(CatalogueCoffeeFact(field: .process, value: VocabularyLabels.label(for: process, in: vocabulary, language: language)))
+            facts.append(fact(.process, process, vocabulary: vocabulary, language: language, bundle: bundle))
         }
         if let roastLevel = attributes.roastLevel {
             facts.append(CatalogueCoffeeFact(field: .roastLevel, value: VocabularyLabels.label(for: roastLevel, in: vocabulary, language: language)))
         }
         return facts
+    }
+
+    /// A fact with the explanation of its value, where the app has one (M7-T114).
+    private static func fact<Item: VocabularyItem>(
+        _ field: BeanAttributeField,
+        _ item: Item,
+        vocabulary: VocabularyStore,
+        language: VocabularyLanguage,
+        bundle: Bundle
+    ) -> CatalogueCoffeeFact {
+        CatalogueCoffeeFact(
+            field: field,
+            value: VocabularyLabels.label(for: item, in: vocabulary, language: language),
+            explanation: AttributeExplanations.text(for: item, language: language, bundle: bundle)
+        )
     }
 }
 
@@ -260,27 +286,43 @@ struct CatalogueCoffeePageScreen: View {
         if !facts.isEmpty {
             Section {
                 ForEach(facts, id: \.field) { fact in
-                    HStack(alignment: .center, spacing: 12) {
-                        Image(systemName: CatalogueBrowse.symbol(for: fact.field))
-                            .frame(width: 24)
-                            .secondaryText()
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(fact.field.title)
-                                .font(.footnote)
-                                .secondaryText()
-                            Text(verbatim: fact.value)
-                                .foregroundStyle(Theme.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
+                    // A value the app can explain has the info icon at the row's right end (M7-T114); a row
+                    // without a text is as it was, with nothing to tap.
+                    HStack(alignment: .center, spacing: 4) {
+                        factRow(fact)
+                        if let explanation = fact.explanation {
+                            InfoButton(
+                                verbatim: explanation,
+                                identifier: "catalogue-coffee-page-\(String(describing: fact.field))-info",
+                                subject: fact.field.title
+                            )
                         }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))")
                 }
             }
             .surfaceRow()
         }
+    }
+
+    /// The label and value of a fact, read as one element.
+    private func factRow(_ fact: CatalogueCoffeeFact) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: CatalogueBrowse.symbol(for: fact.field))
+                .frame(width: 24)
+                .secondaryText()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(fact.field.title)
+                    .font(.footnote)
+                    .secondaryText()
+                Text(verbatim: fact.value)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))")
     }
 
     @ViewBuilder

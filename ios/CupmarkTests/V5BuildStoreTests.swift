@@ -104,7 +104,8 @@ final class V5BuildStoreTests: XCTestCase {
     }
 
     func testTheStoreOfAV5BuildOpensWithEveryRatingAsItWasStored() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "this build bundles v6")
+        // This build rates in beans: the bundled vocabulary (v7 since M9-T6) has the scale of v6.
+        XCTAssertTrue(RatingScale.sameScale(Vocabulary.version, beanVersion), "this build shows scores on the bean scale")
         let (store, _) = try openFixture()
 
         let all = try brews(store)
@@ -129,9 +130,9 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertEqual(shown.score(for: .flavour), 3.75, "an average is not rounded")
         XCTAssertEqual(all.first?.rating?.score(for: .aroma), 8)
 
-        // A brew made now is made with v6.
+        // A brew made now is made with the bundled version.
         let made = StoredBrew(brewedAtMilliseconds: 1_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
-        XCTAssertEqual(made.vocabularyVersion, beanVersion)
+        XCTAssertEqual(made.vocabularyVersion, Vocabulary.version)
     }
 
     func testOpeningEveryRatingAndLeavingItWritesNothingAndTheOfferIsInBeans() throws {

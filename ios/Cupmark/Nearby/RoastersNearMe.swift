@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Pushes "Roasters near me" (M7-T88, ADR 0070 point 3).
+/// Pushes "Artisan Roasters" (M7-T88, ADR 0070 point 3).
 struct NearMeRoute: Hashable {}
 
 /// One roaster of the near-me screen. `distanceMeters` is the distance from the person to the roaster's town centre; it is
@@ -52,7 +52,7 @@ extension TownLocating {
     func isCached(_ town: TownQuery) -> Bool { false }
 }
 
-/// The pure rules of "Roasters near me": which countries to read, how to arrange them and how to write the distance.
+/// The pure rules of "Artisan Roasters": which countries to read, how to arrange them and how to write the distance.
 enum NearMeRules {
     /// CoffeeDB lists stop at 1,000 results; a list that reached it may be incomplete (ADR 0070 point 3.4).
     static let listCap = 1000

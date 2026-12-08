@@ -28,7 +28,7 @@ struct NearbySettings: @unchecked Sendable {
         nonmutating set { defaults.set(newValue.rawValue, forKey: NearbySettings.roasterKey) }
     }
 
-    /// The distance of "Roasters near me" (M7-T105): 50 km (the standard) or 100 km, two entries of `roaster_radii`. Any
+    /// The distance of "Artisan Roasters" (M7-T105): 50 km (the standard) or 100 km, two entries of `roaster_radii`. Any
     /// other id, or none, gives 50 km. Kept on this phone only.
     var nearMeDistance: Vocabulary.RoasterRadius {
         get {
@@ -73,7 +73,7 @@ extension Vocabulary.RoasterRadius {
 }
 
 extension Vocabulary.RoasterRadius {
-    /// The two distances "Roasters near me" offers (M7-T105): the 50 and the 100 km entries of `roaster_radii`, by their
+    /// The two distances "Artisan Roasters" offers (M7-T105): the 50 and the 100 km entries of `roaster_radii`, by their
     /// metres, so the labels and the metres come from the vocabulary. 100 km is also the most the lists are read for.
     static var nearMeChoices: [Vocabulary.RoasterRadius] {
         allCases.filter { radius in radius.meters == 50_000 || radius.meters == 100_000 }

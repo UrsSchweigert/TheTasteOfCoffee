@@ -6,7 +6,7 @@ struct BrowseRoastersRoute: Hashable {}
 
 /// Which rows of the title screen's Explore section show (M7-T85, ADR 0070 points 2.2 and 2.4).
 ///
-/// - "Browse roasters" and "Roasters near me" need the CoffeeDB lookup: they show only while `GET /roaster_countries`
+/// - "Browse roasters" and "Artisan Roasters" need the CoffeeDB lookup: they show only while `GET /roaster_countries`
 ///   answered `ok` with at least one country, the pick flow's rule (`CataloguePickEntry`) and its session answer, so no
 ///   second request is made. `not_available`, an error, no network or no answer within 8 seconds hide them, and
 ///   nothing waits for the answer: the section starts with the community row only.
@@ -14,7 +14,7 @@ struct BrowseRoastersRoute: Hashable {}
 @MainActor
 @Observable
 final class ExploreSectionModel {
-    /// Whether the "Roasters near me" screen exists in this build (M7-T88 built it).
+    /// Whether the "Artisan Roasters" screen exists in this build (M7-T88 built it).
     static let hasNearMeScreen = true
 
     private let entry: CataloguePickEntry
@@ -31,7 +31,7 @@ final class ExploreSectionModel {
         entry.isOffered && ExploreSectionModel.hasNearMeScreen
     }
 
-    /// The parts of the one lookup row (M7-T97): "Roasters near me" and the globe "Explore all". The row hides when
+    /// The parts of the one lookup row (M7-T97): "Artisan Roasters" and the globe "Explore all". The row hides when
     /// neither shows; a part that does not show leaves the full width to the other.
     var rowParts: ExploreRowParts {
         ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse)
@@ -67,7 +67,7 @@ final class ExploreSectionModel {
 }
 
 /// The two parts of the lookup row in the Explore section (M7-T97, owner request of 2026-12-07): about 80% of the
-/// width for "Roasters near me", about 20% for the globe "Explore all", each at least 44 pt wide.
+/// width for "Artisan Roasters", about 20% for the globe "Explore all", each at least 44 pt wide.
 struct ExploreRowParts: Equatable {
     static let nearShare: CGFloat = 0.8
     static let minimumSide: CGFloat = 44
@@ -159,7 +159,7 @@ struct ExploreSection: View {
         .cardRow()
     }
 
-    /// One row, two buttons (M7-T97): "Roasters near me" and the globe "Explore all", a thin divider between them.
+    /// One row, two buttons (M7-T97): "Artisan Roasters" and the globe "Explore all", a thin divider between them.
     private var lookupRow: some View {
         ExploreRowLayout(parts: model.rowParts) {
             if model.rowParts.showsNearMe {

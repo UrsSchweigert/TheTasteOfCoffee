@@ -39,7 +39,7 @@ CupmarkUITests/ShelfAveragesUITests/testTheBagTilesShowTheScoreOfTheRatedBagOnly
 CupmarkUITests/BagScreenUITests/testTheBagScreenIsNameAndScoreThenActionsThenInformation  # the bag screen's layout
 CupmarkUITests/BagScreenUITests/testRepeatingFromTheBagScreen  # the bag screen's Repeat opens the prefilled brew form
 CupmarkUITests/AveragesInContextUITests/testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt  # deleting a brew asks first; Cancel keeps it
-CupmarkUITests/RoastersNearMeUITests/testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart  # Roasters near me, by distance
+CupmarkUITests/RoastersNearMeUITests/testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart  # Artisan Roasters (the CoffeeDB roasters nearby), by distance
 CupmarkUITests/CatalogueBrowseUITests/testAddToShelfFromARowSavesTheBagAndClosesBrowse  # the catalogue: browse to a coffee and add it to the shelf
 
 # Accessibility basics: label and value on the main controls, the largest text size.

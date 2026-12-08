@@ -792,15 +792,14 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
 
 /**
  * The vocabulary version the app bundles and its Swift types are generated
- * from. It may be behind the latest published version while the app is not
- * ready for it: v7 (method tiers and machine wheels, ADR 0071) is published,
- * the app stays on 6 so it keeps the v6 field rules, sends vocabulary_version
- * 6, does not offer pod_machine and keeps the grams of old fully_automatic
- * brews. The pin ends with M9-T6 (the wheels in the form), which switches the
- * app to 7; M9-T4 (store and sync) kept it, so no screen changed
+ * from. A constant of its own, not the latest published version: a version can
+ * be published before the app is ready for it, and the app then stays behind
+ * until a task lifts the pin (v6 at M2-T140; v7, the method tiers and machine
+ * wheels of ADR 0071, at M9-T6, after the dev deploy of M9-T3). Lift it only
+ * when the server the builds talk to accepts the version
  * (contracts/README.md, "Publishing a version", step 5).
  */
-export const APP_VOCABULARY_VERSION = 6;
+export const APP_VOCABULARY_VERSION = 7;
 
 /** The app's version; throws if it is not a published version. */
 export function appVocabularyVersion(vocabularyDir, pin = APP_VOCABULARY_VERSION) {

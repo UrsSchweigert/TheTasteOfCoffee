@@ -493,6 +493,12 @@ extension BrewParameterColumns {
         set { milkID = newValue?.rawValue }
     }
 
+    /// The step of the strength wheel, nil for none and for an id the bundled vocabulary does not know.
+    var machineStrength: Vocabulary.MachineStrength? { StoredVocabulary.decode(machineStrengthID) }
+
+    /// The step of the amount wheel, nil for none and for an id the bundled vocabulary does not know.
+    var machineAmount: Vocabulary.MachineAmount? { StoredVocabulary.decode(machineAmountID) }
+
     var grinder: Vocabulary.Grinder? {
         get { StoredVocabulary.decode(grinderID) }
         set { grinderID = newValue?.rawValue }

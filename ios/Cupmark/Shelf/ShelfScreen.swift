@@ -158,7 +158,7 @@ struct ShelfScreen: View {
     /// The logo beside the app's name in the top row (M2-T123).
     @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
-    /// The position, for "Roasters near me" (M7-T88): made only when that screen opens.
+    /// The position, for "Artisan Roasters" (M7-T88): made only when that screen opens.
     private let nearbyServices: NearbyServices
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
@@ -174,7 +174,7 @@ struct ShelfScreen: View {
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    /// "Browse roasters" and "Roasters near me": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
+    /// "Browse roasters" and "Artisan Roasters": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
     /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
     /// screen, where the new bag shows with the same effect as after a scan.
     private func browsingContext(client: APIClient) -> CatalogueListContext {
@@ -428,7 +428,7 @@ struct ShelfScreen: View {
                 RoasterCountryListScreen(context: browsingContext(client: apiClient))
             }
         }
-        // "Roasters near me" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
+        // "Artisan Roasters" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
         .navigationDestination(for: NearMeRoute.self) { _ in
             if let apiClient {
                 RoastersNearMeScreen(

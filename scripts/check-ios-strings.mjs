@@ -36,6 +36,8 @@ const appDir = join(root, 'ios', 'Cupmark');
 export const CATALOG_FILE = join(appDir, 'Localizable.xcstrings');
 export const KEYS_FILE = join(appDir, 'L10n.swift');
 export const INFOPLIST_CATALOG_FILE = join(appDir, 'InfoPlist.xcstrings');
+/** The explanations of origins, varieties and processes (M7-T114): keys are built from vocabulary ids, so they are not in L10n.swift; the app's unit tests check them against the vocabulary. */
+export const EXPLANATIONS_CATALOG_FILE = join(appDir, 'AttributeExplanations.xcstrings');
 export const PROJECT_FILE = join(root, 'ios', 'Cupmark.xcodeproj', 'project.pbxproj');
 
 /** Number of format placeholders (`%@`, `%1$@`, `%d`, `%lld`) in a catalog key or value. */
@@ -493,6 +495,12 @@ function main() {
     problems.push(
       ...checkInfoPlistCatalog(infoPlistCatalog, readFileSync(PROJECT_FILE, 'utf8')).map((p) => `InfoPlist.xcstrings: ${p}`),
     );
+  }
+  try {
+    const explanations = JSON.parse(readFileSync(EXPLANATIONS_CATALOG_FILE, 'utf8'));
+    problems.push(...checkCatalog(explanations).map((p) => `AttributeExplanations.xcstrings: ${p}`));
+  } catch (err) {
+    problems.push(`AttributeExplanations.xcstrings: cannot read: ${err instanceof Error ? err.message : err}`);
   }
   for (const file of swiftFiles(join(root, 'ios'))) {
     if (file === KEYS_FILE) continue;

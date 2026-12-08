@@ -1,10 +1,10 @@
 import XCTest
 
-/// "Roasters near me" (M7-T88, ADR 0070 point 3): from the title screen's Explore section, with a fake position in Berlin
+/// "Artisan Roasters" (M7-T88, ADR 0070 point 3): from the title screen's Explore section, with a fake position in Berlin
 /// (`-CupmarkUITestNearby places`) and made-up roasters (`-CupmarkUITestCataloguePick ok`; the near-me read, the only one
 /// that asks for 200 a page, gets its own list). No real location and no CoffeeDB are used; nothing is typed (invariant 1).
 ///
-/// Taps from the title screen: Roasters near me (1), a roaster (2).
+/// Taps from the title screen: Artisan Roasters (1), a roaster (2).
 final class RoastersNearMeUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -21,7 +21,7 @@ final class RoastersNearMeUITests: XCTestCase {
     private func openNearMe(_ app: XCUIApplication) {
         let row = app.buttons["home-explore-near"]
         // The "New today" cards sit above Explore (M7-T102), so on a long shelf the row is not built until it is scrolled to.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "Roasters near me is offered once the server answered ok, and the row is in reach")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "Artisan Roasters is offered once the server answered ok, and the row is in reach")
         row.tap()
     }
 
@@ -77,14 +77,14 @@ final class RoastersNearMeUITests: XCTestCase {
     }
 
     /// The distance switch (M7-T105): 50 km is on first; one tap on "100 km" shows the roaster 80 km away without a new
-    /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: Roasters near me (1), "100 km" (2).
+    /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: Artisan Roasters (1), "100 km" (2).
     @MainActor
     func testTheDistanceSwitchChangesTheListAndIsKeptInSettings() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
         openNearMe(app)
         let control = app.segmentedControls["near-me-distance"]
         XCTAssertTrue(control.waitForExistence(timeout: 20), "the distance control is at the top")
-        XCTAssertEqual(control.label, "Distance for roasters near me")
+        XCTAssertEqual(control.label, "Distance for Artisan Roasters")
         let fifty = control.buttons["50 km"]
         let hundred = control.buttons["100 km"]
         XCTAssertTrue(fifty.exists && hundred.exists)
