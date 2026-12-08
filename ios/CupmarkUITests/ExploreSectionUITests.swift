@@ -65,7 +65,10 @@ final class ExploreSectionUITests: XCTestCase {
             app.launch()
             let near = app.buttons["home-explore-near"]
             let globe = app.buttons["home-explore-browse"]
-            XCTAssertTrue(near.waitForExistence(timeout: 30), "\(language): the row did not appear")
+            // At this size the row is far below the window, and the title screen is a lazy list that builds a row
+            // only near the window: wait for the screen, then scroll to the row.
+            XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "\(language): the title screen did not appear")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app, attempts: 30), "\(language): the row did not appear")
             XCTAssertTrue(UITestKit.scrollToMiddle(near, in: app), "\(language): the row is out of reach")
             XCTAssertEqual(near.label, name)
             let window = app.windows.firstMatch.frame
