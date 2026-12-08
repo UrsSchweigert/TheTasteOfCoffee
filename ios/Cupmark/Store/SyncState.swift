@@ -45,6 +45,9 @@ enum LocalStoreError: Error, Equatable {
     /// A stored id is not in the bundled vocabulary, for example one picked with a newer
     /// version on another device.
     case unknownVocabularyID(namespace: Vocabulary.Namespace, id: String)
+    /// A stored step of a machine wheel (`machine_strength`, `machine_amount`) is not one this
+    /// build knows, for example one of a newer vocabulary picked on another device (M9-T4).
+    case unknownMachineStep(field: Vocabulary.BrewField, id: String)
     /// A stored locale is not a language the app has labels for.
     case unknownLanguage(String)
     /// The item references another item that has no server id yet.

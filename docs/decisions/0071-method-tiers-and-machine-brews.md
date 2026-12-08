@@ -163,3 +163,14 @@ None. No new resource, no new table, Lambda or fixed fee (invariant 5). The nigh
 4. Whether `pod_machine` needs a pod system choice (capsule family, for example). It would need a closed list; not now.
 5. Whether the amount steps should carry a millilitre hint ("espresso about 40 ml"). It would be an app string, never a stored value; not now.
 6. The owner's check of the wheel step names on his own machine (M9-T11).
+
+## Addendum M9-T4 (2026-12-08): store, sync and the rules of a brew's own version
+
+Decided by the builder of M9-T4 within this ADR (ADR 0014); no cost, no contract change.
+
+1. **Store.** Local schema version 11 adds the two wheel ids to a brew and a recipe (lightweight migration). The outbox and the pull carry them like any other brew value.
+2. **The app's vocabulary pin stays at 6 until M9-T6.** Lifting it changes screens (the picker gains `pod_machine`, the fully automatic form loses its grams) before the wheels exist, and M9-T4 is store and sync only. The wheel enums are API-local types until then.
+3. **Rules by version in the app.** The generator emits the field rules of every published version (`Vocabulary.fieldRulesByVersion`), whatever the pin. A field whose pick list a version lacks is allowed with no method of that version.
+4. **Which version a copy is written with.** A repeat, a recipe kept from a brew, and a rating write the values with the app's version when its rules allow them; otherwise with the newest older version that allows them and has the same score scale. So a v6 `fully_automatic` brew with grams stays v6 with its grams (point 5 above), also when it is rated again: before this task a rating always moved the brew to the app's version, which the server would refuse for such a brew under v7. A brew of v1 to v5 with grams on a machine method is written as v6 by the same rule. A method change in the form starts again on the app's version.
+5. **Rating ids on an older brew.** A brew that stays on v6 is rated with the app's criteria and notes. This is sound while the rating vocabulary of the two versions is the same (v6 and v7 are); a later version that changes the rating lists has to decide this again.
+6. **Old builds.** A build without schema 11 (0.24.0 and earlier) that changes a wheel brew sends it without the wheels, and they are gone (the `PUT` replaces the item). Stated in docs/05 and the iOS README as the release note. Not prevented: the server cannot tell an old build from a person who cleared the wheels.

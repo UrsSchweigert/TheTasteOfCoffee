@@ -15,7 +15,8 @@ import Observation
 ///   at the latest brew's value of that field (same method first, then any), or the middle of its
 ///   vocabulary range.
 /// - The form shows only the fields the method allows (M2-T26, `BrewDraft.allows(_:)`, the
-///   generated rules of vocabulary v3); changing the method clears the others. The grinder is
+///   generated rules of the draft's vocabulary version: the bundled one, or for a repeat the
+///   version that keeps the copied brew's values, M9-T4); changing the method clears the others. The grinder is
 ///   a pick list with an A to Z index and the grinders of recent brews; the grind setting is a
 ///   stepper on the grinder's own scale, hidden for a grinder without one.
 /// - A repeat (M2-T27, `BrewStart`) starts with every parameter of the last brew or of a
@@ -67,6 +68,8 @@ final class BrewFormModel {
     let timer: BrewTimerModel
     private let now: () -> Date
     private let calendar: Calendar
+    /// The vocabulary version a new brew is written with: the bundled one; tests give another.
+    private let appVersion: Int
     /// The reference recipes a blank form takes its first values from (M14-T4): the bundled set.
     private let referenceRecipes: ReferenceRecipeSet
     /// The fields the person set or cleared with their own hand; a reference seed never changes them again.
@@ -89,6 +92,7 @@ final class BrewFormModel {
         timer: BrewTimerModel? = nil,
         haptics: any Haptics = SystemHaptics(),
         referenceRecipes: ReferenceRecipeSet = .bundled,
+        appVersion: Int = Vocabulary.version,
         addBrew: @escaping (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void = { store, brew, entry, stageMore in
             try store.addBrew(brew, shelfEntry: entry, then: stageMore)
         }
@@ -100,17 +104,18 @@ final class BrewFormModel {
         self.timer = timer ?? BrewTimerModel()
         self.haptics = haptics
         self.referenceRecipes = referenceRecipes
+        self.appVersion = appVersion
         self.addBrew = addBrew
         let brews = (try? store.brewsNewestFirst()) ?? []
-        recentBrews = brews.prefix(BrewFormModel.recentBrewLimit).map { brew in BrewDraft(brew) }
+        recentBrews = brews.prefix(BrewFormModel.recentBrewLimit).map { brew in BrewDraft(brew, appVersion: appVersion) }
         let entry = try? store.shelfEntry(localID: localID)
         if let entry, entry.syncState != .pendingDelete {
             bean = ShelfBeanSummary(bag: entry)
             roastDate = entry.roastDate
-            let copy = BrewFormModel.startingDraft(start, entry: entry, store: store)
+            let copy = BrewFormModel.startingDraft(start, entry: entry, store: store, appVersion: appVersion)
             // A blank form that opens with a method already chosen (the bag's last used one) has that method's
             // first values at once, not only after the method is changed (M14-T36).
-            draft = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes)
+            draft = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes, appVersion: appVersion)
             // A copy of the bag's own last brew is a copy of the last brew to everything that asks (the note, the
             // rating's offer); without one it is the blank form, and that is not a failure (M14-T2).
             startedFrom = copy == nil ? .blank : (start == .ownLastBrew ? .lastBrew : start)
@@ -120,7 +125,7 @@ final class BrewFormModel {
         } else {
             bean = ShelfBeanSummary(nil)
             roastDate = nil
-            draft = BrewDraft()
+            draft = BrewDraft(appVersion: appVersion)
             startedFrom = .blank
             replacesStartedRecipe = false
             copiedBrewID = nil
@@ -134,7 +139,8 @@ final class BrewFormModel {
     private static func startingDraft(
         _ start: BrewStart,
         entry: StoredShelfEntry,
-        store: AccountStore
+        store: AccountStore,
+        appVersion: Int
     ) -> (draft: BrewDraft, replaceable: Bool, copiedBrewID: UUID?)? {
         switch start {
         case .blank:
@@ -143,25 +149,25 @@ final class BrewFormModel {
             guard let brew = try? store.lastBrewToRepeat(for: entry) else {
                 return nil
             }
-            return (BrewDraft(brew), false, brew.localID)
+            return (BrewDraft(brew, appVersion: appVersion), false, brew.localID)
         case .ownLastBrew:
             guard let brew = entry.liveBrewsNewestFirst.first else {
                 return nil
             }
-            return (BrewDraft(brew), false, brew.localID)
+            return (BrewDraft(brew, appVersion: appVersion), false, brew.localID)
         case .recipe(let recipeID):
             guard let recipe = try? store.liveRecipe(localID: recipeID) else {
                 return nil
             }
-            return (BrewDraft(recipe), recipe.isReplaceable, nil)
+            return (BrewDraft(recipe, appVersion: appVersion), recipe.isReplaceable, nil)
         }
     }
 
     /// The draft of a blank form with `method` chosen and nothing touched (M14-T36): the method's reference first
     /// values, exactly what choosing that method in a blank form gives (`seedFromReference`). A method without
     /// reference recipes (batch filter, the machine methods until M9-T6) and no method give the bare draft.
-    private static func blankDraft(method: Vocabulary.Method?, recipes: ReferenceRecipeSet) -> BrewDraft {
-        var draft = BrewDraft(method: method)
+    private static func blankDraft(method: Vocabulary.Method?, recipes: ReferenceRecipeSet, appVersion: Int) -> BrewDraft {
+        var draft = BrewDraft(method: method, appVersion: appVersion)
         if let method, let seed = recipes.seed(for: method) {
             for field in BrewSeedField.allCases {
                 draft.apply(seed, to: field)
@@ -435,8 +441,11 @@ final class BrewFormModel {
             guard let brewedAt = API.Timestamp(now()) else {
                 throw LocalStoreError.invalidDate
             }
+            // The draft's version: the bundled one, or the older one whose rules a copied brew's
+            // values need (a fully automatic brew in grams, M9-T4).
+            let version = draft.vocabularyVersion
             let brew = StoredBrew(
-                vocabularyVersion: Vocabulary.version,
+                vocabularyVersion: version,
                 brewedAtMilliseconds: brewedAt.millisecondsSince1970,
                 methodID: parameters.method.rawValue
             )
@@ -450,7 +459,7 @@ final class BrewFormModel {
                 var recipe: StoredRecipe?
                 try addBrew(store, brew, entry) {
                     if self.keepsAsRecipe {
-                        recipe = try self.stageRecipe(parameters)
+                        recipe = try self.stageRecipe(parameters, storedWith: version)
                     }
                 }
                 return recipe?.localID
@@ -469,17 +478,17 @@ final class BrewFormModel {
     /// Stages the recipe kept with the brew: the started recipe replaced, if it is still there
     /// and may still be replaced (a pull may have brought a newer vocabulary's values meanwhile),
     /// else a new recipe. Values another recipe already has keep that recipe (ADR 0028).
-    private func stageRecipe(_ parameters: API.BrewParameters) throws -> StoredRecipe {
+    private func stageRecipe(_ parameters: API.BrewParameters, storedWith version: Int) throws -> StoredRecipe {
         if replacesStartedRecipe, case .recipe(let recipeID) = startedFrom,
            let recipe = try store.liveRecipe(localID: recipeID), recipe.isReplaceable {
-            switch try store.stageRecipeReplacement(recipe, with: parameters) {
+            switch try store.stageRecipeReplacement(recipe, with: parameters, storedWith: version, appVersion: appVersion) {
             case .unchanged, .replaced:
                 return recipe
             case .alreadyRecipe(let otherID):
                 return try store.liveRecipe(localID: otherID) ?? recipe
             }
         }
-        return try store.stageNewRecipe(parameters, createdAt: now())
+        return try store.stageNewRecipe(parameters, storedWith: version, createdAt: now(), appVersion: appVersion)
     }
 
     /// Whether the draft's values are already another recipe than the one the form replaces,
@@ -535,8 +544,8 @@ final class BrewFormModel {
             let previousMethod = (try? store.shelfEntry(localID: shelfEntryLocalID))?.liveBrewsNewestFirst.first?.method
             // Still as the form opened (the previous bag's method with its first values, M14-T36): the new bag's
             // method takes its place, with its own first values.
-            if draft == BrewFormModel.blankDraft(method: previousMethod, recipes: referenceRecipes), let method = entry.liveBrewsNewestFirst.first?.method {
-                draft = BrewFormModel.blankDraft(method: method, recipes: referenceRecipes)
+            if draft == BrewFormModel.blankDraft(method: previousMethod, recipes: referenceRecipes, appVersion: appVersion), let method = entry.liveBrewsNewestFirst.first?.method {
+                draft = BrewFormModel.blankDraft(method: method, recipes: referenceRecipes, appVersion: appVersion)
                 touchedFields = []
             }
         }

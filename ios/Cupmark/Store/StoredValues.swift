@@ -456,6 +456,9 @@ extension API.ShelfEntryInput {
 
 /// The `BrewParameters` columns, which brews and recipes share.
 protocol BrewParameterColumns: AnyObject {
+    /// The vocabulary version the values were picked from; its method rules are the ones the
+    /// values keep (M9-T4, ADR 0071 point 5).
+    var vocabularyVersion: Int { get set }
     var methodID: String { get set }
     var doseDg: Int? { get set }
     var waterG: Int? { get set }
@@ -468,6 +471,9 @@ protocol BrewParameterColumns: AnyObject {
     /// `grinder` and `grind_setting` (vocabulary v3 on, M2-T26).
     var grinderID: String? { get set }
     var grindSetting: Double? { get set }
+    /// `machine_strength` and `machine_amount` (vocabulary v7 on, M9-T4, ADR 0071), as contract ids.
+    var machineStrengthID: String? { get set }
+    var machineAmountID: String? { get set }
 }
 
 extension StoredBrew: BrewParameterColumns {}
@@ -532,6 +538,8 @@ extension BrewParameterColumns {
         milkID = parameters.milk?.rawValue
         grinderID = parameters.grinder?.rawValue
         grindSetting = parameters.grindSetting
+        machineStrengthID = parameters.machineStrength?.rawValue
+        machineAmountID = parameters.machineAmount?.rawValue
     }
 
     /// The parameters to send. Throws for any id the bundled vocabulary does not know, and
@@ -560,8 +568,31 @@ extension BrewParameterColumns {
             waterType: try StoredVocabulary.require(waterTypeID),
             milk: try StoredVocabulary.require(milkID),
             grinder: try StoredVocabulary.require(grinderID),
-            grindSetting: grindSetting
+            grindSetting: grindSetting,
+            machineStrength: try StoredVocabulary.requireStep(machineStrengthID, of: .machineStrength),
+            machineAmount: try StoredVocabulary.requireStep(machineAmountID, of: .machineAmount)
         )
+    }
+}
+
+extension StoredVocabulary {
+    /// The step of a machine wheel for `id`, nil when `id` is nil; throws `unknownMachineStep` for
+    /// an id this build does not know, so nothing unknown is sent (M9-T4). The step type is the
+    /// one `API.BrewParameters` holds for `field`: the contract's own list while the bundled
+    /// vocabulary is older than v7, the bundled vocabulary's from v7 on. Both have the contract
+    /// ids as raw values, so this code is the same for either.
+    static func requireStep<Step: RawRepresentable>(
+        _ id: String?,
+        of field: Vocabulary.BrewField,
+        as type: Step.Type = Step.self
+    ) throws -> Step? where Step.RawValue == String {
+        guard let id else {
+            return nil
+        }
+        guard let step = Step(rawValue: id) else {
+            throw LocalStoreError.unknownMachineStep(field: field, id: id)
+        }
+        return step
     }
 }
 

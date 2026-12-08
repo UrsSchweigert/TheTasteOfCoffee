@@ -927,6 +927,85 @@ extension Vocabulary.Method {
     }
 }
 
+extension Vocabulary {
+    /// brew.field_rules of every published vocabulary version, by version, also of versions
+    /// this build does not bundle: a brew keeps the rules of its own `vocabulary_version`
+    /// (ADR 0071 point 5). Per version, the ids of the methods each ruled field is allowed
+    /// with; a field whose list the version does not define is allowed with none, and a
+    /// field without an entry with every method. Read them through `BrewVersionRules`.
+    static let fieldRulesByVersion: [Int: [Vocabulary.BrewField: Set<String>]] = [
+        1: fieldRulesV1,
+        2: fieldRulesV2,
+        3: fieldRulesV3,
+        4: fieldRulesV4,
+        5: fieldRulesV5,
+        6: fieldRulesV6,
+        7: fieldRulesV7,
+    ]
+
+    private static let fieldRulesV1: [Vocabulary.BrewField: Set<String>] = [
+        .grinder: [],
+        .grindSetting: [],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV2: [Vocabulary.BrewField: Set<String>] = [
+        .grinder: [],
+        .grindSetting: [],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV3: [Vocabulary.BrewField: Set<String>] = [
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV4: [Vocabulary.BrewField: Set<String>] = [
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV5: [Vocabulary.BrewField: Set<String>] = [
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV6: [Vocabulary.BrewField: Set<String>] = [
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: [],
+        .machineAmount: [],
+    ]
+
+    private static let fieldRulesV7: [Vocabulary.BrewField: Set<String>] = [
+        .doseDg: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .waterG: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .waterTempC: ["espresso", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "siphon", "fully_automatic"],
+        .waterTempSpecial: ["cold_brew"],
+        .grindNormalised: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grinder: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .grindSetting: ["espresso", "moka_pot", "v60", "chemex", "kalita", "batch_filter", "aeropress", "french_press", "cold_brew", "cezve", "siphon"],
+        .machineStrength: ["fully_automatic", "pod_machine"],
+        .machineAmount: ["fully_automatic", "pod_machine"],
+    ]
+}
+
 /// The languages of contracts/i18n/. Every vocabulary id has a label in each.
 enum VocabularyLanguage: String, CaseIterable, Sendable {
     case en = "en"

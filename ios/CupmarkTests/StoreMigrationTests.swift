@@ -676,6 +676,87 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertEqual(try reopened.outboxOperations().count, 2)
     }
 
+    /// A store written by version 10 opens with version 11 (M9-T4, ADR 0071) through the
+    /// lightweight stage: every item and the outbox stay, no brew or recipe has a machine wheel,
+    /// the old machine brew keeps its grams, and wheels given then are still there after the store
+    /// opens again. (`MachineSettingsStoreTests` opens a store a real build of version 10 wrote.)
+    func testAVersion10StoreOpensWithVersion11AndNoBrewOrRecipeHasAWheel() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let beanID = UUID()
+        let entryID = UUID()
+        let brewID = UUID()
+        let pendingBrewID = UUID()
+        let recipeID = UUID()
+        let grams = try MachineFixtures.gramParameters()
+        let oldVersion = try MachineFixtures.gramVersion()
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV10.self), account: account) { context in
+            let bean = CupmarkSchemaV10.StoredBean(localID: beanID, serverID: StoreFixtures.beanID, barcode: "4006381333931")
+            bean.syncStateRaw = SyncState.synced.rawValue
+            bean.catalogueCoffeeID = FakeSyncBackend.id(801)
+            context.insert(bean)
+            let entry = CupmarkSchemaV10.StoredShelfEntry(localID: entryID, serverID: StoreFixtures.shelfEntryID, purchaseDate: try StoreFixtures.day("2026-11-20"))
+            entry.syncStateRaw = SyncState.synced.rawValue
+            context.insert(entry)
+            entry.bean = bean
+            // A synced machine brew in grams, and one made on the device whose create is queued.
+            for (localID, serverID) in [(brewID, Optional(StoreFixtures.brewID)), (pendingBrewID, nil)] {
+                let brew = CupmarkSchemaV10.StoredBrew(localID: localID, serverID: serverID, vocabularyVersion: oldVersion, brewedAtMilliseconds: 5_000, methodID: grams.method.rawValue)
+                brew.doseDg = grams.doseDg
+                brew.waterG = grams.waterG
+                brew.grindNormalised = grams.grindNormalised
+                if serverID != nil {
+                    brew.syncStateRaw = SyncState.synced.rawValue
+                }
+                context.insert(brew)
+                brew.shelfEntry = entry
+            }
+            let recipe = CupmarkSchemaV3.StoredRecipe(localID: recipeID, serverID: StoreFixtures.recipeID, vocabularyVersion: oldVersion, methodID: grams.method.rawValue)
+            recipe.syncStateRaw = SyncState.synced.rawValue
+            recipe.doseDg = grams.doseDg
+            recipe.waterG = grams.waterG
+            context.insert(recipe)
+            context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "brew", actionRaw: "create", localID: pendingBrewID))
+        }
+
+        let wheels = try MachineFixtures.wheelParameters()
+        do {
+            let store = try AccountStore.open(for: account, in: folder)
+
+            XCTAssertEqual(try store.bean(localID: beanID)?.catalogueCoffeeID, FakeSyncBackend.id(801))
+            for localID in [brewID, pendingBrewID] {
+                let brew = try XCTUnwrap(try store.brew(localID: localID))
+                XCTAssertEqual(brew.shelfEntry?.localID, entryID)
+                XCTAssertEqual(brew.vocabularyVersion, oldVersion)
+                XCTAssertEqual(brew.doseDg, grams.doseDg)
+                XCTAssertEqual(brew.waterG, grams.waterG)
+                XCTAssertEqual(brew.grindNormalised, grams.grindNormalised)
+                XCTAssertNil(brew.machineStrengthID)
+                XCTAssertNil(brew.machineAmountID)
+                XCTAssertNil(try brew.apiParameters().machineStrength)
+            }
+            XCTAssertEqual(try store.brew(localID: brewID)?.syncState, .synced)
+            XCTAssertEqual(try store.brew(localID: pendingBrewID)?.syncState, .pendingCreate)
+            let recipe = try XCTUnwrap(try store.recipe(localID: recipeID))
+            XCTAssertEqual(recipe.serverID, StoreFixtures.recipeID)
+            XCTAssertEqual(recipe.doseDg, grams.doseDg)
+            XCTAssertNil(recipe.machineStrengthID)
+            XCTAssertNil(recipe.machineAmountID)
+            XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1])
+
+            try store.write {
+                recipe.setParameters(wheels)
+                recipe.vocabularyVersion = try MachineFixtures.wheelVersion()
+                try store.markUpdated(recipe)
+            }
+        }
+
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try reopened.recipe(localID: recipeID)?.apiParameters(), wheels)
+        XCTAssertEqual(try reopened.brew(localID: brewID)?.doseDg, grams.doseDg, "the brew is untouched")
+        XCTAssertEqual(try reopened.outboxOperations().map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, ["create brew", "update recipe"])
+    }
+
     func testAVersion2StoreOpensAgainWithItsQueuedPhotos() throws {
         let folder = directory
         let account = AccountID(subject: AuthFixtures.subject)
