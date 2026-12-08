@@ -11648,7 +11648,7 @@
       }
     },
     "home.cup_shot.hint" : {
-      "comment" : "Hint of Brew Shot: opens the camera; the brew is asked for after the picture.",
+      "comment" : "Hint of Brew Shot: opens the camera (after a checklist of the brews when there are several).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -11661,42 +11661,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Takes a photo of a brew from the last 20 minutes"
-          }
-        }
-      }
-    },
-    "home.cup_shot.choose_title" : {
-      "comment" : "Title of the choice shown after a Brew Shot photo when several brews were made in the last 20 minutes.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu welchem Brew gehört das Foto?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Which brew is the photo of?"
-          }
-        }
-      }
-    },
-    "home.cup_shot.choose_cancel" : {
-      "comment" : "Cancel button of that choice: the photo is not saved.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbrechen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
           }
         }
       }
@@ -16323,6 +16287,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No photos yet"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_title" : {
+      "comment" : "Title of the Brew Shot checklist, shown before the camera when several brews were made in the last 20 minutes: which brews the photo is of (M14-T34).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews auf diesem Foto"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews in this photo"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_note" : {
+      "comment" : "Footer of the Brew Shot checklist: one photo is taken and it is shown with every ticked brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Foto, zu sehen bei jedem angehakten Brew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One photo, shown with each ticked brew."
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_take" : {
+      "comment" : "Button of the Brew Shot checklist: opens the camera for the ticked brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto aufnehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take photo"
+          }
+        }
+      }
+    },
+    "home.cup_shot.select_none" : {
+      "comment" : "VoiceOver hint of the dimmed Take photo button of the Brew Shot checklist when no brew is ticked.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hake mindestens einen Brew an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick at least one brew."
           }
         }
       }

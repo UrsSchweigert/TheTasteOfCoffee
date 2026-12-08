@@ -177,6 +177,8 @@ enum UITestFixtures {
 
     /// Launch argument (M14-T3): the newest fixture brew is two minutes old, so a brew of the last 20 minutes exists.
     static let recentBrewArgument = "-CupmarkUITestRecentBrew"
+    /// Launch argument (M14-T34): two more fixture brews of the last 20 minutes (three with `recentBrewArgument`).
+    static let threeRecentBrewsArgument = "-CupmarkUITestThreeRecentBrews"
     /// Launch argument (M14-T3): the first fixture bag has the person's own name, `ownBagName`.
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
@@ -303,6 +305,18 @@ enum UITestFixtures {
             serverID: brewID(methods.count)
         )
         try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
+        // With `threeRecentBrewsArgument` (M14-T34) two more brews are five and nine minutes old: with
+        // `recentBrewArgument` three brews are inside the Brew Shot's 20 minutes. Added before the newest in time,
+        // so the newest brew (and what "Add Brew" repeats) stays the same.
+        if ProcessInfo.processInfo.arguments.contains(threeRecentBrewsArgument) {
+            for (offset, seconds) in [300.0, 540.0].enumerated() {
+                let extra = try StoredBrew(
+                    try brewInput(method: newestMethod, index: methods.count + 2 + offset, daysAgo: 0, rated: false, now: now, secondsAgo: seconds),
+                    serverID: brewID(methods.count + 2 + offset)
+                )
+                try store.addBrew(extra, shelfEntry: entry, syncState: .synced)
+            }
+        }
 
         let recipeMethods = Vocabulary.Method.allCases.prefix(BrewStartModel.inlineRecipeLimit + 1)
         for (index, method) in recipeMethods.enumerated() {

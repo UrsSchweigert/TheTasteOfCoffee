@@ -773,8 +773,11 @@ enum L10n {
     static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
     /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
-    static var homeCupShotChooseTitle: LocalizedStringKey { "home.cup_shot.choose_title" }
-    static var homeCupShotChooseCancel: LocalizedStringKey { "home.cup_shot.choose_cancel" }
+    /// The Brew Shot's checklist of the brews of the last 20 minutes (M14-T34).
+    static var homeCupShotSelectTitle: LocalizedStringKey { "home.cup_shot.select_title" }
+    static var homeCupShotSelectNote: LocalizedStringKey { "home.cup_shot.select_note" }
+    static var homeCupShotSelectTake: LocalizedStringKey { "home.cup_shot.select_take" }
+    static var homeCupShotSelectNone: LocalizedStringKey { "home.cup_shot.select_none" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
     /// The announcement after a bag was added (M2-T101); `name` is the bag's title on the shelf.
@@ -1018,11 +1021,11 @@ enum L10n {
     static var shelfEntryInformationHeader: LocalizedStringKey { "shelf.entry.information_header" }
     static var shelfEntryPhotosHeader: LocalizedStringKey { "shelf.entry.photos_header" }
     static var shelfEntryPhotosEmpty: LocalizedStringKey { "shelf.entry.photos_empty" }
+    /// The one short line of the empty photos group (M2-T183); the sentence above is behind the group's info icon.
+    static var shelfEntryPhotosEmptyShort: LocalizedStringKey { "shelf.entry.photos_empty_short" }
     static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
-    /// The one short line of the empty photos group (M2-T183); the sentence above is behind the group's info icon.
-    static var shelfEntryPhotosEmptyShort: LocalizedStringKey { "shelf.entry.photos_empty_short" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }

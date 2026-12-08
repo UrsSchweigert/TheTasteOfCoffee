@@ -80,6 +80,62 @@ extension AccountStore {
         }
     }
 
+    /// Adds one picture to several brews (M14-T34: a Brew Shot of the brews on the table): the file is written
+    /// once, and each brew gets its own record that names it, so the picture shows with every one of them and
+    /// takes the space of one. No change to the schema: a record still holds one brew and one file name.
+    ///
+    /// A brew that is not in this store or was removed, and a brew that already holds
+    /// `BrewPhotoLimits.maxPerBrew` photos, is left out; an id given twice counts once. Refused before anything
+    /// is written when that leaves no brew: `brewNotFound` when none is there, else `limitReached`. The records
+    /// are saved in one write; when it fails the file is deleted again.
+    ///
+    /// Deleting one of the records (the photo on one brew, or the brew) keeps the file while another record
+    /// lists it (`removeBrewPhotoFilesOfSavedDeletes()`, `sweepBrewPhotos()`); the last one takes it along.
+    @discardableResult
+    func addBrewPhoto(toBrewsWithLocalIDs ids: [UUID], jpeg: EncodedBrewPhoto, createdAt: Date = Date()) throws -> [StoredBrewPhoto] {
+        guard let files = brewPhotoFiles else {
+            throw BrewPhotoError.noPhotoFolder
+        }
+        var seen = Set<UUID>()
+        var found = false
+        var open: [UUID] = []
+        for id in ids where seen.insert(id).inserted {
+            guard let stored = try brew(localID: id), stored.syncState != .pendingDelete else {
+                continue
+            }
+            found = true
+            if try brewPhotoRecords(ofBrewLocalID: id).count < BrewPhotoLimits.maxPerBrew {
+                open.append(id)
+            }
+        }
+        guard found else {
+            throw BrewPhotoError.brewNotFound
+        }
+        guard !open.isEmpty else {
+            throw BrewPhotoError.limitReached
+        }
+        var writtenName: String?
+        do {
+            return try write { () throws -> [StoredBrewPhoto] in
+                let name = try files.write(jpeg)
+                writtenName = name
+                var photos: [StoredBrewPhoto] = []
+                for id in open {
+                    let photo = StoredBrewPhoto(brewLocalID: id, fileName: name, createdAt: createdAt)
+                    context.insert(photo)
+                    photos.append(photo)
+                }
+                try save()
+                return photos
+            }
+        } catch {
+            if let writtenName {
+                files.remove(writtenName)
+            }
+            throw error
+        }
+    }
+
     // MARK: - Read
 
     /// The photos of `brew`, newest first.
@@ -167,9 +223,9 @@ extension AccountStore {
     }
 
     /// Deletes the files of the photo records the last save deleted. Called by `save()` only,
-    /// after a successful save. A name that a record still lists (should not happen: every
-    /// name is a new UUID) is kept, and so is every name when the records cannot be read; the
-    /// next sweep deletes what is left.
+    /// after a successful save. A name that a record still lists is kept (one Brew Shot picture
+    /// can belong to several brews, M14-T34: the file stays for the others), and so is every name
+    /// when the records cannot be read; the next sweep deletes what is left.
     func removeBrewPhotoFilesOfSavedDeletes() {
         guard !brewPhotoFilesToRemove.isEmpty else {
             return

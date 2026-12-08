@@ -124,8 +124,6 @@ struct ShelfScreen: View {
     /// the scan flow, the sync issues), whatever that screen presents. With no sheet of its own
     /// up, this is the gate for the questions.
     @State private var isOnScreen = false
-    /// The choice of the brew for a Cup Shot photo is shown (several brews in the last 20 minutes).
-    @State private var isChoosingBrew = false
     /// The title screen's carousel, Cup Shot and last photos (M2-T55).
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
@@ -172,7 +170,7 @@ struct ShelfScreen: View {
         self.language = language
         _model = State(initialValue: ShelfModel(store: store))
         _pendingBeans = State(initialValue: PendingBeansModel(store: store))
-        _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language))
+        _cupShot = State(initialValue: CupShotModel(store: store, vocabulary: vocabulary, language: language, camera: ShelfScreen.brewShotCameraEnvironment()))
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
@@ -406,49 +404,18 @@ struct ShelfScreen: View {
         // The navigation title stays only as the back button label of the screens pushed from here.
         .navigationTitle(Text(L10n.appTitle))
         .toolbar(.hidden, for: .navigationBar)
-        // The Cup Shot's camera (M2-T42b's flow: the system camera, then the encoder and the
-        // store through `BrewPhotosModel`); the photo goes to the brew picked in the dialog below.
-        .fullScreenCover(isPresented: $cupShot.isCapturing, onDismiss: {
-            // The choice of the brew comes after the picture, and only once the camera is gone (a
-            // dialog presented while the cover is still leaving is dropped).
-            if cupShot.isChoosing {
-                isChoosingBrew = true
-            }
+        // The Brew Shot's checklist (M14-T34): with several brews in the last 20 minutes, which of them the photo
+        // is for, before the camera. The camera opens once the sheet has gone.
+        .sheet(isPresented: $cupShot.isSelecting, onDismiss: {
+            cupShot.selectionClosed()
         }) {
-            LabelPhotoCamera(
-                onCapture: { capture in
-                    Task {
-                        await cupShot.add(capture)
-                    }
-                },
-                onCancel: {
-                    cupShot.cancel()
-                }
-            )
-            .ignoresSafeArea()
+            CupShotSelectionSheet(cupShot: cupShot)
         }
-        // Several brews in the last 20 minutes: which one is the photo of? Buttons only; cancelling
-        // saves nothing (M2-T60).
-        .confirmationDialog(Text(L10n.homeCupShotChooseTitle), isPresented: $isChoosingBrew, titleVisibility: .visible) {
-            ForEach(cupShot.choices) { brew in
-                Button {
-                    cupShot.choose(brew.id)
-                } label: {
-                    Text(verbatim: brew.choiceLabel)
-                }
-            }
-            Button(role: .cancel) {
-                cupShot.cancelChoice()
-            } label: {
-                Text(L10n.homeCupShotChooseCancel)
-            }
-        }
-        .onChange(of: isChoosingBrew) { _, isShown in
-            if !isShown {
-                // Dismissed by a button or by a tap outside. `choose` takes the held photo at once, so
-                // only a dismissal without a choice finds one to drop.
-                cupShot.cancelChoice()
-            }
+        // The Brew Shot's camera (M2-T42b's flow: the system camera, then the encoder and the store); the photo
+        // goes to the brews the model holds.
+        .fullScreenCover(isPresented: $cupShot.isCapturing) {
+            brewShotCamera
+                .ignoresSafeArea()
         }
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
@@ -821,7 +788,7 @@ struct ShelfScreen: View {
     /// on the bare title screen, as the confirmation below: never over a brew, the scanner, a pushed screen or another
     /// sheet. The title screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
     private func offerWelcomeIfDue() {
-        guard isOnScreen, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing,
+        guard isOnScreen, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
               let account = sync?.account else {
             return
         }
@@ -841,7 +808,7 @@ struct ShelfScreen: View {
     private func askForConfirmationIfDue() {
         // Only on the bare shelf: not over its own brew sheet, and not while any pushed screen
         // (and whatever sheet that screen shows) covers it.
-        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, !isWelcoming, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isChoosing else {
+        guard isOnScreen, !askedForConfirmation, !isConfirmingBeans, !isWelcoming, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting else {
             return
         }
         pendingBeans.reload()
@@ -866,5 +833,57 @@ final class EntitlementProviderCache {
         self.account = account
         provider = made
         return made
+    }
+}
+
+// MARK: - The Brew Shot's camera
+
+extension ShelfScreen {
+    /// The device's camera; a UI test can put a stand-in in its place (the simulator has no camera).
+    @MainActor
+    static func brewShotCameraEnvironment() -> any LabelPhotoCameraEnvironment {
+        #if DEBUG
+        if UITestBrewShotCamera.isOn {
+            return UITestBrewShotCamera()
+        }
+        #endif
+        return LiveLabelPhotoCameraEnvironment()
+    }
+
+    /// The camera of the Brew Shot; in a UI test with the stand-in, a plain screen with "Use Photo" that delivers
+    /// the fixture's picture.
+    @ViewBuilder
+    var brewShotCamera: some View {
+        #if DEBUG
+        if UITestBrewShotCamera.isOn {
+            UITestBrewShotCameraView(
+                onCapture: { capture in
+                    Task {
+                        await cupShot.add(capture)
+                    }
+                },
+                onCancel: {
+                    cupShot.cancel()
+                }
+            )
+        } else {
+            liveBrewShotCamera
+        }
+        #else
+        liveBrewShotCamera
+        #endif
+    }
+
+    private var liveBrewShotCamera: some View {
+        LabelPhotoCamera(
+            onCapture: { capture in
+                Task {
+                    await cupShot.add(capture)
+                }
+            },
+            onCancel: {
+                cupShot.cancel()
+            }
+        )
     }
 }

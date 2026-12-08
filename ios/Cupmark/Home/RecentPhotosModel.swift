@@ -73,11 +73,16 @@ final class RecentPhotosModel {
         let present = Set(files?.entryNames() ?? [])
         let texts = BrewPhotoTexts(vocabulary: vocabulary, language: language, locale: locale, calendar: calendar, bundle: bundle)
         var result: [Tile] = []
+        var shown = Set<String>()
         for photo in photos {
             guard let brew = brews[photo.brewLocalID], brew.syncState != .pendingDelete else {
                 continue
             }
             let name = photo.fileName
+            // One Brew Shot picture can belong to several brews (M14-T34): the row shows it once, with its newest brew.
+            guard shown.insert(name).inserted else {
+                continue
+            }
             result.append(Tile(
                 id: photo.localID,
                 fileURL: present.contains(name) ? files?.url(of: name) : nil,
