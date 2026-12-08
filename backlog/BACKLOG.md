@@ -5729,6 +5729,38 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
+### M2-T198 iOS: the criteria diagram stands first under the button bar, not inside the collapsed "My brews"
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3 (with M7-T108 bag look fix, M14-T36, M14-T37, M2-T196, M2-T174)
+- depends: M2-T182
+- implements: owner phone check of M2-T182, 2026-12-08: "it shows collapsed in my brews. i would expect that first thing under the button bar."
+- acceptance:
+  - On the bag screen of a stored bag with a rated brew (3 or more criteria with a value), the spider diagram (own, reference range, community) is drawn directly under the action button bar (Capture / Again / Empty / Remove), outside any collapsed group; the group "My brews" keeps the counts and the "Details" bars. With fewer than 3 criteria no diagram, as today.
+  - The diagram keeps its info (i), its accessibility summary and its numbers equal to the bars'; text amount on the screen does not grow (M2-T183 count stays); docs/04 follows.
+  - Tests: unit test of the placement rule; UI test: a bag with 3 scored criteria shows the diagram without opening any group, a bag with only an overall score shows none.
+
+### M14-T36 iOS: the brew form is seeded when it opens, not only when the method is changed
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3 (with the M7-T108 bag look fix, M2-T198, M14-T37, M2-T196, M2-T174)
+- depends: M14-T33
+- implements: owner phone check of M14-T33, 2026-12-08: "when i open it is it not set, when i change the method is it set"
+- acceptance:
+  - A blank form (no brew to copy) that opens with a method already chosen (the default or the last used) is seeded from that method's reference recipe at once, with the same rules as M14-T33 (touched or copied fields never overwritten; machine methods unchanged until M9-T6).
+  - Tests: opening with the default method gives the seeded values; choosing another method re-seeds only untouched fields; a form with a copied brew keeps the copy; UI test: open the form, one Dose tap shows the reference plus one step without choosing a method.
+
+### M14-T37 iOS: Brew Shot picks one brew, not several
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-3
+- depends: M14-T34
+- implements: owner phone check of M14-T34, 2026-12-08: a picture was saved to one brew although two were selected; "please make the shot selection a single selection"
+- acceptance:
+  - With several recent brews the sheet before the camera is a single choice (one brew selected, the newest at first); one picture goes to that one brew. With one recent brew the camera opens at once. The shared-file code and once-per-bag display of M14-T34 may stay as unused capability or be removed (the builder decides, with the reason in the status note); no store schema change.
+  - Also find out why two selected brews gave one visible picture (the owner saw it on one brew only): if it is the once-per-bag display or the viewer, explain it in the status note.
+  - Tests: the choice with one, three and zero recent brews; the picture links to exactly the chosen brew; UI test with three recent brews.
+
 ### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
 - status: todo
 - owner: ios-engineer
