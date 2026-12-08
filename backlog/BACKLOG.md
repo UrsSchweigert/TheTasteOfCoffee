@@ -5454,6 +5454,18 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The reviewer checks the facts of all wordings; the owner reads a sample on the phone.
   - Readable at the largest Dynamic Type size; `scripts/check-ios-strings.mjs` and `scripts/check-no-free-text.sh` pass.
 
+### M7-T129 Rename the app before release
+- status: blocked (owner action: check and reserve the new name first)
+- owner: human, then ios-engineer
+- depends: none
+- implements: owner decision of 2026-12-08 to rename before release (another coffee app already uses the working name)
+- notes: the new name is chosen but deliberately not written in this public repository until the owner has reserved it.
+- needs: human: (1) trademark check (DPMA, EUIPO, others as the lawyer advises); (2) set the name in App Store Connect; (3) buy the web addresses wanted (this costs money). Then say so.
+- acceptance:
+  - Every name a user sees (home screen, app strings en and de, paywall, consent and privacy texts in the app, share and export labels) shows the new name; a test finds no old name in user-facing strings.
+  - The bundle id, the `cupmark-` AWS resources and the repository name stay unchanged (an ADR records this).
+  - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
