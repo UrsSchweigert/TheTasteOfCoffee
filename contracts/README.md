@@ -260,7 +260,7 @@ There are exactly four kinds, defined in `lib/openapi.mjs` (`FREE_TEXT_*`, `FEED
 
 - `x-free-text-from: <source>`, one of `FREE_TEXT_SOURCES` (`open_food_facts`, `coffeedb` since 0.15.0, ADR 0053 point 3, and `curated` since 0.23.0, ADR 0069, only on the fields of `CURATED_PUBLISHED_TEXT`), which also records the field's source (D5);
 - `readOnly: true`;
-- an integer `maxLength` from 1 to 200 (`FREE_TEXT_MAX_LENGTH`), and if given a `minLength` no larger.
+- an integer `maxLength` from 1 to 200 (`FREE_TEXT_MAX_LENGTH`), and if given a `minLength` no larger. The one longer field is the roaster's description (`LONG_FREE_TEXT`, 2,000, ADR 0076, see below).
 
 And no request may reach it: `findRequestFreeText` walks every request body, parameter and callback of every operation, plus `components.requestBodies` and `components.parameters` even when unused, follows every `$ref` and looks at every nested value, not only the keywords the lint knows. A marked field reachable from any of them fails, naming the field and the request. `x-free-text-from` on anything but a string fails, and so does `readOnly` without it. The image is not free text either: `image_id` is a server-generated id (the `Id` pattern) that names the server's stored copy (ADR 0011), fetched with `GET /catalogue_images/{image_id}`. No URL is returned, and the app never contacts Open Food Facts. Invariant 1 holds as written: no client sends text.
 
@@ -502,3 +502,9 @@ Routes, read first: placements, placement counters per day, feedback, subscripti
 
 - New `GET /catalogue_daily` (`getCatalogueDaily`, token required, no query parameter, no body): 200 `CatalogueDaily` with `date` (`CalendarDate`, the UTC day), `next_change_at` (`date-time`) and `coffees` (at most 3 `CatalogueDailyItem`, each `{ coffee: CatalogueCoffee, roaster: RoasterSummary }`, so `image_id` comes with the coffee). 400, 401, 429 (`CatalogueTooManyRequests`, no `Retry-After`), 503 (`CoffeeDbUnavailable`: also when the daily switch is off or the lookup is paused). The strings are the CoffeeDB text `CatalogueCoffee` and `RoasterSummary` already carry; no new free text, no request field.
 - Contract-only until M7-T100 (backend) and M7-T101 (infra); the app uses it from M7-T102. Additive and not breaking. No vocabulary change.
+
+### The roaster's description (API 0.28.0, M7-T115, ADR 0076)
+
+- `CatalogueCoffeeDetail` carries the optional, response-only `roaster_description` (1 to 2,000 characters, `readOnly`, `x-free-text-from: coffeedb`): plain text with line breaks only, in the roaster's own language, never logged, left out when there is none or the switch is off, shown only with the coffee and the roaster named.
+- `checkRoasterDescription` fails when the field loses its shape or marker, when another schema or a parameter has the name, or when `CatalogueCoffeeDetail` is referenced anywhere but the 200 answer of `GET /catalogue_coffees/{catalogue_coffee_id}`. So no list, "New today", bean, export or request carries it.
+- Contract-only until M7-T116 (backend) and M7-T117 (infra); the app shows it from M7-T119. Additive and not breaking: an older app ignores the field. No vocabulary change.

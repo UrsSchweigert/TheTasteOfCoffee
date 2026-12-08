@@ -40,7 +40,7 @@ import {
   loadOpenApi,
   loadVocabularyContext,
   parseOpenApi,
-  patternProblems,
+  patternProblems, checkRoasterDescription,
 } from '../lib/openapi.mjs';
 import { collectIds, loadVocabulary } from '../lib/vocabulary.mjs';
 
@@ -2003,7 +2003,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2208,14 +2208,14 @@ test('pick-flow read routes: free token routes with their codes, answers and que
   assert.deepEqual({ required: country.required, schema: country.schema }, { required: true, schema: { $ref: '#/components/schemas/Id' } });
 });
 
-test('pick-flow records: ids, coffeedb text, no counts; the coffee detail is the list item plus bean_id', () => {
+test('pick-flow records: ids, coffeedb text, no counts; the coffee detail is the list item plus bean_id and roaster_description', () => {
   const s = schemas(doc);
   assert.deepEqual(Object.keys(s.RoasterCountry.properties), ['country_id', 'label', 'country_code']);
   assert.deepEqual(s.RoasterCountry.required, ['country_id', 'label', 'country_code']);
   assert.deepEqual(Object.keys(s.RoasterCountryList.properties), ['status', 'items']);
   assert.deepEqual(Object.keys(s.RoasterSummary.properties), ['roaster_id', 'name', 'city', 'coffeedb_url']);
   assert.deepEqual(Object.keys(s.CatalogueCoffee.properties), COFFEE_FIELDS);
-  assert.deepEqual(Object.keys(s.CatalogueCoffeeDetail.properties), [...COFFEE_FIELDS, 'bean_id']);
+  assert.deepEqual(Object.keys(s.CatalogueCoffeeDetail.properties), [...COFFEE_FIELDS, 'bean_id', 'roaster_description']);
   assert.deepEqual(s.CatalogueCoffeeDetail.required, s.CatalogueCoffee.required);
   for (const field of COFFEE_FIELDS) {
     const { description: a, ...item } = s.CatalogueCoffee.properties[field];
@@ -2749,7 +2749,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2825,7 +2825,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2885,7 +2885,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2917,8 +2917,8 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
-test('0.27.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.27.0');
+test('0.27.0: the version is 0.27.0 or later', () => {
+  assert.ok(['0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -2951,4 +2951,52 @@ test('0.27.0: CatalogueDaily has a UTC date, a date-time and at most three items
 test('0.27.0 keeps the lint and the counter check clean', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
   assert.deepEqual(findAggregateCounters(doc), []);
+});
+
+// ---- 0.28.0: the roaster's description (M7-T115, ADR 0076) ----
+
+const description = (d) => schemas(d).CatalogueCoffeeDetail.properties.roaster_description;
+
+test('0.28.0: the version is pinned', () => {
+  assert.equal(doc.info.version, '0.28.0');
+  assert.match(doc.info.description, /roaster_description/);
+});
+
+test('0.28.0: roaster_description is optional, response-only CoffeeDB text of 1 to 2,000 characters on CatalogueCoffeeDetail only', () => {
+  const { description: text, ...shape } = description(doc);
+  assert.deepEqual(shape, { type: 'string', minLength: 1, maxLength: 2000, readOnly: true, 'x-free-text-from': 'coffeedb' });
+  assert.match(text, /Never logged/);
+  assert.ok(!schemas(doc).CatalogueCoffeeDetail.required.includes('roaster_description'));
+  const holders = Object.keys(schemas(doc)).filter((name) => schemas(doc)[name].properties?.roaster_description);
+  assert.deepEqual(holders, ['CatalogueCoffeeDetail']);
+  assert.deepEqual(checkOpenApi(doc, context), []);
+});
+
+test('0.28.0 lint fails: roaster_description in a request', () => {
+  const body = broken((d) => { schemas(d).BeanCreate.properties.roaster_description = clone(description(d)); });
+  assertProblem(checkOpenApi(body, context), 'free text from coffeedb is reachable from the POST /beans request body');
+  assertProblem(checkRoasterDescription(body), 'roaster_description is allowed only on CatalogueCoffeeDetail');
+  const viaRef = broken((d) => { schemas(d).BeanCreate.properties.coffee = { $ref: '#/components/schemas/CatalogueCoffeeDetail' }; });
+  assertProblem(checkOpenApi(viaRef, context), 'free text from coffeedb is reachable from the POST /beans request body');
+  const parameter = broken((d) => { d.components.parameters.CursorQuery.name = 'roaster_description'; });
+  assertProblem(checkRoasterDescription(parameter), 'roaster_description is allowed only on');
+});
+
+test('0.28.0 lint fails: roaster_description without its marker, readOnly or limit', () => {
+  for (const change of [
+    (f) => { delete f['x-free-text-from']; },
+    (f) => { f['x-free-text-from'] = 'open_food_facts'; },
+    (f) => { delete f.readOnly; },
+    (f) => { f.maxLength = 2001; },
+    (f) => { delete f.minLength; },
+  ]) {
+    assertProblem(checkOpenApi(broken((d) => change(description(d))), context), 'roaster_description');
+  }
+  assertProblem(lintSchemas(broken((d) => { delete description(d)['x-free-text-from']; })), 'string without enum, pattern or format');
+});
+
+test('0.28.0 lint fails: the long limit or the field anywhere else', () => {
+  assertProblem(lintSchemas(broken((d) => { schemas(d).CatalogueCoffee.properties.name.maxLength = 2000; })), 'free text needs a maxLength from 1 to 200');
+  assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueCoffee.properties.roaster_description = clone(description(d)); })), 'allowed only on CatalogueCoffeeDetail');
+  assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueDailyItem.properties.coffee = { $ref: '#/components/schemas/CatalogueCoffeeDetail' }; })), 'is only the answer of GET');
 });
