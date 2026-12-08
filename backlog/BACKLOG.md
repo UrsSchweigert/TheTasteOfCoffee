@@ -5252,7 +5252,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - docs/05 and the backend README updated; the existing comment in `schemas.ts` that descriptions are not read is corrected; `npm test` passes.
 
 ### M7-T117 Infra: the descriptions switch for the API function
-- status: todo
+- status: in-progress (2026-12-08, built, review open: infra `npm test` and `cdk synth` pass; not deployed, that is M7-T118)
 - owner: infra-engineer
 - batch: server
 - depends: M7-T116

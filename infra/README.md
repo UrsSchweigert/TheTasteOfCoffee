@@ -197,6 +197,7 @@ CloudFormation cannot put a SecureString into `ProviderDetails.private_key` (`{{
 | api | `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Query`, `ConditionCheckItem` (the repository's transactions are authorised per contained action), `BatchWriteItem` (account deletion deletes the user partition in pages of 25, ADR 0017) | the table |
 | api | `dynamodb:Query` | the index `gsi1` |
 | api | `ssm:GetParameter` | exactly `/cupmark/<stage>/cursor-key` (the AWS-managed `aws/ssm` key needs no grant) |
+| api | `ssm:GetParameter` | exactly `/cupmark/<stage>/descriptions-enabled` (the roaster's description switch, set by hand, ADR 0076; take-down in `docs/06-cost-estimate.md`) |
 | api | `s3:GetObject`, `s3:PutObject` | `cupmark-<stage>-photos-<account>/catalogue/*` |
 | api | `s3:GetObject`, `s3:PutObject` | `cupmark-<stage>-photos-<account>/uploads/*` (PutObject authorises the presigned POST the API signs; GetObject lets the completion call read it, ADR 0016) |
 | api | `s3:PutObject` | `cupmark-<stage>-photos-<account>/labels/*` (the stripped label photo, ADR 0016) |

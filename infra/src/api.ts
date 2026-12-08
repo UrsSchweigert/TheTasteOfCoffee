@@ -59,6 +59,15 @@ export function picturesSwitchParameter(stage: StageName): string {
 }
 
 /**
+ * The descriptions switch (ADR 0076): a standard parameter the owner or lead sets by hand;
+ * the roaster's description is served only while it is exactly `on`. CDK never creates it
+ * (M7-T117).
+ */
+export function descriptionsSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/descriptions-enabled`;
+}
+
+/**
  * The CoffeeDB API key (ADR 0053 point 4, as ADR 0013): a SecureString with the
  * AWS-managed `aws/ssm` key, which the owner creates by hand. CDK never creates it.
  */
@@ -207,6 +216,8 @@ export class CupmarkApi extends Construct {
         // ADR 0072 addendum (M7-T93, M7-T104): the picture copy bucket and its switch name.
         PICTURES_BUCKET: data.picturesBucket.bucketName,
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
+        // ADR 0076 (M7-T117): the name of the roaster's description switch.
+        DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
         // signs label photo uploads to `uploads/` and writes stripped ones to `labels/`
         // (ADR 0016).
@@ -256,6 +267,11 @@ export class CupmarkApi extends Construct {
           sid: 'PicturesSwitch',
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(picturesSwitchParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'DescriptionsSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
         // Read and write the copies, nothing else: no list, no delete (the lifecycle expires them).
         new iam.PolicyStatement({
