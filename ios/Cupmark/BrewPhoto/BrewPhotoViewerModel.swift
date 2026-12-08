@@ -164,7 +164,7 @@ final class BrewPhotoViewerModel {
         guard let parameters = try? brew.apiParameters() else {
             return nil
         }
-        let conformed = parameters.conformingToMethodRules()
+        let conformed = BrewVersionRules.copy(parameters, storedWith: brew.vocabularyVersion).parameters
         if let recipe = try store.recipe(matching: conformed) {
             return recipe
         }

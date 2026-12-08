@@ -362,6 +362,101 @@ function describeBrewFields(files, fieldRules, brewFields, lists) {
   return { fields, rules: fieldRules, scaledBy };
 }
 
+/**
+ * The vocabulary list each BrewParameters field takes its value from, as
+ * `{ field: namespace }`: the `x-vocabulary` of the schema the property refers
+ * to (`machine_strength` -> `machine_strength`, `grinder` -> `grinders`). A
+ * field that holds a number has no entry.
+ */
+export function brewFieldLists(openapi) {
+  const schemas = openapi?.components?.schemas;
+  const properties = schemas?.BrewParameters?.properties;
+  if (!isObject(properties)) throw new Error('openapi.yaml: components.schemas.BrewParameters.properties is missing');
+  const lists = {};
+  for (const [field, property] of Object.entries(properties)) {
+    const ref = typeof property?.$ref === 'string' ? /^#\/components\/schemas\/([A-Za-z0-9_]+)$/.exec(property.$ref) : null;
+    const schema = ref ? schemas[ref[1]] : property;
+    if (typeof schema?.['x-vocabulary'] === 'string') lists[field] = schema['x-vocabulary'];
+  }
+  return lists;
+}
+
+/**
+ * The method field rules of every published vocabulary version, as
+ * `[{ version, rules: [{ field, methods }] }]` in version order, `rules` in
+ * BrewParameters order. A brew is checked against the rules of the
+ * `vocabulary_version` stored with it (ADR 0071 point 5), also by the app, so
+ * the app needs them all, like the score scales. Per version:
+ * - a field with a rule in `brew.json` `field_rules`: the method ids of that rule;
+ * - a field whose list the version does not define (`grinder` before v3, the
+ *   machine wheels before v7), and a field on the scale of such a field
+ *   (`grind_setting`): no method, the server refuses it with that version;
+ * - any other field: no entry, every method allows it.
+ * Throws on a rule checkFieldRules rejects.
+ */
+export function publishedFieldRules(vocabularyDir, openapi = loadOpenApi()) {
+  const fields = brewParameterFields(openapi).filter((field) => field !== METHOD_FIELD);
+  const fieldLists = brewFieldLists(openapi);
+  return listVersions(vocabularyDir)
+    .map((version) => ({ version, files: loadVocabulary(version, vocabularyDir) }))
+    .filter(({ files }) => isPublished(files))
+    .map(({ version, files }) => {
+      const { lists, fieldRules } = describeVocabulary(files);
+      if (fieldRules !== undefined) {
+        const problems = checkFieldRules(files, { fields: [METHOD_FIELD, ...fields] });
+        if (problems.length > 0) throw new Error(`vocabulary v${version} problems:\n${problems.join('\n')}`);
+      }
+      const namespaces = new Set(lists.map((l) => l.namespace));
+      const missing = new Set(fields.filter((field) => field in fieldLists && !namespaces.has(fieldLists[field])));
+      for (const [field, { by }] of Object.entries(SCALED_FIELDS)) {
+        if (missing.has(by) && fields.includes(field)) missing.add(field);
+      }
+      const ruled = new Map((fieldRules ?? []).map(({ field, methods }) => [field, methods]));
+      const rules = [];
+      for (const field of fields) {
+        if (missing.has(field)) {
+          if (ruled.has(field)) throw new Error(`vocabulary v${version}: ${FIELD_RULES_KEY} rules ${field}, whose list the version does not define`);
+          rules.push({ field, methods: [] });
+        } else if (ruled.has(field)) {
+          rules.push({ field, methods: [...ruled.get(field)] });
+        }
+      }
+      return { version, rules };
+    });
+}
+
+/**
+ * Checks `fieldRuleVersions` (publishedFieldRules) against the bundled version
+ * and returns them sorted: each version once, every field a BrewField, and the
+ * bundled version's entry holding exactly the rules of its own brew.json.
+ */
+function checkFieldRuleVersions(fieldRuleVersions, version, brew) {
+  if (brew === undefined) throw new Error(`fieldRuleVersions needs a bundled version with ${FIELD_RULES_KEY}`);
+  const known = new Set(brew.fields.map((f) => f.field));
+  const seen = new Set();
+  for (const { version: v, rules } of fieldRuleVersions) {
+    if (!Number.isInteger(v) || v < 1) throw new Error(`field rules: ${v} is not a vocabulary version`);
+    if (seen.has(v)) throw new Error(`field rules: v${v} appears twice`);
+    seen.add(v);
+    const fields = new Set();
+    for (const { field, methods } of rules) {
+      if (!known.has(field)) throw new Error(`field rules: v${v} rules ${field}, which is not a BrewParameters field`);
+      if (fields.has(field)) throw new Error(`field rules: v${v} rules ${field} twice`);
+      fields.add(field);
+      if (!Array.isArray(methods) || methods.some((id) => typeof id !== 'string')) throw new Error(`field rules: v${v} ${field} is not a list of method ids`);
+    }
+  }
+  const own = fieldRuleVersions.find((entry) => entry.version === version);
+  if (own === undefined) throw new Error(`field rules: the bundled v${version} is missing`);
+  for (const { field, methods } of brew.rules) {
+    const entry = own.rules.find((rule) => rule.field === field);
+    if (entry === undefined || entry.methods.length !== methods.length || entry.methods.some((id, i) => id !== methods[i])) {
+      throw new Error(`field rules: v${version} differs from its brew.json ${FIELD_RULES_KEY} for ${field}`);
+    }
+  }
+  return [...fieldRuleVersions].sort((a, b) => a.version - b.version);
+}
+
 // The file and key of a version's rating scale (ADR 0057).
 const SCORE_SCALE_FILE = 'criteria';
 const SCORE_SCALE_KEY = 'scale';
@@ -415,8 +510,11 @@ function checkScoreScales(scoreScales, version, files) {
  * when the version has method field rules (v3 on). `scoreScales`
  * (publishedScoreScales) adds `Vocabulary.scoreScales`, the rating scale of
  * every published version; the app's file is always generated with it.
+ * `fieldRuleVersions` (publishedFieldRules) adds `Vocabulary.fieldRulesByVersion`,
+ * the method field rules of every published version; the app's file is always
+ * generated with it too.
  */
-export function generateSwift({ version, files, languages, brewFields, scoreScales }) {
+export function generateSwift({ version, files, languages, brewFields, scoreScales, fieldRuleVersions }) {
   const referenceProblems = checkParentReferences(files);
   if (referenceProblems.length > 0) throw new Error(`vocabulary problems:\n${referenceProblems.join('\n')}`);
   const rangeProblems = checkEntryRanges(files);
@@ -426,6 +524,7 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
   if (new Set(types.values()).size !== types.size) throw new Error('two namespaces map to the same Swift type name');
   const brew = describeBrewFields(files, fieldRules, brewFields, lists);
   const scales = scoreScales === undefined ? undefined : checkScoreScales(scoreScales, version, files);
+  const ruleVersions = fieldRuleVersions === undefined ? undefined : checkFieldRuleVersions(fieldRuleVersions, version, brew);
 
   const out = [];
   const line = (text = '') => out.push(text);
@@ -653,6 +752,32 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
     line('    }');
     line('}');
   }
+  if (ruleVersions !== undefined) {
+    const fieldMember = new Map(brew.fields.map(({ field, member }) => [field, member]));
+    line('');
+    line('extension Vocabulary {');
+    line(`    /// brew.${FIELD_RULES_KEY} of every published vocabulary version, by version, also of versions`);
+    line('    /// this build does not bundle: a brew keeps the rules of its own `vocabulary_version`');
+    line('    /// (ADR 0071 point 5). Per version, the ids of the methods each ruled field is allowed');
+    line('    /// with; a field whose list the version does not define is allowed with none, and a');
+    line('    /// field without an entry with every method. Read them through `BrewVersionRules`.');
+    line('    static let fieldRulesByVersion: [Int: [Vocabulary.BrewField: Set<String>]] = [');
+    for (const { version: v } of ruleVersions) line(`        ${v}: fieldRulesV${v},`);
+    line('    ]');
+    for (const { version: v, rules } of ruleVersions) {
+      line('');
+      if (rules.length === 0) {
+        line(`    private static let fieldRulesV${v}: [Vocabulary.BrewField: Set<String>] = [:]`);
+        continue;
+      }
+      line(`    private static let fieldRulesV${v}: [Vocabulary.BrewField: Set<String>] = [`);
+      for (const { field, methods } of rules) {
+        line(`        .${fieldMember.get(field)}: [${methods.map(swiftString).join(', ')}],`);
+      }
+      line('    ]');
+    }
+    line('}');
+  }
   line('');
   line('/// The languages of contracts/i18n/. Every vocabulary id has a label in each.');
   line('enum VocabularyLanguage: String, CaseIterable, Sendable {');
@@ -671,7 +796,8 @@ export function generateSwift({ version, files, languages, brewFields, scoreScal
  * ready for it: v7 (method tiers and machine wheels, ADR 0071) is published,
  * the app stays on 6 so it keeps the v6 field rules, sends vocabulary_version
  * 6, does not offer pod_machine and keeps the grams of old fully_automatic
- * brews. The pin ends with M9-T4 or M9-T6, which switch the app to 7
+ * brews. The pin ends with M9-T6 (the wheels in the form), which switches the
+ * app to 7; M9-T4 (store and sync) kept it, so no screen changed
  * (contracts/README.md, "Publishing a version", step 5).
  */
 export const APP_VOCABULARY_VERSION = 6;
@@ -714,7 +840,7 @@ function main() {
   const languages = LANGUAGES.filter((lang) => lang in i18n);
   if (languages.length !== LANGUAGES.length) throw new Error(`contracts/i18n is missing one of ${LANGUAGES.join(', ')}`);
   const brewFields = brewParameterFields(loadOpenApi());
-  const source = generateSwift({ version, files, languages, brewFields, scoreScales: publishedScoreScales() });
+  const source = generateSwift({ version, files, languages, brewFields, scoreScales: publishedScoreScales(), fieldRuleVersions: publishedFieldRules() });
   const target = relative(root, GENERATED_FILE);
 
   if (!check) {

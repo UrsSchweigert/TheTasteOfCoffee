@@ -56,6 +56,13 @@ final class BrewMethodRulesTests: XCTestCase {
     /// The machine wheels (contract 0.25.0): the draft does not carry them until M9-T6, and v6 has no rule for them.
     private let machineFields: Set<Vocabulary.BrewField> = [.machineStrength, .machineAmount]
 
+    /// The fields `method` allows under the bundled version's rules as the app applies them (M9-T4,
+    /// `BrewVersionRules`): the generated rules of the bundled file, and no field whose list the
+    /// bundled vocabulary lacks (the machine wheels while the app bundles vocabulary 6).
+    private func appliedFields(_ method: Vocabulary.Method) -> [Vocabulary.BrewField] {
+        Vocabulary.BrewField.allCases.filter { field in BrewVersionRules.allows(field, method: method) }
+    }
+
     // MARK: - The generated rules are the bundled ones
 
     func testTheGeneratedRulesAndScalesAreTheBundledOnes() throws {
@@ -86,11 +93,18 @@ final class BrewMethodRulesTests: XCTestCase {
         let form = try model(entry, store)
         for method in Vocabulary.Method.allCases {
             let draft = BrewDraft(method: method)
-            XCTAssertEqual(draft.visibleFields, method.allowedFields, "\(method)")
+            XCTAssertEqual(draft.visibleFields, appliedFields(method), "\(method)")
+            // What the app applies is the generated table of the bundled file, less the fields
+            // the bundled vocabulary has no list for.
+            XCTAssertEqual(
+                Set(appliedFields(method)),
+                Set(method.allowedFields).subtracting(machineFields.filter { field in !BrewVersionRules.allows(field, method: method) }),
+                "\(method)"
+            )
             form.draft.method = method
             for field in Vocabulary.BrewField.allCases {
-                XCTAssertEqual(form.shows(field), method.allows(field), "\(method) shows \(field)")
-                XCTAssertEqual(draft.allows(field), method.allows(field), "\(method) allows \(field)")
+                XCTAssertEqual(form.shows(field), appliedFields(method).contains(field), "\(method) shows \(field)")
+                XCTAssertEqual(draft.allows(field), appliedFields(method).contains(field), "\(method) allows \(field)")
             }
             XCTAssertEqual(form.temperatureChoices.contains(.celsius), method.allows(.waterTempC), "\(method)")
             let specials = form.temperatureChoices.filter { choice in
@@ -104,7 +118,12 @@ final class BrewMethodRulesTests: XCTestCase {
 
     func testWithoutAMethodOnlyFieldsWithoutARuleAreShown() {
         let draft = BrewDraft()
-        XCTAssertEqual(draft.visibleFields, Vocabulary.BrewField.allCases.filter { field in Vocabulary.Method.fieldRules[field] == nil })
+        XCTAssertEqual(draft.visibleFields, Vocabulary.BrewField.allCases.filter { field in !BrewVersionRules.rules(field) })
+        // The bundled file's rules, and the machine wheels while the bundled vocabulary has no list for them.
+        XCTAssertEqual(
+            Set(draft.visibleFields),
+            Set(Vocabulary.BrewField.allCases.filter { field in Vocabulary.Method.fieldRules[field] == nil }).subtracting(machineFields.filter { field in BrewVersionRules.rules(field) })
+        )
         XCTAssertEqual(draft.temperatureChoices, [.notSet])
         XCTAssertNil(draft.grindSettingRange)
     }

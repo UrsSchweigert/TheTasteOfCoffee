@@ -369,7 +369,7 @@ final class RatingFormModel {
                 failure = nil
                 return true
             }
-            if brew.rating == values, brew.vocabularyVersion == Vocabulary.version {
+            if brew.rating == values, brew.vocabularyVersion == brew.versionWhenRated() {
                 // The same rating on the same scale: no write, so no update is queued or sent.
                 failure = nil
                 return true

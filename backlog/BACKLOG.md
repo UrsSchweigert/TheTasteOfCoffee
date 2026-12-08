@@ -6072,7 +6072,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Owner answers, 2026-12-07: (a) agreed, only `batch_filter` is "Filter coffee" in the basic list, pour-over stays advanced; (b) 5 steps. The names of the amount steps stay as proposed unless the owner's machine says otherwise at the phone check (M9-T11); the ADR records them and a later vocabulary version can add steps. No question is open.
 
 ### M9-T2 Contract: vocabulary v7 and brew fields for machine settings
-- status: done (vocabulary v7, API 0.25.0; no aggregation/v2, see contracts/README.md "Vocabulary v7"; the app stays pinned to v6 until M9-T4 or M9-T6)
+- status: done (vocabulary v7, API 0.25.0; no aggregation/v2, see contracts/README.md "Vocabulary v7"; the app stays pinned to v6 until M9-T6; M9-T4 kept the pin)
 - owner: contract-keeper
 - depends: M9-T1
 - implements: ADR 0071
@@ -6096,7 +6096,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - docs/05 and backend README updated; backend tests pass.
 
 ### M9-T4 iOS store and sync: machine settings
-- status: todo
+- status: in-review (2026-12-08, builder: local schema 11 with the two wheel ids on a brew and a recipe, migration tests from schema 10 (frozen models, and a store file written by the previous build with synced and pending items); outbox, pull, idempotency and app end in `MachineSettingsStoreTests`; rules by the brew's own version through the generated `Vocabulary.fieldRulesByVersion` and `BrewVersionRules` (`BrewVersionRulesTests`, with vocabulary 7 injected); a rating no longer moves a brew to a version whose rules refuse its values; the app's pin stays at 6 and ends with M9-T6, so no screen changed (ADR 0071 addendum M9-T4); release note in docs/05 and the iOS README; whole `CupmarkTests` target: 2255 tests, 0 failures, on Xcode 27.2 with an iOS 27.2 simulator; the review is open)
 - owner: ios-engineer
 - batch: alone (store and sync)
 - depends: M9-T2, M9-T3
@@ -6130,7 +6130,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Strings en and de; VoiceOver reads the step name; the repeat-brew path still takes the same number of taps (count in the PR).
   - UI test for each of the two methods; unit tests for the field rules in the form model.
   - Guard the `BrewDraft` setters for dose, water and grind (a machine method sets none) and restore the unconditional `fill` of `BrewMethodRulesTests`.
-  - Lift the app pin (`APP_VOCABULARY_VERSION` to 7, here or in M9-T4; the folder reference, both generated files and the script tests follow) only after the dev deploy of M9-T3 is done. No TestFlight build between lifting the pin and the deploy.
+  - Lift the app pin (`APP_VOCABULARY_VERSION` to 7, here: M9-T4 kept it; the folder reference, both generated files and the script tests follow) only after the dev deploy of M9-T3 is done. No TestFlight build between lifting the pin and the deploy.
   - From M14-T33 (owner, 2026-12-08: "Vollautomat does not seem to have a reference, please infer"): in a blank form (no brew to copy for that bag), strength and amount start at the middle step of their vocabulary ranges (not unset), by the same seeding path as the other methods (`BrewFormModel.seedFromReference`); a touched wheel and a copied brew are never overwritten. M14-T33 could not do this: the app has no machine fields before this task (ADR 0034, addendum M14-T33).
 
 ### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
