@@ -21,7 +21,7 @@ describe('the admin read code', () => {
     expect(ADMIN_FILES.map(rel).sort()).toEqual(READ_FILES);
   });
 
-  it('never reads an aggregate or a ranking: no admin route shows one, so the 5-rater rule has nothing to guard here (invariant 4)', () => {
+  it('never reads an aggregate or a ranking: no admin route shows one, so the rater minimum has nothing to guard here (invariant 4)', () => {
     for (const file of ADMIN_FILES) {
       expect(code(file), rel(file)).not.toMatch(/AggregateRepository|readAggregate|aggregate-read|aggregate-repository|ranking-read|\bAGG#|\bRANK#|PREFIX\.aggregate|PREFIX\.ranking|aggregateAllKey|aggregateMethodKey|aggregateTopKey|rankingKey/);
     }
